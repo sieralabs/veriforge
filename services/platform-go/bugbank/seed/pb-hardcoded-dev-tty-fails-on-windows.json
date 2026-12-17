@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-dev-tty-fails-on-windows",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-dev-tty-fails-on-windows",
+  "category": "api-contract",
+  "trigger": "Opening /dev/tty directly in interactive terminal code running on Windows",
+  "guard_missing": "OS-specific build tag or Windows console fallback",
+  "root_cause": "Opening /dev/tty directly in cross-platform code fails with file-not-found on Windows.",
+  "example": "Calling os.OpenFile(\"/dev/tty\", ...) in cross-platform CLI code fails with file not found on Windows",
+  "fix_example": "Use OS-specific build tags or fall back to os.Stdin / Windows console APIs.",
+  "trap": "Code is behind a Unix build tag or only targets POSIX platforms",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gokcehan/lf",
+    "pr_number": 2458,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by l0b0 (MIT); verbatim comment not stored. Source: https://github.com/gokcehan/lf/pull/2458#discussion_r3037388550 at ui.go:1589.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

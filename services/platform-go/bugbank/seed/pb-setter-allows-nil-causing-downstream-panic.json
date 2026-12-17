@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setter-allows-nil-causing-downstream-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "setter-allows-nil-causing-downstream-panic",
+  "category": "api-contract",
+  "trigger": "Global setter accepts nil without fallback or validation",
+  "guard_missing": "Reject nil or substitute a no-op implementation in the setter",
+  "root_cause": "Global setter stores nil without validation or fallback, causing downstream getter dereferences to panic.",
+  "example": "SetEventRecorder(nil) stores nil, causing the next EventRecorder().Record() call to panic.",
+  "fix_example": "if r == nil { r = nopImpl }; store(r)",
+  "trap": "Not a bug when all callers nil-check the getter result before dereferencing it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gorse-io/gorse",
+    "pr_number": 1266,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gorse-io/gorse/pull/1266#discussion_r3201178888 at common/event/event.go:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

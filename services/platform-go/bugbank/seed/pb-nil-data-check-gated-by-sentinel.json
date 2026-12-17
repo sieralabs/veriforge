@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-data-check-gated-by-sentinel",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-data-check-gated-by-sentinel",
+  "category": "ui-state",
+  "trigger": "Data is cleared to nil after a previous render left a non-sentinel cached index",
+  "guard_missing": "Check for nil or empty data before checking the sentinel index value",
+  "root_cause": "Nil-data check is nested inside a sentinel-index branch, returning stale non-zero row counts after a height-limited render.",
+  "example": "VisibleRows checks data == nil only inside lastVisibleRowIndex == -2 branch",
+  "fix_example": "if data == nil { return 0 } before checking sentinel cached index.",
+  "trap": "Not a bug if clearing data always resets the cached index to sentinel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "charmbracelet/lipgloss",
+    "pr_number": 804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atishay-kasliwal (MIT); verbatim comment not stored. Source: https://github.com/charmbracelet/lipgloss/pull/804#discussion_r4848526135 at table/table.go:315.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dir-boundary-check-misses-file-symlink",
+  "bank": "production",
+  "language": "Go",
+  "class": "dir-boundary-check-misses-file-symlink",
+  "category": "security",
+  "trigger": "Validating a directory path is inside the repo, then reading files inside it",
+  "guard_missing": "No per-file symlink or boundary check before opening files in the validated directory",
+  "root_cause": "Validating only the directory path allows symlinks inside that directory to read files outside the repository boundary.",
+  "example": "Repo directory contains symlink main.tf.json -> /etc/passwd; dir check passes, file read escapes",
+  "fix_example": "for f in files: if err := check_path_in_repo(f, allowed_dirs); err != nil { continue }",
+  "trap": "Not a bug if file opens use O_NOFOLLOW or validate each resolved file path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infracost/infracost",
+    "pr_number": 3654,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liamg (Apache-2.0); verbatim comment not stored. Source: https://github.com/infracost/infracost/pull/3654#discussion_r4755983925 at internal/hcl/modules/loader.go:729.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ts-overload-omits-wrapper-type-for-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ts-overload-omits-wrapper-type-for-null",
+  "category": "api-contract",
+  "trigger": "TypeScript overload matches literal null | undefined, so wrapped null values hit generic overload",
+  "guard_missing": "Overload parameter type omits the wrapper type such as MaybeRefOrGetter<null | undefined>",
+  "root_cause": "Overload only accepts literal `null | undefined`, so wrapped `ref(null)` falls through to the generic",
+  "example": "function useParam<T>(d?: Wrapper<T>): T; function useParam(d: null | undefined): string;",
+  "fix_example": "Widen overload parameter from `null | undefined` to `MaybeRefOrGetter<null | undefined>`.",
+  "trap": "When the overload is intentionally restricted to raw null/undefined literals",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vueuse/vueuse",
+    "pr_number": 5590,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5590#discussion_r3784297628 at packages/router/useRouteQuery/index.ts:20. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5590#discussion_r3784297549 at packages/router/useRouteParams/index.ts:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

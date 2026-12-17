@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proxy-delete-on-empty-target-noop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "proxy-delete-on-empty-target-noop",
+  "category": "api-contract",
+  "trigger": "Proxy wrapping empty target forwards reads to source without implementing deleteProperty trap",
+  "guard_missing": "Implement deleteProperty trap to track deleted keys or forward deletion",
+  "root_cause": "Proxy wrapping an empty target lacks a deleteProperty trap, so delete succeeds without hiding the key.",
+  "example": "delete state.foo returns true on empty-target Proxy, but state.foo remains readable from source",
+  "fix_example": "Track deleted keys in a Set inside deleteProperty and exclude them in get/has/ownKeys.",
+  "trap": "When the proxy is read-only and deleteProperty returns false",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vueuse/vueuse",
+    "pr_number": 5684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5684#discussion_r4367664542 at packages/shared/reactiveOmit/index.ts:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

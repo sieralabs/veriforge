@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-none-default-conflates-omitted-with-none",
+  "bank": "production",
+  "language": "Python",
+  "class": "none-default-conflates-omitted-with-none",
+  "category": "api-contract",
+  "trigger": "A dual-signature setter defaults value to None and branches on whether name is",
+  "guard_missing": "Sentinel default for value and validation rejecting mixed positional and keyword-argument calls",
+  "root_cause": "Dual-signature setter defaults `value` to `None`, silently clearing state on single-arg calls and ignoring",
+  "example": "Calling assign('a') silently sets 'a' to None, and assign('a', b=1) silently ignores b",
+  "fix_example": "def assign(self, name=None, value=_MISSING, **kwargs): if (name is None) == (not kwargs): raise TypeError(...)",
+  "trap": "Missing value is intentionally defined as clearing the variable to None.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Avaiga/taipy",
+    "pr_number": 2821,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Avaiga/taipy/pull/2821#discussion_r2877050133 at taipy/gui/state.py:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

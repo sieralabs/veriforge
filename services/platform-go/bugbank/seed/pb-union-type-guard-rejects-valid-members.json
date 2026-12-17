@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-union-type-guard-rejects-valid-members",
+  "bank": "production",
+  "language": "Python",
+  "class": "union-type-guard-rejects-valid-members",
+  "category": "api-contract",
+  "trigger": "Type guard rejects a union-annotated collection before inspecting its actual runtime elements",
+  "guard_missing": "Inspect individual collection elements rather than rejecting the entire union annotation upfront",
+  "root_cause": "Type guard rejects the entire union-annotated collection upfront instead of checking individual runtime elements.",
+  "example": "set[str | Point] update with [\"new\"] is rejected because annotation admits a dataclass",
+  "fix_example": "for item in value: validate_element(item, allowed_types) # reject only disallowed elements",
+  "trap": "All members of the union are disallowed in that context",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flet-dev/flet",
+    "pr_number": 7185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FeodorFitsner (Apache-2.0); verbatim comment not stored. Source: https://github.com/flet-dev/flet/pull/7185#discussion_r4818280401 at sdk/python/packages/flet/src/flet/utils/object_model.py:196.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-identity-value-conflated-with-absent-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "identity-value-conflated-with-absent-null",
+  "category": "api-contract",
+  "trigger": "A transform parser returns null for identity values like 'none', which callers treat as",
+  "guard_missing": "Return an explicit identity value when an animated property was present rather than null.",
+  "root_cause": "Parser returns null for identity transforms like 'none', so caller treats identity projection as no-op",
+  "example": "getProjectedTransform returns null for 'transform: none', so caller keeps stale rect instead of resetting.",
+  "fix_example": "if (!parsed && hasAnimatedProp) return identityTransform(); return parsed;",
+  "trap": "Not a bug if no animated property was present and null genuinely means no projection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "clauderic/dnd-kit",
+    "pr_number": 1918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/clauderic/dnd-kit/pull/1918#discussion_r2836754795 at packages/dom/src/utilities/shapes/DOMRectangle.ts:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

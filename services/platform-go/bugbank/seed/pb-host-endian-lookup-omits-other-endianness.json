@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-endian-lookup-omits-other-endianness",
+  "bank": "production",
+  "language": "Python",
+  "class": "host-endian-lookup-omits-other-endianness",
+  "category": "data-integrity",
+  "trigger": "A 16-bit image with non-native endianness mode is passed to the conversion lookup.",
+  "guard_missing": "The mode-to-dtype map only includes the host sys.byteorder variant and falls back to uint8.",
+  "root_cause": "Mode-to-dtype map only keys the host endianness 16-bit string, so the other endianness falls",
+  "example": "Keying a format map with 'I;16' if little else 'I;16B' misses the other mode and",
+  "fix_example": "Map both \"I;16\" and \"I;16B\" explicitly in the mode-to-dtype dictionary instead of keying on sys.byteorder.",
+  "trap": "When the underlying library rejects non-native endianness modes before reaching the lookup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pytorch/vision",
+    "pr_number": 9640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/pytorch/vision/pull/9640#discussion_r3889772348 at torchvision/transforms/functional.py:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

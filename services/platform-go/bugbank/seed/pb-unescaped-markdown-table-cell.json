@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-markdown-table-cell",
+  "bank": "production",
+  "language": "Python",
+  "class": "unescaped-markdown-table-cell",
+  "category": "api-contract",
+  "trigger": "Untrusted or external strings containing pipes, newlines, or backticks are interpolated into Markdown table",
+  "guard_missing": "Escape pipes and strip newlines or backticks before interpolating into table cells",
+  "root_cause": "Unescaped pipes, newlines, or backticks in interpolated strings break Markdown table row/column structure.",
+  "example": "A skill name containing '|' or '\\n' splits a Markdown table row into broken",
+  "fix_example": "Sanitize cell text by stripping newlines and escaping pipes or backticks before table interpolation.",
+  "trap": "Values are strictly validated identifiers or already escaped before table rendering",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/SkillOpt",
+    "pr_number": 208,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/208#discussion_r3735273630 at skillopt_sleep/cycle.py:246.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

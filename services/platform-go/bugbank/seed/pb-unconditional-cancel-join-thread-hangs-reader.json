@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-cancel-join-thread-hangs-reader",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-cancel-join-thread-hangs-reader",
+  "category": "concurrency",
+  "trigger": "Calling queue.cancel_join_thread() in cleanup even when the worker exited with an exception",
+  "guard_missing": "No check that the worker succeeded before discarding buffered queue writes on exit",
+  "root_cause": "Calling cancel_join_thread unconditionally on worker exit drops partial items when an exception occurred, hanging the reader.",
+  "example": "Worker fails and exits, cancel_join_thread drops partial item, parent queue.get() blocks forever",
+  "fix_example": "if not failed_event.is_set(): for q in queues: q.cancel_join_thread()",
+  "trap": "Not a bug if the parent stops reading the queue before signalling worker exit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/trl",
+    "pr_number": 8989,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AmineDiro (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/trl/pull/8989#discussion_r4948569622 at trl/trainer/async_grpo_trainer.py:914.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

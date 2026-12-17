@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-kind-fast-path-bypasses-marshaler-interface",
+  "bank": "production",
+  "language": "Go",
+  "class": "kind-fast-path-bypasses-marshaler-interface",
+  "category": "api-contract",
+  "trigger": "A named string or primitive type implements a custom marshaler interface like",
+  "guard_missing": "No check for interface implementation before taking the primitive reflect.Kind fast path",
+  "root_cause": "Fast path checks reflect.Kind() == reflect.String and encodes raw strings, bypassing custom MarshalText()",
+  "example": "Serializer checks t.Kind() == reflect.String and encodes raw string, skipping custom MarshalText()",
+  "fix_example": "Check whether the type implements TextMarshaler before taking the primitive reflect.Kind fast path.",
+  "trap": "When the type is the built-in string or does not implement TextMarshaler",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/sonic",
+    "pr_number": 831,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AsterDY (Apache-2.0); verbatim comment not stored. Source: https://github.com/bytedance/sonic/pull/831#discussion_r2259544100 at internal/encoder/alg/mapiter.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

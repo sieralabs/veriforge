@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-nested-list-typeerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-nested-list-typeerror",
+  "category": "error-handling",
+  "trigger": "A JSON section has a non-list nested collection field",
+  "guard_missing": "isinstance check verifying the nested field is a list before extending",
+  "root_cause": "Extending results with an unvalidated nested field raises TypeError on non-list JSON values, aborting parsing and bypassing fallback.",
+  "example": "items.extend(section[\"hits\"]) raises TypeError when hits is an integer",
+  "fix_example": "if isinstance(hits, list): items.extend(hits) before iterating or extending from nested JSON fields.",
+  "trap": "Schema is strictly validated upstream before iterating sections",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spotDL/spotify-downloader",
+    "pr_number": 2854,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/spotDL/spotify-downloader/pull/2854#discussion_r4796198183 at spotdl/providers/lyrics/genius.py:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

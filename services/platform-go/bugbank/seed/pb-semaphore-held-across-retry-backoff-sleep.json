@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-semaphore-held-across-retry-backoff-sleep",
+  "bank": "production",
+  "language": "Python",
+  "class": "semaphore-held-across-retry-backoff-sleep",
+  "category": "concurrency",
+  "trigger": "Async task acquires concurrency semaphore outside retry loop and sleeps on backoff",
+  "guard_missing": "Acquiring semaphore only around the actual network/IO call inside retry",
+  "root_cause": "Acquiring a concurrency semaphore outside the retry loop holds the slot during backoff sleeps, starving other tasks.",
+  "example": "async with semaphore: await fetch_with_retries(url) holds slot during backoff sleep",
+  "fix_example": "Acquire the semaphore only around the actual I/O call inside the retry loop, not around backoff sleep.",
+  "trap": "Retries have zero backoff or concurrency limit intentionally caps total in-flight tasks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepset-ai/haystack",
+    "pr_number": 13995,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bogdankostic (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepset-ai/haystack/pull/13995#discussion_r4860034204 at haystack/components/fetchers/link_content.py:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

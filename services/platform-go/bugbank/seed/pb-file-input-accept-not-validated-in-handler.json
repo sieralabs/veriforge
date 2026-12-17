@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-input-accept-not-validated-in-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "file-input-accept-not-validated-in-handler",
+  "category": "api-contract",
+  "trigger": "File input change handler validates size but relies on HTML accept attribute for type.",
+  "guard_missing": "Explicit MIME type check on `file.type` before reading or accepting the uploaded file.",
+  "root_cause": "File change handler validates size but relies on HTML `accept` hint without checking `file.type` before reading.",
+  "example": "User drops a non-image file onto an `<input accept=\"image/*\">`, bypassing browser hint and failing later.",
+  "fix_example": "if !ALLOWED_TYPES.includes(file.type) { showError(); return; }",
+  "trap": "Backend or downstream validation handles arbitrary types or `file.type` is checked elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Termix-SSH/Termix",
+    "pr_number": 1386,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Termix-SSH/Termix/pull/1386#discussion_r3925682490 at src/ui/sidebar/AdminBrandingSection.tsx:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-session-error-omits-detached-flag-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "session-error-omits-detached-flag-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Returning an attach-session error leaves isDetached false, causing deferred cleanup to kill the workload.",
+  "guard_missing": "Mark the session as detached before returning a session-eviction error.",
+  "root_cause": "Returning an attach-session error leaves detached flag false, causing deferred cleanup to kill the",
+  "example": "streamErr returns without setting isDetached=true, so deferred --rm cleanup kills the live container.",
+  "fix_example": "case err := <-streamErr: isDetached = true; return fmt.Errorf(\"session failed: %w\", err)",
+  "trap": "Not a bug if the workload is supposed to be terminated when the viewing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/nerdctl",
+    "pr_number": 5168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/nerdctl/pull/5168#discussion_r4753431725 at cmd/nerdctl/container/container_run.go:686.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

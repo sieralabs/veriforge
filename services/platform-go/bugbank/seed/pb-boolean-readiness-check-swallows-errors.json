@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-boolean-readiness-check-swallows-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "boolean-readiness-check-swallows-errors",
+  "category": "error-handling",
+  "trigger": "Polling loop uses a boolean readiness helper that returns false for both not-ready and fatal errors.",
+  "guard_missing": "Return an error distinct from not-found so the polling loop fails fast on permanent errors.",
+  "root_cause": "Polling loop uses a boolean helper that returns false for both not-ready and fatal errors, masking",
+  "example": "isBucketVisible returns false on 403 Forbidden, causing the wait loop to poll until timeout.",
+  "fix_example": "ready, err := checkReady(ctx); if err != nil { return err } // fail fast on errors",
+  "trap": "All errors from the check are genuinely transient and safe to keep polling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gruntwork-io/terragrunt",
+    "pr_number": 7555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by denis256 (MIT); verbatim comment not stored. Source: https://github.com/gruntwork-io/terragrunt/pull/7555#discussion_r4802265005 at internal/remotestate/backend/gcs/client.go:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

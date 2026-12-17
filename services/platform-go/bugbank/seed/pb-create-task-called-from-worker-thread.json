@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-task-called-from-worker-thread",
+  "bank": "production",
+  "language": "Python",
+  "class": "create-task-called-from-worker-thread",
+  "category": "concurrency",
+  "trigger": "Calling asyncio.create_task from a synchronous worker thread",
+  "guard_missing": "Schedule coroutine onto the target event loop via thread-safe API",
+  "root_cause": "Synchronous method called from worker thread invokes asyncio.create_task without a running event loop, raising RuntimeError.",
+  "example": "A thread-pool callback calls create_task() directly, raising RuntimeError because no event loop is running.",
+  "fix_example": "asyncio.run_coroutine_threadsafe(coro, target_loop)",
+  "trap": "Not a bug when the caller is guaranteed to execute on the event loop thread.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flet-dev/flet",
+    "pr_number": 7184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flet-dev/flet/pull/7184#discussion_r4807172507 at sdk/python/packages/flet/src/flet/controls/page.py:1470.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

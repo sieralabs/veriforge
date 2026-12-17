@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-padding-propagates-through-zero-mask",
+  "bank": "production",
+  "language": "Python",
+  "class": "nan-padding-propagates-through-zero-mask",
+  "category": "data-integrity",
+  "trigger": "Unmasked padding or slack rows containing NaN are passed into arithmetic ops",
+  "guard_missing": "Select zero for invalid/padding rows before passing tensor into operations",
+  "root_cause": "Passing unmasked NaN padding into arithmetic ops propagates NaN gradients because multiplying by zero yields NaN.",
+  "example": "Tensor with NaN slack enters conv/matmul; multiplying by zero mask leaves NaN gradients",
+  "fix_example": "data = torch.where(valid_mask, data, 0.0) before passing tensors into convolutions or matrix ops.",
+  "trap": "When padding elements are guaranteed finite (e.g. zero-initialized) before the op",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA-NeMo/Speech",
+    "pr_number": 16575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by svcnvidia-nemo-ci (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA-NeMo/Speech/pull/16575#discussion_r4882288898 at nemo/collections/asr/parts/submodules/subsampling.py:771.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

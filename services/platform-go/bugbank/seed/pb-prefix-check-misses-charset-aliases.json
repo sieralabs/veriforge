@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-check-misses-charset-aliases",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefix-check-misses-charset-aliases",
+  "category": "api-contract",
+  "trigger": "Checking declared encoding with a prefix match like utf-16 after BOM decoding",
+  "guard_missing": "Canonicalize the charset label via a lookup table before checking for UTF-16",
+  "root_cause": "Prefix check for utf-16 misses WHATWG aliases like unicode or ucs-2, causing double-decoding of BOM-converted",
+  "example": "An XML file with a UTF-16LE BOM and encoding=\"unicode\" is decoded to UTF-8 then re-decoded",
+  "fix_example": "_, canonical := charset.Lookup(label); if strings.HasPrefix(canonical, \"utf-16\") { return input, nil }",
+  "trap": "Declared encodings are already canonicalized or BOM-decoded documents ignore the declared encoding",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reviewdog/reviewdog",
+    "pr_number": 3006,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shogo82148 (MIT); verbatim comment not stored. Source: https://github.com/reviewdog/reviewdog/pull/3006#discussion_r4650582323 at parser/checkstyle.go:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

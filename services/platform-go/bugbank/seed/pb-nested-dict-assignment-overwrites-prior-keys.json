@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-dict-assignment-overwrites-prior-keys",
+  "bank": "production",
+  "language": "Python",
+  "class": "nested-dict-assignment-overwrites-prior-keys",
+  "category": "data-integrity",
+  "trigger": "Assigning a user-supplied dict directly to a nested options key after populating defaults",
+  "guard_missing": "Merging the incoming dict with existing keys instead of overwriting",
+  "root_cause": "Assigning a user-supplied dict directly to a nested key overwrites defaults previously populated in that dict.",
+  "example": "Setting kwargs[\"extra_body\"] = opts.extra_body after writing sampling params drops those params",
+  "fix_example": "kwargs[\"extra_body\"] = {**kwargs.get(\"extra_body\", {}), **opts.extra_body}",
+  "trap": "When the nested dict is intentionally replaced or no prior keys were set",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/adk-python",
+    "pr_number": 8635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/adk-python/pull/8635#discussion_r4898387136 at src/google/adk/models/anthropic_llm.py:1593.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-pointer-append-token-silently-dropped",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-pointer-append-token-silently-dropped",
+  "category": "api-contract",
+  "trigger": "A JSON Pointer setter removes `-` handling, silently discarding array append operations",
+  "guard_missing": "Handle final `-` segment by pushing to the target array per RFC 6902",
+  "root_cause": "Removing `-` handling parses the JSON Pointer append token as an invalid array index and drops the write.",
+  "example": "Applying an `add` patch to `/items/-` parses `-` as an invalid index and no-ops",
+  "fix_example": "`if (lastSegment === '-') { target.push(value); } else { ... }`",
+  "trap": "When the API explicitly forbids array append syntax and documents it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/json-render",
+    "pr_number": 557,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ctate (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel-labs/json-render/pull/557#discussion_r4853526565 at packages/core/src/types.ts:531.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

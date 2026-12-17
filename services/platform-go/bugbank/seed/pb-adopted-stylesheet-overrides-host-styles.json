@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-adopted-stylesheet-overrides-host-styles",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "adopted-stylesheet-overrides-host-styles",
+  "category": "ui-state",
+  "trigger": "Prepending a CSSStyleSheet to adoptedStyleSheets expecting host link/style elements to win.",
+  "guard_missing": "Wrap adopted rules in @layer or :where() instead of relying on insertion",
+  "root_cause": "adoptedStyleSheets always cascade after host <link> and <style> elements, so prepending still overrides",
+  "example": "Prepending a library CSSStyleSheet to document.adoptedStyleSheets still overrides equal-specificity host <style> rules.",
+  "fix_example": "Wrap adopted stylesheet rules in @layer or :where(...) so unlayered host styles win",
+  "trap": "Only other adoptedStyleSheets are ordered, or host styles have higher specificity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a2ui-project/a2ui",
+    "pr_number": 4852,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jacobsimionato (Apache-2.0); verbatim comment not stored. Source: https://github.com/a2ui-project/a2ui/pull/4852#discussion_r4956673522 at typescript/catalogs/foundation/src/styles/inject.ts:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

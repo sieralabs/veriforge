@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transient-error-check-misses-transport-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "transient-error-check-misses-transport-timeout",
+  "category": "error-handling",
+  "trigger": "HTTP/2 connection loss or client transport timeout occurs during",
+  "guard_missing": "Check transport-level timeout and HTTP/2 connection-lost predicates alongside server",
+  "root_cause": "Transient error predicate omits transport timeout and HTTP/2 connection-lost checks",
+  "example": "isTransientAPIError checks apierrors.IsTimeout and utilnet.IsProbableEOF but omits utilnet.IsTimeout and utilnet.IsHTTP2ConnectionLost",
+  "fix_example": "return isServerTransient(err) || utilnet.IsTimeout(err) || utilnet.IsHTTP2ConnectionLost(err)",
+  "trap": "Non-idempotent operations where retrying after a transport timeout could duplicate",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "velero-io/velero",
+    "pr_number": 10667,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/velero-io/velero/pull/10667#discussion_r4902959584 at pkg/controller/backup_controller.go:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

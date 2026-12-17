@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oncelock-setter-silently-drops-reinit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "oncelock-setter-silently-drops-reinit",
+  "category": "error-handling",
+  "trigger": "A public setter calls OnceLock::set and discards the Result",
+  "guard_missing": "Using RwLock or AtomicPtr for mutable config or returning the set error",
+  "root_cause": "Public setter calls `OnceLock::set` and discards the `Result`, silently dropping any subsequent updates or overrides.",
+  "example": "set_binaries calls let _ = SHELL_BINARIES.set(map), silently dropping any subsequent config reload or override.",
+  "fix_example": "pub fn set_binaries(b: Map) -> Result<(), Map> { LOCK.set(b) }",
+  "trap": "When the setter is only ever called once at process startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alexpasmantier/television",
+    "pr_number": 1066,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alexpasmantier/television/pull/1066#discussion_r3982047682 at television/utils/shell.rs:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

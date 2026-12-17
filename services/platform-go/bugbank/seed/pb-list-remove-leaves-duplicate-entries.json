@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-list-remove-leaves-duplicate-entries",
+  "bank": "production",
+  "language": "Python",
+  "class": "list-remove-leaves-duplicate-entries",
+  "category": "data-integrity",
+  "trigger": "List contains duplicate IDs and deletion calls list.remove(id) once",
+  "guard_missing": "Removing all matching occurrences instead of only the first",
+  "root_cause": "list.remove() only deletes the first match, leaving stale duplicate entries behind.",
+  "example": "Calling list.remove(item) in a delete handler leaves stale duplicate entries when the list is not deduplicated",
+  "fix_example": "items[:] = [x for x in items if x != target]",
+  "trap": "The list is strictly maintained as a unique set with no duplicates",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-lightning",
+    "pr_number": 547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-lightning/pull/547#discussion_r3821987065 at agentlightning/server/routes/rollouts.py:222.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

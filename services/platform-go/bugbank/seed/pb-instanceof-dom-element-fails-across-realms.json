@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-instanceof-dom-element-fails-across-realms",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "instanceof-dom-element-fails-across-realms",
+  "category": "ui-state",
+  "trigger": "DOM element type checked with instanceof HTMLStyleElement across window/iframe realms",
+  "guard_missing": "Use realm-safe checks like element.tagName === 'STYLE' or 'sheet' in element",
+  "root_cause": "instanceof HTMLStyleElement fails for elements created in an iframe realm, returning null instead of the stylesheet.",
+  "example": "A <style> element inside an iframe fails parent-window instanceof HTMLStyleElement and returns null.",
+  "fix_example": "return element?.tagName === 'STYLE' ? element.sheet : null; (or check 'sheet' in element).",
+  "trap": "Elements are guaranteed to originate from the same window realm.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2905,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2905#discussion_r4269366342 at packages/react-native-web/src/exports/StyleSheet/dom/createCSSStyleSheet.js:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

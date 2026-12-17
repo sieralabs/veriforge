@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dependency-check-before-readiness-gate",
+  "bank": "production",
+  "language": "Go",
+  "class": "dependency-check-before-readiness-gate",
+  "category": "error-handling",
+  "trigger": "handler checks nil dependency before checking service readiness gate",
+  "guard_missing": "check readiness/initialized gate before inspecting dependent components",
+  "root_cause": "Checking nil dependency before the readiness gate returns a permanent error during startup.",
+  "example": "Checking mdServer == nil before !kbfsReady() returns a permanent error instead of transient not-initialized during startup.",
+  "fix_example": "if !isReady(cfg) { return errNotInitialized }; if dep == nil { return errMissingDep }",
+  "trap": "Safe if the dependency is always initialized before the readiness gate can be reached.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keybase/client",
+    "pr_number": 29618,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/keybase/client/pull/29618#discussion_r3983674373 at go/kbfs/libkbfs/keybase_service_base.go:1527.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

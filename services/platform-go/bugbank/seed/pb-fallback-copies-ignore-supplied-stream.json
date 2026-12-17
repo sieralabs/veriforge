@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-copies-ignore-supplied-stream",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-copies-ignore-supplied-stream",
+  "category": "concurrency",
+  "trigger": "Fallback path returns a no-op stream context for non-primary device types.",
+  "guard_missing": "Enter the supplied stream for all device types, not only the primary one.",
+  "root_cause": "Returning a no-op stream context for non-primary devices leaves copies racing the caller's stream.",
+  "example": "Stream scope helper returns nullcontext when device.type != 'xpu', leaving CUDA copies on default stream.",
+  "fix_example": "with stream_scope(device, stream): run_copy()",
+  "trap": "When the fallback path is strictly synchronous on the current stream with no external stream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kvcache-ai/ktransformers",
+    "pr_number": 2251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kvcache-ai/ktransformers/pull/2251#discussion_r4939721078 at kt-kernel/python/sft/base.py:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

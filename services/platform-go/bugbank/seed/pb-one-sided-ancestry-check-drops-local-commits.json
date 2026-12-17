@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-one-sided-ancestry-check-drops-local-commits",
+  "bank": "production",
+  "language": "Rust",
+  "class": "one-sided-ancestry-check-drops-local-commits",
+  "category": "data-integrity",
+  "trigger": "A local branch is ahead of the remote branch when resuming.",
+  "guard_missing": "Ancestry check only tests if local is an ancestor of remote, not the reverse.",
+  "root_cause": "Ancestry check only tests if local is an ancestor of remote, detaching at older remote commit when local is",
+  "example": "When `is_ancestor(local, remote)` is false because local is ahead, checkout detaches at the older remote commit.",
+  "fix_example": "if is_ancestor(remote, local) { keep(local) } else if is_ancestor(local, remote) { checkout(remote) }",
+  "trap": "Local commits ahead of remote are intentionally discarded in favor of remote truth.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3606,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3606#discussion_r4830346388 at plugins/rig-devlog/src/git.rs:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

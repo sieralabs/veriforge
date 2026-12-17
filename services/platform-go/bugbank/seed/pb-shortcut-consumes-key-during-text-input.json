@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shortcut-consumes-key-during-text-input",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shortcut-consumes-key-during-text-input",
+  "category": "ui-state",
+  "trigger": "User types a character bound to a navigation shortcut while a search or text input is",
+  "guard_missing": "Keymap resolution does not yield to text-editing mode before marking key_consumed",
+  "root_cause": "Navigation keymap resolves character keys and sets key_consumed during text editing, blocking those characters from being",
+  "example": "Pressing n in search input resolves to NextMatch, sets key_consumed, and blocks typing n",
+  "fix_example": "Bypass navigation keymap resolution while text input is in editing mode, or only consume after editing completes.",
+  "trap": "When the search input is already submitted or in navigation mode",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cachix/devenv",
+    "pr_number": 3117,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by domenkozar (Apache-2.0); verbatim comment not stored. Source: https://github.com/cachix/devenv/pull/3117#discussion_r3868476490 at devenv-tui/src/expanded_view.rs:991.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

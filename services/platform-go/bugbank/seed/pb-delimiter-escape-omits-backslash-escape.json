@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delimiter-escape-omits-backslash-escape",
+  "bank": "production",
+  "language": "Rust",
+  "class": "delimiter-escape-omits-backslash-escape",
+  "category": "api-contract",
+  "trigger": "Input containing a backslash before a delimiter or at string end is escaped",
+  "guard_missing": "Backslashes are not escaped before escaping the delimiter character",
+  "root_cause": "Escaping delimiters without escaping backslashes turns \\| into \\\\|, leaving the delimiter unescaped.",
+  "example": "Escaping '|' to '\\|' without first escaping '\\' to '\\\\' turns '\\|' into '\\\\|', leaving '|' unescaped.",
+  "fix_example": "text.replace('\\\\', '\\\\\\\\').replace('|', '\\\\|')",
+  "trap": "Input is guaranteed to contain no backslashes or output format does not treat backslash as escape",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kucherenko/jscpd",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kucherenko/jscpd/pull/1076#discussion_r4046587251 at rust/crates/cpd-reporter/src/health_render.rs:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

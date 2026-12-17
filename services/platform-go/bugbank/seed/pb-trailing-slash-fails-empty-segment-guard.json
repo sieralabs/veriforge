@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-slash-fails-empty-segment-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "trailing-slash-fails-empty-segment-guard",
+  "category": "api-contract",
+  "trigger": "A trailing-slash prefix is passed to a key validator that splits on '/' and rejects empty",
+  "guard_missing": "Stripping the trailing slash before validation or using a prefix-aware validator.",
+  "root_cause": "Prefix strings end with / so splitting on / produces an empty segment, causing key validation to",
+  "example": "assertValidKey('a/b/') splits into ['a', 'b', ''] and rejects the trailing empty segment.",
+  "fix_example": "assertTenantScopedKey(id, prefix.endsWith('/') ? prefix.slice(0, -1) : prefix) or use a prefix-specific validator.",
+  "trap": "When trailing slashes are genuinely disallowed in the API's prefix format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/openmotion",
+    "pr_number": 1407,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/openmotion/pull/1407#discussion_r4906302444 at src/infra/storage.ts:559.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

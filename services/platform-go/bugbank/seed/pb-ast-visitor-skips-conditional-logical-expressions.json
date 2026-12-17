@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-visitor-skips-conditional-logical-expressions",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ast-visitor-skips-conditional-logical-expressions",
+  "category": "api-contract",
+  "trigger": "An AST analyzer inspects direct variable initializers without recursing into conditional or",
+  "guard_missing": "Traverse ConditionalExpression and LogicalExpression branches to inspect nested function or value nodes.",
+  "root_cause": "AST analyzer inspects direct initializers without recursing into conditional or logical expressions",
+  "example": "A lint rule checks `export const f = () => {}` but misses",
+  "fix_example": "Recurse into ConditionalExpression branches and LogicalExpression operands when inspecting initializer values.",
+  "trap": "The rule intentionally restricts analysis to top-level static declarations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typescript-eslint/typescript-eslint",
+    "pr_number": 13387,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by StyleShit (MIT); verbatim comment not stored. Source: https://github.com/typescript-eslint/typescript-eslint/pull/13387#discussion_r4959914285 at packages/eslint-plugin/src/rules/require-types-exports.ts:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

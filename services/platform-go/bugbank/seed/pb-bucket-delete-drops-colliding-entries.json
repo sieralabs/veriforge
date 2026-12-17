@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bucket-delete-drops-colliding-entries",
+  "bank": "production",
+  "language": "Go",
+  "class": "bucket-delete-drops-colliding-entries",
+  "category": "data-integrity",
+  "trigger": "Map stores a slice of entries per key for collisions, but delete removes the whole key",
+  "guard_missing": "Filter or remove only the matching entry from the slice before deleting empty key",
+  "root_cause": "Deleting the whole map key when one item matches drops all other colliding items stored in that bucket.",
+  "example": "Deleting map[fingerprint] when one diagnostic matches drops all other colliding discussions in that bucket.",
+  "fix_example": "Filter only the matching item from the bucket slice and delete the key only when empty.",
+  "trap": "All entries in the bucket represent identical items that should be cleared together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reviewdog/reviewdog",
+    "pr_number": 2543,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/reviewdog/reviewdog/pull/2543#discussion_r3249618536 at service/gitlab/gitlab_mr_discussion.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

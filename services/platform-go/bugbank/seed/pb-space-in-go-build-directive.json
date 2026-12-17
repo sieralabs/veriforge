@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-space-in-go-build-directive",
+  "bank": "production",
+  "language": "Go",
+  "class": "space-in-go-build-directive",
+  "category": "api-contract",
+  "trigger": "A Go build constraint is written with a space after //, turning it into a plain comment",
+  "guard_missing": "Use //go:build without a space between // and go:build",
+  "root_cause": "Go build constraint has a space after `//`, causing the Go toolchain to treat it as a plain comment.",
+  "example": "// go:build linux && amd64 is ignored by the Go toolchain, leaving only legacy // +build",
+  "fix_example": "//go:build go1.18 && !go1.28",
+  "trap": "An intentional prose comment mentioning go:build rather than a file-header build constraint.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/sonic",
+    "pr_number": 957,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bytedance/sonic/pull/957#discussion_r3465901358 at loader/moduledata.go:2.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

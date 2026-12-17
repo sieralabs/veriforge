@@ -947,7 +947,7 @@ describe('true zero-code SaaS product homepage', () => {
     expect(ECOSYSTEM_TABS).toHaveLength(5)
     expect(ROADMAP_MOCKUPS).toHaveLength(4)
 
-    expect(LANDING_PROOF_STATS.map((s) => s.value)).toEqual(['$0', '100%', '1034+'])
+    expect(LANDING_PROOF_STATS.map((s) => s.value)).toEqual(['$0', '100%', '1398+'])
     expect(LANDING_STORY_BLOCKS.map((s) => s.eyebrow)).toEqual([
       'ZERO NOISE',
       'BUILT-IN SECURITY',

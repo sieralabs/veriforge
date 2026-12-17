@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-falsy-check-skips-malformed-empty-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "falsy-check-skips-malformed-empty-validation",
+  "category": "api-contract",
+  "trigger": "A typed field is given a malformed falsy value like \"\", [], or {}",
+  "guard_missing": "Check value is None instead of not value before skipping validation",
+  "root_cause": "Using `not value` instead of `value is None` skips validation for malformed empty values.",
+  "example": "if not config.rules: continue skips validating rules=[] when a dict is required",
+  "fix_example": "if value is None: continue; validate(value)",
+  "trap": "When empty falsy values are intentionally treated identically to None or omitted",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/SkillOpt",
+    "pr_number": 173,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/173#discussion_r3652090683 at skillopt_sleep/tasks_file.py:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

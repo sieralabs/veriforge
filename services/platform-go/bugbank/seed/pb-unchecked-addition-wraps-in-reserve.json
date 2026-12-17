@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-addition-wraps-in-reserve",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-addition-wraps-in-reserve",
+  "category": "data-integrity",
+  "trigger": "reserve(additional) computes len + additional without checked_add in release mode",
+  "guard_missing": "Use checked_add or saturating_add when computing new total capacity",
+  "root_cause": "Unchecked len + additional wraps on overflow in release mode, silently reserving insufficient capacity.",
+  "example": "vector.reserve(usize::MAX) wraps len + additional in release mode and silently reserves nothing",
+  "fix_example": "let new_cap = len.checked_add(additional).expect(\"capacity overflow\");",
+  "trap": "Caller validates additional <= isize::MAX - len beforehand",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dtolnay/cxx",
+    "pr_number": 1300,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dtolnay (Apache-2.0); verbatim comment not stored. Source: https://github.com/dtolnay/cxx/pull/1300#discussion_r2265104298 at src/cxx_vector.rs:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

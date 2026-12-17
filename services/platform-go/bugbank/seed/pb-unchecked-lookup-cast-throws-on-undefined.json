@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-lookup-cast-throws-on-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-lookup-cast-throws-on-undefined",
+  "category": "error-handling",
+  "trigger": "A lookup that can return `undefined` is cast to `any` and accessed without a nullish check.",
+  "guard_missing": "Guard against `undefined` or `null` before accessing or assigning properties on the result.",
+  "root_cause": "Casting a possibly-undefined lookup result to any and assigning a property throws a TypeError at runtime.",
+  "example": "Replacing `line instanceof Foo && line.set(v)` with `(line as any)._flag = v` throws when `line` is",
+  "fix_example": "const item = map.get(key); if (item) { item.flag = value; } with proper interface typing.",
+  "trap": "The lookup is guaranteed by invariants to never return undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xtermjs/xterm.js",
+    "pr_number": 5788,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jerch (MIT); verbatim comment not stored. Source: https://github.com/xtermjs/xterm.js/pull/5788#discussion_r4252835782 at src/common/buffer/Buffer.ts:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

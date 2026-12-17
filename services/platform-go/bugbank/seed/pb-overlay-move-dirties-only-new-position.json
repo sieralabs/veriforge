@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overlay-move-dirties-only-new-position",
+  "bank": "production",
+  "language": "Rust",
+  "class": "overlay-move-dirties-only-new-position",
+  "category": "ui-state",
+  "trigger": "Active overlay moves to a new row/position while only the new position is marked dirty",
+  "guard_missing": "Also mark the previous overlay position dirty when it differs from the new position",
+  "root_cause": "Moving an active overlay only dirties the new row, leaving stale overlay text rendered on the previous row.",
+  "example": "IME preedit moves to another row mid-composition, leaving stale preedit text on the old row.",
+  "fix_example": "Track the previous overlay row and mark both previous and current rows dirty when they differ.",
+  "trap": "Full-screen or full-region redraw occurs on every frame regardless of dirty tracking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphamorim/rio",
+    "pr_number": 1919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/raphamorim/rio/pull/1919#discussion_r3930849040 at frontends/rioterm/src/screen/mod.rs:4256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

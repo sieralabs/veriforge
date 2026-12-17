@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tensor-factory-inherits-device-before-numpy",
+  "bank": "production",
+  "language": "Python",
+  "class": "tensor-factory-inherits-device-before-numpy",
+  "category": "api-contract",
+  "trigger": "Calling torch.ones(...).numpy() inside a non-CPU torch.device context",
+  "guard_missing": "Pass device=\"cpu\" to tensor factory before calling .numpy()",
+  "root_cause": "Tensor factory without explicit device=\"cpu\" inherits ambient non-CPU device context, causing .numpy() to raise.",
+  "example": "torch.ones(n, dtype=x.dtype).numpy() raises under with torch.device(\"cuda\")",
+  "fix_example": "window_np = torch.ones(win_len, device=\"cpu\", dtype=input.dtype).numpy()",
+  "trap": "Not a bug if .cpu() is called before .numpy() or device is always CPU",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelscope/FunASR",
+    "pr_number": 4043,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LauraGPT (MIT); verbatim comment not stored. Source: https://github.com/modelscope/FunASR/pull/4043#discussion_r4826068698 at funasr/frontends/utils/stft.py:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

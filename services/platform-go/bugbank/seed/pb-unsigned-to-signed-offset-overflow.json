@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-to-signed-offset-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsigned-to-signed-offset-overflow",
+  "category": "data-integrity",
+  "trigger": "Unsigned position exceeds signed max or adding signed offset overflows signed integer range",
+  "guard_missing": "Widen both operands to i64 before adding and clamping back to u32",
+  "root_cause": "Casting u32 to i32 and adding an i32 offset wraps or panics on large values.",
+  "example": "((pos as i32) + offset).max(0) as u32 wraps or panics on large u32 or offset",
+  "fix_example": "((pos as i64) + (offset as i64)).clamp(0, u32::MAX as i64) as u32",
+  "trap": "Both position and offset are bounded well within half of i32::MAX",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "librespot-org/librespot",
+    "pr_number": 1778,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/librespot-org/librespot/pull/1778#discussion_r4185491254 at connect/src/spirc.rs:1647.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

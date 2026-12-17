@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wildcard-port-invalid-in-match-pattern",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "wildcard-port-invalid-in-match-pattern",
+  "category": "api-contract",
+  "trigger": "URL filter uses host:* wildcard port in Chromium/Electron match pattern",
+  "guard_missing": "omit port from match pattern to match all ports",
+  "root_cause": "Chromium match patterns reject wildcard ports like :*, causing URL filter registration to fail.",
+  "example": "Passing 'http://127.0.0.1:*/files/*' to webRequest.onHeadersReceived fails because Chromium match patterns disallow wildcard ports.",
+  "fix_example": "urls: ['http://127.0.0.1/files/*']",
+  "trap": "Safe in URL globs or routers that explicitly support :* port wildcards.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keybase/client",
+    "pr_number": 29618,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/keybase/client/pull/29618#discussion_r3983674400 at shared/desktop/app/main-window.desktop.tsx:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

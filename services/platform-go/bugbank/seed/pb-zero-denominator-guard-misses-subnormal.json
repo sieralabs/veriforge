@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-denominator-guard-misses-subnormal",
+  "bank": "production",
+  "language": "Python",
+  "class": "zero-denominator-guard-misses-subnormal",
+  "category": "data-integrity",
+  "trigger": "Guarding division only against exact zero denominator while allowing tiny positive subnormals",
+  "guard_missing": "Clamping denominator to a dtype-aware positive epsilon before dividing",
+  "root_cause": "Guarding only against exact zero leaves positive subnormal denominators unguarded, causing division to overflow to inf.",
+  "example": "Checking denom == 0 leaves subnormal float32 variance like 1e-44 unguarded, overflowing division to inf",
+  "fix_example": "denom = denom.clamp(min=torch.finfo(denom.dtype).tiny)",
+  "trap": "Safe when inputs are quantized or bounded away from subnormal float ranges",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/sentence-transformers",
+    "pr_number": 4016,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/sentence-transformers/pull/4016#discussion_r4020057109 at sentence_transformers/sparse_encoder/losses/csr.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

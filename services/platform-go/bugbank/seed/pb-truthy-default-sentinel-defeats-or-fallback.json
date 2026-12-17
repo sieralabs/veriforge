@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-default-sentinel-defeats-or-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "truthy-default-sentinel-defeats-or-fallback",
+  "category": "api-contract",
+  "trigger": "A non-empty default sentinel passes an override check, then `x or fallback` keeps it.",
+  "guard_missing": "Check `x in defaults` instead of `x or fallback` when overriding sentinel defaults.",
+  "root_cause": "Non-empty default sentinels are truthy, so `x or fallback` preserves them instead of overriding.",
+  "example": "After checking `role in (None, \"\", \"default\")`, `role = role or \"override\"` keeps `\"default\"`.",
+  "fix_example": "val = override if val in DEFAULTS else val",
+  "trap": "Not a bug when \"default\" is an explicit user value that should not be overridden.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/SkillOpt",
+    "pr_number": 202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/202#discussion_r3713067928 at skillopt/engine/trainer.py:474.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

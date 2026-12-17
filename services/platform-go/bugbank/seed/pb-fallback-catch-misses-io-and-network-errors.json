@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-catch-misses-io-and-network-errors",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-catch-misses-io-and-network-errors",
+  "category": "error-handling",
+  "trigger": "A download or write fails with OSError or a network exception",
+  "guard_missing": "Catching OSError alongside the custom domain exception before falling back",
+  "root_cause": "Catching only the custom domain exception lets network and filesystem `OSError`s propagate and skip fallback.",
+  "example": "Catching only FFmpegError lets Requests and filesystem OSErrors abort before fallback",
+  "fix_example": "`except (DomainError, OSError):` before running the fallback path.",
+  "trap": "Not a bug when the callee wraps all OSError and network errors into the domain exception",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spotDL/spotify-downloader",
+    "pr_number": 2852,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/spotDL/spotify-downloader/pull/2852#discussion_r4794110002 at spotdl/console/entry_point.py:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

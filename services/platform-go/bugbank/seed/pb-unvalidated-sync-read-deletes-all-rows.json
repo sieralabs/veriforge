@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-sync-read-deletes-all-rows",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-sync-read-deletes-all-rows",
+  "category": "data-integrity",
+  "trigger": "Reconciliation deletes all local rows missing from an upstream read without sanity checks",
+  "guard_missing": "Abort deletion when upstream read fails, is empty, or looks anomalously partial",
+  "root_cause": "Reconciliation deletes all local rows absent from an upstream read without checking for failed",
+  "example": "Upstream query returns empty due to schema/table issue; sync pass wipes all local records",
+  "fix_example": "Abort deletion when upstream read fails or returns anomalously empty/partial results, or require absence across",
+  "trap": "When upstream explicitly signals an empty dataset with a verified complete response",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/auto-ontology",
+    "pr_number": 1056,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yuvalshkolar (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/auto-ontology/pull/1056#discussion_r4959307361 at auto_ontology/ingestion_service/app_chat_memory_scheduler.py:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

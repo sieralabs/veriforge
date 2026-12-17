@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-delay-clamped-below-server-retry-after",
+  "bank": "production",
+  "language": "Rust",
+  "class": "retry-delay-clamped-below-server-retry-after",
+  "category": "api-contract",
+  "trigger": "Server returns `Retry-After` exceeding a hardcoded cap or `Retry-After: 0`.",
+  "guard_missing": "Retry delay is clamped to a fixed max and ignores minimum request spacing.",
+  "root_cause": "Retry delay clamps `Retry-After` to a fixed max and ignores minimum request spacing on `Retry-After: 0`.",
+  "example": "Capping `Retry-After` at 60s retries too early, while `Retry-After: 0` violates 1s spacing.",
+  "fix_example": "let delay = retry_after.unwrap_or(default_wait).max(min_spacing);",
+  "trap": "A client-side max cap is intentionally used to bound total wait time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3461#discussion_r4685938862 at plugins/rig-linear/src/send.rs:548.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aliased-lint-rule-disables-core-rule",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "aliased-lint-rule-disables-core-rule",
+  "category": "api-contract",
+  "trigger": "Linter config sets a plugin-prefixed rule to off after enabling the core rule",
+  "guard_missing": "Avoid overriding an enabled core rule with a later aliased rule entry",
+  "root_cause": "Setting a plugin-prefixed rule alias to off after enabling the core rule overwrites and disables the",
+  "example": "Setting 'typescript/no-unused-vars': 'off' after 'no-unused-vars': 'error' silently disables unused-var checks everywhere.",
+  "fix_example": "Remove the redundant off alias entry so the core rule remains enabled for all target file types.",
+  "trap": "The linter treats the plugin-prefixed rule as completely separate from the core rule.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2976,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2976#discussion_r4668808187 at oxlint.config.ts:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-bypasses-positive-bounds-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "nan-bypasses-positive-bounds-check",
+  "category": "api-contract",
+  "trigger": "A float parsed from config or env is NaN or Inf and checked with <= 0",
+  "guard_missing": "Missing math.isfinite() check before or alongside the positive bounds comparison",
+  "root_cause": "Checking val <= 0 evaluates to False for NaN and Inf, letting invalid floats pass.",
+  "example": "timeout = float(env_val); if timeout <= 0: raise ValueError(...); client = Client(timeout=timeout)",
+  "fix_example": "if not math.isfinite(val) or val <= 0: raise ValueError(...)",
+  "trap": "Not a bug if the value is already validated finite or parsed from a strict integer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jundot/omlx",
+    "pr_number": 2722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/jundot/omlx/pull/2722#discussion_r3792103843 at omlx/engine/distributed.py:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

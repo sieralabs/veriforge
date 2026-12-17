@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-malformed-payload-coerced-to-empty-list",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "malformed-payload-coerced-to-empty-list",
+  "category": "error-handling",
+  "trigger": "HTTP 200 response contains unexpected non-JSON or malformed body such as HTML",
+  "guard_missing": "Schema or shape validation that throws instead of defaulting to an empty array",
+  "root_cause": "Checking Array.isArray with empty-array fallback silently converts malformed or HTML proxy responses into valid empty lists.",
+  "example": "Array.isArray(data?.data) ? data.data : [] silently turns proxy error pages into []",
+  "fix_example": "const validated = validateListResponse(response.data); return validated;",
+  "trap": "When the API legitimately omits the array field to represent an empty list",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "czlonkowski/n8n-mcp",
+    "pr_number": 1239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/czlonkowski/n8n-mcp/pull/1239#discussion_r4598920994 at src/services/n8n-api-client.ts:1557.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

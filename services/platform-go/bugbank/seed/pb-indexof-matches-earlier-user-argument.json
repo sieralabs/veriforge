@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-indexof-matches-earlier-user-argument",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "indexof-matches-earlier-user-argument",
+  "category": "api-contract",
+  "trigger": "Using indexOf instead of lastIndexOf finds an earlier user-supplied occurrence in an argument array.",
+  "guard_missing": "Use lastIndexOf to locate the appended target argument when earlier flags may repeat it.",
+  "root_cause": "Using indexOf matches an earlier user-supplied occurrence of the filename instead of the appended source argument.",
+  "example": "args.indexOf(filename) matches a user flag, inserting extra units in the wrong position.",
+  "fix_example": "const idx = args.lastIndexOf(target); // insert extra items after idx",
+  "trap": "Not a bug if the target string cannot appear in earlier user-supplied arguments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "compiler-explorer/compiler-explorer",
+    "pr_number": 10073,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/compiler-explorer/compiler-explorer/pull/10073#discussion_r4904747782 at lib/base-compiler.ts:1542.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

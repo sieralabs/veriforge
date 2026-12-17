@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-handler-reenters-failing-builder",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-handler-reenters-failing-builder",
+  "category": "error-handling",
+  "trigger": "An HTTP error handler uses the same response builder that rejected the request headers",
+  "guard_missing": "Write the error response directly without content negotiation",
+  "root_cause": "Error handler uses the same response builder that rejected the request header, causing infinite recursion until",
+  "example": "HTMLNotAcceptable calls response Builder.Write which re-checks Accept-Encoding and recurses infinitely",
+  "fix_example": "Write status, headers, and fallback body directly to the raw response writer without invoking the content-negotiating",
+  "trap": "The error handler bypasses content negotiation or uses a raw writer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "miniflux/v2",
+    "pr_number": 4401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/miniflux/v2/pull/4401#discussion_r4067797424 at internal/http/response/html.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

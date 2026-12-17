@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duck-typed-sentinel-spoofable-by-json",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duck-typed-sentinel-spoofable-by-json",
+  "category": "security",
+  "trigger": "Untrusted JSON input includes a sentinel property checked by an instance guard",
+  "guard_missing": "Checking instanceof or non-plain-Object constructor alongside the sentinel property",
+  "root_cause": "Checking only `_bsontype === 'ObjectId'` lets untrusted plain JSON objects spoof a BSON `ObjectId` instance.",
+  "example": "isObjectId checks only value._bsontype === 'ObjectId', allowing plain JSON objects to spoof ObjectId",
+  "fix_example": "Require `val instanceof ObjectId` or `val._bsontype === 'ObjectId'` with a non-`Object` constructor.",
+  "trap": "Input is already validated not to be a plain JSON object",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feathersjs/feathers",
+    "pr_number": 3700,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marshallswain (MIT); verbatim comment not stored. Source: https://github.com/feathersjs/feathers/pull/3700#discussion_r3779952121 at packages/mongodb/src/converters.ts:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

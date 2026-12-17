@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-insensitive-sentinel-check-masks-literal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-insensitive-sentinel-check-masks-literal",
+  "category": "api-contract",
+  "trigger": "Config value is compared case-insensitively against a lowercase sentinel keyword",
+  "guard_missing": "Exact case-sensitive comparison when uppercase values are valid literals",
+  "root_cause": "Lowercasing config value before comparing against 'auto' misinterprets valid uppercase literal 'AUTO' as the automatic sentinel.",
+  "example": "Checking val.toLowerCase() === 'auto' treats literal 'AUTO' as automatic mode",
+  "fix_example": "return !value || value === \"auto\" ? defaultChar : value;",
+  "trap": "When the configuration specification explicitly defines the sentinel as case-insensitive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conventional-changelog/commitlint",
+    "pr_number": 5101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/conventional-changelog/commitlint/pull/5101#discussion_r4505446904 at @commitlint/cli/src/cli.ts:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

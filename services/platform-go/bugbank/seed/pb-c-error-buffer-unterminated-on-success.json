@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-c-error-buffer-unterminated-on-success",
+  "bank": "production",
+  "language": "Rust",
+  "class": "c-error-buffer-unterminated-on-success",
+  "category": "api-contract",
+  "trigger": "C API error getter returns without NUL-terminating output buffer when no error occurred",
+  "guard_missing": "Write NUL byte at buffer start when buffer is non-NULL and capacity is positive",
+  "root_cause": "Error-retrieval function returns early when no error occurred without writing a NUL terminator to the caller",
+  "example": "C error-retrieval function returns early on success, leaving reused or uninitialized caller buffer unterminated.",
+  "fix_example": "if !buf.is_null() && cap > 0 { *buf = 0; } before returning when no error is",
+  "trap": "Caller explicitly checks return length or zero-initializes buffer before every call.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphamorim/rio",
+    "pr_number": 2157,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/raphamorim/rio/pull/2157#discussion_r4830692934 at librio/src/capi.rs:1534.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

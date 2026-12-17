@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-outer-budget-misses-inner-variant-expansion",
+  "bank": "production",
+  "language": "Go",
+  "class": "outer-budget-misses-inner-variant-expansion",
+  "category": "resource-lifecycle",
+  "trigger": "scanner bounds outer token starts but inner loop generates unbounded delimiter-stripped variants",
+  "guard_missing": "enforcing a shared candidate budget across both outer starts and inner variants",
+  "root_cause": "Outer loop bounds word starts, but inner loop generates unbounded delimiter-stripped variants per start.",
+  "example": "bounding to 16 word starts still tests 2049 candidates for 2048 leading parens",
+  "fix_example": "for variant := ...; budget > 0; budget-- { ... }",
+  "trap": "Inner loop is bounded by a small constant or total input length is capped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Gentleman-Programming/gentle-ai",
+    "pr_number": 6451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Gentleman-Programming/gentle-ai/pull/6451#discussion_r4863612509 at internal/reviewtransaction/artifact_admission.go:1043.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

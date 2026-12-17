@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-build-tag-excludes-called-helper",
+  "bank": "production",
+  "language": "Go",
+  "class": "build-tag-excludes-called-helper",
+  "category": "api-contract",
+  "trigger": "Unconstrained file calls helper defined in build-tagged file",
+  "guard_missing": "Move shared helper to a file matching all caller build tags",
+  "root_cause": "Unconstrained file calls helper defined in Cgo-only build-tagged file, causing undefined symbol errors in pure-Go builds.",
+  "example": "Building with pure-Go tags compiles the wrapper but fails because the helper is in a Cgo-only file.",
+  "fix_example": "Move shared helper into a file whose build tags include all caller build configurations.",
+  "trap": "Not a bug when the caller file carries the same build constraints as the helper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-vgo/robotgo",
+    "pr_number": 808,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-vgo/robotgo/pull/808#discussion_r4203886422 at robotgo_pub.go:299. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-vgo/robotgo/pull/808#discussion_r4203886320 at robotgo_fn_v1.go:1.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-json-stringify-in-error-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-json-stringify-in-error-handler",
+  "category": "error-handling",
+  "trigger": "Error formatter calls JSON.stringify on unknown error value",
+  "guard_missing": "Wrap JSON.stringify in try/catch with String(error) fallback",
+  "root_cause": "Error formatter calls `JSON.stringify(error)` without `try/catch`, throwing on circular objects and masking the original error.",
+  "example": "Error logging helper calls JSON.stringify(err) without catching circular reference TypeError",
+  "fix_example": "try { return JSON.stringify(err) ?? String(err); } catch { return String(err); }",
+  "trap": "Input is guaranteed to be a plain acyclic JSON-serializable object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "airbnb/visx",
+    "pr_number": 2008,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/airbnb/visx/pull/2008#discussion_r3396809281 at scripts/performRelease/performLernaRelease.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

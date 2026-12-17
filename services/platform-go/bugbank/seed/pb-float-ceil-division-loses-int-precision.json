@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-ceil-division-loses-int-precision",
+  "bank": "production",
+  "language": "Python",
+  "class": "float-ceil-division-loses-int-precision",
+  "category": "data-integrity",
+  "trigger": "Using math.ceil(a / b) on integers, converting to float64 before ceiling",
+  "guard_missing": "Using exact integer ceiling division (a + b - 1) // b",
+  "root_cause": "math.ceil(a / b) converts integers to float64 before ceiling, losing precision above 2^53.",
+  "example": "Computing chunk count with math.ceil(n / chunk_size) loses precision for integers above 2^53",
+  "fix_example": "num_chunks = (total + chunk_size - 1) // chunk_size",
+  "trap": "Safe when numerator is guaranteed within exact float64 integer range",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/sentence-transformers",
+    "pr_number": 3920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/sentence-transformers/pull/3920#discussion_r3911656100 at sentence_transformers/sentence_transformer/model.py:1166. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/sentence-transformers/pull/3920#discussion_r3911656029 at sentence_transformers/cross_encoder/model.py:311.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

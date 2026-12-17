@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-dup-error-mutates-stdin-fd",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-dup-error-mutates-stdin-fd",
+  "category": "error-handling",
+  "trigger": "Ignoring error from dup() and passing the zero-value fd to CloseOnExec",
+  "guard_missing": "Checking err != nil before calling unix.CloseOnExec(dupFD)",
+  "root_cause": "Ignoring dup() error leaves dupFD at zero, causing CloseOnExec(0) to mutate stdin's flags.",
+  "example": "unix.Dup fails returning dupFD=0, and unix.CloseOnExec(0) sets close-on-exec on stdin",
+  "fix_example": "newFD, err := dup(fd); if err != nil { return err }; closeOnExec(newFD)",
+  "trap": "When the error is checked before using the returned file descriptor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "panjf2000/gnet",
+    "pr_number": 744,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/panjf2000/gnet/pull/744#discussion_r2646734189 at client_unix.go:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

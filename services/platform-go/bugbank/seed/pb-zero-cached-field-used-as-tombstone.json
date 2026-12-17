@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-cached-field-used-as-tombstone",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-cached-field-used-as-tombstone",
+  "category": "data-integrity",
+  "trigger": "Caller overwrites slice element with struct literal leaving unexported hash field zero",
+  "guard_missing": "Separate deleted/tombstone flag instead of overloading zero-value unexported field",
+  "root_cause": "Using zero-value unexported hash field as tombstone hides valid struct-literal replacements that leave hash zero.",
+  "example": "Loop skips entries with hash == 0 as deleted, hiding valid struct-literal replacements",
+  "fix_example": "Track deleted slots with a dedicated boolean tombstone flag instead of overloading zero-value hash.",
+  "trap": "All mutations go through internal constructors that always populate non-zero hash",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/sonic",
+    "pr_number": 1009,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bytedance/sonic/pull/1009#discussion_r4375842334 at ast/buffer.go:328.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

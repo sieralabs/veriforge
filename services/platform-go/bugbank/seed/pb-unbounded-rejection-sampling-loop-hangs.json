@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-rejection-sampling-loop-hangs",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-rejection-sampling-loop-hangs",
+  "category": "error-handling",
+  "trigger": "Sampling negative items in a while loop until finding ones differing from positive item",
+  "guard_missing": "Maximum attempt counter or distinct-item check to fail fast on homogeneous batches",
+  "root_cause": "Rejection-sampling `while` loop retries forever without an attempt bound when all pool items equal the",
+  "example": "A while loop skipping candidates equal to the target spins forever when all pool items match.",
+  "fix_example": "Track `attempts += 1` and raise `ValueError` once `attempts > max_attempts` without enough distinct negatives.",
+  "trap": "Not a bug if the pool is guaranteed to contain at least one distinct item",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "recommenders-team/recommenders",
+    "pr_number": 2339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by miguelgfierro (MIT); verbatim comment not stored. Source: https://github.com/recommenders-team/recommenders/pull/2339#discussion_r3322428922 at recommenders/models/deeprec/io/torch/sequential_iterator.py:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

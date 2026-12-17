@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-key-diverges-from-empty-string",
+  "bank": "production",
+  "language": "Python",
+  "class": "omitted-key-diverges-from-empty-string",
+  "category": "api-contract",
+  "trigger": "Code checks 'key not in dict' to infer an unfinished state when null values omit the key",
+  "guard_missing": "Treat omitted reasoning key consistently with empty reasoning or check finish state",
+  "root_cause": "Omitting `null` keys makes `\"key\" not in dict` treat absent reasoning as unfinished, unlike empty string.",
+  "example": "Server omitting reasoning=None causes valid fenced answer to be discarded as unfinished reasoning",
+  "fix_example": "Distinguish parsed answers from unfinished reasoning, or treat omitted key identically to empty string.",
+  "trap": "Key presence is guaranteed by the protocol to mean reasoning was completed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-lightning",
+    "pr_number": 684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-lightning/pull/684#discussion_r4500494738 at examples/swe_smith/agents/smith_agent.py:899.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

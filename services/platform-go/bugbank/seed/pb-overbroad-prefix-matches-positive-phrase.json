@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overbroad-prefix-matches-positive-phrase",
+  "bank": "production",
+  "language": "Python",
+  "class": "overbroad-prefix-matches-positive-phrase",
+  "category": "api-contract",
+  "trigger": "A refusal-detection prefix list includes a truncated phrase that also starts affirmative responses",
+  "guard_missing": "Use complete negative contractions like 'sorry, i can't' instead of 'sorry, i can'",
+  "root_cause": "Truncated refusal prefix 'sorry, i can' also matches affirmative responses like 'Sorry, I can help'.",
+  "example": "'sorry, i can' matches 'Sorry, I can help with that' as a refusal",
+  "fix_example": "Replace 'sorry, i can' with explicit negative prefixes like \"sorry, i can't\" and \"sorry, i cannot\".",
+  "trap": "The prefix includes the full negative verb or contraction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/SkillOpt",
+    "pr_number": 198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/198#discussion_r3713048002 at skillopt_sleep/judges.py:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

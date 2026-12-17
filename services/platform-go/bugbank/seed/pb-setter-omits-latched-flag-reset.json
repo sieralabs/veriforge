@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setter-omits-latched-flag-reset",
+  "bank": "production",
+  "language": "Go",
+  "class": "setter-omits-latched-flag-reset",
+  "category": "data-integrity",
+  "trigger": "A setter updates a limit or mode on a reusable collector without resetting its latched",
+  "guard_missing": "Reset the latched completion or early-stop flag whenever the configuring setter is called",
+  "root_cause": "Setter updates `earlyStopN` on a reusable collector without resetting the latched `earlyStopped` flag from prior",
+  "example": "SetLimit(n) updates limitN but leaves limitReached=true from a prior run, misreporting subsequent full scans",
+  "fix_example": "func (c *Collector) SetEarlyStop(n int) { c.earlyStopN = n; c.earlyStopped = false }",
+  "trap": "Single-use objects that are never reconfigured or invoked more than once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "blevesearch/bleve",
+    "pr_number": 2385,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/blevesearch/bleve/pull/2385#discussion_r3658116166 at search/collector/topn.go:707.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

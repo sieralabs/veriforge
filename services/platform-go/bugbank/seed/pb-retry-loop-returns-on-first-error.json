@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-loop-returns-on-first-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "retry-loop-returns-on-first-error",
+  "category": "error-handling",
+  "trigger": "First attempt inside a retry loop returns an error",
+  "guard_missing": "Continue to next iteration instead of returning on non-final attempt",
+  "root_cause": "Returning inside the Err branch of a retry loop aborts on the first failure without retrying.",
+  "example": "for _ in 0..max_retries { if let Err(e) = call().await { return; } }",
+  "fix_example": "for i in 0..max_retries { if call().is_ok() { break; } sleep(delay); } (continue on non-final error).",
+  "trap": "Error is explicitly non-retryable and should abort immediately",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aome510/spotify-player",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/aome510/spotify-player/pull/1076#discussion_r3945344921 at spotify_player/src/client/mod.rs:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

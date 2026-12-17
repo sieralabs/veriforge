@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dst-gap-datetime-silently-shifted",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dst-gap-datetime-silently-shifted",
+  "category": "api-contract",
+  "trigger": "User enters a local datetime in a daylight-saving spring-forward gap",
+  "guard_missing": "No check comparing parsed local time components against the original input string",
+  "root_cause": "JavaScript Date silently shifts nonexistent local times in a DST spring-forward gap without throwing or flagging an",
+  "example": "JS Date parses 2027-03-14T02:30 in America/New_York as 03:30 without throwing or flagging an error",
+  "fix_example": "Compare parsed local date/time components against the original input string and reject with a validation error if shifted.",
+  "trap": "When the datetime is in UTC or a timezone without DST transitions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluesky-social/social-app",
+    "pr_number": 12717,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ds-boyce (MIT); verbatim comment not stored. Source: https://github.com/bluesky-social/social-app/pull/12717#discussion_r4951784372 at src/features/polls/EndDatePicker/index.web.tsx:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

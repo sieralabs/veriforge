@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-zero-probe-fails-on-empty-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "range-zero-probe-fails-on-empty-resource",
+  "category": "api-contract",
+  "trigger": "HTTP GET with Range: bytes=0-0 is sent for a zero-byte resource",
+  "guard_missing": "Handling HTTP 416 Range Not Satisfiable as empty resource or using HEAD",
+  "root_cause": "Requesting Range bytes=0-0 on a zero-byte resource is unsatisfiable and triggers HTTP 416 instead of 200/206.",
+  "example": "Stat via Range: bytes=0-0 receives 416 instead of 206/200 for 0-byte blob",
+  "fix_example": "if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable { return emptyDescriptor() } // or use HEAD",
+  "trap": "Target resources are guaranteed to be non-empty",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "distribution/distribution",
+    "pr_number": 5009,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by milosgajdos (Apache-2.0); verbatim comment not stored. Source: https://github.com/distribution/distribution/pull/5009#discussion_r4260865004 at internal/client/repository.go:1038.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

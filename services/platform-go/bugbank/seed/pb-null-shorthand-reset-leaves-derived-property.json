@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-shorthand-reset-leaves-derived-property",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-shorthand-reset-leaves-derived-property",
+  "category": "ui-state",
+  "trigger": "Shorthand property handles null with an early return without resetting its derived property",
+  "guard_missing": "Resetting the derived property when the shorthand is explicitly null",
+  "root_cause": "Returning early on fontVariant: null without resetting fontFeatureSettings leaves an earlier style's feature settings active.",
+  "example": "fontVariant: null returns early, leaving an earlier style's fontFeatureSettings active",
+  "fix_example": "if (value == null) { nextStyle.fontVariant = value; nextStyle.fontFeatureSettings ??= 'normal'; continue; }",
+  "trap": "The shorthand never writes to any secondary or derived properties",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2937,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2937#discussion_r4402673505 at packages/react-native-web/src/exports/StyleSheet/preprocess.js:259.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
