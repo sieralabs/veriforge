@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pathname-chmod-after-open-toctou",
+  "bank": "production",
+  "language": "Go",
+  "class": "pathname-chmod-after-open-toctou",
+  "category": "security",
+  "trigger": "Calling chmod by pathname after opening a file in a shared directory",
+  "guard_missing": "Applying permissions via fchmod on the already-open file descriptor",
+  "root_cause": "Calling chmod by pathname after open lets an attacker swap the entry with a hard link to an outside file.",
+  "example": "f, err := root.OpenFile(name, ...); root.Chmod(name, mode) // swap race",
+  "fix_example": "f, err := openFile(name, ...); err = f.Chmod(mode)",
+  "trap": "Permissions are set atomically at open time or via file.Chmod on the handle",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mikefarah/yq",
+    "pr_number": 2965,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mikefarah/yq/pull/2965#discussion_r4488819685 at pkg/yqlib/printer_writer.go:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

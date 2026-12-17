@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-percent-encoding-corrupts-url-hostname",
+  "bank": "production",
+  "language": "Python",
+  "class": "percent-encoding-corrupts-url-hostname",
+  "category": "api-contract",
+  "trigger": "Percent-encoding a user parameter with safe='' before substituting into a URL hostname.",
+  "guard_missing": "Distinguishing netloc/hostname substitutions from path/query substitutions when encoding.",
+  "root_cause": "Percent-encoding all special characters with safe=\"\" corrupts hostnames when the parameter is substituted into a netloc.",
+  "example": "url = f'https://{quote(user, safe=\"\")}.example.com/'",
+  "fix_example": "Encode with safe chars for netloc or apply strict encoding only to path and query",
+  "trap": "When the placeholder is only ever used in the URL path or query.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sherlock-project/sherlock",
+    "pr_number": 2849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sherlock-project/sherlock/pull/2849#discussion_r3009123080 at sherlock_project/sherlock.py:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

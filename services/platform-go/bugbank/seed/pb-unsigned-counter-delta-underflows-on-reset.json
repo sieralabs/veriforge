@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-counter-delta-underflows-on-reset",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsigned-counter-delta-underflows-on-reset",
+  "category": "data-integrity",
+  "trigger": "Subtracting previous cumulative uint32 metric from current value after a pool reset decreases it.",
+  "guard_missing": "Check current >= previous before subtracting, or use a gauge instead of delta loop.",
+  "root_cause": "Subtracting previous uint32 counter from a smaller post-reset value underflows to ~4.29e9, hanging the increment loop.",
+  "example": "Computing delta := cur - prev on uint32 counters wraps to ~4.29e9 on reset, hanging the loop.",
+  "fix_example": "Use SetGauge(cur) or Add(cur - prev) only when cur >= prev.",
+  "trap": "Not a bug if the underlying counter is strictly monotonic and can never reset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gofr-dev/gofr",
+    "pr_number": 4611,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Umang01-hash (Apache-2.0); verbatim comment not stored. Source: https://github.com/gofr-dev/gofr/pull/4611#discussion_r4715611783 at pkg/gofr/datasource/redis/pool_metrics.go:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

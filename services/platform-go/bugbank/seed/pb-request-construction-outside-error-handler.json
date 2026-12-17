@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-request-construction-outside-error-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "request-construction-outside-error-handler",
+  "category": "error-handling",
+  "trigger": "Constructing Request object from incoming HTTP event outside try/catch error handler",
+  "guard_missing": "Moving Request construction inside the try block so onError handles throws",
+  "root_cause": "Constructing the Request object outside the try block lets throws (e.g., TRACE method) bypass onError and crash.",
+  "example": "createUwsRequest() throws on TRACE method before try block, crashing uWS callback",
+  "fix_example": "try { const request = createRequest(req); ... } catch (err) { return onError(err); }",
+  "trap": "Request constructor never throws or outer framework catches synchronous throws",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/remix",
+    "pr_number": 11963,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/remix-run/remix/pull/11963#discussion_r4168931562 at packages/node-serve/src/lib/server.ts:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

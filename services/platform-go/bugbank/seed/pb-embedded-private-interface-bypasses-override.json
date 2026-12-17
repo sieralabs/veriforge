@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-embedded-private-interface-bypasses-override",
+  "bank": "production",
+  "language": "Go",
+  "class": "embedded-private-interface-bypasses-override",
+  "category": "api-contract",
+  "trigger": "Caller type-asserts an embedded-capable type to a private interface and calls its internal",
+  "guard_missing": "Dispatch through the public overridable method instead of the promoted private method",
+  "root_cause": "Type-asserting an embedded struct to a private interface dispatches to the promoted method",
+  "example": "if mf, ok := f.(privateIface); ok { mf.internalSet(v) } skips outer struct's Set(v) override",
+  "fix_example": "Dispatch through the public overridable method Set(val) instead of private interface method",
+  "trap": "When the type cannot be embedded externally or the outer override is intentionally bypassed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "urfave/cli",
+    "pr_number": 2510,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kimjooyoon (MIT); verbatim comment not stored. Source: https://github.com/urfave/cli/pull/2510#discussion_r4392893352 at command.go:458.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

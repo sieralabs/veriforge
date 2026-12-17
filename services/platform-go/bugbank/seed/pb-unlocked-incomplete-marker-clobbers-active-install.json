@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-incomplete-marker-clobbers-active-install",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-incomplete-marker-clobbers-active-install",
+  "category": "concurrency",
+  "trigger": "Two processes concurrently install the same target and treat an existing incomplete",
+  "guard_missing": "No exclusive interprocess lock is held before cleaning up directories marked as incomplete.",
+  "root_cause": "Concurrent installer treats another process's active incomplete marker as crashed without holding an",
+  "example": "Process B sees Process A's incomplete marker, deletes A's live directory, and corrupts",
+  "fix_example": "Acquire an exclusive per-target lock before checking or removing incomplete markers, or use",
+  "trap": "An exclusive per-target lock is acquired before checking or removing incomplete markers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asdf-vm/asdf",
+    "pr_number": 2303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2303#discussion_r3915046616 at internal/versions/versions.go:162. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2303#discussion_r3904815797 at internal/versions/versions.go:165.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

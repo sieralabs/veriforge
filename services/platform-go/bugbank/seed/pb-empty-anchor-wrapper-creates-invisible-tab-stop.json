@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-anchor-wrapper-creates-invisible-tab-stop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-anchor-wrapper-creates-invisible-tab-stop",
+  "category": "ui-state",
+  "trigger": "Child preview component returns null while outer anchor element remains mounted",
+  "guard_missing": "Hiding or omitting the anchor when its child content renders nothing",
+  "root_cause": "Child preview returning null leaves the wrapping anchor in the DOM as an invisible tab stop.",
+  "example": "When an image preview fails and returns null, the wrapping anchor stays in the DOM as an invisible tab stop.",
+  "fix_example": "Hide or omit the anchor element when its child content is empty.",
+  "trap": "The anchor has visible fallback text or an aria-label representing a valid link",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "m1k1o/neko",
+    "pr_number": 745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dhananjay6561 (Apache-2.0); verbatim comment not stored. Source: https://github.com/m1k1o/neko/pull/745#discussion_r4653379481 at client/src/plugins/chat/Markdown.tsx:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-step-scoped-state-leaks-across-skipped-step",
+  "bank": "production",
+  "language": "Python",
+  "class": "step-scoped-state-leaks-across-skipped-step",
+  "category": "data-integrity",
+  "trigger": "A per-step tracking flag is set before step() and only cleared inside step()",
+  "guard_missing": "Clear or scope tracking state to the batch/step lifecycle when step() is skipped",
+  "root_cause": "Tracking unscaled optimizers only clears inside optimizer_step, so skipping step() leaves stale state into the next batch.",
+  "example": "unscale_gradients() records optimizer ID, but skipping opt.step() leaves it stale for next batch",
+  "fix_example": "Scope unscale tracking to the step/batch lifecycle or clear it when a step is skipped.",
+  "trap": "When step() is guaranteed to run on every iteration without exception or skip",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lightning-AI/pytorch-lightning",
+    "pr_number": 22306,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Subodh-17 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Lightning-AI/pytorch-lightning/pull/22306#discussion_r4818044418 at src/lightning/pytorch/plugins/precision/amp.py:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

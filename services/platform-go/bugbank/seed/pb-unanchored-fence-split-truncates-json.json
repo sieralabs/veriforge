@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-fence-split-truncates-json",
+  "bank": "production",
+  "language": "Python",
+  "class": "unanchored-fence-split-truncates-json",
+  "category": "api-contract",
+  "trigger": "Splitting markdown code block on first closing fence when JSON string contains backticks",
+  "guard_missing": "Anchor closing fence regex to line start since JSON strings forbid raw newlines",
+  "root_cause": "Splitting on the first ``` truncates JSON when a string value contains triple backticks.",
+  "example": "text.split(\"```\", 1)[0] truncates {\"cmd\": \"run ```pip install```\"}",
+  "fix_example": "closing = re.search(r\"^[ \\t]*```\", text, re.MULTILINE) or re.search(\"```\", text); text = text[:closing.start()]",
+  "trap": "Only valid if input format guarantees fences never appear inside string literals",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "run-llama/llama_index",
+    "pr_number": 24840,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (MIT); verbatim comment not stored. Source: https://github.com/run-llama/llama_index/pull/24840#discussion_r4889343168 at llama-index-core/llama_index/core/output_parsers/utils.py:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

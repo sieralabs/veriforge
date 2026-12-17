@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-jsonc-parsed-without-stripping-comments",
+  "bank": "production",
+  "language": "Go",
+  "class": "jsonc-parsed-without-stripping-comments",
+  "category": "api-contract",
+  "trigger": "A .jsonc file containing comments is passed to the loader",
+  "guard_missing": "Strip comments before calling standard JSON parser on .jsonc files",
+  "root_cause": "Loader advertises .jsonc support but passes raw bytes directly to strict JSON parser without stripping comments.",
+  "example": "Routing `case JSON, JSONC:` directly into `json.Unmarshal` fails on valid JSONC",
+  "fix_example": "case JSONC: raw = stripJSONComments(raw); json.Unmarshal(raw, &out)",
+  "trap": "JSON parser is configured to allow comments and trailing commas",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JanDeDobbeleer/oh-my-posh",
+    "pr_number": 7655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7655#discussion_r3554359072 at src/config/data.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

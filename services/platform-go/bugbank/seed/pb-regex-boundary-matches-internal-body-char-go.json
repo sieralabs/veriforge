@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-boundary-matches-internal-body-char-go",
+  "bank": "production",
+  "language": "Go",
+  "class": "regex-boundary-matches-internal-body-char",
+  "category": "api-contract",
+  "trigger": "Token longer than max bound contains a character that is also a word boundary",
+  "guard_missing": "Exact length or non-body-character boundary assertion",
+  "root_cause": "Word boundary assertion treats `-` as a boundary, so overlong tokens containing `-` match up to that `-`.",
+  "example": "Bounded regex with word boundary matches prefix up to internal hyphen in overlong tokens.",
+  "fix_example": "Use exact length quantifiers or boundary assertions that do not match characters allowed inside the token body.",
+  "trap": "Boundary character cannot appear inside the matched token body",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/trivy",
+    "pr_number": 11587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nikpivkin (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/trivy/pull/11587#discussion_r4942885875 at pkg/fanal/secret/builtin-rules.go:1077. Merged near-duplicate pattern: Generalized pattern from public PR review comment by nettee (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/open-design/pull/9836#discussion_r4841630665 at apps/web/src/runtime/speaker-notes.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

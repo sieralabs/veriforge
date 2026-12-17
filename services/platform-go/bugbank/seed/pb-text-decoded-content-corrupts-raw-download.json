@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-text-decoded-content-corrupts-raw-download",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "text-decoded-content-corrupts-raw-download",
+  "category": "data-integrity",
+  "trigger": "File download generator serves UTF-8 decoded and normalized string instead of raw bytes",
+  "guard_missing": "Stream raw bytes from the source file for binary or verbatim downloads",
+  "root_cause": "Serving UTF-8 decoded text with stripped BOM and normalized line endings corrupts binary and non-UTF-8",
+  "example": "Serving a file read as UTF-8 text (stripping BOM and normalizing CRLF) for a download",
+  "fix_example": "Stream raw bytes from source path with createReadStream(source) instead of returning decoded text.",
+  "trap": "Not a bug when the endpoint intentionally serves normalized UTF-8 text instead of raw downloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hexojs/hexo",
+    "pr_number": 5807,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevenjoezhang (MIT); verbatim comment not stored. Source: https://github.com/hexojs/hexo/pull/5807#discussion_r4748423444 at lib/plugins/generator/code.ts:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

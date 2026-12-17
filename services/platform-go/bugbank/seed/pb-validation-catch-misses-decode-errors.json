@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-catch-misses-decode-errors",
+  "bank": "production",
+  "language": "Python",
+  "class": "validation-catch-misses-decode-errors",
+  "category": "error-handling",
+  "trigger": "Receive loop catches schema ValidationError while upstream decode raises JSONDecodeError",
+  "guard_missing": "Catch or normalize all deserialization and decode exceptions before processing.",
+  "root_cause": "Receive loop catches only `ValidationError`, letting upstream `JSONDecodeError` or `UnicodeDecodeError`",
+  "example": "try: publish_bytes(msg) except ValidationError: continue # UnicodeDecodeError still crashes loop",
+  "fix_example": "Catch `(ValidationError, ValueError, UnicodeDecodeError, json.JSONDecodeError)` or normalize decode failures before",
+  "trap": "Upstream decoder already wraps all parse and encoding failures into",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "exo-explore/exo",
+    "pr_number": 2128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/exo-explore/exo/pull/2128#discussion_r3326363147 at src/exo/routing/router.py:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

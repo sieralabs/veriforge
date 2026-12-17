@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-evaluated-none-conflated-with-absent-sentinel",
+  "bank": "production",
+  "language": "Python",
+  "class": "evaluated-none-conflated-with-absent-sentinel",
+  "category": "api-contract",
+  "trigger": "An AST or config default expression evaluates to None and is checked with is not None",
+  "guard_missing": "Distinguish an absent default sentinel from a present expression that evaluates to None",
+  "root_cause": "Checking if default is not None conflates an absent default with a present default expression evaluating to None.",
+  "example": "def f(*, a=None) evaluates ast.Constant(None) to None, then skips binding a",
+  "fix_example": "Use a distinct ABSENT sentinel or check default_node is not None before evaluating and binding.",
+  "trap": "When None is genuinely impossible as a valid evaluated default value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 3191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by himanshu748 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/3191#discussion_r4618791403 at src/smolagents/local_python_executor.py:505.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

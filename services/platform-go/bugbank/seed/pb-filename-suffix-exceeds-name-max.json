@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filename-suffix-exceeds-name-max",
+  "bank": "production",
+  "language": "Go",
+  "class": "filename-suffix-exceeds-name-max",
+  "category": "api-contract",
+  "trigger": "An identifier validated up to NAME_MAX has a suffix appended when creating a file",
+  "guard_missing": "Reserve space for appended suffixes and random tokens when validating max identifier length",
+  "root_cause": "Validating identifier length up to NAME_MAX without reserving suffix space causes ENAMETOOLONG when appending",
+  "example": "A 249-byte ID passes length validation, then fmt.Sprintf('%s-%d-', id, num) exceeds 255-byte NAME_MAX",
+  "fix_example": "Reserve max suffix length when validating identifier length, or truncate/hash the temp dir prefix.",
+  "trap": "Not a bug if the identifier is never embedded in a single path component",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperledger/fabric",
+    "pr_number": 5601,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pfi79 (Apache-2.0); verbatim comment not stored. Source: https://github.com/hyperledger/fabric/pull/5601#discussion_r4906265115 at core/ledger/kvledger/kv_ledger_provider.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

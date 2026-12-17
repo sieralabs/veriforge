@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-selection-cache-overwrites-mouseup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-selection-cache-overwrites-mouseup",
+  "category": "ui-state",
+  "trigger": "Mousemove handler reads native selection before browser updates it, leaving stale cache",
+  "guard_missing": "No recheck of live native selection at mouseup before restoring cached range",
+  "root_cause": "Mousemove reads native selection before browser updates it, leaving a stale cache that overwrites mouseup.",
+  "example": "Drag returns to start block in one mousemove; getSelection() is stale, so mouseup restores old range",
+  "fix_example": "Reconcile the cached selection against the live native selection on mouseup before restoring.",
+  "trap": "When selection state is updated synchronously before the mousemove listener runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "marktext/marktext",
+    "pr_number": 6066,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jocs (MIT); verbatim comment not stored. Source: https://github.com/marktext/marktext/pull/6066#discussion_r4558763473 at packages/muya/src/selection/TextSelection.ts:302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

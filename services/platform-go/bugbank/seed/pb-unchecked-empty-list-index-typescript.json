@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-empty-list-index-typescript",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-empty-list-index",
+  "category": "error-handling",
+  "trigger": "Input list is empty when handler indexes its first element",
+  "guard_missing": "Check that the list is non-empty before indexing element zero",
+  "root_cause": "Indexing element zero of an optional list without checking emptiness raises IndexError when empty.",
+  "example": "Calling items[0] on an optional upload list raises IndexError when no file is uploaded.",
+  "fix_example": "if files and is_image(files[0]):",
+  "trap": "List is guaranteed non-empty by prior validation or schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nolimits4web/swiper",
+    "pr_number": 3291,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Maxklebe (MIT); verbatim comment not stored. Source: https://github.com/nolimits4web/swiper/pull/3291#discussion_r336900352 at src/components/core/check-overflow/index.js:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

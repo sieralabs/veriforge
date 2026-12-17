@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-newline-flushes-held-continuation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "missing-newline-flushes-held-continuation",
+  "category": "api-contract",
+  "trigger": "Chunked formatter processes a chunk with no internal newline and rposition falls back to len()",
+  "guard_missing": "Return 0 (hold entire buffer) instead of len() when no newline exists",
+  "root_cause": "rposition('\\n').map_or(buf.len(), |i| i + 1) flushes a single-line chunk instead of holding it for continuation.",
+  "example": "rposition('\\n').map_or(buf.len(), |i| i + 1) flushes the only line instead of holding it",
+  "fix_example": "let last_line = buf.iter().rposition(|&b| b == b'\\n').map_or(0, |i| i + 1);",
+  "trap": "Not a bug if the chunk is the final chunk with no continuation expected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uutils/coreutils",
+    "pr_number": 17575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/uutils/coreutils/pull/17575#discussion_r4956195540 at src/uu/fmt/src/fmt.rs:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

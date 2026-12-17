@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negated-conjunction-allows-null-deref",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "negated-conjunction-allows-null-deref",
+  "category": "error-handling",
+  "trigger": "First operand is truthy while second operand is null or undefined",
+  "guard_missing": "Early return checks !a && !b instead of !a || !b before dereferencing b",
+  "root_cause": "Early return checks !a && !b instead of !a || !b, allowing null dereference when b is missing.",
+  "example": "Guard if (!ref && !el) return allows el.prop dereference when ref is truthy and el is undefined",
+  "fix_example": "Guard with if (!a || !b) return, or use optional chaining before dereferencing.",
+  "trap": "Both operands are guaranteed non-null whenever either one is truthy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nolimits4web/swiper",
+    "pr_number": 5296,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ha-akelius (MIT); verbatim comment not stored. Source: https://github.com/nolimits4web/swiper/pull/5296#discussion_r772237847 at src/angular/src/swiper.component.ts:463.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

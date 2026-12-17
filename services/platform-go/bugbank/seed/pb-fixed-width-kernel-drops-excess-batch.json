@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-width-kernel-drops-excess-batch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fixed-width-kernel-drops-excess-batch",
+  "category": "data-integrity",
+  "trigger": "Caller passes a batch size larger than the fixed-width kernel's lane capacity.",
+  "guard_missing": "Chunk batches to the kernel's maximum lane count or dispatch to a wider instantiation.",
+  "root_cause": "Caller passes a batch larger than the fixed-width kernel's lane cap, silently dropping excess items.",
+  "example": "SIMD search passes 10-query batch to an 8-lane kernel that loops `0..nq.min(8)`, silently dropping queries 8 and",
+  "fix_example": "Chunk batches to the kernel's maximum lane count or dispatch to a wider instantiation.",
+  "trap": "Caller chunks or pads batches to at most the kernel's fixed lane count before calling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/485#discussion_r3737777847 at turbovec/src/search.rs:3847.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-load-assumes-dict-without-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "json-load-assumes-dict-without-check",
+  "category": "error-handling",
+  "trigger": "Calling dict methods on json.load() result without verifying it is a dict",
+  "guard_missing": "Checking isinstance(data, dict) and raising domain-specific parse error",
+  "root_cause": "Calling dict methods on json.loads() output without checking isinstance(..., dict) raises unhandled AttributeError instead of domain error.",
+  "example": "data = json.load(f); data.get(\"key\") raises AttributeError if JSON is a list",
+  "fix_example": "if not isinstance(data, dict): raise DomainParseError(\"expected JSON object\")",
+  "trap": "Schema validator or isinstance check already runs immediately after json.load()",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "public-apis/public-apis",
+    "pr_number": 7002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/public-apis/public-apis/pull/7002#discussion_r3835422201 at tools/check_upstream_updates.py:32. Merged near-duplicate pattern: Generalized pattern from public PR review comment by auditbenchai (Apache-2.0); verbatim comment not stored. Source: https://github.com/HKUDS/DeepTutor/pull/2243#discussion_r4431543638 at deeptutor/services/settings/interface_settings.py:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

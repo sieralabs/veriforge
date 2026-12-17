@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-stop-leaks-listener-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "signal-stop-leaks-listener-goroutine",
+  "category": "resource-lifecycle",
+  "trigger": "A goroutine blocks on a signal channel while cleanup only calls signal.Stop without closing",
+  "guard_missing": "Select on a done or context channel so the signal-listener goroutine exits on return",
+  "root_cause": "signal.Stop unregisters delivery without closing the channel, leaving the listener goroutine blocked forever on normal",
+  "example": "Launching go func() { <-sigCh; cleanup() }() and deferring signal.Stop(sigCh) without a done channel",
+  "fix_example": "Select on <-ctx.Done() alongside <-sigCh in the listener goroutine and cancel ctx on return.",
+  "trap": "The goroutine selects on ctx.Done() or a closed done channel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asdf-vm/asdf",
+    "pr_number": 2303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2303#discussion_r3877066491 at internal/versions/versions.go:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-pause-flag-lacks-lease-ttl",
+  "bank": "production",
+  "language": "Go",
+  "class": "global-pause-flag-lacks-lease-ttl",
+  "category": "resource-lifecycle",
+  "trigger": "An external controller sets a process-wide pause flag and crashes before resuming",
+  "guard_missing": "Expire the pause via a lease/TTL or scope it to the active session",
+  "root_cause": "Process-wide pause flag has no TTL or session scope, so a crashing controller leaves recording permanently disabled.",
+  "example": "func Pause() { atomic.StoreBool(&paused, true) }  // never cleared if caller dies before Resume()",
+  "fix_example": "Pause(ttl time.Duration) { setPausedUntil(time.Now().Add(ttl)) }",
+  "trap": "When the pause is intentionally permanent until an explicit operator action or restart",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keploy/keploy",
+    "pr_number": 5319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ayush3160 (Apache-2.0); verbatim comment not stored. Source: https://github.com/keploy/keploy/pull/5319#discussion_r4641473554 at pkg/agent/proxy/record_pause.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

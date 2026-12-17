@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-resource-cleared-during-concurrent-use",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-resource-cleared-during-concurrent-use",
+  "category": "concurrency",
+  "trigger": "Two concurrent callers read the same cached resource before one fails and clears it.",
+  "guard_missing": "Coordinate in-flight refresh or recheck resource state before clearing after an error.",
+  "root_cause": "Concurrent callers capture the same token source; one failure clears it while another succeeds.",
+  "example": "Two callers read a shared token source; one fails and clears it while the other succeeds.",
+  "fix_example": "Coordinate lookup, refresh, and retirement via single-flight or generation check under lock",
+  "trap": "Not a bug when the resource is immutable or single-flighted under a shared future.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/github-mcp-server",
+    "pr_number": 4101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/github-mcp-server/pull/4101#discussion_r4909986152 at internal/oauth/manager.go:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-windows-file-replace-lacks-sharing-retry",
+  "bank": "production",
+  "language": "Python",
+  "class": "windows-file-replace-lacks-sharing-retry",
+  "category": "data-integrity",
+  "trigger": "Concurrent lockless reader holds file open on Windows during atomic replace",
+  "guard_missing": "Retry loop on Windows sharing violation during file replacement",
+  "root_cause": "os.replace on Windows fails with a sharing violation when a lockless reader holds the file open.",
+  "example": "Calling os.replace without retry fails with sharing violation when a poller reads the file.",
+  "fix_example": "Wrap file replacement in a retry loop for Windows sharing violations.",
+  "trap": "Single-process or POSIX-only environments where rename succeeds over open descriptors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/QwenPaw",
+    "pr_number": 9207,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhijianma (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/QwenPaw/pull/9207#discussion_r4941192841 at src/qwenpaw/app/task_store.py:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

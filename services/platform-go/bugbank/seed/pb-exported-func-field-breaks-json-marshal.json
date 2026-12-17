@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exported-func-field-breaks-json-marshal",
+  "bank": "production",
+  "language": "Go",
+  "class": "exported-func-field-breaks-json-marshal",
+  "category": "api-contract",
+  "trigger": "Exported struct with function-typed field is passed to encoding/json Marshal",
+  "guard_missing": "Keep function-typed callback fields unexported with setter methods or tag json:\"-\"",
+  "root_cause": "Adding an exported function-typed field to a struct causes encoding/json Marshal to fail even when nil.",
+  "example": "Adding exported func field to Response struct breaks json.Marshal(&Response{}) even when nil",
+  "fix_example": "type Config struct { onEvent func(...) } // unexported with SetOnEvent, or `json:\"-\"`",
+  "trap": "Struct is never serialized with encoding/json or field has json:\"-\" tag.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "valyala/fasthttp",
+    "pr_number": 2684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by erikdubbelboer (MIT); verbatim comment not stored. Source: https://github.com/valyala/fasthttp/pull/2684#discussion_r4924169911 at http.go:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-daemon-readiness-wait-lacks-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "daemon-readiness-wait-lacks-timeout",
+  "category": "concurrency",
+  "trigger": "Waiting for a newly launched child daemon to become ready without a bounded deadline",
+  "guard_missing": "Apply a bounded readiness timeout and terminate the unready child if it expires",
+  "root_cause": "Waiting for child daemon readiness with an unbounded caller context hangs indefinitely if startup stalls.",
+  "example": "Polling for a child socket with an unbounded caller context hangs forever if startup stalls.",
+  "fix_example": "ctx, cancel := context.WithTimeout(ctx, readyTimeout); defer cancel(); waitReady(ctx)",
+  "trap": "Not a bug if the caller context is guaranteed to have a deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lima-vm/lima",
+    "pr_number": 5813,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lima-vm/lima/pull/5813#discussion_r4899993063 at pkg/networks/usernet/recoincile.go:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

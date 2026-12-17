@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-abort-misses-poll-cancel-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-abort-misses-poll-cancel-flag",
+  "category": "concurrency",
+  "trigger": "in-process abort() fires before the async poll loop sets userCancelled",
+  "guard_missing": "synchronous abort reason or flag update when abortController.abort() is called",
+  "root_cause": "In-process abort() fails the task before the 2s Redis poll sets userCancelled, triggering unintended retries.",
+  "example": "Direct abort() fails the task before the 2s Redis poll sets userCancelled, triggering retry",
+  "fix_example": "Pass an abort reason or set userCancelled synchronously when calling abortController.abort().",
+  "trap": "when all cancellations go exclusively through the polled external store",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Crosstalk-Solutions/project-nomad",
+    "pr_number": 632,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Crosstalk-Solutions/project-nomad/pull/632#discussion_r3030406527 at admin/app/jobs/run_download_job.ts:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

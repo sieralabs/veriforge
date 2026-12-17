@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quote-escaping-fails-on-unquoted-identifier",
+  "bank": "production",
+  "language": "Python",
+  "class": "quote-escaping-fails-on-unquoted-identifier",
+  "category": "security",
+  "trigger": "An unquoted identifier interpolated into a filter expression is only sanitized by escaping quotes.",
+  "guard_missing": "Validate unquoted identifiers against a strict allowlist regex instead of escaping quotes.",
+  "root_cause": "Escaping quotes on an unquoted identifier still allows parentheses and boolean operators to break",
+  "example": "A key containing parentheses and boolean operators breaks out of the filter clause without",
+  "fix_example": "if not IDENTIFIER_RE.fullmatch(key): raise ValueError('invalid identifier')",
+  "trap": "When the identifier is strictly validated against an allowlist pattern before interpolation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "run-llama/llama_index",
+    "pr_number": 24634,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (MIT); verbatim comment not stored. Source: https://github.com/run-llama/llama_index/pull/24634#discussion_r4771299647 at llama-index-integrations/vector_stores/llama-index-vector-stores-milvus/llama_index/vector_stores/milvus/utils.py:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

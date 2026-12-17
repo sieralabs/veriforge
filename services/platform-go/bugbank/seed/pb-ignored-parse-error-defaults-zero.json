@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-parse-error-defaults-zero",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-parse-error-defaults-zero",
+  "category": "error-handling",
+  "trigger": "Parsing an integer port or numeric config while discarding the returned error",
+  "guard_missing": "Check the parse error and reject invalid or zero values",
+  "root_cause": "Ignoring `strconv.ParseUint` error silently defaults port to zero on invalid input.",
+  "example": "port, _ := strconv.ParseUint(portRaw, 10, 16) silently defaults to 0 on invalid input.",
+  "fix_example": "Check `port, err := strconv.ParseUint(...)` and return an error if `err != nil || port == 0`.",
+  "trap": "Zero is a valid intentional fallback and invalid inputs are impossible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-kratos/kratos",
+    "pr_number": 3658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-kratos/kratos/pull/3658#discussion_r2203792021 at contrib/registry/consul/client.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

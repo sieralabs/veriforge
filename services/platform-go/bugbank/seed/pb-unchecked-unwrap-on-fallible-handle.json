@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-unwrap-on-fallible-handle",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-unwrap-on-fallible-handle",
+  "category": "error-handling",
+  "trigger": "A command handler calls .unwrap() on a fallible OS or window handle",
+  "guard_missing": "Missing error handling or early return when the handle is unavailable",
+  "root_cause": "Calling `.unwrap()` on a fallible OS handle panics when the handle is unavailable during early lifecycle.",
+  "example": "Calling window.hwnd().unwrap() in a command panics if the window handle is not yet ready",
+  "fix_example": "Handle the `Result` with `if let Ok(handle) = ...` and return early or propagate error.",
+  "trap": "Handle is guaranteed initialized by an enforced lifecycle invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ayangweb/BongoCat",
+    "pr_number": 930,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ayangweb/BongoCat/pull/930#discussion_r3104444078 at src-tauri/src/plugins/window/src/commands/windows.rs:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

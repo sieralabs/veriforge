@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-source-joins-slice-ignoring-nosplit",
+  "bank": "production",
+  "language": "Go",
+  "class": "source-joins-slice-ignoring-nosplit",
+  "category": "api-contract",
+  "trigger": "Slice value from source is joined with separator when target flag disables splitting",
+  "guard_missing": "Check or propagate disable-splitting option before joining slice elements into a single string",
+  "root_cause": "Source joins slice values with a separator even when the target flag disables splitting, causing single-string",
+  "example": "Map source joins [80, 443] into \"80,443\", causing IntSlice with splitting disabled to fail",
+  "fix_example": "if flag.DisableSplit { return sliceAsRawOrError() }; return strings.Join(items, sep)",
+  "trap": "Target consumer always splits on the configured separator regardless of flag settings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "urfave/cli",
+    "pr_number": 2549,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dearchap (MIT); verbatim comment not stored. Source: https://github.com/urfave/cli/pull/2549#discussion_r4819535662 at value_source.go:277.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

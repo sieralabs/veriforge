@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raf-loop-missing-cancel-and-unmount-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "raf-loop-missing-cancel-and-unmount-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Pointer cancelled or component unmounts while a requestAnimationFrame loop is active",
+  "guard_missing": "Cancel animation frame in onPointerCancel and useEffect unmount cleanup",
+  "root_cause": "cancelAnimationFrame only runs in onPointerUp, leaving the RAF loop running after pointercancel or unmount.",
+  "example": "cancelAnimationFrame only runs in onPointerUp, leaving the loop running after pointercancel or unmount",
+  "fix_example": "Call cleanup() in onPointerUp, onPointerCancel, and useEffect unmount cleanup.",
+  "trap": "Not a bug if onPointerCancel and unmount are handled or RAF is single-shot",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xyflow/xyflow",
+    "pr_number": 5677,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/xyflow/xyflow/pull/5677#discussion_r3051271936 at packages/react/src/container/Pane/index.tsx:338.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

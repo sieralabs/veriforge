@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chained-comparison-truth-tests-final-result",
+  "bank": "production",
+  "language": "Python",
+  "class": "chained-comparison-truth-tests-final-result",
+  "category": "api-contract",
+  "trigger": "Chained comparison evaluator truth-tests every comparison result including the final comparator",
+  "guard_missing": "Truth-test only intermediate comparison results and return the final result directly",
+  "root_cause": "Chained comparison evaluator truth-tests every result including the final one, triggering extra __bool__ calls or side effects.",
+  "example": "for op in ops: res = eval_op(op); if not res: return res",
+  "fix_example": "Truth-test only intermediate comparison results and return the final result untouched.",
+  "trap": "When all comparison operators are guaranteed to return plain booleans",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 3000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ducanhnguyen223 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/3000#discussion_r4296827265 at src/smolagents/local_python_executor.py:1001.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-import-time-env-mutation-clobbers-config",
+  "bank": "production",
+  "language": "Python",
+  "class": "import-time-env-mutation-clobbers-config",
+  "category": "security",
+  "trigger": "Module top-level code unconditionally assigns process-wide environment variable to a hardcoded local",
+  "guard_missing": "No check for existing environment variable or explicit per-client credential configuration in",
+  "root_cause": "Module import unconditionally overwrites os.environ credentials with a hardcoded local path, affecting",
+  "example": "Module import runs os.environ[\"API_CREDENTIALS\"] = local_path, overwriting deployment credentials for all SDK",
+  "fix_example": "Pass credentials path via __init__ or env var and construct explicit client",
+  "trap": "Not a bug in a standalone CLI entrypoint that owns the entire process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zhayujie/CowAgent",
+    "pr_number": 2598,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MonkeyCode-AI (MIT); verbatim comment not stored. Source: https://github.com/zhayujie/CowAgent/pull/2598#discussion_r2773218181 at voice/google/google_voice2.py:15. Merged near-duplicate pattern: Generalized pattern from public PR review comment by MonkeyCode-AI (MIT); verbatim comment not stored. Source: https://github.com/zhayujie/CowAgent/pull/2599#discussion_r2766964433 at voice/google/google_voice2.py:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

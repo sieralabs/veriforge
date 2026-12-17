@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ancestor-search-crosses-repo-boundary",
+  "bank": "production",
+  "language": "Go",
+  "class": "ancestor-search-crosses-repo-boundary",
+  "category": "data-integrity",
+  "trigger": "Walking parent directories for config until filesystem root, crossing repository boundary",
+  "guard_missing": "Stopping ancestor directory traversal at the repository or worktree root boundary",
+  "root_cause": "Ancestor directory walk continues to filesystem root, binding to an unrelated parent project's database.",
+  "example": "A loop walks up via filepath.Dir(dir) to root, matching an unrelated parent project's config directory.",
+  "fix_example": "Stop ancestor traversal when reaching the git repository or worktree root",
+  "trap": "The tool intentionally supports user-level or monorepo-wide configs above the repository root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastownhall/gastown",
+    "pr_number": 4754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gastownhall/gastown/pull/4754#discussion_r3837727728 at internal/beads/beads_redirect.go:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

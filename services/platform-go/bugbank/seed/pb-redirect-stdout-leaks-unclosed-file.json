@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-redirect-stdout-leaks-unclosed-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "redirect-stdout-leaks-unclosed-file",
+  "category": "resource-lifecycle",
+  "trigger": "open() is passed directly to contextlib.redirect_stdout or redirect_stderr without its own with block",
+  "guard_missing": "Open the file in a separate with statement so it is closed on exit",
+  "root_cause": "open() passed directly to redirect_stdout/redirect_stderr is never closed because those context managers do not close the stream.",
+  "example": "with redirect_stderr(open(os.devnull, 'w')): leaks the file descriptor because redirect_stderr does not close it",
+  "fix_example": "with open(path, 'w') as f: with redirect_stdout(f): ...",
+  "trap": "The stream object is managed and closed by an outer context manager",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openinterpreter/openinterpreter",
+    "pr_number": 1664,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openinterpreter/openinterpreter/pull/1664#discussion_r2549038528 at interpreter/core/computer/vision/ui_tars/ui_tars_vision.py:28. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openinterpreter/openinterpreter/pull/1664#discussion_r2549038509 at interpreter/core/computer/vision/ui_tars/ui_tars_vision.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

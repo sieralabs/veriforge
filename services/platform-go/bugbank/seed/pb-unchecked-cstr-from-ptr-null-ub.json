@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-cstr-from-ptr-null-ub",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-cstr-from-ptr-null-ub",
+  "category": "api-contract",
+  "trigger": "An FFI caller passes a null C string pointer",
+  "guard_missing": "Check pointer.is_null() before calling CStr::from_ptr",
+  "root_cause": "Calling CStr::from_ptr on an unvalidated FFI *const c_char pointer causes undefined behavior when the caller passes null.",
+  "example": "Calling CStr::from_ptr(name) directly on an unvalidated *const c_char FFI parameter",
+  "fix_example": "if name.is_null() { return ERR_INVALID; } let name = unsafe { CStr::from_ptr(name) };",
+  "trap": "The pointer was already null-checked before reaching CStr::from_ptr",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vosen/ZLUDA",
+    "pr_number": 688,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vosen/ZLUDA/pull/688#discussion_r4309233653 at zluda/src/impl/module.rs:445.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

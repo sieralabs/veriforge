@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-port-validation-omits-range-bounds",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "port-validation-omits-range-bounds",
+  "category": "api-contract",
+  "trigger": "Persisted or user-supplied port is 0, negative, or exceeds 65535",
+  "guard_missing": "Check that integer port is between 1 and 65535 inclusive",
+  "root_cause": "Port validation checks only Number.isInteger, accepting 0 or >65535 from persisted state and breaking server.listen.",
+  "example": "Number.isInteger(port) ? port : null accepts 0 or 99999 before server.listen()",
+  "fix_example": "return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null",
+  "trap": "Port 0 is intentionally used to request an ephemeral OS-assigned port",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DayuanJiang/next-ai-draw-io",
+    "pr_number": 951,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/DayuanJiang/next-ai-draw-io/pull/951#discussion_r4178031180 at electron/main/port-manager.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

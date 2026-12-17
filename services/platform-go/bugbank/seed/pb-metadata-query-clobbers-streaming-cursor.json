@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metadata-query-clobbers-streaming-cursor",
+  "bank": "production",
+  "language": "Python",
+  "class": "metadata-query-clobbers-streaming-cursor",
+  "category": "data-integrity",
+  "trigger": "Executing a secondary metadata query on the same cursor/connection as a streaming result",
+  "guard_missing": "Using a separate connection or cursor for metadata queries",
+  "root_cause": "Executing a secondary metadata query on the streaming cursor overwrites or breaks the active streaming result set.",
+  "example": "Running SELECT CONNECTION_ID() on the streaming result proxy replaces the 5000-row result",
+  "fix_example": "with engine.connect() as meta_conn: cancel_id = get_cancel_id(meta_conn)",
+  "trap": "Driver buffers or multiplexes independent result sets on one cursor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/superset",
+    "pr_number": 46613,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aminghadersohi (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/superset/pull/46613#discussion_r4959112907 at superset/commands/streaming_export/base.py:473.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

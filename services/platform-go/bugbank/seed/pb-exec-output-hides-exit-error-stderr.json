@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exec-output-hides-exit-error-stderr",
+  "bank": "production",
+  "language": "Go",
+  "class": "exec-output-hides-exit-error-stderr",
+  "category": "error-handling",
+  "trigger": "exec.Cmd.Output fails and the caller wraps the raw error without inspecting ExitError.Stderr",
+  "guard_missing": "Extract and include ExitError.Stderr in the returned error message",
+  "root_cause": "Wrapping cmd.Output() error directly surfaces only exit status, hiding the actual failure in ExitError.Stderr.",
+  "example": "Wrapping err from cmd.Output() surfaces only 'exit status 128', hiding the actual stderr failure.",
+  "fix_example": "if exitErr, ok := err.(*exec.ExitError); ok { return fmt.Errorf(\"%w: %s\", err, exitErr.Stderr) }",
+  "trap": "CombinedOutput is used or ExitError.Stderr is already formatted into the error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastownhall/beads",
+    "pr_number": 6037,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by julianknutsen (MIT); verbatim comment not stored. Source: https://github.com/gastownhall/beads/pull/6037#discussion_r3884314009 at cmd/bd/bootstrap.go:411.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

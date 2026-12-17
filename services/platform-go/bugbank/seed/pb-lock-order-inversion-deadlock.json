@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-order-inversion-deadlock",
+  "bank": "production",
+  "language": "Go",
+  "class": "lock-order-inversion-deadlock",
+  "category": "concurrency",
+  "trigger": "Operation acquires inode metadata lock while holding directory lock, opposite to revalidation",
+  "guard_missing": "Enforce consistent lock acquisition hierarchy or release directory lock before locking source",
+  "root_cause": "Acquiring inode metadata lock while holding directory lock inverts revalidation's descendant-metadata-then-ancestor-directory lock",
+  "example": "Link operation locks dir then inode metadata while revalidation locks descendant metadata",
+  "fix_example": "Release directory lock before locking source inode metadata, or enforce a single global",
+  "trap": "Both paths acquire locks in the same global order or never lock the",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gvisor/gvisor",
+    "pr_number": 18733,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ayushr2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/gvisor/gvisor/pull/18733#discussion_r4956844771 at pkg/sentry/fsimpl/gofer/filesystem.go:927.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

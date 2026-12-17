@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-match-on-joined-path-misclassifies",
+  "bank": "production",
+  "language": "Python",
+  "class": "substring-match-on-joined-path-misclassifies",
+  "category": "api-contract",
+  "trigger": "Directory name contains target folder name as a substring",
+  "guard_missing": "Check uses substring search on joined path instead of exact segment match",
+  "root_cause": "Substring matching on the joined path misclassifies directories whose names merely contain target folder names.",
+  "example": "any(f in os.path.join(root, d, \"\") for f in folders)",
+  "fix_example": "immediate = {d for d in dirs if d in {f.strip('/') for f in folders}}",
+  "trap": "Subdirectories are intentionally matched by substring anywhere in path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "commaai/openpilot",
+    "pr_number": 39631,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/commaai/openpilot/pull/39631#discussion_r4901701201 at openpilot/system/loggerd/uploader.py:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-confirmation-prompt-defaults-unknown-to-yes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "confirmation-prompt-defaults-unknown-to-yes",
+  "category": "security",
+  "trigger": "Safety confirmation prompt treats any input other than explicit n/no as yes",
+  "guard_missing": "Allowlist check for explicit y/yes or empty Enter, declining EOF and unknown input",
+  "root_cause": "Safety confirmation prompt treats any input other than explicit no, including EOF and typos, as confirmation.",
+  "example": "Prompt handler returns true unless input is n/no, so cancel, q, or EOF proceeds.",
+  "fix_example": "Allowlist empty, y, or yes to proceed; decline n, no, EOF, and unknown inputs.",
+  "trap": "Not a bug for non-destructive prompts where any non-negative response is accepted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akitaonrails/ai-memory",
+    "pr_number": 994,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by viniciusdsandrade (MIT); verbatim comment not stored. Source: https://github.com/akitaonrails/ai-memory/pull/994#discussion_r4138372639 at crates/ai-memory-cli/src/commands/run.rs:826.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-response-body-read",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-response-body-read",
+  "category": "security",
+  "trigger": "Server fetches an untrusted URL that returns a multi-gigabyte response body",
+  "guard_missing": "Stream response body with a cumulative byte limit before buffering",
+  "root_cause": "Calling response.text() on an untrusted URL buffers the entire body into memory without a size cap, enabling DoS.",
+  "example": "await response.text() buffers entire untrusted response into memory without size cap",
+  "fix_example": "readStreamWithLimit(response.body, MAX_BYTES) // abort and return 413 if exceeded",
+  "trap": "Upstream proxy or fetch wrapper already enforces a strict response size limit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DayuanJiang/next-ai-draw-io",
+    "pr_number": 878,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/DayuanJiang/next-ai-draw-io/pull/878#discussion_r3485729632 at app/api/parse-url/route.ts:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

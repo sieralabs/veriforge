@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-markdown-link-destination",
+  "bank": "production",
+  "language": "Python",
+  "class": "unescaped-markdown-link-destination",
+  "category": "api-contract",
+  "trigger": "URL containing parentheses or spaces interpolated directly into Markdown link destination",
+  "guard_missing": "Escaping parentheses/backslashes and percent-encoding spaces in link destination",
+  "root_cause": "Interpolating raw URLs into Markdown links lets unescaped parentheses close the link prematurely or spaces break linking.",
+  "example": "[label](https://example.com/a)b) closes the Markdown link prematurely at first )",
+  "fix_example": "Escape backslashes and parentheses, and percent-encode spaces in the URL before interpolating into [text](url).",
+  "trap": "Destination is already wrapped in angle brackets or strictly validated",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/markitdown",
+    "pr_number": 1911,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/markitdown/pull/1911#discussion_r4342165534 at packages/markitdown/src/markitdown/converters/_pptx_converter.py:233. Merged near-duplicate pattern: Generalized pattern from public PR review comment by afourney (MIT); verbatim comment not stored. Source: https://github.com/microsoft/markitdown/pull/1911#discussion_r4342167974 at packages/markitdown/src/markitdown/converters/_pptx_converter.py:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

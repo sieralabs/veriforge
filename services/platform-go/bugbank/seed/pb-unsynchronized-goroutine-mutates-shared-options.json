@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-goroutine-mutates-shared-options",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-goroutine-mutates-shared-options",
+  "category": "concurrency",
+  "trigger": "A spawned goroutine writes to shared config/options fields while concurrent goroutines read them",
+  "guard_missing": "Resolve options before spawning goroutines or synchronize reads and writes",
+  "root_cause": "A spawned goroutine mutates shared options fields without synchronization while concurrent goroutines read or write them.",
+  "example": "go func() { c.Options.Address = discovered }() // races with concurrent readers",
+  "fix_example": "Resolve options before spawning goroutines, or protect shared option reads and writes with a mutex.",
+  "trap": "No other goroutine reads or writes the mutated fields concurrently",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schollz/croc",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/schollz/croc/pull/1076#discussion_r2899060478 at src/croc/croc.go:741.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

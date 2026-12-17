@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-any-map-key-unhashable-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "yaml-any-map-key-unhashable-panic",
+  "category": "api-contract",
+  "trigger": "YAML with a !!binary key is unmarshaled into Go map[any]any",
+  "guard_missing": "Unmarshal into yaml.MapSlice and validate key types before map insertion",
+  "root_cause": "Unmarshaling YAML into map[any]any decodes !!binary keys as []byte, panicking on unhashable map key.",
+  "example": "Unmarshaling YAML with a !!binary key into map[any]any panics on unhashable []byte.",
+  "fix_example": "Unmarshal into yaml.MapSlice and verify every key is a string before using it.",
+  "trap": "Input YAML is strictly generated or validated with string-only keys beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "googleapis/mcp-toolbox",
+    "pr_number": 4818,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wangauone (Apache-2.0); verbatim comment not stored. Source: https://github.com/googleapis/mcp-toolbox/pull/4818#discussion_r4939545005 at cmd/internal/allowlist.go:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

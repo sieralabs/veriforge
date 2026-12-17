@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-falsy-check-treats-zero-as-absent",
+  "bank": "production",
+  "language": "Rust",
+  "class": "falsy-check-treats-zero-as-absent",
+  "category": "data-integrity",
+  "trigger": "Numeric field has value 0 and is tested with truthiness (&&) before arithmetic",
+  "guard_missing": "Explicit null/undefined check (!= null) instead of truthiness check",
+  "root_cause": "Testing numeric start/end values with truthiness treats 0 as missing, producing a zero duration instead of end - start.",
+  "example": "return end && start ? end - start : 0",
+  "fix_example": "start != null && end != null ? Math.round(end - start) : 0",
+  "trap": "0 is genuinely a sentinel for unset/missing and never a valid start value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/agent-browser",
+    "pr_number": 2959,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Railly (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel-labs/agent-browser/pull/2959#discussion_r4940093216 at cli/src/native/react/scripts.rs:724.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

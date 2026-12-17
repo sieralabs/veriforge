@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cfg-twin-visibility-mismatch-breaks-build",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cfg-twin-visibility-mismatch-breaks-build",
+  "category": "api-contract",
+  "trigger": "Widening visibility on one #[cfg] platform function while leaving its twin private",
+  "guard_missing": "Matching pub(crate) or pub visibility on all #[cfg] platform twins",
+  "root_cause": "Widening visibility on one #[cfg] platform function while leaving its twin private breaks cross-module builds on other platforms.",
+  "example": "Adding pub(crate) to #[cfg(unix)] fn while #[cfg(windows)] fn stays private breaks Windows build",
+  "fix_example": "#[cfg(windows)] pub(crate) fn read_exact_at(...) matching #[cfg(unix)] visibility",
+  "trap": "Not a bug when callers are also gated to the same #[cfg] platform",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 535,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/535#discussion_r3798520075 at turbovec/src/io.rs:619.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

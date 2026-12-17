@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mode-flag-bypasses-buffer-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mode-flag-bypasses-buffer-limit",
+  "category": "resource-lifecycle",
+  "trigger": "Processing large input with a mode flag that skips the byte-size chunking guard",
+  "guard_missing": "Enforce buffer size limit across all modes or stream incrementally",
+  "root_cause": "Gating the byte-size chunking guard on !split_only lets split-only mode buffer unbounded multi-gigabyte input.",
+  "example": "Size-limit check gates on !opts.split_only, letting that mode buffer unbounded multi-gigabyte input",
+  "fix_example": "if !in_mail && second_done && p_bytes >= MAX_BYTES { ... }",
+  "trap": "Not a bug if the bypassed mode already processes input in constant memory",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uutils/coreutils",
+    "pr_number": 17575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/uutils/coreutils/pull/17575#discussion_r4956195579 at src/uu/fmt/src/parasplit.rs:604.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

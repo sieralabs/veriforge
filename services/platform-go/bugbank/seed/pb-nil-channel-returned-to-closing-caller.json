@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-channel-returned-to-closing-caller",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-channel-returned-to-closing-caller",
+  "category": "api-contract",
+  "trigger": "Callback or interface method returns nil channel to caller that unconditionally closes it",
+  "guard_missing": "Return a valid non-nil channel or guard close() with a nil check",
+  "root_cause": "Callback returns a nil channel to callers that unconditionally close it, causing a panic on close of nil channel.",
+  "example": "Stub callback returns nil from DoneChan() while handler calls close(cb.DoneChan())",
+  "fix_example": "Return an initialized non-nil channel from the callback, or guard close(ch) with a nil check.",
+  "trap": "When the caller checks for nil before closing or never closes the channel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-delve/delve",
+    "pr_number": 4467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by derekparker (MIT); verbatim comment not stored. Source: https://github.com/go-delve/delve/pull/4467#discussion_r4568411155 at service/rpc2/starlark_mapping.go:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

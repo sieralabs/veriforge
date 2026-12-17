@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scalar-value-comparison-matches-nonscalar-nodes",
+  "bank": "production",
+  "language": "Go",
+  "class": "scalar-value-comparison-matches-nonscalar-nodes",
+  "category": "api-contract",
+  "trigger": "Membership or equality checks compare only a node scalar Value string field.",
+  "guard_missing": "Missing node-kind check or recursive deep-equality comparison for non-scalar container nodes.",
+  "root_cause": "Comparing only .Value strings causes distinct non-scalar mapping/sequence nodes with empty .Value to falsely",
+  "example": "a.Value == b.Value returns true for two distinct objects or arrays because both have",
+  "fix_example": "Check node kind and use recursive deep-equality comparison instead of comparing scalar .Value strings.",
+  "trap": "When inputs are guaranteed to be scalar nodes with populated Value fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mikefarah/yq",
+    "pr_number": 2721,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mikefarah (MIT); verbatim comment not stored. Source: https://github.com/mikefarah/yq/pull/2721#discussion_r3367030926 at pkg/yqlib/operator_in.go:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

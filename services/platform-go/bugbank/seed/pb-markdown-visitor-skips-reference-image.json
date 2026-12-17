@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-markdown-visitor-skips-reference-image",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "markdown-visitor-skips-reference-image",
+  "category": "api-contract",
+  "trigger": "A markdown AST text extractor handles inline image nodes but skips imageReference nodes",
+  "guard_missing": "Handle imageReference nodes alongside image nodes when extracting alt text",
+  "root_cause": "Markdown AST text extractor handles image nodes but skips imageReference nodes, dropping reference-image alt-text mentions.",
+  "example": "A helper extracts alt text for node.type === 'image' but returns empty for 'imageReference'",
+  "fix_example": "if (node.type === 'image' || node.type === 'imageReference') { return altText(node); }",
+  "trap": "Reference-style images are intentionally excluded from text extraction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nanocoai/nanoclaw",
+    "pr_number": 4321,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nanocoai/nanoclaw/pull/4321#discussion_r4511903018 at src/channels/mattermost-adapter/adapter.ts:1522.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-diff-misses-local-state-transition",
+  "bank": "production",
+  "language": "Go",
+  "class": "persisted-diff-misses-local-state-transition",
+  "category": "data-integrity",
+  "trigger": "Detecting state transitions by diffing persisted before-and-after snapshots in a multi-replica service",
+  "guard_missing": "No comparison against the replica's previous local state detects remote transitions",
+  "root_cause": "Diffing persisted before-and-after snapshots misses transitions applied by another replica since this",
+  "example": "Replica B adopts remote enablement of A without running A's local activation",
+  "fix_example": "Detect transitions against the previous local snapshot while keeping conditional persistence updates.",
+  "trap": "Single-replica deployment or local state is always synced before the write",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/answer",
+    "pr_number": 1658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LinkinStars (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/answer/pull/1658#discussion_r4823857694 at internal/service/plugin_common/plugin_common_service.go:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-cancel-orphans-thread-worker-handle",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-cancel-orphans-thread-worker-handle",
+  "category": "resource-lifecycle",
+  "trigger": "Async task running a thread-offloaded native iterator is cancelled before parent handle closes",
+  "guard_missing": "Waiting for active thread workers to release native handles before closing",
+  "root_cause": "Cancelling an async task orphans its thread-offloaded native iterator, causing parent handle.close() to",
+  "example": "Cancelling asyncio.to_thread scan leaves native iterator open, causing handle.close() to raise RuntimeError.",
+  "fix_example": "Wait for active thread workers to release native handles before closing the parent",
+  "trap": "Thread worker holds no native handle or parent close waits for active workers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/agentscope",
+    "pr_number": 4387,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qbc2016 (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/agentscope/pull/4387#discussion_r4751638848 at src/agentscope/rag/_vdb/_zvec.py:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

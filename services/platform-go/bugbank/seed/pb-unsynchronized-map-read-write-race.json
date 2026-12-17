@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-map-read-write-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-map-read-write-race",
+  "category": "concurrency",
+  "trigger": "Setter method mutates a map field concurrently while reader methods look up keys",
+  "guard_missing": "Mutex, atomic pointer swap, or concurrent map protecting map writes and reads",
+  "root_cause": "Setter mutates a map field without synchronization while concurrent readers look up keys, causing a data race.",
+  "example": "A struct method rebuilds a cache map in-place while concurrent readers index it without locking",
+  "fix_example": "mu.Lock(); e.cache = newMap; mu.Unlock()",
+  "trap": "Map is only populated during single-threaded initialization before concurrent readers start",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/casbin",
+    "pr_number": 1609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/casbin/pull/1609#discussion_r2631100192 at enforcer.go:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

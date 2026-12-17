@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-value-field-overrides-nonzero-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-value-field-overrides-nonzero-default",
+  "category": "api-contract",
+  "trigger": "Caller omits new numeric field in options struct literal, passing zero value",
+  "guard_missing": "Use pointer or sentinel to distinguish unset field from explicit zero",
+  "root_cause": "Omitting a new numeric struct field passes zero, silently overriding the previous nonzero default.",
+  "example": "Adding a new int option to a struct and copying it directly replaces the nonzero default with 0.",
+  "fix_example": "Use a pointer or sentinel value to distinguish unset fields from explicit zero.",
+  "trap": "Zero is the intended default for the new option.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "d2lang/d2",
+    "pr_number": 2887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alixander (MPL-2.0); verbatim comment not stored. Source: https://github.com/d2lang/d2/pull/2887#discussion_r4056274042 at d2layouts/d2elklayout/layout.go:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

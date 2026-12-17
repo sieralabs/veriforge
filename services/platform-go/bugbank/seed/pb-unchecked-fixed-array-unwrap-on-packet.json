@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-fixed-array-unwrap-on-packet",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-fixed-array-unwrap-on-packet",
+  "category": "error-handling",
+  "trigger": "try_into().unwrap() converts variable-length protocol address slice to [u8; 4] after accepting IPv6",
+  "guard_missing": "Validate slice length or match proto_addr_type before converting to fixed-size array",
+  "root_cause": "Calling try_into().unwrap() for [u8; 4] panics when an IPv6 or malformed packet has a different",
+  "example": "Matching both IPv4 and IPv6 EtherTypes, then calling addr.try_into().unwrap() for [u8; 4]",
+  "fix_example": "Match proto_addr_type or check slice length before converting, returning false on mismatch",
+  "trap": "Not a bug if proto_addr_type is restricted to IPv4 and parser guarantees 4-byte length",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GyulyVGC/sniffnet",
+    "pr_number": 759,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GyulyVGC (Apache-2.0); verbatim comment not stored. Source: https://github.com/GyulyVGC/sniffnet/pull/759#discussion_r1997552256 at src/networking/manage_packets.rs:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

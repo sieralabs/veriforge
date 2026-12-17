@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-character-stripping-causes-identifier-collision",
+  "bank": "production",
+  "language": "Go",
+  "class": "character-stripping-causes-identifier-collision",
+  "category": "api-contract",
+  "trigger": "An identifier contains punctuation characters that a cleanup helper strips before comparison",
+  "guard_missing": "Compare raw split identifiers without stripping valid characters",
+  "root_cause": "Cleanup helper strips valid punctuation like apostrophes before comparing identifiers, causing distinct names to collide.",
+  "example": "Stripping apostrophes turns remote name origi'n into origin, falsely matching the default remote",
+  "fix_example": "Split raw command output and compare identifiers without stripping valid characters.",
+  "trap": "The identifier grammar forbids the stripped characters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goreleaser/goreleaser",
+    "pr_number": 7399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/goreleaser/goreleaser/pull/7399#discussion_r4862563053 at internal/pipe/git/git.go:376.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

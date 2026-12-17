@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-atomic-write-mkstemp-clobbers-file-permissions",
+  "bank": "production",
+  "language": "Python",
+  "class": "atomic-write-mkstemp-clobbers-file-permissions",
+  "category": "data-integrity",
+  "trigger": "Atomic file write creates temp file with mkstemp (0600) and replaces target file",
+  "guard_missing": "Preserve existing target mode or apply umask-derived permissions before os.replace",
+  "root_cause": "Creating a temp file with mkstemp sets mode 0600, which os.replace carries onto the target file.",
+  "example": "fd, tmp = tempfile.mkstemp(dir=path.parent); os.write(fd, data); os.replace(tmp, path)",
+  "fix_example": "Preserve existing target mode or apply umask-derived permissions before os.replace.",
+  "trap": "When 0600 private permissions are intentionally required for sensitive files",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 2994,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ducanhnguyen223 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/2994#discussion_r4284297250 at src/smolagents/tools.py:424.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

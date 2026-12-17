@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auto-auth-races-with-manual-submit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "auto-auth-races-with-manual-submit",
+  "category": "concurrency",
+  "trigger": "auto-triggered async auth in init races with user manual form submission",
+  "guard_missing": "disable form or guard with in-progress flag while auto-auth runs",
+  "root_cause": "Auto-triggered async biometric auth in init races with manual form submission, allowing concurrent modal close calls.",
+  "example": "ngOnInit() { this.unlockWithTouchId(); } // user can submit concurrently",
+  "fix_example": "if (this.unlocking) return; this.unlocking = true; try { await unlock(); } finally { this.unlocking = false; }",
+  "trap": "not a bug if modal.close() is idempotent and state is unaffected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eugeny/tabby",
+    "pr_number": 10973,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Eugeny/tabby/pull/10973#discussion_r2701278397 at tabby-core/src/components/unlockVaultModal.component.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

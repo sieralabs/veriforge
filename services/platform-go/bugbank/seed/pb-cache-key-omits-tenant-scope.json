@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-tenant-scope",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-omits-tenant-scope",
+  "category": "data-integrity",
+  "trigger": "A query cache key omits the active organization or tenant ID when fetching scoped data",
+  "guard_missing": "Include the tenant or organization identifier in the cache key",
+  "root_cause": "Query cache key omits the active organization ID, serving cached items from the previous tenant after switching.",
+  "example": "Switching organizations on the same backend serves cached items from the previous organization",
+  "fix_example": "useQuery({ queryKey: [\"items\", backend.id, orgId], queryFn })",
+  "trap": "When the cached data is global or the cache is cleared on tenant switch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenHands/OpenHands",
+    "pr_number": 20698,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/OpenHands/OpenHands/pull/20698#discussion_r4909213590 at src/hooks/chat/use-conversation-mention-picker.ts:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

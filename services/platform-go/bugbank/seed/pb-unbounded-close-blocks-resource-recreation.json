@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-close-blocks-resource-recreation",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-close-blocks-resource-recreation",
+  "category": "resource-lifecycle",
+  "trigger": "awaiting old.close() without a timeout after detaching a singleton resource",
+  "guard_missing": "timeout wrapper around close() before re-initializing the replacement resource",
+  "root_cause": "Awaiting old.close() without a timeout after detaching a singleton prevents re-initialization if close() hangs or cancels.",
+  "example": "Detaching global instance then awaiting wedged close() leaves singleton None indefinitely",
+  "fix_example": "await asyncio.wait_for(old.close(), timeout=T) in try/finally before calling init_resource().",
+  "trap": "when close() is guaranteed non-blocking or bounded internally",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unclecode/crawl4ai",
+    "pr_number": 2230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/unclecode/crawl4ai/pull/2230#discussion_r3943428425 at deploy/docker/crawler_pool.py:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

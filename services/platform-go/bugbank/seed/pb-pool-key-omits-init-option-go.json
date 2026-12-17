@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pool-key-omits-init-option-go",
+  "bank": "production",
+  "language": "Go",
+  "class": "pool-key-omits-init-option",
+  "category": "data-integrity",
+  "trigger": "Two requests with different initialization options share a pooled resource keyed without that option.",
+  "guard_missing": "Include all initialization-time configuration flags in the resource pool cache key.",
+  "root_cause": "Pooled context cache key omits an init-time option, causing incompatible crawls to share the same context.",
+  "example": "Pooled browser context key omits shadow-DOM flag, leaking init scripts across unrelated crawls.",
+  "fix_example": "Include the init-time option in the pool cache key signature.",
+  "trap": "Not a bug when the option is applied per-request rather than at pool creation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeromicro/go-zero",
+    "pr_number": 5864,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zeromicro/go-zero/pull/5864#discussion_r4430746007 at core/stores/redis/redisclientmanager.go:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-liveness-inferred-from-unaborted-probe-task",
+  "bank": "production",
+  "language": "Rust",
+  "class": "liveness-inferred-from-unaborted-probe-task",
+  "category": "concurrency",
+  "trigger": "Circuit breaker marks hung probe task as recovered after interval elapses",
+  "guard_missing": "No check that probe actually established connection or yielded data",
+  "root_cause": "Inferring recovery from an unaborted probe task clears the circuit breaker even when the probe hangs.",
+  "example": "Hung subscribe task stays non-aborted past probe_interval, clearing breaker and blocking retries",
+  "fix_example": "Mark recovery only after the probe establishes a connection or yields data, not merely stays alive.",
+  "trap": "When the probe task has an internal timeout shorter than the probe interval",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6695#discussion_r3991437645 at linera-core/src/client/chain_client/mod.rs:3453.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

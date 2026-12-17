@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-buffered-conn-read-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-buffered-conn-read-race",
+  "category": "concurrency",
+  "trigger": "Multiple goroutines concurrently call Read on a buffered net.Conn wrapper",
+  "guard_missing": "Protect buffered slice reads and advancements with a mutex",
+  "root_cause": "Concurrent Read calls on a buffered net.Conn wrapper race on the shared buffer slice, returning duplicate bytes.",
+  "example": "Concurrent Read calls on bufferedConn read the same buffered byte \"A\" twice without mutex",
+  "fix_example": "c.mu.Lock(); defer c.mu.Unlock(); if len(c.buf) > 0 { n := copy(p, c.buf); c.buf = c.buf[n:]; return n, nil }",
+  "trap": "Connection wrapper explicitly documents single-reader-only semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "valyala/fasthttp",
+    "pr_number": 2679,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by erikdubbelboer (MIT); verbatim comment not stored. Source: https://github.com/valyala/fasthttp/pull/2679#discussion_r4924011044 at fasthttpproxy/dialer.go:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

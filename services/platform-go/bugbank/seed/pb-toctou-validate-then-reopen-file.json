@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-toctou-validate-then-reopen-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "toctou-validate-then-reopen-file",
+  "category": "security",
+  "trigger": "File is validated by reading once, then reopened or re-read for deserialization",
+  "guard_missing": "Read file into an immutable buffer once, then validate and deserialize that buffer",
+  "root_cause": "File is scanned for unsafe opcodes and then reopened from path, allowing an in-place swap before unpickling.",
+  "example": "Pickle opcode scanner reads file from path, then unpickler reopens path, allowing in-place swap",
+  "fix_example": "buf = open(path, \"rb\").read(); scan_opcodes(BytesIO(buf)); restricted_loads(BytesIO(buf))",
+  "trap": "File is read-only or validated and deserialized from the same in-memory bytes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MemPalace/mempalace",
+    "pr_number": 3165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/MemPalace/mempalace/pull/3165#discussion_r4909915265 at mempalace/backends/chroma.py:1281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

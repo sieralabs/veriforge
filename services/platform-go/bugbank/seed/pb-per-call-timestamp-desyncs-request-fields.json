@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-call-timestamp-desyncs-request-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-call-timestamp-desyncs-request-fields",
+  "category": "api-contract",
+  "trigger": "Template helper generates fresh timestamp on each call for different fields of one request.",
+  "guard_missing": "Compute timestamp once per request and pass it into all field replacements.",
+  "root_cause": "Calling time.Now() inside per-field template replacement can cross a second boundary between URL and body.",
+  "example": "Calling replaceVars(url) and replaceVars(body) separately when replaceVars calls time.Now() can cross a second boundary.",
+  "fix_example": "ts := now(); replace(url, ts); replace(body, ts);",
+  "trap": "Not a bug when each call represents an independent request or timestamp skew is acceptable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeessy2/ddns-go",
+    "pr_number": 1687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jeessy2/ddns-go/pull/1687#discussion_r3165602914 at dns/callback.go:126. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jeessy2/ddns-go/pull/1667#discussion_r3054315943 at config/webhook.go:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

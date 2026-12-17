@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quoted-windows-path-entry-fails-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "quoted-windows-path-entry-fails-lookup",
+  "category": "api-contract",
+  "trigger": "Joining a Windows PATH entry with a command name without stripping surrounding quotes",
+  "guard_missing": "No quote-stripping is applied to PATH segments before path.join and existsSync",
+  "root_cause": "Joining a quoted Windows PATH entry with an executable name preserves quotes, causing existsSync to fail.",
+  "example": "PATH entry \"C:\\tools\" becomes \"C:\\tools\"\\cli.exe and fails existence check",
+  "fix_example": "Strip surrounding quotes from PATH segments before joining and checking existence.",
+  "trap": "PATH entries are unquoted or resolved by the shell instead of fs.existsSync",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nrwl/nx",
+    "pr_number": 38103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by leosvelperez (MIT); verbatim comment not stored. Source: https://github.com/nrwl/nx/pull/38103#discussion_r4771419219 at packages/nx/src/ai/set-up-ai-agents/install-agent-plugins.ts:399.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

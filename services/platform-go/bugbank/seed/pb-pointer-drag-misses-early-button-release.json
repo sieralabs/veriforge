@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-drag-misses-early-button-release",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pointer-drag-misses-early-button-release",
+  "category": "ui-state",
+  "trigger": "Primary mouse button is released while another mouse button remains held down",
+  "guard_missing": "Check pointer.buttons bitmask in pointermove to end the primary-button drag when its bit clears",
+  "root_cause": "Releasing primary mouse button while another button is held fires pointermove, leaving active drag",
+  "example": "Pressing left then middle button and releasing left fires pointermove with buttons=4, leaving the",
+  "fix_example": "In pointermove, if primary button bit cleared in buttons bitmask while dragging, invoke mouseup cleanup.",
+  "trap": "Only single-button interactions are supported or pointerup fires for each button",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fabricjs/fabric.js",
+    "pr_number": 11239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by asturur (MIT); verbatim comment not stored. Source: https://github.com/fabricjs/fabric.js/pull/11239#discussion_r4894501941 at packages/core/src/canvas/Canvas.ts:767.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

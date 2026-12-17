@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-read-error-and-short-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-read-error-and-short-read",
+  "category": "error-handling",
+  "trigger": "Reader.Read returns an error or fewer bytes than requested into a preallocated buffer",
+  "guard_missing": "Use io.ReadFull and check the returned error before reading the buffer",
+  "root_cause": "Discarding Read count and error allows failed or short reads to proceed with unpopulated buffer data.",
+  "example": "Code allocates a sized buffer, discards Read's count and error, and checks len(buf)",
+  "fix_example": "if _, err := io.ReadFull(reader, buf); err != nil { return err }",
+  "trap": "Partial reads are intentionally tolerated and the byte count is tracked elsewhere",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qax-os/excelize",
+    "pr_number": 2540,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xuri (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/qax-os/excelize/pull/2540#discussion_r4883158787 at sheet.go:2348.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

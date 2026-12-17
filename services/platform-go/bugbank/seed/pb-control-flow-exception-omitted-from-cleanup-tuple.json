@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-control-flow-exception-omitted-from-cleanup-tuple",
+  "bank": "production",
+  "language": "Python",
+  "class": "control-flow-exception-omitted-from-cleanup-tuple",
+  "category": "resource-lifecycle",
+  "trigger": "A custom BaseException used for control flow is omitted from a context-manager",
+  "guard_missing": "Include all control-flow BaseException subclasses in the cleanup handler tuple",
+  "root_cause": "Omitting a custom BaseException from the context-manager except tuple bypasses __exit__, leaking",
+  "example": "FinalAnswerException inside a with block misses except (BreakException, ...) and skips __exit__",
+  "fix_example": "except (BreakExc, ContinueExc, ReturnExc, FinalAnswerExc): — include all control-flow BaseException subclasses in",
+  "trap": "When the custom exception inherits from Exception and is caught by the",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 3114,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/3114#discussion_r4506603407 at src/smolagents/local_python_executor.py:1258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-pointer-transmuted-to-rust-reference",
+  "bank": "production",
+  "language": "Rust",
+  "class": "null-pointer-transmuted-to-rust-reference",
+  "category": "api-contract",
+  "trigger": "A nullable C handle or raw pointer is passed from FFI as null",
+  "guard_missing": "Check pointer for null before transmuting or dereferencing into a Rust reference",
+  "root_cause": "Transmuting a nullable FFI handle directly into a Rust reference triggers undefined behavior before null-error handling runs.",
+  "example": "Calling mem::transmute(*ffi_handle) to produce &'a T without checking for null",
+  "fix_example": "let ptr = *handle as *const T; if ptr.is_null() { return Err(ERR); } Ok(unsafe { &*ptr })",
+  "trap": "The FFI type is NonNull or guaranteed non-null by an earlier check",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vosen/ZLUDA",
+    "pr_number": 688,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vosen/ZLUDA/pull/688#discussion_r4309233677 at zluda/src/impl/surf.rs:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

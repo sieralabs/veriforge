@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-runtime-override-persisted-to-config",
+  "bank": "production",
+  "language": "Rust",
+  "class": "runtime-override-persisted-to-config",
+  "category": "data-integrity",
+  "trigger": "Getter applies runtime or environment override directly to settings struct later saved to",
+  "guard_missing": "Apply runtime overrides only when reading effective behavior, keeping persisted settings struct untouched",
+  "root_cause": "Mutating the loaded settings struct with a runtime override causes subsequent saves to",
+  "example": "get_settings() sets feature_enabled = false when env var is set; updating another setting persists",
+  "fix_example": "Keep stored settings unchanged and apply runtime overrides only when deriving effective behavior.",
+  "trap": "When settings are read-only and never serialized back to persistent storage",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cjpais/Handy",
+    "pr_number": 1576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by y0usaf (MIT); verbatim comment not stored. Source: https://github.com/cjpais/Handy/pull/1576#discussion_r3576016911 at src-tauri/src/settings.rs:985.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

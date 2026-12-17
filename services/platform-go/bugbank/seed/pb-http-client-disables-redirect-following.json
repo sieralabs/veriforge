@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-client-disables-redirect-following",
+  "bank": "production",
+  "language": "Python",
+  "class": "http-client-disables-redirect-following",
+  "category": "api-contract",
+  "trigger": "Endpoint or gateway responds with 307 or 308 redirect",
+  "guard_missing": "Enabling redirect following on HTTP client when targeting redirected endpoints",
+  "root_cause": "HTTP client defaults to follow_redirects=False, causing requests to 307/308 redirected endpoints to fail.",
+  "example": "Bare httpx.AsyncClient defaults to follow_redirects=False and fails on 307/308 gateway redirects.",
+  "fix_example": "httpx.AsyncClient(timeout=timeout, follow_redirects=True)",
+  "trap": "Redirect-following is intentionally disabled to prevent SSRF or credential leakage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/QwenPaw",
+    "pr_number": 8928,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jinglinpeng (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/QwenPaw/pull/8928#discussion_r4704916387 at src/qwenpaw/providers/custom_decision_model.py:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

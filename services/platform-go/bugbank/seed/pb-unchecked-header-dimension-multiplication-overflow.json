@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-header-dimension-multiplication-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-header-dimension-multiplication-overflow",
+  "category": "api-contract",
+  "trigger": "Untrusted header dimensions or counts are multiplied before bounds checking against file size.",
+  "guard_missing": "Checked multiplication (checked_mul) and upper-bound validation on header dimensions.",
+  "root_cause": "Untrusted header dimensions are multiplied with unchecked arithmetic before bounds validation, overflowing or",
+  "example": "dim * n_vectors overflows usize on malformed 82-byte header, panicking in debug or",
+  "fix_example": "validate(dim <= MAX_DIM); let total = dim.checked_mul(n_items).ok_or(InvalidHeader)?;",
+  "trap": "Not a bug when dimensions are validated against a tight cap or multiplied with",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 536,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/536#discussion_r3798486322 at turbovec/src/convert.rs:206.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

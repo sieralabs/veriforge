@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-temporary-chmod-not-restored-on-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "temporary-chmod-not-restored-on-failure",
+  "category": "resource-lifecycle",
+  "trigger": "file write fails with permission error, file is chmodded writable, and retry write fails",
+  "guard_missing": "deferred or error-path chmod restoring original file mode after failed retry",
+  "root_cause": "Chmodding a read-only file to 0666 before retrying a write leaves it writable if the retry fails.",
+  "example": "chmod a read-only file to 0666 before retrying write, leaving it writable if retry fails",
+  "fix_example": "if err := writeFile(); err != nil { _ = os.Chmod(path, origMode); return err }",
+  "trap": "when the file is intentionally meant to remain writable or is deleted on failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "twpayne/chezmoi",
+    "pr_number": 5300,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/twpayne/chezmoi/pull/5300#discussion_r4674181515 at internal/chezmoi/realsystem_windows.go:70. Merged near-duplicate pattern: Generalized pattern from public PR review comment by twpayne (MIT); verbatim comment not stored. Source: https://github.com/twpayne/chezmoi/pull/5300#discussion_r4668788270 at internal/chezmoi/realsystem_windows.go:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

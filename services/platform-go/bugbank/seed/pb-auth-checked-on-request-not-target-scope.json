@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-checked-on-request-not-target-scope",
+  "bank": "production",
+  "language": "Rust",
+  "class": "auth-checked-on-request-not-target-scope",
+  "category": "security",
+  "trigger": "Request authorizes caller against request-supplied scope, then mutates resource looked up by ID",
+  "guard_missing": "Authorize against the target resource's stored scope before mutating",
+  "root_cause": "Request authorizes caller against request-supplied project B, then mutates session looked up by ID in unauthorized project A.",
+  "example": "Caller selects authorized project B, passes session ID from project A, and mutates A.",
+  "fix_example": "authorize(caller, session.project_id)?; on the target resource's stored scope before mutating.",
+  "trap": "Resource lookup is already scoped to the authorized project",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akitaonrails/ai-memory",
+    "pr_number": 1985,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/akitaonrails/ai-memory/pull/1985#discussion_r4473409444 at crates/ai-memory-hooks/src/router.rs:5355.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

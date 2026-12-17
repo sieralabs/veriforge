@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-file-budget-misses-path-amplification",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-file-budget-misses-path-amplification",
+  "category": "security",
+  "trigger": "A small parent directory name is repeated across thousands of child entries during traversal",
+  "guard_missing": "Enforce a cumulative output byte budget across the entire directory walk",
+  "root_cause": "Bounding only per-file size allows a long parent path repeated across many child entries to amplify memory.",
+  "example": "Bounding each parsed manifest file size while concatenating its parent path onto every child URL",
+  "fix_example": "Track cumulative output path bytes across the entire walk and stop when exceeding the budget.",
+  "trap": "Total output entries or cumulative path bytes are already bounded across the full walk",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "projectdiscovery/katana",
+    "pr_number": 2312,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dwisiswant0 (MIT); verbatim comment not stored. Source: https://github.com/projectdiscovery/katana/pull/2312#discussion_r4930848570 at pkg/engine/parser/files/dsstore.go:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-size-check-before-expanding-transform",
+  "bank": "production",
+  "language": "Python",
+  "class": "size-check-before-expanding-transform",
+  "category": "api-contract",
+  "trigger": "Input near size limit has many lines expanded by post-check formatting",
+  "guard_missing": "Measure or split payload after the expanding transformation, or budget for expansion",
+  "root_cause": "Checking or splitting payload size before an expanding transform lets the transformed output exceed the API limit.",
+  "example": "Splitting text to 32KB limit, then appending two spaces per line before sending",
+  "fix_example": "Transform payload first, then measure/split against limit, or budget for expansion",
+  "trap": "Not a bug if the transformation is guaranteed not to increase payload size",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/nanobot",
+    "pr_number": 5803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chengyongru (MIT); verbatim comment not stored. Source: https://github.com/HKUDS/nanobot/pull/5803#discussion_r4073821766 at nanobot/channels/telegram/runtime.py:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

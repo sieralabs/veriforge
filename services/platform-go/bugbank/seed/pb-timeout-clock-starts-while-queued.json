@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-clock-starts-while-queued",
+  "bank": "production",
+  "language": "Go",
+  "class": "timeout-clock-starts-while-queued",
+  "category": "concurrency",
+  "trigger": "Task is held in concurrency queue longer than its execution timeout",
+  "guard_missing": "Setting start timestamp only when execution actually begins after queue constraints pass",
+  "root_cause": "Setting start timestamp while queued causes timeout checks to expire tasks before execution actually begins.",
+  "example": "Setting StartedAt when enqueuing causes timeout checks to fail the task before it runs.",
+  "fix_example": "Leave start timestamp zero when enqueuing, skip zero timestamps in timeout checks, and set it when execution starts.",
+  "trap": "Timeout is intentionally a total queue-plus-execution deadline",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "argoproj/argo-workflows",
+    "pr_number": 17512,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ricCap (Apache-2.0); verbatim comment not stored. Source: https://github.com/argoproj/argo-workflows/pull/17512#discussion_r4949542437 at workflow/controller/hooks.go:205.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

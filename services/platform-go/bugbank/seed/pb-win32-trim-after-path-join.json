@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-win32-trim-after-path-join",
+  "bank": "production",
+  "language": "Go",
+  "class": "win32-trim-after-path-join",
+  "category": "api-contract",
+  "trigger": "A path containing '. ' or '.. ' components is joined before trimming Win32 trailing dots/spaces",
+  "guard_missing": "Trim trailing dots and spaces per component before resolving '.' and '..' segments",
+  "root_cause": "Joining paths before trimming Win32 trailing dots/spaces leaves '. ' and '.. ' unresolved, miscomputing directory names.",
+  "example": "path.Join('chains', '. /dir') keeps '. ' as a component, whereas Win32 trims it to '.'",
+  "fix_example": "Trim trailing dots and spaces from each path component before resolving '.' and '..' segments.",
+  "trap": "Not a bug when running exclusively on POSIX filesystems without Win32 compatibility",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperledger/fabric",
+    "pr_number": 5601,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pfi79 (Apache-2.0); verbatim comment not stored. Source: https://github.com/hyperledger/fabric/pull/5601#discussion_r4921159307 at core/ledger/kvledger/kv_ledger_provider.go:669.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

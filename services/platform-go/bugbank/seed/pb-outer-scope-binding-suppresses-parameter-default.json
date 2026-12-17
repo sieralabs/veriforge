@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-outer-scope-binding-suppresses-parameter-default",
+  "bank": "production",
+  "language": "Python",
+  "class": "outer-scope-binding-suppresses-parameter-default",
+  "category": "api-contract",
+  "trigger": "Function call copies outer scope into local state before checking if parameter is missing",
+  "guard_missing": "Check whether parameter was explicitly passed in call arguments rather than absent from scope",
+  "root_cause": "Local scope copies outer bindings before default assignment, so an outer variable suppresses an omitted parameter's default.",
+  "example": "func_state = state.copy(); if arg not in func_state: func_state[arg] = default",
+  "fix_example": "Check whether the parameter was explicitly passed in call arguments rather than absent from scope.",
+  "trap": "When local scope starts empty without outer variables",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 3191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by himanshu748 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/3191#discussion_r4618791389 at src/smolagents/local_python_executor.py:509.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

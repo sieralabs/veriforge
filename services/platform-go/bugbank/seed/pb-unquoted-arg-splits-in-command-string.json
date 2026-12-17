@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-arg-splits-in-command-string",
+  "bank": "production",
+  "language": "Go",
+  "class": "unquoted-arg-splits-in-command-string",
+  "category": "api-contract",
+  "trigger": "Raw value interpolated into command string before shell/argv splitting.",
+  "guard_missing": "Quote or escape the value, or pass arguments as a slice.",
+  "root_cause": "Interpolating unquoted names into a command string splits values containing spaces or quotes during argv parsing.",
+  "example": "fmt.Sprintf(\"%s -p %s\", cmd, name) splits into extra args when name has spaces.",
+  "fix_example": "cmd = fmt.Sprintf(\"%s -p %s\", cmd, quote(name))",
+  "trap": "Not a bug when the value is validated to exclude whitespace and quote characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jesseduffield/lazydocker",
+    "pr_number": 774,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jesseduffield/lazydocker/pull/774#discussion_r2936198901 at pkg/commands/docker.go:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

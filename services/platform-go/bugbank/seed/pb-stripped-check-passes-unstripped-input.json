@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stripped-check-passes-unstripped-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stripped-check-passes-unstripped-input",
+  "category": "api-contract",
+  "trigger": "Input has leading comments or markers stripped into a temporary variable only for emptiness",
+  "guard_missing": "Use the stripped string when building downstream output instead of the raw input",
+  "root_cause": "Leading comments are stripped into a temporary variable for emptiness checks, while downstream still uses",
+  "example": "Parser strips HTML comments into a temporary variable to check non-emptiness, then passes raw text",
+  "fix_example": "const visible = stripLeadingComments(raw); if (!visible) continue; emitTask(visible);",
+  "trap": "When downstream intentionally requires the original raw formatting including comments",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Yeachan-Heo/oh-my-codex",
+    "pr_number": 4469,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by iqdoctor (MIT); verbatim comment not stored. Source: https://github.com/Yeachan-Heo/oh-my-codex/pull/4469#discussion_r4902395570 at src/cli/mission.ts:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

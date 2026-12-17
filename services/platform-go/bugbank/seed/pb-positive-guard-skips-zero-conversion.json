@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positive-guard-skips-zero-conversion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "positive-guard-skips-zero-conversion",
+  "category": "api-contract",
+  "trigger": "Numeric input is parsed and checked with > 0 before converting to a number",
+  "guard_missing": "Check >= 0 or !Number.isNaN instead of > 0 so zero is also converted",
+  "root_cause": "Guarding conversion with parseInt(val, 10) > 0 leaves '0' as a string instead of a number.",
+  "example": "A setter trims string input and converts to int only if parseInt(val, 10) > 0, leaving '0' as a string",
+  "fix_example": "const n = parseInt(val, 10); if (!Number.isNaN(n) && n >= 0) { ... }",
+  "trap": "Zero is intentionally invalid and should remain unconverted or be rejected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goharbor/harbor",
+    "pr_number": 22047,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/goharbor/harbor/pull/22047#discussion_r4798262530 at src/portal/src/app/base/project/tag-feature-integration/immutable-tag/add-rule/add-immutable-rule.component.ts:302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

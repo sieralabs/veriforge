@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-not-exist-misses-enotdir",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-not-exist-misses-enotdir",
+  "category": "error-handling",
+  "trigger": "A stat check treats only os.ErrNotExist as absent when an ancestor is a regular file",
+  "guard_missing": "Missing check for syscall.ENOTDIR alongside os.ErrNotExist",
+  "root_cause": "Stat check only treats `os.ErrNotExist` as absent, failing with `ENOTDIR` when an ancestor is a file.",
+  "example": "Statting target/nested when target is a file returns ENOTDIR and aborts instead of treating it as absent",
+  "fix_example": "Check `errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)` when treating missing paths as absent.",
+  "trap": "Non-directory ancestor is genuinely an invalid path error rather than an absent target.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dagger/dagger",
+    "pr_number": 15461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dagger/dagger/pull/15461#discussion_r4882506491 at core/schema/workspace.go:1549.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

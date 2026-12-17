@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-connected-udp-socket-drops-ephemeral-replies",
+  "bank": "production",
+  "language": "Go",
+  "class": "connected-udp-socket-drops-ephemeral-replies",
+  "category": "api-contract",
+  "trigger": "A UDP relay uses a connected socket to forward datagrams to a destination",
+  "guard_missing": "Use an unconnected socket with ReadFrom/WriteTo to accept replies from any source",
+  "root_cause": "Connected UDP sockets filter out replies from ephemeral server ports and hide the actual source address.",
+  "example": "Relay calls Dial('udp', addr); server replies from a new port, so OS drops the packet",
+  "fix_example": "Use unconnected PacketConn with WriteTo/ReadFrom and encode ReadFrom address in reply header.",
+  "trap": "When the protocol guarantees replies always originate from the exact destination port",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jpillora/chisel",
+    "pr_number": 624,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jpillora/chisel/pull/624#discussion_r4239515779 at share/tunnel/socks_udp.go:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

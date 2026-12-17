@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ascii-decode-strips-high-bit-magic",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ascii-decode-strips-high-bit-magic",
+  "category": "api-contract",
+  "trigger": "Binary buffer with high-bit bytes is decoded with Node's `'ascii'` encoding",
+  "guard_missing": "Compare raw byte slices directly instead of decoding binary magic headers as ASCII",
+  "root_cause": "Node's ASCII decoder masks off high bits, allowing non-ASCII binary bytes to falsely match ASCII magic headers.",
+  "example": "Checking `buf.toString('ascii', 0, 4) === 'RIFF'` matches `0xd2c9c6c6` because high bits are masked",
+  "fix_example": "Compare raw byte slices with Buffer.equals instead of decoding binary headers as ASCII.",
+  "trap": "Buffer is validated to contain only 7-bit ASCII bytes beforehand",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "promptfoo/promptfoo",
+    "pr_number": 12946,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jameshiester-oai (MIT); verbatim comment not stored. Source: https://github.com/promptfoo/promptfoo/pull/12946#discussion_r4949434899 at examples/provider-replicate/image-generation/save-images.cjs:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

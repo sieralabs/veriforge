@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-corrupted-cache-entry-never-evicted",
+  "bank": "production",
+  "language": "Go",
+  "class": "corrupted-cache-entry-never-evicted",
+  "category": "data-integrity",
+  "trigger": "Cached value fails deserialization or restore on read",
+  "guard_missing": "Delete or evict the corrupted cache key on restore failure",
+  "root_cause": "Failed cache deserialization falls back without deleting the corrupted entry, causing repeated decode failures on subsequent reads.",
+  "example": "Cache hit fails gob or JSON decode and falls back without deleting the poisoned key",
+  "fix_example": "if err := decode(val, &out); err != nil { cache.Delete(key) }",
+  "trap": "Cache entry is transient or overwritten immediately by fallback",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JanDeDobbeleer/oh-my-posh",
+    "pr_number": 7642,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7642#discussion_r3543286454 at src/config/gob.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

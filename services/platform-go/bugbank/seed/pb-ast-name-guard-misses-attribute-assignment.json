@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-name-guard-misses-attribute-assignment",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-name-guard-misses-attribute-assignment",
+  "category": "security",
+  "trigger": "AST sandbox checks forbidden identifiers only on Name targets, allowing Attribute assignment bypass",
+  "guard_missing": "Validating target.attr on ast.Attribute in both Assign and AnnAssign branches",
+  "root_cause": "AST sandbox guard only checks Name targets, letting Attribute assignments set forbidden dunders",
+  "example": "Class body assigns `target.__del__ = fn` bypassing a guard that only checks bare",
+  "fix_example": "Validate target.attr against forbidden dunders in both Assign and AnnAssign Attribute branches, ideally via",
+  "trap": "Attribute assignments are already blocked or routed through a guarded setattr helper",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 2618,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gnanirahulnutakki (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/2618#discussion_r3790407208 at src/smolagents/local_python_executor.py:609.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

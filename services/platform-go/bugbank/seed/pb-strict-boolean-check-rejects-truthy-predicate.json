@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-boolean-check-rejects-truthy-predicate",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-boolean-check-rejects-truthy-predicate",
+  "category": "api-contract",
+  "trigger": "Attribute predicate returns a truthy non-boolean such as regex match array",
+  "guard_missing": "Merging predicate results checks === true instead of Boolean(res)",
+  "root_cause": "Strict === true check rejects truthy non-boolean predicate results like regex match arrays, stripping attributes.",
+  "example": "fn(val, el) === true drops match() array returned by user rule",
+  "fix_example": "Boolean(fn(value, node)) instead of fn(value, node) === true",
+  "trap": "Predicate contract strictly requires boolean return values",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codex-team/editor.js",
+    "pr_number": 3041,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/codex-team/editor.js/pull/3041#discussion_r4441155970 at src/components/utils/sanitizer.ts:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-final-step-skips-state-rollback",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-final-step-skips-state-rollback",
+  "category": "error-handling",
+  "trigger": "A multi-step state transition fails on its final step after mutating prior state",
+  "guard_missing": "Roll back or undo the earlier state mutation when the final step returns an error",
+  "root_cause": "Failing on Stop() after Pause() returns without resuming, leaving the VM frozen while still reported running.",
+  "example": "Pausing a VM, saving state, then failing on Stop() leaves the VM paused and wedged.",
+  "fix_example": "if err := machine.Stop(); err != nil { _ = machine.Resume(); return err }",
+  "trap": "Not a bug if the prior state mutation is idempotent or intentionally preserved on failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lima-vm/lima",
+    "pr_number": 6030,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lima-vm/lima/pull/6030#discussion_r4959730940 at pkg/driver/vz/save_restore_arm64.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

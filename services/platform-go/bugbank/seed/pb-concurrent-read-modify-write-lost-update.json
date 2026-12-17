@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-read-modify-write-lost-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "concurrent-read-modify-write-lost-update",
+  "category": "concurrency",
+  "trigger": "Concurrent Promise.all callbacks read, transform, and reassign a shared outer state variable",
+  "guard_missing": "Collect per-task patches and merge sequentially after Promise.all completes",
+  "root_cause": "Concurrent Promise.all callbacks read and reassign shared currentGraph, causing updates to race and be lost.",
+  "example": "Promise.all(items.map(async x => { state = update(state, x); await work(x); }))",
+  "fix_example": "const patches = await Promise.all(nodes.map(runNode)); graph = applyPatches(graph, patches);",
+  "trap": "Callbacks perform no await between reading and reassigning the shared variable",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/playwright-mcp",
+    "pr_number": 1485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/playwright-mcp/pull/1485#discussion_r2987803876 at packages/mcp-orchestration-engine/src/executor.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

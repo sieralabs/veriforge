@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-paired-array-length-in-serialization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unvalidated-paired-array-length-in-serialization",
+  "category": "api-contract",
+  "trigger": "Serializing two arrays under one shared length header without checking their lengths match.",
+  "guard_missing": "Validating that both paired arrays have equal length before writing the header.",
+  "root_cause": "Serializer writes one array's length as shared count then both arrays, corrupting offsets when lengths differ.",
+  "example": "Writing len(a) as count then both a and b corrupts offsets when len(a) != len(b).",
+  "fix_example": "Validate `a.len() == b.len()` before writing the shared length header, returning an error on mismatch.",
+  "trap": "Both arrays are guaranteed equal length by construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 536,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/536#discussion_r3802968031 at turbovec/src/convert.rs:413.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

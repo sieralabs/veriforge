@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eacces-on-lockfile-treated-as-readonly",
+  "bank": "production",
+  "language": "Python",
+  "class": "eacces-on-lockfile-treated-as-readonly",
+  "category": "error-handling",
+  "trigger": "Catching EACCES when opening a lock file and falling back to lockless execution",
+  "guard_missing": "Check directory writability instead of assuming EACCES means a read-only store",
+  "root_cause": "Treating EACCES on lockfile open as a read-only store bypasses locking when a foreign-owned lockfile exists.",
+  "example": "Falling back to lockless mode on EACCES from open(lock_path) bypasses locking when a foreign-owned lock file exists in",
+  "fix_example": "if e.errno not in UNWRITABLE_ERRNOS or os.access(lock_path.parent, os.W_OK): raise",
+  "trap": "Not a bug if fallback only triggers when the parent directory itself is unwritable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hindsightai/hindsight",
+    "pr_number": 4286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ebarkhordar (MIT); verbatim comment not stored. Source: https://github.com/hindsightai/hindsight/pull/4286#discussion_r3999297661 at hindsight-api-slim/hindsight_api/engine/providers/oauth_store_lock.py:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

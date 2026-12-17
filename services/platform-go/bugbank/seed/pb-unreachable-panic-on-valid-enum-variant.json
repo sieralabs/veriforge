@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreachable-panic-on-valid-enum-variant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unreachable-panic-on-valid-enum-variant",
+  "category": "error-handling",
+  "trigger": "Calling a trait method like Display that uses unreachable!() on a shared enum variant",
+  "guard_missing": "Handle all enum variants or split into separate types enforcing the invariant",
+  "root_cause": "Display::fmt uses unreachable!() on a shared enum variant that other AST nodes construct, causing runtime panics.",
+  "example": "Display::fmt panics with unreachable!() on Enum::VariantC even though another AST node uses it",
+  "fix_example": "Implement formatting for the variant in Display::fmt or split into separate enum types.",
+  "trap": "When type system invariants guarantee that variant can never be constructed there",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vosen/ZLUDA",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vosen/ZLUDA/pull/580#discussion_r2621221399 at ptx_parser/src/ast.rs:1583.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

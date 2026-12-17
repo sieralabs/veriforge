@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-insert-in-idempotent-schema",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-insert-in-idempotent-schema",
+  "category": "data-integrity",
+  "trigger": "Database schema initialization runs again against a partially initialized or existing database.",
+  "guard_missing": "An unconditional INSERT lacks ON CONFLICT DO NOTHING or an existence check.",
+  "root_cause": "Schema initialization uses an unconditional INSERT, failing with duplicate key errors on partially initialized databases.",
+  "example": "CREATE TABLE IF NOT EXISTS stats (...); INSERT INTO stats VALUES ('count', 0); without ON",
+  "fix_example": "INSERT INTO stats (key, val) VALUES ('messages', 0) ON CONFLICT (key) DO NOTHING;",
+  "trap": "Not a bug if the migration runner guarantees the script executes at most once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "binwiederhier/ntfy",
+    "pr_number": 1616,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/binwiederhier/ntfy/pull/1616#discussion_r2825223589 at message/store_postgres_schema.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

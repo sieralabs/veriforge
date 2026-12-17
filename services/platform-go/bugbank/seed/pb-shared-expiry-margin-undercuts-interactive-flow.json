@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-expiry-margin-undercuts-interactive-flow",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-expiry-margin-undercuts-interactive-flow",
+  "category": "api-contract",
+  "trigger": "Stored credential with short remaining lifetime is reused before a slow interactive browser flow",
+  "guard_missing": "Separate expiry margin sized for interactive round-trip rather than sharing single-request slack",
+  "root_cause": "Sharing a short single-request expiry margin with a slow browser OAuth flow lets the",
+  "example": "Sharing 5s EXPIRY_MS between API calls and browser OAuth lets client_secret expire mid-login",
+  "fix_example": "Use a separate interactive expiry margin constant for browser flows or register per sign-in",
+  "trap": "Not a bug if credential expiry is refreshed or not checked after interactive step",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kong/insomnia",
+    "pr_number": 10847,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ZxBing0066 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kong/insomnia/pull/10847#discussion_r4943360227 at packages/insomnia/src/main/konnect/oauth.ts:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

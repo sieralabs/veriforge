@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-writer-only-lock-races-with-readers",
+  "bank": "production",
+  "language": "Go",
+  "class": "writer-only-lock-races-with-readers",
+  "category": "concurrency",
+  "trigger": "Configuration mutex only serializes writers while concurrent readers access updated state unlocked",
+  "guard_missing": "Readers do not acquire a shared lock or read an atomic snapshot",
+  "root_cause": "Mutex only serializes configuration writers while concurrent readers access and mutate shared state without locking.",
+  "example": "Background refresher acquires config lock and mutates client pointer while request handlers read it unlocked.",
+  "fix_example": "Acquire a shared read lock on readers or swap immutable state via atomic pointer.",
+  "trap": "Not a bug when state is immutable or swapped via atomic pointer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/answer",
+    "pr_number": 1658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LinkinStars (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/answer/pull/1658#discussion_r4768185125 at internal/service/plugin_common/plugin_common_service.go:596.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

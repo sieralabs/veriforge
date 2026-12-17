@@ -578,7 +578,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
     tracerDot.setAttribute('cx', '342')
     tracerDot.setAttribute('cy', '22')
     nodes.forEach((n) => n.classList.add('is-active'))
-    if (pill) pill.textContent = '557+ Learned Patterns'
+    if (pill) pill.textContent = '1037+ Learned Patterns'
   }
 
   applyFinalCurve()

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cloned-listener-in-spawn-blocking-leaks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cloned-listener-in-spawn-blocking-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Async accept clones a blocking listener into `spawn_blocking` and the outer task is",
+  "guard_missing": "Nonblocking async listener wrapper so dropping or aborting the task closes the socket",
+  "root_cause": "Cloning a blocking listener into spawn_blocking keeps the socket bound if the async",
+  "example": "Cloning a `UnixListener` into `spawn_blocking(|| listener.accept())` keeps the socket bound after task abort",
+  "fix_example": "Convert the listener to nonblocking and wrap with tokio::net::TcpListener::from_std for cancellation-safe accept.",
+  "trap": "The listener is only used for a single-shot accept with process exit on",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sxyazi/yazi",
+    "pr_number": 4009,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sxyazi/yazi/pull/4009#discussion_r3322218927 at yazi-dds/src/stream.rs:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

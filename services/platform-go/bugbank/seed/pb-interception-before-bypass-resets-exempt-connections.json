@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interception-before-bypass-resets-exempt-connections",
+  "bank": "production",
+  "language": "Go",
+  "class": "interception-before-bypass-resets-exempt-connections",
+  "category": "api-contract",
+  "trigger": "A pause or interception branch runs before per-destination bypass rules",
+  "guard_missing": "Check bypass rules before tracking connections for pause or reset",
+  "root_cause": "Running the pause-tracking branch before bypassRules tracks exempt connections and resets them on resume.",
+  "example": "Proxy pause handler tracks a bypassed database connection and resets it on resume",
+  "fix_example": "Evaluate bypassRules before the pause branch, or skip pause tracking for bypassed destinations.",
+  "trap": "Bypassed destinations are already excluded before the pause branch executes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keploy/keploy",
+    "pr_number": 5319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ayush3160 (Apache-2.0); verbatim comment not stored. Source: https://github.com/keploy/keploy/pull/5319#discussion_r4641473531 at pkg/agent/proxy/proxy.go:2993.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

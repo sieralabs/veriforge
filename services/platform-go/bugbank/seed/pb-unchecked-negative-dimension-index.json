@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-negative-dimension-index",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-negative-dimension-index",
+  "category": "api-contract",
+  "trigger": "dimension lookup returns null or -1 and is passed to store.get",
+  "guard_missing": "check for missing dimension or negative index before reading store values",
+  "root_cause": "mapDimension can return null or -1, causing store.get(-1, i) to return NaN and disable sampling.",
+  "example": "Passing mapDimension(dim) without checking null yields -1, NaN reads, and zero count",
+  "fix_example": "if (dimIdx == null || dimIdx < 0) return fallbackCount;",
+  "trap": "when the caller guarantees the dimension exists before invoking the helper",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/echarts",
+    "pr_number": 21601,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/echarts/pull/21601#discussion_r3177010565 at src/processor/dataSample.ts:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nil-element-in-pointer-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-nil-element-in-pointer-slice",
+  "category": "error-handling",
+  "trigger": "Iterating over a slice of pointers and dereferencing a field without checking for nil",
+  "guard_missing": "Check element != nil before dereferencing fields inside the loop",
+  "root_cause": "Iterating a pointer slice and dereferencing elem.Field without a nil check panics on nil elements.",
+  "example": "for _, item := range items { if item.Role == userRole ... } panics if items contains nil",
+  "fix_example": "for _, item := range items { if item == nil { continue }; ... }",
+  "trap": "Slice elements are guaranteed non-nil by construction before the loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielmiessler/Fabric",
+    "pr_number": 2137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielmiessler/Fabric/pull/2137#discussion_r3370245518 at internal/domain/domain.go:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

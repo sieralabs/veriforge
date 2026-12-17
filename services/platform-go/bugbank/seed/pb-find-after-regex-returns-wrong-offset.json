@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-find-after-regex-returns-wrong-offset",
+  "bank": "production",
+  "language": "Python",
+  "class": "find-after-regex-returns-wrong-offset",
+  "category": "api-contract",
+  "trigger": "Code matches a pattern with re.search() and then locates the substring using str.find().",
+  "guard_missing": "Use match.start() from the regex match object instead of calling str.find().",
+  "root_cause": "Code matches with word-boundary regex but locates offset via str.find(), returning an earlier non-boundary substring.",
+  "example": "re.search(r\"\\bcmd\\b\", \"mycmd cmd\") matches at index 6, but candidate.find(\"cmd\") returns index 2.",
+  "fix_example": "if m := re.search(pattern, text, flags): start = m.start()",
+  "trap": "Regex has no boundary constraints and always matches the first substring occurrence",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Textualize/textual",
+    "pr_number": 6568,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Textualize/textual/pull/6568#discussion_r3352760811 at src/textual/fuzzy.py:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

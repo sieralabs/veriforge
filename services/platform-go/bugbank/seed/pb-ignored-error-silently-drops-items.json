@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-error-silently-drops-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-error-silently-drops-items",
+  "category": "error-handling",
+  "trigger": "Discarding the error return from a list or query function",
+  "guard_missing": "Missing error check or logging before using the empty result",
+  "root_cause": "Discarding the error from a query function silently drops items and leaves dependent state unset.",
+  "example": "Writing items, _ = fetchItems() silently drops results when the command fails",
+  "fix_example": "items, err := fetchItems(); if err != nil { return err }",
+  "trap": "The call is genuinely best-effort optional enrichment with documented fallback behavior",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jesseduffield/lazydocker",
+    "pr_number": 774,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jesseduffield/lazydocker/pull/774#discussion_r2936198902 at pkg/commands/docker.go:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

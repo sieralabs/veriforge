@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hasattr-on-wrapper-hides-unimplemented-delegate",
+  "bank": "production",
+  "language": "Python",
+  "class": "hasattr-on-wrapper-hides-unimplemented-delegate",
+  "category": "api-contract",
+  "trigger": "Guarding an async path with hasattr on a wrapper whose method always exists and",
+  "guard_missing": "Checking whether the underlying delegate overrides the async method or catching NotImplementedError.",
+  "root_cause": "Checking `hasattr` on a wrapper whose method always exists hides unimplemented delegates, skipping the",
+  "example": "Checking hasattr(doc, 'async_embed') is always true even when embedder only implements sync.",
+  "fix_example": "Check whether the delegate overrides the base method, or catch `NotImplementedError` and fall back.",
+  "trap": "Wrapper only defines the async method if the delegate supports it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/519#discussion_r3749233939 at turbovec-python/python/turbovec/agno.py:420.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

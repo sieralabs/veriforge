@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-opened-file-never-closed-leak",
+  "bank": "production",
+  "language": "Go",
+  "class": "opened-file-never-closed-leak",
+  "category": "resource-lifecycle",
+  "trigger": "Opening a file handle without closing it on function exit",
+  "guard_missing": "Missing defer close or explicit close on all return paths",
+  "root_cause": "Opening a file handle without closing it on exit leaks file descriptors on every invocation.",
+  "example": "Calling os.OpenFile without defer f.Close() leaks file descriptors on every invocation",
+  "fix_example": "f, err := os.OpenFile(...); if err != nil { return err }; defer f.Close()",
+  "trap": "File ownership is transferred to a long-lived struct or caller responsible for closing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeessy2/ddns-go",
+    "pr_number": 1576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jeessy2/ddns-go/pull/1576#discussion_r2473022824 at main.go:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

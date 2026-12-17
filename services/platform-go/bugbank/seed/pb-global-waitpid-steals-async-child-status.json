@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-waitpid-steals-async-child-status",
+  "bank": "production",
+  "language": "Python",
+  "class": "global-waitpid-steals-async-child-status",
+  "category": "concurrency",
+  "trigger": "Background task calls os.waitpid(-1, WNOHANG), racing with asyncio's child watcher for exit codes",
+  "guard_missing": "Only reap explicitly owned PIDs after their async wait/communicate path completes",
+  "root_cause": "Global waitpid(-1, WNOHANG) reaper races with asyncio's child watcher, stealing exit codes from tracked subprocesses.",
+  "example": "pid, _ = os.waitpid(-1, os.WNOHANG)",
+  "fix_example": "Only reap explicitly owned PIDs after their async wait/communicate path completes.",
+  "trap": "Not a bug if no other code in the process spawns tracked child processes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HKUDS/nanobot",
+    "pr_number": 4840,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chengyongru (MIT); verbatim comment not stored. Source: https://github.com/HKUDS/nanobot/pull/4840#discussion_r3538272251 at nanobot/cli/commands.py:1644.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

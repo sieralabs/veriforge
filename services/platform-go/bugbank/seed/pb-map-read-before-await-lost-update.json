@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-read-before-await-lost-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "map-read-before-await-lost-update",
+  "category": "concurrency",
+  "trigger": "Concurrent async workers read a Map entry before await and write back after await",
+  "guard_missing": "Re-reading the Map entry after await before initializing or mutating",
+  "root_cause": "Reading a Map entry before await and writing back after lets concurrent workers overwrite each other's updates.",
+  "example": "Two async tasks read undefined from map, await stat, then overwrite each other's new Set",
+  "fix_example": "await stat(p); const set = map.get(key) ?? new Set(); set.add(p); map.set(key, set);",
+  "trap": "Not a bug when operations are strictly sequential with no concurrent workers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "QwenLM/qwen-code",
+    "pr_number": 21094,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yiliang114 (Apache-2.0); verbatim comment not stored. Source: https://github.com/QwenLM/qwen-code/pull/21094#discussion_r4960812754 at packages/core/src/services/usage-worktree-paths.ts:267.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynced-marker-lost-on-crash",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynced-marker-lost-on-crash",
+  "category": "data-integrity",
+  "trigger": "Power loss occurs after creating an incomplete marker file and starting target directory creation",
+  "guard_missing": "fsync on marker file and its parent directory before creating the target directory",
+  "root_cause": "Creating an incomplete marker without fsyncing file and parent directory lets power loss leave an unmarked",
+  "example": "Creating a lock or incomplete marker file without fsyncing before creating the guarded directory",
+  "fix_example": "f := create(marker); f.Sync(); f.Close(); syncDir(dir(marker)); mkdir(installDir)",
+  "trap": "Durability is handled by an atomic rename from a staging directory on the same filesystem",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asdf-vm/asdf",
+    "pr_number": 2303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2303#discussion_r3915187707 at internal/versions/versions.go:448.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

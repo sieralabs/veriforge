@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raise-unvalidated-async-result-payload",
+  "bank": "production",
+  "language": "Python",
+  "class": "raise-unvalidated-async-result-payload",
+  "category": "error-handling",
+  "trigger": "Raising result.result directly when an async task fails without checking its type.",
+  "guard_missing": "Missing isinstance(result.result, BaseException) check before raise, with fallback exception wrapping.",
+  "root_cause": "Raising async result.result directly assumes a BaseException, but serialized non-exception payloads raise TypeError",
+  "example": "if result.failed(): raise result.result raises TypeError when the serializer returns a dict or",
+  "fix_example": "if isinstance(res, BaseException): raise res; raise RuntimeError(res)",
+  "trap": "Not a bug when the result backend is guaranteed to deserialize failures as",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zylon-ai/private-gpt",
+    "pr_number": 2327,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zylon-ai/private-gpt/pull/2327#discussion_r3713941366 at private_gpt/celery/result.py:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
