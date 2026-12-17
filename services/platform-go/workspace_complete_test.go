@@ -233,14 +233,36 @@ func TestWorkspaceCompleteAPIKeysLifecycleAndSecretHardening(t *testing.T) {
 		t.Fatalf("empty name status = %d, want 400", emptyNameRec.Code)
 	}
 
-	// Create up to cap (25 total) and verify 26th fails with 400.
-	for i := 1; i < maxUserAPIKeys; i++ {
+	// Create up to Pro plan limit (15 total), verify 16th fails with 400.
+	for i := 1; i < 15; i++ {
 		rec := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/api-keys", map[string]any{
 			"name":   fmt.Sprintf("Key %d", i),
 			"scopes": []string{"security", "review", "security"},
 		}, cookie, nil)
 		if rec.Code != http.StatusCreated {
-			t.Fatalf("create key #%d status = %d, want 201", i+1, rec.Code)
+			t.Fatalf("create key #%d status = %d, want 201 (body=%s)", i+1, rec.Code, rec.Body.String())
+		}
+	}
+	overProCapRec := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/api-keys", map[string]any{
+		"name": "Key 16",
+	}, cookie, nil)
+	if overProCapRec.Code != http.StatusBadRequest {
+		t.Fatalf("over-pro-cap create api key status = %d, want 400", overProCapRec.Code)
+	}
+
+	// Upgrade to Team plan (25 keys allowed) and verify 25th succeeds while 26th fails with 400.
+	upgradeTeamRec := doJSONRequest(t, mux, http.MethodPatch, "http://veriforge.local/v1/me/billing", map[string]any{
+		"plan": "team",
+	}, cookie, nil)
+	if upgradeTeamRec.Code != http.StatusOK {
+		t.Fatalf("upgrade to team status = %d, want 200", upgradeTeamRec.Code)
+	}
+	for i := 15; i < maxUserAPIKeys; i++ {
+		rec := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/api-keys", map[string]any{
+			"name": fmt.Sprintf("Team Key %d", i),
+		}, cookie, nil)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create team key #%d status = %d, want 201", i+1, rec.Code)
 		}
 	}
 	overCapRec := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/api-keys", map[string]any{
@@ -248,6 +270,31 @@ func TestWorkspaceCompleteAPIKeysLifecycleAndSecretHardening(t *testing.T) {
 	}, cookie, nil)
 	if overCapRec.Code != http.StatusBadRequest {
 		t.Fatalf("over-cap create api key status = %d, want 400", overCapRec.Code)
+	}
+
+	// Also verify Free plan enforces its 3-key limit.
+	freeSignup := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/auth/signup", map[string]any{
+		"email":    "free-keys@example.com",
+		"password": "correct-horse-battery",
+		"plan":     "free",
+	}, nil, nil)
+	if freeSignup.Code != http.StatusCreated {
+		t.Fatalf("signup free-keys status = %d", freeSignup.Code)
+	}
+	freeCookie := findSessionCookie(t, freeSignup)
+	for i := 0; i < 3; i++ {
+		rec := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/api-keys", map[string]any{
+			"name": fmt.Sprintf("Free Key %d", i),
+		}, freeCookie, nil)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create free key #%d status = %d, want 201", i+1, rec.Code)
+		}
+	}
+	overFreeCap := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/api-keys", map[string]any{
+		"name": "Free Key 4",
+	}, freeCookie, nil)
+	if overFreeCap.Code != http.StatusBadRequest {
+		t.Fatalf("over-free-cap create api key status = %d, want 400", overFreeCap.Code)
 	}
 
 	// Reload from disk and verify persistence.
@@ -323,7 +370,8 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 		t.Fatalf("unexpected default spend_alert: %+v", billing.SpendAlert)
 	}
 
-	// Populate real usage across dash, features, and complete records.
+	// Populate real usage: 1 completed review + 1 queued review (not counted as completed scan),
+	// 1 repo, 1 triage item (not a scan), 1 custom surface point (not a scan), 1 API key, 1 supply-chain item.
 	doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/repositories", map[string]any{
 		"full_name": "acme/core",
 	}, cookie, nil)
@@ -333,6 +381,13 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 		"repository": "acme/core",
 		"mode":       "security",
 		"status":     "completed",
+	}, cookie, nil)
+	doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/reviews", map[string]any{
+		"job_id":     "job_queued_2",
+		"kind":       "pr",
+		"repository": "acme/core",
+		"mode":       "review",
+		"status":     "queued",
 	}, cookie, nil)
 	doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/triage", map[string]any{
 		"title":      "Check token expiry",
@@ -375,11 +430,11 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 	if updated.Plan != "pro" || updated.PlanLabel != "Pro" || updated.MonthlyPriceUSD != 15 {
 		t.Fatalf("unexpected pro plan: %+v", updated)
 	}
-	if updated.Usage.ReviewsUsed != 1 || updated.Usage.ReviewsLimit != 500 ||
+	if updated.Usage.ReviewsUsed != 2 || updated.Usage.ReviewsLimit != 500 ||
 		updated.Usage.RepositoriesCount != 1 || updated.Usage.RepositoriesLimit != 50 ||
 		updated.Usage.APIKeysCount != 1 || updated.Usage.APIKeysLimit != 15 ||
-		updated.Usage.SecurityScansUsed != 4 || updated.Usage.SecurityScansLimit != 150 {
-		t.Fatalf("unexpected pro usage: %+v", updated.Usage)
+		updated.Usage.SecurityScansUsed != 2 || updated.Usage.SecurityScansLimit != 150 {
+		t.Fatalf("unexpected pro usage (want reviews=2, security_scans=2): %+v", updated.Usage)
 	}
 	if !updated.SpendAlert.Enabled || updated.SpendAlert.MonthlyCapUSD != 120 || updated.SpendAlert.AlertAt80Pct || updated.SpendAlert.AlertEmail != "finance@example.com" {
 		t.Fatalf("unexpected spend alert: %+v", updated.SpendAlert)
@@ -398,8 +453,12 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 		}
 	}
 
-	// Atomic rollback test: force complete.json persistence failure while changing BOTH plan (pro->team) and spend_alert.
+	// Atomic rollback test 1: complete.json write fails BEFORE accounts.json is touched.
 	completePath := filepath.Join(dir, "tenants", user.ID, "complete.json")
+	savedCompleteBytes, err := os.ReadFile(completePath)
+	if err != nil {
+		t.Fatalf("read complete.json before rollback test: %v", err)
+	}
 	if err := os.Remove(completePath); err != nil {
 		t.Fatalf("remove complete.json: %v", err)
 	}
@@ -415,14 +474,13 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 	if failRec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 when complete.json write fails, got %d (body=%s)", failRec.Code, failRec.Body.String())
 	}
-	// Remove blocking dir so we can verify rollback in memory AND on disk after reload!
 	if err := os.Remove(completePath); err != nil {
 		t.Fatalf("cleanup blocking dir: %v", err)
 	}
-	afterFail := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/me/billing", nil, cookie, nil)
-	if afterFail.Code != http.StatusOK {
-		t.Fatalf("GET /v1/me/billing after rollback status = %d", afterFail.Code)
+	if err := os.WriteFile(completePath, savedCompleteBytes, 0o600); err != nil {
+		t.Fatalf("restore complete.json: %v", err)
 	}
+	afterFail := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/me/billing", nil, cookie, nil)
 	var rolledBack BillingPayload
 	if err := json.Unmarshal(afterFail.Body.Bytes(), &rolledBack); err != nil {
 		t.Fatalf("decode after rollback: %v", err)
@@ -430,15 +488,43 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 	if rolledBack.Plan != "pro" || rolledBack.SpendAlert.MonthlyCapUSD != 120 {
 		t.Fatalf("rollback failed in memory: plan=%s cap=%d", rolledBack.Plan, rolledBack.SpendAlert.MonthlyCapUSD)
 	}
-	// Also verify accounts.json on disk rolled back to "pro" (not "team").
+
+	// Atomic rollback test 2: complete.json succeeds, then accounts.json fails -> complete.json rolls back on disk!
+	accountsPath := filepath.Join(dir, "accounts.json")
+	savedAccountsBytes, err := os.ReadFile(accountsPath)
+	if err != nil {
+		t.Fatalf("read accounts.json: %v", err)
+	}
+	if err := os.Remove(accountsPath); err != nil {
+		t.Fatalf("remove accounts.json: %v", err)
+	}
+	if err := os.MkdirAll(accountsPath, 0o700); err != nil {
+		t.Fatalf("create blocking dir at accounts.json: %v", err)
+	}
+	failAcctRec := doJSONRequest(t, mux, http.MethodPatch, "http://veriforge.local/v1/me/billing", map[string]any{
+		"plan": "team",
+		"spend_alert": map[string]any{
+			"monthly_cap_usd": 777,
+		},
+	}, cookie, nil)
+	if failAcctRec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500 when accounts.json write fails, got %d", failAcctRec.Code)
+	}
+	if err := os.Remove(accountsPath); err != nil {
+		t.Fatalf("cleanup accounts blocking dir: %v", err)
+	}
+	if err := os.WriteFile(accountsPath, savedAccountsBytes, 0o600); err != nil {
+		t.Fatalf("restore accounts.json: %v", err)
+	}
 	reloadedMux, _ := newTestUserAccountMux(t, dir)
 	reloadedBillingRec := doJSONRequest(t, reloadedMux, http.MethodGet, "http://veriforge.local/v1/me/billing", nil, cookie, nil)
 	var reloadedBilling BillingPayload
 	if err := json.Unmarshal(reloadedBillingRec.Body.Bytes(), &reloadedBilling); err != nil {
 		t.Fatalf("decode reloaded billing: %v", err)
 	}
-	if reloadedBilling.Plan != "pro" {
-		t.Fatalf("accounts.json did not roll back: plan=%s, want pro", reloadedBilling.Plan)
+	if reloadedBilling.Plan != "pro" || reloadedBilling.SpendAlert.MonthlyCapUSD != 120 {
+		t.Fatalf("complete.json or accounts.json did not roll back: plan=%s cap=%d, want pro/120",
+			reloadedBilling.Plan, reloadedBilling.SpendAlert.MonthlyCapUSD)
 	}
 
 	// Upgrade to team plan and verify team limits.
@@ -606,17 +692,30 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 		}
 	}
 
-	// Empty supply-chain has non-null items array.
+	// Empty supply-chain has non-null items array and omits last_checked_at.
 	emptySC := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/me/security/supply-chain", nil, cookie, nil)
 	if emptySC.Code != http.StatusOK || !strings.Contains(emptySC.Body.String(), `"items":[]`) {
 		t.Fatalf("unexpected empty supply-chain response: status=%d body=%s", emptySC.Code, emptySC.Body.String())
 	}
+	if strings.Contains(emptySC.Body.String(), "last_checked_at") {
+		t.Fatalf("expected empty supply-chain summary to omit last_checked_at, got: %s", emptySC.Body.String())
+	}
 
-	// Seed repo, review, triage items (including formula-injection titles for CSV export test!), custom surface points, supply-chain items.
+	// Add repo with auto_review=true but NO completed review yet -> auto repo surface points must be verified=false!
 	doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/repositories", map[string]any{
 		"full_name":   "acme/payments",
 		"auto_review": true,
 	}, cookie, nil)
+	beforeReviewSurf := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/me/security/surface", nil, cookie, nil)
+	var surfBefore SurfaceResponse
+	if err := json.Unmarshal(beforeReviewSurf.Body.Bytes(), &surfBefore); err != nil {
+		t.Fatalf("decode surface before review: %v", err)
+	}
+	if surfBefore.KPIs.VerifiedPct != 0 {
+		t.Fatalf("repo without completed review should have 0%% verified, got %d%%", surfBefore.KPIs.VerifiedPct)
+	}
+
+	// Now add a completed review for acme/payments -> auto repo points flip to verified=true.
 	prNum := 42
 	citVerified := 5
 	doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/reviews", map[string]any{
@@ -630,6 +729,25 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 		"high_critical_count": 3,
 		"citations_verified":  citVerified,
 	}, cookie, nil)
+
+	// Add a dismissed triage item and verify it is excluded from all exports.
+	dismissedCreate := doJSONRequest(t, mux, http.MethodPost, "http://veriforge.local/v1/me/triage", map[string]any{
+		"title":      "DISMISSED_FALSE_POSITIVE_MARKER",
+		"repository": "acme/payments",
+		"severity":   "high",
+	}, cookie, nil)
+	var dismissedTriage struct {
+		Item TriageItem `json:"item"`
+	}
+	if err := json.Unmarshal(dismissedCreate.Body.Bytes(), &dismissedTriage); err != nil {
+		t.Fatalf("decode dismissed triage: %v", err)
+	}
+	dismissPatch := doJSONRequest(t, mux, http.MethodPatch, "http://veriforge.local/v1/me/triage/"+dismissedTriage.Item.ID, map[string]any{
+		"status": "dismissed",
+	}, cookie, nil)
+	if dismissPatch.Code != http.StatusOK {
+		t.Fatalf("dismiss triage status = %d", dismissPatch.Code)
+	}
 
 	// Add triage items testing lane classification & CSV formula injection vectors (=, +, -, @, \t, leading space + =).
 	formulaTitles := []struct {
@@ -751,7 +869,7 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 	if err := json.Unmarshal(scList.Body.Bytes(), &scResp); err != nil {
 		t.Fatalf("decode supply chain list: %v", err)
 	}
-	if scResp.Summary.TotalPackages != 7 || scResp.Summary.FlaggedCount != 6 || scResp.Summary.CleanCount != 1 {
+	if scResp.Summary.TotalPackages != 7 || scResp.Summary.FlaggedCount != 6 || scResp.Summary.CleanCount != 1 || scResp.Summary.LastCheckedAt == "" {
 		t.Fatalf("unexpected supply chain summary: %+v", scResp.Summary)
 	}
 
@@ -789,6 +907,9 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 	if len(sarif.Runs[0].Results) < 10 {
 		t.Fatalf("expected >=10 SARIF results (triage+supply_chain+surface+review), got %d", len(sarif.Runs[0].Results))
 	}
+	if strings.Contains(sarifRec.Body.String(), "DISMISSED_FALSE_POSITIVE_MARKER") {
+		t.Fatalf("SARIF export must exclude dismissed triage items")
+	}
 
 	// JSON export.
 	jsonRec := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/me/security/export?format=json", nil, cookie, nil)
@@ -797,6 +918,9 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 	}
 	if cd := jsonRec.Header().Get("Content-Disposition"); cd != `attachment; filename="veriforge-security.json"` {
 		t.Fatalf("JSON Content-Disposition = %q", cd)
+	}
+	if strings.Contains(jsonRec.Body.String(), "DISMISSED_FALSE_POSITIVE_MARKER") {
+		t.Fatalf("JSON export must exclude dismissed triage items")
 	}
 	var jsonReport SecurityJSONExportReport
 	if err := json.Unmarshal(jsonRec.Body.Bytes(), &jsonReport); err != nil {
@@ -810,6 +934,9 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 	csvRec := doJSONRequest(t, mux, http.MethodGet, "http://veriforge.local/v1/me/security/export?format=csv", nil, cookie, nil)
 	if csvRec.Code != http.StatusOK {
 		t.Fatalf("CSV export status = %d, want 200", csvRec.Code)
+	}
+	if strings.Contains(csvRec.Body.String(), "DISMISSED_FALSE_POSITIVE_MARKER") {
+		t.Fatalf("CSV export must exclude dismissed triage items")
 	}
 	if ct := csvRec.Header().Get("Content-Type"); ct != "text/csv; charset=utf-8" {
 		t.Fatalf("CSV Content-Type = %q", ct)
@@ -844,6 +971,29 @@ func TestWorkspaceCompleteSecuritySurfaceSupplyChainAndExports(t *testing.T) {
 	}
 	if foundSanitizedFormula < 3 {
 		t.Fatalf("expected >=3 sanitized formula cells in CSV, found %d", foundSanitizedFormula)
+	}
+
+	// Direct unit check for sanitizeCSVCell covering leading whitespace/tabs/newlines + formula prefixes.
+	csvCases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"normal value", "normal value"},
+		{"=SUM(1,2)", "'=SUM(1,2)"},
+		{"+cmd|' /C calc'!A0", "'+cmd|' /C calc'!A0"},
+		{"-1+1", "'-1+1"},
+		{"@SUM(1+1)", "'@SUM(1+1)"},
+		{"\t=1+1", "'\t=1+1"},
+		{"\r=1+1", "'\r=1+1"},
+		{"\n=1+1", "'\n=1+1"},
+		{" \t\r\n=IMPORTXML()", "' \t\r\n=IMPORTXML()"},
+		{"  +HYPERLINK()", "'  +HYPERLINK()"},
+	}
+	for _, tc := range csvCases {
+		if got := sanitizeCSVCell(tc.in); got != tc.want {
+			t.Fatalf("sanitizeCSVCell(%q) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 
 	// Delete custom surface point & supply-chain item.

@@ -191,10 +191,10 @@ type SupplyChainItem struct {
 }
 
 type SupplyChainSummary struct {
-	TotalPackages int       `json:"total_packages"`
-	FlaggedCount  int       `json:"flagged_count"`
-	CleanCount    int       `json:"clean_count"`
-	LastCheckedAt time.Time `json:"last_checked_at"`
+	TotalPackages int    `json:"total_packages"`
+	FlaggedCount  int    `json:"flagged_count"`
+	CleanCount    int    `json:"clean_count"`
+	LastCheckedAt string `json:"last_checked_at,omitempty"`
 }
 
 type SupplyChainResponse struct {
@@ -486,12 +486,21 @@ func (s *userAccountStore) createAPIKey(userID, name string, scopes []string) (A
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	acct, ok := s.accountsByID[userID]
+	if !ok {
+		return ApiKeySummary{}, "", errUserNotFound
+	}
 	rec, err := s.ensureCompleteLocked(userID)
 	if err != nil {
 		return ApiKeySummary{}, "", err
 	}
-	if len(rec.APIKeys) >= maxUserAPIKeys {
-		return ApiKeySummary{}, "", errAPIKeyLimit
+	planSpec := planSpecFor(acct.Plan)
+	keyLimit := planSpec.APIKeysLimit
+	if keyLimit <= 0 || keyLimit > maxUserAPIKeys {
+		keyLimit = maxUserAPIKeys
+	}
+	if len(rec.APIKeys) >= keyLimit {
+		return ApiKeySummary{}, "", fmt.Errorf("%w (%d allowed on %s plan)", errAPIKeyLimit, keyLimit, planSpec.Label)
 	}
 
 	used := make(map[string]struct{}, len(rec.APIKeys))
@@ -602,7 +611,7 @@ func planSpecFor(plan string) billingPlanSpec {
 	}
 }
 
-func buildBillingPayloadLocked(acct *userAccountRecord, dash *userTenantDashboard, feat *userFeaturesRecord, comp *userCompleteRecord) BillingPayload {
+func buildBillingPayloadLocked(acct *userAccountRecord, dash *userTenantDashboard, comp *userCompleteRecord) BillingPayload {
 	spec := planSpecFor(acct.Plan)
 
 	reviewsUsed := 0
@@ -614,18 +623,14 @@ func buildBillingPayloadLocked(acct *userAccountRecord, dash *userTenantDashboar
 		reviewsUsed = len(dash.Reviews)
 		reposCount = len(dash.Repositories)
 		for _, rev := range dash.Reviews {
-			modeLower := strings.ToLower(strings.TrimSpace(rev.Mode))
-			if modeLower == "security" || strings.Contains(modeLower, "sec") || strings.Contains(modeLower, "scan") {
+			if strings.EqualFold(strings.TrimSpace(rev.Status), "completed") {
 				securityScansUsed++
 			}
 		}
 	}
-	if feat != nil {
-		securityScansUsed += len(feat.TriageItems)
-	}
 	if comp != nil {
 		apiKeysCount = len(comp.APIKeys)
-		securityScansUsed += len(comp.SupplyChainItems) + len(comp.SurfacePoints)
+		securityScansUsed += len(comp.SupplyChainItems)
 	}
 
 	spendAlert := defaultSpendAlertConfig(acct.Email)
@@ -664,15 +669,11 @@ func (s *userAccountStore) getBilling(userID string) (BillingPayload, error) {
 	if err != nil {
 		return BillingPayload{}, err
 	}
-	feat, err := s.ensureFeaturesLocked(userID)
-	if err != nil {
-		return BillingPayload{}, err
-	}
 	comp, err := s.ensureCompleteLocked(userID)
 	if err != nil {
 		return BillingPayload{}, err
 	}
-	return buildBillingPayloadLocked(acct, dash, feat, comp), nil
+	return buildBillingPayloadLocked(acct, dash, comp), nil
 }
 
 type billingPatch struct {
@@ -684,6 +685,9 @@ type billingPatch struct {
 	AlertEmail    *string
 }
 
+// updateBilling persists spend-alert and plan updates atomically with rollback.
+// Self-serve plan switching is enabled here for staging tier verification;
+// billing checkout integration will gate paid tier upgrades in production.
 func (s *userAccountStore) updateBilling(userID string, patch billingPatch) (BillingPayload, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -693,10 +697,6 @@ func (s *userAccountStore) updateBilling(userID string, patch billingPatch) (Bil
 		return BillingPayload{}, errUserNotFound
 	}
 	dash, err := s.ensureDashboardLocked(userID)
-	if err != nil {
-		return BillingPayload{}, err
-	}
-	feat, err := s.ensureFeaturesLocked(userID)
 	if err != nil {
 		return BillingPayload{}, err
 	}
@@ -740,27 +740,29 @@ func (s *userAccountStore) updateBilling(userID string, patch billingPatch) (Bil
 		completeChanged = true
 	}
 
-	if accountChanged {
-		if err := s.persistAccountsLocked(); err != nil {
+	// Persist per-tenant complete.json before global accounts.json so a
+	// per-tenant write failure never requires rolling back accounts.json.
+	if completeChanged {
+		if err := s.persistCompleteLocked(userID, comp); err != nil {
 			*acct = prevAcct
 			s.complete[userID] = prevComp
 			return BillingPayload{}, err
 		}
 	}
-	if completeChanged {
-		if err := s.persistCompleteLocked(userID, comp); err != nil {
+	if accountChanged {
+		if err := s.persistAccountsLocked(); err != nil {
 			*acct = prevAcct
 			s.complete[userID] = prevComp
-			if accountChanged {
-				if rbErr := s.persistAccountsLocked(); rbErr != nil {
-					log.Printf("veriforge platform: failed to roll back accounts.json after billing failure for %s: %v", userID, rbErr)
+			if completeChanged {
+				if rbErr := s.persistCompleteLocked(userID, prevComp); rbErr != nil {
+					log.Printf("veriforge platform: failed to roll back complete.json after billing accounts failure for %s: %v", userID, rbErr)
 				}
 			}
 			return BillingPayload{}, err
 		}
 	}
 
-	return buildBillingPayloadLocked(acct, dash, feat, comp), nil
+	return buildBillingPayloadLocked(acct, dash, comp), nil
 }
 
 // Store operations: C. Workspace Rules, Language Presets & Scopes
@@ -1093,11 +1095,21 @@ func (s *userAccountStore) getSecuritySurface(userID string) (SurfaceResponse, e
 		}
 	}
 
+	reposWithCompletedReview := make(map[string]struct{}, len(dash.Reviews))
+	for _, rev := range dash.Reviews {
+		if strings.EqualFold(strings.TrimSpace(rev.Status), "completed") {
+			if norm := strings.ToLower(strings.TrimSpace(rev.Repository)); norm != "" {
+				reposWithCompletedReview[norm] = struct{}{}
+			}
+		}
+	}
+
 	allPoints := make([]SurfacePoint, 0, len(comp.SurfacePoints)+len(dash.Repositories)*2+len(dash.Reviews)+len(feat.TriageItems))
 
 	// Auto-derived points from connected repositories.
 	for _, repo := range dash.Repositories {
 		addMonitoredRepo(repo.FullName)
+		_, hasCompletedReview := reposWithCompletedReview[strings.ToLower(strings.TrimSpace(repo.FullName))]
 		allPoints = append(allPoints,
 			SurfacePoint{
 				ID:         deterministicSurfaceID(userID, "repo-ingress", repo.ID),
@@ -1106,7 +1118,7 @@ func (s *userAccountStore) getSecuritySurface(userID string) (SurfaceResponse, e
 				Repository: repo.FullName,
 				Path:       "api/routes",
 				Risk:       "medium",
-				Verified:   repo.AutoReview,
+				Verified:   hasCompletedReview,
 				Notes:      fmt.Sprintf("Tracked default branch %s", repo.DefaultBranch),
 				Source:     "auto",
 				UpdatedAt:  repo.AddedAt,
@@ -1118,7 +1130,7 @@ func (s *userAccountStore) getSecuritySurface(userID string) (SurfaceResponse, e
 				Repository: repo.FullName,
 				Path:       "auth/middleware",
 				Risk:       "high",
-				Verified:   repo.AutoReview,
+				Verified:   hasCompletedReview,
 				Notes:      "Derived from connected repository security baseline",
 				Source:     "auto",
 				UpdatedAt:  repo.AddedAt,
@@ -1388,10 +1400,9 @@ func (s *userAccountStore) listSupplyChain(userID string) (SupplyChainResponse, 
 
 	summary := SupplyChainSummary{
 		TotalPackages: len(items),
-		LastCheckedAt: s.now(),
 	}
 	if len(items) > 0 {
-		summary.LastCheckedAt = items[0].CheckedAt
+		summary.LastCheckedAt = items[0].CheckedAt.UTC().Format(time.RFC3339)
 	}
 	for _, it := range items {
 		if it.Status == "flagged" {
@@ -1504,6 +1515,9 @@ func (s *userAccountStore) collectSecurityExport(userID string) (SecurityJSONExp
 	flaggedPackages := 0
 
 	for _, item := range feat.TriageItems {
+		if item.Status == "dismissed" {
+			continue
+		}
 		sev := normalizeRiskLevel(item.Severity)
 		msg := item.Title
 		if item.Notes != "" {
@@ -1768,20 +1782,20 @@ func buildSARIFLog(report SecurityJSONExportReport) sarifLog {
 }
 
 // sanitizeCSVCell neutralizes spreadsheet formula injection by prefixing
-// values beginning with =, +, -, @, \t, or \r (including after leading spaces)
-// with a single quote.
+// values beginning with =, +, -, @, \t, \r, or \n (or whitespace followed by
+// =, +, -, @) with a single quote.
 func sanitizeCSVCell(value string) string {
 	if value == "" {
 		return ""
 	}
 	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r':
+	case '=', '+', '-', '@', '\t', '\r', '\n':
 		return "'" + value
 	}
-	check := strings.TrimLeft(value, " ")
+	check := strings.TrimLeft(value, " \t\r\n")
 	if check != "" {
 		switch check[0] {
-		case '=', '+', '-', '@', '\t', '\r':
+		case '=', '+', '-', '@':
 			return "'" + value
 		}
 	}
@@ -2308,7 +2322,9 @@ func (svc *userAccountService) handleSecurityExport(w http.ResponseWriter, r *ht
 		w.Header().Set("Content-Type", "application/sarif+json; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="veriforge-security.sarif"`)
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(payload)
+		if _, err := w.Write(payload); err != nil {
+			log.Printf("veriforge platform: failed to write sarif security export for %s: %v", user.ID, err)
+		}
 	case "json":
 		payload, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
@@ -2318,7 +2334,9 @@ func (svc *userAccountService) handleSecurityExport(w http.ResponseWriter, r *ht
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="veriforge-security.json"`)
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(payload)
+		if _, err := w.Write(payload); err != nil {
+			log.Printf("veriforge platform: failed to write json security export for %s: %v", user.ID, err)
+		}
 	case "csv":
 		csvBytes, err := renderSecurityCSV(report)
 		if err != nil {
@@ -2328,7 +2346,9 @@ func (svc *userAccountService) handleSecurityExport(w http.ResponseWriter, r *ht
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="veriforge-security.csv"`)
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(csvBytes)
+		if _, err := w.Write(csvBytes); err != nil {
+			log.Printf("veriforge platform: failed to write csv security export for %s: %v", user.ID, err)
+		}
 	}
 }
 
