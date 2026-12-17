@@ -195,9 +195,13 @@ export function triggerFileDownload(filename: string, text: string, contentType:
   link.download = filename
   link.style.display = 'none'
   const parent = document.body
-  if (parent && typeof parent.appendChild === 'function') {
-    parent.appendChild(link)
+  if (!parent || typeof parent.appendChild !== 'function') {
+    if (typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(objectUrl)
+    }
+    return false
   }
+  parent.appendChild(link)
   try {
     link.click()
     return true
@@ -700,6 +704,7 @@ export function mountSettingsPage(
           currentUser = null
           hasPassword = undefined
           deleteEmailInput.value = ''
+          syncAccountUi()
           if (options.onAccountDeleted) {
             options.onAccountDeleted()
           } else if (options.onNavigate) {
@@ -877,7 +882,11 @@ export function mountSettingsPage(
   }
 
   async function runHealthProbe(): Promise<void> {
-    if (!fetchFn) return
+    if (!fetchFn) {
+      setHealthBadge('Unreachable', 'status-failed', false)
+      healthMessage.textContent = 'Health probe is unavailable in this environment.'
+      return
+    }
     checkNowBtn.disabled = true
     setHealthBadge('Checking…', 'status-queued', true)
     try {

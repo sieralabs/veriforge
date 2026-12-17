@@ -314,6 +314,7 @@ export function mountAuthPage(
   const passwordLabel = el('label', 'Password', 'vf-auth-label-text') as HTMLLabelElement
   passwordLabel.htmlFor = 'vf-auth-password'
   const passwordHint = el('span', 'Min 8 characters', 'vf-auth-label-hint')
+  passwordHint.id = 'vf-auth-password-hint'
   const forgotPasswordLink = el('a', 'Forgot password?', 'vf-auth-forgot-link') as HTMLAnchorElement
   forgotPasswordLink.dataset.authAction = 'forgot-password'
   bindInternalLink(forgotPasswordLink, '/forgot-password', options.onNavigate, signal)
@@ -444,6 +445,11 @@ export function mountAuthPage(
     passwordHint.hidden = !isSignup
     forgotPasswordLink.hidden = isSignup
     passwordInput.autocomplete = isSignup ? 'new-password' : 'current-password'
+    if (isSignup) {
+      passwordInput.setAttribute('aria-describedby', 'vf-auth-password-hint')
+    } else {
+      passwordInput.removeAttribute?.('aria-describedby')
+    }
 
     submitBtn.textContent = submitting
       ? isSignup

@@ -1015,7 +1015,7 @@ export type EmailValidationResult =
   | Readonly<{ ok: false; error: string }>
 
 export function validateEmailAddress(raw: string): EmailValidationResult {
-  const email = raw.trim().toLowerCase()
+  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
   if (!email || !ACCOUNT_EMAIL_PATTERN.test(email)) {
     return { ok: false, error: 'Enter a valid email address.' }
   }
@@ -1030,8 +1030,11 @@ export function validateNewPasswordPair(
   newPassword: string,
   confirmPassword: string,
 ): PasswordPairValidationResult {
-  if (!newPassword) {
+  if (typeof newPassword !== 'string' || !newPassword) {
     return { ok: false, error: 'Enter a new password.' }
+  }
+  if (typeof confirmPassword !== 'string') {
+    return { ok: false, error: 'New password and confirmation do not match.' }
   }
   const runeCount = Array.from(newPassword).length
   const byteCount = new TextEncoder().encode(newPassword).byteLength

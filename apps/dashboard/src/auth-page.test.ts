@@ -119,6 +119,10 @@ class StubEl {
     return this.attributes.get(name) ?? null
   }
 
+  removeAttribute(name: string): void {
+    this.attributes.delete(name)
+  }
+
   append(...nodes: Array<StubEl | StubText | string>): void {
     for (const n of nodes) {
       if (typeof n === 'string') this.children.push(new StubText(n))
