@@ -953,6 +953,7 @@ class BugBankHintsTests(unittest.TestCase):
             [at_total_cap, at_total_cap, at_total_cap, at_total_cap, {**at_total_cap, "trap": "p" * 61}],
             [{**self.HINT_1, "category": "security"}],
             [{**self.HINT_1, "category": "performance", "root_cause": "r", "fix_example": "f"}],
+            [{**self.HINT_1, "category": ["security"], "root_cause": "r", "fix_example": "f"}],
         ]
         for hints in invalid_cases:
             with self.subTest(hints=hints):

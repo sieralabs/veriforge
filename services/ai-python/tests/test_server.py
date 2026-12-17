@@ -127,6 +127,7 @@ class ValidationTests(unittest.TestCase):
             [{**VALID_HINT, "category": "security"}],
             [{**VALID_HINT, "category": "performance", "root_cause": "r", "fix_example": "f"}],
             [{**VALID_HINT, "root_cause": "r", "fix_example": "f"}],
+            [{**VALID_HINT, "category": ["security"], "root_cause": "r", "fix_example": "f"}],
         ]
         for hints in invalid_cases:
             with self.subTest(hints=hints):

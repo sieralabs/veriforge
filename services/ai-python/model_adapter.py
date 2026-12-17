@@ -533,7 +533,7 @@ def _validated_bug_bank_hints(value: Any) -> list[dict[str, str]]:
             or set(item) == _BUG_BANK_HINT_FIELDS | set(_BUG_BANK_HINT_CURATION_LIMITS)
         ):
             raise ModelAdapterError("invalid_input", "invalid bug_bank_hints", retryable=False)
-        if "category" in item and item["category"] not in _BUG_BANK_HINT_CATEGORIES:
+        if "category" in item and not (isinstance(item["category"], str) and item["category"] in _BUG_BANK_HINT_CATEGORIES):
             raise ModelAdapterError("invalid_input", "invalid bug_bank_hints", retryable=False)
         validated_item: dict[str, str] = {}
         for field, max_len in {**_BUG_BANK_HINT_FIELD_LIMITS, **_BUG_BANK_HINT_CURATION_LIMITS}.items():

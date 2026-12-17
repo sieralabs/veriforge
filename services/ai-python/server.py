@@ -245,7 +245,7 @@ def validate_review_job(value: Any) -> dict[str, Any]:
                 or set(item) == BUG_BANK_HINT_FIELDS | set(BUG_BANK_HINT_CURATION_LIMITS)
             ):
                 raise InvalidReviewJob("invalid bug_bank_hints")
-            if "category" in item and item["category"] not in BUG_BANK_HINT_CATEGORIES:
+            if "category" in item and not (isinstance(item["category"], str) and item["category"] in BUG_BANK_HINT_CATEGORIES):
                 raise InvalidReviewJob("invalid bug_bank_hints")
             validated_item: dict[str, str] = {}
             for field, max_len in {**BUG_BANK_HINT_FIELD_LIMITS, **BUG_BANK_HINT_CURATION_LIMITS}.items():

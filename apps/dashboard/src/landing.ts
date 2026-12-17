@@ -713,7 +713,7 @@ export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
   },
   {
     value: '557+',
-    countTarget: 108,
+    countTarget: 557,
     countSuffix: '+',
     label: 'Learned Bug Patterns',
     detail: 'Grows from real team misses',
