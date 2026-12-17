@@ -860,7 +860,13 @@
   align-items: center;
 }
 
+.vf-app-shell select.coding-select,
 .coding-select {
+  height: 34px;
+  padding: 0 8px;
+  line-height: normal;
+  box-sizing: border-box;
+  color-scheme: dark;
   font-size: 0.8rem;
   cursor: pointer;
 }

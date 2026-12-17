@@ -255,7 +255,6 @@ export function mountSettingsPage(
 
   const header = el('header', undefined, 'page-header')
   header.append(
-    el('p', 'SETTINGS / GENERAL'),
     el('h1', 'General'),
     el(
       'p',

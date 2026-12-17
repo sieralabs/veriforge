@@ -780,15 +780,16 @@ describe('app-shell navigation model', () => {
       expect(userCard.textContent).not.toContain('ada-workspace')
       expect(root.findAll((el) => el.classList.contains('vf-sidebar-user-slug-row'))).toHaveLength(0)
 
-      // Topbar is calm: zero Edge OK badge and zero redundant per-page CTA; minimal Ctrl K button opens palette
+      // Topbar is calm: zero Edge OK badge, zero redundant per-page CTA, and zero duplicate Ctrl K trigger (sidebar owns Search Ctrl K)
       expect(root.findAll((el) => el.classList.contains('vf-topbar-status'))).toHaveLength(0)
       expect(root.findAll((el) => el.classList.contains('vf-topbar-cta'))).toHaveLength(0)
-      const topbarCmdk = root.findAll((el) => el.classList.contains('vf-topbar-cmdk'))[0]!
-      expect(topbarCmdk).toBeDefined()
-      expect(topbarCmdk.textContent).toContain('Ctrl K')
+      expect(root.findAll((el) => el.classList.contains('vf-topbar-cmdk'))).toHaveLength(0)
+      const sidebarSearchBtn = root.findAll((el) => el.classList.contains('vf-sidebar-search-btn'))[0]!
+      expect(sidebarSearchBtn).toBeDefined()
+      expect(sidebarSearchBtn.textContent).toContain('Ctrl K')
       const paletteBackdrop = root.findAll((el) => el.classList.contains('vf-cmdk-backdrop'))[0]!
       expect(paletteBackdrop.hidden).toBe(true)
-      topbarCmdk.dispatchEvent(makeEvent('click'))
+      sidebarSearchBtn.dispatchEvent(makeEvent('click'))
       expect(paletteBackdrop.hidden).toBe(false)
 
       // Zero internal jargon anywhere in mounted shell
@@ -802,6 +803,8 @@ describe('app-shell navigation model', () => {
 
       const signOutBtn = root.findAll((el) => el.classList.contains('vf-sidebar-signout'))[0]!
       expect(signOutBtn.textContent).toBe('Sign out')
+      const signOutLabel = root.findAll((el) => el.classList.contains('vf-sidebar-signout-label'))[0]!
+      expect(signOutLabel.classList.contains('vf-sr-only')).toBe(true)
       signOutBtn.dispatchEvent(makeEvent('click'))
       expect(signedOut).toBe(true)
 
@@ -841,7 +844,8 @@ describe('app-shell navigation model', () => {
       expect(shellCss).toContain('display: none !important;')
       expect(shellCss).not.toContain('.vf-topbar-status')
       expect(shellCss).not.toContain('.vf-topbar-cta')
-      expect(shellCss).toContain('.vf-topbar-cmdk')
+      expect(shellCss).not.toContain('.vf-topbar-cmdk')
+      expect(shellCss).toContain('.vf-sr-only')
 
       dispose()
     })

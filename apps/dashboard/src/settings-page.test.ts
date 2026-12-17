@@ -1111,6 +1111,10 @@ describe('settings-page account security, export & deletion controls', () => {
       const cleanup = mountSettingsPage(root as unknown as HTMLElement, { fetchImpl: mockFetch })
       await flushMicrotasks()
 
+      expect(root.textContent).not.toContain('SETTINGS / GENERAL')
+      const h1 = root.findAll((el) => el.tagName === 'H1')[0]!
+      expect(h1.textContent).toBe('General')
+
       const rows = root.findAll((el) => el.className.split(/\s+/).includes('vf-settings-row'))
       expect(rows).toHaveLength(6)
       expect(root.findAll((el) => el.className.includes('vf-card-grid'))).toHaveLength(0)
