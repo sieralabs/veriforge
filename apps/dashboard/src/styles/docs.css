@@ -48,7 +48,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   min-height: 52px;
   padding-top: 6px;
   padding-bottom: 6px;
@@ -57,7 +57,7 @@
 .vf-docs-category-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -74,13 +74,13 @@
   position: relative;
   flex: 0 0 auto;
   flex-shrink: 0;
-  padding: 6px 9px;
+  padding: 5px 7.5px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -113,7 +113,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 0 228px;
+  flex: 0 1 204px;
+  min-width: 176px;
   height: 36px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
