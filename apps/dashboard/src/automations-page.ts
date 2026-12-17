@@ -382,6 +382,16 @@ function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
   }
 }
 
+function isNodeOrAncestorHidden(node: HTMLElement | null): boolean {
+  let curr: (HTMLElement & { parentElement?: HTMLElement | null }) | null = node
+  while (curr) {
+    if (curr.hidden === true) return true
+    if (typeof curr.hasAttribute === 'function' && curr.hasAttribute('hidden')) return true
+    curr = curr.parentElement ?? null
+  }
+  return false
+}
+
 function findFocusableByKeyOrId(
   root: HTMLElement,
   lookup: { focusKey?: string; id?: string },
@@ -396,7 +406,7 @@ function findFocusableByKeyOrId(
         const byKey = root.querySelector<HTMLElement>(
           `[data-focus-key="${escapeCss(lookup.focusKey)}"]`,
         )
-        if (byKey) return byKey
+        if (byKey && !isNodeOrAncestorHidden(byKey)) return byKey
       } catch {
         // Fall through to safe tree walk when selector evaluation fails.
       }
@@ -404,26 +414,31 @@ function findFocusableByKeyOrId(
     if (lookup.id) {
       try {
         const byId = root.querySelector<HTMLElement>(`#${escapeCss(lookup.id)}`)
-        if (byId) return byId
+        if (byId && !isNodeOrAncestorHidden(byId)) return byId
       } catch {
         // Fall through to safe tree walk when selector evaluation fails.
       }
     }
   }
-  const walk = (node: unknown): HTMLElement | null => {
+  const walk = (node: unknown, ancestorHidden: boolean): HTMLElement | null => {
     if (!node || typeof node !== 'object') return null
     const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
+    const hidden =
+      ancestorHidden ||
+      candidate.hidden === true ||
+      (typeof candidate.hasAttribute === 'function' && candidate.hasAttribute('hidden'))
+    if (hidden) return null
     if (lookup.focusKey && candidate.dataset?.focusKey === lookup.focusKey) return candidate
     if (lookup.id && candidate.id === lookup.id) return candidate
     if (candidate.children) {
       for (let i = 0; i < candidate.children.length; i += 1) {
-        const hit = walk(candidate.children[i])
+        const hit = walk(candidate.children[i], hidden)
         if (hit) return hit
       }
     }
     return null
   }
-  return walk(root)
+  return walk(root, false)
 }
 
 function isFocusableTarget(target: HTMLElement | null): target is HTMLElement {
@@ -524,13 +539,13 @@ function testResultBoxClass(status: AutomationRunStatus): string {
   return 'vf-auto-test-result is-no-match'
 }
 
-function buildPipelineBadges(trigger: AutomationTrigger, action: AutomationAction): HTMLElement {
-  const wrap = el('div', undefined, 'vf-auto-pipeline')
-  const triggerBadge = el('span', `When: ${TRIGGER_LABELS[trigger]}`, 'vf-auto-pipe-badge is-trigger')
+function buildPipelineText(trigger: AutomationTrigger, action: AutomationAction): HTMLElement {
+  const wrap = el('span', undefined, 'vf-auto-pipeline')
+  const triggerText = el('span', `When: ${TRIGGER_LABELS[trigger]}`, 'vf-auto-pipe-trigger')
   const arrow = el('span', '→', 'vf-auto-pipe-arrow')
   arrow.setAttribute('aria-hidden', 'true')
-  const actionBadge = el('span', `Then: ${ACTION_LABELS[action]}`, 'vf-auto-pipe-badge is-action')
-  wrap.append(triggerBadge, arrow, actionBadge)
+  const actionText = el('span', `Then: ${ACTION_LABELS[action]}`, 'vf-auto-pipe-action')
+  wrap.append(triggerText, arrow, actionText)
   return wrap
 }
 
@@ -624,10 +639,16 @@ export function mountAutomationsPage(
   let templateFeedback: FeedbackMessage | null = null
   let formFeedback: FeedbackMessage | null = null
   let rulesFeedback: FeedbackMessage | null = null
-  let creatingRule = false
+  let formOpen = false
+  let editingRuleId: string | null = null
+  let formDirty = false
+  let savingForm = false
   let creatingTemplateId: string | null = null
+  let pendingFocusKey: string | null = null
+  let shouldScrollForm = false
   const togglingRuleIds = new Set<string>()
   const testingRuleIds = new Set<string>()
+  const savingRuleIds = new Set<string>()
   const deletingRuleIds = new Set<string>()
   const latestTestByRuleId = new Map<string, AutomationRun>()
 
@@ -639,9 +660,30 @@ export function mountAutomationsPage(
     severity_min: 'high',
   }
 
+  function resetFormDraft(): void {
+    editingRuleId = null
+    formDirty = false
+    formDraft.name = ''
+    formDraft.trigger = 'pr_opened'
+    formDraft.repo_pattern = '*'
+    formDraft.action = 'auto_review'
+    formDraft.severity_min = 'high'
+  }
+
+  function syncDraftFromRule(rule: AutomationRule): void {
+    formDraft.name = rule.name
+    formDraft.trigger = rule.trigger
+    formDraft.repo_pattern = rule.repo_pattern
+    formDraft.action = rule.action
+    formDraft.severity_min = rule.severity_min
+  }
+
   function isRuleBusy(ruleId: string): boolean {
     return (
-      togglingRuleIds.has(ruleId) || testingRuleIds.has(ruleId) || deletingRuleIds.has(ruleId)
+      togglingRuleIds.has(ruleId) ||
+      testingRuleIds.has(ruleId) ||
+      savingRuleIds.has(ruleId) ||
+      deletingRuleIds.has(ruleId)
     )
   }
 
@@ -736,8 +778,8 @@ export function mountAutomationsPage(
   ): Promise<void> {
     if (signal.aborted) return
     if (source.kind === 'form') {
-      if (creatingRule) return
-      creatingRule = true
+      if (savingForm) return
+      savingForm = true
       formFeedback = null
     } else {
       if (creatingTemplateId !== null) return
@@ -762,10 +804,11 @@ export function mountAutomationsPage(
       supersedeActiveLoads()
       rules = [created, ...rules.filter((item) => item.id !== created.id)]
       if (source.kind === 'form') {
-        creatingRule = false
-        formDraft.name = ''
-        formDraft.repo_pattern = '*'
-        formFeedback = {
+        savingForm = false
+        resetFormDraft()
+        formOpen = false
+        formFeedback = null
+        rulesFeedback = {
           tone: 'ok',
           message: `Created automation rule "${created.name}".`,
         }
@@ -784,13 +827,67 @@ export function mountAutomationsPage(
           ? error.message
           : 'Could not create automation rule.'
       if (source.kind === 'form') {
-        creatingRule = false
+        savingForm = false
         formFeedback = { tone: 'error', message }
       } else {
         creatingTemplateId = null
         templateFeedback = { tone: 'error', message }
       }
       renderPage()
+    }
+  }
+
+  async function updateRuleFromForm(
+    ruleId: string,
+    payload: UpdateAutomationRulePayload,
+  ): Promise<void> {
+    if (signal.aborted || savingForm || isRuleBusy(ruleId)) return
+    savingForm = true
+    savingRuleIds.add(ruleId)
+    formFeedback = null
+    renderPage()
+
+    try {
+      const parsed = await requestAutomationsJson(
+        fetchImpl,
+        `/v1/me/automations/${encodeURIComponent(ruleId)}`,
+        { method: 'PATCH', body: payload, signal },
+        'Could not save automation rule changes.',
+      )
+      if (signal.aborted) return
+      const updated = isRecord(parsed) ? parseAutomationRule(parsed.rule) : null
+      if (!updated) {
+        throw new AutomationsApiError('Server returned an invalid updated rule.', 502)
+      }
+      supersedeActiveLoads()
+      savingForm = false
+      savingRuleIds.delete(ruleId)
+      rules = rules.map((item) => (item.id === updated.id ? updated : item))
+      resetFormDraft()
+      formOpen = false
+      formFeedback = null
+      rulesFeedback = {
+        tone: 'ok',
+        message: `Updated automation rule "${updated.name}".`,
+      }
+      renderPage()
+    } catch (error) {
+      if (signal.aborted) return
+      savingForm = false
+      savingRuleIds.delete(ruleId)
+      formFeedback = {
+        tone: 'error',
+        message:
+          error instanceof AutomationsApiError
+            ? error.message
+            : 'Could not save automation rule changes.',
+      }
+      renderPage()
+    } finally {
+      if (savingRuleIds.has(ruleId)) {
+        savingRuleIds.delete(ruleId)
+        savingForm = false
+      }
     }
   }
 
@@ -907,8 +1004,22 @@ export function mountAutomationsPage(
       deletingRuleIds.delete(rule.id)
       togglingRuleIds.delete(rule.id)
       testingRuleIds.delete(rule.id)
+      savingRuleIds.delete(rule.id)
       latestTestByRuleId.delete(rule.id)
       rules = rules.filter((item) => item.id !== rule.id)
+      if (editingRuleId === rule.id) {
+        if (!formDirty) {
+          resetFormDraft()
+          formOpen = false
+        } else {
+          editingRuleId = null
+          formOpen = true
+          formFeedback = {
+            tone: 'ok',
+            message: 'The rule you were editing was deleted. Your unsaved draft was kept as a new rule.',
+          }
+        }
+      }
       rulesFeedback = {
         tone: 'ok',
         message: `Deleted automation rule "${rule.name}".`,
@@ -928,18 +1039,21 @@ export function mountAutomationsPage(
     }
   }
 
-  function buildRuleCard(rule: AutomationRule, rSignal: AbortSignal): HTMLElement {
-    const card = el(
+  function buildRuleRow(rule: AutomationRule, rSignal: AbortSignal): HTMLElement {
+    const isEditing = formOpen && editingRuleId === rule.id
+    const row = el(
       'article',
       undefined,
-      `vf-auto-rule-card ${rule.enabled ? 'is-enabled' : 'is-paused'}`,
+      `vf-auto-rule-row ${rule.enabled ? 'is-enabled' : 'is-paused'}${isEditing ? ' is-editing' : ''}`,
     )
-    const cardFocusKey = `rule-card-${rule.id}`
-    card.dataset.ruleId = rule.id
-    markFocusContainer(card, cardFocusKey)
-    card.dataset.focusFallback = 'rules-section'
+    const rowFocusKey = `rule-card-${rule.id}`
+    row.dataset.ruleId = rule.id
+    markFocusContainer(row, rowFocusKey)
+    row.dataset.focusFallback = 'rules-section'
 
-    const top = el('div', undefined, 'vf-auto-rule-top')
+    const bodyLine = el('div', undefined, 'vf-auto-rule-line')
+    const mainCol = el('div', undefined, 'vf-auto-rule-main')
+
     const heading = el('div', undefined, 'vf-auto-rule-heading')
     heading.append(
       el('h3', rule.name, 'vf-auto-rule-name'),
@@ -950,12 +1064,33 @@ export function mountAutomationsPage(
       ),
     )
 
+    const makeSep = (): HTMLElement => {
+      const sep = el('span', '·', 'vf-auto-meta-sep')
+      sep.setAttribute('aria-hidden', 'true')
+      return sep
+    }
+
+    const meta = el('div', undefined, 'vf-auto-rule-meta')
+    meta.append(
+      buildPipelineText(rule.trigger, rule.action),
+      makeSep(),
+      el('span', `Repo: ${rule.repo_pattern}`, 'vf-auto-meta-mono'),
+      makeSep(),
+      el('span', `Min: ${rule.severity_min}`, `vf-auto-severity is-${rule.severity_min}`),
+      makeSep(),
+      el('span', `${rule.run_count} ${rule.run_count === 1 ? 'run' : 'runs'}`, 'vf-auto-meta-muted'),
+      makeSep(),
+      el('span', `Last run: ${formatDate(rule.last_run_at)}`, 'vf-auto-meta-muted'),
+    )
+
+    mainCol.append(heading, meta)
+
     const actions = el('div', undefined, 'vf-auto-rule-actions')
     const isToggling = togglingRuleIds.has(rule.id)
     const isTesting = testingRuleIds.has(rule.id)
     const isDeleting = deletingRuleIds.has(rule.id)
-    const isBusy = isToggling || isTesting || isDeleting
-    const btnFallback = `${cardFocusKey},rules-section`
+    const isBusy = isRuleBusy(rule.id)
+    const btnFallback = `${rowFocusKey},rules-section`
 
     // WCAG 2.5.3 Label in Name: aria-label begins with the exact visible button text.
     const toggleVisibleLabel = isToggling ? 'Updating…' : rule.enabled ? 'Enabled' : 'Disabled'
@@ -973,42 +1108,64 @@ export function mountAutomationsPage(
     toggleBtn.disabled = isBusy
     toggleBtn.addEventListener('click', () => void handleToggleRule(rule), { signal: rSignal })
 
+    const testVisibleLabel = isTesting ? 'Testing…' : 'Test'
     const testBtn = el(
       'button',
-      isTesting ? 'Testing…' : 'Run Test',
-      'vf-auto-btn vf-auto-btn-sm vf-auto-btn-amber',
+      testVisibleLabel,
+      'vf-auto-btn vf-auto-btn-ghost',
     ) as HTMLButtonElement
     testBtn.type = 'button'
+    testBtn.setAttribute('aria-label', `${testVisibleLabel}: ${rule.name}`)
     testBtn.dataset.testRule = rule.id
     testBtn.dataset.focusKey = `test-rule-${rule.id}`
     testBtn.dataset.focusFallback = btnFallback
     testBtn.disabled = isBusy
     testBtn.addEventListener('click', () => void handleTestRule(rule), { signal: rSignal })
 
+    const editVisibleLabel = isEditing ? 'Editing' : 'Edit'
+    const editBtn = el(
+      'button',
+      editVisibleLabel,
+      'vf-auto-btn vf-auto-btn-ghost',
+    ) as HTMLButtonElement
+    editBtn.type = 'button'
+    editBtn.setAttribute('aria-label', `${editVisibleLabel}: ${rule.name}`)
+    editBtn.dataset.editRule = rule.id
+    editBtn.dataset.focusKey = `edit-rule-${rule.id}`
+    editBtn.dataset.focusFallback = btnFallback
+    editBtn.disabled = isBusy || savingForm || isEditing
+    editBtn.addEventListener(
+      'click',
+      () => {
+        if (isRuleBusy(rule.id) || savingForm || (formOpen && editingRuleId === rule.id)) return
+        editingRuleId = rule.id
+        formOpen = true
+        formDirty = false
+        syncDraftFromRule(rule)
+        formFeedback = null
+        pendingFocusKey = 'create-name'
+        shouldScrollForm = true
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+
+    const deleteVisibleLabel = isDeleting ? 'Deleting…' : 'Delete'
     const deleteBtn = el(
       'button',
-      isDeleting ? 'Deleting…' : 'Delete',
+      deleteVisibleLabel,
       'vf-auto-btn vf-auto-btn-danger',
     ) as HTMLButtonElement
     deleteBtn.type = 'button'
+    deleteBtn.setAttribute('aria-label', `${deleteVisibleLabel}: ${rule.name}`)
     deleteBtn.dataset.deleteRule = rule.id
     deleteBtn.dataset.focusKey = `delete-rule-${rule.id}`
     deleteBtn.dataset.focusFallback = btnFallback
     deleteBtn.disabled = isBusy
     deleteBtn.addEventListener('click', () => void handleDeleteRule(rule), { signal: rSignal })
 
-    actions.append(toggleBtn, testBtn, deleteBtn)
-    top.append(heading, actions)
-
-    const pipeline = buildPipelineBadges(rule.trigger, rule.action)
-
-    const meta = el('div', undefined, 'vf-auto-rule-meta')
-    meta.append(
-      el('span', `Repo: ${rule.repo_pattern}`, 'vf-auto-chip'),
-      el('span', `Min: ${rule.severity_min}`, `vf-auto-severity is-${rule.severity_min}`),
-      el('span', `${rule.run_count} ${rule.run_count === 1 ? 'run' : 'runs'}`),
-      el('span', `Last run: ${formatDate(rule.last_run_at)}`),
-    )
+    actions.append(toggleBtn, testBtn, editBtn, deleteBtn)
+    bodyLine.append(mainCol, actions)
 
     const lastTest = latestTestByRuleId.get(rule.id)
     const testResultBox = el(
@@ -1030,8 +1187,8 @@ export function mountAutomationsPage(
       )
     }
 
-    card.append(top, pipeline, meta, testResultBox)
-    return card
+    row.append(bodyLine, testResultBox)
+    return row
   }
 
   function renderPage(): void {
@@ -1047,7 +1204,7 @@ export function mountAutomationsPage(
     root.dataset.page = 'automations'
     markFocusContainer(root, 'automations-root')
 
-    // 1. Header with emerald Live · Tenant Isolated badge
+    // 1. Flat Header with emerald Live · Tenant Isolated badge and + New Automation CTA
     const header = el('header', undefined, 'vf-auto-header')
     const headerCopy = el('div', undefined, 'vf-auto-header-copy')
     const titleRow = el('div', undefined, 'vf-auto-title-row')
@@ -1093,9 +1250,46 @@ export function mountAutomationsPage(
       headerActions.append(backBtn)
     }
 
+    const newAutoBtn = el(
+      'button',
+      '+ New Automation',
+      'vf-auto-btn vf-auto-btn-primary',
+    ) as HTMLButtonElement
+    newAutoBtn.type = 'button'
+    newAutoBtn.disabled = savingForm
+    newAutoBtn.dataset.newAutomation = 'true'
+    newAutoBtn.dataset.focusKey = 'auto-new-rule'
+    newAutoBtn.dataset.focusFallback = 'automations-root'
+    newAutoBtn.setAttribute(
+      'aria-expanded',
+      formOpen && editingRuleId === null ? 'true' : 'false',
+    )
+    newAutoBtn.addEventListener(
+      'click',
+      () => {
+        if (savingForm) return
+        if (formOpen && editingRuleId === null) {
+          formOpen = false
+          formFeedback = null
+          renderPage()
+          return
+        }
+        if (editingRuleId !== null) {
+          resetFormDraft()
+        }
+        formOpen = true
+        formFeedback = null
+        pendingFocusKey = 'create-name'
+        shouldScrollForm = true
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+    headerActions.append(newAutoBtn)
+
     header.append(headerCopy, headerActions)
 
-    // 2. KPI Pills
+    // 2. Single Hairline-Divided Horizontal KPI Strip (zero nested boxes)
     const kpis = el('section', undefined, 'vf-auto-kpis')
     kpis.setAttribute('aria-label', 'Automation metrics')
     const kpiDefs = [
@@ -1122,21 +1316,21 @@ export function mountAutomationsPage(
       },
     ] as const
     for (const kpi of kpiDefs) {
-      const card = el('article', undefined, 'vf-auto-kpi')
-      card.dataset.kpi = kpi.key
-      card.append(
+      const kpiCell = el('div', undefined, 'vf-auto-kpi')
+      kpiCell.dataset.kpi = kpi.key
+      kpiCell.append(
         el('span', kpi.label, 'vf-auto-kpi-label'),
         el('strong', kpi.value, `vf-auto-kpi-value${kpi.tone ? ` ${kpi.tone}` : ''}`),
         el('span', kpi.hint, 'vf-auto-kpi-hint'),
       )
-      kpis.append(card)
+      kpis.append(kpiCell)
     }
 
-    // 3. 1-Click Starter Templates
-    const templatesPanel = el('section', undefined, 'vf-auto-panel')
-    templatesPanel.setAttribute('aria-label', 'Starter automation templates')
-    markFocusContainer(templatesPanel, 'templates-section')
-    const templatesHead = el('div', undefined, 'vf-auto-panel-head')
+    // 3. Sleek Flat Starter Templates Strip
+    const templatesSection = el('section', undefined, 'vf-auto-section')
+    templatesSection.setAttribute('aria-label', 'Starter automation templates')
+    markFocusContainer(templatesSection, 'templates-section')
+    const templatesHead = el('div', undefined, 'vf-auto-section-head')
     const templatesHeadCopy = el('div')
     templatesHeadCopy.append(
       el('h2', '1-Click Starter Templates'),
@@ -1144,19 +1338,15 @@ export function mountAutomationsPage(
     )
     templatesHead.append(templatesHeadCopy)
 
-    const templatesGrid = el('div', undefined, 'vf-auto-templates-grid')
+    const templatesStrip = el('div', undefined, 'vf-auto-templates-strip')
     for (const tpl of AUTOMATION_STARTER_TEMPLATES) {
-      const card = el(
-        'article',
-        undefined,
-        `vf-auto-template-card${tpl.accent === 'amber' ? ' is-amber-accent' : ''}`,
-      )
-      card.dataset.templateCard = tpl.id
+      const item = el('article', undefined, 'vf-auto-template-item')
+      item.dataset.templateCard = tpl.id
 
       const head = el('div', undefined, 'vf-auto-template-head')
       head.append(
         el('h3', tpl.name, 'vf-auto-template-title'),
-        buildPipelineBadges(tpl.trigger, tpl.action),
+        buildPipelineText(tpl.trigger, tpl.action),
         el('p', tpl.description, 'vf-auto-template-desc'),
       )
 
@@ -1193,15 +1383,20 @@ export function mountAutomationsPage(
       const prefillBtn = el(
         'button',
         'Prefill Form',
-        'vf-auto-btn vf-auto-btn-sm',
+        'vf-auto-btn vf-auto-btn-sm vf-auto-btn-ghost',
       ) as HTMLButtonElement
       prefillBtn.type = 'button'
+      prefillBtn.disabled = savingForm
       prefillBtn.dataset.templatePrefill = tpl.id
       prefillBtn.dataset.focusKey = `template-prefill-${tpl.id}`
       prefillBtn.dataset.focusFallback = 'templates-section'
       prefillBtn.addEventListener(
         'click',
         () => {
+          if (savingForm) return
+          editingRuleId = null
+          formOpen = true
+          formDirty = true
           formDraft.name = tpl.name
           formDraft.trigger = tpl.trigger
           formDraft.repo_pattern = tpl.repo_pattern
@@ -1211,80 +1406,77 @@ export function mountAutomationsPage(
             tone: 'ok',
             message: `Prefilled "${tpl.name}" in the rule builder below.`,
           }
+          pendingFocusKey = 'create-name'
+          shouldScrollForm = true
           renderPage()
         },
         { signal: rSignal },
       )
 
       actions.append(createBtn, prefillBtn)
-      card.append(head, actions)
-      templatesGrid.append(card)
+      item.append(head, actions)
+      templatesStrip.append(item)
     }
 
-    templatesPanel.append(
+    templatesSection.append(
       templatesHead,
-      templatesGrid,
       buildFeedbackBanner(templateFeedback, 'templates'),
+      templatesStrip,
     )
 
-    // 4. Main Two-Column Grid: Active Rules (left) + Create Rule Form (right)
-    const mainGrid = el('div', undefined, 'vf-auto-main-grid')
+    // 4. Toggleable Full-Width Create / Edit Automation Form Panel (directly above Rules list)
+    const isEditing = editingRuleId !== null
+    const editingBusy = editingRuleId ? isRuleBusy(editingRuleId) : false
 
-    // 4A. Active Rules List
-    const rulesPanel = el('section', undefined, 'vf-auto-panel')
-    rulesPanel.setAttribute('aria-label', 'Active automation rules')
-    markFocusContainer(rulesPanel, 'rules-section')
-    const rulesHead = el('div', undefined, 'vf-auto-panel-head')
-    const rulesHeadCopy = el('div')
-    rulesHeadCopy.append(
-      el('h2', 'Active Rules'),
-      el('p', 'Toggle rules live, run dry-run simulations against recent workspace activity, or remove obsolete workflows.'),
-    )
-    rulesHead.append(
-      rulesHeadCopy,
-      el('span', `${rules.length} ${rules.length === 1 ? 'rule' : 'rules'}`, 'vf-auto-count-pill'),
-    )
-
-    const rulesList = el('div', undefined, 'vf-auto-rules-list')
-    if (rules.length === 0) {
-      rulesList.append(
-        el(
-          'div',
-          'No automation rules configured yet. Activate a starter template above or create a custom rule to begin.',
-          'vf-auto-empty',
-        ),
-      )
-    } else {
-      for (const rule of rules) {
-        rulesList.append(buildRuleCard(rule, rSignal))
-      }
-    }
-
-    rulesPanel.append(
-      rulesHead,
-      buildFeedbackBanner(rulesFeedback, 'rules'),
-      rulesList,
-    )
-
-    // 4B. Create Automation Rule Form
-    const createPanel = el('section', undefined, 'vf-auto-panel')
-    createPanel.setAttribute('aria-label', 'Create automation rule')
+    const createPanel = el('section', undefined, 'vf-auto-form-panel')
+    createPanel.setAttribute('aria-label', isEditing ? 'Edit automation rule' : 'Create automation rule')
+    createPanel.dataset.automationsFormPanel = 'true'
+    createPanel.hidden = !formOpen
     markFocusContainer(createPanel, 'create-section')
-    const createHead = el('div', undefined, 'vf-auto-panel-head')
+
+    const createHead = el('div', undefined, 'vf-auto-form-head')
     const createHeadCopy = el('div')
     createHeadCopy.append(
-      el('h2', 'Create Automation Rule'),
-      el('p', 'Define a trigger, repository scope, action, and minimum finding severity.'),
+      el('h2', isEditing ? 'Edit Automation Rule' : 'New Automation Rule'),
+      el(
+        'p',
+        isEditing
+          ? 'Update the trigger, repository scope, action, or severity threshold for this rule.'
+          : 'Define a trigger, repository scope, action, and minimum finding severity.',
+      ),
     )
-    createHead.append(createHeadCopy)
+
+    const closeFormBtn = el(
+      'button',
+      'Close',
+      'vf-auto-btn vf-auto-btn-ghost',
+    ) as HTMLButtonElement
+    closeFormBtn.type = 'button'
+    closeFormBtn.disabled = savingForm
+    closeFormBtn.dataset.focusKey = 'create-close'
+    closeFormBtn.dataset.focusFallback = 'automations-root'
+    closeFormBtn.setAttribute('aria-label', 'Close automation rule form')
+    closeFormBtn.addEventListener(
+      'click',
+      () => {
+        if (savingForm) return
+        resetFormDraft()
+        formOpen = false
+        formFeedback = null
+        pendingFocusKey = 'auto-new-rule'
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+    createHead.append(createHeadCopy, closeFormBtn)
 
     const form = el('form', undefined, 'vf-auto-form') as HTMLFormElement
     form.noValidate = true
 
     const formGrid = el('div', undefined, 'vf-auto-form-grid')
 
-    // Name field
-    const nameField = el('div', undefined, 'vf-auto-field is-full')
+    // Name + Repo Pattern side-by-side in roomy 2-column grid
+    const nameField = el('div', undefined, 'vf-auto-field')
     const nameLabel = el('label', 'Rule Name') as HTMLLabelElement
     nameLabel.htmlFor = 'vf-auto-name'
     const nameInput = el('input', undefined, 'vf-auto-input') as HTMLInputElement
@@ -1293,16 +1485,41 @@ export function mountAutomationsPage(
     nameInput.type = 'text'
     nameInput.placeholder = 'e.g. Block merge on critical secrets'
     nameInput.value = formDraft.name
+    nameInput.disabled = savingForm
     nameInput.dataset.focusKey = 'create-name'
     nameInput.dataset.focusFallback = 'create-section'
     nameInput.addEventListener(
       'input',
       () => {
         formDraft.name = nameInput.value
+        formDirty = true
       },
       { signal: rSignal },
     )
     nameField.append(nameLabel, nameInput)
+
+    // Repo pattern input
+    const repoField = el('div', undefined, 'vf-auto-field')
+    const repoLabel = el('label', 'Repository Pattern') as HTMLLabelElement
+    repoLabel.htmlFor = 'vf-auto-repo-pattern'
+    const repoInput = el('input', undefined, 'vf-auto-input is-mono') as HTMLInputElement
+    repoInput.id = 'vf-auto-repo-pattern'
+    repoInput.name = 'repo_pattern'
+    repoInput.type = 'text'
+    repoInput.placeholder = '* or veriforgeai/*'
+    repoInput.value = formDraft.repo_pattern
+    repoInput.disabled = savingForm
+    repoInput.dataset.focusKey = 'create-repo-pattern'
+    repoInput.dataset.focusFallback = 'create-section'
+    repoInput.addEventListener(
+      'input',
+      () => {
+        formDraft.repo_pattern = repoInput.value
+        formDirty = true
+      },
+      { signal: rSignal },
+    )
+    repoField.append(repoLabel, repoInput)
 
     // Trigger select
     const triggerField = el('div', undefined, 'vf-auto-field')
@@ -1318,9 +1535,11 @@ export function mountAutomationsPage(
       formDraft.trigger,
       (val) => {
         formDraft.trigger = val
+        formDirty = true
       },
       rSignal,
     )
+    triggerSelect.disabled = savingForm
     triggerField.append(triggerLabel, triggerSelect)
 
     // Action select
@@ -1337,31 +1556,12 @@ export function mountAutomationsPage(
       formDraft.action,
       (val) => {
         formDraft.action = val
+        formDirty = true
       },
       rSignal,
     )
+    actionSelect.disabled = savingForm
     actionField.append(actionLabel, actionSelect)
-
-    // Repo pattern input
-    const repoField = el('div', undefined, 'vf-auto-field')
-    const repoLabel = el('label', 'Repository Pattern') as HTMLLabelElement
-    repoLabel.htmlFor = 'vf-auto-repo-pattern'
-    const repoInput = el('input', undefined, 'vf-auto-input is-mono') as HTMLInputElement
-    repoInput.id = 'vf-auto-repo-pattern'
-    repoInput.name = 'repo_pattern'
-    repoInput.type = 'text'
-    repoInput.placeholder = '* or veriforgeai/*'
-    repoInput.value = formDraft.repo_pattern
-    repoInput.dataset.focusKey = 'create-repo-pattern'
-    repoInput.dataset.focusFallback = 'create-section'
-    repoInput.addEventListener(
-      'input',
-      () => {
-        formDraft.repo_pattern = repoInput.value
-      },
-      { signal: rSignal },
-    )
-    repoField.append(repoLabel, repoInput)
 
     // Severity minimum select
     const severityField = el('div', undefined, 'vf-auto-field')
@@ -1377,26 +1577,61 @@ export function mountAutomationsPage(
       formDraft.severity_min,
       (val) => {
         formDraft.severity_min = val
+        formDirty = true
       },
       rSignal,
     )
+    severitySelect.disabled = savingForm
     severityField.append(severityLabel, severitySelect)
 
-    formGrid.append(nameField, triggerField, actionField, repoField, severityField)
+    formGrid.append(nameField, repoField, triggerField, actionField, severityField)
 
     const formActions = el('div', undefined, 'vf-auto-form-actions')
+    const formBtnGroup = el('div', undefined, 'vf-auto-form-btns')
+
+    const cancelBtn = el(
+      'button',
+      isEditing ? 'Cancel Edit' : 'Cancel',
+      'vf-auto-btn',
+    ) as HTMLButtonElement
+    cancelBtn.type = 'button'
+    cancelBtn.disabled = savingForm
+    cancelBtn.dataset.focusKey = 'create-cancel'
+    cancelBtn.dataset.focusFallback = 'automations-root'
+    cancelBtn.addEventListener(
+      'click',
+      () => {
+        if (savingForm) return
+        resetFormDraft()
+        formOpen = false
+        formFeedback = null
+        pendingFocusKey = 'auto-new-rule'
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+
+    const submitLabel = savingForm
+      ? isEditing
+        ? 'Saving…'
+        : 'Creating…'
+      : isEditing
+        ? 'Save Changes'
+        : 'Create Automation Rule'
     const submitBtn = el(
       'button',
-      creatingRule ? 'Creating…' : 'Create Automation Rule',
+      submitLabel,
       'vf-auto-btn vf-auto-btn-primary',
     ) as HTMLButtonElement
     submitBtn.type = 'submit'
     submitBtn.dataset.focusKey = 'create-submit'
     submitBtn.dataset.focusFallback = 'create-section'
-    submitBtn.disabled = creatingRule
+    submitBtn.disabled = savingForm || editingBusy
+
+    formBtnGroup.append(cancelBtn, submitBtn)
     formActions.append(
       el('span', 'Rules execute in your isolated tenant only.', 'vf-auto-form-hint'),
-      submitBtn,
+      formBtnGroup,
     )
 
     form.append(formGrid, buildFeedbackBanner(formFeedback, 'create-form'), formActions)
@@ -1404,7 +1639,7 @@ export function mountAutomationsPage(
       'submit',
       (event) => {
         event.preventDefault()
-        if (creatingRule) return
+        if (savingForm) return
 
         const name = nameInput.value.trim()
         const rawPattern = repoInput.value.trim() || '*'
@@ -1415,7 +1650,8 @@ export function mountAutomationsPage(
         formDraft.name = nameInput.value
         formDraft.repo_pattern = repoInput.value
 
-        if (name.length < 2 || name.length > 100) {
+        const nameCodePoints = Array.from(name).length
+        if (nameCodePoints < 2 || nameCodePoints > 100) {
           formFeedback = {
             tone: 'error',
             message: 'Rule name must be between 2 and 100 characters.',
@@ -1440,28 +1676,78 @@ export function mountAutomationsPage(
           return
         }
 
-        void createRuleFromPayload(
-          {
+        formDraft.trigger = trigger
+        formDraft.action = action
+        formDraft.severity_min = severityMin
+
+        const targetEditId = editingRuleId
+        if (targetEditId) {
+          void updateRuleFromForm(targetEditId, {
             name,
             trigger,
             repo_pattern: rawPattern,
             action,
             severity_min: severityMin,
-            enabled: true,
-          },
-          { kind: 'form' },
-        )
+          })
+        } else {
+          void createRuleFromPayload(
+            {
+              name,
+              trigger,
+              repo_pattern: rawPattern,
+              action,
+              severity_min: severityMin,
+              enabled: true,
+            },
+            { kind: 'form' },
+          )
+        }
       },
       { signal: rSignal },
     )
 
     createPanel.append(createHead, form)
-    mainGrid.append(rulesPanel, createPanel)
 
-    // 5. Execution History Log
-    const historyPanel = el('section', undefined, 'vf-auto-panel')
-    historyPanel.setAttribute('aria-label', 'Execution history log')
-    const historyHead = el('div', undefined, 'vf-auto-panel-head')
+    // 5. Full-Width Flat Hairline Active Rules List
+    const rulesSection = el('section', undefined, 'vf-auto-section')
+    rulesSection.setAttribute('aria-label', 'Active automation rules')
+    markFocusContainer(rulesSection, 'rules-section')
+    const rulesHead = el('div', undefined, 'vf-auto-section-head')
+    const rulesHeadCopy = el('div')
+    rulesHeadCopy.append(
+      el('h2', 'Active Rules'),
+      el('p', 'Toggle rules live, run dry-run simulations against recent workspace activity, edit conditions, or remove obsolete workflows.'),
+    )
+    rulesHead.append(
+      rulesHeadCopy,
+      el('span', `${rules.length} ${rules.length === 1 ? 'rule' : 'rules'}`, 'vf-auto-count-meta'),
+    )
+
+    const rulesList = el('div', undefined, 'vf-auto-rules-list')
+    if (rules.length === 0) {
+      rulesList.append(
+        el(
+          'div',
+          'No automation rules configured yet. Activate a starter template above or click "+ New Automation" to begin.',
+          'vf-auto-empty',
+        ),
+      )
+    } else {
+      for (const rule of rules) {
+        rulesList.append(buildRuleRow(rule, rSignal))
+      }
+    }
+
+    rulesSection.append(
+      rulesHead,
+      buildFeedbackBanner(rulesFeedback, 'rules'),
+      rulesList,
+    )
+
+    // 6. Recent Dry-Run / Execution History Flat Hairline Row List
+    const historySection = el('section', undefined, 'vf-auto-section')
+    historySection.setAttribute('aria-label', 'Execution history log')
+    const historyHead = el('div', undefined, 'vf-auto-section-head')
     const historyHeadCopy = el('div')
     historyHeadCopy.append(
       el('h2', 'Execution History'),
@@ -1469,60 +1755,74 @@ export function mountAutomationsPage(
     )
     historyHead.append(
       historyHeadCopy,
-      el('span', `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`, 'vf-auto-count-pill'),
+      el('span', `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`, 'vf-auto-count-meta'),
     )
 
     if (runs.length === 0) {
-      historyPanel.append(
+      historySection.append(
         historyHead,
         el(
           'div',
-          'No executions recorded yet. Click "Run Test" on any rule to verify its matching logic immediately.',
+          'No executions recorded yet. Click "Test" on any rule to verify its matching logic immediately.',
           'vf-auto-empty',
         ),
       )
     } else {
-      const tableWrap = el('div', undefined, 'vf-auto-table-wrap')
-      const table = el('table', undefined, 'vf-auto-runs-table')
-      table.setAttribute('aria-label', 'Automation execution history')
+      const runsList = el('div', undefined, 'vf-auto-runs-list')
+      runsList.setAttribute('role', 'list')
+      runsList.setAttribute('aria-label', 'Automation execution history')
 
-      const thead = el('thead')
-      const headRow = el('tr')
-      for (const col of ['Rule', 'Trigger', 'Status', 'Matched', 'Summary', 'Executed']) {
-        headRow.append(el('th', col))
-      }
-      thead.append(headRow)
-
-      const tbody = el('tbody')
       for (const run of runs) {
-        const tr = el('tr')
-        tr.dataset.runId = run.id
+        const runRow = el('div', undefined, 'vf-auto-run-row')
+        runRow.setAttribute('role', 'listitem')
+        runRow.dataset.runId = run.id
 
-        const ruleTd = el('td', run.rule_name)
-        const triggerTd = el('td')
-        triggerTd.append(el('span', TRIGGER_LABELS[run.trigger], 'vf-auto-chip'))
+        const runMain = el('div', undefined, 'vf-auto-run-main')
+        const runTitleLine = el('div', undefined, 'vf-auto-run-title-line')
+        const runSep = el('span', '·', 'vf-auto-meta-sep')
+        runSep.setAttribute('aria-hidden', 'true')
+        runTitleLine.append(
+          el('span', RUN_STATUS_LABELS[run.status], runStatusClass(run.status)),
+          el('strong', run.rule_name, 'vf-auto-run-rule'),
+          runSep,
+          el('span', TRIGGER_LABELS[run.trigger], 'vf-auto-run-trigger'),
+        )
+        const runSummary = el('p', run.summary || '—', 'vf-auto-run-summary')
+        runMain.append(runTitleLine, runSummary)
 
-        const statusTd = el('td')
-        statusTd.append(el('span', RUN_STATUS_LABELS[run.status], runStatusClass(run.status)))
+        const runAside = el('div', undefined, 'vf-auto-run-aside')
+        runAside.append(
+          el('span', `${run.matched_count} matched`, 'vf-auto-run-matched'),
+          el('span', formatDate(run.executed_at), 'vf-auto-run-time'),
+        )
 
-        const matchedTd = el('td')
-        matchedTd.append(el('span', String(run.matched_count), 'vf-auto-chip'))
-
-        const summaryTd = el('td', run.summary || '—', 'vf-auto-run-summary')
-        const timeTd = el('td', formatDate(run.executed_at), 'vf-auto-run-time')
-
-        tr.append(ruleTd, triggerTd, statusTd, matchedTd, summaryTd, timeTd)
-        tbody.append(tr)
+        runRow.append(runMain, runAside)
+        runsList.append(runRow)
       }
 
-      table.append(thead, tbody)
-      tableWrap.append(table)
-      historyPanel.append(historyHead, tableWrap)
+      historySection.append(historyHead, runsList)
     }
 
-    root.append(header, kpis, templatesPanel, mainGrid, historyPanel)
+    root.append(header, kpis, templatesSection, createPanel, rulesSection, historySection)
     container.replaceChildren(root)
-    restoreActiveFocus(container, focusSnapshot)
+
+    if (pendingFocusKey) {
+      const focusKey = pendingFocusKey
+      const doScroll = shouldScrollForm
+      pendingFocusKey = null
+      shouldScrollForm = false
+      const target = findFocusableByKeyOrId(container, { focusKey })
+      if (isFocusableTarget(target)) {
+        target.focus({ preventScroll: !doScroll })
+      } else {
+        restoreActiveFocus(container, focusSnapshot)
+      }
+      if (doScroll && typeof createPanel.scrollIntoView === 'function') {
+        createPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+    } else {
+      restoreActiveFocus(container, focusSnapshot)
+    }
   }
 
   async function loadAutomations(silent: boolean): Promise<void> {
@@ -1563,6 +1863,24 @@ export function mountAutomationsPage(
       const validIds = new Set(rules.map((r) => r.id))
       for (const ruleId of latestTestByRuleId.keys()) {
         if (!validIds.has(ruleId)) latestTestByRuleId.delete(ruleId)
+      }
+      if (editingRuleId) {
+        const refreshed = rules.find((r) => r.id === editingRuleId)
+        if (!refreshed) {
+          if (formDirty) {
+            editingRuleId = null
+            formOpen = true
+            formFeedback = {
+              tone: 'ok',
+              message: 'The rule you were editing is no longer present. Your unsaved draft was kept as a new rule.',
+            }
+          } else {
+            resetFormDraft()
+            formOpen = false
+          }
+        } else if (!formDirty) {
+          syncDraftFromRule(refreshed)
+        }
       }
       loaded = true
       renderPage()

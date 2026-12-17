@@ -353,6 +353,13 @@ describe('mountAutomationsPage', () => {
         expect(root.textContent).toContain(tpl.name)
       }
 
+      // Form starts collapsed; "+ New Automation" header CTA present
+      const formPanel = root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!
+      const newAutoBtn = root.findAll((el) => el.dataset.newAutomation === 'true')[0]!
+      expect(formPanel.hidden).toBe(true)
+      expect(newAutoBtn.textContent).toBe('+ New Automation')
+      expect(newAutoBtn.getAttribute('aria-expanded')).toBe('false')
+
       // Execution history rows and status badge classes
       const matchedBadges = root.findAll((el) => el.className.includes('vf-auto-run-status is-matched'))
       const skippedBadges = root.findAll((el) => el.className.includes('vf-auto-run-status is-skipped'))
@@ -403,12 +410,14 @@ describe('mountAutomationsPage', () => {
       })
       await flush()
 
-      // Prefill form from template #2 without issuing POST
+      // Prefill form from template #2 without issuing POST — also opens form panel cleanly
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(true)
       const prefillBtn = root.findAll(
         (el) => el.dataset.templatePrefill === 'escalate-high-critical-triage',
       )[0]!
       prefillBtn.click()
       expect(postBodies).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(false)
       expect(root.findAll((el) => el.id === 'vf-auto-name')[0]!.value).toBe(
         'Escalate High/Critical to Triage',
       )
@@ -474,9 +483,9 @@ describe('mountAutomationsPage', () => {
           return jsonResponse({ rule: created }, 201)
         }
         if (url === '/v1/me/automations/rule_custom_99' && method === 'PATCH') {
-          const payload = parsedBody as { enabled: boolean }
+          const payload = parsedBody as Partial<AutomationRule>
           const existing = rulesState.find((r) => r.id === 'rule_custom_99')!
-          const updated: AutomationRule = { ...existing, enabled: payload.enabled }
+          const updated: AutomationRule = { ...existing, ...payload }
           rulesState = rulesState.map((r) => (r.id === updated.id ? updated : r))
           return jsonResponse({ rule: updated }, 200)
         }
@@ -513,6 +522,12 @@ describe('mountAutomationsPage', () => {
       })
       await flush()
 
+      // 0. Open toggleable Create Automation form via "+ New Automation"
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(true)
+      root.findAll((el) => el.dataset.newAutomation === 'true')[0]!.click()
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(false)
+      expect(getActiveElement()?.dataset.focusKey).toBe('create-name')
+
       // 1. Client validation rejects short name and bad repo_pattern, preserving focus on enabled input
       const nameInputEl = root.findAll((el) => el.id === 'vf-auto-name')[0]!
       nameInputEl.focus()
@@ -532,7 +547,7 @@ describe('mountAutomationsPage', () => {
       expect(feedback.textContent).toContain('valid repository pattern')
       expect(requests.filter((r) => r.method === 'POST')).toHaveLength(0)
 
-      // 2. Valid custom rule submission
+      // 2. Valid custom rule submission -> creates rule and closes form panel
       root.findAll((el) => el.id === 'vf-auto-name')[0]!.value = 'Block Critical Leaks'
       root.findAll((el) => el.id === 'vf-auto-repo-pattern')[0]!.value = 'veriforgeai/*'
       root.findAll((el) => el.id === 'vf-auto-trigger')[0]!.value = 'high_severity_finding'
@@ -542,6 +557,22 @@ describe('mountAutomationsPage', () => {
       await flush()
 
       expect(root.findAll((el) => el.dataset.ruleId === 'rule_custom_99')).toHaveLength(1)
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(true)
+
+      // 2B. Edit existing rule via Edit button -> PATCH updates rule & closes form
+      const editBtn = root.findAll((el) => el.dataset.editRule === 'rule_custom_99')[0]!
+      editBtn.click()
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(false)
+      expect(root.findAll((el) => el.id === 'vf-auto-name')[0]!.value).toBe('Block Critical Leaks')
+      expect(root.findAll((el) => el.dataset.focusKey === 'create-cancel')[0]!.textContent).toBe(
+        'Cancel Edit',
+      )
+      root.findAll((el) => el.id === 'vf-auto-name')[0]!.value = 'Block Critical Leaks v2'
+      root.findAll((el) => el.tagName === 'FORM')[0]!.submit()
+      await flush()
+
+      expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(true)
+      expect(root.textContent).toContain('Block Critical Leaks v2')
 
       // 3. Toggle enabled -> disabled: while disabled mid-flight, focus falls back to rule card (tabindex="-1")
       const toggleBtn = root.findAll((el) => el.dataset.toggleRule === 'rule_custom_99')[0]!
@@ -555,7 +586,7 @@ describe('mountAutomationsPage', () => {
       const updatedToggle = root.findAll((el) => el.dataset.toggleRule === 'rule_custom_99')[0]!
       expect(updatedToggle.getAttribute('aria-pressed')).toBe('false')
       expect(updatedToggle.textContent).toBe('Disabled')
-      expect(updatedToggle.getAttribute('aria-label')).toBe('Disabled: Block Critical Leaks')
+      expect(updatedToggle.getAttribute('aria-label')).toBe('Disabled: Block Critical Leaks v2')
 
       // 4. Run dry-run test -> shows inline live match summary & prepends run to Execution History
       const testBtn = root.findAll((el) => el.dataset.testRule === 'rule_custom_99')[0]!
@@ -611,12 +642,14 @@ describe('mountAutomationsPage', () => {
       // Trigger Run Test on rule_1 (stays in flight)
       root.findAll((el) => el.dataset.testRule === 'rule_1')[0]!.click()
 
-      // All three buttons on rule_1 MUST be disabled while test is in flight
+      // All four buttons on rule_1 MUST be disabled while test is in flight
       const rule1Toggle = root.findAll((el) => el.dataset.toggleRule === 'rule_1')[0]!
       const rule1Test = root.findAll((el) => el.dataset.testRule === 'rule_1')[0]!
+      const rule1Edit = root.findAll((el) => el.dataset.editRule === 'rule_1')[0]!
       const rule1Delete = root.findAll((el) => el.dataset.deleteRule === 'rule_1')[0]!
       expect(rule1Toggle.disabled).toBe(true)
       expect(rule1Test.disabled).toBe(true)
+      expect(rule1Edit.disabled).toBe(true)
       expect(rule1Delete.disabled).toBe(true)
 
       // rule_2 remains completely interactive
@@ -639,6 +672,7 @@ describe('mountAutomationsPage', () => {
 
       expect(root.findAll((el) => el.dataset.toggleRule === 'rule_1')[0]!.disabled).toBe(false)
       expect(root.findAll((el) => el.dataset.testRule === 'rule_1')[0]!.disabled).toBe(false)
+      expect(root.findAll((el) => el.dataset.editRule === 'rule_1')[0]!.disabled).toBe(false)
       expect(root.findAll((el) => el.dataset.deleteRule === 'rule_1')[0]!.disabled).toBe(false)
 
       cleanup()
@@ -892,9 +926,9 @@ describe('mountAutomationsPage', () => {
     })
   })
 
-  it('enforces dark color-scheme, accessible placeholder contrast, top-level [hidden], and :focus-visible outlines in automations.css', () => {
+  it('enforces dark color-scheme, flat obsidian canvas, accessible placeholder contrast, top-level [hidden], and :focus-visible outlines in automations.css', () => {
     expect(automationsCss).toContain('color-scheme: dark;')
-    expect(automationsCss).toContain('var(--bg-canvas, #050608)')
+    expect(automationsCss).toContain('var(--bg-canvas, #09090b)')
     expect(automationsCss).toContain('color: var(--text-tertiary, #9ca3af);')
     expect(automationsCss).not.toContain('#52525b')
     expect(automationsCss).toMatch(/^\[hidden\],/m)
