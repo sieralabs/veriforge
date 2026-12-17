@@ -1262,6 +1262,7 @@ type userAccountService struct {
 	store                 *userAccountStore
 	limiter               *authRateLimiter
 	resetEmailLimiter     *authRateLimiter
+	githubReposLimiter    *authRateLimiter
 	githubOAuth           *githubOAuthService
 	mailer                *transactionalMailer
 	now                   func() time.Time
@@ -1281,8 +1282,9 @@ func newUserAccountService(store *userAccountStore) *userAccountService {
 	}
 	return &userAccountService{
 		store:             store,
-		limiter:           newAuthRateLimiter(authRateLimitMaxAttempts, authRateLimitWindow, authRateLimitMaxIPs),
-		resetEmailLimiter: newAuthRateLimiter(resetEmailRateLimitAttempts, resetEmailRateLimitWindow, resetEmailRateLimitMaxKeys),
+		limiter:            newAuthRateLimiter(authRateLimitMaxAttempts, authRateLimitWindow, authRateLimitMaxIPs),
+		resetEmailLimiter:  newAuthRateLimiter(resetEmailRateLimitAttempts, resetEmailRateLimitWindow, resetEmailRateLimitMaxKeys),
+		githubReposLimiter: newAuthRateLimiter(githubReposRateLimitMax, githubReposRateLimitWindow, authRateLimitMaxIPs),
 		githubOAuth:       newGitHubOAuthService(githubOAuthConfigFromEnv()),
 		mailer:            newTransactionalMailer(mailerConfigFromEnv(dataDir)),
 		now:               func() time.Time { return time.Now().UTC() },

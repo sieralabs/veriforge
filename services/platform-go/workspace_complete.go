@@ -38,9 +38,10 @@ const (
 	maxCustomSurfacePoints      = 150
 	maxSurfaceTitleRunes        = 120
 	maxSurfacePathRunes         = 240
-	maxSupplyChainItems         = 200
-	maxSupplyChainPkgRunes      = 160
-	maxSupplyChainVersionRunes  = 64
+	maxSupplyChainItems           = 200
+	maxSupplyChainPkgRunes        = 160
+	maxSupplyChainVersionRunes    = 64
+	apiKeyLastUsedPersistInterval = time.Minute
 )
 
 var (
@@ -540,9 +541,12 @@ func (s *userAccountStore) AuthenticateAPIKey(rawKey string) (*UserAccount, *API
 	}
 
 	now := s.now()
+	prevLastUsed := rec.APIKeys[matchedIdx].LastUsedAt
 	rec.APIKeys[matchedIdx].LastUsedAt = &now
-	if err := s.persistCompleteLocked(idxEntry.UserID, rec); err != nil {
-		log.Printf("veriforge platform: failed to persist api key last_used_at for %s: %v", idxEntry.UserID, err)
+	if prevLastUsed == nil || now.Sub(*prevLastUsed) >= apiKeyLastUsedPersistInterval {
+		if err := s.persistCompleteLocked(idxEntry.UserID, rec); err != nil {
+			log.Printf("veriforge platform: failed to persist api key last_used_at for %s: %v", idxEntry.UserID, err)
+		}
 	}
 
 	userCopy := acct.UserProfile

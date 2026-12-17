@@ -1529,7 +1529,10 @@ type openReviewService struct {
 	userAccounts     *userAccountService
 	ownersMu         sync.Mutex
 	jobOwners        map[string][]string
+	jobOwnerOrder    []string
 }
+
+var openReviewJobIDPattern = regexp.MustCompile(`^open-[0-9a-f]{24}$`)
 
 func openRateConfigFromEnv() (int, time.Duration) {
 	limit := defaultOpenRateLimit
@@ -1652,13 +1655,15 @@ func (s *openReviewService) addJobOwner(jobID, userID string) {
 	if s.jobOwners == nil {
 		s.jobOwners = make(map[string][]string)
 	}
-	if len(s.jobOwners) >= 10000 {
-		for k := range s.jobOwners {
-			delete(s.jobOwners, k)
-			break
+	existing, exists := s.jobOwners[jobID]
+	if !exists {
+		for len(s.jobOwners) >= 10000 && len(s.jobOwnerOrder) > 0 {
+			oldest := s.jobOwnerOrder[0]
+			s.jobOwnerOrder = s.jobOwnerOrder[1:]
+			delete(s.jobOwners, oldest)
 		}
+		s.jobOwnerOrder = append(s.jobOwnerOrder, jobID)
 	}
-	existing := s.jobOwners[jobID]
 	for _, id := range existing {
 		if id == userID {
 			return
@@ -2559,7 +2564,7 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 			return
 		}
 		jobID := r.PathValue("job_id")
-		if !regexp.MustCompile(`^open-[0-9a-f]{24}$`).MatchString(jobID) {
+		if !openReviewJobIDPattern.MatchString(jobID) {
 			writeError(w, http.StatusNotFound, "job_not_found", "job not found")
 			return
 		}

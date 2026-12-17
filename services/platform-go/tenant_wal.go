@@ -183,15 +183,28 @@ func (w *tenantWAL) appendRecordLocked(tenantID, file, op string, compactPayload
 	if len(line) > maxWALLineBytes {
 		return 0, errWALRecordTooLarge
 	}
+	startOffset := w.fileBytes
+	if info, statErr := w.file.Stat(); statErr == nil {
+		startOffset = info.Size()
+	}
 	if _, err := w.file.Write(line); err != nil {
+		_ = w.file.Truncate(startOffset)
+		_ = w.file.Sync()
+		_ = w.file.Close()
+		w.file = nil
+		w.seq = nextSeq
 		return 0, fmt.Errorf("write tenant WAL record: %w", err)
 	}
 	if err := w.file.Sync(); err != nil {
+		_ = w.file.Truncate(startOffset)
+		_ = w.file.Close()
+		w.file = nil
+		w.seq = nextSeq
 		return 0, fmt.Errorf("sync tenant WAL: %w", err)
 	}
 	w.seq = nextSeq
 	w.entries++
-	w.fileBytes += int64(len(line))
+	w.fileBytes = startOffset + int64(len(line))
 	return nextSeq, nil
 }
 
@@ -245,15 +258,22 @@ func (w *tenantWAL) resolveTenantFilePath(tenantID, file string) (string, error)
 	if !pathWithinBaseDir(w.tenantsDir, target) {
 		return "", errInvalidUserID
 	}
-	if _, lstatErr := os.Lstat(tenantDir); lstatErr == nil {
+	expectedTenantDir := filepath.Join(resolvedRoot, tenantID)
+	if dirInfo, lstatErr := os.Lstat(tenantDir); lstatErr == nil {
+		if dirInfo.Mode()&os.ModeSymlink != 0 {
+			return "", errInvalidUserID
+		}
 		resolvedTenantDir, err := filepath.EvalSymlinks(tenantDir)
-		if err != nil || !pathWithinBaseDir(resolvedRoot, resolvedTenantDir) {
+		if err != nil || resolvedTenantDir != expectedTenantDir {
 			return "", errInvalidUserID
 		}
 		resolvedTargetPath := filepath.Join(resolvedTenantDir, file)
-		if _, targetLstatErr := os.Lstat(resolvedTargetPath); targetLstatErr == nil {
+		if targetInfo, targetLstatErr := os.Lstat(resolvedTargetPath); targetLstatErr == nil {
+			if targetInfo.Mode()&os.ModeSymlink != 0 {
+				return "", errInvalidUserID
+			}
 			resolvedTarget, err := filepath.EvalSymlinks(resolvedTargetPath)
-			if err != nil || !pathWithinBaseDir(resolvedRoot, resolvedTarget) {
+			if err != nil || resolvedTarget != resolvedTargetPath {
 				return "", errInvalidUserID
 			}
 			return resolvedTarget, nil
@@ -285,12 +305,13 @@ func (w *tenantWAL) resolveTenantDirPath(tenantID string) (string, error) {
 	if !pathWithinBaseDir(w.tenantsDir, tenantDir) {
 		return "", errInvalidUserID
 	}
+	expectedTenantDir := filepath.Join(resolvedRoot, tenantID)
 	if info, lstatErr := os.Lstat(tenantDir); lstatErr == nil {
 		if info.Mode()&os.ModeSymlink != 0 {
 			return "", errInvalidUserID
 		}
 		resolvedTenantDir, err := filepath.EvalSymlinks(tenantDir)
-		if err != nil || !pathWithinBaseDir(resolvedRoot, resolvedTenantDir) {
+		if err != nil || resolvedTenantDir != expectedTenantDir {
 			return "", errInvalidUserID
 		}
 		return resolvedTenantDir, nil

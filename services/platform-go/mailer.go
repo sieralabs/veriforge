@@ -36,6 +36,7 @@ const (
 	mailerHTTPTimeout        = 10 * time.Second
 	mailerMaxResponseBytes   = int64(64 << 10)
 	maxInMemoryOutboxEntries = 200
+	maxMailOutboxBytes       = int64(2 << 20) // 2 MiB
 )
 
 type mailerConfig struct {
@@ -138,12 +139,14 @@ type mailOutboxEntry struct {
 }
 
 type transactionalMailer struct {
-	cfg         mailerConfig
-	outboxMu    sync.Mutex
-	inMemOutbox []mailOutboxEntry
-	now         func() time.Time
-	asyncWG     sync.WaitGroup
-	asyncSem    chan struct{}
+	cfg           mailerConfig
+	outboxMu      sync.Mutex
+	inMemOutbox   []mailOutboxEntry
+	now           func() time.Time
+	asyncMu       sync.Mutex
+	asyncCond     *sync.Cond
+	asyncInFlight int
+	asyncSem      chan struct{}
 }
 
 func newTransactionalMailer(cfg mailerConfig) *transactionalMailer {
@@ -159,11 +162,13 @@ func newTransactionalMailer(cfg mailerConfig) *transactionalMailer {
 	if strings.TrimSpace(cfg.PublicBaseURL) == "" {
 		cfg.PublicBaseURL = defaultPublicBaseURL
 	}
-	return &transactionalMailer{
+	m := &transactionalMailer{
 		cfg:      cfg,
 		now:      func() time.Time { return time.Now().UTC() },
 		asyncSem: make(chan struct{}, 16),
 	}
+	m.asyncCond = sync.NewCond(&m.asyncMu)
+	return m
 }
 
 func (m *transactionalMailer) Provider() string {
@@ -177,7 +182,11 @@ func (m *transactionalMailer) Wait() {
 	if m == nil {
 		return
 	}
-	m.asyncWG.Wait()
+	m.asyncMu.Lock()
+	for m.asyncInFlight > 0 {
+		m.asyncCond.Wait()
+	}
+	m.asyncMu.Unlock()
 }
 
 func (m *transactionalMailer) InMemoryOutbox() []mailOutboxEntry {
@@ -257,18 +266,27 @@ func (m *transactionalMailer) SendAsync(msg transactionalEmail) {
 	select {
 	case m.asyncSem <- struct{}{}:
 	default:
-		log.Printf("veriforge platform: mailer async queue full, dropping non-blocking %q notification", msg.Template)
+		log.Printf("veriforge platform: mailer async queue full, dropping non-blocking %q notification", sanitizeForLog(msg.Template))
 		return
 	}
-	m.asyncWG.Add(1)
+	m.asyncMu.Lock()
+	m.asyncInFlight++
+	m.asyncMu.Unlock()
 	go func() {
-		defer m.asyncWG.Done()
-		defer func() { <-m.asyncSem }()
+		defer func() {
+			<-m.asyncSem
+			m.asyncMu.Lock()
+			m.asyncInFlight--
+			if m.asyncInFlight == 0 {
+				m.asyncCond.Broadcast()
+			}
+			m.asyncMu.Unlock()
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), mailerHTTPTimeout)
 		defer cancel()
 		if err := m.Send(ctx, msg); err != nil {
-			log.Printf("veriforge platform: async email delivery failed (provider=%s template=%s to=%s): %v",
-				m.Provider(), msg.Template, maskEmailForAudit(msg.To), err)
+			log.Printf("veriforge platform: async email delivery failed (provider=%s template=%s to=%s): %s",
+				sanitizeForLog(m.Provider()), sanitizeForLog(msg.Template), sanitizeForLog(maskEmailForAudit(msg.To)), sanitizeForLog(err.Error()))
 		}
 	}()
 }
@@ -376,6 +394,11 @@ func defaultSMTPSend(ctx context.Context, cfg mailerConfig, from, to, rawMessage
 		MinVersion: tls.VersionTLS12,
 	}
 
+	deadline, hasDeadline := ctx.Deadline()
+	if !hasDeadline {
+		deadline = time.Now().Add(mailerHTTPTimeout)
+	}
+
 	var conn net.Conn
 	var client *smtp.Client
 	if port == "465" {
@@ -384,6 +407,7 @@ func defaultSMTPSend(ctx context.Context, cfg mailerConfig, from, to, rawMessage
 		if err != nil {
 			return errors.New("smtp TLS dial failed")
 		}
+		_ = conn.SetDeadline(deadline)
 		client, err = smtp.NewClient(conn, host)
 		if err != nil {
 			_ = conn.Close()
@@ -394,25 +418,23 @@ func defaultSMTPSend(ctx context.Context, cfg mailerConfig, from, to, rawMessage
 		if err != nil {
 			return errors.New("smtp dial failed")
 		}
+		_ = conn.SetDeadline(deadline)
 		client, err = smtp.NewClient(conn, host)
 		if err != nil {
 			_ = conn.Close()
 			return errors.New("smtp client init failed")
 		}
-		if ok, _ := client.Extension("STARTTLS"); ok {
-			if err := client.StartTLS(tlsCfg); err != nil {
-				_ = client.Close()
-				return errors.New("smtp STARTTLS failed")
-			}
+		ok, _ := client.Extension("STARTTLS")
+		if !ok {
+			_ = client.Close()
+			return errors.New("smtp server does not advertise STARTTLS; refusing plaintext delivery")
+		}
+		if err := client.StartTLS(tlsCfg); err != nil {
+			_ = client.Close()
+			return errors.New("smtp STARTTLS failed")
 		}
 	}
 	defer client.Close()
-
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(deadline)
-	} else {
-		_ = conn.SetDeadline(time.Now().Add(mailerHTTPTimeout))
-	}
 
 	if cfg.SMTPUser != "" {
 		auth := smtp.PlainAuth("", cfg.SMTPUser, cfg.SMTPPass, host)
@@ -474,6 +496,11 @@ func (m *transactionalMailer) writeToOutbox(to, subject, template string) error 
 		return fmt.Errorf("marshal mail outbox entry: %w", err)
 	}
 	encoded = append(encoded, '\n')
+
+	// Bound audit outbox size by atomically rotating when reaching maxMailOutboxBytes.
+	if info, statErr := os.Stat(outboxPath); statErr == nil && info.Size()+int64(len(encoded)) > maxMailOutboxBytes {
+		return writeFileAtomic0600(outboxPath, encoded)
+	}
 
 	f, err := os.OpenFile(outboxPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {

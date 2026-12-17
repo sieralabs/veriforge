@@ -239,9 +239,11 @@ func (s *userAccountStore) createPasswordResetToken(email string) (string, bool,
 	now := s.now()
 
 	// Prune expired reset tokens globally and cap active tokens per user.
+	evicted := make(map[string]passwordResetRecord)
 	var userTokens []passwordResetRecord
 	for hash, rec := range s.passwordResets {
 		if !rec.ExpiresAt.After(now) {
+			evicted[hash] = rec
 			delete(s.passwordResets, hash)
 			continue
 		}
@@ -255,7 +257,9 @@ func (s *userAccountStore) createPasswordResetToken(email string) (string, bool,
 		})
 		toEvict := len(userTokens) - maxPasswordResetsPerUser + 1
 		for i := 0; i < toEvict; i++ {
-			delete(s.passwordResets, userTokens[i].TokenHash)
+			h := userTokens[i].TokenHash
+			evicted[h] = s.passwordResets[h]
+			delete(s.passwordResets, h)
 		}
 	}
 	if len(s.passwordResets) >= maxTotalPasswordResets {
@@ -270,6 +274,7 @@ func (s *userAccountStore) createPasswordResetToken(email string) (string, bool,
 			}
 		}
 		if oldestHash != "" {
+			evicted[oldestHash] = s.passwordResets[oldestHash]
 			delete(s.passwordResets, oldestHash)
 		}
 	}
@@ -282,6 +287,9 @@ func (s *userAccountStore) createPasswordResetToken(email string) (string, bool,
 	}
 	if err := s.persistPasswordResetsLocked(); err != nil {
 		delete(s.passwordResets, tokenHash)
+		for h, rec := range evicted {
+			s.passwordResets[h] = rec
+		}
 		return "", false, err
 	}
 	return rawToken, true, nil
@@ -351,10 +359,14 @@ func (s *userAccountStore) confirmPasswordReset(rawToken, newPassword string) er
 			s.sessions[hash] = sess
 		}
 		if restoreAccounts {
-			_ = s.persistAccountsLocked()
+			if rbErr := s.persistAccountsLocked(); rbErr != nil {
+				log.Printf("veriforge platform: failed to roll back accounts.json after password reset failure: %v", rbErr)
+			}
 		}
 		if restoreSessions {
-			_ = s.persistSessionsLocked()
+			if rbErr := s.persistSessionsLocked(); rbErr != nil {
+				log.Printf("veriforge platform: failed to roll back sessions.json after password reset failure: %v", rbErr)
+			}
 		}
 	}
 
@@ -519,10 +531,14 @@ func (s *userAccountStore) deleteAccount(userID string) error {
 			s.apiKeyIndex[hash] = entry
 		}
 		if restoreAccounts {
-			_ = s.persistAccountsLocked()
+			if rbErr := s.persistAccountsLocked(); rbErr != nil {
+				log.Printf("veriforge platform: failed to roll back accounts.json after account delete failure: %v", rbErr)
+			}
 		}
 		if restoreSessions {
-			_ = s.persistSessionsLocked()
+			if rbErr := s.persistSessionsLocked(); rbErr != nil {
+				log.Printf("veriforge platform: failed to roll back sessions.json after account delete failure: %v", rbErr)
+			}
 		}
 	}
 

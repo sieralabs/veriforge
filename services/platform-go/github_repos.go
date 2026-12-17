@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +21,8 @@ const (
 	githubReposFetchTimeout      = 8 * time.Second
 	githubReposMaxBodyBytes      = int64(2 << 20) // 2 MiB
 	githubReposPerPage           = 30
+	githubReposRateLimitMax      = 30
+	githubReposRateLimitWindow   = time.Minute
 )
 
 var githubOwnerParamPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)
@@ -171,6 +175,19 @@ func (svc *userAccountService) handleListGitHubRepos(w http.ResponseWriter, r *h
 		return
 	}
 
+	if svc.githubReposLimiter != nil {
+		allowed, retryAfter := svc.githubReposLimiter.allow(user.ID, svc.now())
+		if !allowed {
+			secs := int(retryAfter.Seconds())
+			if secs < 1 {
+				secs = 1
+			}
+			w.Header().Set("Retry-After", strconv.Itoa(secs))
+			writeUserError(w, http.StatusTooManyRequests, "too many github repository requests, please try again shortly")
+			return
+		}
+	}
+
 	endpoint := fmt.Sprintf("%s/users/%s/repos?sort=updated&per_page=%d", baseURL, url.PathEscape(owner), githubReposPerPage)
 	ctx, cancel := context.WithTimeout(r.Context(), githubReposFetchTimeout)
 	defer cancel()
@@ -220,11 +237,15 @@ func (svc *userAccountService) handleListGitHubRepos(w http.ResponseWriter, r *h
 		return
 	}
 
-	connectedSet := make(map[string]struct{})
-	if dash, err := svc.store.getDashboard(user.ID); err == nil {
-		for _, repo := range dash.Repositories {
-			connectedSet[strings.ToLower(strings.TrimSpace(repo.FullName))] = struct{}{}
-		}
+	dash, err := svc.store.getDashboard(user.ID)
+	if err != nil {
+		log.Printf("veriforge platform: failed to load connected repositories for %s: %v", sanitizeForLog(user.ID), err)
+		writeUserError(w, http.StatusInternalServerError, "failed to load connected repositories")
+		return
+	}
+	connectedSet := make(map[string]struct{}, len(dash.Repositories))
+	for _, repo := range dash.Repositories {
+		connectedSet[strings.ToLower(strings.TrimSpace(repo.FullName))] = struct{}{}
 	}
 
 	items := make([]GitHubRepoPickerItem, 0, len(apiRepos))
