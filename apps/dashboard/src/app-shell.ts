@@ -753,7 +753,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
       closeOrgPopover()
-      closeMobileNav()
+      closeMobileNav('main')
       options.onNavigate('/')
     },
     { signal },
@@ -767,7 +767,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
       closeOrgPopover()
-      closeMobileNav()
+      closeMobileNav('main')
       options.onNavigate('/settings')
     },
     { signal },
@@ -874,7 +874,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
         (event) => {
           if (!isPlainPrimaryClick(event)) return
           event.preventDefault()
-          closeMobileNav()
+          closeMobileNav('main')
           options.onNavigate(item.href)
         },
         { signal },
@@ -902,7 +902,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       (event) => {
         if (!isPlainPrimaryClick(event)) return
         event.preventDefault()
-        closeMobileNav()
+        closeMobileNav('main')
         options.onNavigate(res.href)
       },
       { signal },
@@ -940,7 +940,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     (event) => {
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
-      closeMobileNav()
+      closeMobileNav('main')
       options.onNavigate('/')
     },
     { signal },
@@ -952,7 +952,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     (event) => {
       if (!isPlainPrimaryClick(event)) return
       event.preventDefault()
-      closeMobileNav()
+      closeMobileNav('main')
       options.onNavigate('/docs')
     },
     { signal },
@@ -1140,8 +1140,11 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   paletteInput.setAttribute('aria-autocomplete', 'list')
   paletteInput.autocomplete = 'off'
 
-  const paletteEsc = el('kbd', 'Esc', 'vf-kbd')
-  paletteHeader.append(createIcon('search'), paletteInput, paletteEsc)
+  const paletteCloseBtn = el('button', 'Esc', 'vf-cmdk-close') as HTMLButtonElement
+  paletteCloseBtn.type = 'button'
+  paletteCloseBtn.setAttribute('aria-label', 'Close command palette')
+  paletteCloseBtn.addEventListener('click', () => closePalette(true), { signal })
+  paletteHeader.append(createIcon('search'), paletteInput, paletteCloseBtn)
 
   const paletteList = el('ul', undefined, 'vf-cmdk-list')
   paletteList.id = 'vf-cmdk-list'
@@ -1162,13 +1165,19 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   let previouslyFocused: HTMLElement | null = null
 
   function executePaletteItem(item: CommandPaletteItem): void {
-    closePalette(false)
     if (item.action === 'toggle-sidebar') {
+      closePalette(false)
       toggleSidebarCollapse()
+      if (mobileMedia?.matches) {
+        menuBtn.focus()
+      } else {
+        collapseBtn.focus()
+      }
       return
     }
+    closePalette(false)
     if (item.href) {
-      closeMobileNav()
+      closeMobileNav('main')
       options.onNavigate(item.href)
     }
   }
@@ -1245,6 +1254,8 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       child.classList.toggle('is-selected', selected)
       child.setAttribute('aria-selected', selected ? 'true' : 'false')
     })
+    const activeChild = children[paletteActiveIndex] as HTMLElement | undefined
+    activeChild?.scrollIntoView?.({ block: 'nearest' })
     const activeItem = paletteItems[paletteActiveIndex]
     if (activeItem) {
       paletteInput.setAttribute('aria-activedescendant', `vf-cmdk-opt-${activeItem.id}`)
@@ -1344,21 +1355,25 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     closeNavBtn.focus()
   }
 
-  function closeMobileNav(restoreFocus = false): void {
+  function closeMobileNav(focusTarget: 'none' | 'trigger' | 'main' = 'main'): void {
     if (!mobileOpen) return
     mobileOpen = false
     sidebar.classList.remove('is-open')
     backdrop.hidden = true
     menuBtn.setAttribute('aria-expanded', 'false')
     syncSidebarInteractivity()
-    if (restoreFocus) menuBtn.focus()
+    if (focusTarget === 'trigger') {
+      menuBtn.focus()
+    } else if (focusTarget === 'main') {
+      main.focus()
+    }
   }
 
   syncSidebarInteractivity()
   if (mobileMedia) {
     const onViewportChange = (): void => {
       if (!mobileMedia.matches && mobileOpen) {
-        closeMobileNav(false)
+        closeMobileNav('none')
       } else {
         syncSidebarInteractivity()
       }
@@ -1369,14 +1384,14 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   menuBtn.addEventListener(
     'click',
     () => {
-      if (mobileOpen) closeMobileNav(true)
+      if (mobileOpen) closeMobileNav('trigger')
       else openMobileNav()
     },
     { signal },
   )
 
-  closeNavBtn.addEventListener('click', () => closeMobileNav(true), { signal })
-  backdrop.addEventListener('click', () => closeMobileNav(true), { signal })
+  closeNavBtn.addEventListener('click', () => closeMobileNav('trigger'), { signal })
+  backdrop.addEventListener('click', () => closeMobileNav('trigger'), { signal })
 
   window.addEventListener(
     'keydown',
@@ -1387,6 +1402,19 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
         else openPalette()
         return
       }
+      if (paletteOpen && event.key === 'Tab') {
+        event.preventDefault()
+        const focusables: HTMLElement[] = [paletteInput, paletteCloseBtn]
+        const currentIdx = focusables.indexOf(document.activeElement as HTMLElement)
+        if (event.shiftKey) {
+          const prevIdx = currentIdx <= 0 ? focusables.length - 1 : currentIdx - 1
+          focusables[prevIdx]?.focus()
+        } else {
+          const nextIdx = currentIdx < 0 || currentIdx >= focusables.length - 1 ? 0 : currentIdx + 1
+          focusables[nextIdx]?.focus()
+        }
+        return
+      }
       if (event.key === 'Escape') {
         if (paletteOpen) {
           event.preventDefault()
@@ -1395,7 +1423,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
           closeOrgPopover()
           orgButton.focus()
         } else if (mobileOpen) {
-          closeMobileNav(true)
+          closeMobileNav('trigger')
         }
       }
     },

@@ -154,6 +154,10 @@
   gap: 2px;
 }
 
+.vf-org-popover[hidden] {
+  display: none;
+}
+
 .vf-org-popover-active {
   display: grid;
   gap: 2px;
@@ -225,6 +229,10 @@
   color: var(--text-primary);
 }
 
+.vf-sidebar-search-btn[hidden] {
+  display: none;
+}
+
 .vf-sidebar-search-label {
   flex: 1;
   text-align: left;
@@ -285,7 +293,7 @@
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 .vf-nav-list {
@@ -712,8 +720,9 @@
   padding: 28px 28px 56px;
 }
 
-.vf-shell-main:focus {
-  outline: none;
+.vf-shell-main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* Command Palette Modal (Ctrl+K) */
@@ -727,6 +736,10 @@
   align-items: flex-start;
   justify-content: center;
   padding: min(12vh, 96px) 16px 24px;
+}
+
+.vf-cmdk-backdrop[hidden] {
+  display: none;
 }
 
 .vf-cmdk-dialog {
@@ -757,7 +770,37 @@
   border: none;
   color: var(--text-primary);
   font-size: 0.92rem;
-  outline: none;
+}
+
+.vf-cmdk-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.vf-cmdk-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hover);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.675rem;
+  line-height: 1.5;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vf-cmdk-close:hover {
+  background: var(--bg-interactive);
+  color: var(--text-primary);
+}
+
+.vf-cmdk-close[hidden] {
+  display: none;
 }
 
 .vf-cmdk-input::placeholder {
@@ -907,4 +950,50 @@
     padding: 0 10px;
     font-size: 0.74rem;
   }
+}
+
+/* Explicit [hidden] guards for all author display rules in shell.css */
+.vf-app-shell[hidden],
+.vf-sidebar[hidden],
+.vf-sidebar-backdrop[hidden],
+.vf-sidebar-header[hidden],
+.vf-org-switcher[hidden],
+.vf-brand-mark[hidden],
+.vf-org-meta[hidden],
+.vf-org-popover[hidden],
+.vf-org-popover-active[hidden],
+.vf-org-popover-item[hidden],
+.vf-sidebar-search-btn[hidden],
+.vf-kbd[hidden],
+.vf-sidebar-nav[hidden],
+.vf-nav-group[hidden],
+.vf-nav-list[hidden],
+.vf-nav-item[hidden],
+.vf-mockup-pill[hidden],
+.vf-sidebar-footer[hidden],
+.vf-sidebar-cta[hidden],
+.vf-sidebar-footer-links[hidden],
+.vf-shell-body[hidden],
+.vf-topbar[hidden],
+.vf-topbar-left[hidden],
+.vf-topbar-title-group[hidden],
+.vf-topbar-right[hidden],
+.vf-topbar-status[hidden],
+.vf-topbar-cta[hidden],
+.vf-subtabs-list[hidden],
+.vf-subtab[hidden],
+.vf-icon-button[hidden],
+.vf-mobile-menu-btn[hidden],
+.vf-sidebar-close[hidden],
+.vf-cmdk-backdrop[hidden],
+.vf-cmdk-dialog[hidden],
+.vf-cmdk-input-row[hidden],
+.vf-cmdk-close[hidden],
+.vf-cmdk-list[hidden],
+.vf-cmdk-option[hidden],
+.vf-cmdk-option-copy[hidden],
+.vf-cmdk-option-title[hidden],
+.vf-cmdk-option-meta[hidden],
+.vf-cmdk-footer[hidden] {
+  display: none;
 }

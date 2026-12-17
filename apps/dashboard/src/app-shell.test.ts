@@ -1,8 +1,12 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   buildCommandPaletteItems,
   filterCommandPaletteItems,
   GITHUB_APP_INSTALL_URL,
+  mountAppShell,
   pageMetaForRoute,
   readSidebarCollapsed,
   resolveActiveNavId,
@@ -14,6 +18,248 @@ import {
 } from './app-shell'
 import { routeForPath } from './landing'
 import { matchMockupRoute, MOCKUP_PAGE_IDS } from './mockup-views'
+
+type Listener = (event: FakeEvent) => void
+
+type FakeEvent = {
+  type: string
+  key?: string
+  ctrlKey?: boolean
+  metaKey?: boolean
+  shiftKey?: boolean
+  altKey?: boolean
+  button?: number
+  target?: unknown
+  defaultPrevented: boolean
+  preventDefault: () => void
+  stopPropagation: () => void
+}
+
+function makeEvent(type: string, init: Partial<FakeEvent> = {}): FakeEvent {
+  const evt: FakeEvent = {
+    type,
+    button: 0,
+    defaultPrevented: false,
+    preventDefault() {
+      evt.defaultPrevented = true
+    },
+    stopPropagation() {},
+    ...init,
+  }
+  return evt
+}
+
+class FakeElement {
+  readonly tagName: string
+  className = ''
+  id = ''
+  href = ''
+  type = ''
+  title = ''
+  placeholder = ''
+  autocomplete = ''
+  value = ''
+  target = ''
+  rel = ''
+  tabIndex = 0
+  hidden = false
+  disabled = false
+  inert = false
+  style: Record<string, string> = {}
+  dataset: Record<string, string> = {}
+  attributes = new Map<string, string>()
+  children: FakeElement[] = []
+  scrollIntoViewCalls: unknown[] = []
+  private _text = ''
+  private listeners = new Map<string, Set<Listener>>()
+  private readonly onFocus: (el: FakeElement) => void
+
+  constructor(tag: string, onFocus: (el: FakeElement) => void) {
+    this.tagName = tag.toUpperCase()
+    this.onFocus = onFocus
+  }
+
+  get textContent(): string {
+    if (this.children.length === 0) return this._text
+    return this._text + this.children.map((c) => c.textContent).join('')
+  }
+
+  set textContent(val: string) {
+    this._text = val
+    this.children = []
+  }
+
+  readonly classList = {
+    add: (...names: string[]) => {
+      const set = new Set(this.className.split(/\s+/).filter(Boolean))
+      for (const n of names) set.add(n)
+      this.className = Array.from(set).join(' ')
+    },
+    remove: (...names: string[]) => {
+      const set = new Set(this.className.split(/\s+/).filter(Boolean))
+      for (const n of names) set.delete(n)
+      this.className = Array.from(set).join(' ')
+    },
+    toggle: (name: string, force?: boolean) => {
+      const set = new Set(this.className.split(/\s+/).filter(Boolean))
+      const has = set.has(name)
+      const next = force !== undefined ? force : !has
+      if (next) set.add(name)
+      else set.delete(name)
+      this.className = Array.from(set).join(' ')
+      return next
+    },
+    contains: (name: string) => this.className.split(/\s+/).includes(name),
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value)
+    if (name === 'id') this.id = value
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+
+  removeAttribute(name: string): void {
+    this.attributes.delete(name)
+  }
+
+  append(...nodes: (FakeElement | string)[]): void {
+    for (const node of nodes) {
+      if (typeof node === 'string') {
+        this._text += node
+      } else {
+        this.children.push(node)
+      }
+    }
+  }
+
+  replaceChildren(...nodes: (FakeElement | string)[]): void {
+    this.children = []
+    this._text = ''
+    this.append(...nodes)
+  }
+
+  contains(other: unknown): boolean {
+    if (other === this) return true
+    return this.children.some((child) => child.contains(other))
+  }
+
+  focus(): void {
+    this.onFocus(this)
+  }
+
+  scrollIntoView(opts?: unknown): void {
+    this.scrollIntoViewCalls.push(opts)
+  }
+
+  addEventListener(type: string, listener: Listener, options?: { signal?: AbortSignal }): void {
+    if (options?.signal?.aborted) return
+    let bucket = this.listeners.get(type)
+    if (!bucket) {
+      bucket = new Set()
+      this.listeners.set(type, bucket)
+    }
+    bucket.add(listener)
+    options?.signal?.addEventListener('abort', () => {
+      bucket?.delete(listener)
+    })
+  }
+
+  dispatchEvent(event: FakeEvent): void {
+    const evt = { ...event, target: event.target ?? this }
+    for (const listener of this.listeners.get(event.type) ?? []) {
+      listener(evt)
+    }
+  }
+
+  findAll(predicate: (el: FakeElement) => boolean): FakeElement[] {
+    const out: FakeElement[] = []
+    const walk = (node: FakeElement): void => {
+      if (predicate(node)) out.push(node)
+      for (const child of node.children) walk(child)
+    }
+    walk(this)
+    return out
+  }
+}
+
+function withInteractiveFakeDom<T>(
+  fn: (env: {
+    root: FakeElement
+    getActiveElement: () => FakeElement | null
+    dispatchWindowKey: (init: Partial<FakeEvent>) => FakeEvent
+  }) => T,
+): T {
+  const origDocument = globalThis.document
+  const origWindow = globalThis.window
+  const origHTMLElement = globalThis.HTMLElement
+
+  const docListeners = new Map<string, Set<Listener>>()
+  const winListeners = new Map<string, Set<Listener>>()
+
+  const fakeDoc = {
+    title: '',
+    activeElement: null as FakeElement | null,
+    createElement: (tag: string) =>
+      new FakeElement(tag, (focused) => {
+        fakeDoc.activeElement = focused
+      }),
+    createElementNS: (_ns: string, tag: string) =>
+      new FakeElement(tag, (focused) => {
+        fakeDoc.activeElement = focused
+      }),
+    addEventListener: (type: string, listener: Listener, options?: { signal?: AbortSignal }) => {
+      if (options?.signal?.aborted) return
+      let bucket = docListeners.get(type)
+      if (!bucket) {
+        bucket = new Set()
+        docListeners.set(type, bucket)
+      }
+      bucket.add(listener)
+      options?.signal?.addEventListener('abort', () => bucket?.delete(listener))
+    },
+  }
+
+  const fakeWin = {
+    addEventListener: (type: string, listener: Listener, options?: { signal?: AbortSignal }) => {
+      if (options?.signal?.aborted) return
+      let bucket = winListeners.get(type)
+      if (!bucket) {
+        bucket = new Set()
+        winListeners.set(type, bucket)
+      }
+      bucket.add(listener)
+      options?.signal?.addEventListener('abort', () => bucket?.delete(listener))
+    },
+  }
+
+  ;(globalThis as unknown as { document: unknown }).document = fakeDoc
+  ;(globalThis as unknown as { window: unknown }).window = fakeWin
+  ;(globalThis as unknown as { HTMLElement: unknown }).HTMLElement = FakeElement
+
+  const root = fakeDoc.createElement('div')
+  const dispatchWindowKey = (init: Partial<FakeEvent>): FakeEvent => {
+    const evt = makeEvent('keydown', init)
+    for (const listener of winListeners.get('keydown') ?? []) {
+      listener(evt)
+    }
+    return evt
+  }
+
+  try {
+    return fn({
+      root,
+      getActiveElement: () => fakeDoc.activeElement,
+      dispatchWindowKey,
+    })
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = origDocument
+    ;(globalThis as unknown as { window: unknown }).window = origWindow
+    ;(globalThis as unknown as { HTMLElement: unknown }).HTMLElement = origHTMLElement
+  }
+}
 
 describe('app-shell navigation model', () => {
   it('exposes the live veriforge-code-review GitHub App install URL', () => {
@@ -202,5 +448,78 @@ describe('app-shell navigation model', () => {
     }
     expect(readSidebarCollapsed(throwingStorage)).toBe(false)
     expect(() => writeSidebarCollapsed(true, throwingStorage)).not.toThrow()
+  })
+
+  it('explicitly enforces [hidden] display:none guards and accessible focus styles in shell.css and mockup.css', () => {
+    const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf8')
+    const mockupCss = readFileSync(fileURLToPath(new URL('./styles/mockup.css', import.meta.url)), 'utf8')
+
+    // [hidden] guards for modal backdrop, org popover, and buttons
+    expect(shellCss).toMatch(/\.vf-cmdk-backdrop\[hidden\]\s*\{[^}]*display:\s*none;/s)
+    expect(shellCss).toMatch(/\.vf-org-popover\[hidden\]\s*\{[^}]*display:\s*none;/s)
+    expect(shellCss).toMatch(/\.vf-sidebar-search-btn\[hidden\]\s*\{[^}]*display:\s*none;/s)
+    expect(shellCss).toContain('.vf-icon-button[hidden]')
+    expect(mockupCss).toContain('.vf-mockup-banner[hidden]')
+
+    // Zero outline: none suppression without visible focus indicator
+    expect(shellCss).not.toMatch(/outline\s*:\s*none/i)
+    expect(mockupCss).not.toMatch(/outline\s*:\s*none/i)
+
+    // Nav group label uses accessible --text-secondary contrast
+    expect(shellCss).toMatch(/\.vf-nav-group-label\s*\{[^}]*color:\s*var\(--text-secondary\)/s)
+  })
+
+  it('traps Tab/Shift+Tab inside command palette, scrolls active option into view, and restores focus on toggle & mobile nav', () => {
+    withInteractiveFakeDom(({ root, getActiveElement, dispatchWindowKey }) => {
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'review' },
+        onNavigate: () => {},
+        mountContent: () => {},
+      })
+
+      const paletteInput = root.findAll((el) => el.classList.contains('vf-cmdk-input'))[0]!
+      const paletteCloseBtn = root.findAll((el) => el.classList.contains('vf-cmdk-close'))[0]!
+      const collapseBtn = root.findAll((el) => el.classList.contains('vf-sidebar-collapse-btn'))[0]!
+      const menuBtn = root.findAll((el) => el.classList.contains('vf-mobile-menu-btn'))[0]!
+      const mainEl = root.findAll((el) => el.id === 'vf-main-content')[0]!
+
+      // Open command palette via Ctrl+K -> focuses input
+      dispatchWindowKey({ key: 'k', ctrlKey: true })
+      expect(getActiveElement()).toBe(paletteInput)
+
+      // Tab cycles forward within dialog (input -> close button -> input)
+      const tab1 = dispatchWindowKey({ key: 'Tab' })
+      expect(tab1.defaultPrevented).toBe(true)
+      expect(getActiveElement()).toBe(paletteCloseBtn)
+
+      const tab2 = dispatchWindowKey({ key: 'Tab' })
+      expect(tab2.defaultPrevented).toBe(true)
+      expect(getActiveElement()).toBe(paletteInput)
+
+      // Shift+Tab cycles backward within dialog (input -> close button)
+      const shiftTab = dispatchWindowKey({ key: 'Tab', shiftKey: true })
+      expect(shiftTab.defaultPrevented).toBe(true)
+      expect(getActiveElement()).toBe(paletteCloseBtn)
+
+      // ArrowDown scrolls active palette option into view
+      paletteInput.focus()
+      paletteInput.dispatchEvent(makeEvent('keydown', { key: 'ArrowDown' }))
+      const options = root.findAll((el) => el.classList.contains('vf-cmdk-option'))
+      expect(options[1]?.scrollIntoViewCalls).toEqual([{ block: 'nearest' }])
+
+      // Executing Collapse Sidebar action restores focus cleanly to collapseBtn
+      paletteInput.value = 'collapse sidebar'
+      paletteInput.dispatchEvent(makeEvent('input'))
+      paletteInput.dispatchEvent(makeEvent('keydown', { key: 'Enter' }))
+      expect(getActiveElement()).toBe(collapseBtn)
+
+      // Opening mobile drawer and clicking a nav link moves focus cleanly to #vf-main-content
+      menuBtn.dispatchEvent(makeEvent('click'))
+      const verifyLink = root.findAll((el) => el.dataset.navId === 'verify')[0]!
+      verifyLink.dispatchEvent(makeEvent('click'))
+      expect(getActiveElement()).toBe(mainEl)
+
+      dispose()
+    })
   })
 })

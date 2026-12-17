@@ -596,8 +596,8 @@ function mountCurrentRoute(): void {
         return mountWorkspacePage(container, { focus: 'all', onNavigate: navigateTo })
       }
       if (route.page === 'missed-findings') {
-        mountMissedFindingsPage(container)
-        return
+        const cleanup: unknown = mountMissedFindingsPage(container)
+        return typeof cleanup === 'function' ? (cleanup as () => void) : undefined
       }
       if (route.page === 'settings') {
         return mountSettingsPage(container)
