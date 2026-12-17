@@ -1,4 +1,6 @@
 import { resolveDocsSectionSlug } from './docs-page'
+import { mountHeroBackdrop } from './hero-scene-loader'
+import { mountLandingLivingUi } from './landing-living-ui'
 import { observeReveals, prefersReducedMotion } from './motion'
 import {
   isTerminalOpenStatus,
@@ -1417,6 +1419,17 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   previewShell.append(previewCard)
   container.append(header, previewShell)
   section.append(container)
+  mountHeroBackdrop(section, {
+    signal,
+    palette: {
+      lineBaseHex: 0x1b3038,
+      lineCrestHex: 0x2f6c58,
+      sweepHex: 0x34d399,
+      nodeNeutralHex: 0x4b7480,
+      nodeAccentHex: 0xf59e0b,
+      nodeAnchorHex: 0x6ee7b7,
+    },
+  })
   return section
 }
 
@@ -1431,10 +1444,15 @@ function buildProofBand(): HTMLElement {
   for (const item of LANDING_PROOF_STATS) {
     const col = el('div', undefined, 'vf-proof-item')
     col.dataset.reveal = ''
-    col.append(
-      el('p', item.value, item.accent ? 'vf-proof-number is-accent' : 'vf-proof-number'),
-      el('p', item.caption, 'vf-proof-caption'),
-    )
+    const numEl = el('p', item.value, item.accent ? 'vf-proof-number is-accent' : 'vf-proof-number')
+    const numericMatch = /^([^0-9]*)([0-9]+)(.*)$/.exec(item.value)
+    if (numericMatch && Number(numericMatch[2]) > 0) {
+      numEl.dataset.reveal = ''
+      numEl.dataset.countTarget = numericMatch[2]
+      if (numericMatch[1]) numEl.dataset.countPrefix = numericMatch[1]
+      if (numericMatch[3]) numEl.dataset.countSuffix = numericMatch[3]
+    }
+    col.append(numEl, el('p', item.caption, 'vf-proof-caption'))
     strip.append(col)
   }
 
@@ -1504,6 +1522,18 @@ function buildSecurityRingVisual(): HTMLElement {
 
   svg.append(
     svgEl('circle', {
+      class: 'vf-security-hud-orbit',
+      cx: '70',
+      cy: '70',
+      r: '65',
+      fill: 'none',
+      stroke: 'rgba(52,211,153,0.28)',
+      'stroke-width': '1.25',
+      'stroke-dasharray': '4 7',
+    }),
+  )
+  svg.append(
+    svgEl('circle', {
       cx: '70',
       cy: '70',
       r: '56',
@@ -1514,6 +1544,7 @@ function buildSecurityRingVisual(): HTMLElement {
   )
   svg.append(
     svgEl('circle', {
+      class: 'vf-security-ring-progress',
       cx: '70',
       cy: '70',
       r: '56',
@@ -1522,7 +1553,7 @@ function buildSecurityRingVisual(): HTMLElement {
       'stroke-width': '10',
       'stroke-linecap': 'round',
       'stroke-dasharray': '351.86',
-      'stroke-dashoffset': '12',
+      'stroke-dashoffset': '7.04',
       transform: 'rotate(-90 70 70)',
     }),
   )
@@ -1598,18 +1629,22 @@ function buildGrowthChartVisual(): HTMLElement {
   )
   svg.append(
     svgEl('path', {
+      class: 'vf-growth-curve-path',
       d: 'M 14 128 C 76 122, 118 104, 174 82 C 232 60, 280 42, 342 22',
       fill: 'none',
       stroke: 'url(#vf-growth-line)',
       'stroke-width': '3',
       'stroke-linecap': 'round',
+      pathLength: '100',
+      'stroke-dasharray': '100',
+      'stroke-dashoffset': '0',
     }),
   )
   svg.append(
     svgEl('circle', { cx: '72', cy: '116', r: '4', fill: '#e88b48' }),
     svgEl('circle', { cx: '192', cy: '74', r: '4.5', fill: '#34d399' }),
-    svgEl('circle', { cx: '342', cy: '22', r: '9', fill: 'rgba(52,211,153,0.22)' }),
-    svgEl('circle', { cx: '342', cy: '22', r: '4.5', fill: '#a7f3d0' }),
+    svgEl('circle', { class: 'vf-growth-peak-ripple', cx: '342', cy: '22', r: '9', fill: 'rgba(52,211,153,0.26)' }),
+    svgEl('circle', { class: 'vf-growth-tracer-dot', cx: '342', cy: '22', r: '5', fill: '#a7f3d0' }),
   )
 
   const milestones = el('div', undefined, 'vf-growth-milestones')
@@ -1956,6 +1991,7 @@ export function mountLandingPage(
   wrapper.append(header, main, createPublicFooter({ signal: mountSignal, onNavigate: options.onNavigate }))
   root.replaceChildren(wrapper)
   observeReveals(wrapper, mountSignal)
+  mountLandingLivingUi(wrapper, mountSignal)
 
   const applyLandingRouteUpdate = (nextRoute: LandingRoute): void => {
     updateNotFoundBanner(nextRoute.notFound, nextRoute.pathname)
