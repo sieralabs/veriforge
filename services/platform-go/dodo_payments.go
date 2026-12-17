@@ -33,14 +33,14 @@ const (
 	dodoTestAPIBaseURL       = "https://test.dodopayments.com"
 	dodoLiveAPIBaseURL       = "https://live.dodopayments.com"
 
-	dodoHTTPTimeout          = 15 * time.Second
-	dodoMaxAPIResponseBytes  = 256 * 1024
-	dodoMaxWebhookBodyBytes  = 512 * 1024
-	dodoWebhookMaxClockSkew  = 5 * time.Minute
-	maxBillingInvoices       = 50
-	maxProcessedWebhookIDs   = 200
-	maxWebhookIDLen          = 256
-	maxDodoReturnPathLen     = 128
+	dodoHTTPTimeout         = 15 * time.Second
+	dodoMaxAPIResponseBytes = 256 * 1024
+	dodoMaxWebhookBodyBytes = 512 * 1024
+	dodoWebhookMaxClockSkew = 5 * time.Minute
+	maxBillingInvoices      = 50
+	maxProcessedWebhookIDs  = 200
+	maxWebhookIDLen         = 256
+	maxDodoReturnPathLen    = 128
 )
 
 type dodoPaymentsConfig struct {
@@ -534,21 +534,21 @@ type dodoWebhookData struct {
 }
 
 type normalizedDodoWebhookEvent struct {
-	WebhookID          string
-	EventType          string
-	SubscriptionID     string
-	PaymentID          string
-	ProductID          string
-	CustomerID         string
-	CustomerEmail      string
-	MetaUserID         string
-	MetaPlan           string
-	AuthoritativePlan  string
-	ResolvedPlan       string
-	AmountCents        int64
-	HasAmount          bool
-	NextBillingDate    *time.Time
-	IssuedAt           time.Time
+	WebhookID         string
+	EventType         string
+	SubscriptionID    string
+	PaymentID         string
+	ProductID         string
+	CustomerID        string
+	CustomerEmail     string
+	MetaUserID        string
+	MetaPlan          string
+	AuthoritativePlan string
+	ResolvedPlan      string
+	AmountCents       int64
+	HasAmount         bool
+	NextBillingDate   *time.Time
+	IssuedAt          time.Time
 }
 
 func metadataStringValue(m map[string]any, key string) string {
