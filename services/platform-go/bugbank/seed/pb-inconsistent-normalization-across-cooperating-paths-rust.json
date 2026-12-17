@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-inconsistent-normalization-across-cooperating-paths-rust",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inconsistent-normalization-across-cooperating-paths",
+  "trigger": "One path normalizes or accepts alias, cooperating/sibling path does not",
+  "guard_missing": "Share normalization and alias table across all comparing/matching paths",
+  "example": "Prefix strip in security check not lookup fails bindings; alias parsed but rejected constructing",
+  "trap": "narrower path intentionally canonical-only",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno",
+    "pr_number": 36912,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36912#discussion_r4120106063 at ext/node_crypto/keys.rs:1573. Merged near-duplicate pattern also indexed for TypeScript as pb-inconsistent-normalization-across-cooperating-paths.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
