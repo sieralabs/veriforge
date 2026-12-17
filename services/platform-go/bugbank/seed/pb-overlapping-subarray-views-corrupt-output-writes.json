@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overlapping-subarray-views-corrupt-output-writes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overlapping-subarray-views-corrupt-output-writes",
+  "category": "data-integrity",
+  "trigger": "Output buffer writes occur before reading from an input subarray sharing the same backing store",
+  "guard_missing": "Copy or snapshot overlapping input bytes before writing to the output buffer",
+  "root_cause": "Writing header bytes to output buffer overwrites overlapping input subarray before its bytes are read.",
+  "example": "Writing header bytes to `buf` before reading `rnds.subarray(10, 16)` corrupts `rnds` when both alias one `ArrayBuffer`.",
+  "fix_example": "const nodeBytes = rnds.slice(10, 16); before writing any bytes into buf.",
+  "trap": "Not a bug when input and output buffers are guaranteed disjoint",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uuidjs/uuid",
+    "pr_number": 980,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/uuidjs/uuid/pull/980#discussion_r4316408056 at src/v1.ts:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

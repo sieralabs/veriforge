@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-db-lock-held-across-network-io",
+  "bank": "production",
+  "language": "Python",
+  "class": "db-lock-held-across-network-io",
+  "category": "concurrency",
+  "trigger": "Performing external network I/O while holding a database FOR UPDATE row lock",
+  "guard_missing": "Release database transaction/lock before external I/O or use a two-phase state",
+  "root_cause": "Holding a FOR UPDATE row lock across remote network I/O blocks concurrent transactions for the entire request duration.",
+  "example": "Context manager holds FOR UPDATE lock while calling remote vector store delete API",
+  "fix_example": "Release the database transaction before network I/O, or mark a pending-delete state first and clean up asynchronously.",
+  "trap": "When the operation is purely local and bounded in milliseconds",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/auto-ontology",
+    "pr_number": 1056,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yuvalshkolar (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/auto-ontology/pull/1056#discussion_r4959307368 at auto_ontology/dal/conversation_uploads.py:871.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-marshal-error-fallback-smuggles-raw-bytes",
+  "bank": "production",
+  "language": "Go",
+  "class": "marshal-error-fallback-smuggles-raw-bytes",
+  "category": "security",
+  "trigger": "Untrusted input contains an attribute that fails re-marshaling, triggering raw-bytes fallback",
+  "guard_missing": "Reject unrepresentable attributes instead of falling back to unvalidated raw bytes",
+  "root_cause": "Unmarshalable ASN.1 attributes trigger raw-subject fallback, copying hidden extra CNs/attributes unchecked into",
+  "example": "CSR with UniversalString attribute fails asn1.Marshal and copies raw subject bytes, smuggling",
+  "fix_example": "Drop marshal-error raw fallback; only copy raw bytes when profile explicitly sets",
+  "trap": "Profile explicitly enables raw byte preservation and bypasses decoded-subject checks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/cfssl",
+    "pr_number": 1466,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ang-cloudflare (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/cloudflare/cfssl/pull/1466#discussion_r4554831704 at signer/signer.go:245.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-leader-poisons-dedup-watch-channel",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dropped-leader-poisons-dedup-watch-channel",
+  "category": "concurrency",
+  "trigger": "In-flight dedup leader future is cancelled or dropped before publishing",
+  "guard_missing": "Prune closed unpublished watch channels so a new leader can run",
+  "root_cause": "Unpublished dedup entry uses None for both in-flight and dropped leader, leaving closed watcher in map forever.",
+  "example": "try_join_all cancels sibling GET; dedup map retains closed watcher forever",
+  "fix_example": "Remove unpublished entry from dedup map when watch channel is closed or leader drops.",
+  "trap": "Channel is removed on drop via Drop guard or panic-safe cleanup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aome510/spotify-player",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/aome510/spotify-player/pull/1076#discussion_r3945344906 at spotify_player/src/client/middleware.rs:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

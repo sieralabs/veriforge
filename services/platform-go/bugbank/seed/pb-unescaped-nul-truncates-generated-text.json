@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-nul-truncates-generated-text",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-nul-truncates-generated-text",
+  "category": "api-contract",
+  "trigger": "A string containing a raw NUL byte is interpolated into a generated text format.",
+  "guard_missing": "Escape NUL bytes and control characters before embedding string values into structured output.",
+  "root_cause": "Interpolating raw NUL bytes into generated text format truncates the output and causes syntax errors.",
+  "example": "Embedding a JS string literal containing `\\0` into a Graphviz DOT label truncates the DOT source.",
+  "fix_example": "Escape NUL bytes and control characters (or use raw literal text) before embedding into structured output.",
+  "trap": "The target format or parser supports raw NUL bytes in quoted strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typescript-eslint/typescript-eslint",
+    "pr_number": 13364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JoshuaKGoldberg (MIT); verbatim comment not stored. Source: https://github.com/typescript-eslint/typescript-eslint/pull/13364#discussion_r4952351851 at packages/website/src/components/linter/codePathUtils.ts:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

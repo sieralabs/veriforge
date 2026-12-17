@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-interpolation-in-inline-script",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-interpolation-in-inline-script",
+  "category": "security",
+  "trigger": "A variable is interpolated directly into a template literal used as inline script code",
+  "guard_missing": "Serializing with JSON.stringify and escaping script-closing tags",
+  "root_cause": "Variable is interpolated directly into an inline script template literal without escaping quotes or script-closing tags.",
+  "example": "script={`fn('${id}');`} allows breaking out of the string literal or script tag if id contains quotes.",
+  "fix_example": "script={`fn(${JSON.stringify(id).replace(/</g, '\\\\u003c')});`}",
+  "trap": "When the interpolated value is strictly a compile-time constant or validated UUID.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alibaba/ice",
+    "pr_number": 7122,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alibaba/ice/pull/7122#discussion_r2218283310 at packages/runtime/src/Suspense.tsx:174. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alibaba/ice/pull/7122#discussion_r2212579722 at packages/runtime/src/Suspense.tsx:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

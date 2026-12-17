@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strided-image-copy-reads-past-allocation",
+  "bank": "production",
+  "language": "Go",
+  "class": "strided-image-copy-reads-past-allocation",
+  "category": "security",
+  "trigger": "Copying stride * height bytes from a sub-image buffer whose allocation ends after the last row's pixels",
+  "guard_missing": "Copy only up to the source buffer's actual byte length and zero-fill remaining padding",
+  "root_cause": "Copying stride * height bytes from a cropped sub-image buffer reads past its shorter allocation, exposing heap memory.",
+  "example": "copy(dst, unsafe.Slice(srcPtr, stride*height)) on a cropped image reads past allocation",
+  "fix_example": "n := min(len(src), stride*height); copy(dst[:n], src[:n]); clear(dst[n:])",
+  "trap": "When the source buffer is always allocated for the full stride * height",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-vgo/robotgo",
+    "pr_number": 820,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-vgo/robotgo/pull/820#discussion_r4756941731 at robotgo.go:326.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

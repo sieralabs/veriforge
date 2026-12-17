@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-error-return-skips-subprocess-cleanup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-error-return-skips-subprocess-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "A subprocess times out or returns an I/O error after partially modifying workspace",
+  "guard_missing": "Cleanup only runs on nonzero exit status and is bypassed by early error propagation.",
+  "root_cause": "Early return via `?` on subprocess timeout or I/O error bypasses cherry-pick abort/reset cleanup",
+  "example": "Using `?` on `Process::output` skips cherry-pick abort/reset when the git subprocess times out.",
+  "fix_example": "Run abort/reset cleanup on subprocess `Err` (timeout/I/O) as well as non-zero exit status before",
+  "trap": "Subprocess failure cannot leave partial state or cleanup is handled by a drop guard.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3606,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3606#discussion_r4862279097 at plugins/rig-devlog/src/git.rs:749.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

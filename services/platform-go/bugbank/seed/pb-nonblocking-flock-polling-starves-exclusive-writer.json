@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonblocking-flock-polling-starves-exclusive-writer",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonblocking-flock-polling-starves-exclusive-writer",
+  "category": "concurrency",
+  "trigger": "Exclusive writer polls flock with LOCK_NB while overlapping shared readers continuously hold the",
+  "guard_missing": "In-process RWMutex or blocking wait queue to prevent new readers from starving writers",
+  "root_cause": "Polling `flock` with `LOCK_NB` never queues the exclusive writer, starving it whenever overlapping",
+  "example": "Polling non-blocking flock for an exclusive lock starves indefinitely when overlapping shared locks",
+  "fix_example": "Gate `flock` with an in-process `sync.RWMutex` (or writer-preferring queue) so new readers block",
+  "trap": "Not a bug if shared lock holders cannot overlap continuously",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runatlantis/atlantis",
+    "pr_number": 6807,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mubarak-j (Apache-2.0); verbatim comment not stored. Source: https://github.com/runatlantis/atlantis/pull/6807#discussion_r4862227965 at server/core/terraform/tfclient/plugin_cache_lock.go:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-all-on-optional-assets-aborts-init",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-all-on-optional-assets-aborts-init",
+  "category": "error-handling",
+  "trigger": "Using Promise.all on non-critical stylesheet loads before registering core UI",
+  "guard_missing": "Catch per-stylesheet errors or use Promise.allSettled so UI registration proceeds",
+  "root_cause": "Awaiting Promise.all on optional stylesheets aborts plugin initialization when any non-critical CSS request fails.",
+  "example": "await Promise.all(cssUrls.map(loadStylesheet)) rejects whole plugin init on one 503",
+  "fix_example": "await Promise.allSettled(cssUrls.map(url => loadStylesheet(url).catch(warn)))",
+  "trap": "Not a bug if all assets are strictly required for the UI to function",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/openmotion",
+    "pr_number": 1376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/openmotion/pull/1376#discussion_r4914372620 at integrations/dsh/plugin/src/client.tsx:465. Merged near-duplicate pattern: Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/openmotion/pull/1376#discussion_r4915442253 at integrations/dsh/plugin/src/client.tsx:461.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

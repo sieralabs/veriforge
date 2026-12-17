@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-dev-tty-open-fails-enxio",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unconditional-dev-tty-open-fails-enxio",
+  "category": "api-contract",
+  "trigger": "Unconditionally opening /dev/tty without checking if stdin/stdout is already a terminal",
+  "guard_missing": "Using terminal stdin when available and only falling back to /dev/tty",
+  "root_cause": "Unconditionally opening /dev/tty fails with ENXIO and panics when launched with terminal stdin/stdout but no controlling terminal.",
+  "example": "A PTY process started with setsid has no controlling terminal, so File::open(\"/dev/tty\") panics with ENXIO",
+  "fix_example": "let tty = if stdin().is_terminal() { stdin_fd() } else { File::open(\"/dev/tty\")? };",
+  "trap": "When the process is guaranteed to have a controlling terminal attached",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cantino/mcfly",
+    "pr_number": 502,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/cantino/mcfly/pull/502#discussion_r4648563450 at src/interface.rs:449.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

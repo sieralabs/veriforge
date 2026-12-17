@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-utf16-slice-splits-surrogate-pair",
+  "bank": "production",
+  "language": "Python",
+  "class": "utf16-slice-splits-surrogate-pair",
+  "category": "api-contract",
+  "trigger": "UTF-16 byte slice at a code-unit offset is decoded strictly",
+  "guard_missing": "Align offset off surrogate pairs or decode with surrogatepass error handling",
+  "root_cause": "Slicing UTF-16 bytes at a code-unit offset can split a surrogate pair, raising UnicodeDecodeError on strict decode.",
+  "example": "encoded[:u_start * 2].decode('utf-16-le') raises UnicodeDecodeError when slicing between surrogate halves",
+  "fix_example": "encoded[:offset * 2].decode('utf-16-le', errors='surrogatepass') # or align off surrogate",
+  "trap": "When offsets are guaranteed to fall on BMP or surrogate-pair boundaries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kivy/kivy",
+    "pr_number": 9600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ElliotGarbus (MIT); verbatim comment not stored. Source: https://github.com/kivy/kivy/pull/9600#discussion_r4880970061 at kivy/core/window/window_sdl3.py:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

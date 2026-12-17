@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-non-option-field-missing-default",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-non-option-field-missing-default",
+  "category": "api-contract",
+  "trigger": "replacing an Option<T> config field with a non-Option type without #[serde(default)]",
+  "guard_missing": "add #[serde(default)] on the field so omitted keys deserialize to Default",
+  "root_cause": "Replacing `Option<T>` with a non-Option struct field without `#[serde(default)]` causes deserialization to",
+  "example": "Changing pub theme: Option<String> to pub theme: ThemeConfig without #[serde(default)] rejects configs",
+  "fix_example": "Add `#[serde(default)]` to the non-Option field so omitted keys deserialize to `Default::default()`.",
+  "trap": "When the field is required and omitting it should be a deserialization error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mfontanini/presenterm",
+    "pr_number": 778,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mfontanini (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/mfontanini/presenterm/pull/778#discussion_r2543645870 at src/config.rs:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

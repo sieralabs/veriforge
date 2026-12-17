@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-liveness-probe-coupled-to-external-dependency",
+  "bank": "production",
+  "language": "Go",
+  "class": "liveness-probe-coupled-to-external-dependency",
+  "category": "api-contract",
+  "trigger": "External database or storage becomes unreachable, failing the liveness health check",
+  "guard_missing": "Keeping liveness probe process-local and gating external checks on readiness only",
+  "root_cause": "Coupling liveness probe to external storage causes orchestrator to restart healthy pods during database or network outages.",
+  "example": "/healthz/live fails when storage is down, causing orchestrator to restart healthy pods",
+  "fix_example": "Keep liveness endpoint process-local and gate external dependency checks on the readiness endpoint only.",
+  "trap": "Restarting the process actually recovers the local dependency",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dexidp/dex",
+    "pr_number": 5248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nabokihms (Apache-2.0); verbatim comment not stored. Source: https://github.com/dexidp/dex/pull/5248#discussion_r4869725321 at cmd/dex/health.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

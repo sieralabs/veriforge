@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-teardown-consumes-request-timeout-budget",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "teardown-consumes-request-timeout-budget",
+  "category": "concurrency",
+  "trigger": "Request timeout remains armed while graceful client teardown runs after response arrives",
+  "guard_missing": "Disarm request deadline once response handling succeeds, using a separate cleanup deadline",
+  "root_cause": "Request timeout remains armed during async teardown, discarding a valid response if disconnect exceeds",
+  "example": "Model returns valid response before timeoutMs, but slow disconnect triggers timeout and discards result",
+  "fix_example": "Disarm request timeout once response succeeds, using a separate bounded timeout for teardown.",
+  "trap": "Teardown is synchronous or bounded within an independent cleanup timeout",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "desktop/desktop",
+    "pr_number": 23374,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by niik (MIT); verbatim comment not stored. Source: https://github.com/desktop/desktop/pull/23374#discussion_r4946832530 at app/src/lib/copilot-evaluation.ts:865.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

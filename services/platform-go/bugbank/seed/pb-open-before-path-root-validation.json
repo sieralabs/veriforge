@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-open-before-path-root-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "open-before-path-root-validation",
+  "category": "security",
+  "trigger": "A symlinked or untrusted file path is opened before validating its resolved path against",
+  "guard_missing": "Resolve and validate the realpath against permitted roots before calling open, then recheck fstat.",
+  "root_cause": "Opening a path before resolving symlinks against permitted roots causes PermissionError or blocks on FIFOs",
+  "example": "Calling open(path) before checking os.path.realpath(path) against allowed_roots hangs on FIFOs or fails.",
+  "fix_example": "real = os.path.realpath(path); validate_roots(real); with open(real) as f: verify_fstat(f)",
+  "trap": "When the path is already validated or cannot be a symlink or special file.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "netbox-community/netbox",
+    "pr_number": 23974,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bctiemann (Apache-2.0); verbatim comment not stored. Source: https://github.com/netbox-community/netbox/pull/23974#discussion_r4889426196 at netbox/core/models/data.py:568.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

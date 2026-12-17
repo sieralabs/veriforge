@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-archive-eof-skips-trailing-stream-digest",
+  "bank": "production",
+  "language": "Go",
+  "class": "archive-eof-skips-trailing-stream-digest",
+  "category": "data-integrity",
+  "trigger": "Reading an archive stops at archive EOF before draining the underlying hashed stream.",
+  "guard_missing": "Drain remaining bytes from the underlying stream before checking the digest or reporting success.",
+  "root_cause": "Stopping at archive EOF leaves trailing bytes in the hashed stream unread, bypassing digest",
+  "example": "Reading tar entries from a gzipped stream stops at tar EOF, skipping SHA-256 verification of",
+  "fix_example": "_, _ = io.Copy(io.Discard, hashedStream) after archive EOF before verifying the digest.",
+  "trap": "Trailing data is intentionally ignored and no stream-level digest or error check exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tektoncd/pipeline",
+    "pr_number": 10993,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by waveywaves (Apache-2.0); verbatim comment not stored. Source: https://github.com/tektoncd/pipeline/pull/10993#discussion_r4773625059 at pkg/entrypoint/artifact_transport.go:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

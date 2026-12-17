@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mem-take-scratch-retains-spare-capacity",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mem-take-scratch-retains-spare-capacity",
+  "category": "resource-lifecycle",
+  "trigger": "Moving a reused scratch Vec into a stored result via std::mem::take after large failed probes",
+  "guard_missing": "Shrink the buffer or convert it into a boxed slice at the result boundary",
+  "root_cause": "std::mem::take moves a scratch Vec grown by failed probes into stored results, retaining quadratic spare",
+  "example": "A small match takes ownership of a scratch Vec grown by a deep failed path",
+  "fix_example": "Convert taken scratch buffer with .into_boxed_slice() at the result boundary to drop spare capacity.",
+  "trap": "The scratch buffer is bounded to a small fixed capacity or results are immediately dropped",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "risingwavelabs/risingwave",
+    "pr_number": 27257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by silver-ymz (Apache-2.0); verbatim comment not stored. Source: https://github.com/risingwavelabs/risingwave/pull/27257#discussion_r4910624798 at src/stream/src/executor/match_recognize/nfa.rs:1233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

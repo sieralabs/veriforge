@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-guard-omits-sigint-double-cancel",
+  "bank": "production",
+  "language": "Python",
+  "class": "signal-guard-omits-sigint-double-cancel",
+  "category": "concurrency",
+  "trigger": "SIGTERM starts guarded shutdown and SIGINT arrives during cleanup",
+  "guard_missing": "Coordinate SIGINT and SIGTERM through the same one-shot cancellation guard",
+  "root_cause": "Guarding only SIGTERM leaves asyncio.run()'s SIGINT handler active, allowing SIGINT to re-cancel cleanup.",
+  "example": "Custom SIGTERM handler leaves asyncio SIGINT handler to re-cancel cleanup",
+  "fix_example": "for sig in (SIGINT, SIGTERM): signal.signal(sig, guarded_handler) and restore both handlers afterward.",
+  "trap": "Runtime has no default SIGINT handler or cleanup is uninterruptible",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "The-PR-Agent/pr-agent",
+    "pr_number": 5307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/The-PR-Agent/pr-agent/pull/5307#discussion_r4892343778 at pr_agent/servers/github_action_runner.py:734.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

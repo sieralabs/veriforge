@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-popped-field-bypasses-sanitization-pass",
+  "bank": "production",
+  "language": "Python",
+  "class": "popped-field-bypasses-sanitization-pass",
+  "category": "security",
+  "trigger": "A field is popped before truncation/sanitization and reinserted raw afterward",
+  "guard_missing": "Running sanitization/redaction (with truncation disabled) on the popped field before reinsertion",
+  "root_cause": "Popping a field before sanitization and reinserting it raw bypasses credential redaction and `str` subclass",
+  "example": "Popping connection_id before _recursive_smart_truncate skips credential redaction and str subclass normalization",
+  "fix_example": "`safe_val, _ = sanitize(val, truncate=-1); attrs['section']['field'] = safe_val`",
+  "trap": "The popped field is already sanitized and validated as a plain primitive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/adk-python",
+    "pr_number": 7896,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by haiyuan-eng-google (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/adk-python/pull/7896#discussion_r4432751523 at src/google/adk/plugins/bigquery_agent_analytics_plugin.py:9054.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

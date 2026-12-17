@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-start-bom-strip-misses-concatenated",
+  "bank": "production",
+  "language": "Go",
+  "class": "stream-start-bom-strip-misses-concatenated",
+  "category": "api-contract",
+  "trigger": "Input stream contains concatenated files or merged stdout and stderr with embedded BOMs",
+  "guard_missing": "Strip BOM per line or per parsed token rather than only at stream start",
+  "root_cause": "Stripping BOM only at stream start leaves U+FEFF on the first line of concatenated files or appended",
+  "example": "Stripping U+FEFF only at stream start leaves BOM on the first line of concatenated second file.",
+  "fix_example": "Strip \"\\ufeff\" per line or from parsed filenames (strings.TrimPrefix(filename, \"\\ufeff\")) rather than only at stream start.",
+  "trap": "Input is guaranteed to be a single stream with BOM only at byte zero",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reviewdog/reviewdog",
+    "pr_number": 3006,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shogo82148 (MIT); verbatim comment not stored. Source: https://github.com/reviewdog/reviewdog/pull/3006#discussion_r4650582325 at parser/errorformat.go:36. Merged near-duplicate pattern: Generalized pattern from public PR review comment by shogo82148 (MIT); verbatim comment not stored. Source: https://github.com/reviewdog/reviewdog/pull/3006#discussion_r4643298010 at parser/rdjsonl.go:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

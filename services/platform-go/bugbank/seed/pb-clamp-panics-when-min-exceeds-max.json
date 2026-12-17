@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamp-panics-when-min-exceeds-max",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clamp-panics-when-min-exceeds-max",
+  "category": "error-handling",
+  "trigger": "calling clamp(min, max) where min can exceed max at runtime",
+  "guard_missing": "ensure min <= max before calling clamp or use max().min()",
+  "root_cause": "Calling `clamp(min, max)` panics at runtime when `usable_space` is smaller than `min`.",
+  "example": "Replacing x.max(min).min(max) with x.clamp(min, max) panics when usable space is smaller than min.",
+  "fix_example": "Use `val.max(min).min(max)` or guard `min <= max` before calling `clamp(min, max)`.",
+  "trap": "When min is guaranteed to be less than or equal to max by construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linebender/druid",
+    "pr_number": 2303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xStrom (Apache-2.0); verbatim comment not stored. Source: https://github.com/linebender/druid/pull/2303#discussion_r1050147033 at druid/src/scroll_component.rs:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

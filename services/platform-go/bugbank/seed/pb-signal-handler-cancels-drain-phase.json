@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-handler-cancels-drain-phase",
+  "bank": "production",
+  "language": "Python",
+  "class": "signal-handler-cancels-drain-phase",
+  "category": "concurrency",
+  "trigger": "Signal handler cancels the outer task running both main work and post-work callback draining.",
+  "guard_missing": "Signal cancellation is not scoped to the main action task or deferred during drain.",
+  "root_cause": "Signal handler cancels the outer task covering both main work and callback draining, aborting drain on late SIGTERM.",
+  "example": "Sending SIGTERM after `run_action()` finishes cancels the outer task, aborting pending callback drains.",
+  "fix_example": "if !draining { action_task.cancel() }",
+  "trap": "Draining is intentionally abortable on SIGTERM or runs in an uncancelled shield.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "The-PR-Agent/pr-agent",
+    "pr_number": 5307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/The-PR-Agent/pr-agent/pull/5307#discussion_r4892343687 at pr_agent/servers/github_action_runner.py:725.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

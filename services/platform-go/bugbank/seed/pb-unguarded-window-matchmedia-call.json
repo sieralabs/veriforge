@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-window-matchmedia-call",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-window-matchmedia-call",
+  "category": "api-contract",
+  "trigger": "Code runs in SSR, webview, or environment where window.matchMedia is undefined",
+  "guard_missing": "Check typeof window.matchMedia === 'function' before calling it",
+  "root_cause": "Calling window.matchMedia unconditionally throws in SSR, webviews, or older environments where matchMedia is",
+  "example": "Calling window.matchMedia('(prefers-reduced-motion: reduce)').matches directly without feature detection",
+  "fix_example": "if (typeof window.matchMedia !== 'function') return false; try { return window.matchMedia(query).matches; } catch {",
+  "trap": "Code only executes in modern browser contexts guaranteed to implement matchMedia",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "clauderic/dnd-kit",
+    "pr_number": 1877,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/clauderic/dnd-kit/pull/1877#discussion_r2779499052 at packages/dom/src/utilities/execution-context/prefersReducedMotion.ts:2.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

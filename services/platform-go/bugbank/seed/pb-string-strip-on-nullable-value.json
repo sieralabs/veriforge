@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-strip-on-nullable-value",
+  "bank": "production",
+  "language": "Python",
+  "class": "string-strip-on-nullable-value",
+  "category": "api-contract",
+  "trigger": "A nullable string variable is passed to .strip() without checking for None.",
+  "guard_missing": "Check that the string is not None before calling .strip().",
+  "root_cause": "Calling .strip() on a nullable string without checking for None raises AttributeError.",
+  "example": "Refactoring 'if not name:' to 'if not name.strip():' raises AttributeError when name is None.",
+  "fix_example": "if not name or not name.strip(): fallback()",
+  "trap": "Not a bug when the variable is guaranteed to be a non-null string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "marimo-team/marimo",
+    "pr_number": 12425,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/marimo-team/marimo/pull/12425#discussion_r4951460668 at marimo/_ast/codegen.py:635.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

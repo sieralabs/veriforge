@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-active-ime-composition-corrupted-by-edit",
+  "bank": "production",
+  "language": "Python",
+  "class": "active-ime-composition-corrupted-by-edit",
+  "category": "ui-state",
+  "trigger": "text edit occurs at cursor while an active IME composition is in progress",
+  "guard_missing": "commit or clear active IME composition before applying non-IME text edits",
+  "root_cause": "Non-IME edits at cursor mutate text inside active IME composition, breaking the suffix match and leaving stale composition",
+  "example": "Inserting text during IME composition breaks the suffix check, leaving stale composition text behind.",
+  "fix_example": "Commit or clear active IME composition before applying non-IME edits, or anchor edits at the IME cursor.",
+  "trap": "When edits are blocked or anchored outside the active IME composition span.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kivy/kivy",
+    "pr_number": 9600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ElliotGarbus (MIT); verbatim comment not stored. Source: https://github.com/kivy/kivy/pull/9600#discussion_r4880970076 at kivy/uix/textinput.py:3180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

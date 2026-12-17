@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-value-reexport-of-type-alias",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "value-reexport-of-type-alias",
+  "category": "api-contract",
+  "trigger": "Module re-exports a type alias with export { T } under isolatedModules or esbuild",
+  "guard_missing": "Use export type { T } so per-file transpilers elide the non-existent runtime binding",
+  "root_cause": "Re-exporting a type alias with `export { T }` leaves a missing runtime binding under per-file transpilers.",
+  "example": "export { MyType } from './types' fails to link in esbuild when MyType is type-only",
+  "fix_example": "`export type { SomeType } from './module';`",
+  "trap": "Not a bug if the symbol also has a runtime value or enum declaration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tradingview/lightweight-charts",
+    "pr_number": 2205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by illetid (Apache-2.0); verbatim comment not stored. Source: https://github.com/tradingview/lightweight-charts/pull/2205#discussion_r4598194097 at src/index.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

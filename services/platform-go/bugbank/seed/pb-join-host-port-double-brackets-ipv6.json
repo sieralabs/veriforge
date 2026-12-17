@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-join-host-port-double-brackets-ipv6",
+  "bank": "production",
+  "language": "Go",
+  "class": "join-host-port-double-brackets-ipv6",
+  "category": "api-contract",
+  "trigger": "An already-bracketed IPv6 literal is passed to net.JoinHostPort.",
+  "guard_missing": "Enclosing brackets are not stripped before calling net.JoinHostPort.",
+  "root_cause": "Passing an already-bracketed IPv6 literal to net.JoinHostPort adds a second pair of brackets, breaking address parsing.",
+  "example": "net.JoinHostPort(\"[2001:db8::1]\", \"443\") produces \"[[2001:db8::1]]:443\" instead of \"[2001:db8::1]:443\".",
+  "fix_example": "if len(host) >= 3 && host[0] == '[' && host[len(host)-1] == ']' { host = host[1:len(host)-1] }; net.JoinHostPort(host, port)",
+  "trap": "Input is guaranteed to be an unbracketed IPv6 address or hostname.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/cfssl",
+    "pr_number": 1451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ang-cloudflare (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/cloudflare/cfssl/pull/1451#discussion_r4212008453 at bundler/bundler.go:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

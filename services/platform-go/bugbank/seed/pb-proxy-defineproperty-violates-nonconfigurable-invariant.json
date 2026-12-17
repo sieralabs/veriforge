@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proxy-defineproperty-violates-nonconfigurable-invariant",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "proxy-defineproperty-violates-nonconfigurable-invariant",
+  "category": "api-contract",
+  "trigger": "Proxy defineProperty trap forwards non-configurable descriptor to source while target is",
+  "guard_missing": "Reject non-configurable descriptors before mutating source when proxy target lacks the",
+  "root_cause": "Forwarding configurable: false descriptor to source mutates it, then throws TypeError because",
+  "example": "Object.defineProperty with configurable: false mutates source then throws TypeError on empty-target Proxy",
+  "fix_example": "if (!descriptor.configurable) return false; in defineProperty trap before mutating source.",
+  "trap": "When the proxy target itself holds the non-configurable property",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vueuse/vueuse",
+    "pr_number": 5684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5684#discussion_r4393948747 at packages/shared/reactiveOmit/index.ts:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

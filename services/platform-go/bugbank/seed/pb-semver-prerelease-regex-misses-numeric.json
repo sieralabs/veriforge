@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-semver-prerelease-regex-misses-numeric",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "semver-prerelease-regex-misses-numeric",
+  "category": "api-contract",
+  "trigger": "Semver range check tests for prerelease identifiers using /-[a-zA-Z]/ with a numeric prerelease like 1.0.0-1",
+  "guard_missing": "Regex does not match numeric-only prerelease identifiers after the hyphen",
+  "root_cause": "Regex `/-[a-zA-Z]/` requires a letter after `-`, failing to detect numeric-only semver prereleases like `1.0.0-1`.",
+  "example": "if (version.includes('-') && !/-[a-zA-Z]/.test(range)) return false;",
+  "fix_example": "`if (version.includes('-') && !/-/.test(range)) return false;` (or use `/-\\w/`).",
+  "trap": "When the semver flavor explicitly forbids numeric-only prerelease identifiers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "umijs/qiankun",
+    "pr_number": 3107,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/umijs/qiankun/pull/3107#discussion_r2728352804 at packages/shared/src/module-resolver/satisfies.ts:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

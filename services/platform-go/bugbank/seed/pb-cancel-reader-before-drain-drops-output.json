@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-reader-before-drain-drops-output",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancel-reader-before-drain-drops-output",
+  "category": "concurrency",
+  "trigger": "Cancelling a stream reader immediately on process exit discards buffered unread stdout/stderr bytes.",
+  "guard_missing": "Drain pending buffered output through a bounded shutdown path before cancelling the readers.",
+  "root_cause": "Cancelling stream readers immediately on process exit causes them to return ErrCanceled while",
+  "example": "stdoutR.Cancel() is called on exit, making cancelreader return ErrCanceled with bytes still buffered.",
+  "fix_example": "drainReadersWithTimeout(ctx); stdoutReader.Cancel(); stderrReader.Cancel();",
+  "trap": "Not a bug if the reader drains remaining buffered data before honoring cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/nerdctl",
+    "pr_number": 5168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/nerdctl/pull/5168#discussion_r4753432191 at pkg/logging/logging.go:558.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

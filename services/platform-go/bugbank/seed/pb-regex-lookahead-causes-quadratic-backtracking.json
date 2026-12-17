@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-lookahead-causes-quadratic-backtracking",
+  "bank": "production",
+  "language": "Python",
+  "class": "regex-lookahead-causes-quadratic-backtracking",
+  "category": "concurrency",
+  "trigger": "Long run of matched characters followed by a character in negative lookahead",
+  "guard_missing": "Matching the run and trailing characters together without negative lookahead",
+  "root_cause": "Negative lookahead containing the same character class as the preceding + causes quadratic backtracking on long runs.",
+  "example": "r\"[chars]+(?![chars_or_closing])\" rescans remaining run at every position on failure",
+  "fix_example": "Match the run and trailing characters together without negative lookahead, then inspect what follows in code.",
+  "trap": "Input never contains long consecutive runs of the matched character class",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepset-ai/haystack",
+    "pr_number": 13834,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bogdankostic (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepset-ai/haystack/pull/13834#discussion_r4946431037 at haystack/components/preprocessors/sentence_tokenizer.py:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

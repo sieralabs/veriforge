@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-config-file-precedence-overrides-env-var",
+  "bank": "production",
+  "language": "Rust",
+  "class": "config-file-precedence-overrides-env-var",
+  "category": "api-contract",
+  "trigger": "Both a config file setting and an environment variable override are present.",
+  "guard_missing": "Config file value is checked before the environment variable, ignoring the documented override.",
+  "root_cause": "Config file setting is checked before the environment variable, silently ignoring documented per-run env overrides.",
+  "example": "Checking `settings.repo` before `env::var(\"APP_REPO\")` silently ignores per-run env overrides.",
+  "fix_example": "let path = env::var(\"APP_REPO\").ok().or(config.repo);",
+  "trap": "Config file values are intentionally documented to take precedence over environment variables.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3606,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3606#discussion_r4830346034 at plugins/rig-devlog/src/lib.rs:794.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

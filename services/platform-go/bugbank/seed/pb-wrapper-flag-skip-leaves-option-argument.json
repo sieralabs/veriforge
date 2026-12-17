@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-flag-skip-leaves-option-argument",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wrapper-flag-skip-leaves-option-argument",
+  "category": "security",
+  "trigger": "Stripping command wrapper flags skips `-flag` tokens without consuming their separate option argument",
+  "guard_missing": "Consume option arguments for wrapper flags that take values before reading the wrapped command",
+  "root_cause": "Skipping wrapper flags without consuming their separate option arguments leaves the argument in command position.",
+  "example": "Parsing `sudo -u root rm -rf /` skips `-u` and inspects `root` as the command",
+  "fix_example": "Consume the following token when a wrapper flag takes an argument before reading the wrapped command.",
+  "trap": "When wrapper flags only take inline `=value` syntax or are boolean",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-aos/aos-ce",
+    "pr_number": 259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshuajbouw (Apache-2.0); verbatim comment not stored. Source: https://github.com/unicity-aos/aos-ce/pull/259#discussion_r4511565119 at capsules/capsule-shell/src/lib.rs:290.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncate-on-open-loses-file-on-write-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "truncate-on-open-loses-file-on-write-error",
+  "category": "data-integrity",
+  "trigger": "Opening target file with mode 'w' truncates it before write completes and write fails",
+  "guard_missing": "Write to a sibling temporary file and atomically replace the target path",
+  "root_cause": "Opening target file with mode 'w' truncates existing data before write, losing snapshot on failure.",
+  "example": "Disk full or process kill during f.write(serialized) leaves an empty or partial snapshot file",
+  "fix_example": "tmp.write_text(data); tmp.replace(path) with tmp.unlink(missing_ok=True) on exception.",
+  "trap": "Target file is newly created and has no prior state to preserve",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepset-ai/haystack",
+    "pr_number": 14220,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepset-ai/haystack/pull/14220#discussion_r4902792515 at haystack/document_stores/in_memory/document_store.py:502. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/jundot/omlx/pull/1960#discussion_r3450066060 at omlx/model_settings.py:379.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

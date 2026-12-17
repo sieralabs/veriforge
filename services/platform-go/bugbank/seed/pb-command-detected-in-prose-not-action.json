@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-command-detected-in-prose-not-action",
+  "bank": "production",
+  "language": "Python",
+  "class": "command-detected-in-prose-not-action",
+  "category": "api-contract",
+  "trigger": "Scanning raw LLM response lines for a control command instead of the parsed action",
+  "guard_missing": "Parse the executable action first and check only the extracted command",
+  "root_cause": "Scanning raw LLM response lines for a control keyword matches explanatory prose instead of the parsed executable action.",
+  "example": "Model mentions 'submit' in explanatory prose before code block; replay advances prematurely",
+  "fix_example": "Parse the executable action with the configured parser first, then check only the extracted command.",
+  "trap": "When the protocol has no prose/thought section and every line is executable",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SWE-agent/SWE-agent",
+    "pr_number": 1569,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chessing234 (MIT); verbatim comment not stored. Source: https://github.com/SWE-agent/SWE-agent/pull/1569#discussion_r4183442629 at sweagent/agent/models.py:499. Merged near-duplicate pattern: Generalized pattern from public PR review comment by chessing234 (MIT); verbatim comment not stored. Source: https://github.com/SWE-agent/SWE-agent/pull/1569#discussion_r4181571276 at sweagent/agent/models.py:499.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

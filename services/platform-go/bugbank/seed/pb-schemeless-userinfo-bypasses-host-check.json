@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schemeless-userinfo-bypasses-host-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "schemeless-userinfo-bypasses-host-check",
+  "category": "security",
+  "trigger": "A scheme-less endpoint containing userinfo like user@host is passed to a host validator",
+  "guard_missing": "Prepend a default scheme before parsing or extract the host after @",
+  "root_cause": "Validating a scheme-less endpoint as a bare host lets user@metadata-ip bypass host checks.",
+  "example": "Host validator accepts user@169.254.169.254 as a bare hostname before SDK prepends https://",
+  "fix_example": "url = endpoint if \"://\" in endpoint else f\"https://{endpoint}\"; validate_host(urlparse(url).hostname)",
+  "trap": "The validator rejects @ characters or normalizes scheme-less URLs before host extraction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/data-formulator",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/data-formulator/pull/558#discussion_r4952826922 at py-src/data_formulator/data_loader/azure_blob_data_loader.py:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

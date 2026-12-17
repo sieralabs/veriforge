@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-intl-format-throws-on-invalid-date",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "intl-format-throws-on-invalid-date",
+  "category": "error-handling",
+  "trigger": "Calling Intl.DateTimeFormat.formatToParts on an invalid Date object",
+  "guard_missing": "Check !Number.isNaN(date.getTime()) before calling formatToParts",
+  "root_cause": "Intl.DateTimeFormat.formatToParts throws RangeError on invalid Date, unlike toLocaleDateString which returned a string.",
+  "example": "Replacing toLocaleDateString with formatToParts throws RangeError when reactive date is NaN",
+  "fix_example": "if (Number.isNaN(date.getTime())) return ''; before calling formatToParts(date).",
+  "trap": "When callers guarantee valid Date instances or want invalid dates to throw",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vueuse/vueuse",
+    "pr_number": 5723,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5723#discussion_r4634684404 at packages/shared/useDateFormat/index.ts:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-write-state-dropped-on-push-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "local-write-state-dropped-on-push-error",
+  "category": "data-integrity",
+  "trigger": "Local state/ref is updated before a remote push, and the push fails.",
+  "guard_missing": "Local state tracking is skipped on push error instead of being recorded independently.",
+  "root_cause": "Returning early on remote push failure skips updating local `observed` ref state, desynchronizing subsequent",
+  "example": "Returning `Err` on git push skips updating `observed` local ref state, causing subsequent local",
+  "fix_example": "Record local write in `observed` independently of remote push success, keeping the previous remote",
+  "trap": "Local changes are rolled back on push failure so local and tracked state remain aligned.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3681,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3681#discussion_r4891828653 at plugins/rig-devlog/src/lib.rs:783.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

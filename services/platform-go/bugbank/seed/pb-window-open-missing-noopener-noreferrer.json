@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-window-open-missing-noopener-noreferrer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "window-open-missing-noopener-noreferrer",
+  "category": "security",
+  "trigger": "Opening an external URL in a new tab via window.open with _blank",
+  "guard_missing": "noopener,noreferrer window features or clearing window.opener",
+  "root_cause": "Calling window.open(url, '_blank') without noopener,noreferrer exposes window.opener to external pages, enabling reverse-tabnabbing.",
+  "example": "window.open(\"https://external.example\", \"_blank\") exposes window.opener",
+  "fix_example": "window.open(url, '_blank', 'noopener,noreferrer') when opening external URLs in a new tab.",
+  "trap": "Target URL is same-origin and trusted",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "umijs/qiankun",
+    "pr_number": 3126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/umijs/qiankun/pull/3126#discussion_r2985414439 at examples/main/src/components/Header.tsx:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-event-type-omits-runtime-injected-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "event-type-omits-runtime-injected-field",
+  "category": "api-contract",
+  "trigger": "Typing an event handler with a standard DOM event when runtime injects extra",
+  "guard_missing": "Extend the event type with the runtime-populated nativeEvent fields",
+  "root_cause": "Typing `onSubmitEditing`, `onBlur`, and `onFocus` as standard DOM events omits `nativeEvent.text` injected at",
+  "example": "Typing onSubmitEditing as KeyboardEvent<HTMLElement> breaks callers reading nativeEvent.text populated at runtime.",
+  "fix_example": "Type those handlers with an event whose `nativeEvent` includes `text: string` matching `onChange`.",
+  "trap": "Not a bug if the runtime handler does not attach extra fields to nativeEvent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2963,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2963#discussion_r4538568026 at packages/react-native-web/src/exports/TextInput/types.js:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

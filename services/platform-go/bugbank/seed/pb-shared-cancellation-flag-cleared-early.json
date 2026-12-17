@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-cancellation-flag-cleared-early",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-cancellation-flag-cleared-early",
+  "category": "concurrency",
+  "trigger": "Two concurrent operations share a single cancellation flag and the first to finish clears it",
+  "guard_missing": "Reference-count shared holders or compare cancellation generation before clearing the shared flag",
+  "root_cause": "Two concurrent tasks share one cancellation flag; the first to finish clears it, hiding cancellation",
+  "example": "Task A and B share a lock; A finishes and clears cancel flag, so B",
+  "fix_example": "Reference-count active holders or compare a cancel generation token at each boundary before clearing the shared",
+  "trap": "Exclusive lock guarantees only one operation can run and clear the flag at a time",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runatlantis/atlantis",
+    "pr_number": 7120,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamengual (Apache-2.0); verbatim comment not stored. Source: https://github.com/runatlantis/atlantis/pull/7120#discussion_r4689874157 at server/events/apply_command_runner.go:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

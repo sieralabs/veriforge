@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-safety-check-fails-open-at-depth-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "safety-check-fails-open-at-depth-limit",
+  "category": "security",
+  "trigger": "A security or safety validator hits its expansion depth limit and returns allow/none instead of",
+  "guard_missing": "Fail closed by returning an error or denial when the maximum expansion depth is exceeded.",
+  "root_cause": "Safety validator returns None/allow when expansion depth limit is reached, failing open on deeply wrapped",
+  "example": "Wrapping a blocked command in 9 levels of `env -S` exceeds the 8-level limit and bypasses",
+  "fix_example": "if depth >= MAX_DEPTH { return Err(DepthLimitExceeded); } to fail closed when the limit is reached.",
+  "trap": "Exceeding the depth limit is handled by a caller that treats None as denied.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-aos/aos-ce",
+    "pr_number": 259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshuajbouw (Apache-2.0); verbatim comment not stored. Source: https://github.com/unicity-aos/aos-ce/pull/259#discussion_r4534600825 at capsules/capsule-shell/src/safety.rs:290.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

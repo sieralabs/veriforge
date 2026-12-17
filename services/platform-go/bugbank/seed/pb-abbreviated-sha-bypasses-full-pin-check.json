@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abbreviated-sha-bypasses-full-pin-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "abbreviated-sha-bypasses-full-pin-check",
+  "category": "security",
+  "trigger": "A hex ref not found as a named ref is fetched even when it is an abbreviated SHA",
+  "guard_missing": "Reject abbreviated hex SHAs with an explicit error before fetching",
+  "root_cause": "Hex ref not found as a named ref is still fetched even when abbreviated instead of being rejected.",
+  "example": "Fetch sets isSHA = kind == refCommitSHA but still fetches ref when kind is abbreviated SHA",
+  "fix_example": "if kind == refAbbrevSHA { return errors.New(\"abbreviated SHA not allowed\") }",
+  "trap": "Abbreviated SHAs are intentionally supported by the fetch path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "evilmartians/lefthook",
+    "pr_number": 1632,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/evilmartians/lefthook/pull/1632#discussion_r4497146052 at internal/git/wrapper/fetch.go:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

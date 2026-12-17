@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-null-return-from-ffi-handle",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-null-return-from-ffi-handle",
+  "category": "error-handling",
+  "trigger": "Win32 or FFI resource creation API fails and returns a null handle",
+  "guard_missing": "null check on the returned handle before passing it to subsequent API calls",
+  "root_cause": "CreateRectRgn returns NULL on failure, and using it unchecked passes an invalid handle downstream.",
+  "example": "Calling CreateRectRgn without checking for NULL before using the HRGN",
+  "fix_example": "if handle.is_null() { log_error(); return; } before passing the FFI handle to subsequent API calls.",
+  "trap": "The FFI function is guaranteed non-null or downstream APIs safely ignore NULL",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linebender/druid",
+    "pr_number": 2328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xStrom (Apache-2.0); verbatim comment not stored. Source: https://github.com/linebender/druid/pull/2328#discussion_r1085916663 at druid-shell/src/backend/windows/window.rs:731.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

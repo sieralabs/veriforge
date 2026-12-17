@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-set-subset-drops-repeated-words",
+  "bank": "production",
+  "language": "Python",
+  "class": "set-subset-drops-repeated-words",
+  "category": "api-contract",
+  "trigger": "A query contains repeated words and is matched against a target with fewer occurrences",
+  "guard_missing": "Multiset or word-count comparison instead of set subset check",
+  "root_cause": "Converting word lists to set discards word counts, causing queries with repeated words to falsely match targets.",
+  "example": "set(\"the-the\".split(\"-\")) <= set(\"the-weeknd\".split(\"-\")) returns True",
+  "fix_example": "Compare Counter(query_words) <= Counter(target_words) or not (Counter(query_words) - Counter(target_words)) to preserve multiplicity.",
+  "trap": "Only unique token presence is intended regardless of multiplicity",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spotDL/spotify-downloader",
+    "pr_number": 2756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/spotDL/spotify-downloader/pull/2756#discussion_r4373469959 at spotdl/utils/matching.py:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

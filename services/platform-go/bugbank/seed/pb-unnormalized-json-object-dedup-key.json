@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-json-object-dedup-key",
+  "bank": "production",
+  "language": "Go",
+  "class": "unnormalized-json-object-dedup-key",
+  "category": "api-contract",
+  "trigger": "deduplicating JSON objects using raw source text as the map key before canonical serialization",
+  "guard_missing": "canonicalizing or key-sorting JSON objects before computing the deduplication key",
+  "root_cause": "Deduplicating JSON objects by raw source text treats differently ordered keys as distinct before",
+  "example": "key := v.String() on {\"a\":1,\"b\":2} and {\"b\":2,\"a\":1} keeps both, then sorted output emits duplicates",
+  "fix_example": "Canonicalize or key-sort parsed JSON objects before computing the deduplication map key, with a",
+  "trap": "when object key order is semantically significant or inputs are already canonicalized",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "higress-group/higress",
+    "pr_number": 5432,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CH3CHO (Apache-2.0); verbatim comment not stored. Source: https://github.com/higress-group/higress/pull/5432#discussion_r4779792153 at plugins/wasm-go/extensions/transformer/main.go:1226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

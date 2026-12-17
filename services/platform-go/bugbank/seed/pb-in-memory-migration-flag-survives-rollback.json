@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-memory-migration-flag-survives-rollback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "in-memory-migration-flag-survives-rollback",
+  "category": "data-integrity",
+  "trigger": "First schema migration runs inside a transaction that later rolls back",
+  "guard_missing": "Do not cache migration flag until transaction commits or run DDL outside transaction",
+  "root_cause": "In-memory migration flag is set inside a transaction that later rolls back, leaving schema unmigrated",
+  "example": "Setting columnChecked = true after ALTER TABLE inside a rolled-back transaction skips future checks.",
+  "fix_example": "Run DDL outside the write transaction or only set cached migration flag after transaction commits.",
+  "trap": "Not a bug when DDL statements auto-commit in the database engine outside transactions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "czlonkowski/n8n-mcp",
+    "pr_number": 1181,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/czlonkowski/n8n-mcp/pull/1181#discussion_r4341684209 at src/database/node-repository.ts:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

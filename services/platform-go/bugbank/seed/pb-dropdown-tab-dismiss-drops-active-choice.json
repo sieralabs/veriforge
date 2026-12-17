@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropdown-tab-dismiss-drops-active-choice",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dropdown-tab-dismiss-drops-active-choice",
+  "category": "ui-state",
+  "trigger": "User navigates dropdown with arrow keys and presses Tab to dismiss",
+  "guard_missing": "Commit the active highlighted option to selected state before closing on Tab",
+  "root_cause": "Pressing Tab closes the dropdown without committing the arrow-key-highlighted active option to selected.",
+  "example": "Pressing ArrowDown then Tab closes custom select menu while leaving previous selection unchanged",
+  "fix_example": "On Tab keydown, set selected to options[active] before closing dropdown.",
+  "trap": "Dropdown is a non-combobox menu where Tab is intentionally defined to cancel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ccfddl/ccf-deadlines",
+    "pr_number": 3204,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jacklightChen (MIT); verbatim comment not stored. Source: https://github.com/ccfddl/ccf-deadlines/pull/3204#discussion_r4265464093 at src/components/select_dropdown.rs:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

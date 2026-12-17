@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-watcher-omits-ignore-filter",
+  "bank": "production",
+  "language": "Python",
+  "class": "file-watcher-omits-ignore-filter",
+  "category": "api-contract",
+  "trigger": "File watcher change handler processes all reported paths without checking configured ignore patterns",
+  "guard_missing": "Shared file and folder ignore-pattern check in the change-event handler",
+  "root_cause": "The file-watcher change callback processes all reported paths without applying the configured ignore-pattern",
+  "example": "A hot-reload watcher skips ignored files during initial scan, but its change callback",
+  "fix_example": "if matches_ignore_pattern(filename): continue using the shared file and folder ignore helper in the change",
+  "trap": "When the watcher itself filters out ignored paths before invoking the change callback",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "plotly/dash",
+    "pr_number": 4105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by T4rk1n (MIT); verbatim comment not stored. Source: https://github.com/plotly/dash/pull/4105#discussion_r4526029251 at dash/dash.py:2536.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

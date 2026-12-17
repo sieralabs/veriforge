@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-vacuous-all-accepts-empty-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "vacuous-all-accepts-empty-prefix",
+  "category": "api-contract",
+  "trigger": "Validating a prefixed token with chars().all(char::is_alphanumeric) on an empty or non-ASCII prefix",
+  "guard_missing": "Check !prefix.is_empty() and use char::is_ascii_alphanumeric",
+  "root_cause": "`chars().all(char::is_alphanumeric)` returns true on empty strings and accepts Unicode letters, violating the ASCII-alphanumeric prefix contract.",
+  "example": "is_alpha(\"\") returns true via chars().all(), accepting \":<hash>\" and Unicode letters",
+  "fix_example": "`!prefix.is_empty() && prefix.chars().all(|c| c.is_ascii_alphanumeric())`",
+  "trap": "When empty prefix is intentionally valid or Unicode letters are allowed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spinframework/spin",
+    "pr_number": 3816,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fibonacci1729 (Apache-2.0); verbatim comment not stored. Source: https://github.com/spinframework/spin/pull/3816#discussion_r4861670951 at crates/common/src/sha256.rs:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

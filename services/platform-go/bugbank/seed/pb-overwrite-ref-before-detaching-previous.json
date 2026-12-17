@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overwrite-ref-before-detaching-previous",
+  "bank": "production",
+  "language": "Python",
+  "class": "overwrite-ref-before-detaching-previous",
+  "category": "resource-lifecycle",
+  "trigger": "Re-attaching a widget or listener when the element property is overwritten before detaching",
+  "guard_missing": "Detach the existing instance stored on the target before assigning the new instance",
+  "root_cause": "Overwriting el.widget before detaching calls detach on the new instance, leaking the previous",
+  "example": "Code sets `el.widget = newWidget` and then calls `newWidget.detach(el)`, leaking the old widget's",
+  "fix_example": "if (el.widget) { el.widget.detach(el); } el.widget = newWidget; (detach previous before assigning).",
+  "trap": "Not a bug if detach operates globally by element selector rather than instance",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cinnamon/kotaemon",
+    "pr_number": 814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Cinnamon/kotaemon/pull/814#discussion_r3032540295 at libs/ktem/ktem/index/file/ui.py:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

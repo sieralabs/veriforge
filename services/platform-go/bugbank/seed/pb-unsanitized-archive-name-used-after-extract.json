@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-archive-name-used-after-extract",
+  "bank": "production",
+  "language": "Python",
+  "class": "unsanitized-archive-name-used-after-extract",
+  "category": "security",
+  "trigger": "Archive member has .. or leading slash when chmod uses raw filename after extract()",
+  "guard_missing": "Use the sanitized destination path returned by extract() instead of raw member filename",
+  "root_cause": "Calling `chmod` on `dest / member.filename` instead of `extract()`'s sanitized return path targets paths outside `dest`.",
+  "example": "extracted = zf.extract(info, dest); os.chmod(dest / info.filename, mode) # chmods outside dest",
+  "fix_example": "`extracted_path = zf.extract(member, dest); os.chmod(extracted_path, mode)`",
+  "trap": "Archive member names are already validated before extraction or returned path is used",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ActivityWatch/activitywatch",
+    "pr_number": 1598,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MPL-2.0); verbatim comment not stored. Source: https://github.com/ActivityWatch/activitywatch/pull/1598#discussion_r4890860716 at scripts/e2e/bundle_e2e.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

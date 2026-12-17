@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wouldblock-on-unregistered-io-hangs",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wouldblock-on-unregistered-io-hangs",
+  "category": "concurrency",
+  "trigger": "Non-blocking I/O operation is called on a handle not yet registered with an",
+  "guard_missing": "Return a distinct non-retryable error instead of WouldBlock when handle is unregistered",
+  "root_cause": "Returning `WouldBlock` for an unregistered handle causes callers waiting on readiness events to",
+  "example": "Returning io::ErrorKind::WouldBlock when io.token.is_none() causes callers awaiting readiness events to hang forever",
+  "fix_example": "Return a distinct non-retryable `io::Error` (e.g. `InvalidInput` or `NotConnected`) when `io.token.is_none()`.",
+  "trap": "Not a bug if the caller explicitly polls or registers the handle before",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokio-rs/mio",
+    "pr_number": 2028,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Thomasdezeeuw (MIT); verbatim comment not stored. Source: https://github.com/tokio-rs/mio/pull/2028#discussion_r4334717445 at src/sys/windows/named_pipe.rs:446.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

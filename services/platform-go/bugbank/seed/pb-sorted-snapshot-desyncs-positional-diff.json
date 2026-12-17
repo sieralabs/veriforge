@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sorted-snapshot-desyncs-positional-diff",
+  "bank": "production",
+  "language": "Python",
+  "class": "sorted-snapshot-desyncs-positional-diff",
+  "category": "ui-state",
+  "trigger": "Sorting set items in a snapshot reorders them relative to the client's wire order",
+  "guard_missing": "Preserve wire order in snapshot or emit whole-field replacement instead of positional diff",
+  "root_cause": "Sorting set items in the snapshot reorders them relative to client wire order, causing positional diffs to target",
+  "example": "Client sends [\"b\", \"a\"], snapshot sorts to [\"a\", \"b\"], later diff removes wrong index",
+  "fix_example": "Preserve client wire order in the snapshot, or emit a whole-field replacement instead of positional diffs.",
+  "trap": "Client also sorts the array deterministically or diffs are keyed by value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flet-dev/flet",
+    "pr_number": 7185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FeodorFitsner (Apache-2.0); verbatim comment not stored. Source: https://github.com/flet-dev/flet/pull/7185#discussion_r4814234905 at sdk/python/packages/flet/src/flet/utils/object_model.py:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

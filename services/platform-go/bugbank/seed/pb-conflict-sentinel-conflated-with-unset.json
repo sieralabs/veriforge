@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conflict-sentinel-conflated-with-unset",
+  "bank": "production",
+  "language": "Python",
+  "class": "conflict-sentinel-conflated-with-unset",
+  "category": "data-integrity",
+  "trigger": "Two items conflict and clear a field to empty, then a third item re-sets it",
+  "guard_missing": "Use a distinct sentinel or boolean flag for conflict state instead of empty",
+  "root_cause": "Clearing a conflicted field to empty lets subsequent items mistake it for unset and repopulate it.",
+  "example": "if not acc.tag: acc.tag = x.tag; elif x.tag != acc.tag: acc.tag = \"\"",
+  "fix_example": "if conflicted: pass; elif not acc.val: acc.val = x.val; elif x.val != acc.val: conflicted = True",
+  "trap": "When an empty value genuinely means unset and later items should populate it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/SkillOpt",
+    "pr_number": 183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/183#discussion_r3667424708 at skillopt_sleep/mine.py:235. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/184#discussion_r3667451031 at skillopt_sleep/mine.py:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

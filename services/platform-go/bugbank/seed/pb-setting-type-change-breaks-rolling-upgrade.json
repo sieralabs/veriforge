@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setting-type-change-breaks-rolling-upgrade",
+  "bank": "production",
+  "language": "Rust",
+  "class": "setting-type-change-breaks-rolling-upgrade",
+  "category": "api-contract",
+  "trigger": "Newer node serializes an integral setting as String and sends it to an older worker",
+  "guard_missing": "Preserve UInt64 serialization for integral values during rolling-upgrade compatibility window",
+  "root_cause": "Newer node serializes integral setting as String, causing older worker calling try_get_u64 to fail.",
+  "example": "Old worker calls try_get_u64 on String(\"2\") setting override during distributed query and fails",
+  "fix_example": "Serialize integral values as UInt64 during rolling-upgrade compatibility window.",
+  "trap": "All cluster nodes are upgraded atomically with no mixed-version communication",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "databendlabs/databend",
+    "pr_number": 21510,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sundy-li (Apache-2.0); verbatim comment not stored. Source: https://github.com/databendlabs/databend/pull/21510#discussion_r4958237568 at src/query/settings/src/settings_getter_setter.rs:1160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

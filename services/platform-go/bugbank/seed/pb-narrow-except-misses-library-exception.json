@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-except-misses-library-exception",
+  "bank": "production",
+  "language": "Python",
+  "class": "narrow-except-misses-library-exception",
+  "category": "error-handling",
+  "trigger": "A fallback try/except block catches only ValueError around a third-party library call",
+  "guard_missing": "Catching the library's specific exception class in addition to ValueError",
+  "root_cause": "Fallback try/except catches only ValueError, missing the library's own exception class on unsupported inputs.",
+  "example": "Catching ValueError around pyarrow.csv.write_csv misses ArrowInvalid on nested columns",
+  "fix_example": "except (ValueError, pa.ArrowInvalid): pass",
+  "trap": "Not a bug if the library exception inherits from ValueError",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "marimo-team/marimo",
+    "pr_number": 12420,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/marimo-team/marimo/pull/12420#discussion_r4948515467 at marimo/_utils/narwhals_utils.py:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

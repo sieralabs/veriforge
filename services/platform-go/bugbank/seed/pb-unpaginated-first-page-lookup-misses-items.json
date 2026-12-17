@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpaginated-first-page-lookup-misses-items",
+  "bank": "production",
+  "language": "Python",
+  "class": "unpaginated-first-page-lookup-misses-items",
+  "category": "api-contract",
+  "trigger": "Searching for an item by ID only in the first embedded page of a paginated API response",
+  "guard_missing": "Paginate through remaining pages or fetch the target resource directly by ID",
+  "root_cause": "Searching only the first embedded page of a paginated API response misses items past page one.",
+  "example": "Looking up track 55 in an album response whose embedded tracks list only contains the first 50 items",
+  "fix_example": "Fetch the target resource directly by ID or paginate through remaining pages until found.",
+  "trap": "The API endpoint returns all items unpaginated or the item is on page 1.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spotDL/spotify-downloader",
+    "pr_number": 2682,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Silverarmor (MIT); verbatim comment not stored. Source: https://github.com/spotDL/spotify-downloader/pull/2682#discussion_r3611740080 at spotdl/web/routes.py:333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

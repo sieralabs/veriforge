@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-batch-response-failures-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-batch-response-failures-field",
+  "category": "error-handling",
+  "trigger": "Batch API returns partial results alongside a per-item failures field",
+  "guard_missing": "Check response failures field before returning or selecting from partial results",
+  "root_cause": "Batch API returns per-item Failures alongside partial results; ignoring Failures selects stale data on partial failure.",
+  "example": "DescribeServiceRevisions returns per-ARN failures in output.Failures; ignoring it selects an older revision.",
+  "fix_example": "if len(output.Failures) > 0 { return nil, fmt.Errorf(...) }",
+  "trap": "Intentional best-effort batch lookup where caller explicitly handles missing items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform-provider-aws",
+    "pr_number": 48792,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/terraform-provider-aws/pull/48792#discussion_r4887007618 at internal/service/ecs/service.go:2418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

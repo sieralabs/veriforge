@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-array-css-list-emitted-as-fallbacks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "array-css-list-emitted-as-fallbacks",
+  "category": "api-contract",
+  "trigger": "Passing an array of CSS list values to a declaration builder expecting fallback arrays",
+  "guard_missing": "Join list-valued CSS property arrays with commas before building declarations",
+  "root_cause": "Passing a CSS list array to a fallback-array builder emits separate declarations, so only the",
+  "example": "Passing ['margin-left', 'opacity'] to a fallback-array builder emits two transition-property rules, dropping margin-left.",
+  "fix_example": "Join list-valued CSS property arrays with `', '` into a single string before calling the",
+  "trap": "Not a bug for CSS properties where array elements are intentional fallback values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2972,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2972#discussion_r4619643930 at packages/react-native-web/src/exports/StyleSheet/compiler/index.js:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

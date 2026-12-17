@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-get-without-default-returns-none",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-get-without-default-returns-none",
+  "category": "error-handling",
+  "trigger": "dict.get(key) is called without a default and passed to an iterator.",
+  "guard_missing": "A default empty collection is not provided or None is not checked.",
+  "root_cause": "dict.get(key) without a default returns None when the key is absent, raising TypeError when iterated.",
+  "example": "cfg = data.get(\"items\"); for x in cfg: raises TypeError when \"items\" is absent.",
+  "fix_example": "Provide an empty collection default like data.get('items', {}) or check for None before iterating.",
+  "trap": "The caller explicitly handles None or the key is guaranteed present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cookiecutter/cookiecutter",
+    "pr_number": 1981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kurtmckee (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/cookiecutter/cookiecutter/pull/1981#discussion_r1398012442 at cookiecutter/prompt.py:367.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

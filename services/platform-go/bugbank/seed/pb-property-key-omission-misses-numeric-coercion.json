@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-property-key-omission-misses-numeric-coercion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "property-key-omission-misses-numeric-coercion",
+  "category": "api-contract",
+  "trigger": "Checking PropertyKey against a string-normalized key list without coercing number keys to string",
+  "guard_missing": "Coerce numeric PropertyKey to string before checking omitted key list",
+  "root_cause": "Omitted key list is normalized to strings, but isOmitted checks numeric keys without string coercion.",
+  "example": "Proxy hasOwnProperty(1) returns true when key '1' is in string-normalized omitted list",
+  "fix_example": "const isOmitted = (key) => typeof key === 'symbol' || omitted.includes(String(key));",
+  "trap": "When the key list preserves original number keys or only string keys exist",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vueuse/vueuse",
+    "pr_number": 5684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5684#discussion_r4393948818 at packages/shared/reactiveOmit/index.ts:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

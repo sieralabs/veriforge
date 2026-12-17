@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-callback-uses-current-ui-selection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-callback-uses-current-ui-selection",
+  "category": "ui-state",
+  "trigger": "Retry handler reads current UI selection instead of the original failed job target",
+  "guard_missing": "Store and pass the original target ID or disable retry when selection differs",
+  "root_cause": "Retry callback reads current UI selection instead of the failed job's target, exporting the wrong item after switching.",
+  "example": "User switches item after failure and clicks Retry, exporting the newly selected item",
+  "fix_example": "onRetry={() => onStartRender(job.targetId, retry.format, retry.quality)}",
+  "trap": "Not a bug if retry is only enabled while the original item is selected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/openmotion",
+    "pr_number": 1435,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/openmotion/pull/1435#discussion_r4959962260 at studio/src/components/renders/RenderQueue.tsx:513.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

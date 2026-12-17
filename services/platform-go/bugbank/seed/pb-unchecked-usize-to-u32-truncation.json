@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-usize-to-u32-truncation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-usize-to-u32-truncation",
+  "category": "data-integrity",
+  "trigger": "A 64-bit usize difference exceeding u32::MAX is cast with `as u32`",
+  "guard_missing": "Clamping or try_from bounds check before narrowing usize to u32",
+  "root_cause": "Casting a 64-bit `usize` difference exceeding `u32::MAX` with `as u32` truncates/wraps the permit count.",
+  "example": "semaphore.acquire_many((available - limit) as u32) wraps to 0 when available is usize::MAX >> 4",
+  "fix_example": "Cap initial permits to `u32::MAX` or clamp/chunk `(available - limit)` to `u32::MAX` before casting.",
+  "trap": "available is guaranteed <= u32::MAX by construction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "epi052/feroxbuster",
+    "pr_number": 981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by epi052 (MIT); verbatim comment not stored. Source: https://github.com/epi052/feroxbuster/pull/981#discussion_r1328029076 at src/event_handlers/scans.rs:169. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/librespot-org/librespot/pull/1734#discussion_r3670838594 at playback/src/player.rs:1676.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

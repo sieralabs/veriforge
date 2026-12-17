@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-h2-nextprotos-ignores-http2-disable",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-h2-nextprotos-ignores-http2-disable",
+  "category": "api-contract",
+  "trigger": "Hardcoding h2 in tls.Config.NextProtos when HTTP/2 is disabled via GODEBUG=http2server=0",
+  "guard_missing": "Let net/http configure NextProtos or check whether HTTP/2 is enabled",
+  "root_cause": "Hardcoding h2 in tls.Config.NextProtos negotiates HTTP/2 even when HTTP/2 is disabled, causing connection failures.",
+  "example": "TLS config sets NextProtos: []string{\"h2\", \"http/1.1\"} even with no HTTP/2 handler",
+  "fix_example": "if http2_enabled { tlsConfig.NextProtos = []string{\"h2\", \"http/1.1\"} } else { tlsConfig.NextProtos = []string{\"http/1.1\"} }",
+  "trap": "Not a bug if HTTP/2 handler is explicitly registered on the server",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "miniflux/v2",
+    "pr_number": 4382,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fguillot (Apache-2.0); verbatim comment not stored. Source: https://github.com/miniflux/v2/pull/4382#discussion_r3575990483 at internal/http/server/server.go:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

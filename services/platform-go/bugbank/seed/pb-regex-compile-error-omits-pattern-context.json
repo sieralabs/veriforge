@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-compile-error-omits-pattern-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regex-compile-error-omits-pattern-context",
+  "category": "error-handling",
+  "trigger": "Compiling a user-supplied regex string throws a raw SyntaxError without identifying the offending pattern",
+  "guard_missing": "Catch SyntaxError around RegExp construction and rethrow with pattern context",
+  "root_cause": "Compiling a user-supplied regex without catching `SyntaxError` surfaces a raw error without naming the",
+  "example": "Calling `new RegExp(pattern, flags)` on invalid user config `\"/(/\"` without a try-catch",
+  "fix_example": "`try { return new RegExp(src, flags); } catch (e) { throw new Error(`Invalid pattern",
+  "trap": "When regex patterns are hardcoded constants rather than user-supplied configuration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typescript-eslint/typescript-eslint",
+    "pr_number": 13328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JoshuaKGoldberg (MIT); verbatim comment not stored. Source: https://github.com/typescript-eslint/typescript-eslint/pull/13328#discussion_r4906324981 at packages/type-utils/src/typeOrValueSpecifiers/patternMatches.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

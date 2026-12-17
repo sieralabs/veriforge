@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-none-exempted-from-type-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "none-exempted-from-type-validation",
+  "category": "api-contract",
+  "trigger": "A type validator checks 'if x is not None and not isinstance(x, dict)'",
+  "guard_missing": "Reject None when a dict or object is required",
+  "root_cause": "Type validator guards `is not None` before checking `isinstance(..., dict)`, letting `None` pass as valid.",
+  "example": "JSON null passes validate_checks() and silently scores as no checks at runtime",
+  "fix_example": "`if not isinstance(x, dict): return error` (rejecting `None` alongside other non-dict values).",
+  "trap": "None is an explicitly valid optional value handled downstream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/SkillOpt",
+    "pr_number": 177,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/SkillOpt/pull/177#discussion_r3652806412 at skillopt_sleep/judges.py:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

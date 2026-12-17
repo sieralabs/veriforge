@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loopback-listener-aborts-on-empty-connection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "loopback-listener-aborts-on-empty-connection",
+  "category": "error-handling",
+  "trigger": "Local callback server accepts a speculative or empty TCP connection before the real callback",
+  "guard_missing": "Ignoring read/parse errors on individual connections and continuing the accept loop",
+  "root_cause": "Propagating read errors from a speculative or empty TCP connection aborts the entire loopback accept loop.",
+  "example": "OAuth loopback listener propagates read error from a closed connection, aborting the entire login",
+  "fix_example": "let Ok(req) = read_request(stream) else { return Ok(None); }; to ignore empty connections.",
+  "trap": "Single-connection protocol where any read error is genuinely fatal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CopilotKit/OpenBot",
+    "pr_number": 1932,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by davidmckayv (MIT); verbatim comment not stored. Source: https://github.com/CopilotKit/OpenBot/pull/1932#discussion_r4759083127 at desktop/src-tauri/src/provider_oauth.rs:529.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

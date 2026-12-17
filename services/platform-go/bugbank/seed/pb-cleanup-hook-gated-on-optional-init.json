@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-hook-gated-on-optional-init",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cleanup-hook-gated-on-optional-init",
+  "category": "resource-lifecycle",
+  "trigger": "A required panic or shutdown hook is registered inside an optional initialization function",
+  "guard_missing": "Registering the panic or cleanup hook unconditionally before optional init",
+  "root_cause": "Terminal-restoration panic hook is registered inside optional logging init, so disabling logging skips cleanup",
+  "example": "Installing std::panic::set_hook inside init_logging skips terminal restoration when logging is disabled via RUST_LOG=off.",
+  "fix_example": "register_panic_cleanup_hook(); if logging_enabled { init_logging(); }",
+  "trap": "When the hook is only needed for logging backtraces and not terminal or resource",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aome510/spotify-player",
+    "pr_number": 1036,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/aome510/spotify-player/pull/1036#discussion_r3602161013 at spotify_player/src/main.rs:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

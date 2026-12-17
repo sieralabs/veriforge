@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-content-encoding-decompression-layers",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-content-encoding-decompression-layers",
+  "category": "api-contract",
+  "trigger": "Splitting Content-Encoding header on commas without filtering empty items or capping coding",
+  "guard_missing": "Ignore empty list elements and enforce a maximum number of stacked codings",
+  "root_cause": "Splitting Content-Encoding on commas preserves empty tokens and allows unbounded stacked decompression readers",
+  "example": "A server sends 10000 stacked gzip codings in Content-Encoding, causing unbounded reader memory",
+  "fix_example": "codings = filter_nonempty(split_commas(header)); if len(codings) > max_codings: return ErrTooManyCodings",
+  "trap": "Header parser already strips empty tokens and bounds coding depth",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-resty/resty",
+    "pr_number": 1293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/go-resty/resty/pull/1293#discussion_r4677743718 at response.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

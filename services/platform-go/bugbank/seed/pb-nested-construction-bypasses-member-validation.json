@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-construction-bypasses-member-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "nested-construction-bypasses-member-validation",
+  "category": "api-contract",
+  "trigger": "Constructing a previously-None nested object via from_dict bypasses member restrictions enforced on patch",
+  "guard_missing": "Enforce the same member validation on the nested object construction path",
+  "root_cause": "Constructing a previously-None nested object via from_dict bypasses member restrictions enforced on the",
+  "example": "Nested set inside newly constructed value object accepts disallowed dataclass that fails later",
+  "fix_example": "Enforce the same member validation inside nested object construction as in the patch path.",
+  "trap": "from_dict already runs the exact same member validation as the patch path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flet-dev/flet",
+    "pr_number": 7185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FeodorFitsner (Apache-2.0); verbatim comment not stored. Source: https://github.com/flet-dev/flet/pull/7185#discussion_r4818280398 at sdk/python/packages/flet/src/flet/utils/from_dict.py:191.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

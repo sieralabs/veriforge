@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-distributive-conditional-type-splits-union",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "distributive-conditional-type-splits-union",
+  "category": "api-contract",
+  "trigger": "A generic conditional type is applied directly to a union property type",
+  "guard_missing": "Wrap the type parameter in a tuple or use a non-distributive type",
+  "root_cause": "Applying a distributive conditional type to a union property splits it into a union of wrapper types.",
+  "example": "type SchemaOf<T> = T extends string ? StrSchema : NumSchema; produces StrSchema | NumSchema for string | number",
+  "fix_example": "type NonDistributive<T> = [T] extends [U] ? A : B",
+  "trap": "When distributing the wrapper type over each union member is actually intended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jquense/yup",
+    "pr_number": 1170,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jquense (MIT); verbatim comment not stored. Source: https://github.com/jquense/yup/pull/1170#discussion_r541149366 at src/index.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

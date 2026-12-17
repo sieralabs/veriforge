@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pending-entry-leaked-on-send-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pending-entry-leaked-on-send-error",
+  "category": "resource-lifecycle",
+  "trigger": "Inserting a request into a pending map before a fallible send that returns early on error",
+  "guard_missing": "Removing the pending map entry on the synchronous send error path",
+  "root_cause": "Inserting a request into pending before a fallible send returns early on error without removing the entry.",
+  "example": "send_key_request()? returns Err when connection is closed, leaving seq and sender in pending map",
+  "fix_example": "if let Err(e) = send_req(seq) { pending.remove(&seq); return Err(e); }",
+  "trap": "When the pending map is cleared on connection drop or via a drop guard",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "librespot-org/librespot",
+    "pr_number": 1763,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/librespot-org/librespot/pull/1763#discussion_r4045188854 at core/src/audio_key.rs:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

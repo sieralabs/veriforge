@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zip-silently-truncates-mismatched-lengths",
+  "bank": "production",
+  "language": "Python",
+  "class": "zip-silently-truncates-mismatched-lengths",
+  "category": "api-contract",
+  "trigger": "Two paired sequence parameters have different lengths and are combined with zip",
+  "guard_missing": "Validate equal lengths upfront before zipping",
+  "root_cause": "zip silently truncates mismatched-length sequences while downstream dimension calculation assumes the first sequence's full length.",
+  "example": "zip(kernel_sizes, stride_sizes) silently drops extra elements while downstream code uses len(kernel_sizes).",
+  "fix_example": "if len(a) != len(b): raise ValueError('mismatched lengths')",
+  "trap": "Shorter sequence truncation is explicitly intended by the API.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/sentence-transformers",
+    "pr_number": 3997,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/sentence-transformers/pull/3997#discussion_r3976354749 at sentence_transformers/sentence_transformer/modules/cnn.py:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
