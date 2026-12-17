@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamped-window-size-breaks-empty-needle",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clamped-window-size-breaks-empty-needle",
+  "category": "api-contract",
+  "trigger": "Clamping slice window length with max(1) to avoid windows(0) panic breaks empty-needle search.",
+  "guard_missing": "No early return handling an empty needle before calling windows.",
+  "root_cause": "Clamping window size to one makes empty-needle comparisons fail against one-byte windows, returning not-found.",
+  "example": "Calling haystack.windows(needle.len().max(1)) compares 1-byte windows to an empty slice, returning not-found.",
+  "fix_example": "Return early with the empty-needle position when needle is empty before calling windows.",
+  "trap": "Not a bug when the search API explicitly defines an empty needle as not-found.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harehare/mq",
+    "pr_number": 1744,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/harehare/mq/pull/1744#discussion_r3248574935 at crates/mq-lang/src/eval/builtin.rs:1373.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

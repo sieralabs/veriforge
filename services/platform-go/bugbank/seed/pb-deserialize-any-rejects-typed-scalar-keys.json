@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deserialize-any-rejects-typed-scalar-keys",
+  "bank": "production",
+  "language": "Rust",
+  "class": "deserialize-any-rejects-typed-scalar-keys",
+  "category": "api-contract",
+  "trigger": "Top-level map keys use deserialize_any instead of deserialize_identifier in self-describing formats.",
+  "guard_missing": "Outer key seed lacks deserialize_identifier to coerce scalar keys to strings.",
+  "root_cause": "Using deserialize_any for top-level map keys rejects typed scalar keys in YAML.",
+  "example": "In YAML, integer or boolean keys fail when a string key is expected.",
+  "fix_example": "Use deserialize_identifier for outer map keys to coerce scalars while keeping deserialize_any nested.",
+  "trap": "Format only allows string keys or nested maps intentionally keep typed keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4579,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mablr (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4579#discussion_r4911847945 at crates/serde/src/other/buffered.rs:350.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

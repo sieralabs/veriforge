@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-child-stdin-missing-error-listener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "child-stdin-missing-error-listener",
+  "category": "error-handling",
+  "trigger": "Writing to spawned child.stdin without an error listener when child exits early",
+  "guard_missing": "Registering an error event listener on child.stdin in addition to child",
+  "root_cause": "Listening for errors only on child leaves child.stdin unhandled, crashing with EPIPE if child exits early.",
+  "example": "Node.js wrapper spawns CLI and calls child.stdin.end, crashing with EPIPE on early exit.",
+  "fix_example": "Attach an error listener to child.stdin that resolves with the fallback value, matching child.on(\"error\").",
+  "trap": "Child process stays open or stdin errors are caught elsewhere",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codemod/codemod",
+    "pr_number": 2543,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/codemod/codemod/pull/2543#discussion_r4834518419 at plugins/cgcode/opencode/cgcode.js:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

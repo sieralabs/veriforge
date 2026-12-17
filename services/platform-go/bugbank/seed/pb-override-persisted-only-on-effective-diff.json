@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-override-persisted-only-on-effective-diff",
+  "bank": "production",
+  "language": "Go",
+  "class": "override-persisted-only-on-effective-diff",
+  "category": "data-integrity",
+  "trigger": "Raw override persistence is gated on whether the effective resolved value changed",
+  "guard_missing": "Persist raw override changes independently of whether the effective resolved value changed",
+  "root_cause": "Raw override persistence is gated on effective resolved value equality, dropping overrides when net output matches.",
+  "example": "Changing global default from A to B while adding override A skips saving override",
+  "fix_example": "Persist raw override changes independently of whether the effective resolved value changed.",
+  "trap": "The system stores only resolved effective values rather than layered raw overrides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fluid-cloudnative/fluid",
+    "pr_number": 6245,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/fluid-cloudnative/fluid/pull/6245#discussion_r4593651487 at pkg/ddc/juicefs/sync_runtime.go:240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

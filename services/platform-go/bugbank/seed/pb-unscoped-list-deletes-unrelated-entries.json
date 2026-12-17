@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscoped-list-deletes-unrelated-entries",
+  "bank": "production",
+  "language": "Go",
+  "class": "unscoped-list-deletes-unrelated-entries",
+  "category": "data-integrity",
+  "trigger": "Bulk delete command lists all entries from a shared store without namespace filtering",
+  "guard_missing": "Filter listed identifiers by the tool's own realm or prefix before deleting",
+  "root_cause": "Calling secret.List without a realm filter returns all keychain entries, causing rm --all to delete unrelated secrets.",
+  "example": "A secret rm --all loop lists every keychain entry and deletes keys belonging to other tools",
+  "fix_example": "Filter listed secret identifiers by the tool's own realm or prefix before calling DeleteByID.",
+  "trap": "The list API already scopes results to the caller's namespace or realm",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/mcp-gateway",
+    "pr_number": 722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by copilot-pull-request-reviewer (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/mcp-gateway/pull/722#discussion_r3586079863 at cmd/docker-mcp/commands/secret.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

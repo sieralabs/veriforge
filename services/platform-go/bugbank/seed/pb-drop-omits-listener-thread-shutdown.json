@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-omits-listener-thread-shutdown",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-omits-listener-thread-shutdown",
+  "category": "resource-lifecycle",
+  "trigger": "Owner struct is dropped while background socket listener thread blocks accepting connections.",
+  "guard_missing": "Drop implementation does not signal shutdown or close listener to join thread.",
+  "root_cause": "Owner struct is dropped without closing listener or signalling shutdown, leaking blocked accept thread.",
+  "example": "Struct spawns accept-loop thread owning `TcpListener`; dropping struct leaks thread and port.",
+  "fix_example": "Implement `Drop` to signal shutdown, close listener, and join background thread.",
+  "trap": "Process-lifetime server intentionally runs until exit and is never dropped normally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Sollimann/bonsai",
+    "pr_number": 58,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sollimann (MIT); verbatim comment not stored. Source: https://github.com/Sollimann/bonsai/pull/58#discussion_r3240028590 at bonsai/src/visualizer_server.rs:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-copy-raises-on-none-arg",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-copy-raises-on-none-arg",
+  "category": "api-contract",
+  "trigger": "An optional mapping parameter defaulting to None is passed directly to dict().",
+  "guard_missing": "Check for None before copying the mapping with dict() or preserve None.",
+  "root_cause": "Optional mapping parameter defaults to None and is passed directly to dict(), raising TypeError on default calls.",
+  "example": "Constructor accepts attributes=None and executes dict(attributes), raising TypeError whenever callers omit attributes.",
+  "fix_example": "Check attributes is not None before calling dict(attributes), preserving None when omitted.",
+  "trap": "Not a bug when the parameter defaults to an empty dict or is non-optional.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-python",
+    "pr_number": 6046,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-python/pull/6046#discussion_r4906247420 at opentelemetry-api/src/opentelemetry/metrics/_internal/__init__.py:585.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmatched-nonempty-path-falls-back-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmatched-nonempty-path-falls-back-default",
+  "category": "data-integrity",
+  "trigger": "Partitioning leaves group key empty when a nonempty path lacks expected suffix.",
+  "guard_missing": "Reject or separately handle nonempty paths lacking the expected suffix.",
+  "root_cause": "Leaving group key empty for nonempty paths without expected suffix silently triggers default discovery.",
+  "example": "Loop sets key = \"\" unless path ends with .deps.json.",
+  "fix_example": "Reject or separately resolve nonempty paths lacking the suffix; reserve empty-key fallback for empty paths.",
+  "trap": "Not a bug when unrecognized paths are intentionally treated as pathless.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "project-copacetic/copacetic",
+    "pr_number": 1846,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/project-copacetic/copacetic/pull/1846#discussion_r4911709465 at pkg/langmgr/dotnet.go:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

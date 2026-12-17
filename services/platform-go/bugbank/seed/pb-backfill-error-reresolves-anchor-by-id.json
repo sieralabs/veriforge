@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-backfill-error-reresolves-anchor-by-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "backfill-error-reresolves-anchor-by-id",
+  "category": "data-integrity",
+  "trigger": "Secondary backfill error triggers re-resolving an already-located anchor using non-unique fallback ID.",
+  "guard_missing": "Restrict fallback ID resolution to initial lookup misses and preserve resolved anchor.",
+  "root_cause": "Secondary backfill error re-resolves an already-located anchor using a non-unique fallback ID.",
+  "example": "Retrying neighbor backfill after eviction re-resolves tool call ID to newer event reusing it.",
+  "fix_example": "if anchorID == \"\" { anchorID = resolveFallback(fallbackID) }",
+  "trap": "Not a bug when fallback IDs are globally unique across evicted and active records.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-go",
+    "pr_number": 2875,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liuzengh (Apache-2.0); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-go/pull/2875#discussion_r4925907703 at internal/session/tool/recall/load.go:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exit-config-write-clobbers-disk-changes",
+  "bank": "production",
+  "language": "Go",
+  "class": "exit-config-write-clobbers-disk-changes",
+  "category": "data-integrity",
+  "trigger": "Program loads config at startup and unconditionally writes it back to disk on exit",
+  "guard_missing": "Check whether config changed or reload and merge disk state before writing on exit",
+  "root_cause": "Unconditionally writing a startup config copy on exit overwrites disk changes made by subprocesses.",
+  "example": "A CLI plugin runner writes its startup config copy on exit, overwriting locale changes made by a subprocess.",
+  "fix_example": "if diskConfig.Modified() { mergeAndSave(diskConfig, localChanges) }",
+  "trap": "Not a bug when the process owns the config exclusively and no subprocesses modify it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudfoundry/cli",
+    "pr_number": 3751,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anujc25 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudfoundry/cli/pull/3751#discussion_r4543457385 at plugin/runner/runner.go:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

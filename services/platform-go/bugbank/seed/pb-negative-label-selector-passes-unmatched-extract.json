@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-label-selector-passes-unmatched-extract",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-label-selector-passes-unmatched-extract",
+  "category": "api-contract",
+  "trigger": "Negative regex label selector admits missing or malformed labels that fail extraction.",
+  "guard_missing": "Use positive regex selector aligned with extraction pattern to exclude non-matching series.",
+  "root_cause": "Negative regex label selector admits missing or malformed labels that fail subsequent label extraction.",
+  "example": "Negative regex passes empty labels into label_replace, creating an unlabeled group.",
+  "fix_example": "selector.LabelMatchRegexp(\"name\", validPatternRegexp)",
+  "trap": "Not a bug when unlabeled fallback series are intentionally grouped together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vdaas/vald",
+    "pr_number": 3643,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Matts966 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vdaas/vald/pull/3643#discussion_r4867690240 at hack/grafana/gen/src/overview.go:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

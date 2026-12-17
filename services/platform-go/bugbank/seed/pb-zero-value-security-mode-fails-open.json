@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-value-security-mode-fails-open",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-value-security-mode-fails-open",
+  "category": "security",
+  "trigger": "A security or authorization mode enum uses its zero value to represent disabled.",
+  "guard_missing": "Make the zero value invalid or default to the strictest enforcement mode.",
+  "root_cause": "Security mode enum uses its zero value for disabled, so uninitialized structs fail open.",
+  "example": "Constructing an options struct without setting AuthorizationMode leaves it at zero, disabling registry authentication.",
+  "fix_example": "Reserve zero value as unset/invalid and default to strict enforcement, or reject zero in validation.",
+  "trap": "Not a bug if callers construct options exclusively through a validated constructor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "radius-project/radius",
+    "pr_number": 14278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicolejms (Apache-2.0); verbatim comment not stored. Source: https://github.com/radius-project/radius/pull/14278#discussion_r4967628174 at pkg/recipes/driver/bicep/bicep.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-replay-dedup-by-event-count-drops-lines",
+  "bank": "production",
+  "language": "Rust",
+  "class": "replay-dedup-by-event-count-drops-lines",
+  "category": "data-integrity",
+  "trigger": "Resuming a replayed stream by counting events when live and replay chunking differ.",
+  "guard_missing": "Use byte-offset or sequence-number tracking instead of event-count deduplication across reconnects.",
+  "root_cause": "Deduplicating replayed output by event count drops lines when live and replayed streams chunk differently.",
+  "example": "Live stream emits two partial chunks for one line; replay emits one, dropping lines.",
+  "fix_example": "Track emitted output by byte offset or sequence number instead of event count across reconnects.",
+  "trap": "Live and replayed streams are guaranteed to emit identical event boundaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorlakeai/tensorlake",
+    "pr_number": 1025,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by calavera (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorlakeai/tensorlake/pull/1025#discussion_r4234743465 at crates/cloud-sdk/src/sandbox_images.rs:2030.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

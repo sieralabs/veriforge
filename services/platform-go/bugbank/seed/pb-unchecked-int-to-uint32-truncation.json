@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-int-to-uint32-truncation",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-int-to-uint32-truncation",
+  "category": "api-contract",
+  "trigger": "An int capacity exceeding uint32 range is cast to uint32 without an upper bound check.",
+  "guard_missing": "Missing upper bound check ensuring capacity fits in uint32 before casting.",
+  "root_cause": "Casting a 64-bit int capacity to uint32 without an upper-bound check silently truncates large values.",
+  "example": "Casting a 64-bit int capacity to uint32 silently truncates large values before computing power-of-two size.",
+  "fix_example": "Check that capacity does not exceed max uint32 before casting.",
+  "trap": "Capacity is already validated against max uint32 before the cast.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "puzpuzpuz/xsync",
+    "pr_number": 200,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by puzpuzpuz (Apache-2.0); verbatim comment not stored. Source: https://github.com/puzpuzpuz/xsync/pull/200#discussion_r3068437669 at mpmcqueue.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-client-ignores-configured-timeouts",
+  "bank": "production",
+  "language": "Rust",
+  "class": "static-client-ignores-configured-timeouts",
+  "category": "api-contract",
+  "trigger": "Download path uses a static global HTTP client with hardcoded timeouts.",
+  "guard_missing": "Pass or construct an HTTP client configured with user timeout settings.",
+  "root_cause": "Using a static HTTP client with hardcoded timeouts ignores user-configured proxy and request timeouts.",
+  "example": "Prefetch uses configured proxy timeouts, while cache-miss downloads use a static 30s client.",
+  "fix_example": "Construct or pass an HTTP client configured with user timeout settings instead of static client.",
+  "trap": "Not a bug when static client is only for unconfigurable internal calls.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kellnr/kellnr",
+    "pr_number": 1100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by secana (Apache-2.0); verbatim comment not stored. Source: https://github.com/kellnr/kellnr/pull/1100#discussion_r2860976746 at crates/common/src/cratesio_downloader.rs:24. Merged near-duplicate pattern: Generalized pattern from public PR review comment by secana (Apache-2.0); verbatim comment not stored. Source: https://github.com/kellnr/kellnr/pull/1093#discussion_r2837665965 at crates/index/src/cratesio_prefetch_api.rs:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

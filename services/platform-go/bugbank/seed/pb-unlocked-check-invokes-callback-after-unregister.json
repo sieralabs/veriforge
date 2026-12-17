@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-check-invokes-callback-after-unregister",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-check-invokes-callback-after-unregister",
+  "category": "concurrency",
+  "trigger": "Target is unregistered concurrently while an unlocked check runs and succeeds.",
+  "guard_missing": "Re-checking under lock that the target is still registered before invoking callback.",
+  "root_cause": "An unlocked readiness check races with concurrent unregistration, invoking the callback after the item is deleted.",
+  "example": "A readiness check runs without a mutex and fires onRealized after the item was deleted.",
+  "fix_example": "Re-acquire the mutex after the check and verify the item remains registered before invoking the callback.",
+  "trap": "Callback is idempotent and safe to invoke after unregistration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antrea-io/antrea",
+    "pr_number": 8720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luolanzone (Apache-2.0); verbatim comment not stored. Source: https://github.com/antrea-io/antrea/pull/8720#discussion_r4931801956 at pkg/agent/controller/networkpolicy/pod_policy_realization.go:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

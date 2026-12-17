@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-length-guard-before-timingsafeequal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "string-length-guard-before-timingsafeequal",
+  "category": "api-contract",
+  "trigger": "Comparing string.length before converting to UTF-8 Buffers for timingSafeEqual.",
+  "guard_missing": "Convert both strings to Buffers and compare buffer.length before timingSafeEqual.",
+  "root_cause": "Guarding timingSafeEqual with string.length lets multi-byte UTF-8 inputs throw on mismatch.",
+  "example": "Multi-byte UTF-8 header matches string.length but has larger Buffer, making timingSafeEqual throw.",
+  "fix_example": "Convert both strings to Buffers first and compare buffer.length before calling timingSafeEqual.",
+  "trap": "Inputs are validated to contain only single-byte ASCII characters beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "homebridge/hap-nodejs",
+    "pr_number": 1113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/homebridge/hap-nodejs/pull/1113#discussion_r3143901013 at src/lib/HAPServer.ts:1076. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/homebridge/hap-nodejs/pull/1113#discussion_r3143901010 at src/lib/HAPServer.ts:976.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

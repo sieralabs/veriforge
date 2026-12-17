@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-pointer-unwrap-without-manuallydrop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-pointer-unwrap-without-manuallydrop",
+  "category": "resource-lifecycle",
+  "trigger": "Reconstructing an owned Box from a Drop wrapper's raw pointer without suppressing Drop.",
+  "guard_missing": "Wrap the source wrapper in ManuallyDrop or forget it before taking pointer ownership.",
+  "root_cause": "Calling Box::from_raw on a Drop wrapper's pointer without ManuallyDrop causes double-free when wrapper drops.",
+  "example": "Box::from_raw on custom Drop buffer's pointer without ManuallyDrop double-frees on scope exit.",
+  "fix_example": "Wrap source struct in ManuallyDrop before calling Box::from_raw on its inner pointer.",
+  "trap": "Wrapper does not implement Drop or pointer was already detached as null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lokathor/bytemuck",
+    "pr_number": 211,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zachs18 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Lokathor/bytemuck/pull/211#discussion_r1357167906 at src/allocation.rs:774.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

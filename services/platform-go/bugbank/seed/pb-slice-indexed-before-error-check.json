@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slice-indexed-before-error-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "slice-indexed-before-error-check",
+  "category": "error-handling",
+  "trigger": "Code indexes a slice returned by a fallible function before checking the returned error.",
+  "guard_missing": "Check err != nil and verify slice length before indexing the returned slice.",
+  "root_cause": "Caller indexes slice returned by a fallible parser before checking the returned error.",
+  "example": "Parser returns nil slice and error, then caller slices words[0] before checking err.",
+  "fix_example": "Check error before indexing the returned slice and verify slice length.",
+  "trap": "Function guarantees a non-empty slice even when returning an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helm/chart-testing",
+    "pr_number": 283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by unguiculus (Apache-2.0); verbatim comment not stored. Source: https://github.com/helm/chart-testing/pull/283#discussion_r504558302 at pkg/tool/cmdexecutor.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

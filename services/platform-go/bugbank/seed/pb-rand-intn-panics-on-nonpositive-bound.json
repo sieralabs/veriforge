@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rand-intn-panics-on-nonpositive-bound",
+  "bank": "production",
+  "language": "Go",
+  "class": "rand-intn-panics-on-nonpositive-bound",
+  "category": "error-handling",
+  "trigger": "Config duration converted to milliseconds is passed directly to rand.Intn without positive check",
+  "guard_missing": "Verify the bound is greater than zero before calling rand.Intn",
+  "root_cause": "Config duration converted to milliseconds is passed directly to rand.Intn, panicking when zero or negative.",
+  "example": "Zero or negative jitter config causes rand.Intn(0) to panic at runtime",
+  "fix_example": "Guard rand.Intn with if ms > 0 or use a jitter helper that handles zero.",
+  "trap": "Configuration validation guarantees the jitter duration is strictly positive at startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flux-iac/tofu-controller",
+    "pr_number": 1769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ricardomiguel-os (Apache-2.0); verbatim comment not stored. Source: https://github.com/flux-iac/tofu-controller/pull/1769#discussion_r3125399770 at controllers/tf_controller.go:433.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

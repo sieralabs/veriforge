@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-outer-http-client-drops-redirect-policy",
+  "bank": "production",
+  "language": "Go",
+  "class": "outer-http-client-drops-redirect-policy",
+  "category": "security",
+  "trigger": "Wrapping an HTTP client that has CheckRedirect in an outer client without CheckRedirect.",
+  "guard_missing": "Set CheckRedirect on the outer HTTP client used by the retry wrapper.",
+  "root_cause": "Wrapping a no-redirect inner client in an outer retry client without CheckRedirect lets the outer client follow 3xx redirects.",
+  "example": "A retry client wrapping a cached client follows 3xx redirects, bypassing the inner redirect policy.",
+  "fix_example": "Set CheckRedirect to return http.ErrUseLastResponse on the outer retry client's HTTPClient.",
+  "trap": "Not a bug when the outer client intentionally allows following all redirects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chainguard-dev/apko",
+    "pr_number": 2722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by elizadimarco (Apache-2.0); verbatim comment not stored. Source: https://github.com/chainguard-dev/apko/pull/2722#discussion_r4793307273 at pkg/apk/apk/implementation.go:1590.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

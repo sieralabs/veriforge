@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-global-shadowed-in-codegen",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bare-global-shadowed-in-codegen",
+  "category": "api-contract",
+  "trigger": "Generated code references bare global builtin when user schema defines same name",
+  "guard_missing": "Codegen emits unqualified global name instead of globalThis prefix",
+  "root_cause": "Codegen emits bare Array.isArray, which fails when a user schema defines an Array message.",
+  "example": "Code generator emits Array.isArray which fails when schema defines an Array message",
+  "fix_example": "Emit globalThis.Array.isArray(x) (or polyfilled globalThis) instead of bare Array.isArray.",
+  "trap": "Generated module cannot contain user-defined symbols that shadow global constructors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stephenh/ts-proto",
+    "pr_number": 1204,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dhananjay6561 (Apache-2.0); verbatim comment not stored. Source: https://github.com/stephenh/ts-proto/pull/1204#discussion_r4656783034 at src/main.ts:2779.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

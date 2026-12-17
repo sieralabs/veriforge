@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-current-exe-breaks-on-upgrade",
+  "bank": "production",
+  "language": "Rust",
+  "class": "persisted-current-exe-breaks-on-upgrade",
+  "category": "data-integrity",
+  "trigger": "CLI installed via symlinked package manager writes current_exe path to config",
+  "guard_missing": "Stable executable name on PATH is not preferred over resolved symlink",
+  "root_cause": "current_exe() resolves symlinks to versioned Cellar/Nix paths, breaking persisted configs after package upgrades.",
+  "example": "Writing std::env::current_exe() into a generated SSH config breaks after Homebrew or Nix upgrades.",
+  "fix_example": "Prefer resolving the stable binary name on PATH instead of current_exe().",
+  "trap": "The generated config is ephemeral and regenerated on every invocation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorlakeai/tensorlake",
+    "pr_number": 1095,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by calavera (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorlakeai/tensorlake/pull/1095#discussion_r4804782058 at crates/cli/src/commands/sbx/ssh_cert.rs:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

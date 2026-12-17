@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbracketed-ipv6-format-breaks-socket-parse",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbracketed-ipv6-format-breaks-socket-parse",
+  "category": "api-contract",
+  "trigger": "Formatting an unbracketed IPv6 address with a port into a string and parsing SocketAddr.",
+  "guard_missing": "Use SocketAddr::new with parsed IpAddr and port instead of string formatting.",
+  "root_cause": "Formatting an unbracketed IPv6 address with a port produces invalid syntax that fails SocketAddr parsing.",
+  "example": "format!(\"{}:{}\", ip, port).parse::<SocketAddr>() fails when ip is ::1 because :::port is invalid.",
+  "fix_example": "Parse the host as IpAddr and construct SocketAddr::new(ip, port) instead of formatting a string.",
+  "trap": "When the address string is guaranteed to be IPv4 or already bracketed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hgaiser/moonshine",
+    "pr_number": 107,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/hgaiser/moonshine/pull/107#discussion_r3367932565 at moonshine-core/src/rtsp.rs:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

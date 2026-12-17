@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-idempotent-unregister-removes-readded-listener",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-idempotent-unregister-removes-readded-listener",
+  "category": "resource-lifecycle",
+  "trigger": "Calling a stale unregister closure removes a newly re-registered listener by value.",
+  "guard_missing": "Guard the unregister closure with a one-shot flag so repeated calls are no-ops.",
+  "root_cause": "Removing by value in a non-idempotent unregister closure deletes a later re-registration.",
+  "example": "Register, unregister, re-register same listener, then call old unregister; it removes the new one.",
+  "fix_example": "Track a one-shot boolean in the unregister closure so repeated calls become no-ops.",
+  "trap": "Unregister removes by unique registration token or tracks a once-executed boolean.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "home-assistant-libs/pychromecast",
+    "pr_number": 1326,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/home-assistant-libs/pychromecast/pull/1326#discussion_r4465773589 at pychromecast/controllers/__init__.py:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

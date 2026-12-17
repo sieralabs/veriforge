@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dir-perm-omits-write-search-bit",
+  "bank": "production",
+  "language": "Go",
+  "class": "dir-perm-omits-write-search-bit",
+  "category": "api-contract",
+  "trigger": "Directory mode derived from file permissions adds search bit only for read bits",
+  "guard_missing": "Adding execute/search permission for write-only classes such as 0200",
+  "root_cause": "Deriving directory search bits only from read bits omits search permission for write-only modes like 0200, causing EACCES.",
+  "example": "A 0200 file mode creates a 0200 parent directory that fails traversal with EACCES",
+  "fix_example": "Add the search bit for every permission class that has either read or write bits set.",
+  "trap": "Not a bug when file permissions always include read bits for every writable class",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/once",
+    "pr_number": 111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/once/pull/111#discussion_r4014602076 at internal/fsutil/fsutil.go:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

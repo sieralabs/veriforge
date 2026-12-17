@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-path-normalization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-skips-path-normalization",
+  "category": "api-contract",
+  "trigger": "Fast-path returns early when collection is empty before validating or normalizing input paths.",
+  "guard_missing": "Check path normalization requirements before taking empty-collection fast-path return.",
+  "root_cause": "Empty-collection fast-path returns before checking path plainness, bypassing normalization for trailing or double slashes.",
+  "example": "Returning false when `bind_view_paths` is empty skips `is_plain_cv_path`, bypassing canonicalization.",
+  "fix_example": "Check path plainness before taking the empty-collection fast-path return.",
+  "trap": "Callers always normalize paths before invoking the fast-path helper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CurvineIO/curvine",
+    "pr_number": 2997,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/CurvineIO/curvine/pull/2997#discussion_r4957693656 at curvine-master/src/master/mount/mount_table.rs:56. Merged near-duplicate pattern: Generalized pattern from public PR review comment by szbr00 (Apache-2.0); verbatim comment not stored. Source: https://github.com/CurvineIO/curvine/pull/2997#discussion_r4958493674 at curvine-master/src/master/mount/mount_table.rs:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

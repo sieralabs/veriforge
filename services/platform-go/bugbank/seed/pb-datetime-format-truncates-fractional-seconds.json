@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-datetime-format-truncates-fractional-seconds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "datetime-format-truncates-fractional-seconds",
+  "category": "data-integrity",
+  "trigger": "Subsecond datetime value is formatted without a fractional-seconds specifier.",
+  "guard_missing": "Include fractional-second formatting and parsing when round-tripping subsecond time values.",
+  "root_cause": "Formatting subsecond datetimes without fractional specifiers silently truncates milliseconds on round-trip.",
+  "example": "Rendering a timestamp without %.f silently drops milliseconds on form round-trip.",
+  "fix_example": "Include fractional-second specifiers in both datetime format strings and fallback parsers.",
+  "trap": "Domain or target input format intentionally operates at whole-second granularity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cot-rs/cot",
+    "pr_number": 709,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cot-rs/cot/pull/709#discussion_r4291841535 at cot/src/form/fields/chrono.rs:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

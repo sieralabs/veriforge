@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-companion-flag-misses-direct-field-mutation",
+  "bank": "production",
+  "language": "Go",
+  "class": "companion-flag-misses-direct-field-mutation",
+  "category": "api-contract",
+  "trigger": "Caller mutates an exported config field directly instead of using helper.",
+  "guard_missing": "Check whether the exported field is non-zero instead of a private flag.",
+  "root_cause": "Default helper checks a private boolean flag, overwriting direct config field mutations.",
+  "example": "Option sets cfg.Version directly, but SetDefaultVersion overwrites it because versionSet is false.",
+  "fix_example": "Check if the exported config field is zero, or apply defaults before running options.",
+  "trap": "Config field is unexported so callers can only set it via helper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Consensys-Incorporated/gnark",
+    "pr_number": 1977,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ThomasPiellard (Apache-2.0); verbatim comment not stored. Source: https://github.com/Consensys-Incorporated/gnark/pull/1977#discussion_r4960455802 at backend/solidity/solidity.go:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

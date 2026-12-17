@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reconnect-replays-unacked-internal-subscription",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reconnect-replays-unacked-internal-subscription",
+  "category": "resource-lifecycle",
+  "trigger": "Reconnect keeps unacked internal resubscriptions with new ones after drop.",
+  "guard_missing": "Deduplicate or replace pending internal resubscriptions by ID before replay.",
+  "root_cause": "Reconnect keeps unacked internal resubscriptions with new ones, leaking server subscriptions.",
+  "example": "Keeping unacked subscriptions across reconnects sends duplicate IDs and leaks server state.",
+  "fix_example": "Deduplicate or supersede pending internal resubscriptions by ID before replaying.",
+  "trap": "Server deduplicates subscriptions by ID or replaces stale ones.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4673,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4673#discussion_r4944403049 at crates/pubsub/src/managers/req.rs:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

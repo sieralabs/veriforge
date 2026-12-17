@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-group-sync-retains-pending-invites",
+  "bank": "production",
+  "language": "Python",
+  "class": "group-sync-retains-pending-invites",
+  "category": "security",
+  "trigger": "Enabling external group sync clears members without revoking pending invitations.",
+  "guard_missing": "Revoke pending invites on sync enablement or reject invite acceptance for synced groups.",
+  "root_cause": "Enabling group sync removes existing members without revoking pending invites, letting invited users join.",
+  "example": "Enabling OIDC sync clears members, but a user with a prior invite still joins.",
+  "fix_example": "Call revoke_pending_invites(team) when enabling sync, or reject invite acceptance if team.is_synced() is true.",
+  "trap": "Not a bug if invite acceptance independently verifies external group membership.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "quay/quay",
+    "pr_number": 8342,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by harishsurf (Apache-2.0); verbatim comment not stored. Source: https://github.com/quay/quay/pull/8342#discussion_r4914256335 at endpoints/api/team.py:325.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

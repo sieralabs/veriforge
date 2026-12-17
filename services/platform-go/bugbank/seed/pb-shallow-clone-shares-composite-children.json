@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shallow-clone-shares-composite-children",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shallow-clone-shares-composite-children",
+  "category": "data-integrity",
+  "trigger": "Cloning a composite object with Object.assign without deep-cloning its child array",
+  "guard_missing": "Subclass override that clones child elements when constructing the new composite",
+  "root_cause": "Shallow-cloning a composite object shares its child array, so mutating one clone's children affects others.",
+  "example": "Reusing a composite wait strategy across containers mutates the shared children's timeout from the first container.",
+  "fix_example": "Override the clone method in the composite class to recursively clone each child element.",
+  "trap": "Not a bug when child objects are immutable or never mutated after cloning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "testcontainers/testcontainers-node",
+    "pr_number": 1669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cristianrgreco (MIT); verbatim comment not stored. Source: https://github.com/testcontainers/testcontainers-node/pull/1669#discussion_r4730997694 at packages/testcontainers/src/wait-strategies/wait-strategy.ts:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

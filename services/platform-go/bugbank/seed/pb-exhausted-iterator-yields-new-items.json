@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exhausted-iterator-yields-new-items",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exhausted-iterator-yields-new-items",
+  "category": "api-contract",
+  "trigger": "Collection receives new entries after an iterator has already returned done.",
+  "guard_missing": "Iterator index is not parked at a terminal sentinel once iteration completes.",
+  "root_cause": "Exhausted iterator does not park its index at a terminal sentinel, so later insertions resume yielding.",
+  "example": "Map iterator returns done at end, then yields newly inserted keys on subsequent next() calls.",
+  "fix_example": "Set the iterator index to a terminal sentinel once iteration returns done.",
+  "trap": "Live-view iterator specification intentionally reflects mutations appended after reaching the end.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TypeScriptToLua/TypeScriptToLua",
+    "pr_number": 1728,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/TypeScriptToLua/TypeScriptToLua/pull/1728#discussion_r4613190945 at src/lualib/Map.ts:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

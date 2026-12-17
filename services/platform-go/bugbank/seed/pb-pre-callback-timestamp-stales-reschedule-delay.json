@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-callback-timestamp-stales-reschedule-delay",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pre-callback-timestamp-stales-reschedule-delay",
+  "category": "concurrency",
+  "trigger": "Scheduler reuses pre-callback timestamp to compute next delay after callback",
+  "guard_missing": "Capture a fresh timestamp after due callback finishes before rescheduling",
+  "root_cause": "Reusing pre-callback timestamp makes next timer delay stale after synchronous callback",
+  "example": "Callback blocking 2.5s causes rescheduling from stale time, skipping ticks",
+  "fix_example": "Pass fresh timestamp to reschedule after due callback; keep pre-callback time if not due",
+  "trap": "Target was not yet due and no callback ran",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Hexagon/croner",
+    "pr_number": 393,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Hexagon/croner/pull/393#discussion_r4160781127 at src/croner.ts:623.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

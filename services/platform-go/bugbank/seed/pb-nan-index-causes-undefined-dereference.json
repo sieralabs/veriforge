@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-index-causes-undefined-dereference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nan-index-causes-undefined-dereference",
+  "category": "error-handling",
+  "trigger": "Non-numeric text is coerced with Number(), producing NaN that indexes into a lookup array.",
+  "guard_missing": "Check Number.isFinite() or Number.isNaN() before using a parsed number as an array index.",
+  "root_cause": "Number(text) returns NaN on non-numeric input, causing an undefined property access when indexing.",
+  "example": "Converting user input with Number(text) yields NaN on invalid strings, causing TABLE[NaN].name to throw.",
+  "fix_example": "if (!Number.isFinite(idx) || !TABLE[idx]) return \"\"; before dereferencing TABLE[idx].name.",
+  "trap": "Not a bug if input is already validated numeric or array access is guarded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "scratchfoundation/scratch-blocks",
+    "pr_number": 3712,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cwillisf (Apache-2.0); verbatim comment not stored. Source: https://github.com/scratchfoundation/scratch-blocks/pull/3712#discussion_r4448754456 at src/fields/field_note.ts:846.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

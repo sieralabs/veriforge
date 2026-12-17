@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filepath-rel-fails-across-windows-drives",
+  "bank": "production",
+  "language": "Go",
+  "class": "filepath-rel-fails-across-windows-drives",
+  "category": "error-handling",
+  "trigger": "`filepath.Rel` is called on two paths and aborts on cross-drive Windows errors.",
+  "guard_missing": "Fall back to the absolute path when `filepath.Rel` returns an error.",
+  "root_cause": "`filepath.Rel` across different Windows drive letters returns an error, aborting export instead of falling back.",
+  "example": "Computing relative path from `C:\\docs` to `D:\\assets` fails the entire export.",
+  "fix_example": "Compute relative paths only when needed, falling back to absolute path if `filepath.Rel` errors.",
+  "trap": "A relative path is strictly required and cross-volume references cannot be represented.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kovetskiy/mark",
+    "pr_number": 1067,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by flojon (Apache-2.0); verbatim comment not stored. Source: https://github.com/kovetskiy/mark/pull/1067#discussion_r4340727156 at export/page.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-rune-ansi-corrupts-osc8-link",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-rune-ansi-corrupts-osc8-link",
+  "category": "ui-state",
+  "trigger": "Per-rune ANSI styling wraps individual characters inside a string containing OSC 8 hyperlinks.",
+  "guard_missing": "Apply outer styling around the complete hyperlink or strip escapes before per-rune styling.",
+  "root_cause": "Per-rune ANSI underline styling inserts SGR codes inside OSC 8 sequences, corrupting terminal hyperlinks.",
+  "example": "Enabling underline on a styled cell inserts SGR codes inside an OSC 8 URL sequence.",
+  "fix_example": "Wrap the complete hyperlink in raw underline codes or strip escapes before per-rune styling.",
+  "trap": "The string contains plain text without any embedded terminal escape sequences.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-stack",
+    "pr_number": 584,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/584#discussion_r4351791813 at internal/tui/checkoutview/model.go:527. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/584#discussion_r4351791989 at internal/tui/mergeview/view.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

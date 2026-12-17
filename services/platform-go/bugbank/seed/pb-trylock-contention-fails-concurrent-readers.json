@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trylock-contention-fails-concurrent-readers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "trylock-contention-fails-concurrent-readers",
+  "category": "concurrency",
+  "trigger": "A reload helper uses try_lock and returns None when another thread holds the lock.",
+  "guard_missing": "Blocking on the mutex and rechecking the cached value before failing.",
+  "root_cause": "Reload helper uses non-blocking try_lock, returning None on contention so concurrent readers fail instead of waiting.",
+  "example": "Concurrent readers call reload_meta, one hits WouldBlock on try_lock and fails instead of waiting.",
+  "fix_example": "Block on the mutex with lock() and recheck the cached value before attempting a reload.",
+  "trap": "Non-blocking try_lock is intentional when callers have a fallback or retry loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflyoss/nydus",
+    "pr_number": 2143,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflyoss/nydus/pull/2143#discussion_r4266131779 at storage/src/cache/cachedfile.rs:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

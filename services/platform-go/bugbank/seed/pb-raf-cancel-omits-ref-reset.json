@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raf-cancel-omits-ref-reset",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "raf-cancel-omits-ref-reset",
+  "category": "ui-state",
+  "trigger": "Effect cleanup cancels requestAnimationFrame without resetting the stored frame ID ref to null.",
+  "guard_missing": "Set the frame ID ref to null immediately after calling cancelAnimationFrame.",
+  "root_cause": "Effect cleanup cancels requestAnimationFrame without resetting the frame ID ref, blocking future scheduling after remounts.",
+  "example": "In React StrictMode remounts, a stale non-null frame ID blocks future animation frame scheduling.",
+  "fix_example": "Reset the frame ID ref to null immediately after calling cancelAnimationFrame in effect cleanup.",
+  "trap": "Not a bug if the component never remounts or reuses the ref after cleanup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudscape-design/components",
+    "pr_number": 5416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudscape-design/components/pull/5416#discussion_r4967009987 at src/dropdown/internal.tsx:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-field-presence-fallback-misclassifies-union-variant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "field-presence-fallback-misclassifies-union-variant",
+  "category": "api-contract",
+  "trigger": "Deserializing union by field presence maps partial variant to another",
+  "guard_missing": "Check conflicting or required variant fields before falling back",
+  "root_cause": "Decoding (None, Some(code)) as CallOutput accepts incomplete Create and discards output",
+  "example": "Match on (None, Some(code)) returns CallOutput, accepting incomplete Create",
+  "fix_example": "Check conflicting output fields or require variant-specific fields before falling back to CallOutput",
+  "trap": "Protocol defines the fallback field as an alias for target variant",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/alloy",
+    "pr_number": 4653,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/alloy/pull/4653#discussion_r4945362128 at crates/rpc-types-trace/src/parity.rs:503.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-enum-setter-silently-ignores-fallback-variant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "enum-setter-silently-ignores-fallback-variant",
+  "category": "api-contract",
+  "trigger": "Enum builder method matches one variant and ignores fallback variants",
+  "guard_missing": "Propagate the configured attribute to all variants performing the operation",
+  "root_cause": "Builder method no-ops on Fallback variant, silently dropping the configured source",
+  "example": "with_ufs_source(Backfill) no-ops on Fallback readers, crediting foreground bytes",
+  "fix_example": "Store the configured source on the Fallback variant and propagate it when switching",
+  "trap": "Ignored variant never runs the operation or uses a fixed default",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CurvineIO/curvine",
+    "pr_number": 2973,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/CurvineIO/curvine/pull/2973#discussion_r4912840677 at crates/client/curvine-unified-fs/src/unified/mod.rs:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

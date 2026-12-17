@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ctx-err-mapped-to-forbidden-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "ctx-err-mapped-to-forbidden-error",
+  "category": "error-handling",
+  "trigger": "Context cancellation or deadline error is wrapped as a 403 Forbidden validation error.",
+  "guard_missing": "Return context errors separately from business validation errors.",
+  "root_cause": "Context cancellation or deadline errors are wrapped as HTTP 403 Forbidden instead of infrastructure errors, misleading callers.",
+  "example": "if err := ctx.Err(); err != nil { return field.Forbidden(path, err.Error()) }",
+  "fix_example": "Return (ErrorList, error) so ctx.Err() returns as an error while validation failures return field.Forbidden.",
+  "trap": "Not a bug if callers treat all errors identically regardless of status code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openyurtio/openyurt",
+    "pr_number": 2801,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aryanbhargava18 (Apache-2.0); verbatim comment not stored. Source: https://github.com/openyurtio/openyurt/pull/2801#discussion_r3996820117 at pkg/yurtmanager/webhook/nodepool/v1beta2/nodepool_validation.go:185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

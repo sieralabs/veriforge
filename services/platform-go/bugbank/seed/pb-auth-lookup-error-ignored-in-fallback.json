@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-lookup-error-ignored-in-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "auth-lookup-error-ignored-in-fallback",
+  "category": "error-handling",
+  "trigger": "Auth lookup error is ignored and falls back to another error-ignoring check",
+  "guard_missing": "Return lookup errors explicitly instead of falling back on failure",
+  "root_cause": "Permission check ignores primary and fallback lookup errors, causing unpredictable access",
+  "example": "ListModelGroupIDs fails, fallback ListModelsWithGroupAccess error is ignored, causing unpredictable access",
+  "fix_example": "Return (bool, error) from permission checks and propagate lookup errors immediately",
+  "trap": "Secondary lookup is a cache-miss fallback for NotFound only",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DEEIX-AI/DEEIX-Chat",
+    "pr_number": 414,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chenyme (Apache-2.0); verbatim comment not stored. Source: https://github.com/DEEIX-AI/DEEIX-Chat/pull/414#discussion_r3517121221 at backend/internal/application/channel/service.go:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

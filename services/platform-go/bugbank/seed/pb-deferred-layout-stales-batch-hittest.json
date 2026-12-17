@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-layout-stales-batch-hittest",
+  "bank": "production",
+  "language": "Rust",
+  "class": "deferred-layout-stales-batch-hittest",
+  "category": "ui-state",
+  "trigger": "Event loop defers resize actions until batch end while dispatching subsequent pointer events.",
+  "guard_missing": "Flush pending layout changes and refresh hit-test targets between input dispatches.",
+  "root_cause": "Deferring resize actions until batch end lets subsequent pointer events hit-test stale widget bounds.",
+  "example": "Keyboard handler queues a resize, and a later mouse event hit-tests stale widget bounds.",
+  "fix_example": "Flush pending layout changes and refresh hit-test targets between input dispatches in the batch.",
+  "trap": "Pointer events cannot occur in the same batch or hit-testing is layout-independent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kas-gui/kas",
+    "pr_number": 731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kas-gui/kas/pull/731#discussion_r4679852339 at crates/kas-core/src/runner/window.rs:413.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

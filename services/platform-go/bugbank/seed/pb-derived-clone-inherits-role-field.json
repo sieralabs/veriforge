@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-clone-inherits-role-field",
+  "bank": "production",
+  "language": "Rust",
+  "class": "derived-clone-inherits-role-field",
+  "category": "api-contract",
+  "trigger": "Struct derives Clone while holding a role-specific field reused for another role",
+  "guard_missing": "Custom Clone implementation or explicit reset clearing role-specific state",
+  "root_cause": "Deriving Clone copies role-specific local_endpoint state, causing a server cloned from a client to misbehave.",
+  "example": "Cloning client map for server endpoint inherits local_endpoint, causing wrong rehandshakes.",
+  "fix_example": "Implement Clone manually to reset role-specific fields, or store endpoint-role state outside the shared struct.",
+  "trap": "Cloned instances always share the exact same endpoint role and identity",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/s2n-quic",
+    "pr_number": 3364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Mark-Simulacrum (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/s2n-quic/pull/3364#discussion_r4587922685 at dc/s2n-quic-dc/src/path/secret/map.rs:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

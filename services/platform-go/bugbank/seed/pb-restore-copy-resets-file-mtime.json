@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-restore-copy-resets-file-mtime",
+  "bank": "production",
+  "language": "Python",
+  "class": "restore-copy-resets-file-mtime",
+  "category": "data-integrity",
+  "trigger": "File backup or restore uses non-metadata-preserving copy, resetting modification timestamps.",
+  "guard_missing": "Preserve metadata during copy so restored files retain original mtime.",
+  "root_cause": "shutil.copy resets restored file mtime to now, masking staleness against older modified inputs.",
+  "example": "Restoring a file with shutil.copy updates mtime, masking staleness against newer inputs.",
+  "fix_example": "Use shutil.copy2(backup_path, path) to preserve original file metadata and modification timestamps.",
+  "trap": "Not a bug when downstream staleness checks use content hashes instead of mtime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snakemake/snakemake",
+    "pr_number": 4403,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by votti (MIT); verbatim comment not stored. Source: https://github.com/snakemake/snakemake/pull/4403#discussion_r4791725915 at src/snakemake/persistence/__init__.py:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

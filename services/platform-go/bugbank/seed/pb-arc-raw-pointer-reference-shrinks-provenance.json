@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-arc-raw-pointer-reference-shrinks-provenance",
+  "bank": "production",
+  "language": "Rust",
+  "class": "arc-raw-pointer-reference-shrinks-provenance",
+  "category": "resource-lifecycle",
+  "trigger": "Code converts Arc::into_raw into a shared reference before creating NonNull.",
+  "guard_missing": "Construct NonNull directly from the raw pointer without an intermediate reference.",
+  "root_cause": "Converting Arc::into_raw to &T shrinks provenance under Stacked Borrows, excluding refcounts.",
+  "example": "Dereferencing Arc::into_raw into &T shrinks pointer provenance, excluding the reference count.",
+  "fix_example": "Construct NonNull directly from the raw pointer without creating an intermediate Rust reference.",
+  "trap": "Pointer is only used to read T and never reconstructed into Arc.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getditto/safer_ffi",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by danielhenrymantilla (MIT); verbatim comment not stored. Source: https://github.com/getditto/safer_ffi/pull/254#discussion_r2035754508 at src/arc.rs:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
