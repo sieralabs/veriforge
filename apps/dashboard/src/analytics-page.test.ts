@@ -1,0 +1,747 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  AnalyticsApiError,
+  buildTrendChartSvg,
+  mountAnalyticsPage,
+  parseAnalyticsPayload,
+  type AnalyticsDailyPoint,
+  type AnalyticsPayload,
+} from './analytics-page'
+
+const analyticsCss = readFileSync(new URL('./styles/analytics.css', import.meta.url), 'utf-8')
+const analyticsSource = readFileSync(new URL('./analytics-page.ts', import.meta.url), 'utf-8')
+
+type FakeEvent = {
+  type: string
+  defaultPrevented: boolean
+  preventDefault: () => void
+}
+type Listener = (event: FakeEvent) => void
+
+class StubText {
+  textValue: string
+  constructor(text: string) {
+    this.textValue = text
+  }
+  get textContent(): string {
+    return this.textValue
+  }
+}
+
+class StubEl {
+  readonly tagName: string
+  readonly namespaceURI: string
+  className = ''
+  id = ''
+  type = ''
+  href = ''
+  hidden = false
+  disabled = false
+  dataset: Record<string, string> = {}
+  style: Record<string, string> = {}
+  attributes = new Map<string, string>()
+  children: Array<StubEl | StubText> = []
+  private _text = ''
+  private listeners = new Map<string, Set<Listener>>()
+  private readonly onFocus?: (el: StubEl) => void
+
+  constructor(
+    tag: string,
+    namespaceURI = 'http://www.w3.org/1999/xhtml',
+    onFocus?: (el: StubEl) => void,
+  ) {
+    this.tagName = namespaceURI === 'http://www.w3.org/2000/svg' ? tag : tag.toUpperCase()
+    this.namespaceURI = namespaceURI
+    this.onFocus = onFocus
+  }
+
+  get textContent(): string {
+    if (this.children.length === 0) return this._text
+    return this._text + this.children.map((c) => c.textContent).join('')
+  }
+
+  set textContent(val: string) {
+    this._text = val
+    this.children = []
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value)
+    if (name === 'id') this.id = value
+    if (name === 'class') this.className = value
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+
+  append(...nodes: Array<StubEl | StubText | string>): void {
+    for (const n of nodes) {
+      if (typeof n === 'string') this.children.push(new StubText(n))
+      else this.children.push(n)
+    }
+  }
+
+  replaceChildren(...nodes: Array<StubEl | StubText | string>): void {
+    this.children = []
+    this._text = ''
+    this.append(...nodes)
+  }
+
+  contains(target: unknown): boolean {
+    if (target === this) return true
+    for (const child of this.children) {
+      if (child instanceof StubEl && child.contains(target)) return true
+    }
+    return false
+  }
+
+  focus(): void {
+    this.onFocus?.(this)
+  }
+
+  addEventListener(type: string, listener: Listener, opts?: { signal?: AbortSignal }): void {
+    if (opts?.signal?.aborted) return
+    let set = this.listeners.get(type)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(type, set)
+    }
+    set.add(listener)
+    opts?.signal?.addEventListener('abort', () => set?.delete(listener))
+  }
+
+  dispatch(type: string): FakeEvent {
+    const evt: FakeEvent = {
+      type,
+      defaultPrevented: false,
+      preventDefault() {
+        evt.defaultPrevented = true
+      },
+    }
+    for (const fn of [...(this.listeners.get(type) ?? [])]) {
+      fn(evt)
+    }
+    return evt
+  }
+}
+
+function findAll(root: StubEl, predicate: (el: StubEl) => boolean): StubEl[] {
+  const out: StubEl[] = []
+  const walk = (node: StubEl): void => {
+    if (predicate(node)) out.push(node)
+    for (const child of node.children) {
+      if (child instanceof StubEl) walk(child)
+    }
+  }
+  walk(root)
+  return out
+}
+
+function installStubDom(): {
+  container: StubEl
+  getActiveElement: () => StubEl | null
+  setActiveElement: (el: StubEl | null) => void
+  restore: () => void
+} {
+  const origDoc = globalThis.document
+  let activeElement: StubEl | null = null
+  const onFocus = (el: StubEl): void => {
+    activeElement = el
+  }
+
+  const fakeDoc = {
+    get activeElement(): StubEl | null {
+      return activeElement
+    },
+    createElement(tag: string): StubEl {
+      return new StubEl(tag, 'http://www.w3.org/1999/xhtml', onFocus)
+    },
+    createElementNS(ns: string, tag: string): StubEl {
+      return new StubEl(tag, ns, onFocus)
+    },
+  }
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    writable: true,
+    value: fakeDoc,
+  })
+
+  const container = new StubEl('div', 'http://www.w3.org/1999/xhtml', onFocus)
+  return {
+    container,
+    getActiveElement: () => activeElement,
+    setActiveElement: (el) => {
+      activeElement = el
+    },
+    restore: () => {
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        writable: true,
+        value: origDoc,
+      })
+    },
+  }
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+async function flushMicrotasks(turns = 8): Promise<void> {
+  for (let i = 0; i < turns; i += 1) {
+    await Promise.resolve()
+  }
+}
+
+function samplePayload(overrides: Partial<AnalyticsPayload> = {}): AnalyticsPayload {
+  return {
+    window_days: 30,
+    kpis: {
+      total_reviews: 42,
+      completed_reviews: 40,
+      total_findings: 128,
+      high_critical_findings: 14,
+      citations_verified: 119,
+      verification_rate_pct: 93.0,
+      triage_resolved_count: 86,
+      active_automations: 4,
+      tracked_repos: 7,
+    },
+    daily_series: [
+      { date: '2026-11-20', reviews: 5, findings: 12, high_critical: 2 },
+      { date: '2026-11-21', reviews: 8, findings: 19, high_critical: 3 },
+      { date: '2026-11-22', reviews: 6, findings: 9, high_critical: 0 },
+      { date: '2026-11-23', reviews: 11, findings: 24, high_critical: 4 },
+    ],
+    top_repositories: [
+      { repository: 'veriforgeai/core-gateway', reviews: 18, findings: 54, high_critical: 7 },
+      { repository: 'veriforgeai/dashboard-web', reviews: 12, findings: 31, high_critical: 0 },
+    ],
+    severity_breakdown: {
+      high_critical: 14,
+      standard: 114,
+    },
+    triage_breakdown: {
+      open: 18,
+      in_progress: 14,
+      resolved: 86,
+      dismissed: 10,
+    },
+    ...overrides,
+  }
+}
+
+let activeRestore: (() => void) | null = null
+afterEach(() => {
+  activeRestore?.()
+  activeRestore = null
+})
+
+describe('parseAnalyticsPayload runtime validation', () => {
+  it('rejects non-object and missing-kpis payloads with AnalyticsApiError', () => {
+    expect(() => parseAnalyticsPayload(null)).toThrow(AnalyticsApiError)
+    expect(() => parseAnalyticsPayload([])).toThrow(AnalyticsApiError)
+    expect(() => parseAnalyticsPayload('invalid')).toThrow(AnalyticsApiError)
+    expect(() => parseAnalyticsPayload({ window_days: 30 })).toThrow(AnalyticsApiError)
+  })
+
+  it('clamps non-finite, negative, and out-of-range numeric values safely', () => {
+    const parsed = parseAnalyticsPayload(
+      {
+        window_days: 999,
+        kpis: {
+          total_reviews: -5,
+          completed_reviews: Number.NaN,
+          total_findings: Number.POSITIVE_INFINITY,
+          high_critical_findings: 3.6,
+          citations_verified: '12',
+          verification_rate_pct: 142.8,
+          triage_resolved_count: -1,
+          active_automations: 2,
+          tracked_repos: 5,
+        },
+        daily_series: [
+          null,
+          { date: '', reviews: 5, findings: 2, high_critical: 1 },
+          {
+            date: '2026-12-01',
+            reviews: Number.NaN,
+            findings: Number.POSITIVE_INFINITY,
+            high_critical: -3,
+          },
+        ],
+        top_repositories: [
+          'bad-entry',
+          { repository: 'acme/api', reviews: -2, findings: Number.NaN, high_critical: 1 },
+        ],
+      },
+      7,
+    )
+
+    expect(parsed.window_days).toBe(7)
+    expect(parsed.kpis.total_reviews).toBe(0)
+    expect(parsed.kpis.completed_reviews).toBe(0)
+    expect(parsed.kpis.total_findings).toBe(0)
+    expect(parsed.kpis.high_critical_findings).toBe(4)
+    expect(parsed.kpis.citations_verified).toBe(0)
+    expect(parsed.kpis.verification_rate_pct).toBe(100)
+    expect(parsed.daily_series).toEqual([
+      { date: '2026-12-01', reviews: 0, findings: 0, high_critical: 0 },
+    ])
+    expect(parsed.top_repositories).toEqual([
+      { repository: 'acme/api', reviews: 0, findings: 0, high_critical: 1 },
+    ])
+  })
+})
+
+describe('mountAnalyticsPage', () => {
+  it('fetches with same-origin credentials and renders KPIs, breakdowns, chart, and top repos', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    const calls: Array<{ url: string; credentials?: RequestCredentials }> = []
+    const navigated: string[] = []
+    const fetchImpl: typeof fetch = async (input, init) => {
+      calls.push({ url: String(input), credentials: init?.credentials })
+      return jsonResponse(samplePayload())
+    }
+
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl,
+      onNavigate: (path) => navigated.push(path),
+    })
+
+    await flushMicrotasks()
+
+    expect(calls).toEqual([{ url: '/v1/me/analytics?days=30', credentials: 'same-origin' }])
+    expect(dom.container.textContent).toContain('Engineering & Security Analytics')
+    expect(dom.container.textContent).toContain('Live · Tenant Isolated')
+
+    // Primary KPI cards
+    const kpiCards = findAll(dom.container, (el) => Boolean(el.dataset.kpi))
+    expect(kpiCards).toHaveLength(4)
+    expect(kpiCards[0]?.textContent).toContain('42')
+    expect(kpiCards[1]?.textContent).toContain('128')
+    expect(kpiCards[2]?.textContent).toContain('93%')
+    expect(kpiCards[3]?.textContent).toContain('86')
+
+    // Secondary strip
+    const secondaryStats = findAll(dom.container, (el) => Boolean(el.dataset.secondaryStat))
+    expect(secondaryStats).toHaveLength(3)
+    expect(secondaryStats[0]?.textContent).toContain('Active Automations')
+    expect(secondaryStats[0]?.textContent).toContain('4')
+    expect(secondaryStats[1]?.textContent).toContain('Tracked Repos')
+    expect(secondaryStats[1]?.textContent).toContain('7')
+    expect(secondaryStats[2]?.textContent).toContain('High / Critical')
+    expect(secondaryStats[2]?.textContent).toContain('14')
+
+    // Breakdown progress bars
+    const progressBars = findAll(dom.container, (el) => el.getAttribute('role') === 'progressbar')
+    expect(progressBars).toHaveLength(6) // 2 severity + 4 triage
+    for (const bar of progressBars) {
+      const fill = bar.children[0] as StubEl | undefined
+      expect(fill?.style.width).toMatch(/^\d+(?:\.\d+)?%$/)
+      expect(fill?.style.width).not.toContain('NaN')
+    }
+
+    // SVG chart uses createElementNS and updates interactive readout
+    const svg = findAll(dom.container, (el) => el.tagName === 'svg')[0]
+    expect(svg).toBeDefined()
+    expect(svg?.namespaceURI).toBe('http://www.w3.org/2000/svg')
+
+    const hits = findAll(dom.container, (el) => Boolean(el.getAttribute('data-chart-day')))
+    expect(hits).toHaveLength(4)
+    hits[1]?.dispatch('mouseenter')
+    const readout = findAll(dom.container, (el) => el.dataset.chartReadout === 'true')[0]
+    expect(readout?.textContent).toContain('2026-11-21')
+    expect(readout?.textContent).toContain('8 reviews')
+    expect(readout?.textContent).toContain('19 findings')
+
+    // Top repositories table + quick launch link
+    const launchLinks = findAll(dom.container, (el) => el.className.includes('vf-an-action-link'))
+    expect(launchLinks).toHaveLength(2)
+    expect(launchLinks[0]?.href).toBe('/review?repo=veriforgeai%2Fcore-gateway')
+    const evt = launchLinks[0]?.dispatch('click')
+    expect(evt?.defaultPrevented).toBe(true)
+    expect(navigated).toEqual(['/review?repo=veriforgeai%2Fcore-gateway'])
+
+    cleanup()
+  })
+
+  it('switches 7d / 30d / 90d windows and preserves focus via data-focus-key', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    const urls: string[] = []
+    const fetchImpl: typeof fetch = async (input) => {
+      const url = String(input)
+      urls.push(url)
+      if (url.includes('days=7')) {
+        return jsonResponse(
+          samplePayload({
+            window_days: 7,
+            kpis: { ...samplePayload().kpis, total_reviews: 9 },
+          }),
+        )
+      }
+      if (url.includes('days=90')) {
+        return jsonResponse(
+          samplePayload({
+            window_days: 90,
+            kpis: { ...samplePayload().kpis, total_reviews: 155 },
+          }),
+        )
+      }
+      return jsonResponse(samplePayload({ window_days: 30 }))
+    }
+
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, { fetchImpl })
+    await flushMicrotasks()
+
+    const btn7 = findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '7')[0]
+    expect(btn7).toBeDefined()
+    btn7?.focus()
+    expect(dom.getActiveElement()?.dataset.focusKey).toBe('analytics-window-7')
+
+    btn7?.dispatch('click')
+    await flushMicrotasks()
+
+    expect(urls).toEqual(['/v1/me/analytics?days=30', '/v1/me/analytics?days=7'])
+    expect(dom.container.textContent).toContain('9')
+    expect(dom.getActiveElement()?.dataset.focusKey).toBe('analytics-window-7')
+
+    const btn7After = findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '7')[0]
+    expect(btn7After?.getAttribute('aria-pressed')).toBe('true')
+
+    const btn90 = findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '90')[0]
+    btn90?.focus()
+    btn90?.dispatch('click')
+    await flushMicrotasks()
+
+    expect(urls).toEqual([
+      '/v1/me/analytics?days=30',
+      '/v1/me/analytics?days=7',
+      '/v1/me/analytics?days=90',
+    ])
+    expect(dom.container.textContent).toContain('155')
+    expect(dom.getActiveElement()?.dataset.focusKey).toBe('analytics-window-90')
+
+    cleanup()
+  })
+
+  it('guards against out-of-order responses with loadEpoch when switching windows rapidly', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    let resolve7!: (res: Response) => void
+    let resolve90!: (res: Response) => void
+    let reject30Stale!: (err: unknown) => void
+    let callCount = 0
+
+    const fetchImpl: typeof fetch = async (input) => {
+      callCount += 1
+      const url = String(input)
+      if (callCount === 1) {
+        return jsonResponse(
+          samplePayload({
+            window_days: 30,
+            kpis: { ...samplePayload().kpis, total_reviews: 30 },
+          }),
+        )
+      }
+      if (url.includes('days=7')) {
+        return new Promise<Response>((resolve) => {
+          resolve7 = resolve
+        })
+      }
+      if (url.includes('days=90')) {
+        return new Promise<Response>((resolve) => {
+          resolve90 = resolve
+        })
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        reject30Stale = reject
+      })
+    }
+
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, { fetchImpl })
+    await flushMicrotasks()
+
+    // Click 7d (slow), then 30d (will reject late), then 90d (resolves first!)
+    findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '7')[0]?.dispatch('click')
+    findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '30')[0]?.dispatch('click')
+    findAll(dom.container, (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '90')[0]?.dispatch('click')
+
+    // Latest request (90d) resolves first
+    resolve90(
+      jsonResponse(
+        samplePayload({
+          window_days: 90,
+          kpis: { ...samplePayload().kpis, total_reviews: 999 },
+        }),
+      ),
+    )
+    await flushMicrotasks()
+
+    expect(dom.container.textContent).toContain('999')
+    const rootAfter90 = dom.container.children[0] as StubEl
+    expect(rootAfter90.dataset.windowDays).toBe('90')
+
+    // Now stale 7d resolves AND stale 30d rejects — both must be ignored!
+    resolve7(
+      jsonResponse(
+        samplePayload({
+          window_days: 7,
+          kpis: { ...samplePayload().kpis, total_reviews: 111 },
+        }),
+      ),
+    )
+    reject30Stale(new Error('stale network failure'))
+    await flushMicrotasks()
+
+    const totalReviewsCard = findAll(dom.container, (el) => el.dataset.kpi === 'total-reviews')[0]
+    expect(totalReviewsCard?.textContent).toContain('999')
+    expect(totalReviewsCard?.textContent).not.toContain('111')
+    const alerts = findAll(
+      dom.container,
+      (el) => el.getAttribute('role') === 'alert' && !el.hidden,
+    )
+    expect(alerts).toHaveLength(0)
+
+    cleanup()
+  })
+
+  it('shows clean empty-state banner on zero reviews and never emits NaN or Infinity in SVG attributes', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    const zeroPayload: AnalyticsPayload = {
+      window_days: 30,
+      kpis: {
+        total_reviews: 0,
+        completed_reviews: 0,
+        total_findings: 0,
+        high_critical_findings: 0,
+        citations_verified: 0,
+        verification_rate_pct: 0,
+        triage_resolved_count: 0,
+        active_automations: 0,
+        tracked_repos: 0,
+      },
+      daily_series: [],
+      top_repositories: [],
+      severity_breakdown: { high_critical: 0, standard: 0 },
+      triage_breakdown: { open: 0, in_progress: 0, resolved: 0, dismissed: 0 },
+    }
+
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: async () => jsonResponse(zeroPayload),
+    })
+    await flushMicrotasks()
+
+    const emptyBanner = findAll(
+      dom.container,
+      (el) => el.dataset.analyticsEmptyChart === 'true',
+    )[0]
+    expect(emptyBanner).toBeDefined()
+    expect(emptyBanner?.hidden).toBe(false)
+    expect(dom.container.textContent).toContain('No reviews recorded in this time window yet')
+    expect(dom.container.textContent).not.toContain('NaN')
+
+    // Directly test buildTrendChartSvg across empty, single-point, zero, and hostile NaN/Infinity inputs
+    const edgeSeriesList: Array<readonly AnalyticsDailyPoint[]> = [
+      [],
+      [{ date: '2026-12-01', reviews: 0, findings: 0, high_critical: 0 }],
+      [{ date: '2026-12-01', reviews: 3, findings: 7, high_critical: 2 }],
+      [
+        {
+          date: '2026-12-01',
+          reviews: Number.NaN,
+          findings: Number.POSITIVE_INFINITY,
+          high_critical: Number.NEGATIVE_INFINITY,
+        },
+        {
+          date: '2026-12-02',
+          reviews: -50,
+          findings: 0,
+          high_critical: Number.NaN,
+        },
+      ],
+    ]
+
+    for (const series of edgeSeriesList) {
+      const svg = buildTrendChartSvg(series) as unknown as StubEl
+      const allSvgNodes = findAll(svg, () => true)
+      for (const node of allSvgNodes) {
+        expect(node.namespaceURI).toBe('http://www.w3.org/2000/svg')
+        for (const [attrName, attrVal] of node.attributes.entries()) {
+          expect(attrVal, `${node.tagName}@${attrName}`).not.toContain('NaN')
+          expect(attrVal, `${node.tagName}@${attrName}`).not.toContain('Infinity')
+          expect(attrVal, `${node.tagName}@${attrName}`).not.toContain('undefined')
+        }
+      }
+    }
+
+    cleanup()
+  })
+
+  it('prevents XSS injection in repository names and dates, and contains zero innerHTML usage', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    // Source audit: zero innerHTML / outerHTML / insertAdjacentHTML
+    expect(analyticsSource).not.toContain('innerHTML')
+    expect(analyticsSource).not.toContain('outerHTML')
+    expect(analyticsSource).not.toContain('insertAdjacentHTML')
+
+    const hostileRepo = '<img src=x onerror=alert(1)>'
+    const hostileJsRepo = 'javascript:alert(1)'
+    const hostileDate = '<script>alert(1)</script>'
+
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: async () =>
+        jsonResponse(
+          samplePayload({
+            daily_series: [{ date: hostileDate, reviews: 2, findings: 3, high_critical: 1 }],
+            top_repositories: [
+              { repository: hostileRepo, reviews: 2, findings: 3, high_critical: 1 },
+              { repository: hostileJsRepo, reviews: 1, findings: 1, high_critical: 0 },
+            ],
+          }),
+        ),
+    })
+    await flushMicrotasks()
+
+    expect(findAll(dom.container, (el) => el.tagName === 'SCRIPT')).toHaveLength(0)
+    expect(findAll(dom.container, (el) => el.tagName === 'IMG')).toHaveLength(0)
+    expect(dom.container.textContent).toContain(hostileRepo)
+
+    const links = findAll(dom.container, (el) => el.className.includes('vf-an-action-link'))
+    expect(links).toHaveLength(2)
+    for (const link of links) {
+      expect(link.href.startsWith('/review?repo=')).toBe(true)
+      expect(link.href.startsWith('javascript:')).toBe(false)
+    }
+
+    cleanup()
+  })
+
+  it('handles external AbortSignal cleanly with a single mount-level listener and renders error retry state', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    // Pre-aborted external signal should skip fetch completely
+    const preAborted = new AbortController()
+    preAborted.abort()
+    let preAbortedFetchCalled = false
+    const noopCleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      signal: preAborted.signal,
+      fetchImpl: async () => {
+        preAbortedFetchCalled = true
+        return jsonResponse(samplePayload())
+      },
+    })
+    await flushMicrotasks()
+    expect(preAbortedFetchCalled).toBe(false)
+    noopCleanup()
+
+    // Error state on 401 renders retry & sign-in controls, then succeeds on retry
+    const extController = new AbortController()
+    let addListenerCount = 0
+    const origAdd = extController.signal.addEventListener.bind(extController.signal)
+    extController.signal.addEventListener = ((
+      ...args: Parameters<AbortSignal['addEventListener']>
+    ) => {
+      addListenerCount += 1
+      return origAdd(...args)
+    }) as AbortSignal['addEventListener']
+
+    let attempt = 0
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      signal: extController.signal,
+      fetchImpl: async () => {
+        attempt += 1
+        if (attempt === 1) {
+          return jsonResponse({ error: 'Authentication required.' }, 401)
+        }
+        return jsonResponse(samplePayload())
+      },
+    })
+    await flushMicrotasks()
+
+    expect(addListenerCount).toBe(1)
+    expect(dom.container.textContent).toContain('Unable to load analytics')
+    expect(dom.container.textContent).toContain('Authentication required.')
+
+    const retryBtn = findAll(dom.container, (el) => el.dataset.focusKey === 'analytics-retry')[0]
+    const signInLink = findAll(dom.container, (el) => el.dataset.focusKey === 'analytics-signin')[0]
+    expect(retryBtn).toBeDefined()
+    expect(signInLink?.href).toBe('/login?next=%2Fanalytics')
+
+    retryBtn?.dispatch('click')
+    await flushMicrotasks()
+
+    // Still only 1 external abort listener registered across multiple renders!
+    expect(addListenerCount).toBe(1)
+    expect(dom.container.textContent).toContain('42')
+
+    extController.abort()
+    cleanup()
+  })
+
+  it('retains previous data, reverts active window pill, and shows inline alert when a window switch fails', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    let call = 0
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: async () => {
+        call += 1
+        if (call === 1) return jsonResponse(samplePayload({ window_days: 30 }))
+        return jsonResponse({ error: 'Upstream analytics store unavailable.' }, 503)
+      },
+    })
+    await flushMicrotasks()
+
+    const btn90 = findAll(
+      dom.container,
+      (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '90',
+    )[0]
+    btn90?.dispatch('click')
+    await flushMicrotasks()
+
+    // Inline alert is visible while previous 30-day data remains rendered
+    const alerts = findAll(
+      dom.container,
+      (el) => el.getAttribute('role') === 'alert' && !el.hidden,
+    )
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]?.textContent).toContain('Upstream analytics store unavailable.')
+
+    const btn30After = findAll(
+      dom.container,
+      (el) => el.tagName === 'BUTTON' && el.dataset.windowDays === '30',
+    )[0]
+    expect(btn30After?.getAttribute('aria-pressed')).toBe('true')
+    expect(dom.container.textContent).toContain('42')
+
+    cleanup()
+  })
+
+  it('enforces [hidden] display:none !important, :focus-visible outlines, and clean CSS syntax in analytics.css', () => {
+    expect(analyticsCss).toContain('.vf-analytics-root [hidden]')
+    expect(analyticsCss).toContain('display: none !important;')
+    expect(analyticsCss).toContain(':focus-visible')
+    expect(analyticsCss).toContain('#050608')
+    expect(analyticsCss).toContain('#34d399')
+    expect(analyticsCss).toContain('#f59e0b')
+    expect(analyticsCss).toContain('#f87171')
+    expect(analyticsCss).not.toContain('outline: none')
+    expect(analyticsCss).not.toMatch(/content:\s*;/)
+  })
+})
