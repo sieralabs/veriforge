@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preserve-modules-emits-node-modules-dir",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "preserve-modules-emits-node-modules-dir",
+  "category": "api-contract",
+  "trigger": "A bundler with preserveModules emits dependencies into dist/node_modules under an ESM package.",
+  "guard_missing": "Rewrite entryFileNames to map node_modules/ to a non-reserved folder like vendor/.",
+  "root_cause": "Bundling with preserveModules emits into dist/node_modules, breaking ESM package.json scope lookup in Node.",
+  "example": "Bundled rxjs under dist/node_modules/ loses package.json type module scope in Node.",
+  "fix_example": "Map the node_modules prefix to a non-reserved directory like vendor in entryFileNames.",
+  "trap": "All dependencies are externalized and never emitted into the output directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FirebaseExtended/reactfire",
+    "pr_number": 838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by armando-navarro (MIT); verbatim comment not stored. Source: https://github.com/FirebaseExtended/reactfire/pull/838#discussion_r4498025908 at vite.config.ts:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-byte-write-infinite-loop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-byte-write-infinite-loop",
+  "category": "error-handling",
+  "trigger": "A socket write loop receives a zero-byte success return on a closed peer.",
+  "guard_missing": "Break or return an error when the write call returns zero bytes.",
+  "root_cause": "A socket write loop ignores zero-byte success returns, spinning infinitely when the peer closes.",
+  "example": "A flush loop checks `while written < len` and ignores `Ok(0)` from `send_msg`.",
+  "fix_example": "Break or return an error when the write call returns zero bytes.",
+  "trap": "The underlying write API guarantees an error on EOF instead of returning zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Smithay/wayland-rs",
+    "pr_number": 812,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ids1024 (MIT); verbatim comment not stored. Source: https://github.com/Smithay/wayland-rs/pull/812#discussion_r2070852340 at wayland-backend/src/rs/socket.rs:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

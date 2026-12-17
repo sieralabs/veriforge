@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-instanceof-promise-misses-thenable",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "instanceof-promise-misses-thenable",
+  "category": "api-contract",
+  "trigger": "Async value checked with instanceof Promise instead of thenable duck-typing",
+  "guard_missing": "Check for .then method or use isPromiseLike helper instead of instanceof",
+  "root_cause": "Checking async values with instanceof Promise misclassifies cross-realm promises and thenables as synchronous values.",
+  "example": "Checking result instanceof Promise routes cross-realm or custom thenables into sync assertion handling",
+  "fix_example": "if (val != null && typeof val.then === \"function\") { return await val; }",
+  "trap": "Not a bug when native Promise instances from the same realm are guaranteed by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/std",
+    "pr_number": 7213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/std/pull/7213#discussion_r3681897801 at expect/expect.ts:226. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/standard-schema/standard-schema/pull/61#discussion_r3883417566 at packages/utils/src/safeParse/safeParse.ts:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-directive-comment-detached-when-sorting-items",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "directive-comment-detached-when-sorting-items",
+  "category": "api-contract",
+  "trigger": "A leading comment before the first item is treated as a file header during sorting.",
+  "guard_missing": "Item-scoped directive comments are not kept attached to their target item.",
+  "root_cause": "Slicing everything before the first import as a header detaches item-scoped directives when imports reorder.",
+  "example": "An eslint-disable-next-line comment above the first import stays on top, suppressing the wrong import.",
+  "fix_example": "Attach leading item-scoped directive comments to their target import before sorting.",
+  "trap": "Not a bug if leading comments are file-level headers rather than item directives.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trivago/prettier-plugin-sort-imports",
+    "pr_number": 427,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/trivago/prettier-plugin-sort-imports/pull/427#discussion_r4817156879 at src/preprocessors/ember-preprocessor.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lockfile-init-write-before-range-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "lockfile-init-write-before-range-lock",
+  "category": "concurrency",
+  "trigger": "Two processes see an empty lockfile; the second writes an init byte after locking.",
+  "guard_missing": "Acquire the byte-range lock directly without writing an initialization byte first.",
+  "root_cause": "Writing an initialization byte before locking byte zero fails when another process locks it first.",
+  "example": "On Windows, os.write fails with a lock violation before entering the lock-wait loop.",
+  "fix_example": "Lock byte zero directly without writing an initialization byte to the empty lockfile.",
+  "trap": "The lockfile is created with exclusive open flags or locked before any write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/748#discussion_r4703498788 at reme/components/action_item_store/local_action_item_store.py:207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

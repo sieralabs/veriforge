@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-if-let-temporary-holds-mutex-guard",
+  "bank": "production",
+  "language": "Rust",
+  "class": "if-let-temporary-holds-mutex-guard",
+  "category": "concurrency",
+  "trigger": "An if-let expression keeps a mutex guard alive across a block that can re-acquire the lock",
+  "guard_missing": "Extract the guarded value into a separate statement to drop the lock before executing the block",
+  "root_cause": "An if-let temporary keeps the mutex guard locked across a block that can re-acquire the same mutex.",
+  "example": "Printing inside if-let on a locked Option panics on broken pipe, deadlocking the panic hook on the same mutex",
+  "fix_example": "let val = mutex.lock().unwrap().take(); if let Some(v) = val { use(v); }",
+  "trap": "Not a bug if the block cannot panic or re-enter any code path acquiring that mutex.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ccbrown/iocraft",
+    "pr_number": 353,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ccbrown/iocraft/pull/353#discussion_r4819373859 at examples/fullscreen.rs:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

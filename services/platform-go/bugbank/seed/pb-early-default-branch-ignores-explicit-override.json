@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-default-branch-ignores-explicit-override",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-default-branch-ignores-explicit-override",
+  "category": "api-contract",
+  "trigger": "An early default branch returns before checking whether an explicit override was provided.",
+  "guard_missing": "Check explicit override before falling back to the default branch.",
+  "root_cause": "Early default branch handles non-async tests before checking whether a custom test attribute was provided.",
+  "example": "A test attribute resolver returns #[test] when not async before checking explicit_test_attr.",
+  "fix_example": "Check for an explicit custom test attribute before falling back to the default non-async branch.",
+  "trap": "Not a bug when the default branch is intended to disallow overrides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "la10736/rstest",
+    "pr_number": 311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by la10736 (Apache-2.0); verbatim comment not stored. Source: https://github.com/la10736/rstest/pull/311#discussion_r2084070184 at rstest_macros/src/render/mod.rs:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

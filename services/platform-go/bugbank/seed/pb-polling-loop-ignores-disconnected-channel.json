@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-polling-loop-ignores-disconnected-channel",
+  "bank": "production",
+  "language": "Python",
+  "class": "polling-loop-ignores-disconnected-channel",
+  "category": "resource-lifecycle",
+  "trigger": "Remote SSH or stream channel disconnects before the expected prompt or exit string arrives.",
+  "guard_missing": "Polling loop does not check channel liveness before sleeping until timeout.",
+  "root_cause": "Polling loop reads from a disconnected channel and sleeps until timeout without checking channel liveness.",
+  "example": "Loop reads from a closed channel and sleeps until timeout instead of breaking.",
+  "fix_example": "Check channel liveness at the top of the loop and break immediately if disconnected: if not self.is_alive(): break",
+  "trap": "Not a bug when read_channel itself raises an exception on disconnect.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ktbyers/netmiko",
+    "pr_number": 3685,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ktbyers (MIT); verbatim comment not stored. Source: https://github.com/ktbyers/netmiko/pull/3685#discussion_r2114464520 at netmiko/huawei/huawei_smartax.py:165.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-input-poll-before-exit-flag-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "input-poll-before-exit-flag-check",
+  "category": "concurrency",
+  "trigger": "Extra input poll runs after an exit signal was already handled, propagating EOF.",
+  "guard_missing": "Check the exit or cancellation flag before polling the input stream again.",
+  "root_cause": "Extra input poll runs after an exit signal was handled, turning immediate EOF into a fatal error.",
+  "example": "Re-polling terminal input after Ctrl-C was handled turns immediate EOF into a fatal error.",
+  "fix_example": "Check the exit or cancellation flag before polling the input stream again.",
+  "trap": "Not a bug when the exit flag is checked before any subsequent poll.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ccbrown/iocraft",
+    "pr_number": 311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ccbrown/iocraft/pull/311#discussion_r4448555985 at packages/iocraft/src/render.rs:529.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

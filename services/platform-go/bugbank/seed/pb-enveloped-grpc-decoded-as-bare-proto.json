@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-enveloped-grpc-decoded-as-bare-proto",
+  "bank": "production",
+  "language": "Rust",
+  "class": "enveloped-grpc-decoded-as-bare-proto",
+  "category": "api-contract",
+  "trigger": "A handler decodes length-prefixed gRPC or Connect frames as bare protobuf messages.",
+  "guard_missing": "Reject enveloped content types or strip the 5-byte frame header before decoding.",
+  "root_cause": "Enveloped gRPC and Connect frames carry a 5-byte prefix that bare protobuf decoding misparses.",
+  "example": "Routing application/grpc to bare application/proto decoder parses frame headers as message fields.",
+  "fix_example": "Select bare proto decoding only for application/proto and reject or strip enveloped frame headers.",
+  "trap": "Handler only proxies raw bytes without decoding the protobuf payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "artifact-keeper/artifact-keeper",
+    "pr_number": 5074,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brandonrc (MIT); verbatim comment not stored. Source: https://github.com/artifact-keeper/artifact-keeper/pull/5074#discussion_r4417384283 at backend/src/api/handlers/protobuf_wire.rs:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

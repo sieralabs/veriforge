@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-atomic-pin-after-list-races-gc",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-atomic-pin-after-list-races-gc",
+  "category": "concurrency",
+  "trigger": "Version list is fetched before pinning without verifying liveness against concurrent garbage collection.",
+  "guard_missing": "Pinning does not atomically lock or re-verify version liveness after listing.",
+  "root_cause": "Listing versions and pinning the target are not atomic, allowing concurrent GC to sweep the version first.",
+  "example": "Async list_versions returns a version, GC sweeps it, then pin_snapshot_version pins a deleted ghost.",
+  "fix_example": "Pin under the GC lock or re-verify version liveness after pinning.",
+  "trap": "Not a bug if listing and pinning execute atomically under the same GC lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tonbo-io/tonbo",
+    "pr_number": 611,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ethe (Apache-2.0); verbatim comment not stored. Source: https://github.com/tonbo-io/tonbo/pull/611#discussion_r3308077053 at src/db/mod.rs:1221.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-callback-result-overwrites-nonnil-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-callback-result-overwrites-nonnil-input",
+  "category": "error-handling",
+  "trigger": "A preprocessor callback returns a nil value alongside a nil error",
+  "guard_missing": "Caller assigns the returned value without checking it is non-nil",
+  "root_cause": "Assigning a callback's returned pointer without checking for nil overwrites execReq when (nil, nil) is returned.",
+  "example": "A stream multiplexer overwrites the request with a nil preprocessor result, causing a nil dereference.",
+  "fix_example": "Guard the assignment: if ppErr != nil || modified == nil { logErrorAndKeepOriginal() } else { execReq = modified }",
+  "trap": "The callback contract guarantees a non-nil value whenever error is nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runmedev/runme",
+    "pr_number": 1112,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/runmedev/runme/pull/1112#discussion_r3119908445 at pkg/agent/runme/stream/multiplexer.go:274.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusive-open-exposes-empty-placeholder-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "exclusive-open-exposes-empty-placeholder-file",
+  "category": "data-integrity",
+  "trigger": "Fallback creates empty destination file with O_CREAT|O_EXCL before os.replace",
+  "guard_missing": "Publish complete file atomically without exposing zero-byte placeholder",
+  "root_cause": "Creating empty file with O_CREAT|O_EXCL before os.replace exposes zero-byte placeholder.",
+  "example": "Concurrent scanner indexes empty placeholder or crash leaves it behind",
+  "fix_example": "Publish complete file atomically or fail unsupported when exclusive link is unavailable.",
+  "trap": "Safe if readers ignore empty files and crashes clean placeholders.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/772#discussion_r4837817277 at reme/steps/file_io/_file_io.py:224.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

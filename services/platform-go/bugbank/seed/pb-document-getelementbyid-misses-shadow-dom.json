@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-document-getelementbyid-misses-shadow-dom",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "document-getelementbyid-misses-shadow-dom",
+  "category": "ui-state",
+  "trigger": "A component renders inside a ShadowRoot and looks up an element by ID.",
+  "guard_missing": "Query the element's own root node (getRootNode) instead of calling document.getElementById.",
+  "root_cause": "document.getElementById only searches the light DOM and returns null for elements inside a ShadowRoot.",
+  "example": "Checking document.getElementById(id) for a shadow-tree element returns null, clearing aria-activedescendant.",
+  "fix_example": "Query the component's own root node via getRootNode instead of calling document.getElementById.",
+  "trap": "The component is guaranteed to render only in the light DOM.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JetBrains/ring-ui",
+    "pr_number": 9498,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/JetBrains/ring-ui/pull/9498#discussion_r4844320329 at src/list/list.tsx:529.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

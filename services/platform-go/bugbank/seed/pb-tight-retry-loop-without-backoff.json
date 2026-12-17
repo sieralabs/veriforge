@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tight-retry-loop-without-backoff",
+  "bank": "production",
+  "language": "Go",
+  "class": "tight-retry-loop-without-backoff",
+  "category": "error-handling",
+  "trigger": "A retry loop calls a fallible operation repeatedly without any sleep or backoff",
+  "guard_missing": "Missing backoff delay or retry cap between consecutive failed attempts",
+  "root_cause": "An unbounded retry loop immediately re-invokes a failing operation without delay, spinning CPU on fast errors.",
+  "example": "A log tailer retries startSingle in an unbounded loop, spinning CPU on fast errors",
+  "fix_example": "Add exponential backoff with context cancellation and a retry limit between failed attempts.",
+  "trap": "The called operation itself blocks or rate-limits before returning an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "utkuozdemir/pv-migrate",
+    "pr_number": 396,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/utkuozdemir/pv-migrate/pull/396#discussion_r3074072841 at internal/progresslog/logger.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

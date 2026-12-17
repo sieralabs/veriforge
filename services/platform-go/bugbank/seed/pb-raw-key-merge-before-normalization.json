@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-key-merge-before-normalization",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "raw-key-merge-before-normalization",
+  "category": "data-integrity",
+  "trigger": "Points with distinct raw attributes that normalize to identical labels are merged using raw keys.",
+  "guard_missing": "Canonicalize and stringify attributes before building the merge key.",
+  "root_cause": "Merging points by raw attributes keeps distinct keys that normalize to identical labels, causing conflicting samples.",
+  "example": "Merging metric points by raw attribute names before sanitizing dots to underscores emits duplicate series.",
+  "fix_example": "Canonicalize and stringify attributes before building the merge key.",
+  "trap": "Raw attribute keys and values are already in canonical serialized form.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-js",
+    "pr_number": 7289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-js/pull/7289#discussion_r4914385502 at experimental/packages/opentelemetry-exporter-prometheus/src/PrometheusSerializer.ts:610.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

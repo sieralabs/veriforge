@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-page-size-truncates-pagination",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-page-size-truncates-pagination",
+  "category": "api-contract",
+  "trigger": "A paginated fetch helper checks items.length < 100 while the caller passes a smaller per_page",
+  "guard_missing": "Use the caller's configured page size parameter in the pagination termination check",
+  "root_cause": "Pagination stops when items.length < 100 even if the caller requested a smaller per_page size.",
+  "example": "A loop breaks when items.length < 100, stopping after page 1 when per_page=50",
+  "fix_example": "Accept perPage as a parameter with default 100 and stop when items.length < perPage.",
+  "trap": "The endpoint enforces a fixed page size of 100 and ignores per_page.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/claude-code",
+    "pr_number": 68673,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by him7797 (unknown); verbatim comment not stored. Source: https://github.com/anthropics/claude-code/pull/68673#discussion_r3436457842 at scripts/sweep.ts:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

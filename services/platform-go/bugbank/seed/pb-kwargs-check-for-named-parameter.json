@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-kwargs-check-for-named-parameter",
+  "bank": "production",
+  "language": "Python",
+  "class": "kwargs-check-for-named-parameter",
+  "category": "api-contract",
+  "trigger": "Function checks kwargs for a parameter name already bound as an explicit argument.",
+  "guard_missing": "Check the explicit parameter variable directly alongside kwargs for caller-supplied options.",
+  "root_cause": "Checking \"crs\" in kwargs when crs is an explicit parameter always returns false, bypassing grid detection.",
+  "example": "def f(crs=None, **kwargs) tests 'crs' in kwargs, which is always false.",
+  "fix_example": "Check the explicit crs parameter directly alongside kwargs entries when detecting caller-supplied grid options.",
+  "trap": "Not a bug when the named parameter is a deprecated alias not forwarded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gee-community/geemap",
+    "pr_number": 2782,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gee-community/geemap/pull/2782#discussion_r3238337616 at geemap/common.py:3106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

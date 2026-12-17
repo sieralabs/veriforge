@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disabled-override-skips-default-expiry-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "disabled-override-skips-default-expiry-check",
+  "category": "security",
+  "trigger": "Expiry check returns false whenever an optional custom override is absent.",
+  "guard_missing": "Fall back to the default expiry limit when no custom override applies.",
+  "root_cause": "Returning false when custom session-length override is absent skips the default expiry check.",
+  "example": "Losing an entitlement clears custom session days and lets 365-day tokens bypass default 3-month expiry.",
+  "fix_example": "Fall back to the default expiry limit when no custom override applies instead of returning false.",
+  "trap": "Absence of an override genuinely means sessions never expire.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 14991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/14991#discussion_r4899553006 at server/models/Team.ts:331.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-checked-add-without-max-payload-oom",
+  "bank": "production",
+  "language": "Rust",
+  "class": "checked-add-without-max-payload-oom",
+  "category": "resource-lifecycle",
+  "trigger": "Untrusted message length passes checked_add without exceeding max_payload cap",
+  "guard_missing": "Upper bound check against configured maximum payload size",
+  "root_cause": "Untrusted length passes checked_add without a max-payload cap, causing unbounded buffering until OOM.",
+  "example": "Parser accepts huge non-overflowing length and keeps appending to read buffer until OOM",
+  "fix_example": "if payload_len > max_payload { return Err(InvalidInput); } before buffering.",
+  "trap": "Payload length is bounded by protocol maximum before buffering.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nats.rs",
+    "pr_number": 1612,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stasimus (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nats.rs/pull/1612#discussion_r3821235455 at async-nats/src/connection.rs:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

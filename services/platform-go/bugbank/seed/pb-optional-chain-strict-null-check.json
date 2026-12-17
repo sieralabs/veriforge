@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chain-strict-null-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chain-strict-null-check",
+  "category": "error-handling",
+  "trigger": "Optional chaining compared with !== null evaluates true when base is undefined",
+  "guard_missing": "Use loose != null or check base object before accessing property",
+  "root_cause": "Comparing an optional-chained expression with !== null evaluates true when the base object is undefined.",
+  "example": "obj?.id !== null evaluates to true when obj is undefined, passing undefined downstream",
+  "fix_example": "if (obj?.id != null) { handle(obj.id); }",
+  "trap": "Not a bug when the base object is guaranteed defined or downstream accepts undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "diced/zipline",
+    "pr_number": 1026,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/diced/zipline/pull/1026#discussion_r2990904565 at src/server/routes/api/upload/index.ts:165. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/diced/zipline/pull/1026#discussion_r2995411476 at src/components/pages/upload/uploadFiles.tsx:261. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/diced/zipline/pull/1026#discussion_r2990904419 at src/server/routes/api/upload/partial.ts:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

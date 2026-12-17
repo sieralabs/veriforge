@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-missing-positional-only-self-rejects-kwarg",
+  "bank": "production",
+  "language": "Python",
+  "class": "wrapper-missing-positional-only-self-rejects-kwarg",
+  "category": "api-contract",
+  "trigger": "A Python __call__ wrapper accepts **kwargs without making self positional-only.",
+  "guard_missing": "Positional-only slash after self in the __call__ signature.",
+  "root_cause": "Python __call__ wrapper accepts **kwargs without making self positional-only, rejecting forwarded self= keyword arguments.",
+  "example": "Calling wrapper(self=42) raises TypeError for multiple values of self even when the target accepts **kwargs.",
+  "fix_example": "def __call__(self, /, *args, **kwargs): return self.__func__(self.__self__, *args, **kwargs)",
+  "trap": "Wrapped callable itself does not accept a self keyword argument.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mesa/mesa",
+    "pr_number": 4468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by falloficaruss (Apache-2.0); verbatim comment not stored. Source: https://github.com/mesa/mesa/pull/4468#discussion_r4882178061 at mesa/utils.py:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

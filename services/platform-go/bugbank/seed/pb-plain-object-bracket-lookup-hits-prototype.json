@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-plain-object-bracket-lookup-hits-prototype",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "plain-object-bracket-lookup-hits-prototype",
+  "category": "api-contract",
+  "trigger": "Plain object bracket lookup checks !== undefined on untrusted key",
+  "guard_missing": "Object.hasOwn or Map lookup instead of prototype-inheriting bracket access",
+  "root_cause": "Bracket lookup on a plain object matches Object.prototype properties like toString instead of returning undefined.",
+  "example": "Checking dict[key] !== undefined matches inherited Object.prototype properties like constructor or toString.",
+  "fix_example": "Use Object.hasOwn(dict, lang) before reading dict[lang], or store mappings in a Map.",
+  "trap": "Not a bug when dict is created with Object.create(null) or is a Map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vn7n24fzkq/github-profile-summary-cards",
+    "pr_number": 330,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vn7n24fzkq/github-profile-summary-cards/pull/330#discussion_r3903430671 at src/utils/translator.ts:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

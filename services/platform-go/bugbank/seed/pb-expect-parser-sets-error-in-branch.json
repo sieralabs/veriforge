@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expect-parser-sets-error-in-branch",
+  "bank": "production",
+  "language": "Go",
+  "class": "expect-parser-sets-error-in-branch",
+  "category": "error-handling",
+  "trigger": "Expect-style parser helper recording an error on mismatch is called in else-if branch",
+  "guard_missing": "Non-mutating peek or predicate helper for conditional branch matching",
+  "root_cause": "Calling an Expect-style parser in an else-if branch sets the decoder error flag even when another branch matches.",
+  "example": "Calling dec.ExpectNIL() in else-if sets decoder error flag on valid alternative tokens",
+  "fix_example": "Use a non-mutating predicate helper for conditional branching and reserve Expect helpers for required tokens.",
+  "trap": "That branch is the final fallback where any mismatch is a fatal parse error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "emersion/go-imap",
+    "pr_number": 781,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by emersion (MIT); verbatim comment not stored. Source: https://github.com/emersion/go-imap/pull/781#discussion_r4538348017 at imapclient/fetch.go:939.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

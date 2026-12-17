@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-empty-string-index",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-empty-string-index",
+  "category": "error-handling",
+  "trigger": "String is empty after fallback or when companion guard fails",
+  "guard_missing": "Check len(str) > 0 before indexing str[0]",
+  "root_cause": "Indexing str[0] without checking len(str) > 0 panics at runtime when fallback yields an empty string.",
+  "example": "Code indexes s[0] after a conditional fallback that can still yield an empty string.",
+  "fix_example": "if len(str) > 0 && isAlphaNum(str[0]) { return charTypeAlphanumeric }",
+  "trap": "Earlier checks guarantee a non-empty string on all paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "noborus/ov",
+    "pr_number": 926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/noborus/ov/pull/926#discussion_r2592400652 at oviewer/mouse.go:459.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-capacity-bufstream-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-capacity-bufstream-panics",
+  "category": "api-contract",
+  "trigger": "Zero capacity passed to a buffered stream constructor",
+  "guard_missing": "Validate non-zero capacity or use a non-panicking placeholder",
+  "root_cause": "Passing zero capacity to BufStream::with_capacity violates its non-zero precondition and panics at runtime.",
+  "example": "Replacing a stream with BufStream::with_capacity(0, 0, ...) panics at runtime",
+  "fix_example": "Pass non-zero capacity (e.g. 1) or wrap the placeholder stream in Option instead.",
+  "trap": "Not a bug when the constructor explicitly supports zero-capacity buffers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb/mongo-rust-driver",
+    "pr_number": 1830,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abr-egn (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb/mongo-rust-driver/pull/1830#discussion_r4337252143 at driver/src/cmap/conn.rs:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

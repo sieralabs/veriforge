@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reused-thread-retains-stop-event",
+  "bank": "production",
+  "language": "Python",
+  "class": "reused-thread-retains-stop-event",
+  "category": "concurrency",
+  "trigger": "Reopening a worker while its existing thread is still running without clearing the stop event",
+  "guard_missing": "Clearing the stop event on both the reuse path and new-thread startup path",
+  "root_cause": "Reopening a worker while its thread is still running skips clearing the stop event, causing immediate wakeups.",
+  "example": "Calling close() then open() while the thread is alive leaves _stop_event set, spinning waits.",
+  "fix_example": "Clear self._stop_event unconditionally on both thread reuse and new-thread startup paths.",
+  "trap": "Reopen always spawns a fresh thread and never reuses live ones.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb/mongo-python-driver",
+    "pr_number": 3235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb/mongo-python-driver/pull/3235#discussion_r4637376602 at pymongo/periodic_executor.py:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

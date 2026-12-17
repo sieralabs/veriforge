@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tolerance-added-to-zero-budget",
+  "bank": "production",
+  "language": "Python",
+  "class": "tolerance-added-to-zero-budget",
+  "category": "api-contract",
+  "trigger": "Fixed timing tolerance is added unconditionally to a zero-valued timeout or grace-period budget.",
+  "guard_missing": "Apply the tolerance only when the configured budget is strictly positive.",
+  "root_cause": "Adding a fixed tolerance unconditionally to a zero budget grants a grace period when immediate expiry is configured.",
+  "example": "Adding 1ms frame tolerance to lost_budget=0 keeps expired items alive instead of pruning immediately.",
+  "fix_example": "Apply the timing tolerance only when the configured budget is strictly positive.",
+  "trap": "Zero means a single-step grace period rather than immediate expiry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/trackers",
+    "pr_number": 692,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/roboflow/trackers/pull/692#discussion_r4931940089 at src/trackers/utils/base_tracklet.py:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

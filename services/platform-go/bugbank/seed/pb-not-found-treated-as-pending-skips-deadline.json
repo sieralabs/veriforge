@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-not-found-treated-as-pending-skips-deadline",
+  "bank": "production",
+  "language": "Go",
+  "class": "not-found-treated-as-pending-skips-deadline",
+  "category": "error-handling",
+  "trigger": "Controller checks a dependent resource that was never created and gets NotFound.",
+  "guard_missing": "Let deadline advance on NotFound instead of treating it as still-pending.",
+  "root_cause": "Treating Get NotFound as still-pending when child was never created skips deadline enforcement and retries forever.",
+  "example": "Returning pending=true on Get NotFound skips deadline enforcement and retries forever.",
+  "fix_example": "Check apierrors.IsNotFound(err) and return false so the deadline continues running when no child exists.",
+  "trap": "Not a bug when NotFound genuinely means creation is still in flight elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubeflow/trainer",
+    "pr_number": 4701,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nikhil3495 (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubeflow/trainer/pull/4701#discussion_r4945357514 at pkg/controller/trainjob_controller.go:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

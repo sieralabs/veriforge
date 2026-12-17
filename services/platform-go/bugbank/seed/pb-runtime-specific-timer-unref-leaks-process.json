@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-runtime-specific-timer-unref-leaks-process",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "runtime-specific-timer-unref-leaks-process",
+  "category": "resource-lifecycle",
+  "trigger": "Calling Deno.unrefTimer without handling Node or Bun timer objects",
+  "guard_missing": "Check typeof timer === \"object\" and call timer.unref?.() portably",
+  "root_cause": "Calling Deno-only unrefTimer leaves the interval referenced on Node and Bun, preventing process exit.",
+  "example": "Background interval keeps Node and Bun processes alive until explicitly disposed",
+  "fix_example": "Call timer.unref?.() when timer is an object and Deno.unrefTimer(timer) when Deno is defined.",
+  "trap": "Code targets Deno exclusively and never runs on Node or Bun.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/std",
+    "pr_number": 7237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/std/pull/7237#discussion_r3681739602 at rate_limit/_replenishing_limiter.ts:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

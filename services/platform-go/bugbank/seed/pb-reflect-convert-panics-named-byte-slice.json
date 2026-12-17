@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-convert-panics-named-byte-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-convert-panics-named-byte-slice",
+  "category": "api-contract",
+  "trigger": "Decoding binary data into a slice whose element type is a named byte type",
+  "guard_missing": "Use SetBytes instead of reflect.Value.Convert on []byte when element kind is Uint8",
+  "root_cause": "Calling reflect.Value.Convert from []byte to a named byte slice []B panics despite Elem().Kind() == Uint8.",
+  "example": "A decoder checks Elem().Kind() == Uint8 and calls Convert(sliceType), panicking on type B byte",
+  "fix_example": "Use dst.SetBytes(b) instead of reflect.Value.Convert when the slice element kind is reflect.Uint8.",
+  "trap": "Not a bug when the target slice element type is literally uint8/byte.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goccy/go-yaml",
+    "pr_number": 1000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/goccy/go-yaml/pull/1000#discussion_r4666214086 at decode.go:980.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

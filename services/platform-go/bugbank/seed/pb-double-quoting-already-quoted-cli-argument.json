@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-double-quoting-already-quoted-cli-argument",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "double-quoting-already-quoted-cli-argument",
+  "category": "api-contract",
+  "trigger": "A caller wraps the return value of a shell-quoting helper in another pair of quotes.",
+  "guard_missing": "Interpolating the quoted helper output directly without outer quotes.",
+  "root_cause": "Caller wraps the output of a quoting helper in extra quotes, producing malformed double-quoted CLI arguments.",
+  "example": "Wrapping quotePS(file) in single quotes produces double-quoted arguments that fail PowerShell parameter binding.",
+  "fix_example": "Interpolate quoteHelper(arg) directly without surrounding single or double quotes.",
+  "trap": "Quoting helper only escapes inner characters without adding outer quotes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/azure-pipelines-tasks",
+    "pr_number": 22954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sanjaymsft (MIT); verbatim comment not stored. Source: https://github.com/microsoft/azure-pipelines-tasks/pull/22954#discussion_r4853377403 at Tasks/PublishBuildArtifactsV1/publishbuildartifacts.ts:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

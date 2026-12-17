@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-env-var-skips-fallback-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-env-var-skips-fallback-config",
+  "category": "api-contract",
+  "trigger": "Code path checks if override environment variable is non-empty without validating path.",
+  "guard_missing": "Skip check uses the same validity predicate as the config loader.",
+  "root_cause": "Skip check only tests env var emptiness instead of directory validity, suppressing fallback repo config.",
+  "example": "Setting env var to a nonexistent directory skips local config though loader falls back.",
+  "fix_example": "Validate the override directory with the same predicate as the config loader before skipping fallback config.",
+  "trap": "The config loader errors out instead of falling back on invalid override paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "idursun/jjui",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/idursun/jjui/pull/609#discussion_r2963189358 at cmd/jjui/main.go:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

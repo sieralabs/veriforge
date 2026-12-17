@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numeric-date-constructor-normalizes-invalid-dates",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "numeric-date-constructor-normalizes-invalid-dates",
+  "category": "api-contract",
+  "trigger": "Invalid calendar date components are passed to JavaScript numeric Date constructor",
+  "guard_missing": "Date component bounds or ISO string parsing to reject invalid dates",
+  "root_cause": "The numeric Date constructor silently normalizes out-of-range months and days instead of rejecting invalid dates.",
+  "example": "new Date(2026, 11, 0) silently rolls back to November 30 instead of failing",
+  "fix_example": "Parse a local ISO date-time string or validate that constructed year, month, and day match inputs.",
+  "trap": "Safe when inputs are already validated as calendar dates before constructing Date.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/squad",
+    "pr_number": 2569,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/squad/pull/2569#discussion_r4798486956 at packages/squad-cli/src/cli/core/nap.ts:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

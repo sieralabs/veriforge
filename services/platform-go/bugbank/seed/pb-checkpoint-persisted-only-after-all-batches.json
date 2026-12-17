@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-checkpoint-persisted-only-after-all-batches",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "checkpoint-persisted-only-after-all-batches",
+  "category": "data-integrity",
+  "trigger": "A multi-batch sync commits batch one, fails on batch two, and retries from the old checkpoint.",
+  "guard_missing": "Persist the checkpoint after each acknowledged batch rather than after the entire loop.",
+  "root_cause": "Advancing the sync checkpoint only after all batches finish replays committed batches when a later batch fails.",
+  "example": "Uploading 101 records in two batches fails on batch two and duplicates batch one on retry.",
+  "fix_example": "for batch in batches { commit(batch); save_checkpoint(batch.cursor); }",
+  "trap": "Not a bug when all batches execute inside a single atomic transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TencentCloud/TencentDB-Agent-Memory",
+    "pr_number": 2067,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by noxlys (NOASSERTION); verbatim comment not stored. Source: https://github.com/TencentCloud/TencentDB-Agent-Memory/pull/2067#discussion_r4751356653 at adapters/antigravity/src/hook.mjs:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

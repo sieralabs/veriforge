@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-escaping-guard-omitted-rejects-raw-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "escaping-guard-omitted-rejects-raw-input",
+  "category": "api-contract",
+  "trigger": "A quote-rejection check runs unconditionally even when escaping is disabled",
+  "guard_missing": "Condition restricting the quote-presence check to the escaping-enabled branch",
+  "root_cause": "Moving the quote check outside if escape rejects already-quoted raw strings even when escaping is disabled.",
+  "example": "Function rejects already-quoted raw filter strings because the quote check moved outside if escape",
+  "fix_example": "Wrap the quote-rejection loop inside if escape { ... } so raw pre-quoted inputs are allowed.",
+  "trap": "When unescaped quotes are invalid regardless of whether escaping is enabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mbrt/gmailctl",
+    "pr_number": 260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mbrt (MIT); verbatim comment not stored. Source: https://github.com/mbrt/gmailctl/pull/260#discussion_r901010134 at internal/engine/filter/convert.go:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

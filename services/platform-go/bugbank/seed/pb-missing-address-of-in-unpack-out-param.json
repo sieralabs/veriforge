@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-address-of-in-unpack-out-param",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-address-of-in-unpack-out-param",
+  "category": "api-contract",
+  "trigger": "Passing a pointer variable by value instead of `&ptr` to an argument-unpacking function.",
+  "guard_missing": "Passing `&version` so the unpacker can populate the caller's pointer variable.",
+  "root_cause": "Passing a nil pointer variable by value to UnpackArgs prevents populating the caller's out-parameter.",
+  "example": "`var version *string; starlark.UnpackArgs(name, args, kwargs, \"version?\", version)` leaves `version` nil.",
+  "fix_example": "Pass the address of the pointer variable, &version, to UnpackArgs.",
+  "trap": "The variable is already a non-nil pointer to the destination value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorchord/envd",
+    "pr_number": 2052,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorchord/envd/pull/2052#discussion_r2492415081 at pkg/lang/frontend/starlark/v1/install/install.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

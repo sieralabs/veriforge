@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delete-source-before-deferred-close",
+  "bank": "production",
+  "language": "Go",
+  "class": "delete-source-before-deferred-close",
+  "category": "resource-lifecycle",
+  "trigger": "A file move function defers closing the destination file and deletes the source before returning.",
+  "guard_missing": "Close the destination file and check its error before removing the source file.",
+  "root_cause": "Deferred destination close runs after source deletion, so a close failure silently loses data.",
+  "example": "Deferring dst.Close() and calling os.Remove(src) deletes the original file before close errors are detected.",
+  "fix_example": "Close destination file and check its error before removing source file; close in error branch.",
+  "trap": "Source file is only removed after destination close succeeds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mbrt/gmailctl",
+    "pr_number": 404,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mbrt (MIT); verbatim comment not stored. Source: https://github.com/mbrt/gmailctl/pull/404#discussion_r1599487006 at cmd/gmailctl/cmd/edit_cmd.go:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

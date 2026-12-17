@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-builtin-type-passed-instead-of-arg",
+  "bank": "production",
+  "language": "Python",
+  "class": "builtin-type-passed-instead-of-arg",
+  "category": "api-contract",
+  "trigger": "A function passes a builtin type name instead of its identically named parameter.",
+  "guard_missing": "Static type checking without suppression and unit tests exercising the function at runtime.",
+  "root_cause": "Function passes the built-in str type object instead of its input parameter, failing at runtime.",
+  "example": "def parse(in_str: str): return Number.parse(str) passes the str class instead of in_str.",
+  "fix_example": "Pass the input parameter in_str to parse() instead of the built-in str type.",
+  "trap": "Not a bug when the function intentionally passes a type object as a schema or factory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gee-community/geemap",
+    "pr_number": 2859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gee-community/geemap/pull/2859#discussion_r3789848410 at geemap/common.py:7983.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
