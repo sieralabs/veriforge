@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-mutation-path-bypasses-revision-tracking",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mutation-path-bypasses-revision-tracking",
+  "trigger": "Some edit paths mutate shared state without revision-change event",
+  "guard_missing": "Route every mutation through revision tracking or increment revision",
+  "example": "Side-panel metadata edit; prepared write validates against stale revision",
+  "trap": "edits belong to separate document, excluded from concurrency control",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana",
+    "pr_number": 140637,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicwestvold (AGPL-3.0); verbatim comment not stored. Source: https://github.com/grafana/grafana/pull/140637#discussion_r4952580101 at public/app/features/dashboard-scene/composer/types.ts:417.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-dangling-symlink-realpath-error-unmapped",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dangling-symlink-realpath-error-unmapped",
+  "trigger": "Stat succeeds on dangling symlink, native realpath throws ENOENT into unmapped catch",
+  "guard_missing": "Map native ENOENT/EACCES/EPERM to NotFound/PermissionDenied, not internal error",
+  "example": "stat returns link metadata; realpath ENOENT becomes internal error",
+  "trap": "symlinks not followed or catch already maps native codes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode",
+    "pr_number": 353961,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode/pull/353961#discussion_r4957944604 at src/vs/platform/agentHost/node/resourceProviders/fileSystemResources.ts:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

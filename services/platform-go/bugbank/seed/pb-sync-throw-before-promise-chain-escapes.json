@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-sync-throw-before-promise-chain-escapes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sync-throw-before-promise-chain-escapes",
+  "trigger": "invoking maybe-throwing function before attaching .catch, so synchronous throw bypasses error path",
+  "guard_missing": "wrap the initial invocation in try/catch or Promise.resolve().then",
+  "example": "message handler calls fn() synchronously; validation throw escapes handler and caller waits forever for error reply",
+  "trap": "when callee is a true async function that never throws synchronously",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "angular/angular",
+    "pr_number": 72105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dgp1130 (MIT); verbatim comment not stored. Source: https://github.com/angular/angular/pull/72105#discussion_r4628938526 at devtools/projects/shared-utils/src/lib/dtlink/dtlink.ts:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

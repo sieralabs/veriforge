@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-cancel-early-return-skips-pending-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cancel-early-return-skips-pending-cleanup",
+  "trigger": "Cancellation handler returns early by cause, skipping tracking needed later",
+  "guard_missing": "Record pending commit state before branching on cancellation cause",
+  "example": "Superseded navigation exits early; skipped replacement never aborts transition, URL commits unrolled-back",
+  "trap": "skipped cleanup unnecessary for every early-return cause",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "angular/angular",
+    "pr_number": 72323,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JeanMeche (MIT); verbatim comment not stored. Source: https://github.com/angular/angular/pull/72323#discussion_r4946592858 at packages/router/src/statemanager/navigation_state_manager.ts:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

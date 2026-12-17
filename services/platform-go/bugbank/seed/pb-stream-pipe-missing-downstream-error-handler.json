@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-stream-pipe-missing-downstream-error-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stream-pipe-missing-downstream-error-handler",
+  "trigger": "Chaining .pipe(), error listener only on source stream",
+  "guard_missing": "Use stream.pipeline or error handlers on every stream in chain",
+  "example": "src.on('error') then pipe(transform).pipe(res): transform/res errors unhandled",
+  "trap": "listeners attached to every intermediate and destination",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "expressjs/express",
+    "pr_number": 7278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/expressjs/express/pull/7278#discussion_r3293395645 at examples/search/index.js:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

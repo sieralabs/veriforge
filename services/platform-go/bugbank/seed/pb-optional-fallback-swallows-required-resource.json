@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-optional-fallback-swallows-required-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-fallback-swallows-required-resource",
+  "trigger": "missing-file tolerance intended for legacy optional files extended to all declared resources",
+  "guard_missing": "scope the missing-source exception to known optional items only",
+  "example": "bind mount source fails to stat, container starts without the mount and writes to container fs",
+  "trap": "when every consumer of the fallback path declares its inputs truly optional",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/containerd",
+    "pr_number": 14776,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/containerd/pull/14776#discussion_r4938867538 at internal/cri/server/container_create.go:1187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

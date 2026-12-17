@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-stale-identity-token-skips-rollback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-identity-token-skips-rollback",
+  "trigger": "Cached identity token compared after rollback/replace silently advances real identity",
+  "guard_missing": "Capture comparison token at operation start, not stale cached field",
+  "example": "Rollback compares entry id to cached id replace-rollbacks never update; rollback skipped",
+  "trap": "cached identity updated on every mutation path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "angular/angular",
+    "pr_number": 72323,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by leonsenft (MIT); verbatim comment not stored. Source: https://github.com/angular/angular/pull/72323#discussion_r4953713711 at packages/router/src/statemanager/navigation_state_manager.ts:494.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

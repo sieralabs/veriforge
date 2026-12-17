@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-dependency-validation-misses-alternate-reference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dependency-validation-misses-alternate-reference",
+  "trigger": "Move/deletion validation scans one dependency field, references live in another",
+  "guard_missing": "Enumerate every field and indirect reference consuming moved dependency",
+  "example": "Validation checks expressions, misses repeat-by setting referencing same variable",
+  "trap": "unchecked field cannot reference entity",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana",
+    "pr_number": 140703,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicwestvold (AGPL-3.0); verbatim comment not stored. Source: https://github.com/grafana/grafana/pull/140703#discussion_r4952586124 at public/app/features/dashboard-scene/actions/variable/validateVariableMove.ts:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

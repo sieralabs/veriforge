@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-offset-plus-limit-overflow-skips-page",
+  "bank": "production",
+  "language": "Go",
+  "class": "offset-plus-limit-overflow-skips-page",
+  "trigger": "Computing end index as start+limit with a huge limit before clamping",
+  "guard_missing": "Bound the remaining count before adding the start offset",
+  "example": "Pagination resume with limit MaxInt overflows startIdx+limit negative, silently dropping most of the page",
+  "trap": "Not a bug when limit is validated to a small bounded maximum",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus/prometheus",
+    "pr_number": 20795,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus/prometheus/pull/20795#discussion_r4915561439 at tsdb/index/postings_table.go:763.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

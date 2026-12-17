@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-shared-parser-leniency-breaks-strict-string-api",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-parser-leniency-breaks-strict-string-api",
+  "trigger": "normalization added to parser shared by file loading and spec-defined string API",
+  "guard_missing": "apply leniency at file-content entry points, not the shared parser",
+  "example": "stripping BOM in a shared dotenv parser makes parseEnv(string) diverge from the reference implementation",
+  "trap": "when the string API has no external compatibility contract to honor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno",
+    "pr_number": 36702,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36702#discussion_r3904139591 at libs/dotenv/lib.rs:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

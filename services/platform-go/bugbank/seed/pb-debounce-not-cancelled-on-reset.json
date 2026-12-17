@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pb-debounce-not-cancelled-on-reset",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "debounce-not-cancelled-on-reset",
+  "trigger": "reset path emits immediately but leaves pending debounced timer alive",
+  "guard_missing": "cancel pending debounce when clearing or resetting the input",
+  "example": "user clears filter; earlier debounced keystroke fires later, reapplying stale filter to empty input",
+  "trap": "when the debounced value equals the reset value or timer cannot outlive the reset",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "angular/angular",
+    "pr_number": 72344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JeanMeche (MIT); verbatim comment not stored. Source: https://github.com/angular/angular/pull/72344#discussion_r4920681035 at devtools/projects/ng-devtools/src/lib/shared/filter/filter.component.ts:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
