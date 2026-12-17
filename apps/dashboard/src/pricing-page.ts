@@ -33,69 +33,72 @@ export type PricingFaqItem = Readonly<{
 
 export const PRICING_TIERS: readonly PricingTier[] = [
   {
-    id: 'open-access',
-    kicker: 'HOSTED · ACTIVE TODAY',
-    name: 'Open Access',
-    price: PRICING_FACTS.priceLabel,
-    priceNote: 'No account · No API key',
+    id: 'free',
+    kicker: 'OPEN ACCESS · PUBLIC REPOS',
+    name: 'Free',
+    price: '$0',
+    priceNote: 'Forever · Free sign-up',
     badge: 'Live now',
-    highlighted: true,
     summary:
-      'Review any public GitHub pull request or unified diff, audit dependencies with OSV.dev, and run Python or Node snippets in an isolated E2B cloud sandbox.',
+      'Review public GitHub pull requests, verify citations against real diffs, and run browser-local security scans.',
     bullets: [
-      `${PRICING_FACTS.reviewsPerHourPerIp} requests / hour / IP (shared across reviews, coding turns, and sandbox runs)`,
+      `${PRICING_FACTS.reviewsPerHourPerIp} requests / hour / IP across public PR reviews and workspace runs`,
       `Up to ${PRICING_FACTS.maxFiles} files and ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters per review`,
       `Automatic chunking into up to ${PRICING_FACTS.maxChunks} chunks (${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} chars/chunk)`,
-      'Deterministic citation verification and explicit coverage metadata on every response',
-      'Browser-local OSV.dev manifest audit (4 ecosystems) + 9 static runtime security rules',
-      'CLI, TypeScript SDK, and stdio MCP server (@sieralabsveriforge/* v0.1.0)',
+      '100% citation-verified findings and explicit coverage reporting',
+      'Browser-local OSV.dev dependency audit + 9 static runtime security rules',
+      'Local CLI, TypeScript SDK, and MCP server access',
     ],
-    ctaLabel: 'Review a public PR',
+    ctaLabel: 'Sign Up Free →',
     ctaHref: '/review',
     secondaryCtaLabel: 'Open Workspace',
     secondaryCtaHref: '/workspace',
   },
   {
-    id: 'github-app',
-    kicker: 'AUTOMATED PR COMMENTS',
-    name: 'GitHub App',
-    price: PRICING_FACTS.priceLabel,
-    priceNote: 'veriforge-code-review',
-    badge: 'Live now',
+    id: 'pro',
+    kicker: 'PRIVATE REPOS · MANAGED STACK',
+    name: 'Pro',
+    price: '$15',
+    priceNote: 'per seat / month · Early Access',
+    badge: 'Most Popular',
+    highlighted: true,
     summary:
-      'Install the Veriforge GitHub App on selected public or private repositories to receive idempotent citation-verified PR review comments automatically.',
+      'Automatic GitHub App reviews on private repositories with managed LLM inference, E2B cloud sandboxes, and team Bug Bank memory.',
     bullets: [
-      `${PRICING_FACTS.githubAppReviewsPerHour} reviews / hour / installation (4 workers, queue depth 32)`,
-      'Triggers on pull_request opened, reopened, synchronize, and ready_for_review',
-      'Skips draft PRs and bot-authored PRs automatically',
-      'Idempotent review comments (up to 20 inline findings per PR)',
-      'Private repositories omit public review links and skip public comparator collection',
-      '1 MiB webhook payload limit with GitHub HMAC-SHA256 verification',
+      `Automatic GitHub App reviews on private repos (${PRICING_FACTS.githubAppReviewsPerHour} reviews / hr / installation)`,
+      'Managed LLM inference with priority review queue (4 workers, depth 32)',
+      `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
+      'Team Self-Learning Bug Bank (362+ patterns) + custom defect adjudications',
+      'Private repo protection: omits public review links & skips public comparators',
+      'Early Access: billing checkout UI is currently in mockup (/settings/billing)',
     ],
-    ctaLabel: 'Install GitHub App',
+    ctaLabel: 'Sign Up for Pro →',
     ctaHref: GITHUB_APP_INSTALL_URL,
     ctaExternal: true,
+    secondaryCtaLabel: 'Preview Billing UI',
+    secondaryCtaHref: '/settings/billing',
   },
   {
-    id: 'self-hosted',
-    kicker: 'YOUR INFRASTRUCTURE',
-    name: 'Self-Hosted',
-    price: PRICING_FACTS.priceLabel,
-    priceNote: 'Source on GitHub · Your model & E2B keys',
-    badge: 'Available today',
+    id: 'team-self-hosted',
+    kicker: 'DEDICATED CLOUD OR SELF-HOSTED',
+    name: 'Team / Self-Hosted',
+    price: '$49',
+    priceNote: 'per team / month · or Custom BYOK',
+    badge: 'BYOK & Dedicated',
     summary:
-      'Deploy the full Go platform, Python AI service, Rust security gateway, E2B sandbox broker, and dashboard in your own environment with custom quotas.',
+      'Dedicated VPS/cluster deployment or self-hosted Docker stack (Go + Rust + Python + E2B) with your own model keys and custom limits.',
     bullets: [
-      'Configurable per-IP rate limits (VERIFORGE_OPEN_RATE_LIMIT_PER_IP) and IP/CIDR allowlist',
-      'Enforced tenant bearer auth mode (VERIFORGE_PLATFORM_AUTH_MODE=enforced)',
-      'Bring your own OpenAI-compatible model endpoint and E2B sandbox API key',
-      'Full operator access to /v1/missed-findings adjudication and production Bug Bank',
-      'Fail-closed security configuration via environment variables (Docker Compose ready)',
-      'Zero external SaaS billing lock-in — pay only your own compute and model provider',
+      'Dedicated deployment or full self-hosted stack from GitHub (Docker Compose ready)',
+      'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank',
+      'Configurable rate limits, IP allowlists, and enforced tenant bearer auth',
+      'Rust Security Gateway policies + full operator /v1/missed-findings access',
+      'Early access to planned Triage, Automations, Slack Bot & Analytics views',
+      'Zero vendor lock-in — run on your own compute and model provider',
     ],
-    ctaLabel: 'Self-host on GitHub',
-    ctaHref: GITHUB_REPO_URL,
-    ctaExternal: true,
+    ctaLabel: 'Sign Up for Team →',
+    ctaHref: '/settings/billing',
+    secondaryCtaLabel: 'Read Self-Hosting Guide',
+    secondaryCtaHref: '/docs#configuration',
   },
 ] as const
 
@@ -160,7 +163,7 @@ export const PRICING_FAQS: readonly PricingFaqItem[] = [
   {
     question: 'Is Veriforge really free? Is there a paid plan or billing today?',
     answer:
-      'Yes — hosted open access and the GitHub App are $0 today. There is no paid plan, subscription, or checkout flow today, and open-access limits may change as usage grows. Teams needing higher rate limits or dedicated tenant isolation can self-host from GitHub.',
+      'Free ($0) covers public pull requests today. Pro ($15/seat/mo) and Team ($49/team/mo) reflect our managed LLM, E2B sandbox, and private repo stack; billing checkout is currently in Early Access mockup (/settings/billing), and you can start free or install the GitHub App today.',
   },
   {
     question: 'Do I need to create an account or supply an API key?',
@@ -258,7 +261,7 @@ export function mountPricingPage(
     el('span', 'BILLING STATUS', 'vf-pricing-status-badge'),
     el(
       'p',
-      `${PRICING_FACTS.paidPlanStatus} There are no paid subscriptions or self-serve billing tiers live right now — use hosted open access, the GitHub App, or self-host from GitHub.`,
+      `Early Access pricing reflects our real compute stack (LLM inference, E2B Cloud Sandboxes, Rust Security Gateway, and private GitHub App reviews). Self-serve Stripe checkout is currently in mockup (/settings/billing) — Free & Early Access GitHub App are live today.`,
     ),
   )
   heroInner.append(billingBanner)
@@ -349,7 +352,7 @@ export function mountPricingPage(
   const table = el('table', undefined, 'vf-pricing-table')
   const thead = el('thead')
   const headRow = el('tr')
-  for (const col of ['Capability', 'Hosted Open Access ($0)', 'GitHub App ($0)', 'Self-Hosted']) {
+  for (const col of ['Capability', 'Free ($0)', 'Pro ($15/seat/mo)', 'Team / Self-Hosted ($49/team/mo)']) {
     headRow.append(el('th', col))
   }
   thead.append(headRow)
@@ -360,11 +363,11 @@ export function mountPricingPage(
     const c0 = el('td', row.capability, 'vf-pricing-td-cap')
     c0.dataset.label = 'Capability'
     const c1 = el('td', row.openAccess)
-    c1.dataset.label = 'Hosted Open Access ($0)'
+    c1.dataset.label = 'Free ($0)'
     const c2 = el('td', row.githubApp)
-    c2.dataset.label = 'GitHub App ($0)'
+    c2.dataset.label = 'Pro ($15/seat/mo)'
     const c3 = el('td', row.selfHosted)
-    c3.dataset.label = 'Self-Hosted'
+    c3.dataset.label = 'Team / Self-Hosted ($49/team/mo)'
     tr.append(c0, c1, c2, c3)
     tbody.append(tr)
   }
