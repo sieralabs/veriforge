@@ -4,13 +4,16 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   buildCommandPaletteItems,
+  createAsyncRouteLoader,
   filterCommandPaletteItems,
   GITHUB_APP_INSTALL_URL,
   mountAppShell,
   pageMetaForRoute,
   readSidebarCollapsed,
   resolveActiveNavId,
+  resolveAppRoute,
   resolveSubTabs,
+  ROUTE_LOADER_DELAY_MS,
   SHELL_NAV_GROUPS,
   SHELL_RESOURCE_LINKS,
   SIDEBAR_COLLAPSE_STORAGE_KEY,
@@ -18,7 +21,6 @@ import {
 } from './app-shell'
 import { resetAuthClientState, setCachedAuthUser } from './auth-client'
 import { routeForPath } from './landing'
-import { matchMockupRoute, MOCKUP_PAGE_IDS } from './mockup-views'
 
 type Listener = (event: FakeEvent) => void
 
@@ -328,23 +330,23 @@ describe('app-shell navigation model', () => {
 
   it('exposes the complete Veriforge sidebar menu order with 100% live routes and zero mockups', () => {
     const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
-    expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href, isMockup: Boolean(item.isMockup) }))).toEqual([
-      { id: 'dashboard', label: 'My Dashboard', href: '/dashboard', isMockup: false },
-      { id: 'triage', label: 'Triage', href: '/triage', isMockup: false },
-      { id: 'review', label: 'Review', href: '/review', isMockup: false },
-      { id: 'verify', label: 'Verify', href: '/verify', isMockup: false },
-      { id: 'secure', label: 'Secure', href: '/secure', isMockup: false },
-      { id: 'workspace', label: 'Coding Agent', href: '/workspace', isMockup: false },
-      { id: 'automations', label: 'Automations', href: '/automations', isMockup: false },
-      { id: 'slack', label: 'Slack Bot', href: '/slack', isMockup: false },
-      { id: 'missed-findings', label: 'Learnings & Bug Bank', href: '/missed-findings', isMockup: false },
-      { id: 'analytics', label: 'Analytics', href: '/analytics', isMockup: false },
-      { id: 'scopes', label: 'Review Rules', href: '/scopes', isMockup: false },
-      { id: 'settings', label: 'Organization Settings', href: '/settings', isMockup: false },
+    expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
+      { id: 'dashboard', label: 'My Dashboard', href: '/dashboard' },
+      { id: 'triage', label: 'Triage', href: '/triage' },
+      { id: 'review', label: 'Review', href: '/review' },
+      { id: 'verify', label: 'Verify', href: '/verify' },
+      { id: 'secure', label: 'Secure', href: '/secure' },
+      { id: 'workspace', label: 'Coding Agent', href: '/workspace' },
+      { id: 'automations', label: 'Automations', href: '/automations' },
+      { id: 'slack', label: 'Slack Bot', href: '/slack' },
+      { id: 'missed-findings', label: 'Learnings & Bug Bank', href: '/missed-findings' },
+      { id: 'analytics', label: 'Analytics', href: '/analytics' },
+      { id: 'scopes', label: 'Review Rules', href: '/scopes' },
+      { id: 'settings', label: 'Organization Settings', href: '/settings' },
     ])
   })
 
-  it('every sidebar item points to a valid live or mockup route with unique ids and hrefs', () => {
+  it('every sidebar item points to a valid live route with unique ids and hrefs', () => {
     const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
     const seenIds = new Set<string>()
     const seenHrefs = new Set<string>()
@@ -355,15 +357,9 @@ describe('app-shell navigation model', () => {
       seenIds.add(item.id)
       seenHrefs.add(item.href)
 
-      if (item.isMockup) {
-        const mockupId = matchMockupRoute(item.href)
-        expect(mockupId).toBeDefined()
-        expect(resolveActiveNavId({ page: mockupId!, mockup: true })).toBe(item.id)
-      } else {
-        const route = routeForPath(item.href)
-        expect(route.page).not.toBe('landing')
-        expect(resolveActiveNavId(route)).toBe(item.id)
-      }
+      const route = routeForPath(item.href)
+      expect(route.page).not.toBe('landing')
+      expect(resolveActiveNavId(route)).toBe(item.id)
     }
   })
 
@@ -390,10 +386,10 @@ describe('app-shell navigation model', () => {
 
   it('provides 100% live horizontal sub-tabs on Secure and Organization Settings routes', () => {
     const secureTabs = resolveSubTabs({ page: 'secure' })
-    expect(secureTabs.map((t) => ({ label: t.label, href: t.href, isMockup: Boolean(t.isMockup), isActive: t.isActive }))).toEqual([
-      { label: 'Repositories & Findings', href: '/secure', isMockup: false, isActive: true },
-      { label: 'Attack Surface', href: '/secure/attack-surface', isMockup: false, isActive: false },
-      { label: 'Supply Chain', href: '/secure/supply-chain', isMockup: false, isActive: false },
+    expect(secureTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
+      { label: 'Repositories & Findings', href: '/secure', isActive: true },
+      { label: 'Attack Surface', href: '/secure/attack-surface', isActive: false },
+      { label: 'Supply Chain', href: '/secure/supply-chain', isActive: false },
     ])
 
     const attackTabs = resolveSubTabs({ page: 'secure-attack-surface' })
@@ -403,9 +399,9 @@ describe('app-shell navigation model', () => {
     expect(supplyTabs.find((t) => t.isActive)?.href).toBe('/secure/supply-chain')
 
     const settingsTabs = resolveSubTabs({ page: 'settings' })
-    expect(settingsTabs.map((t) => ({ label: t.label, href: t.href, isMockup: Boolean(t.isMockup), isActive: t.isActive }))).toEqual([
-      { label: 'Workspace Settings', href: '/settings', isMockup: false, isActive: true },
-      { label: 'Plan, Usage & API Keys', href: '/settings/billing', isMockup: false, isActive: false },
+    expect(settingsTabs.map((t) => ({ label: t.label, href: t.href, isActive: t.isActive }))).toEqual([
+      { label: 'Workspace Settings', href: '/settings', isActive: true },
+      { label: 'Plan, Usage & API Keys', href: '/settings/billing', isActive: false },
     ])
 
     const billingTabs = resolveSubTabs({ page: 'settings-billing' })
@@ -438,19 +434,11 @@ describe('app-shell navigation model', () => {
       const meta = pageMetaForRoute(route)
       expect(meta.title.length).toBeGreaterThan(0)
       expect(meta.documentTitle).toContain('Veriforge')
-      expect(meta.isMockup).toBeUndefined()
+      expect(meta.documentTitle.toLowerCase()).not.toContain('mockup')
       if (meta.ctaHref && !meta.ctaExternal) {
         const ctaRoute = routeForPath(meta.ctaHref)
         expect(ctaRoute.page).not.toBe('landing')
       }
-    }
-
-    for (const pageId of MOCKUP_PAGE_IDS) {
-      const meta = pageMetaForRoute({ page: pageId, mockup: true })
-      expect(meta.isMockup).toBe(true)
-      expect(meta.documentTitle).toContain('Mockup')
-      expect(meta.ctaHref).toBeDefined()
-      expect(routeForPath(meta.ctaHref!).page).not.toBe('landing')
     }
 
     const settingsMeta = pageMetaForRoute(routeForPath('/settings'))
@@ -468,16 +456,15 @@ describe('app-shell navigation model', () => {
 
   it('builds and filters Ctrl+K command palette items with 100% live routes, resources, and sidebar toggle', () => {
     const items = buildCommandPaletteItems(false)
-    expect(items.every((item) => !item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/review' && !item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/triage' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
-    expect(items.some((item) => item.href === '/automations' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
-    expect(items.some((item) => item.href === '/slack' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
-    expect(items.some((item) => item.href === '/analytics' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
-    expect(items.some((item) => item.href === '/scopes' && item.label === 'Review Rules' && !item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/secure/attack-surface' && !item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/secure/supply-chain' && !item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/settings/billing' && item.label === 'Plan, Usage & API Keys' && !item.isMockup)).toBe(true)
+    expect(items.some((item) => item.href === '/review')).toBe(true)
+    expect(items.some((item) => item.href === '/triage' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
+    expect(items.some((item) => item.href === '/automations' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
+    expect(items.some((item) => item.href === '/slack' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
+    expect(items.some((item) => item.href === '/analytics' && !item.description.toLowerCase().includes('mockup'))).toBe(true)
+    expect(items.some((item) => item.href === '/scopes' && item.label === 'Review Rules')).toBe(true)
+    expect(items.some((item) => item.href === '/secure/attack-surface')).toBe(true)
+    expect(items.some((item) => item.href === '/secure/supply-chain')).toBe(true)
+    expect(items.some((item) => item.href === '/settings/billing' && item.label === 'Plan, Usage & API Keys')).toBe(true)
     expect(items.some((item) => item.href === '/docs')).toBe(true)
     expect(items.some((item) => item.href === '/eval')).toBe(true)
     expect(items.some((item) => item.href === '/pricing')).toBe(true)
@@ -527,20 +514,22 @@ describe('app-shell navigation model', () => {
     expect(() => writeSidebarCollapsed(true, throwingStorage)).not.toThrow()
   })
 
-  it('explicitly enforces [hidden] display:none guards and accessible focus styles in shell.css and mockup.css', () => {
+  it('explicitly enforces [hidden] display:none guards, accessible focus styles, and zero mockup pills in shell.css', () => {
     const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf8')
-    const mockupCss = readFileSync(fileURLToPath(new URL('./styles/mockup.css', import.meta.url)), 'utf8')
 
-    // [hidden] guards for modal backdrop, org popover, and buttons
+    // [hidden] guards for modal backdrop, org popover, route status, and buttons
     expect(shellCss).toMatch(/\.vf-cmdk-backdrop\[hidden\]\s*\{[^}]*display:\s*none;/s)
     expect(shellCss).toMatch(/\.vf-org-popover\[hidden\]\s*\{[^}]*display:\s*none;/s)
     expect(shellCss).toMatch(/\.vf-sidebar-search-btn\[hidden\]\s*\{[^}]*display:\s*none;/s)
     expect(shellCss).toContain('.vf-icon-button[hidden]')
-    expect(mockupCss).toContain('.vf-mockup-banner[hidden]')
+    expect(shellCss).toContain('.vf-route-status[hidden]')
 
     // Zero outline: none suppression without visible focus indicator
     expect(shellCss).not.toMatch(/outline\s*:\s*none/i)
-    expect(mockupCss).not.toMatch(/outline\s*:\s*none/i)
+
+    // Zero dead mockup badge styles remain
+    expect(shellCss).not.toContain('vf-mockup-pill')
+    expect(shellCss).not.toContain('is-mockup')
 
     // Nav group label uses accessible --text-secondary contrast
     expect(shellCss).toMatch(/\.vf-nav-group-label\s*\{[^}]*color:\s*var\(--text-secondary\)/s)
@@ -859,5 +848,358 @@ describe('app-shell navigation model', () => {
       },
       { initialMobileViewport: true },
     )
+  })
+})
+
+describe('resolveAppRoute parity and zero-mockup shell rendering', () => {
+  it('matches routeForPath identically for every app route, docs slug, alias, and 404', () => {
+    const samplePaths = [
+      '/',
+      '/pricing',
+      '/pricing/',
+      '/eval',
+      '/eval/',
+      '/docs',
+      '/docs/',
+      '/docs/overview',
+      '/docs/api-reference',
+      '/docs/api-reference/',
+      '/docs/quickstart',
+      '/docs/cli',
+      '/docs/sandbox',
+      '/docs/capabilities',
+      '/docs/nonexistent',
+      '/docs//',
+      '/dashboard',
+      '/triage',
+      '/automations',
+      '/slack',
+      '/analytics',
+      '/review',
+      '/verify',
+      '/secure',
+      '/secure/attack-surface',
+      '/secure/supply-chain',
+      '/workspace',
+      '/missed-findings',
+      '/scopes',
+      '/settings',
+      '/settings/billing',
+      '/login',
+      '/signup',
+      '/does-not-exist',
+    ]
+    for (const samplePath of samplePaths) {
+      expect(resolveAppRoute(samplePath)).toEqual(routeForPath(samplePath))
+    }
+  })
+
+  it('renders zero mockup pills or dataset.mockup attributes anywhere in the mounted app shell', () => {
+    withInteractiveFakeDom(({ root }) => {
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'secure' },
+        onNavigate: () => {},
+        mountContent: () => {},
+      })
+
+      expect(root.findAll((el) => el.classList.contains('vf-mockup-pill'))).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.mockup !== undefined)).toHaveLength(0)
+      expect(root.textContent.toLowerCase()).not.toContain('[mockup]')
+      dispose()
+    })
+  })
+})
+
+describe('createAsyncRouteLoader (code-split route mounting & race-condition guard)', () => {
+  function createFakeTimers() {
+    let nextId = 1
+    const scheduled = new Map<number, { cb: () => void; ms: number }>()
+    const setTimeoutFn = (cb: () => void, ms: number) => {
+      const id = nextId++
+      scheduled.set(id, { cb, ms })
+      return id as unknown as ReturnType<typeof setTimeout>
+    }
+    const clearTimeoutFn = (handle: ReturnType<typeof setTimeout>) => {
+      scheduled.delete(handle as unknown as number)
+    }
+    const flushAll = () => {
+      const entries = Array.from(scheduled.entries())
+      scheduled.clear()
+      for (const [, entry] of entries) entry.cb()
+    }
+    return { scheduled, setTimeoutFn, clearTimeoutFn, flushAll }
+  }
+
+  function createDeferred<T>() {
+    let resolve!: (value: T) => void
+    let reject!: (reason?: unknown) => void
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  it('mounts fast async routes without flashing the delayed loading state and runs cleanup on dispose', async () => {
+    await withInteractiveFakeDom(async ({ root }) => {
+      const timers = createFakeTimers()
+      const loader = createAsyncRouteLoader({
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+      })
+
+      let mounted = false
+      let cleanedUp = false
+      let onMountedCalled = false
+
+      const ok = await loader.navigate({
+        container: root as unknown as HTMLElement,
+        label: 'Analytics',
+        load: async () => () => {
+          mounted = true
+          const marker = document.createElement('div')
+          marker.className = 'vf-analytics-view'
+          marker.textContent = 'Analytics Ready'
+          ;(root as unknown as HTMLElement).replaceChildren(marker)
+          return () => {
+            cleanedUp = true
+          }
+        },
+        onMounted: () => {
+          onMountedCalled = true
+        },
+      })
+
+      expect(ok).toBe(true)
+      expect(mounted).toBe(true)
+      expect(onMountedCalled).toBe(true)
+      expect(timers.scheduled.size).toBe(0)
+      expect(root.findAll((el) => el.dataset.routeState === 'loading')).toHaveLength(0)
+      expect(root.textContent).toContain('Analytics Ready')
+
+      loader.dispose()
+      expect(cleanedUp).toBe(true)
+    })
+  })
+
+  it('shows minimal dark-mode loading state only after 120ms delay and replaces it once chunk resolves', async () => {
+    await withInteractiveFakeDom(async ({ root }) => {
+      const timers = createFakeTimers()
+      const loader = createAsyncRouteLoader({
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+      })
+      const deferred = createDeferred<() => void>()
+
+      const navPromise = loader.navigate({
+        container: root as unknown as HTMLElement,
+        label: 'Documentation',
+        fullPage: true,
+        load: () => deferred.promise,
+      })
+
+      // Before 120ms threshold: no loading flash yet
+      expect(timers.scheduled.size).toBe(1)
+      expect(Array.from(timers.scheduled.values())[0]?.ms).toBe(ROUTE_LOADER_DELAY_MS)
+      expect(root.findAll((el) => el.dataset.routeState === 'loading')).toHaveLength(0)
+
+      // After 120ms delay: loading card renders
+      timers.flushAll()
+      const loadingNodes = root.findAll((el) => el.dataset.routeState === 'loading')
+      expect(loadingNodes).toHaveLength(1)
+      expect(loadingNodes[0]?.classList.contains('vf-route-status--page')).toBe(true)
+      expect(loadingNodes[0]?.getAttribute('role')).toBe('status')
+      expect(root.textContent).toContain('Loading Documentation…')
+
+      // Chunk resolves -> replaces loading card cleanly
+      deferred.resolve(() => {
+        const ready = document.createElement('main')
+        ready.textContent = 'Docs Loaded'
+        ;(root as unknown as HTMLElement).replaceChildren(ready)
+      })
+      expect(await navPromise).toBe(true)
+      expect(root.findAll((el) => el.dataset.routeState === 'loading')).toHaveLength(0)
+      expect(root.textContent).toContain('Docs Loaded')
+
+      loader.dispose()
+    })
+  })
+
+  it('cancels stale dynamic imports on rapid navigation via navToken + AbortController so stale chunks never mount', async () => {
+    await withInteractiveFakeDom(async ({ root }) => {
+      const timers = createFakeTimers()
+      const loader = createAsyncRouteLoader({
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+      })
+
+      const slowChunkA = createDeferred<() => () => void>()
+      const fastChunkB = createDeferred<() => () => void>()
+      let signalA: AbortSignal | undefined
+      let signalB: AbortSignal | undefined
+      let routeAMounted = false
+      let routeBMounted = false
+      let routeBCleanedUp = false
+
+      const navA = loader.navigate({
+        container: root as unknown as HTMLElement,
+        label: 'Triage',
+        load: (signal) => {
+          signalA = signal
+          return slowChunkA.promise
+        },
+      })
+      const tokenA = loader.currentToken()
+
+      // User rapidly clicks Route B before Route A chunk arrives
+      const navB = loader.navigate({
+        container: root as unknown as HTMLElement,
+        label: 'Billing',
+        load: (signal) => {
+          signalB = signal
+          return fastChunkB.promise
+        },
+      })
+      const tokenB = loader.currentToken()
+
+      expect(tokenB).toBeGreaterThan(tokenA)
+      expect(signalA?.aborted).toBe(true)
+      expect(signalB?.aborted).toBe(false)
+
+      // Route B resolves and mounts
+      fastChunkB.resolve(() => {
+        routeBMounted = true
+        const node = document.createElement('section')
+        node.textContent = 'Billing Live'
+        ;(root as unknown as HTMLElement).replaceChildren(node)
+        return () => {
+          routeBCleanedUp = true
+        }
+      })
+      expect(await navB).toBe(true)
+      expect(routeBMounted).toBe(true)
+      expect(root.textContent).toContain('Billing Live')
+
+      // Stale Route A chunk finally resolves late -> MUST be completely ignored
+      slowChunkA.resolve(() => {
+        routeAMounted = true
+        const stale = document.createElement('section')
+        stale.textContent = 'STALE TRIAGE'
+        ;(root as unknown as HTMLElement).replaceChildren(stale)
+        return () => {}
+      })
+      expect(await navA).toBe(false)
+      expect(routeAMounted).toBe(false)
+      expect(root.textContent).toContain('Billing Live')
+      expect(root.textContent).not.toContain('STALE TRIAGE')
+
+      loader.dispose()
+      expect(routeBCleanedUp).toBe(true)
+    })
+  })
+
+  it('ignores stale chunk rejections and recovers cleanly via Retry button on active load failure', async () => {
+    await withInteractiveFakeDom(async ({ root }) => {
+      const timers = createFakeTimers()
+      const loader = createAsyncRouteLoader({
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+      })
+
+      // 1. Stale rejection must NOT overwrite the newer active route
+      const staleFail = createDeferred<() => void>()
+      const staleNav = loader.navigate({
+        container: root as unknown as HTMLElement,
+        label: 'Scopes',
+        load: () => staleFail.promise,
+      })
+
+      let attempts = 0
+      const activeNav = loader.navigate({
+        container: root as unknown as HTMLElement,
+        label: 'Slack Bot',
+        load: async () => {
+          attempts += 1
+          if (attempts === 1) {
+            throw new Error('ChunkLoadError')
+          }
+          return () => {
+            const okNode = document.createElement('section')
+            okNode.textContent = 'Slack Bot Recovered'
+            ;(root as unknown as HTMLElement).replaceChildren(okNode)
+          }
+        },
+      })
+
+      // First attempt fails -> error state with Retry button renders
+      expect(await activeNav).toBe(false)
+      const errorNodes = root.findAll((el) => el.dataset.routeState === 'error')
+      expect(errorNodes).toHaveLength(1)
+      expect(errorNodes[0]?.getAttribute('role')).toBe('alert')
+      expect(root.textContent).toContain('Could not load Slack Bot')
+
+      // Reject stale previous navigation -> must remain ignored
+      staleFail.reject(new Error('Old chunk failed'))
+      expect(await staleNav).toBe(false)
+      expect(root.textContent).toContain('Could not load Slack Bot')
+
+      // Click Retry -> second attempt succeeds and mounts route
+      const retryButtons = root.findAll((el) => el.classList.contains('vf-route-retry-btn'))
+      expect(retryButtons).toHaveLength(1)
+      retryButtons[0]!.dispatchEvent(makeEvent('click'))
+      await Promise.resolve()
+      await Promise.resolve()
+
+      expect(attempts).toBe(2)
+      expect(root.findAll((el) => el.dataset.routeState === 'error')).toHaveLength(0)
+      expect(root.textContent).toContain('Slack Bot Recovered')
+
+      loader.dispose()
+    })
+  })
+
+  it('disposes shell and async inner page cleanups in LIFO order when navigating away', async () => {
+    await withInteractiveFakeDom(async ({ root }) => {
+      const timers = createFakeTimers()
+      const loader = createAsyncRouteLoader({
+        setTimeoutFn: timers.setTimeoutFn,
+        clearTimeoutFn: timers.clearTimeoutFn,
+      })
+
+      const cleanupOrder: string[] = []
+      const { token } = loader.beginNavigation()
+      let mountPromise: Promise<boolean> | undefined
+
+      const shellCleanup = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'triage' },
+        onNavigate: () => {},
+        mountContent: (container) => {
+          mountPromise = loader.loadInto(token, {
+            container,
+            label: 'Triage',
+            load: async () => () => {
+              const panel = document.createElement('div')
+              panel.textContent = 'Triage Inner View'
+              container.replaceChildren(panel)
+              return () => {
+                cleanupOrder.push('page')
+              }
+            },
+          })
+          return undefined
+        },
+      })
+      loader.registerCleanup(token, () => {
+        cleanupOrder.push('shell')
+        shellCleanup()
+      })
+
+      expect(await mountPromise).toBe(true)
+      expect(root.textContent).toContain('Triage Inner View')
+
+      loader.beginNavigation()
+      expect(cleanupOrder).toEqual(['page', 'shell'])
+      loader.dispose()
+    })
   })
 })

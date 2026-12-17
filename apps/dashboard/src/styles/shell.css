@@ -368,24 +368,6 @@
   white-space: nowrap;
 }
 
-/* Explicit Mockup Pill Badge */
-.vf-mockup-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: var(--radius-full);
-  background: var(--status-warn-bg);
-  border: 1px dashed var(--status-warn-border);
-  color: var(--status-warn);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1.4;
-  flex-shrink: 0;
-}
-
 .vf-sidebar-footer {
   padding: 12px 10px 14px;
   border-top: 1px solid var(--border-subtle);
@@ -658,7 +640,6 @@
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-search-btn .vf-kbd,
   .vf-app-shell.is-sidebar-collapsed .vf-nav-group-label,
   .vf-app-shell.is-sidebar-collapsed .vf-nav-item-label,
-  .vf-app-shell.is-sidebar-collapsed .vf-nav-item .vf-mockup-pill,
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-cta-label,
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-cta .vf-icon:last-child,
   .vf-app-shell.is-sidebar-collapsed .vf-sidebar-user-meta,
@@ -675,16 +656,6 @@
     padding: 8px;
   }
 
-  .vf-app-shell.is-sidebar-collapsed .vf-nav-item.is-mockup::after {
-    content: '';
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    width: 6px;
-    height: 6px;
-    border-radius: var(--radius-full);
-    background: var(--status-warn);
-  }
 }
 
 /* Right workspace column */
@@ -1186,7 +1157,6 @@
 .vf-nav-group[hidden],
 .vf-nav-list[hidden],
 .vf-nav-item[hidden],
-.vf-mockup-pill[hidden],
 .vf-sidebar-footer[hidden],
 .vf-sidebar-account-slot[hidden],
 .vf-sidebar-user[hidden],
@@ -1219,5 +1189,120 @@
 .vf-cmdk-option-title[hidden],
 .vf-cmdk-option-meta[hidden],
 .vf-cmdk-footer[hidden] {
+  display: none;
+}
+
+/* Async route chunk loading & error fallback states */
+.vf-route-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  padding: var(--space-8) var(--space-5);
+}
+
+.vf-route-status--page {
+  min-height: 100vh;
+  background: var(--bg-canvas);
+}
+
+.vf-route-status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 420px;
+  width: 100%;
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.vf-route-status-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.vf-route-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--border-hover);
+  border-top-color: var(--accent);
+  flex-shrink: 0;
+  animation: vf-route-spin 0.75s linear infinite;
+}
+
+@keyframes vf-route-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-route-spinner {
+    animation: none;
+    border-color: var(--accent-border);
+    border-top-color: var(--accent);
+  }
+}
+
+.vf-route-status-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.vf-route-status-desc {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.vf-route-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: var(--space-2);
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.vf-route-retry-btn:hover {
+  background: var(--cta-bg-hover);
+}
+
+.vf-route-retry-btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.vf-route-retry-btn:disabled,
+.vf-route-retry-btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.vf-route-status[hidden],
+.vf-route-status-card[hidden],
+.vf-route-status-row[hidden],
+.vf-route-retry-btn[hidden] {
   display: none;
 }
