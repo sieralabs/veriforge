@@ -1251,6 +1251,7 @@
 .vf-pricing-footnote a {
   color: #a7f3d0;
   text-decoration: none;
+  white-space: nowrap;
   border-bottom: 1px solid rgba(110, 231, 183, 0.35);
 }
 
@@ -1487,10 +1488,344 @@
   }
 }
 
+/* ========================================================================== */
+/* Futuristic Three.js 3D Backdrop & Motion-Driven Living UI States           */
+/* ========================================================================== */
+.vf-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.vf-hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.94;
+}
+
+.vf-hero-bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(52, 211, 153, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(52, 211, 153, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 62% at 50% 34%, #000 18%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 62% at 50% 34%, #000 18%, transparent 78%);
+  opacity: 0.65;
+}
+
+.vf-hero-bg[data-hero-renderer=webgl] .vf-hero-bg-grid {
+  opacity: 0.28;
+}
+
+.vf-hero-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 56% 38% at 50% 24%, rgba(5, 6, 8, 0.42) 0%, rgba(5, 6, 8, 0.14) 54%, transparent 82%),
+    linear-gradient(180deg, rgba(5, 6, 8, 0.25) 0%, rgba(5, 6, 8, 0.06) 36%, rgba(5, 6, 8, 0.88) 92%, var(--bg-canvas) 100%);
+}
+
+/* Interactive cursor-tracking holographic glass spotlight */
+.vf-visual-stage,
+.vf-hero-preview-card,
+.vf-pricing-card,
+.vf-integration-card {
+  --vf-mx: 50%;
+  --vf-my: 24%;
+}
+
+.vf-visual-stage::after,
+.vf-pricing-card::after,
+.vf-integration-card::after {
+  content: ;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--vf-mx) var(--vf-my),
+    rgba(52, 211, 153, 0.14),
+    rgba(245, 158, 11, 0.04) 48%,
+    transparent 74%
+  );
+  transition: opacity 240ms ease-out;
+}
+
+.vf-visual-stage:hover::after,
+.vf-pricing-card:hover::after,
+.vf-integration-card:hover::after {
+  opacity: 1;
+}
+
+.vf-visual-stage,
+.vf-pricing-card,
+.vf-integration-card {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Hero PR Preview Card: Living laser scan beam + verification step states */
+.vf-card-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 76px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(52, 211, 153, 0.16) 52%,
+    rgba(110, 231, 183, 0.42) 86%,
+    transparent 100%
+  );
+  box-shadow: 0 1px 18px rgba(52, 211, 153, 0.22);
+}
+
+.vf-preview-ready-pill {
+  transition:
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease;
+}
+
+.vf-preview-ready-pill.is-scanning {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #fcd34d;
+}
+
+.vf-preview-ready-pill.is-scanning .vf-preview-ready-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.85);
+  animation: vf-live-pulse-dot 1s ease-in-out infinite;
+}
+
+.vf-preview-ready-dot {
+  animation: vf-live-pulse-dot 2.2s ease-in-out infinite;
+}
+
+.vf-preview-alert {
+  transition:
+    opacity 280ms ease,
+    border-color 280ms ease,
+    background-color 280ms ease,
+    box-shadow 280ms ease;
+}
+
+.vf-preview-alert.is-pending {
+  opacity: 0.46;
+}
+
+.vf-preview-alert.is-active-scan {
+  border-color: rgba(52, 211, 153, 0.48);
+  background: rgba(52, 211, 153, 0.06);
+  box-shadow: 0 0 24px rgba(52, 211, 153, 0.12);
+}
+
+.vf-verified-pill {
+  transition:
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 240ms ease;
+}
+
+.vf-verified-pill.is-checking {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.32);
+  color: #fcd34d;
+}
+
+/* Story 1: Zero-Noise Signal Filter Living States */
+.vf-noise-bar {
+  transform-origin: left center;
+}
+
+.vf-noise-card.is-after {
+  transition:
+    border-color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.vf-noise-card.is-after.is-filtering {
+  border-color: rgba(52, 211, 153, 0.56);
+  box-shadow:
+    0 0 32px rgba(52, 211, 153, 0.18),
+    inset 0 1px 0 rgba(167, 243, 208, 0.18);
+}
+
+/* Story 2: Living 98% Security Telemetry Ring & HUD Orbit */
+.vf-security-ring-svg {
+  overflow: visible;
+  filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.22));
+}
+
+.vf-security-hud-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vf-hud-orbit 18s linear infinite;
+}
+
+.vf-security-ring-label {
+  transition: color 220ms ease;
+}
+
+.vf-security-ring-label.is-scanning {
+  color: #fcd34d;
+}
+
+.vf-security-check-row {
+  transition:
+    border-color 260ms ease,
+    background-color 260ms ease,
+    box-shadow 260ms ease,
+    opacity 260ms ease,
+    transform 260ms ease;
+}
+
+.vf-security-check-row.is-queued {
+  opacity: 0.54;
+}
+
+.vf-security-check-row.is-scanning {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.08);
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.14);
+  transform: translateX(3px);
+}
+
+.vf-security-check-row.is-scanning .vf-security-check-mark {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+  animation: vf-hud-orbit 1.1s linear infinite;
+}
+
+.vf-security-check-row.is-passed {
+  border-color: rgba(52, 211, 153, 0.24);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.07);
+}
+
+.vf-security-check-mark {
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+
+/* Story 3: Living Self-Learning Team Memory Curve */
+.vf-growth-tracer-dot {
+  filter: drop-shadow(0 0 8px rgba(167, 243, 208, 0.92));
+}
+
+.vf-growth-peak-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.vf-growth-node {
+  transition:
+    border-color 260ms ease,
+    background-color 260ms ease,
+    box-shadow 260ms ease,
+    color 260ms ease;
+}
+
+.vf-growth-node.is-active {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: rgba(52, 211, 153, 0.07);
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.1);
+}
+
+.vf-growth-node.is-active .vf-growth-node-step {
+  background: rgba(52, 211, 153, 0.22);
+  color: #a7f3d0;
+}
+
+/* Section 4: Workflow Sequential Energy Pulse */
+.vf-integration-card {
+  transition:
+    border-color 260ms ease,
+    background-color 260ms ease,
+    box-shadow 260ms ease,
+    transform 260ms ease;
+}
+
+.vf-integration-card::before {
+  content: ;
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #34d399, #fcd34d, transparent);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition:
+    opacity 280ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.vf-integration-card.is-live-pulse {
+  border-color: rgba(52, 211, 153, 0.44);
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+  box-shadow: 0 14px 36px rgba(52, 211, 153, 0.14);
+}
+
+.vf-integration-card.is-live-pulse::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+@keyframes vf-hud-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vf-live-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vf-landing-root .vf-landing-btn,
   .vf-hero-plg-submit,
-  .vf-integration-card {
+  .vf-integration-card,
+  .vf-preview-alert,
+  .vf-security-check-row,
+  .vf-growth-node {
     transition: none;
+  }
+
+  .vf-security-hud-orbit,
+  .vf-preview-ready-dot,
+  .vf-security-check-row.is-scanning .vf-security-check-mark {
+    animation: none;
+  }
+
+  .vf-card-scan-beam {
+    display: none;
   }
 }
