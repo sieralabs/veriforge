@@ -12,7 +12,6 @@ import {
 import { createBrandMark } from './brand-mark'
 import { probeServiceHealth } from './health'
 import type { AppRoute } from './landing'
-import { MOCKUP_PAGE_META, type MockupPageId } from './mockup-views'
 import { markOnboardingMilestone } from './onboarding'
 import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL } from './site-config'
 
@@ -20,12 +19,7 @@ export { GITHUB_APP_INSTALL_URL }
 
 export const SIDEBAR_COLLAPSE_STORAGE_KEY = 'veriforge.sidebar.collapsed'
 
-export type MockupShellRoute = Readonly<{
-  page: MockupPageId
-  mockup: true
-}>
-
-export type ShellRoute = AppRoute | MockupShellRoute
+export type ShellRoute = AppRoute
 
 export type ShellNavId =
   | 'dashboard'
@@ -72,7 +66,6 @@ export type ShellNavItem = Readonly<{
   href: string
   description: string
   icon: ShellIconName
-  isMockup?: boolean
 }>
 
 export type ShellNavGroup = Readonly<{
@@ -93,7 +86,6 @@ export type ShellSubTab = Readonly<{
   id: string
   label: string
   href: string
-  isMockup?: boolean
   isActive: boolean
 }>
 
@@ -105,7 +97,6 @@ export type CommandPaletteItem = Readonly<{
   keywords: readonly string[]
   href?: string
   action?: 'toggle-sidebar'
-  isMockup?: boolean
 }>
 
 export const SHELL_RESOURCE_LINKS: readonly ShellResourceLink[] = [
@@ -227,15 +218,10 @@ export type PageMeta = Readonly<{
   title: string
   subtitle: string
   documentTitle: string
-  isMockup?: boolean
   ctaLabel?: string
   ctaHref?: string
   ctaExternal?: boolean
 }>
-
-export function isMockupShellRoute(route: ShellRoute): route is MockupShellRoute {
-  return 'mockup' in route && route.mockup === true
-}
 
 export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
   switch (route.page) {
@@ -325,19 +311,6 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
 }
 
 export function pageMetaForRoute(route: ShellRoute): PageMeta {
-  if (isMockupShellRoute(route)) {
-    const meta = MOCKUP_PAGE_META[route.page]
-    return {
-      eyebrow: meta.eyebrow,
-      title: meta.title,
-      subtitle: meta.subtitle,
-      documentTitle: meta.documentTitle,
-      isMockup: true,
-      ctaLabel: meta.liveCtaLabel,
-      ctaHref: meta.liveCtaHref,
-    }
-  }
-
   switch (route.page) {
     case 'review':
       return {
@@ -532,10 +505,9 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
         item.label,
         item.href,
         ...(item.id === 'scopes' ? ['scopes', 'rules', 'policies', 'yaml'] : []),
-        item.isMockup ? 'mockup' : 'live',
+        'live',
       ],
       href: item.href,
-      isMockup: item.isMockup,
     })),
   )
 
@@ -630,7 +602,7 @@ export function filterCommandPaletteItems(
       item.description,
       item.section,
       item.href ?? '',
-      item.isMockup ? 'mockup planned' : 'live',
+      'live',
       ...item.keywords,
     ]
       .join(' ')
@@ -806,7 +778,6 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   const shell = el('div', undefined, 'vf-app-shell')
   shell.dataset.routePage = options.route.page
-  if (meta.isMockup) shell.dataset.mockup = 'true'
 
   const skipLink = el('a', 'Skip to main content', 'vf-skip-link')
   skipLink.href = '#vf-main-content'
@@ -955,21 +926,12 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       const link = el('a', undefined, 'vf-nav-item')
       link.href = item.href
       link.dataset.navId = item.id
-      link.title = item.isMockup ? `${item.label} (Mockup)` : item.label
-      if (item.isMockup) {
-        link.dataset.mockup = 'true'
-        link.classList.add('is-mockup')
-      }
+      link.title = item.label
       if (item.id === activeNavId) {
         link.classList.add('is-active')
         link.setAttribute('aria-current', 'page')
       }
       link.append(createIcon(item.icon), el('span', item.label, 'vf-nav-item-label'))
-      if (item.isMockup) {
-        const pill = el('span', 'Mockup', 'vf-mockup-pill')
-        pill.dataset.mockup = 'true'
-        link.append(pill)
-      }
       link.addEventListener(
         'click',
         (event) => {
@@ -1267,11 +1229,6 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const breadcrumb = el('span', meta.eyebrow, 'vf-topbar-eyebrow')
   const topbarTitle = el('span', meta.title, 'vf-topbar-title')
   titleGroup.append(breadcrumb, topbarTitle)
-  if (meta.isMockup) {
-    const topMockupPill = el('span', 'Mockup', 'vf-mockup-pill')
-    topMockupPill.dataset.mockup = 'true'
-    titleGroup.append(topMockupPill)
-  }
 
   topbarLeft.append(menuBtn, titleGroup)
 
@@ -1354,17 +1311,11 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       const tabLink = el('a', undefined, 'vf-subtab')
       tabLink.href = tab.href
       tabLink.dataset.subtabId = tab.id
-      if (tab.isMockup) tabLink.dataset.mockup = 'true'
       if (tab.isActive) {
         tabLink.classList.add('is-active')
         tabLink.setAttribute('aria-current', 'page')
       }
       tabLink.append(el('span', tab.label))
-      if (tab.isMockup) {
-        const tabPill = el('span', 'Mockup', 'vf-mockup-pill')
-        tabPill.dataset.mockup = 'true'
-        tabLink.append(tabPill)
-      }
       tabLink.addEventListener(
         'click',
         (event) => {
@@ -1471,14 +1422,10 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       const isSelected = index === paletteActiveIndex
       li.setAttribute('aria-selected', isSelected ? 'true' : 'false')
       li.classList.toggle('is-selected', isSelected)
-      if (item.isMockup) li.dataset.mockup = 'true'
 
       const left = el('div', undefined, 'vf-cmdk-option-copy')
       const titleRow = el('div', undefined, 'vf-cmdk-option-title')
       titleRow.append(el('span', item.label, 'vf-cmdk-option-label'))
-      if (item.isMockup) {
-        titleRow.append(el('span', '[Mockup]', 'vf-mockup-pill'))
-      }
       left.append(titleRow, el('span', item.description, 'vf-cmdk-option-desc'))
 
       const right = el('div', undefined, 'vf-cmdk-option-meta')
@@ -1725,5 +1672,312 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     if (typeof contentCleanup === 'function') {
       contentCleanup()
     }
+  }
+}
+
+const DOCS_SECTION_ID_SET: ReadonlySet<string> = new Set([
+  'overview',
+  'getting-started',
+  'how-review-works',
+  'workspace-security',
+  'cli-sdk-mcp',
+  'api-reference',
+  'github-app',
+  'configuration',
+  'limitations',
+  'faq',
+  'roadmap-mockups',
+])
+
+const DOCS_SECTION_ALIAS_MAP: ReadonlyMap<string, string> = new Map<string, string>([
+  ['quickstart', 'getting-started'],
+  ['methodology', 'how-review-works'],
+  ['review', 'how-review-works'],
+  ['citations', 'how-review-works'],
+  ['bug-bank', 'how-review-works'],
+  ['eval', 'how-review-works'],
+  ['sandbox', 'workspace-security'],
+  ['security', 'workspace-security'],
+  ['secure', 'workspace-security'],
+  ['cli', 'cli-sdk-mcp'],
+  ['sdk', 'cli-sdk-mcp'],
+  ['mcp', 'cli-sdk-mcp'],
+  ['api', 'api-reference'],
+  ['github', 'github-app'],
+  ['config', 'configuration'],
+  ['self-hosting', 'configuration'],
+  ['roadmap', 'roadmap-mockups'],
+  ['mockups', 'roadmap-mockups'],
+  ['capabilities', 'roadmap-mockups'],
+  ['dashboard-capabilities', 'roadmap-mockups'],
+])
+
+function resolveDocsSlugLightweight(slug: string | undefined): string | undefined {
+  if (!slug) return undefined
+  const clean = slug.trim().toLowerCase().replace(/^\/+|\/+$/g, '')
+  if (!clean) return undefined
+  if (DOCS_SECTION_ID_SET.has(clean)) return clean
+  return DOCS_SECTION_ALIAS_MAP.get(clean)
+}
+
+/**
+ * Lightweight pathname matcher used by the main entrypoint so static route
+ * matching does not pull `landing.ts` or `docs-page.ts` into the entry bundle.
+ */
+export function resolveAppRoute(pathname: string): AppRoute {
+  if (pathname === '/') return { page: 'landing', notFound: false, pathname }
+  if (pathname === '/pricing' || pathname === '/pricing/') return { page: 'pricing' }
+  if (pathname === '/eval' || pathname === '/eval/') return { page: 'eval' }
+  if (pathname === '/docs' || pathname === '/docs/') return { page: 'docs' }
+  if (pathname.startsWith('/docs/')) {
+    // Preserve exact parity with landing.ts routeForPath: empty trailing-slash slugs like "/docs//" return 404.
+    const slug = pathname.slice('/docs/'.length).replace(/\/+$/, '')
+    const sectionId = resolveDocsSlugLightweight(slug)
+    if (sectionId) return { page: 'docs', sectionId }
+    return { page: 'landing', notFound: true, pathname }
+  }
+  if (pathname === '/dashboard' || pathname === '/dashboard/') return { page: 'dashboard' }
+  if (pathname === '/triage' || pathname === '/triage/') return { page: 'triage' }
+  if (pathname === '/automations' || pathname === '/automations/') return { page: 'automations' }
+  if (pathname === '/slack' || pathname === '/slack/') return { page: 'slack' }
+  if (pathname === '/analytics' || pathname === '/analytics/') return { page: 'analytics' }
+  if (pathname === '/review' || pathname === '/review/') return { page: 'review' }
+  if (pathname === '/verify' || pathname === '/verify/') return { page: 'verify' }
+  if (pathname === '/secure' || pathname === '/secure/') return { page: 'secure' }
+  if (pathname === '/secure/attack-surface' || pathname === '/secure/attack-surface/') {
+    return { page: 'secure-attack-surface' }
+  }
+  if (pathname === '/secure/supply-chain' || pathname === '/secure/supply-chain/') {
+    return { page: 'secure-supply-chain' }
+  }
+  if (pathname === '/workspace' || pathname === '/workspace/') return { page: 'workspace' }
+  if (pathname === '/missed-findings' || pathname === '/missed-findings/') {
+    return { page: 'missed-findings' }
+  }
+  if (pathname === '/scopes' || pathname === '/scopes/') return { page: 'scopes' }
+  if (pathname === '/settings' || pathname === '/settings/') return { page: 'settings' }
+  if (pathname === '/settings/billing' || pathname === '/settings/billing/') {
+    return { page: 'settings-billing' }
+  }
+  if (pathname === '/login' || pathname === '/login/') return { page: 'login' }
+  if (pathname === '/signup' || pathname === '/signup/') return { page: 'signup' }
+  return { page: 'landing', notFound: true, pathname }
+}
+
+export const ROUTE_LOADER_DELAY_MS = 120
+
+export type AsyncRouteCleanup = void | (() => void)
+
+export type AsyncRouteLoadOptions = Readonly<{
+  container: HTMLElement
+  label: string
+  fullPage?: boolean
+  load: (signal: AbortSignal) => Promise<() => AsyncRouteCleanup>
+  onMounted?: () => void
+}>
+
+export type AsyncRouteLoaderHooks = Readonly<{
+  delayMs?: number
+  setTimeoutFn?: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>
+  clearTimeoutFn?: (handle: ReturnType<typeof setTimeout>) => void
+}>
+
+export type AsyncRouteLoader = Readonly<{
+  beginNavigation: () => { token: number; signal: AbortSignal }
+  registerCleanup: (token: number, cleanup: (() => void) | undefined) => void
+  loadInto: (token: number, options: AsyncRouteLoadOptions) => Promise<boolean>
+  navigate: (options: AsyncRouteLoadOptions) => Promise<boolean>
+  currentToken: () => number
+  dispose: () => void
+}>
+
+function renderRouteLoadingState(container: HTMLElement, label: string, fullPage: boolean): void {
+  const wrap = el('div', undefined, fullPage ? 'vf-route-status vf-route-status--page' : 'vf-route-status')
+  wrap.setAttribute('role', 'status')
+  wrap.setAttribute('aria-live', 'polite')
+  wrap.dataset.routeState = 'loading'
+
+  const card = el('div', undefined, 'vf-route-status-card')
+  const row = el('div', undefined, 'vf-route-status-row')
+  const spinner = el('span', undefined, 'vf-route-spinner')
+  spinner.setAttribute('aria-hidden', 'true')
+  row.append(spinner, el('span', `Loading ${label}…`))
+  card.append(row)
+  wrap.append(card)
+  container.replaceChildren(wrap)
+}
+
+function renderRouteErrorState(
+  container: HTMLElement,
+  label: string,
+  fullPage: boolean,
+  signal: AbortSignal,
+  onRetry: () => void,
+): void {
+  const wrap = el('div', undefined, fullPage ? 'vf-route-status vf-route-status--page' : 'vf-route-status')
+  wrap.setAttribute('role', 'alert')
+  wrap.dataset.routeState = 'error'
+
+  const card = el('section', undefined, 'vf-route-status-card')
+  const title = el('h2', `Could not load ${label}`, 'vf-route-status-title')
+  const desc = el(
+    'p',
+    'The view module failed to download. Check your connection or try loading again.',
+    'vf-route-status-desc',
+  )
+  const retryBtn = el('button', 'Retry', 'vf-route-retry-btn')
+  retryBtn.type = 'button'
+  let retrying = false
+  retryBtn.addEventListener(
+    'click',
+    () => {
+      if (retrying) return
+      retrying = true
+      retryBtn.setAttribute('aria-disabled', 'true')
+      onRetry()
+    },
+    { signal },
+  )
+
+  card.append(title, desc, retryBtn)
+  wrap.append(card)
+  container.replaceChildren(wrap)
+}
+
+export function createAsyncRouteLoader(hooks: AsyncRouteLoaderHooks = {}): AsyncRouteLoader {
+  const delayMs = hooks.delayMs ?? ROUTE_LOADER_DELAY_MS
+  const setTimeoutFn =
+    hooks.setTimeoutFn ?? ((cb: () => void, ms: number) => globalThis.setTimeout(cb, ms))
+  const clearTimeoutFn =
+    hooks.clearTimeoutFn ?? ((handle: ReturnType<typeof setTimeout>) => globalThis.clearTimeout(handle))
+
+  let navToken = 0
+  let activeController: AbortController | undefined
+  let activeCleanups: (() => void)[] = []
+  let loadingTimer: ReturnType<typeof setTimeout> | undefined
+
+  const clearLoadingTimer = (): void => {
+    if (loadingTimer !== undefined) {
+      clearTimeoutFn(loadingTimer)
+      loadingTimer = undefined
+    }
+  }
+
+  const safeRunCleanup = (cleanup: (() => void) | undefined): void => {
+    if (!cleanup) return
+    try {
+      cleanup()
+    } catch {
+      // Isolate faulty route cleanup so outer shell teardown and next navigation still complete.
+    }
+  }
+
+  const runCleanups = (): void => {
+    const cleanups = activeCleanups
+    activeCleanups = []
+    for (let i = cleanups.length - 1; i >= 0; i -= 1) {
+      safeRunCleanup(cleanups[i])
+    }
+  }
+
+  const isCurrent = (token: number, signal: AbortSignal): boolean =>
+    token === navToken && !signal.aborted
+
+  const beginNavigation = (): { token: number; signal: AbortSignal } => {
+    navToken += 1
+    clearLoadingTimer()
+    activeController?.abort()
+    runCleanups()
+    const controller = new AbortController()
+    activeController = controller
+    return { token: navToken, signal: controller.signal }
+  }
+
+  const registerCleanup = (token: number, cleanup: (() => void) | undefined): void => {
+    if (!cleanup) return
+    if (token !== navToken || activeController?.signal.aborted) {
+      safeRunCleanup(cleanup)
+      return
+    }
+    activeCleanups.push(cleanup)
+  }
+
+  const loadInto = (token: number, options: AsyncRouteLoadOptions): Promise<boolean> => {
+    const controller = activeController
+    if (!controller || !isCurrent(token, controller.signal)) {
+      return Promise.resolve(false)
+    }
+    const { signal } = controller
+    const fullPage = Boolean(options.fullPage)
+    let attemptSeq = 0
+
+    const attemptLoad = async (): Promise<boolean> => {
+      if (!isCurrent(token, signal)) return false
+      const myAttempt = ++attemptSeq
+      clearLoadingTimer()
+
+      const myTimer = setTimeoutFn(() => {
+        if (loadingTimer === myTimer) loadingTimer = undefined
+        if (!isCurrent(token, signal) || attemptSeq !== myAttempt) return
+        renderRouteLoadingState(options.container, options.label, fullPage)
+      }, delayMs)
+      loadingTimer = myTimer
+
+      try {
+        const mountFn = await options.load(signal)
+        if (loadingTimer === myTimer) clearLoadingTimer()
+        if (!isCurrent(token, signal) || attemptSeq !== myAttempt) {
+          return false
+        }
+        const cleanup = mountFn()
+        if (!isCurrent(token, signal) || attemptSeq !== myAttempt) {
+          if (typeof cleanup === 'function') safeRunCleanup(cleanup)
+          return false
+        }
+        if (typeof cleanup === 'function') {
+          activeCleanups.push(cleanup)
+        }
+        try {
+          options.onMounted?.()
+        } catch {
+          // Post-mount hooks (e.g. hash scrolling) must not tear down an already-mounted view.
+        }
+        return true
+      } catch {
+        if (loadingTimer === myTimer) clearLoadingTimer()
+        if (!isCurrent(token, signal) || attemptSeq !== myAttempt) {
+          return false
+        }
+        renderRouteErrorState(options.container, options.label, fullPage, signal, () => {
+          if (!isCurrent(token, signal) || attemptSeq !== myAttempt) return
+          void attemptLoad()
+        })
+        return false
+      }
+    }
+
+    return attemptLoad()
+  }
+
+  const navigate = (options: AsyncRouteLoadOptions): Promise<boolean> => {
+    const { token } = beginNavigation()
+    return loadInto(token, options)
+  }
+
+  const dispose = (): void => {
+    navToken += 1
+    clearLoadingTimer()
+    activeController?.abort()
+    activeController = undefined
+    runCleanups()
+  }
+
+  return {
+    beginNavigation,
+    registerCleanup,
+    loadInto,
+    navigate,
+    currentToken: () => navToken,
+    dispose,
   }
 }
