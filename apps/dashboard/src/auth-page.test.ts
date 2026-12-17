@@ -351,6 +351,8 @@ describe('auth-page validation, rendering, and submission', () => {
   })
 
   it('enforces [hidden] display:none !important and :focus-visible outlines in auth.css', () => {
+    expect(authCss).toContain('.vf-auth-root [hidden]')
+    expect(authCss).toContain('.vf-user-dash [hidden]')
     expect(authCss).toContain('display: none !important;')
     expect(authCss).toContain(':focus-visible')
     expect(authCss).not.toContain('outline: none')

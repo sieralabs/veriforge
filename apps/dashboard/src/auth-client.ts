@@ -1,4 +1,8 @@
-import { setActiveReviewStorageUser, type SessionReviewEntry } from './session-reviews'
+import {
+  normalizeSessionReviewEntry,
+  setActiveReviewStorageUser,
+  type SessionReviewEntry,
+} from './session-reviews'
 
 export type AuthPlan = 'free' | 'pro' | 'team'
 export type SeverityThreshold = 'low' | 'medium' | 'high' | 'critical'
@@ -98,13 +102,13 @@ const VALID_THRESHOLDS: ReadonlySet<string> = new Set<SeverityThreshold>([
   'critical',
 ])
 
-export function normalizePlan(raw: string | null | undefined): AuthPlan {
-  const normalized = raw?.trim().toLowerCase() ?? ''
+export function normalizePlan(raw: unknown): AuthPlan {
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
   return VALID_PLANS.has(normalized) ? (normalized as AuthPlan) : 'free'
 }
 
-export function normalizeSeverityThreshold(raw: string | null | undefined): SeverityThreshold {
-  const normalized = raw?.trim().toLowerCase() ?? ''
+export function normalizeSeverityThreshold(raw: unknown): SeverityThreshold {
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
   return VALID_THRESHOLDS.has(normalized) ? (normalized as SeverityThreshold) : 'medium'
 }
 
@@ -115,12 +119,18 @@ export function planDisplayLabel(plan: AuthPlan): string {
 }
 
 export function userInitials(user: Pick<AuthUser, 'display_name' | 'email'>): string {
-  const source = user.display_name.trim() || user.email.split('@')[0]?.trim() || 'VF'
+  const displayName = typeof user.display_name === 'string' ? user.display_name.trim() : ''
+  const emailLocal =
+    typeof user.email === 'string' ? (user.email.split('@')[0]?.trim() ?? '') : ''
+  const source = displayName || emailLocal || 'VF'
   const parts = source.split(/[\s._-]+/).filter(Boolean)
   if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ''}${parts[1]![0] ?? ''}`.toUpperCase()
+    const first = Array.from(parts[0]!)[0] ?? ''
+    const second = Array.from(parts[1]!)[0] ?? ''
+    const combined = `${first}${second}`.toUpperCase()
+    if (combined) return combined
   }
-  return source.slice(0, 2).toUpperCase()
+  return Array.from(source).slice(0, 2).join('').toUpperCase() || 'VF'
 }
 
 export function sanitizeNextPath(
@@ -162,6 +172,105 @@ export function buildAuthHref(
   return query ? `/${mode}?${query}` : `/${mode}`
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function nonNegInt(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fallback
+}
+
+export function parseAuthUser(raw: unknown, status = 502): AuthUser {
+  if (!isRecord(raw)) {
+    throw new AuthApiError('Invalid user profile returned by server.', status, 'invalid_response')
+  }
+  const id = typeof raw.id === 'string' ? raw.id.trim() : ''
+  const email = typeof raw.email === 'string' ? raw.email.trim() : ''
+  if (!id || !email) {
+    throw new AuthApiError('User profile is missing required identity fields.', status, 'invalid_response')
+  }
+  return {
+    id,
+    email,
+    display_name: typeof raw.display_name === 'string' ? raw.display_name : '',
+    workspace_slug: typeof raw.workspace_slug === 'string' ? raw.workspace_slug.trim() : '',
+    plan: normalizePlan(raw.plan),
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : '',
+  }
+}
+
+export function parseDashboardSummary(raw: unknown, status = 502): DashboardSummary {
+  if (!isRecord(raw)) {
+    throw new AuthApiError('Invalid dashboard summary returned by server.', status, 'invalid_response')
+  }
+  return {
+    total_reviews: nonNegInt(raw.total_reviews),
+    completed_reviews: nonNegInt(raw.completed_reviews),
+    total_findings: nonNegInt(raw.total_findings),
+    high_critical_findings: nonNegInt(raw.high_critical_findings),
+    repositories_count: nonNegInt(raw.repositories_count),
+  }
+}
+
+export function parseUserRepository(raw: unknown, status = 502): UserRepository {
+  if (!isRecord(raw)) {
+    throw new AuthApiError('Invalid repository object returned by server.', status, 'invalid_response')
+  }
+  const id = typeof raw.id === 'string' ? raw.id.trim() : ''
+  const fullName = typeof raw.full_name === 'string' ? raw.full_name.trim() : ''
+  if (!id || !fullName) {
+    throw new AuthApiError('Repository record is missing required fields.', status, 'invalid_response')
+  }
+  const defaultBranch =
+    typeof raw.default_branch === 'string' && raw.default_branch.trim()
+      ? raw.default_branch.trim()
+      : 'main'
+  return {
+    id,
+    full_name: fullName,
+    default_branch: defaultBranch,
+    auto_review: typeof raw.auto_review === 'boolean' ? raw.auto_review : true,
+    added_at: typeof raw.added_at === 'string' ? raw.added_at : '',
+  }
+}
+
+export function parseUserPreferences(raw: unknown, status = 502): UserPreferences {
+  if (!isRecord(raw)) {
+    throw new AuthApiError('Invalid workspace preferences returned by server.', status, 'invalid_response')
+  }
+  return {
+    severity_threshold: normalizeSeverityThreshold(raw.severity_threshold),
+    auto_review_prs: typeof raw.auto_review_prs === 'boolean' ? raw.auto_review_prs : true,
+    email_digest: typeof raw.email_digest === 'boolean' ? raw.email_digest : false,
+  }
+}
+
+export function parseUserDashboardPayload(raw: unknown, status = 502): UserDashboardPayload {
+  if (!isRecord(raw)) {
+    throw new AuthApiError('Invalid dashboard payload returned by server.', status, 'invalid_response')
+  }
+  const user = parseAuthUser(raw.user, status)
+  const summary = parseDashboardSummary(raw.summary, status)
+  if (!Array.isArray(raw.reviews) || !Array.isArray(raw.repositories)) {
+    throw new AuthApiError(
+      'Dashboard payload is missing valid reviews or repositories collections.',
+      status,
+      'invalid_response',
+    )
+  }
+  const reviews: UserReviewRecord[] = []
+  for (const item of raw.reviews) {
+    const normalized = normalizeSessionReviewEntry(item)
+    if (normalized) reviews.push(normalized)
+  }
+  const repositories: UserRepository[] = []
+  for (const item of raw.repositories) {
+    repositories.push(parseUserRepository(item, status))
+  }
+  const preferences = parseUserPreferences(raw.preferences, status)
+  return { user, summary, reviews, repositories, preferences }
+}
+
 type AuthListener = (user: AuthUser | null) => void
 
 let cachedAuthUser: AuthUser | null = null
@@ -177,18 +286,19 @@ export function isAuthBootstrapped(): boolean {
 }
 
 export function setCachedAuthUser(user: AuthUser | null, bootstrapped = true): void {
-  const prevId = cachedAuthUser?.id ?? null
-  const prevName = cachedAuthUser?.display_name ?? null
-  const prevPlan = cachedAuthUser?.plan ?? null
+  const prev = cachedAuthUser
+  const changed =
+    (prev?.id ?? null) !== (user?.id ?? null) ||
+    (prev?.email ?? null) !== (user?.email ?? null) ||
+    (prev?.display_name ?? null) !== (user?.display_name ?? null) ||
+    (prev?.workspace_slug ?? null) !== (user?.workspace_slug ?? null) ||
+    (prev?.plan ?? null) !== (user?.plan ?? null)
+
   cachedAuthUser = user
   authBootstrapped = bootstrapped
   setActiveReviewStorageUser(user?.id)
 
-  if (
-    prevId !== (user?.id ?? null) ||
-    prevName !== (user?.display_name ?? null) ||
-    prevPlan !== (user?.plan ?? null)
-  ) {
+  if (changed) {
     for (const listener of authListeners) {
       try {
         listener(cachedAuthUser)
@@ -261,11 +371,11 @@ async function parseErrorBody(response: Response): Promise<{ message: string; co
   }
 }
 
-async function requestJson<T>(
+async function requestJson(
   url: string,
   init: Readonly<{ method: string; body?: unknown }>,
   options: AuthRequestOptions = {},
-): Promise<T> {
+): Promise<{ status: number; data: unknown }> {
   const fetchFn = resolveFetch(options.fetchImpl)
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -298,7 +408,8 @@ async function requestJson<T>(
   }
 
   try {
-    return (await response.json()) as T
+    const data: unknown = await response.json()
+    return { status: response.status, data }
   } catch {
     throw new AuthApiError('Received an invalid JSON response from Veriforge.', response.status, 'invalid_json')
   }
@@ -306,12 +417,13 @@ async function requestJson<T>(
 
 export async function fetchAuthMe(options: AuthRequestOptions = {}): Promise<AuthSessionState> {
   try {
-    const data = await requestJson<{ authenticated?: boolean; user?: AuthUser | null }>(
-      '/v1/auth/me',
-      { method: 'GET' },
-      options,
-    )
-    const user = data.authenticated && data.user ? data.user : null
+    const { status, data } = await requestJson('/v1/auth/me', { method: 'GET' }, options)
+    if (!isRecord(data) || typeof data.authenticated !== 'boolean') {
+      throw new AuthApiError('Invalid authentication session payload.', status, 'invalid_response')
+    }
+    const user = data.authenticated && data.user !== null && data.user !== undefined
+      ? parseAuthUser(data.user, status)
+      : null
     setCachedAuthUser(user, true)
     return { authenticated: Boolean(user), user }
   } catch (error) {
@@ -327,33 +439,44 @@ export async function signupAccount(
   payload: SignupPayload,
   options: AuthRequestOptions = {},
 ): Promise<AuthUser> {
-  const data = await requestJson<{ user: AuthUser }>(
+  const { status, data } = await requestJson(
     '/v1/auth/signup',
     { method: 'POST', body: payload },
     options,
   )
-  setCachedAuthUser(data.user, true)
-  return data.user
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid signup response.', status, 'invalid_response')
+  }
+  const user = parseAuthUser(data.user, status)
+  setCachedAuthUser(user, true)
+  return user
 }
 
 export async function loginAccount(
   payload: LoginPayload,
   options: AuthRequestOptions = {},
 ): Promise<AuthUser> {
-  const data = await requestJson<{ user: AuthUser }>(
+  const { status, data } = await requestJson(
     '/v1/auth/login',
     { method: 'POST', body: payload },
     options,
   )
-  setCachedAuthUser(data.user, true)
-  return data.user
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid login response.', status, 'invalid_response')
+  }
+  const user = parseAuthUser(data.user, status)
+  setCachedAuthUser(user, true)
+  return user
 }
 
 export async function logoutAccount(
   options: AuthRequestOptions = {},
 ): Promise<Readonly<{ ok: boolean }>> {
   try {
-    const data = await requestJson<{ ok?: boolean }>('/v1/auth/logout', { method: 'POST' }, options)
+    const { status, data } = await requestJson('/v1/auth/logout', { method: 'POST' }, options)
+    if (!isRecord(data)) {
+      throw new AuthApiError('Invalid logout response.', status, 'invalid_response')
+    }
     setCachedAuthUser(null, true)
     return { ok: data.ok !== false }
   } catch (error) {
@@ -368,34 +491,43 @@ export async function logoutAccount(
 export async function fetchMyDashboard(
   options: AuthRequestOptions = {},
 ): Promise<UserDashboardPayload> {
-  const data = await requestJson<UserDashboardPayload>('/v1/me/dashboard', { method: 'GET' }, options)
-  if (data.user) {
-    setCachedAuthUser(data.user, true)
-  }
-  return data
+  const { status, data } = await requestJson('/v1/me/dashboard', { method: 'GET' }, options)
+  const payload = parseUserDashboardPayload(data, status)
+  setCachedAuthUser(payload.user, true)
+  return payload
 }
 
 export async function syncUserReview(
   review: UserReviewRecord,
   options: AuthRequestOptions = {},
 ): Promise<UserReviewRecord> {
-  const data = await requestJson<{ review: UserReviewRecord }>(
+  const { status, data } = await requestJson(
     '/v1/me/reviews',
     { method: 'POST', body: review },
     options,
   )
-  return data.review
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid review sync response.', status, 'invalid_response')
+  }
+  const normalized = normalizeSessionReviewEntry(data.review)
+  if (!normalized) {
+    throw new AuthApiError('Server returned an invalid review record.', status, 'invalid_response')
+  }
+  return normalized
 }
 
 export async function deleteUserReview(
   jobId: string,
   options: AuthRequestOptions = {},
 ): Promise<Readonly<{ deleted: boolean }>> {
-  const data = await requestJson<{ deleted?: boolean }>(
+  const { status, data } = await requestJson(
     `/v1/me/reviews/${encodeURIComponent(jobId)}`,
     { method: 'DELETE' },
     options,
   )
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid delete review response.', status, 'invalid_response')
+  }
   return { deleted: data.deleted !== false }
 }
 
@@ -403,23 +535,29 @@ export async function addUserRepository(
   payload: AddRepositoryPayload,
   options: AuthRequestOptions = {},
 ): Promise<UserRepository> {
-  const data = await requestJson<{ repository: UserRepository }>(
+  const { status, data } = await requestJson(
     '/v1/me/repositories',
     { method: 'POST', body: payload },
     options,
   )
-  return data.repository
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid add repository response.', status, 'invalid_response')
+  }
+  return parseUserRepository(data.repository, status)
 }
 
 export async function deleteUserRepository(
   repoId: string,
   options: AuthRequestOptions = {},
 ): Promise<Readonly<{ deleted: boolean }>> {
-  const data = await requestJson<{ deleted?: boolean }>(
+  const { status, data } = await requestJson(
     `/v1/me/repositories/${encodeURIComponent(repoId)}`,
     { method: 'DELETE' },
     options,
   )
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid delete repository response.', status, 'invalid_response')
+  }
   return { deleted: data.deleted !== false }
 }
 
@@ -427,13 +565,16 @@ export async function updateUserPreferences(
   payload: UpdatePreferencesPayload,
   options: AuthRequestOptions = {},
 ): Promise<Readonly<{ user: AuthUser; preferences: UserPreferences }>> {
-  const data = await requestJson<{ user: AuthUser; preferences: UserPreferences }>(
+  const { status, data } = await requestJson(
     '/v1/me/preferences',
     { method: 'PATCH', body: payload },
     options,
   )
-  if (data.user) {
-    setCachedAuthUser(data.user, true)
+  if (!isRecord(data)) {
+    throw new AuthApiError('Invalid preferences update response.', status, 'invalid_response')
   }
-  return data
+  const user = parseAuthUser(data.user, status)
+  const preferences = parseUserPreferences(data.preferences, status)
+  setCachedAuthUser(user, true)
+  return { user, preferences }
 }

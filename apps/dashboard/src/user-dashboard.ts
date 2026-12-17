@@ -15,20 +15,50 @@ import {
   type UserReviewRecord,
 } from './auth-client'
 
-const REPO_FULL_NAME_PATTERN = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/
+const GITHUB_OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
+const GITHUB_REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/
+const GITHUB_PR_URL_PATTERN =
+  /^https:\/\/github\.com\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/pull\/[1-9][0-9]*\/?$/
+const BRANCH_FORBIDDEN_CHARS = /[\u0000-\u0020\u007F~^:?*[\\\s]/
+
+function isValidRepoSegment(repo: string): boolean {
+  if (!GITHUB_REPO_PATTERN.test(repo)) return false
+  if (repo === '.' || repo === '..') return false
+  if (repo.startsWith('.') || repo.endsWith('.')) return false
+  return true
+}
 
 export function isValidRepoFullName(value: string): boolean {
-  return REPO_FULL_NAME_PATTERN.test(value.trim())
+  const trimmed = value.trim()
+  const parts = trimmed.split('/')
+  if (parts.length !== 2) return false
+  const [owner, repo] = parts
+  if (!owner || !repo) return false
+  if (!GITHUB_OWNER_PATTERN.test(owner)) return false
+  return isValidRepoSegment(repo)
+}
+
+export function isValidGitHubPrUrl(value: string): boolean {
+  const trimmed = value.trim()
+  const match = GITHUB_PR_URL_PATTERN.exec(trimmed)
+  if (!match) return false
+  const repo = match[2]
+  return Boolean(repo && isValidRepoSegment(repo))
+}
+
+export function isValidGitBranchName(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 120) return false
+  if (BRANCH_FORBIDDEN_CHARS.test(trimmed)) return false
+  if (trimmed.startsWith('-') || trimmed.startsWith('/') || trimmed.endsWith('/')) return false
+  if (trimmed.includes('..') || trimmed.includes('//') || trimmed.includes('@{')) return false
+  if (trimmed.endsWith('.') || trimmed.endsWith('.lock')) return false
+  return true
 }
 
 function isSafeHttpsGitHubUrl(raw: string | undefined): raw is string {
   if (!raw) return false
-  try {
-    const parsed = new URL(raw)
-    return parsed.protocol === 'https:' && parsed.hostname === 'github.com'
-  } catch {
-    return false
-  }
+  return isValidGitHubPrUrl(raw)
 }
 
 function formatDate(iso: string | undefined): string {
@@ -55,6 +85,65 @@ function statusPillClass(status: string): string {
   return 'vf-ud-status-pill is-pending'
 }
 
+type FocusSnapshot = Readonly<{
+  focusKey?: string
+  id?: string
+}>
+
+function captureActiveFocus(container: HTMLElement): FocusSnapshot | null {
+  if (typeof document === 'undefined') return null
+  const active = document.activeElement as
+    | (HTMLElement & { dataset?: Record<string, string>; id?: string })
+    | null
+  if (!active) return null
+  const isInside =
+    typeof container.contains === 'function' ? container.contains(active) : active === container
+  if (!isInside) return null
+  const focusKey = active.dataset?.focusKey?.trim() || undefined
+  const id = typeof active.id === 'string' && active.id.trim() ? active.id.trim() : undefined
+  if (!focusKey && !id) return null
+  return { focusKey, id }
+}
+
+function findFocusableBySnapshot(root: HTMLElement, snapshot: FocusSnapshot): HTMLElement | null {
+  if (typeof root.querySelector === 'function') {
+    const escapeCss = (val: string): string =>
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(val)
+        : val.replace(/["\\]/g, '\\$&')
+    if (snapshot.focusKey) {
+      const byKey = root.querySelector<HTMLElement>(`[data-focus-key="${escapeCss(snapshot.focusKey)}"]`)
+      if (byKey) return byKey
+    }
+    if (snapshot.id) {
+      const byId = root.querySelector<HTMLElement>(`#${escapeCss(snapshot.id)}`)
+      if (byId) return byId
+    }
+  }
+  const walk = (node: unknown): HTMLElement | null => {
+    if (!node || typeof node !== 'object') return null
+    const candidate = node as HTMLElement & { children?: ArrayLike<unknown> }
+    if (snapshot.focusKey && candidate.dataset?.focusKey === snapshot.focusKey) return candidate
+    if (snapshot.id && candidate.id === snapshot.id) return candidate
+    if (candidate.children) {
+      for (let i = 0; i < candidate.children.length; i += 1) {
+        const hit = walk(candidate.children[i])
+        if (hit) return hit
+      }
+    }
+    return null
+  }
+  return walk(root)
+}
+
+function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
+  if (!snapshot) return
+  const target = findFocusableBySnapshot(root, snapshot)
+  if (target && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true })
+  }
+}
+
 export type MountUserDashboardOptions = Readonly<{
   onNavigate?: (path: string) => void
   onUnauthorized?: () => void
@@ -70,6 +159,9 @@ export function mountUserDashboardPage(
   const { signal } = controller
 
   let data: UserDashboardPayload | null = null
+  let loadEpoch = 0
+  let launcherFeedback: { tone: 'error'; message: string } | null = null
+  let launcherDraft = ''
   let repoFeedback: { tone: 'ok' | 'error'; message: string } | null = null
   let reviewFeedback: { tone: 'ok' | 'error'; message: string } | null = null
   let prefsFeedback: { tone: 'ok' | 'error'; message: string } | null = null
@@ -79,16 +171,24 @@ export function mountUserDashboardPage(
   let deletingRepoId: string | null = null
   let renderController: AbortController | null = null
 
+  // Register a single mount-level abort listener so re-renders never accumulate listeners.
+  signal.addEventListener(
+    'abort',
+    () => {
+      renderController?.abort()
+    },
+    { once: true },
+  )
+
   function resetRenderListeners(): AbortSignal {
     renderController?.abort()
     renderController = new AbortController()
-    signal.addEventListener('abort', () => renderController?.abort(), { once: true })
     return renderController.signal
   }
 
   function renderLoading(): void {
     resetRenderListeners()
-    const root = el('div', undefined, 'vf-ud-root')
+    const root = el('div', undefined, 'vf-ud-root vf-user-dash')
     const panel = el('section', undefined, 'vf-ud-panel')
     const head = el('div', undefined, 'vf-ud-panel-head')
     const copyWrap = el('div')
@@ -104,7 +204,7 @@ export function mountUserDashboardPage(
 
   function renderLoadError(error: unknown): void {
     const rSignal = resetRenderListeners()
-    const root = el('div', undefined, 'vf-ud-root')
+    const root = el('div', undefined, 'vf-ud-root vf-user-dash')
     const panel = el('section', undefined, 'vf-ud-panel')
     const head = el('div', undefined, 'vf-ud-panel-head')
     const copyWrap = el('div')
@@ -115,6 +215,7 @@ export function mountUserDashboardPage(
     copyWrap.append(el('h2', 'Unable to load personal dashboard'), el('p', message))
     const retryBtn = el('button', 'Try again', 'vf-ud-btn vf-ud-btn-primary') as HTMLButtonElement
     retryBtn.type = 'button'
+    retryBtn.dataset.focusKey = 'dashboard-retry'
     retryBtn.addEventListener('click', () => void loadDashboard(), { signal: rSignal })
     head.append(copyWrap, retryBtn)
     panel.append(head)
@@ -125,28 +226,71 @@ export function mountUserDashboardPage(
   function renderDashboard(): void {
     if (!data || signal.aborted) return
     const payload = data
+    const focusSnapshot = captureActiveFocus(container)
     const rSignal = resetRenderListeners()
 
-    const root = el('div', undefined, 'vf-ud-root')
-    root.dataset.workspaceSlug = payload.user.workspace_slug
+    const safeUser = payload.user
+    const rawEmail = typeof safeUser?.email === 'string' ? safeUser.email.trim() : ''
+    const rawDisplayName =
+      typeof safeUser?.display_name === 'string' ? safeUser.display_name.trim() : ''
+    const displayName = rawDisplayName || rawEmail.split('@')[0]?.trim() || 'My'
+    const workspaceSlug =
+      typeof safeUser?.workspace_slug === 'string' && safeUser.workspace_slug.trim()
+        ? safeUser.workspace_slug.trim()
+        : 'personal'
+    const safePlan: AuthPlan = normalizePlan(safeUser?.plan)
+    const safeReviews: readonly UserReviewRecord[] = Array.isArray(payload.reviews)
+      ? payload.reviews
+      : []
+    const safeRepos: readonly UserRepository[] = Array.isArray(payload.repositories)
+      ? payload.repositories
+      : []
+    const safeSummary = {
+      total_reviews:
+        typeof payload.summary?.total_reviews === 'number'
+          ? payload.summary.total_reviews
+          : safeReviews.length,
+      completed_reviews:
+        typeof payload.summary?.completed_reviews === 'number'
+          ? payload.summary.completed_reviews
+          : safeReviews.filter((r) => r.status === 'completed').length,
+      total_findings:
+        typeof payload.summary?.total_findings === 'number' ? payload.summary.total_findings : 0,
+      high_critical_findings:
+        typeof payload.summary?.high_critical_findings === 'number'
+          ? payload.summary.high_critical_findings
+          : 0,
+      repositories_count:
+        typeof payload.summary?.repositories_count === 'number'
+          ? payload.summary.repositories_count
+          : safeRepos.length,
+    }
+    const safePrefs = {
+      severity_threshold: normalizeSeverityThreshold(payload.preferences?.severity_threshold),
+      auto_review_prs:
+        typeof payload.preferences?.auto_review_prs === 'boolean'
+          ? payload.preferences.auto_review_prs
+          : true,
+      email_digest:
+        typeof payload.preferences?.email_digest === 'boolean'
+          ? payload.preferences.email_digest
+          : false,
+    }
+
+    const root = el('div', undefined, 'vf-ud-root vf-user-dash')
+    root.dataset.workspaceSlug = workspaceSlug
 
     // 1. Personal Workspace Header
     const header = el('header', undefined, 'vf-ud-header')
     const identity = el('div', undefined, 'vf-ud-identity')
     const titleRow = el('div', undefined, 'vf-ud-title-row')
-    const displayName =
-      payload.user.display_name.trim() || payload.user.email.split('@')[0] || 'My'
     const h1 = el('h1', `${displayName}'s Dashboard`)
-    const planPill = el(
-      'span',
-      planDisplayLabel(payload.user.plan),
-      `vf-plan-pill is-${payload.user.plan}`,
-    )
+    const planPill = el('span', planDisplayLabel(safePlan), `vf-plan-pill is-${safePlan}`)
     titleRow.append(h1, planPill)
 
     const metaRow = el('div', undefined, 'vf-ud-meta-row')
-    const slugBadge = el('span', payload.user.workspace_slug, 'vf-ud-slug-badge')
-    const emailText = el('span', payload.user.email)
+    const slugBadge = el('span', workspaceSlug, 'vf-ud-slug-badge')
+    const emailText = el('span', rawEmail || 'Personal account')
     const tenantBadge = el('span', undefined, 'vf-auth-isolation-pill')
     const tenantDot = el('span', undefined, 'vf-auth-isolation-dot')
     tenantDot.setAttribute('aria-hidden', 'true')
@@ -164,25 +308,25 @@ export function mountUserDashboardPage(
     const kpiDefs = [
       {
         label: 'Reviews Run',
-        value: String(payload.summary.total_reviews),
-        hint: `${payload.summary.completed_reviews} completed`,
+        value: String(safeSummary.total_reviews),
+        hint: `${safeSummary.completed_reviews} completed`,
         tone: '',
       },
       {
         label: 'Findings Verified',
-        value: String(payload.summary.total_findings),
+        value: String(safeSummary.total_findings),
         hint: 'Citation-checked across your reviews',
         tone: 'is-emerald',
       },
       {
         label: 'High / Critical',
-        value: String(payload.summary.high_critical_findings),
+        value: String(safeSummary.high_critical_findings),
         hint: 'Priority security & reliability defects',
         tone: 'is-amber',
       },
       {
         label: 'Tracked Repos',
-        value: String(payload.summary.repositories_count),
+        value: String(safeSummary.repositories_count),
         hint: 'Scoped to your isolated workspace',
         tone: '',
       },
@@ -212,25 +356,55 @@ export function mountUserDashboardPage(
     launcherHead.append(launcherHeadText)
 
     const launcherForm = el('form', undefined, 'vf-ud-launcher-form') as HTMLFormElement
+    launcherForm.noValidate = true
     const launcherInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
+    launcherInput.id = 'vf-ud-launcher-pr'
+    launcherInput.dataset.focusKey = 'launcher-pr-input'
     launcherInput.type = 'url'
     launcherInput.name = 'pr_url'
+    launcherInput.value = launcherDraft
     launcherInput.placeholder = 'https://github.com/owner/repo/pull/123'
     launcherInput.setAttribute('aria-label', 'GitHub pull request URL')
-    const launcherBtn = el('button', 'Run Verified Review →', 'vf-ud-btn vf-ud-btn-primary') as HTMLButtonElement
+    const launcherBtn = el(
+      'button',
+      'Run Verified Review →',
+      'vf-ud-btn vf-ud-btn-primary',
+    ) as HTMLButtonElement
     launcherBtn.type = 'submit'
+    launcherBtn.dataset.focusKey = 'launcher-submit'
     launcherForm.append(launcherInput, launcherBtn)
     launcherForm.addEventListener(
       'submit',
       (event) => {
         event.preventDefault()
         const rawUrl = launcherInput.value.trim()
-        const target = rawUrl ? `/review?pr=${encodeURIComponent(rawUrl)}` : '/review'
-        options.onNavigate?.(target)
+        launcherDraft = rawUrl
+        if (!rawUrl) {
+          launcherFeedback = null
+          options.onNavigate?.('/review')
+          return
+        }
+        if (!isValidGitHubPrUrl(rawUrl)) {
+          launcherFeedback = {
+            tone: 'error',
+            message:
+              'Enter a valid public GitHub pull request URL (e.g. https://github.com/owner/repo/pull/123).',
+          }
+          renderDashboard()
+          return
+        }
+        launcherFeedback = null
+        launcherDraft = ''
+        options.onNavigate?.(`/review?pr=${encodeURIComponent(rawUrl)}`)
       },
       { signal: rSignal },
     )
     launcherPanel.append(launcherHead, launcherForm)
+    if (launcherFeedback) {
+      const fb = el('div', launcherFeedback.message, 'vf-ud-feedback is-error')
+      fb.setAttribute('role', 'alert')
+      launcherPanel.append(fb)
+    }
 
     // 4. Main 2-column grid: Left = My Review History, Right = My Repositories + Preferences
     const grid = el('div', undefined, 'vf-ud-grid')
@@ -253,7 +427,7 @@ export function mountUserDashboardPage(
       reviewsPanel.append(fb)
     }
 
-    if (payload.reviews.length === 0) {
+    if (safeReviews.length === 0) {
       reviewsPanel.append(
         el(
           'div',
@@ -263,7 +437,7 @@ export function mountUserDashboardPage(
       )
     } else {
       const reviewList = el('div', undefined, 'vf-ud-list')
-      for (const review of payload.reviews) {
+      for (const review of safeReviews) {
         reviewList.append(buildReviewRow(review, rSignal))
       }
       reviewsPanel.append(reviewList)
@@ -286,18 +460,27 @@ export function mountUserDashboardPage(
     const repoForm = el('form', undefined, 'vf-ud-repo-form') as HTMLFormElement
     repoForm.noValidate = true
     const repoInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
+    repoInput.id = 'vf-ud-repo-name'
+    repoInput.dataset.focusKey = 'repo-name-input'
     repoInput.type = 'text'
     repoInput.name = 'full_name'
     repoInput.placeholder = 'owner/repo'
     repoInput.setAttribute('aria-label', 'Repository owner/repo')
     const branchInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
+    branchInput.id = 'vf-ud-repo-branch'
+    branchInput.dataset.focusKey = 'repo-branch-input'
     branchInput.type = 'text'
     branchInput.name = 'default_branch'
     branchInput.value = 'main'
     branchInput.placeholder = 'main'
     branchInput.setAttribute('aria-label', 'Default branch')
-    const addRepoBtn = el('button', busyRepo ? 'Adding…' : 'Add Repo', 'vf-ud-btn vf-ud-btn-primary') as HTMLButtonElement
+    const addRepoBtn = el(
+      'button',
+      busyRepo ? 'Adding…' : 'Add Repo',
+      'vf-ud-btn vf-ud-btn-primary',
+    ) as HTMLButtonElement
     addRepoBtn.type = 'submit'
+    addRepoBtn.dataset.focusKey = 'repo-add-btn'
     addRepoBtn.disabled = busyRepo
     repoForm.append(repoInput, branchInput, addRepoBtn)
     repoForm.addEventListener(
@@ -308,7 +491,19 @@ export function mountUserDashboardPage(
         const fullName = repoInput.value.trim()
         const defaultBranch = branchInput.value.trim() || 'main'
         if (!isValidRepoFullName(fullName)) {
-          repoFeedback = { tone: 'error', message: 'Enter a repository in owner/repo format (e.g. veriforgeai/veriforge).' }
+          repoFeedback = {
+            tone: 'error',
+            message: 'Enter a valid repository in owner/repo format (e.g. veriforgeai/veriforge).',
+          }
+          renderDashboard()
+          return
+        }
+        if (!isValidGitBranchName(defaultBranch)) {
+          repoFeedback = {
+            tone: 'error',
+            message:
+              'Enter a valid git branch name (max 120 chars, no spaces, "..", "@{", leading "-"/"/", or trailing "."/".lock").',
+          }
           renderDashboard()
           return
         }
@@ -345,7 +540,7 @@ export function mountUserDashboardPage(
       reposPanel.append(fb)
     }
 
-    if (payload.repositories.length === 0) {
+    if (safeRepos.length === 0) {
       reposPanel.append(
         el(
           'div',
@@ -355,7 +550,7 @@ export function mountUserDashboardPage(
       )
     } else {
       const repoList = el('div', undefined, 'vf-ud-list')
-      for (const repo of payload.repositories) {
+      for (const repo of safeRepos) {
         repoList.append(buildRepoRow(repo, rSignal))
       }
       reposPanel.append(repoList)
@@ -379,9 +574,10 @@ export function mountUserDashboardPage(
     nameLabel.htmlFor = 'vf-ud-display-name'
     const nameInput = el('input', undefined, 'vf-ud-input') as HTMLInputElement
     nameInput.id = 'vf-ud-display-name'
+    nameInput.dataset.focusKey = 'prefs-display-name'
     nameInput.name = 'display_name'
     nameInput.type = 'text'
-    nameInput.value = payload.user.display_name
+    nameInput.value = rawDisplayName
     nameField.append(nameLabel, nameInput)
 
     const planField = el('div', undefined, 'vf-auth-field')
@@ -389,6 +585,7 @@ export function mountUserDashboardPage(
     planLabel.htmlFor = 'vf-ud-plan'
     const planSelect = el('select', undefined, 'vf-ud-select') as HTMLSelectElement
     planSelect.id = 'vf-ud-plan'
+    planSelect.dataset.focusKey = 'prefs-plan'
     planSelect.name = 'plan'
     for (const [val, label] of [
       ['free', 'Free ($0)'],
@@ -397,10 +594,10 @@ export function mountUserDashboardPage(
     ] as const) {
       const opt = el('option', label) as HTMLOptionElement
       opt.value = val
-      if (payload.user.plan === val) opt.selected = true
+      if (safePlan === val) opt.selected = true
       planSelect.append(opt)
     }
-    planSelect.value = payload.user.plan
+    planSelect.value = safePlan
     planField.append(planLabel, planSelect)
 
     const sevField = el('div', undefined, 'vf-auth-field')
@@ -408,6 +605,7 @@ export function mountUserDashboardPage(
     sevLabel.htmlFor = 'vf-ud-severity'
     const sevSelect = el('select', undefined, 'vf-ud-select') as HTMLSelectElement
     sevSelect.id = 'vf-ud-severity'
+    sevSelect.dataset.focusKey = 'prefs-severity'
     sevSelect.name = 'severity_threshold'
     for (const [val, label] of [
       ['low', 'Low & above'],
@@ -417,24 +615,26 @@ export function mountUserDashboardPage(
     ] as const) {
       const opt = el('option', label) as HTMLOptionElement
       opt.value = val
-      if (payload.preferences.severity_threshold === val) opt.selected = true
+      if (safePrefs.severity_threshold === val) opt.selected = true
       sevSelect.append(opt)
     }
-    sevSelect.value = payload.preferences.severity_threshold
+    sevSelect.value = safePrefs.severity_threshold
     sevField.append(sevLabel, sevSelect)
 
     const autoRow = el('label', undefined, 'vf-ud-toggle-row') as HTMLLabelElement
     const autoCheck = el('input') as HTMLInputElement
     autoCheck.type = 'checkbox'
     autoCheck.name = 'auto_review_prs'
-    autoCheck.checked = payload.preferences.auto_review_prs
+    autoCheck.dataset.focusKey = 'prefs-auto-review'
+    autoCheck.checked = safePrefs.auto_review_prs
     autoRow.append(el('span', 'Auto-review incoming pull requests'), autoCheck)
 
     const digestRow = el('label', undefined, 'vf-ud-toggle-row') as HTMLLabelElement
     const digestCheck = el('input') as HTMLInputElement
     digestCheck.type = 'checkbox'
     digestCheck.name = 'email_digest'
-    digestCheck.checked = payload.preferences.email_digest
+    digestCheck.dataset.focusKey = 'prefs-email-digest'
+    digestCheck.checked = safePrefs.email_digest
     digestRow.append(el('span', 'Weekly findings email digest'), digestCheck)
 
     const savePrefsBtn = el(
@@ -443,6 +643,7 @@ export function mountUserDashboardPage(
       'vf-ud-btn vf-ud-btn-primary',
     ) as HTMLButtonElement
     savePrefsBtn.type = 'submit'
+    savePrefsBtn.dataset.focusKey = 'prefs-save-btn'
     savePrefsBtn.disabled = busyPrefs
 
     prefsForm.append(nameField, planField, sevField, autoRow, digestRow, savePrefsBtn)
@@ -509,6 +710,7 @@ export function mountUserDashboardPage(
 
     root.append(header, kpis, launcherPanel, grid)
     container.replaceChildren(root)
+    restoreActiveFocus(root, focusSnapshot)
   }
 
   function buildReviewRow(review: UserReviewRecord, rSignal: AbortSignal): HTMLElement {
@@ -536,6 +738,7 @@ export function mountUserDashboardPage(
       const prUrl = review.pull_request_url
       const rerunBtn = el('button', 'Re-run', 'vf-ud-btn') as HTMLButtonElement
       rerunBtn.type = 'button'
+      rerunBtn.dataset.focusKey = `rerun-review-${review.job_id}`
       rerunBtn.addEventListener(
         'click',
         () => {
@@ -553,6 +756,7 @@ export function mountUserDashboardPage(
     ) as HTMLButtonElement
     delBtn.type = 'button'
     delBtn.dataset.deleteReview = review.job_id
+    delBtn.dataset.focusKey = `delete-review-${review.job_id}`
     delBtn.disabled = deletingReviewId === review.job_id
     delBtn.addEventListener(
       'click',
@@ -607,6 +811,7 @@ export function mountUserDashboardPage(
     ) as HTMLButtonElement
     delBtn.type = 'button'
     delBtn.dataset.deleteRepo = repo.id
+    delBtn.dataset.focusKey = `delete-repo-${repo.id}`
     delBtn.disabled = deletingRepoId === repo.id
     delBtn.addEventListener(
       'click',
@@ -642,14 +847,15 @@ export function mountUserDashboardPage(
 
   async function loadDashboard(silent = false): Promise<void> {
     if (signal.aborted) return
+    const requestEpoch = ++loadEpoch
     if (!silent) renderLoading()
     try {
       const payload = await fetchMyDashboard({ fetchImpl: options.fetchImpl, signal })
-      if (signal.aborted) return
+      if (signal.aborted || requestEpoch !== loadEpoch) return
       data = payload
       renderDashboard()
     } catch (error) {
-      if (signal.aborted) return
+      if (signal.aborted || requestEpoch !== loadEpoch) return
       if (error instanceof AuthApiError && error.status === 401 && options.onUnauthorized) {
         options.onUnauthorized()
         return

@@ -119,6 +119,42 @@ describe('auth-client helpers and redirect safety', () => {
     expect(planDisplayLabel('team')).toBe('Team')
     expect(userInitials({ display_name: 'Alice Chen', email: 'a@b.dev' })).toBe('AC')
     expect(userInitials({ display_name: '', email: 'zara@b.dev' })).toBe('ZA')
+    // Unicode code-point safety: non-BMP emoji must never split surrogate pairs
+    expect(userInitials({ display_name: '🚀 Alice', email: 'a@b.dev' })).toBe('🚀A')
+    expect(userInitials({ display_name: '🔥✨', email: 'a@b.dev' })).toBe('🔥✨')
+  })
+
+  it('notifies subscribers when email or workspace_slug changes', () => {
+    const events: Array<string | null> = []
+    const unsub = subscribeAuthState((u) => events.push(u ? `${u.email}|${u.workspace_slug}` : null))
+    setCachedAuthUser(makeUser({ email: 'one@dev.io', workspace_slug: 'slug-one' }))
+    setCachedAuthUser(makeUser({ email: 'two@dev.io', workspace_slug: 'slug-one' }))
+    setCachedAuthUser(makeUser({ email: 'two@dev.io', workspace_slug: 'slug-two' }))
+    expect(events).toEqual(['one@dev.io|slug-one', 'two@dev.io|slug-one', 'two@dev.io|slug-two'])
+    unsub()
+  })
+
+  it('validates decoded JSON responses at runtime instead of blindly casting', async () => {
+    const badMe: typeof fetch = async () => jsonResponse({ wrong: true }, 200)
+    await expect(fetchAuthMe({ fetchImpl: badMe })).rejects.toMatchObject({
+      name: 'AuthApiError',
+      code: 'invalid_response',
+    })
+
+    const badUser: typeof fetch = async () => jsonResponse({ user: { id: '' } }, 200)
+    await expect(
+      loginAccount({ email: 'a@b.dev', password: 'password123' }, { fetchImpl: badUser }),
+    ).rejects.toMatchObject({
+      name: 'AuthApiError',
+      code: 'invalid_response',
+    })
+
+    const badDashboard: typeof fetch = async () =>
+      jsonResponse({ user: makeUser(), summary: {}, reviews: 'not-array', repositories: [] }, 200)
+    await expect(fetchMyDashboard({ fetchImpl: badDashboard })).rejects.toMatchObject({
+      name: 'AuthApiError',
+      code: 'invalid_response',
+    })
   })
 })
 

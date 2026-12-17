@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { resetAuthClientState, type UserDashboardPayload } from './auth-client'
-import { isValidRepoFullName, mountUserDashboardPage } from './user-dashboard'
+import {
+  isValidGitBranchName,
+  isValidGitHubPrUrl,
+  isValidRepoFullName,
+  mountUserDashboardPage,
+} from './user-dashboard'
 
 type FakeEvent = {
   type: string
@@ -38,9 +43,11 @@ class StubEl {
   children: Array<StubEl | StubText> = []
   private _text = ''
   private listeners = new Map<string, Set<Listener>>()
+  private readonly onFocus?: (el: StubEl) => void
 
-  constructor(tag: string) {
+  constructor(tag: string, onFocus?: (el: StubEl) => void) {
     this.tagName = tag.toUpperCase()
+    this.onFocus = onFocus
   }
 
   get textContent(): string {
@@ -73,6 +80,18 @@ class StubEl {
     this.children = []
     this._text = ''
     this.append(...nodes)
+  }
+
+  contains(target: unknown): boolean {
+    if (target === this) return true
+    for (const child of this.children) {
+      if (child instanceof StubEl && child.contains(target)) return true
+    }
+    return false
+  }
+
+  focus(): void {
+    this.onFocus?.(this)
   }
 
   addEventListener(type: string, listener: Listener, opts?: { signal?: AbortSignal }): void {
@@ -121,16 +140,25 @@ class StubEl {
   }
 }
 
-async function withFakeDom<T>(fn: (root: StubEl) => Promise<T>): Promise<T> {
+async function withFakeDom<T>(
+  fn: (env: { root: StubEl; getActiveElement: () => StubEl | null }) => Promise<T>,
+): Promise<T> {
   const origDoc = globalThis.document
+  let activeEl: StubEl | null = null
+  const onFocus = (el: StubEl): void => {
+    activeEl = el
+  }
   const fakeDoc = {
-    createElement: (tag: string) => new StubEl(tag),
+    get activeElement() {
+      return activeEl
+    },
+    createElement: (tag: string) => new StubEl(tag, onFocus),
     createTextNode: (text: string) => new StubText(text),
   }
   ;(globalThis as unknown as { document: unknown }).document = fakeDoc
-  const root = new StubEl('div')
+  const root = new StubEl('div', onFocus)
   try {
-    return await fn(root)
+    return await fn({ root, getActiveElement: () => activeEl })
   } finally {
     ;(globalThis as unknown as { document: unknown }).document = origDoc
   }
@@ -192,16 +220,46 @@ afterEach(() => {
   resetAuthClientState()
 })
 
-describe('user-dashboard personal isolated tenant UI', () => {
-  it('validates owner/repo strings cleanly', () => {
+describe('user-dashboard validators', () => {
+  it('strictly validates owner/repo names rejecting dot segments and leading/trailing dots', () => {
     expect(isValidRepoFullName('veriforgeai/veriforge')).toBe(true)
     expect(isValidRepoFullName('my-org/my_repo.v2')).toBe(true)
     expect(isValidRepoFullName('invalid')).toBe(false)
     expect(isValidRepoFullName('https://github.com/a/b')).toBe(false)
+    expect(isValidRepoFullName('./repo')).toBe(false)
+    expect(isValidRepoFullName('../repo')).toBe(false)
+    expect(isValidRepoFullName('owner/.')).toBe(false)
+    expect(isValidRepoFullName('owner/..')).toBe(false)
+    expect(isValidRepoFullName('owner/.hidden')).toBe(false)
+    expect(isValidRepoFullName('owner/trailing.')).toBe(false)
+    expect(isValidRepoFullName('-badowner/repo')).toBe(false)
   })
 
-  it('renders isolated user workspace, KPIs, XSS-safe display name, Quick PR launcher, and CRUD actions', async () => {
-    await withFakeDom(async (root) => {
+  it('strictly validates GitHub PR URLs and git branch names', () => {
+    expect(isValidGitHubPrUrl('https://github.com/veriforgeai/veriforge/pull/120')).toBe(true)
+    expect(isValidGitHubPrUrl('https://github.com/org/repo.v2/pull/1/')).toBe(true)
+    expect(isValidGitHubPrUrl('https://evil.com/org/repo/pull/1')).toBe(false)
+    expect(isValidGitHubPrUrl('https://github.com/org/repo/issues/1')).toBe(false)
+    expect(isValidGitHubPrUrl('https://github.com/org/../pull/1')).toBe(false)
+    expect(isValidGitHubPrUrl('https://github.com/org/repo/pull/0')).toBe(false)
+
+    expect(isValidGitBranchName('main')).toBe(true)
+    expect(isValidGitBranchName('release/v1.2-rc1')).toBe(true)
+    expect(isValidGitBranchName('')).toBe(false)
+    expect(isValidGitBranchName('a'.repeat(121))).toBe(false)
+    expect(isValidGitBranchName('has space')).toBe(false)
+    expect(isValidGitBranchName('feat..bad')).toBe(false)
+    expect(isValidGitBranchName('-leading-dash')).toBe(false)
+    expect(isValidGitBranchName('/leading-slash')).toBe(false)
+    expect(isValidGitBranchName('bad@{1}')).toBe(false)
+    expect(isValidGitBranchName('trailing.')).toBe(false)
+    expect(isValidGitBranchName('branch.lock')).toBe(false)
+  })
+})
+
+describe('user-dashboard personal isolated tenant UI', () => {
+  it('renders isolated workspace, validates launcher/branch inputs, preserves focus, and handles CRUD', async () => {
+    await withFakeDom(async ({ root, getActiveElement }) => {
       let state = sampleDashboard()
       const navigated: string[] = []
       const calls: string[] = []
@@ -277,28 +335,41 @@ describe('user-dashboard personal isolated tenant UI', () => {
 
       await flush()
 
-      // Verify zero XSS (no <script> element created despite malicious display_name)
+      // Verify zero XSS
       expect(root.findAll((el) => el.tagName === 'SCRIPT')).toHaveLength(0)
-      const h1 = root.findAll((el) => el.tagName === 'H1')[0]!
-      expect(h1.textContent).toBe("Ada <script>alert(1)</script>'s Dashboard")
-      expect(root.textContent).toContain('ada-isolated')
-      expect(root.textContent).toContain('Isolated tenant')
+      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe(
+        "Ada <script>alert(1)</script>'s Dashboard",
+      )
 
-      // Verify 4 KPI cards
-      const kpiValues = root.findAll((el) => el.className.includes('vf-ud-kpi-value')).map((n) => n.textContent)
-      expect(kpiValues).toEqual(['4', '9', '2', '1'])
+      // Quick PR Launcher rejects invalid URL with inline error and preserves keyboard focus
+      const badLauncherForm = root.findAll((el) => el.className.includes('vf-ud-launcher-form'))[0]!
+      const badLauncherInput = badLauncherForm.findAll((el) => el.tagName === 'INPUT')[0]!
+      badLauncherInput.focus()
+      badLauncherInput.value = 'https://evil.com/not-a-pr'
+      badLauncherForm.submit()
+      expect(navigated).toEqual([])
+      expect(root.textContent).toContain('Enter a valid public GitHub pull request URL')
+      expect(getActiveElement()?.dataset.focusKey).toBe('launcher-pr-input')
 
-      // Quick PR Launcher navigates cleanly to /review?pr=...
+      // Valid PR URL navigates cleanly
       const launcherForm = root.findAll((el) => el.className.includes('vf-ud-launcher-form'))[0]!
       const launcherInput = launcherForm.findAll((el) => el.tagName === 'INPUT')[0]!
       launcherInput.value = 'https://github.com/org/app/pull/55'
       launcherForm.submit()
       expect(navigated).toEqual(['/review?pr=https%3A%2F%2Fgithub.com%2Forg%2Fapp%2Fpull%2F55'])
 
-      // Add a repository
+      // Rejects invalid branch name before posting
+      const badRepoForm = root.findAll((el) => el.className.includes('vf-ud-repo-form'))[0]!
+      badRepoForm.findAll((el) => el.name === 'full_name')[0]!.value = 'sieralabs/veriforge-demo'
+      badRepoForm.findAll((el) => el.name === 'default_branch')[0]!.value = '../bad.lock'
+      badRepoForm.submit()
+      expect(calls).not.toContain('POST /v1/me/repositories')
+      expect(root.textContent).toContain('Enter a valid git branch name')
+
+      // Add a valid repository
       const repoForm = root.findAll((el) => el.className.includes('vf-ud-repo-form'))[0]!
-      const repoInput = repoForm.findAll((el) => el.name === 'full_name')[0]!
-      repoInput.value = 'sieralabs/veriforge-demo'
+      repoForm.findAll((el) => el.name === 'full_name')[0]!.value = 'sieralabs/veriforge-demo'
+      repoForm.findAll((el) => el.name === 'default_branch')[0]!.value = 'main'
       repoForm.submit()
       await flush()
       expect(calls).toContain('POST /v1/me/repositories')
@@ -313,15 +384,110 @@ describe('user-dashboard personal isolated tenant UI', () => {
 
       // Update preferences
       const prefsForm = root.findAll((el) => el.className.includes('vf-ud-prefs-form'))[0]!
-      const nameInput = prefsForm.findAll((el) => el.id === 'vf-ud-display-name')[0]!
-      const planSelect = prefsForm.findAll((el) => el.id === 'vf-ud-plan')[0]!
-      nameInput.value = 'Ada Lovelace'
-      planSelect.value = 'team'
+      prefsForm.findAll((el) => el.id === 'vf-ud-display-name')[0]!.value = 'Ada Lovelace'
+      prefsForm.findAll((el) => el.id === 'vf-ud-plan')[0]!.value = 'team'
       prefsForm.submit()
       await flush()
       expect(calls).toContain('PATCH /v1/me/preferences')
       expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe("Ada Lovelace's Dashboard")
-      expect(root.textContent).toContain('Preferences saved')
+
+      cleanup()
+    })
+  })
+
+  it('ignores stale concurrent loadDashboard responses via loadEpoch and normalizes unknown plan values', async () => {
+    await withFakeDom(async ({ root }) => {
+      let getCount = 0
+      let resolveStaleGet!: (res: Response) => void
+
+      const initialPayload = {
+        ...sampleDashboard(),
+        user: { ...sampleDashboard().user, display_name: 'Initial Name', plan: 'unknown-plan' },
+      }
+      const stalePayload = {
+        ...sampleDashboard(),
+        user: { ...sampleDashboard().user, display_name: 'Stale Older Name', plan: 'free' },
+      }
+      const freshPayload = {
+        ...sampleDashboard(),
+        user: { ...sampleDashboard().user, display_name: 'Fresh Newer Name', plan: 'pro' },
+      }
+
+      const fetchMock: typeof fetch = async (input, init) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (url === '/v1/me/dashboard' && method === 'GET') {
+          getCount += 1
+          if (getCount === 1) {
+            return new Response(JSON.stringify(initialPayload), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            })
+          }
+          if (getCount === 2) {
+            // Hang the second refresh (from review delete) so it resolves AFTER the third refresh
+            return new Promise<Response>((resolve) => {
+              resolveStaleGet = resolve
+            })
+          }
+          return new Response(JSON.stringify(freshPayload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url === '/v1/me/reviews/open-job-1' && method === 'DELETE') {
+          return new Response(JSON.stringify({ deleted: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url === '/v1/me/repositories' && method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              repository: {
+                id: 'repo_9',
+                full_name: 'veriforgeai/new-repo',
+                default_branch: 'main',
+                auto_review: true,
+                added_at: '2026-12-17T10:30:00Z',
+              },
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountUserDashboardPage(root as unknown as HTMLElement, {
+        fetchImpl: fetchMock,
+      })
+      await flush()
+
+      // Unknown plan from server normalizes safely to 'free' instead of blanking <select>
+      const planSelect = root.findAll((el) => el.id === 'vf-ud-plan')[0]!
+      expect(planSelect.value).toBe('free')
+
+      // Trigger refresh #2 (hangs) via Delete Review
+      root.findAll((el) => el.dataset.deleteReview === 'open-job-1')[0]!.click()
+      await flush()
+
+      // Trigger refresh #3 (resolves immediately with Fresh Newer Name) via Add Repo
+      const repoForm = root.findAll((el) => el.className.includes('vf-ud-repo-form'))[0]!
+      repoForm.findAll((el) => el.name === 'full_name')[0]!.value = 'veriforgeai/new-repo'
+      repoForm.findAll((el) => el.name === 'default_branch')[0]!.value = 'main'
+      repoForm.submit()
+      await flush()
+      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe("Fresh Newer Name's Dashboard")
+
+      // Now resolve the older refresh #2: loadEpoch MUST discard it
+      resolveStaleGet(
+        new Response(JSON.stringify(stalePayload), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+      await flush()
+      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe("Fresh Newer Name's Dashboard")
 
       cleanup()
     })

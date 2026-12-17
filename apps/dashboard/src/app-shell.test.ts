@@ -560,4 +560,38 @@ describe('app-shell navigation model', () => {
       dispose()
     })
   })
+
+  it('recovers cleanly when onSignOut rejects without leaving Sign Out disabled or unhandled', async () => {
+    await withInteractiveFakeDom(async ({ root }) => {
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'dashboard' },
+        user: {
+          id: 'usr_99',
+          email: 'ada@veriforge.dev',
+          display_name: 'Ada Lovelace',
+          workspace_slug: 'ada-workspace',
+          plan: 'pro',
+          created_at: '2026-12-17T10:00:00Z',
+        },
+        onNavigate: () => {},
+        onSignOut: () => Promise.reject(new Error('network down')),
+        mountContent: () => {},
+      })
+
+      const signOutBtn = root.findAll((el) => el.classList.contains('vf-sidebar-signout'))[0]!
+      signOutBtn.dispatchEvent(makeEvent('click'))
+      expect(signOutBtn.disabled).toBe(true)
+
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      expect(signOutBtn.disabled).toBe(false)
+      expect(signOutBtn.textContent).toBe('Sign Out')
+
+      const shellCss = readFileSync(fileURLToPath(new URL('./styles/shell.css', import.meta.url)), 'utf-8')
+      expect(shellCss).toContain('var(--bg-surface')
+      expect(shellCss).toContain('.vf-shell-user-card [hidden]')
+      expect(shellCss).toContain('display: none !important;')
+
+      dispose()
+    })
+  })
 })

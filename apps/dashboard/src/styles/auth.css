@@ -803,6 +803,9 @@
 }
 
 /* Ensure HTML [hidden] always wins over author display rules */
+.vf-auth-root [hidden],
+.vf-ud-root [hidden],
+.vf-user-dash [hidden],
 .vf-auth-main[hidden],
 .vf-auth-card[hidden],
 .vf-auth-tabs[hidden],

@@ -1062,14 +1062,29 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
         signingOut = true
         signOutBtn.disabled = true
         signOutBtn.textContent = 'Signing out…'
-        const action = options.onSignOut
-          ? Promise.resolve(options.onSignOut())
-          : logoutAccount().then(() => {
-              options.onNavigate('/login')
-            })
-        void action.finally(() => {
-          signingOut = false
-        })
+        let action: Promise<unknown>
+        if (options.onSignOut) {
+          try {
+            action = Promise.resolve(options.onSignOut())
+          } catch (error) {
+            action = Promise.reject(error)
+          }
+        } else {
+          action = logoutAccount().then(() => {
+            options.onNavigate('/login')
+          })
+        }
+        void action
+          .catch(() => {
+            // Swallow sign-out failure cleanly after resetting button interactivity so no unhandled rejection leaks.
+          })
+          .finally(() => {
+            signingOut = false
+            if (!signal.aborted) {
+              signOutBtn.disabled = false
+              signOutBtn.textContent = 'Sign Out'
+            }
+          })
       },
       { signal },
     )
