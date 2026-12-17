@@ -273,7 +273,7 @@ describe('app-shell navigation model', () => {
     expect(GITHUB_APP_INSTALL_URL).toBe('https://github.com/apps/veriforge-code-review')
   })
 
-  it('matches the exact CodeRabbit sidebar menu order with explicit Mockup classification', () => {
+  it('exposes the complete Veriforge sidebar menu order with 100% live routes and zero mockups', () => {
     const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
     expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href, isMockup: Boolean(item.isMockup) }))).toEqual([
       { id: 'dashboard', label: 'My Dashboard', href: '/dashboard', isMockup: false },
@@ -286,7 +286,7 @@ describe('app-shell navigation model', () => {
       { id: 'slack', label: 'Slack Bot', href: '/slack', isMockup: false },
       { id: 'missed-findings', label: 'Learnings & Bug Bank', href: '/missed-findings', isMockup: false },
       { id: 'analytics', label: 'Analytics', href: '/analytics', isMockup: false },
-      { id: 'scopes', label: 'Scopes', href: '/scopes', isMockup: true },
+      { id: 'scopes', label: 'Review Rules', href: '/scopes', isMockup: false },
       { id: 'settings', label: 'Organization Settings', href: '/settings', isMockup: false },
     ])
   })
@@ -314,56 +314,55 @@ describe('app-shell navigation model', () => {
     }
   })
 
-  it('maps live routes, mockup sub-routes, and landing routes to expected active nav ids', () => {
+  it('maps all live routes, sub-routes, and landing routes to expected active nav ids', () => {
     expect(resolveActiveNavId({ page: 'dashboard' })).toBe('dashboard')
     expect(resolveActiveNavId({ page: 'login' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'signup' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'review' })).toBe('review')
     expect(resolveActiveNavId({ page: 'verify' })).toBe('verify')
     expect(resolveActiveNavId({ page: 'secure' })).toBe('secure')
-    expect(resolveActiveNavId({ page: 'secure-attack-surface', mockup: true })).toBe('secure')
-    expect(resolveActiveNavId({ page: 'secure-supply-chain', mockup: true })).toBe('secure')
+    expect(resolveActiveNavId({ page: 'secure-attack-surface' })).toBe('secure')
+    expect(resolveActiveNavId({ page: 'secure-supply-chain' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'workspace' })).toBe('workspace')
     expect(resolveActiveNavId({ page: 'missed-findings' })).toBe('missed-findings')
     expect(resolveActiveNavId({ page: 'settings' })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'settings-billing', mockup: true })).toBe('settings')
+    expect(resolveActiveNavId({ page: 'settings-billing' })).toBe('settings')
     expect(resolveActiveNavId({ page: 'triage' })).toBe('triage')
     expect(resolveActiveNavId({ page: 'automations' })).toBe('automations')
     expect(resolveActiveNavId({ page: 'slack' })).toBe('slack')
     expect(resolveActiveNavId({ page: 'analytics' })).toBe('analytics')
-    expect(resolveActiveNavId({ page: 'scopes', mockup: true })).toBe('scopes')
+    expect(resolveActiveNavId({ page: 'scopes' })).toBe('scopes')
     expect(resolveActiveNavId({ page: 'landing', notFound: false, pathname: '/' })).toBeUndefined()
   })
 
-  it('provides horizontal sub-tabs on Secure and Organization Settings routes', () => {
+  it('provides 100% live horizontal sub-tabs on Secure and Organization Settings routes', () => {
     const secureTabs = resolveSubTabs({ page: 'secure' })
     expect(secureTabs.map((t) => ({ label: t.label, href: t.href, isMockup: Boolean(t.isMockup), isActive: t.isActive }))).toEqual([
-      { label: 'Security Audit', href: '/secure', isMockup: false, isActive: true },
-      { label: 'Attack Surface', href: '/secure/attack-surface', isMockup: true, isActive: false },
-      { label: 'Supply Chain Protection', href: '/secure/supply-chain', isMockup: true, isActive: false },
-      { label: 'PR Security Reviews', href: '/review', isMockup: false, isActive: false },
+      { label: 'Repositories & Findings', href: '/secure', isMockup: false, isActive: true },
+      { label: 'Attack Surface', href: '/secure/attack-surface', isMockup: false, isActive: false },
+      { label: 'Supply Chain', href: '/secure/supply-chain', isMockup: false, isActive: false },
     ])
 
-    const attackTabs = resolveSubTabs({ page: 'secure-attack-surface', mockup: true })
+    const attackTabs = resolveSubTabs({ page: 'secure-attack-surface' })
     expect(attackTabs.find((t) => t.isActive)?.href).toBe('/secure/attack-surface')
 
-    const supplyTabs = resolveSubTabs({ page: 'secure-supply-chain', mockup: true })
+    const supplyTabs = resolveSubTabs({ page: 'secure-supply-chain' })
     expect(supplyTabs.find((t) => t.isActive)?.href).toBe('/secure/supply-chain')
 
     const settingsTabs = resolveSubTabs({ page: 'settings' })
     expect(settingsTabs.map((t) => ({ label: t.label, href: t.href, isMockup: Boolean(t.isMockup), isActive: t.isActive }))).toEqual([
-      { label: 'Settings & Integrations', href: '/settings', isMockup: false, isActive: true },
-      { label: 'Billing & Usage', href: '/settings/billing', isMockup: true, isActive: false },
+      { label: 'Workspace Settings', href: '/settings', isMockup: false, isActive: true },
+      { label: 'Plan, Usage & API Keys', href: '/settings/billing', isMockup: false, isActive: false },
     ])
 
-    const billingTabs = resolveSubTabs({ page: 'settings-billing', mockup: true })
+    const billingTabs = resolveSubTabs({ page: 'settings-billing' })
     expect(billingTabs.find((t) => t.isActive)?.href).toBe('/settings/billing')
 
     expect(resolveSubTabs({ page: 'review' })).toEqual([])
     expect(resolveSubTabs({ page: 'workspace' })).toEqual([])
   })
 
-  it('returns distinct titles and real CTAs for every live and mockup app shell route', () => {
+  it('returns distinct titles and real CTAs for every live app shell route', () => {
     const liveRoutes = [
       routeForPath('/review'),
       routeForPath('/dashboard'),
@@ -373,9 +372,13 @@ describe('app-shell navigation model', () => {
       routeForPath('/analytics'),
       routeForPath('/verify'),
       routeForPath('/secure'),
+      routeForPath('/secure/attack-surface'),
+      routeForPath('/secure/supply-chain'),
       routeForPath('/workspace'),
       routeForPath('/missed-findings'),
+      routeForPath('/scopes'),
       routeForPath('/settings'),
+      routeForPath('/settings/billing'),
     ]
 
     for (const route of liveRoutes) {
@@ -410,17 +413,18 @@ describe('app-shell navigation model', () => {
     }
   })
 
-  it('builds and filters Ctrl+K command palette items including live, mockup, resources, and sidebar toggle', () => {
+  it('builds and filters Ctrl+K command palette items with 100% live routes, resources, and sidebar toggle', () => {
     const items = buildCommandPaletteItems(false)
+    expect(items.every((item) => !item.isMockup)).toBe(true)
     expect(items.some((item) => item.href === '/review' && !item.isMockup)).toBe(true)
     expect(items.some((item) => item.href === '/triage' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
     expect(items.some((item) => item.href === '/automations' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
     expect(items.some((item) => item.href === '/slack' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
     expect(items.some((item) => item.href === '/analytics' && !item.isMockup && !item.description.includes('(UI mockup)'))).toBe(true)
-    expect(items.some((item) => item.href === '/scopes' && item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/secure/attack-surface' && item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/secure/supply-chain' && item.isMockup)).toBe(true)
-    expect(items.some((item) => item.href === '/settings/billing' && item.isMockup)).toBe(true)
+    expect(items.some((item) => item.href === '/scopes' && item.label === 'Review Rules' && !item.isMockup)).toBe(true)
+    expect(items.some((item) => item.href === '/secure/attack-surface' && !item.isMockup)).toBe(true)
+    expect(items.some((item) => item.href === '/secure/supply-chain' && !item.isMockup)).toBe(true)
+    expect(items.some((item) => item.href === '/settings/billing' && item.label === 'Plan, Usage & API Keys' && !item.isMockup)).toBe(true)
     expect(items.some((item) => item.href === '/docs')).toBe(true)
     expect(items.some((item) => item.href === '/eval')).toBe(true)
     expect(items.some((item) => item.href === '/pricing')).toBe(true)
@@ -430,8 +434,10 @@ describe('app-shell navigation model', () => {
     expect(collapsedItems.some((item) => item.action === 'toggle-sidebar' && item.label === 'Expand Sidebar')).toBe(true)
 
     const mockupMatches = filterCommandPaletteItems(items, 'mockup')
-    expect(mockupMatches.length).toBe(4)
-    expect(mockupMatches.every((item) => item.isMockup === true)).toBe(true)
+    expect(mockupMatches).toHaveLength(0)
+
+    const scopeMatches = filterCommandPaletteItems(items, 'scopes')
+    expect(scopeMatches.map((item) => item.href)).toEqual(['/scopes'])
 
     const slackMatches = filterCommandPaletteItems(items, 'slack')
     expect(slackMatches.map((item) => item.href)).toEqual(['/slack'])

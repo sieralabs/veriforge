@@ -81,9 +81,13 @@ export type AppRoute =
   | Readonly<{ page: 'review' }>
   | Readonly<{ page: 'verify' }>
   | Readonly<{ page: 'secure' }>
+  | Readonly<{ page: 'secure-attack-surface' }>
+  | Readonly<{ page: 'secure-supply-chain' }>
   | Readonly<{ page: 'workspace' }>
   | Readonly<{ page: 'missed-findings' }>
+  | Readonly<{ page: 'scopes' }>
   | Readonly<{ page: 'settings' }>
+  | Readonly<{ page: 'settings-billing' }>
   | Readonly<{ page: 'login' }>
   | Readonly<{ page: 'signup' }>
 
@@ -114,11 +118,21 @@ export function routeForPath(pathname: string): AppRoute {
   if (pathname === '/review' || pathname === '/review/') return { page: 'review' }
   if (pathname === '/verify' || pathname === '/verify/') return { page: 'verify' }
   if (pathname === '/secure' || pathname === '/secure/') return { page: 'secure' }
+  if (pathname === '/secure/attack-surface' || pathname === '/secure/attack-surface/') {
+    return { page: 'secure-attack-surface' }
+  }
+  if (pathname === '/secure/supply-chain' || pathname === '/secure/supply-chain/') {
+    return { page: 'secure-supply-chain' }
+  }
   if (pathname === '/workspace' || pathname === '/workspace/') return { page: 'workspace' }
   if (pathname === '/missed-findings' || pathname === '/missed-findings/') {
     return { page: 'missed-findings' }
   }
+  if (pathname === '/scopes' || pathname === '/scopes/') return { page: 'scopes' }
   if (pathname === '/settings' || pathname === '/settings/') return { page: 'settings' }
+  if (pathname === '/settings/billing' || pathname === '/settings/billing/') {
+    return { page: 'settings-billing' }
+  }
   if (pathname === '/login' || pathname === '/login/') return { page: 'login' }
   if (pathname === '/signup' || pathname === '/signup/') return { page: 'signup' }
   return { page: 'landing', notFound: true, pathname }
