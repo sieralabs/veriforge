@@ -622,7 +622,7 @@ export function buildTrendChartSvg(
         cy: fmtCoord(coord.y),
         r: fmtCoord(pointRadius),
         fill: '#f59e0b',
-        stroke: '#050608',
+        stroke: '#09090b',
         'stroke-width': '1.5',
         'data-series': 'findings-point',
         'data-date': coord.point.date,
@@ -637,7 +637,7 @@ export function buildTrendChartSvg(
           cy: fmtCoord(hcY),
           r: fmtCoord(Math.max(2.2, pointRadius - 0.6)),
           fill: '#f87171',
-          stroke: '#050608',
+          stroke: '#09090b',
           'stroke-width': '1.2',
           'data-series': 'high-critical-point',
           'data-date': coord.point.date,
@@ -1343,8 +1343,8 @@ export function mountAnalyticsPage(
     const grid = el('section', undefined, 'vf-an-breakdown-grid')
     grid.setAttribute('aria-label', 'Severity and triage distribution')
 
-    // Severity breakdown card
-    const severityPanel = el('article', undefined, 'vf-an-panel')
+    // Severity breakdown column
+    const severityPanel = el('article', undefined, 'vf-an-breakdown-col')
     severityPanel.dataset.analyticsSection = 'severity'
     const sevHead = el('div', undefined, 'vf-an-panel-head')
     const sevCopy = el('div')
@@ -1378,8 +1378,8 @@ export function mountAnalyticsPage(
       )
     }
 
-    // Triage breakdown card
-    const triagePanel = el('article', undefined, 'vf-an-panel')
+    // Triage breakdown column
+    const triagePanel = el('article', undefined, 'vf-an-breakdown-col vf-an-breakdown-col-end')
     triagePanel.dataset.analyticsSection = 'triage'
     const triHead = el('div', undefined, 'vf-an-panel-head')
     const triCopy = el('div')
@@ -1411,7 +1411,7 @@ export function mountAnalyticsPage(
   }
 
   function buildTopRepositoriesPanel(payload: AnalyticsPayload, rSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-an-panel')
+    const panel = el('section', undefined, 'vf-an-panel vf-an-panel-last')
     panel.dataset.analyticsSection = 'top-repositories'
 
     const head = el('div', undefined, 'vf-an-panel-head')
