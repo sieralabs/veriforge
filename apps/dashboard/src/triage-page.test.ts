@@ -362,10 +362,9 @@ describe('triage-page validation and runtime parsing', () => {
 })
 
 describe('mountTriagePage live UI and CRUD flows', () => {
-  it('fetches GET /v1/me/triage with credentials same-origin, renders KPIs, items, and navigates to /review', async () => {
+  it('fetches GET /v1/me/triage with credentials same-origin, renders clean header, view counts, and calm rows with zero tenant jargon', async () => {
     await withFakeDom(async (root) => {
       const requests: Array<{ url: string; init?: RequestInit }> = []
-      const navigated: string[] = []
       const items = [
         makeItem({ id: 'tri_1', status: 'open', priority: 'p0', severity: 'critical' }),
         makeItem({ id: 'tri_2', title: 'Missing CSRF check', status: 'in_progress', priority: 'p1', severity: 'high', assignee: '@bob' }),
@@ -379,7 +378,6 @@ describe('mountTriagePage live UI and CRUD flows', () => {
 
       const cleanup = mountTriagePage(root as unknown as HTMLElement, {
         fetchImpl,
-        onNavigate: (path) => navigated.push(path),
       })
 
       expect(root.textContent).toContain('Loading triage queue')
@@ -393,30 +391,41 @@ describe('mountTriagePage live UI and CRUD flows', () => {
         'application/json',
       )
 
-      expect(root.textContent).toContain('PR & Finding Triage')
-      expect(root.textContent).toContain('Live · Tenant Isolated')
+      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe('Issues')
+      expect(root.textContent).toContain('Prioritize, assign, and resolve pull request findings.')
+      expect(root.textContent).not.toContain('Tenant Isolated')
+      expect(root.textContent).not.toContain('isolated workspace')
 
-      const kpiText = (key: string): string =>
-        root.findAll((el) => el.dataset.kpi === key)[0]?.textContent ?? ''
-      expect(kpiText('open')).toContain('1')
-      expect(kpiText('in_progress')).toContain('1')
-      expect(kpiText('resolved')).toContain('1')
-      expect(kpiText('high_priority')).toContain('1')
+      // No bulky KPI strip and no redundant Run PR Review header button
+      expect(root.findAll((el) => el.dataset.kpi !== undefined)).toHaveLength(0)
+      expect(root.findAll((el) => el.dataset.action === 'run-pr-review')).toHaveLength(0)
+
+      // Counts sit inside the 4 segmented view tabs
+      expect(root.findAll((el) => el.dataset.savedView === 'action_needed')[0]!.textContent).toContain('2')
+      expect(root.findAll((el) => el.dataset.savedView === 'high_critical')[0]!.textContent).toContain('2')
+      expect(root.findAll((el) => el.dataset.savedView === 'resolved')[0]!.textContent).toContain('1')
+      expect(root.findAll((el) => el.dataset.savedView === 'all')[0]!.textContent).toContain('3')
 
       const cards = root.findAll((el) => el.dataset.triageId !== undefined && el.tagName === 'ARTICLE')
       expect(cards).toHaveLength(3)
       const sevDots = root.findAll((el) => el.className.includes('vf-triage-sev-dot'))
       expect(sevDots).toHaveLength(3)
-
-      const runReviewBtn = root.findAll((el) => el.dataset.action === 'run-pr-review')[0]!
-      runReviewBtn.click()
-      expect(navigated).toEqual(['/review'])
+      const sevSrLabels = root.findAll((el) => el.className.includes('vf-triage-sr-only'))
+      expect(sevSrLabels.map((el) => el.textContent)).toEqual([
+        'Critical severity',
+        'High severity',
+        'Medium severity',
+      ])
+      const statusTexts = root.findAll((el) => el.className.includes('vf-triage-status-text'))
+      expect(statusTexts).toHaveLength(3)
+      // Zero heavy pill soup in rows
+      expect(root.findAll((el) => el.className.includes('vf-triage-pill'))).toHaveLength(0)
 
       cleanup()
     })
   })
 
-  it('filters by status tabs, priority pills, and live search while preserving keyboard focus', async () => {
+  it('filters by status select, priority select, and live search while preserving keyboard focus', async () => {
     await withFakeDom(async (root, getActiveElement) => {
       const items = [
         makeItem({ id: 'tri_1', title: 'SSRF in webhook fetcher', repository: 'veriforge/edge', assignee: '@alice', status: 'open', priority: 'p0' }),
@@ -427,18 +436,24 @@ describe('mountTriagePage live UI and CRUD flows', () => {
       const cleanup = mountTriagePage(root as unknown as HTMLElement, { fetchImpl })
       await flushMicrotasks()
 
-      // Click Dismissed tab with focus on it
-      const dismissedTab = root.findAll((el) => el.dataset.statusFilter === 'dismissed')[0]!
-      dismissedTab.focus()
-      dismissedTab.click()
+      // Filter by Dismissed via Status <select> with focus on it
+      const statusSelect = root.findAll((el) => el.id === 'vf-triage-filter-status')[0]!
+      statusSelect.focus()
+      statusSelect.value = 'dismissed'
+      statusSelect.dispatch('change')
 
       expect(root.findAll((el) => el.tagName === 'ARTICLE' && Boolean(el.dataset.triageId))).toHaveLength(1)
       expect(root.textContent).toContain('Unhandled nil pointer')
-      expect(getActiveElement()?.dataset.focusKey).toBe('filter-status-dismissed')
+      expect(getActiveElement()?.dataset.focusKey).toBe('filter-status-select')
 
-      // Reset to All and filter by P0
-      root.findAll((el) => el.dataset.statusFilter === 'all')[0]!.click()
-      root.findAll((el) => el.dataset.priorityFilter === 'p0')[0]!.click()
+      // Reset to All statuses and filter by P0 via Priority <select>
+      const statusSelect2 = root.findAll((el) => el.id === 'vf-triage-filter-status')[0]!
+      statusSelect2.value = 'all'
+      statusSelect2.dispatch('change')
+
+      const prioFilterSelect = root.findAll((el) => el.id === 'vf-triage-filter-priority')[0]!
+      prioFilterSelect.value = 'p0'
+      prioFilterSelect.dispatch('change')
       expect(root.findAll((el) => el.tagName === 'ARTICLE' && Boolean(el.dataset.triageId))).toHaveLength(1)
       expect(root.textContent).toContain('SSRF in webhook fetcher')
 
@@ -514,9 +529,9 @@ describe('mountTriagePage live UI and CRUD flows', () => {
       const createPanelBefore = root.findAll((el) => el.id === 'vf-triage-create-panel')[0]!
       expect(createPanelBefore.hidden).toBe(true)
 
-      // Open create form (+ New Item) and verify Cancel collapses it cleanly
+      // Open create form (+ New Issue) and verify Cancel collapses it cleanly
       const toggleBtn = root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!
-      expect(toggleBtn.textContent).toBe('+ New Item')
+      expect(toggleBtn.textContent).toBe('+ New Issue')
       toggleBtn.click()
       expect(root.findAll((el) => el.id === 'vf-triage-create-panel')[0]!.hidden).toBe(false)
       root.findAll((el) => el.dataset.action === 'cancel-create')[0]!.click()
@@ -750,9 +765,9 @@ describe('mountTriagePage live UI and CRUD flows', () => {
       })
       await flushMicrotasks()
 
-      // Trigger multiple re-renders via filters and form toggle
-      root.findAll((el) => el.dataset.statusFilter === 'open')[0]!.click()
-      root.findAll((el) => el.dataset.statusFilter === 'resolved')[0]!.click()
+      // Trigger multiple re-renders via views and form toggle
+      root.findAll((el) => el.dataset.savedView === 'action_needed')[0]!.click()
+      root.findAll((el) => el.dataset.savedView === 'resolved')[0]!.click()
       root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!.click()
       root.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!.click()
 
@@ -898,7 +913,7 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     })
   })
 
-  it('enforces color-scheme: dark, top-level [hidden] display:none !important, :focus-visible outlines, flat hairline system, and zero content:; typos in triage.css', () => {
+  it('enforces color-scheme: dark, top-level [hidden] display:none !important, :focus-visible outlines, unclipped select sizing, flat hairline system, and zero content:; typos in triage.css', () => {
     expect(triageCss).toContain('color-scheme: dark;')
     expect(triageCss).toMatch(/^\[hidden\],/m)
     expect(triageCss).toContain('.vf-triage-root [hidden]')
@@ -910,6 +925,10 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     expect(triageCss).not.toMatch(/content:\s*;/)
     expect(triageCss).toContain('rgba(255, 255, 255, 0.06)')
     expect(triageCss).toContain('rgba(255, 255, 255, 0.03)')
+    expect(triageCss).toContain('.vf-triage-root select.vf-triage-inline-select')
+    expect(triageCss).toContain('height: 30px;')
+    expect(triageCss).toContain('padding: 0 26px 0 10px;')
+    expect(triageCss).toContain('line-height: 1.25;')
   })
 
   it('supports 1-click Saved Views (Action Needed, High / Critical, Resolved, All Items) with aria-pressed state', async () => {

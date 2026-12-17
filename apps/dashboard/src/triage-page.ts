@@ -101,24 +101,36 @@ const GITHUB_REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/
 const GITHUB_PR_PATH_PATTERN =
   /^\/([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/pull\/([1-9][0-9]*)\/?$/
 
-const STATUS_LABELS: Record<TriageStatus, string> = {
-  open: 'Open',
-  in_progress: 'In Progress',
-  resolved: 'Resolved',
-  dismissed: 'Dismissed',
+const STATUS_LABELS = new Map<TriageStatus, string>([
+  ['open', 'Open'],
+  ['in_progress', 'In Progress'],
+  ['resolved', 'Resolved'],
+  ['dismissed', 'Dismissed'],
+])
+
+const SEVERITY_LABELS = new Map<TriageSeverity, string>([
+  ['critical', 'Critical'],
+  ['high', 'High'],
+  ['medium', 'Medium'],
+  ['low', 'Low'],
+])
+
+const PRIORITY_LABELS = new Map<TriagePriority, string>([
+  ['p0', 'P0'],
+  ['p1', 'P1'],
+  ['p2', 'P2'],
+])
+
+function getStatusLabel(status: TriageStatus): string {
+  return STATUS_LABELS.get(status) ?? 'Unknown'
 }
 
-const SEVERITY_LABELS: Record<TriageSeverity, string> = {
-  critical: 'Critical',
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
+function getSeverityLabel(severity: TriageSeverity): string {
+  return SEVERITY_LABELS.get(severity) ?? 'Unknown'
 }
 
-const PRIORITY_LABELS: Record<TriagePriority, string> = {
-  p0: 'P0',
-  p1: 'P1',
-  p2: 'P2',
+function getPriorityLabel(priority: TriagePriority): string {
+  return PRIORITY_LABELS.get(priority) ?? 'Unknown'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -751,25 +763,28 @@ function quickStatusActionsFor(
 ): readonly Readonly<{ label: string; nextStatus: TriageStatus; tone: string; action: string }>[] {
   if (status === 'open') {
     return [
-      { label: 'Start', nextStatus: 'in_progress', tone: 'vf-triage-btn-amber', action: 'start' },
-      { label: 'Resolve', nextStatus: 'resolved', tone: 'vf-triage-btn-emerald', action: 'resolve' },
-      { label: 'Dismiss', nextStatus: 'dismissed', tone: '', action: 'dismiss' },
+      { label: 'Start', nextStatus: 'in_progress', tone: 'vf-triage-btn-ghost', action: 'start' },
+      { label: 'Resolve', nextStatus: 'resolved', tone: 'vf-triage-btn-ghost is-resolve', action: 'resolve' },
+      { label: 'Dismiss', nextStatus: 'dismissed', tone: 'vf-triage-btn-ghost', action: 'dismiss' },
     ]
   }
   if (status === 'in_progress') {
     return [
-      { label: 'Resolve', nextStatus: 'resolved', tone: 'vf-triage-btn-emerald', action: 'resolve' },
-      { label: 'Dismiss', nextStatus: 'dismissed', tone: '', action: 'dismiss' },
-      { label: 'Reopen', nextStatus: 'open', tone: '', action: 'reopen' },
+      { label: 'Resolve', nextStatus: 'resolved', tone: 'vf-triage-btn-ghost is-resolve', action: 'resolve' },
+      { label: 'Dismiss', nextStatus: 'dismissed', tone: 'vf-triage-btn-ghost', action: 'dismiss' },
+      { label: 'Reopen', nextStatus: 'open', tone: 'vf-triage-btn-ghost', action: 'reopen' },
     ]
   }
   if (status === 'resolved') {
     return [
-      { label: 'Reopen', nextStatus: 'open', tone: '', action: 'reopen' },
-      { label: 'Dismiss', nextStatus: 'dismissed', tone: '', action: 'dismiss' },
+      { label: 'Reopen', nextStatus: 'open', tone: 'vf-triage-btn-ghost', action: 'reopen' },
+      { label: 'Dismiss', nextStatus: 'dismissed', tone: 'vf-triage-btn-ghost', action: 'dismiss' },
     ]
   }
-  return [{ label: 'Reopen', nextStatus: 'open', tone: '', action: 'reopen' }]
+  if (status === 'dismissed') {
+    return [{ label: 'Reopen', nextStatus: 'open', tone: 'vf-triage-btn-ghost', action: 'reopen' }]
+  }
+  return []
 }
 
 export function mountTriagePage(
@@ -806,7 +821,6 @@ export function mountTriagePage(
   let loading = true
   let loadError: string | null = null
   let items: readonly TriageItem[] = []
-  let summary: TriageSummary = computeTriageSummary([])
 
   let savedView: TriageSavedView | null = 'all'
   let statusFilter: TriageStatusFilter = 'all'
@@ -831,34 +845,38 @@ export function mountTriagePage(
     const header = el('header', undefined, 'vf-triage-header')
 
     const copy = el('div', undefined, 'vf-triage-header-copy')
-    const titleRow = el('div', undefined, 'vf-triage-title-row')
-    const heading = el('h1', 'PR & Finding Triage')
+    const heading = el('h1', 'Issues')
     heading.tabIndex = -1
     heading.setAttribute('tabindex', '-1')
     heading.dataset.focusFallback = 'heading'
-    titleRow.append(heading)
-
-    const liveBadge = el('span', undefined, 'vf-triage-live-badge')
-    liveBadge.append(
-      el('span', undefined, 'vf-triage-live-dot'),
-      el('span', 'Live · Tenant Isolated'),
-    )
-    titleRow.append(liveBadge)
 
     copy.append(
-      titleRow,
+      heading,
       el(
         'p',
-        'Prioritize, assign, and resolve pull request findings across your isolated workspace.',
+        'Prioritize, assign, and resolve pull request findings.',
         'vf-triage-subtitle',
       ),
     )
 
     const actions = el('div', undefined, 'vf-triage-header-actions')
 
+    const refreshBtn = el('button', 'Refresh', 'vf-triage-btn vf-triage-btn-ghost') as HTMLButtonElement
+    refreshBtn.type = 'button'
+    refreshBtn.dataset.action = 'refresh-triage'
+    refreshBtn.dataset.focusKey = 'triage-refresh'
+    refreshBtn.disabled = loading
+    refreshBtn.addEventListener(
+      'click',
+      () => {
+        void loadTriage(items.length > 0 && !loadError)
+      },
+      { signal: rSignal },
+    )
+
     const newBtn = el(
       'button',
-      isCreateFormOpen ? 'Close Form' : '+ New Item',
+      isCreateFormOpen ? 'Close Form' : '+ New Issue',
       'vf-triage-btn vf-triage-btn-primary',
     ) as HTMLButtonElement
     newBtn.type = 'button'
@@ -875,93 +893,9 @@ export function mountTriagePage(
       { signal: rSignal },
     )
 
-    const reviewBtn = el('button', 'Run PR Review →', 'vf-triage-btn') as HTMLButtonElement
-    reviewBtn.type = 'button'
-    reviewBtn.dataset.action = 'run-pr-review'
-    reviewBtn.dataset.focusKey = 'triage-run-review'
-    reviewBtn.addEventListener(
-      'click',
-      () => {
-        options.onNavigate?.('/review')
-      },
-      { signal: rSignal },
-    )
-
-    const refreshBtn = el('button', 'Refresh', 'vf-triage-btn') as HTMLButtonElement
-    refreshBtn.type = 'button'
-    refreshBtn.dataset.action = 'refresh-triage'
-    refreshBtn.dataset.focusKey = 'triage-refresh'
-    refreshBtn.disabled = loading
-    refreshBtn.addEventListener(
-      'click',
-      () => {
-        void loadTriage(items.length > 0 && !loadError)
-      },
-      { signal: rSignal },
-    )
-
-    actions.append(newBtn, reviewBtn, refreshBtn)
+    actions.append(refreshBtn, newBtn)
     header.append(copy, actions)
     return header
-  }
-
-  function buildKpiGrid(): HTMLElement {
-    const grid = el('section', undefined, 'vf-triage-kpis')
-    grid.setAttribute('aria-label', 'Triage summary metrics')
-
-    const cards: readonly Readonly<{
-      key: string
-      label: string
-      value: number
-      hint: string
-      accentClass: string
-    }>[] = [
-      {
-        key: 'open',
-        label: 'Open',
-        value: summary.open,
-        hint: 'Awaiting initial triage',
-        accentClass: '',
-      },
-      {
-        key: 'in_progress',
-        label: 'In Progress',
-        value: summary.in_progress,
-        hint: 'Actively being investigated',
-        accentClass: 'is-amber',
-      },
-      {
-        key: 'resolved',
-        label: 'Resolved',
-        value: summary.resolved,
-        hint: 'Fixed and verified',
-        accentClass: 'is-emerald',
-      },
-      {
-        key: 'high_priority',
-        label: 'High Priority (P0)',
-        value: summary.high_priority,
-        hint: 'Urgent P0 findings',
-        accentClass: 'is-crimson',
-      },
-    ]
-
-    for (const card of cards) {
-      const box = el('article', undefined, 'vf-triage-kpi')
-      box.dataset.kpi = card.key
-      box.append(
-        el('span', card.label, 'vf-triage-kpi-label'),
-        el(
-          'strong',
-          String(card.value),
-          card.accentClass ? `vf-triage-kpi-value ${card.accentClass}` : 'vf-triage-kpi-value',
-        ),
-        el('span', card.hint, 'vf-triage-kpi-hint'),
-      )
-      grid.append(box)
-    }
-
-    return grid
   }
 
   function buildCreateFormPanel(rSignal: AbortSignal): HTMLElement {
@@ -972,8 +906,8 @@ export function mountTriagePage(
     const head = el('div', undefined, 'vf-triage-panel-head')
     const headCopy = el('div')
     headCopy.append(
-      el('h2', 'New Triage Item'),
-      el('p', 'Track a PR finding or security issue directly inside your isolated queue.'),
+      el('h2', 'New Issue'),
+      el('p', 'Track a PR finding or security issue directly in your queue.'),
     )
     head.append(headCopy)
 
@@ -1043,7 +977,7 @@ export function mountTriagePage(
     severitySelect.disabled = creating
     severitySelect.dataset.focusKey = 'create-severity'
     for (const sev of VALID_SEVERITIES) {
-      const opt = el('option', SEVERITY_LABELS[sev]) as HTMLOptionElement
+      const opt = el('option', getSeverityLabel(sev)) as HTMLOptionElement
       opt.value = sev
       opt.selected = createDraft.severity === sev
       severitySelect.append(opt)
@@ -1068,7 +1002,7 @@ export function mountTriagePage(
     prioritySelect.disabled = creating
     prioritySelect.dataset.focusKey = 'create-priority'
     for (const prio of VALID_PRIORITIES) {
-      const opt = el('option', PRIORITY_LABELS[prio]) as HTMLOptionElement
+      const opt = el('option', getPriorityLabel(prio)) as HTMLOptionElement
       opt.value = prio
       opt.selected = createDraft.priority === prio
       prioritySelect.append(opt)
@@ -1240,7 +1174,6 @@ export function mountTriagePage(
             loading = false
             loadError = null
             items = [created, ...items.filter((it) => it.id !== created.id)]
-            summary = computeTriageSummary(items)
             creating = false
             isCreateFormOpen = false
             createDraft = defaultCreateDraft()
@@ -1263,15 +1196,14 @@ export function mountTriagePage(
     return panel
   }
 
-  function buildSavedViewsBar(rSignal: AbortSignal): HTMLElement {
-    const bar = el('section', undefined, 'vf-triage-saved-views')
-    bar.setAttribute('aria-label', 'Saved views')
+  function buildUnifiedToolbar(rSignal: AbortSignal): HTMLElement {
+    const toolbar = el('section', undefined, 'vf-triage-toolbar')
+    toolbar.setAttribute('aria-label', 'Filter issues')
 
-    const left = el('div', undefined, 'vf-triage-saved-views-left')
-    const label = el('span', 'Views', 'vf-triage-saved-views-label')
-    const pills = el('div', undefined, 'vf-triage-saved-views-pills')
+    // Left: 4 segmented view tabs with inline counts
+    const pills = el('div', undefined, 'vf-triage-view-tabs')
     pills.setAttribute('role', 'group')
-    pills.setAttribute('aria-label', 'Quick saved views')
+    pills.setAttribute('aria-label', 'Issue views')
 
     const actionNeededCount = items.filter(
       (it) => it.status === 'open' || it.status === 'in_progress',
@@ -1282,6 +1214,8 @@ export function mountTriagePage(
         (it.status === 'open' || it.status === 'in_progress'),
     ).length
 
+    const resolvedCount = items.filter((it) => it.status === 'resolved').length
+
     const views: readonly Readonly<{
       id: TriageSavedView
       label: string
@@ -1289,8 +1223,8 @@ export function mountTriagePage(
     }>[] = [
       { id: 'action_needed', label: 'Action Needed', count: actionNeededCount },
       { id: 'high_critical', label: 'High / Critical', count: highCriticalCount },
-      { id: 'resolved', label: 'Resolved', count: summary.resolved },
-      { id: 'all', label: 'All Items', count: items.length },
+      { id: 'resolved', label: 'Resolved', count: resolvedCount },
+      { id: 'all', label: 'All', count: items.length },
     ]
 
     for (const view of views) {
@@ -1298,7 +1232,7 @@ export function mountTriagePage(
       const pill = el(
         'button',
         undefined,
-        isActive ? 'vf-triage-saved-view-pill is-active' : 'vf-triage-saved-view-pill',
+        isActive ? 'vf-triage-view-tab is-active' : 'vf-triage-view-tab',
       ) as HTMLButtonElement
       pill.type = 'button'
       pill.dataset.savedView = view.id
@@ -1321,15 +1255,15 @@ export function mountTriagePage(
       pills.append(pill)
     }
 
-    left.append(label, pills)
+    // Right: compact Search input + Priority select + Status select on one row
+    const controls = el('div', undefined, 'vf-triage-toolbar-controls')
 
-    // Compact search input inline on the right of the Saved Views bar
     const searchWrap = el('div', undefined, 'vf-triage-search-wrap')
     const searchInput = el('input', undefined, 'vf-triage-input vf-triage-search') as HTMLInputElement
     searchInput.id = 'vf-triage-search'
     searchInput.type = 'search'
     searchInput.name = 'search'
-    searchInput.placeholder = 'Search title, repo, or assignee…'
+    searchInput.placeholder = 'Search issues…'
     searchInput.value = searchQuery
     searchInput.setAttribute('aria-label', 'Search triage items')
     searchInput.dataset.focusKey = 'triage-search'
@@ -1343,92 +1277,81 @@ export function mountTriagePage(
     )
     searchWrap.append(searchInput)
 
-    bar.append(left, searchWrap)
-    return bar
-  }
-
-  function buildToolbar(rSignal: AbortSignal): HTMLElement {
-    const toolbar = el('section', undefined, 'vf-triage-toolbar')
-    toolbar.setAttribute('aria-label', 'Filter triage items')
-
-    const filterGroup = el('div', undefined, 'vf-triage-filter-group')
-
-    // Status tabs
-    const statusTabs = el('div', undefined, 'vf-triage-tabs')
-    statusTabs.setAttribute('role', 'group')
-    statusTabs.setAttribute('aria-label', 'Filter by status')
-
-    const statusOptions: readonly Readonly<{ key: TriageStatusFilter; label: string; count: number }>[] = [
-      { key: 'all', label: 'All', count: items.length },
-      { key: 'open', label: 'Open', count: summary.open },
-      { key: 'in_progress', label: 'In Progress', count: summary.in_progress },
-      { key: 'resolved', label: 'Resolved', count: summary.resolved },
-      { key: 'dismissed', label: 'Dismissed', count: summary.dismissed },
-    ]
-
-    for (const opt of statusOptions) {
-      const btn = el(
-        'button',
-        undefined,
-        statusFilter === opt.key ? 'vf-triage-tab is-active' : 'vf-triage-tab',
-      ) as HTMLButtonElement
-      btn.type = 'button'
-      btn.dataset.statusFilter = opt.key
-      btn.dataset.focusKey = `filter-status-${opt.key}`
-      btn.setAttribute('aria-pressed', statusFilter === opt.key ? 'true' : 'false')
-      btn.append(
-        el('span', opt.label),
-        el('span', String(opt.count), 'vf-triage-tab-count'),
-      )
-      btn.addEventListener(
-        'click',
-        () => {
-          if (statusFilter === opt.key && (opt.key !== 'all' || savedView === 'all')) return
-          statusFilter = opt.key
-          savedView = opt.key === 'resolved' ? 'resolved' : opt.key === 'all' ? 'all' : null
-          render()
-        },
-        { signal: rSignal },
-      )
-      statusTabs.append(btn)
-    }
-
-    // Priority filter pills
-    const priorityTabs = el('div', undefined, 'vf-triage-tabs')
-    priorityTabs.setAttribute('role', 'group')
-    priorityTabs.setAttribute('aria-label', 'Filter by priority')
-
-    const priorityOptions: readonly Readonly<{ key: TriagePriorityFilter; label: string }>[] = [
-      { key: 'all', label: 'All' },
+    const prioritySelect = el(
+      'select',
+      undefined,
+      'vf-triage-select vf-triage-filter-select',
+    ) as HTMLSelectElement
+    prioritySelect.id = 'vf-triage-filter-priority'
+    prioritySelect.name = 'priority_filter'
+    prioritySelect.dataset.filterSelect = 'priority'
+    prioritySelect.dataset.focusKey = 'filter-priority-select'
+    prioritySelect.setAttribute('aria-label', 'Filter by priority')
+    const priorityOpts: readonly Readonly<{ key: TriagePriorityFilter; label: string }>[] = [
+      { key: 'all', label: 'All priorities' },
       { key: 'p0', label: 'P0' },
       { key: 'p1', label: 'P1' },
       { key: 'p2', label: 'P2' },
     ]
-
-    for (const opt of priorityOptions) {
-      const btn = el(
-        'button',
-        opt.label,
-        priorityFilter === opt.key ? 'vf-triage-tab is-active' : 'vf-triage-tab',
-      ) as HTMLButtonElement
-      btn.type = 'button'
-      btn.dataset.priorityFilter = opt.key
-      btn.dataset.focusKey = `filter-priority-${opt.key}`
-      btn.setAttribute('aria-pressed', priorityFilter === opt.key ? 'true' : 'false')
-      btn.addEventListener(
-        'click',
-        () => {
-          if (priorityFilter === opt.key) return
-          priorityFilter = opt.key
-          render()
-        },
-        { signal: rSignal },
-      )
-      priorityTabs.append(btn)
+    for (const opt of priorityOpts) {
+      const optionEl = el('option', opt.label) as HTMLOptionElement
+      optionEl.value = opt.key
+      optionEl.selected = priorityFilter === opt.key
+      prioritySelect.append(optionEl)
     }
+    prioritySelect.value = priorityFilter
+    prioritySelect.addEventListener(
+      'change',
+      () => {
+        const val = prioritySelect.value
+        if (val === 'all' || parseTriagePriority(val)) {
+          priorityFilter = val as TriagePriorityFilter
+          render()
+        }
+      },
+      { signal: rSignal },
+    )
 
-    filterGroup.append(statusTabs, priorityTabs)
-    toolbar.append(filterGroup)
+    const statusSelect = el(
+      'select',
+      undefined,
+      'vf-triage-select vf-triage-filter-select',
+    ) as HTMLSelectElement
+    statusSelect.id = 'vf-triage-filter-status'
+    statusSelect.name = 'status_filter'
+    statusSelect.dataset.filterSelect = 'status'
+    statusSelect.dataset.focusKey = 'filter-status-select'
+    statusSelect.setAttribute('aria-label', 'Filter by status')
+    const statusOpts: readonly Readonly<{ key: TriageStatusFilter; label: string }>[] = [
+      { key: 'all', label: 'All statuses' },
+      { key: 'open', label: 'Open' },
+      { key: 'in_progress', label: 'In Progress' },
+      { key: 'resolved', label: 'Resolved' },
+      { key: 'dismissed', label: 'Dismissed' },
+    ]
+    for (const opt of statusOpts) {
+      const optionEl = el('option', opt.label) as HTMLOptionElement
+      optionEl.value = opt.key
+      optionEl.selected = statusFilter === opt.key
+      statusSelect.append(optionEl)
+    }
+    statusSelect.value = statusFilter
+    statusSelect.addEventListener(
+      'change',
+      () => {
+        const val = statusSelect.value
+        if (val === 'all' || parseTriageStatus(val)) {
+          const nextStatus = val as TriageStatusFilter
+          statusFilter = nextStatus
+          savedView = nextStatus === 'resolved' ? 'resolved' : nextStatus === 'all' ? 'all' : null
+          render()
+        }
+      },
+      { signal: rSignal },
+    )
+
+    controls.append(searchWrap, prioritySelect, statusSelect)
+    toolbar.append(pills, controls)
     return toolbar
   }
 
@@ -1449,7 +1372,6 @@ export function mountTriagePage(
         loading = false
         loadError = null
         items = items.map((existing) => (existing.id === updated.id ? updated : existing))
-        summary = computeTriageSummary(items)
         bannerFeedback = { tone: 'ok', message: successMessage }
         render()
       })
@@ -1481,7 +1403,6 @@ export function mountTriagePage(
         loading = false
         loadError = null
         items = items.filter((existing) => existing.id !== item.id)
-        summary = computeTriageSummary(items)
         bannerFeedback = { tone: 'ok', message: `Deleted "${item.title}".` }
         render()
       })
@@ -1505,20 +1426,20 @@ export function mountTriagePage(
 
     const main = el('div', undefined, 'vf-triage-item-main')
 
-    // Flat headline row: subtle severity indicator dot + title + lightweight tags
+    // Calm row headline: severity indicator dot (with screen-reader label) + title + subtle status text
     const headline = el('div', undefined, 'vf-triage-item-headline')
+    const sevLabel = getSeverityLabel(item.severity)
     const sevDot = el('span', undefined, `vf-triage-sev-dot is-${item.severity}`)
+    sevDot.setAttribute('title', `${sevLabel} severity`)
     sevDot.setAttribute('aria-hidden', 'true')
+    const sevSr = el('span', `${sevLabel} severity`, 'vf-triage-sr-only')
     const title = el('h3', item.title, 'vf-triage-item-title')
-
-    const badges = el('div', undefined, 'vf-triage-badges')
-    badges.append(
-      el('span', SEVERITY_LABELS[item.severity], `vf-triage-pill vf-triage-severity is-${item.severity}`),
-      el('span', PRIORITY_LABELS[item.priority], `vf-triage-pill vf-triage-priority is-${item.priority}`),
-      el('span', STATUS_LABELS[item.status], `vf-triage-pill vf-triage-status is-${item.status}`),
-      el('span', item.source === 'review' ? 'PR Review' : 'Manual', 'vf-triage-pill vf-triage-source'),
+    const statusText = el(
+      'span',
+      getStatusLabel(item.status),
+      `vf-triage-status-text is-${item.status}`,
     )
-    headline.append(sevDot, title, badges)
+    headline.append(sevDot, sevSr, title, statusText)
 
     // Meta row (repo link, validated PR link, assignee, updated timestamp)
     const meta = el('div', undefined, 'vf-triage-item-meta')
@@ -1576,7 +1497,7 @@ export function mountTriagePage(
     prioSelect.dataset.focusKey = `item-priority-${item.id}`
     prioSelect.setAttribute('aria-label', `Priority for ${item.title}`)
     for (const prio of VALID_PRIORITIES) {
-      const opt = el('option', PRIORITY_LABELS[prio]) as HTMLOptionElement
+      const opt = el('option', getPriorityLabel(prio)) as HTMLOptionElement
       opt.value = prio
       opt.selected = item.priority === prio
       prioSelect.append(opt)
@@ -1590,7 +1511,7 @@ export function mountTriagePage(
         handlePatchItem(
           item,
           { priority: nextPriority },
-          `Updated "${item.title}" priority to ${PRIORITY_LABELS[nextPriority]}.`,
+          `Updated "${item.title}" priority to ${getPriorityLabel(nextPriority)}.`,
         )
       },
       { signal: rSignal },
@@ -1615,7 +1536,7 @@ export function mountTriagePage(
           handlePatchItem(
             item,
             { status: act.nextStatus },
-            `Marked "${item.title}" as ${STATUS_LABELS[act.nextStatus]}.`,
+            `Marked "${item.title}" as ${getStatusLabel(act.nextStatus)}.`,
           )
         },
         { signal: rSignal },
@@ -1672,7 +1593,7 @@ export function mountTriagePage(
         { signal: rSignal },
       )
 
-      const addBtn = el('button', '+ New Item', 'vf-triage-btn') as HTMLButtonElement
+      const addBtn = el('button', '+ New Issue', 'vf-triage-btn') as HTMLButtonElement
       addBtn.type = 'button'
       addBtn.dataset.action = 'empty-add-item'
       addBtn.dataset.focusKey = 'empty-add-item'
@@ -1731,7 +1652,7 @@ export function mountTriagePage(
       const copy = el('div')
       copy.append(
         el('h2', 'Loading triage queue…'),
-        el('p', 'Fetching your isolated PR findings, priorities, and triage status.'),
+        el('p', 'Fetching your PR findings, priorities, and triage status.'),
       )
       head.append(copy)
       loadingPanel.append(head)
@@ -1768,8 +1689,6 @@ export function mountTriagePage(
       return
     }
 
-    root.append(buildKpiGrid())
-
     const feedbackEl = el(
       'div',
       bannerFeedback?.message ?? '',
@@ -1783,8 +1702,7 @@ export function mountTriagePage(
     root.append(feedbackEl)
 
     root.append(buildCreateFormPanel(rSignal))
-    root.append(buildSavedViewsBar(rSignal))
-    root.append(buildToolbar(rSignal))
+    root.append(buildUnifiedToolbar(rSignal))
 
     const visibleItems = filterTriageItems(items, {
       status: statusFilter,
@@ -1824,7 +1742,6 @@ export function mountTriagePage(
       })
       if (signal.aborted || requestEpoch !== loadEpoch) return
       items = payload.items
-      summary = payload.summary
       loading = false
       loadError = null
       render()

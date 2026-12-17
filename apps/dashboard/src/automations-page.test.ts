@@ -325,10 +325,11 @@ describe('mountAutomationsPage', () => {
         'application/json',
       )
 
-      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe(
-        'Workflow Automations',
-      )
-      expect(root.textContent).toContain('Live · Tenant Isolated')
+      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe('Automations')
+      expect(root.textContent).not.toContain('Tenant Isolated')
+      expect(root.textContent.toLowerCase()).not.toContain('tenant')
+      // No redundant Dashboard header button
+      expect(root.findAll((el) => el.dataset.focusKey === 'auto-nav-dashboard')).toHaveLength(0)
       // Invalid dates render "Unknown" instead of misleading "Just now"
       expect(root.textContent).toContain('Last run: Unknown')
       expect(root.textContent).not.toContain('Last run: Just now')
@@ -348,17 +349,30 @@ describe('mountAutomationsPage', () => {
       expect(toggle2.textContent).toBe('Disabled')
       expect(toggle2.getAttribute('aria-label')!.startsWith('Disabled')).toBe(true)
 
-      // All 3 starter templates rendered
+      // All 3 starter templates rendered with calm outline "Use template" buttons (NOT solid primary)
       for (const tpl of AUTOMATION_STARTER_TEMPLATES) {
         expect(root.textContent).toContain(tpl.name)
+        const tplBtn = root.findAll((el) => el.dataset.templateCreate === tpl.id)[0]!
+        expect(tplBtn.textContent).toBe('Use template')
+        expect(tplBtn.className).toContain('vf-auto-btn-outline')
+        expect(tplBtn.className).not.toContain('vf-auto-btn-primary')
       }
 
-      // Form starts collapsed; "+ New Automation" header CTA present
+      // Form starts collapsed; "+ New Automation" is the ONLY visible solid primary CTA on the page
       const formPanel = root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!
       const newAutoBtn = root.findAll((el) => el.dataset.newAutomation === 'true')[0]!
       expect(formPanel.hidden).toBe(true)
       expect(newAutoBtn.textContent).toBe('+ New Automation')
       expect(newAutoBtn.getAttribute('aria-expanded')).toBe('false')
+      const visiblePrimaryBtns = root.findAll(
+        (el) =>
+          el.tagName === 'BUTTON' &&
+          !el.hidden &&
+          el.className.includes('vf-auto-btn-primary') &&
+          el.dataset.focusKey !== 'create-submit',
+      )
+      expect(visiblePrimaryBtns).toHaveLength(1)
+      expect(visiblePrimaryBtns[0]!.textContent).toBe('+ New Automation')
 
       // Execution history rows and status badge classes
       const matchedBadges = root.findAll((el) => el.className.includes('vf-auto-run-status is-matched'))
@@ -419,7 +433,7 @@ describe('mountAutomationsPage', () => {
       expect(postBodies).toHaveLength(0)
       expect(root.findAll((el) => el.dataset.automationsFormPanel === 'true')[0]!.hidden).toBe(false)
       expect(root.findAll((el) => el.id === 'vf-auto-name')[0]!.value).toBe(
-        'Escalate High/Critical to Triage',
+        'Escalate High/Critical to Issues',
       )
       expect(root.findAll((el) => el.id === 'vf-auto-trigger')[0]!.value).toBe(
         'high_severity_finding',
@@ -435,7 +449,7 @@ describe('mountAutomationsPage', () => {
 
       expect(postBodies).toHaveLength(1)
       expect(postBodies[0]).toEqual({
-        name: 'Alert Slack on Secret Leak',
+        name: 'Alert on Secrets',
         trigger: 'secret_detected',
         repo_pattern: '*',
         action: 'notify_slack',
@@ -710,16 +724,14 @@ describe('mountAutomationsPage', () => {
       const retryBtn = root.findAll((el) => el.dataset.focusKey === 'automations-retry')[0]!
       retryBtn.focus()
       retryBtn.click()
-      expect(root.textContent).toContain('Loading workflow automations')
+      expect(root.textContent).toContain('Loading automations')
       expect(getActiveElement()?.dataset.focusKey).toBe('automations-loading')
       expect(getActiveElement()?.getAttribute('tabindex')).toBe('-1')
 
       resolveRetry(jsonResponse({ rules: sampleRules(), runs: sampleRuns() }))
       await flush()
 
-      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe(
-        'Workflow Automations',
-      )
+      expect(root.findAll((el) => el.tagName === 'H1')[0]!.textContent).toBe('Automations')
       expect(root.findAll((el) => el.dataset.ruleId === 'rule_1')).toHaveLength(1)
 
       cleanup()
@@ -926,7 +938,7 @@ describe('mountAutomationsPage', () => {
     })
   })
 
-  it('enforces dark color-scheme, flat obsidian canvas, accessible placeholder contrast, top-level [hidden], and :focus-visible outlines in automations.css', () => {
+  it('enforces dark color-scheme, flat obsidian canvas, equal-height template cards, accessible placeholder contrast, top-level [hidden], and :focus-visible outlines in automations.css', () => {
     expect(automationsCss).toContain('color-scheme: dark;')
     expect(automationsCss).toContain('var(--bg-canvas, #09090b)')
     expect(automationsCss).toContain('color: var(--text-tertiary, #9ca3af);')
@@ -938,5 +950,8 @@ describe('mountAutomationsPage', () => {
     expect(automationsCss).toContain('outline: 2px solid #34d399;')
     expect(automationsCss).not.toContain('outline: none')
     expect(automationsCss).not.toMatch(/content:\s*;/)
+    expect(automationsCss).toContain('display: flex;')
+    expect(automationsCss).toContain('flex-direction: column;')
+    expect(automationsCss).toContain('justify-content: space-between;')
   })
 })

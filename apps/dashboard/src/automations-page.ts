@@ -170,12 +170,27 @@ const ACTION_OPTIONS: readonly AutomationAction[] = [
 
 const SEVERITY_OPTIONS: readonly AutomationSeverityMin[] = ['low', 'medium', 'high', 'critical']
 
+const TEMPLATE_TRIGGER_SHORT = new Map<AutomationTrigger, string>([
+  ['pr_opened', 'PR opened'],
+  ['pr_updated', 'PR updated'],
+  ['high_severity_finding', 'High/Critical'],
+  ['secret_detected', 'Secret detected'],
+  ['schedule_daily', 'Daily schedule'],
+])
+
+const TEMPLATE_ACTION_SHORT = new Map<AutomationAction, string>([
+  ['auto_review', 'Auto-review'],
+  ['block_merge_advisory', 'Block merge'],
+  ['notify_slack', 'Notify Slack'],
+  ['create_triage', 'Create issue'],
+  ['label_pr', 'Label PR'],
+])
+
 export const AUTOMATION_STARTER_TEMPLATES: readonly StarterTemplate[] = [
   {
     id: 'auto-review-every-pr',
-    name: 'Auto-Review Every PR',
-    description:
-      'Run a citation-verified Veriforge review automatically whenever a new pull request opens across your repositories.',
+    name: 'Auto-Review PRs',
+    description: 'Run a citation-verified review automatically whenever a new pull request opens.',
     trigger: 'pr_opened',
     repo_pattern: '*',
     action: 'auto_review',
@@ -185,9 +200,8 @@ export const AUTOMATION_STARTER_TEMPLATES: readonly StarterTemplate[] = [
   },
   {
     id: 'escalate-high-critical-triage',
-    name: 'Escalate High/Critical to Triage',
-    description:
-      'Route verified high and critical security or reliability findings straight into your isolated triage queue.',
+    name: 'Escalate High/Critical to Issues',
+    description: 'Route verified high and critical findings straight into your Issues queue.',
     trigger: 'high_severity_finding',
     repo_pattern: '*',
     action: 'create_triage',
@@ -197,9 +211,8 @@ export const AUTOMATION_STARTER_TEMPLATES: readonly StarterTemplate[] = [
   },
   {
     id: 'alert-slack-secret-leak',
-    name: 'Alert Slack on Secret Leak',
-    description:
-      'Dispatch an immediate Slack advisory whenever a live token, private key, or credential pattern is detected.',
+    name: 'Alert on Secrets',
+    description: 'Send an immediate Slack alert whenever a token, key, or secret is detected.',
     trigger: 'secret_detected',
     repo_pattern: '*',
     action: 'notify_slack',
@@ -549,6 +562,27 @@ function buildPipelineText(trigger: AutomationTrigger, action: AutomationAction)
   return wrap
 }
 
+function buildCompactPipelineText(
+  trigger: AutomationTrigger,
+  action: AutomationAction,
+): HTMLElement {
+  const wrap = el('span', undefined, 'vf-auto-pipeline vf-auto-pipeline-compact')
+  const triggerText = el(
+    'span',
+    TEMPLATE_TRIGGER_SHORT.get(trigger) ?? 'Trigger',
+    'vf-auto-pipe-trigger',
+  )
+  const arrow = el('span', '→', 'vf-auto-pipe-arrow')
+  arrow.setAttribute('aria-hidden', 'true')
+  const actionText = el(
+    'span',
+    TEMPLATE_ACTION_SHORT.get(action) ?? 'Action',
+    'vf-auto-pipe-action',
+  )
+  wrap.append(triggerText, arrow, actionText)
+  return wrap
+}
+
 function buildSelect<T extends string>(
   id: string,
   name: string,
@@ -714,8 +748,8 @@ export function mountAutomationsPage(
     const head = el('div', undefined, 'vf-auto-panel-head')
     const copy = el('div')
     copy.append(
-      el('h2', 'Loading workflow automations…'),
-      el('p', 'Fetching your tenant-isolated automation rules and execution logs.'),
+      el('h2', 'Loading automations…'),
+      el('p', 'Fetching your automation rules and execution logs.'),
     )
     head.append(copy)
     panel.append(head)
@@ -1204,29 +1238,22 @@ export function mountAutomationsPage(
     root.dataset.page = 'automations'
     markFocusContainer(root, 'automations-root')
 
-    // 1. Flat Header with emerald Live · Tenant Isolated badge and + New Automation CTA
+    // 1. Clean 1-Row Header: H1 + 1-line subtitle on left, subtle Refresh + ONE solid primary CTA on right
     const header = el('header', undefined, 'vf-auto-header')
     const headerCopy = el('div', undefined, 'vf-auto-header-copy')
-    const titleRow = el('div', undefined, 'vf-auto-title-row')
-    const h1 = el('h1', 'Workflow Automations')
-    const liveBadge = el('span', undefined, 'vf-auto-badge-live')
-    const liveDot = el('span', undefined, 'vf-auto-live-dot')
-    liveDot.setAttribute('aria-hidden', 'true')
-    liveBadge.append(liveDot, document.createTextNode('Live · Tenant Isolated'))
-    titleRow.append(h1, liveBadge)
-
+    const h1 = el('h1', 'Automations')
     const subtitle = el(
       'p',
-      'Automate PR reviews, triage escalations, and secret alerts with deterministic rules scoped strictly to your tenant.',
+      'Automate PR reviews, issue escalations, and secret alerts with deterministic rules.',
       'vf-auto-subtitle',
     )
-    headerCopy.append(titleRow, subtitle)
+    headerCopy.append(h1, subtitle)
 
     const headerActions = el('div', undefined, 'vf-auto-header-actions')
     const refreshBtn = el(
       'button',
       refreshing || loading ? 'Refreshing…' : 'Refresh',
-      'vf-auto-btn',
+      'vf-auto-btn vf-auto-btn-ghost',
     ) as HTMLButtonElement
     refreshBtn.type = 'button'
     refreshBtn.dataset.focusKey = 'auto-refresh'
@@ -1234,21 +1261,6 @@ export function mountAutomationsPage(
     refreshBtn.disabled = refreshing || loading
     refreshBtn.addEventListener('click', () => void loadAutomations(true), { signal: rSignal })
     headerActions.append(refreshBtn)
-
-    if (options.onNavigate) {
-      const backBtn = el('button', 'Dashboard', 'vf-auto-btn') as HTMLButtonElement
-      backBtn.type = 'button'
-      backBtn.dataset.focusKey = 'auto-nav-dashboard'
-      backBtn.dataset.focusFallback = 'automations-root'
-      backBtn.addEventListener(
-        'click',
-        () => {
-          options.onNavigate?.('/dashboard')
-        },
-        { signal: rSignal },
-      )
-      headerActions.append(backBtn)
-    }
 
     const newAutoBtn = el(
       'button',
@@ -1346,7 +1358,7 @@ export function mountAutomationsPage(
       const head = el('div', undefined, 'vf-auto-template-head')
       head.append(
         el('h3', tpl.name, 'vf-auto-template-title'),
-        buildPipelineText(tpl.trigger, tpl.action),
+        buildCompactPipelineText(tpl.trigger, tpl.action),
         el('p', tpl.description, 'vf-auto-template-desc'),
       )
 
@@ -1354,8 +1366,8 @@ export function mountAutomationsPage(
       const isCreatingThis = creatingTemplateId === tpl.id
       const createBtn = el(
         'button',
-        isCreatingThis ? 'Creating…' : 'Create Rule',
-        'vf-auto-btn vf-auto-btn-sm vf-auto-btn-primary',
+        isCreatingThis ? 'Creating…' : 'Use template',
+        'vf-auto-btn vf-auto-btn-sm vf-auto-btn-outline',
       ) as HTMLButtonElement
       createBtn.type = 'button'
       createBtn.dataset.templateCreate = tpl.id
@@ -1630,7 +1642,7 @@ export function mountAutomationsPage(
 
     formBtnGroup.append(cancelBtn, submitBtn)
     formActions.append(
-      el('span', 'Rules execute in your isolated tenant only.', 'vf-auto-form-hint'),
+      el('span', 'Rules apply only to repositories in your workspace.', 'vf-auto-form-hint'),
       formBtnGroup,
     )
 
@@ -1751,7 +1763,7 @@ export function mountAutomationsPage(
     const historyHeadCopy = el('div')
     historyHeadCopy.append(
       el('h2', 'Execution History'),
-      el('p', 'Recent live and dry-run evaluations recorded for your tenant automation rules.'),
+      el('p', 'Recent live and dry-run evaluations recorded for your automation rules.'),
     )
     historyHead.append(
       historyHeadCopy,
