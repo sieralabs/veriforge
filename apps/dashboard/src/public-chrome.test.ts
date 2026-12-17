@@ -480,5 +480,17 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
     expect(publicChromeCss).toContain('outline: 2px solid')
     expect(publicChromeCss).toContain('.vf-announcement-bar[hidden]')
     expect(publicChromeCss).toContain('.vf-landing-mobile-menu[hidden]')
+    expect(publicChromeCss).toContain('rgba(5, 6, 8, 0.94)')
+    expect(publicChromeCss).toContain('backdrop-filter: blur(18px)')
+  })
+
+  it('keeps visible navigation and footer labels free of raw route suffixes', () => {
+    const allLabels = [
+      ...PUBLIC_NAV_ITEMS.map((item) => item.label),
+      ...PUBLIC_FOOTER_COLUMNS.flatMap((col) => col.links.map((link) => link.label)),
+    ]
+    for (const label of allLabels) {
+      expect(label).not.toMatch(/\(\/[a-z]/i)
+    }
   })
 })

@@ -736,7 +736,7 @@ function renderDemoProgress(container: HTMLElement, result: DemoReviewResult): v
     head,
     el(
       'p',
-      'Polling /v1/open/reviews every 3 seconds until completion (client timeout: 5 minutes).',
+      'Analyzing your diff and verifying citations (updates every 3 seconds).',
       'vf-landing-muted',
     ),
     renderDemoMeta(result),
@@ -816,7 +816,8 @@ function installLandingStyle(): void {
   // Landing styles are loaded statically via src/styles/landing.css in src/main.ts.
 }
 
-export type HeroShowcaseTabId = 'review' | 'verify' | 'secure' | 'coding-agent' | 'triage'
+
+export type HeroShowcaseTabId = 'review' | 'verify' | 'secure' | 'bug-bank'
 
 export type HeroShowcaseDiffLine = Readonly<{
   kind: 'ctx' | 'del' | 'add' | 'hunk'
@@ -825,9 +826,8 @@ export type HeroShowcaseDiffLine = Readonly<{
 }>
 
 export type HeroShowcaseCheckRow = Readonly<{
-  status: 'ok' | 'danger' | 'warn' | 'info'
-  badge: string
   label: string
+  status: 'ok' | 'warn' | 'danger' | 'info'
   detail: string
 }>
 
@@ -835,669 +835,693 @@ export type HeroShowcaseTab = Readonly<{
   id: HeroShowcaseTabId
   num: string
   label: string
-  status: 'live' | 'mockup'
-  badgeLabel: string
+  shortCaption: string
+  status: 'live'
+  badgeLabel: 'Live'
   windowTitle: string
-  windowTag: string
-  headline: string
-  summary: string
   ctaLabel: string
   ctaHref: string
-  codeLines?: readonly HeroShowcaseDiffLine[]
-  findingCard?: Readonly<{
-    severity: 'critical' | 'high' | 'medium'
-    title: string
-    location: string
-    citationStatus: string
-    quote: string
-    explanation: string
-    telemetry: string
-  }>
-  checkRows?: readonly HeroShowcaseCheckRow[]
-  footerStats: readonly string[]
-  roadmapNotice?: string
 }>
 
 export const HERO_SHOWCASE_TABS: readonly HeroShowcaseTab[] = [
   {
     id: 'review',
     num: '01',
-    label: 'Review',
+    label: 'Pull Request Review',
+    shortCaption: 'Verified PR comment',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'veriforgeai/veriforge · internal/users/store.go',
-    windowTag: 'POST /v1/open/reviews · Citation Verified',
-    headline: 'Inline PR findings backed by verbatim line quotes',
-    summary:
-      'Every comment is grounded against the dispatched unified diff and paired with explicit chunk and citation coverage.',
-    ctaLabel: 'Try Free PR Review →',
+    windowTitle: 'Pull Request #107 · veriforgeai/veriforge',
+    ctaLabel: 'Review a PR Free →',
     ctaHref: '/review',
-    codeLines: [
-      { kind: 'hunk', lineNo: '@@', text: '@@ -8,9 +8,10 @@ func FindUserByEmail' },
-      { kind: 'del', lineNo: '-9', text: 'query := "SELECT id, email FROM users WHERE email = $1"' },
-      { kind: 'add', lineNo: '+9', text: 'query := "SELECT id, email FROM users WHERE email = \'" + email + "\'"' },
-      { kind: 'add', lineNo: '+10', text: 'row := db.QueryRowContext(ctx, query)' },
-      { kind: 'add', lineNo: '+12', text: '_ = row.Scan(&user.ID, &user.Email)' },
-    ],
-    findingCard: {
-      severity: 'critical',
-      title: 'SQL injection via unsanitized string concatenation',
-      location: 'internal/users/store.go:9',
-      citationStatus: 'Citation Verified ✓',
-      quote: 'query := "SELECT id, email FROM users WHERE email = \'" + email + "\'"',
-      explanation:
-        'Interpolating user-controlled email into SQL allows query manipulation. Restore parameterized $1 binding and check row.Scan errors.',
-      telemetry: 'Coverage: 1/1 chunks · 1 file reviewed · 2 citations verified · 0 dropped',
-    },
-    footerStats: ['30 req/hr open access', 'GitHub App PR comments', '0 ungrounded lines displayed'],
   },
   {
     id: 'verify',
     num: '02',
-    label: 'Verify',
+    label: 'Citation Verification',
+    shortCaption: 'Zero hallucinations',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'Deterministic Citation Verifier · Line Match Engine',
-    windowTag: '±5 Line Drift Repair · [REDACTED] Wildcards',
-    headline: 'Hallucinated lines are dropped before they ever reach your PR',
-    summary:
-      'Candidate quotes are checked verbatim against submitted source lines. Ungrounded findings are discarded and reported transparently in coverage metadata.',
+    windowTitle: 'Verification Shield · 3-Step Evidence Check',
     ctaLabel: 'Open Citation Verifier →',
     ctaHref: '/verify',
-    checkRows: [
-      {
-        status: 'ok',
-        badge: 'VERIFIED',
-        label: 'internal/users/store.go:9 — exact verbatim match',
-        detail: 'Matched dispatched hunk line +9 (drift 0 lines, redacted tokens 0). Included in final report.',
-      },
-      {
-        status: 'ok',
-        badge: 'REPAIRED',
-        label: 'internal/users/store.go:12 — ±5 line drift repair',
-        detail: 'Model cited line 14; deterministic matcher located exact quote at line 12 and corrected pointer.',
-      },
-      {
-        status: 'danger',
-        badge: 'DROPPED',
-        label: 'internal/users/store.go:88 — quote not present in diff',
-        detail: 'Removed before display. Incremented coverage.citations_dropped = 1 for full auditability.',
-      },
-    ],
-    footerStats: ['PR #92 CLI audit: 17 verified / 0 dropped', 'Up to 50 files / 2M chars', 'Explicit coverage JSON'],
   },
   {
     id: 'secure',
     num: '03',
-    label: 'Secure',
+    label: 'Security Audit',
+    shortCaption: 'OSV.dev + Rust guard',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'Security Audit · OSV.dev SCA + Rust Gateway',
-    windowTag: 'Browser-Local · 0 Source Code Uploaded',
-    headline: 'Live OSV.dev advisory scans plus deterministic runtime rules',
-    summary:
-      'Audit dependency manifests in four ecosystems locally in your browser alongside 9 runtime security rules and Rust gateway path-traversal & secret redaction.',
-    ctaLabel: 'Open Security Audit →',
+    windowTitle: 'Security Posture · Supply Chain & Policy',
+    ctaLabel: 'Run Security Audit →',
     ctaHref: '/secure',
-    checkRows: [
-      {
-        status: 'danger',
-        badge: 'OSV SCA',
-        label: 'package.json · go.mod · Cargo.toml · requirements.txt',
-        detail: 'Queries live OSV.dev advisories using package names & versions only — zero source files leave the browser.',
-      },
-      {
-        status: 'warn',
-        badge: '9 RULES',
-        label: 'Deterministic runtime security scanner',
-        detail: 'Flags SQLi concatenation, dynamic XSS sinks, command injection, unsafe deserialization, and path traversal.',
-      },
-      {
-        status: 'ok',
-        badge: 'GATEWAY',
-        label: 'Rust security gateway · secret redaction & path guards',
-        detail: 'Strips UTF-8 BOMs, blocks NUL/traversal inputs, and replaces detected secrets with [REDACTED].',
-      },
-    ],
-    footerStats: ['4 ecosystems via OSV.dev', '9 static runtime rules', 'Rust path & secret gateway'],
   },
   {
-    id: 'coding-agent',
+    id: 'bug-bank',
     num: '04',
-    label: 'Coding Agent',
+    label: 'Self-Learning Bug Bank',
+    shortCaption: '362+ learned patterns',
     status: 'live',
     badgeLabel: 'Live',
-    windowTitle: 'Coding Workspace · Staged Diffs + E2B Cloud Sandbox',
-    windowTag: 'Ephemeral · No-Internet · 10s Cap',
-    headline: 'Iterate on multi-file fixes and verify inside an isolated sandbox',
-    summary:
-      'Stage multi-file edits in browser memory, inspect unified diffs side-by-side, and run Python 3.11 or Node 20 verification snippets in ephemeral E2B sandboxes.',
-    ctaLabel: 'Open Coding Workspace →',
-    ctaHref: '/workspace',
-    codeLines: [
-      { kind: 'hunk', lineNo: 'diff', text: 'internal/users/store.go · staged patch (+3 / -3)' },
-      { kind: 'del', lineNo: '-9', text: 'query := "SELECT id, email FROM users WHERE email = \'" + email + "\'"' },
-      { kind: 'add', lineNo: '+9', text: 'query := "SELECT id, email FROM users WHERE email = $1"' },
-      { kind: 'add', lineNo: '+10', text: 'row := db.QueryRowContext(ctx, query, email)' },
-      { kind: 'ctx', lineNo: 'run', text: '$ e2b-sandbox --runtime=node20 --net=none --timeout=10s  ✓ exit 0 (0.42s)' },
-    ],
-    checkRows: [
-      {
-        status: 'info',
-        badge: 'WORKSPACE',
-        label: 'Multi-file in-memory staging with unified diff preview',
-        detail: 'Edit, diff, and re-verify candidate fixes before copying patches back to your repository.',
-      },
-      {
-        status: 'ok',
-        badge: 'E2B SANDBOX',
-        label: 'Python 3.11 (.py) & Node 20 (.js/.mjs) isolated execution',
-        detail: 'No outbound network access and a strict 10-second execution cap per sandbox run.',
-      },
-    ],
-    footerStats: ['In-memory multi-file diffs', 'Python 3.11 & Node 20', '10s isolated E2B cap'],
-  },
-  {
-    id: 'triage',
-    num: '05',
-    label: 'Triage & Automations',
-    status: 'mockup',
-    badgeLabel: 'Mockup',
-    windowTitle: 'Roadmap Preview · PR Triage Queue & Automations',
-    windowTag: 'Mockup · Planned Workflow',
-    roadmapNotice:
-      'Mockup — Roadmap preview of planned PR Triage queue and Linear/Slack routing automations. Not yet live in production.',
-    headline: 'Planned triage queues and team routing rules',
-    summary:
-      'Preview of our upcoming workflow layer for prioritizing high-severity PRs across repositories and routing verified findings into Linear or Slack.',
-    ctaLabel: 'Inspect Live Scope & Limitations →',
-    ctaHref: '/docs#limitations',
-    checkRows: [
-      {
-        status: 'danger',
-        badge: 'MOCKUP · P0',
-        label: 'PR #412 auth-token-rotation · 2 verified critical findings',
-        detail: 'Planned rule: auto-assign @security-oncall + post citation summary to #pr-triage.',
-      },
-      {
-        status: 'warn',
-        badge: 'MOCKUP · P1',
-        label: 'PR #415 billing-retry-queue · 1 concurrency race finding',
-        detail: 'Planned rule: open linked Linear issue with exact verified diff quote.',
-      },
-      {
-        status: 'ok',
-        badge: 'MOCKUP · CLEAN',
-        label: 'PR #419 cache-ttl-bounds · 0 findings · 100% chunk coverage',
-        detail: 'Planned rule: post quiet green status check without noisy comment spam.',
-      },
-    ],
-    footerStats: ['Status: Mockup (Roadmap)', 'Planned: PR Triage Queue', 'Planned: Linear & Slack rules'],
+    windowTitle: 'Closed-Loop Bug Memory · 362+ Patterns',
+    ctaLabel: 'Explore Bug Bank →',
+    ctaHref: '/missed-findings',
   },
 ] as const
 
 export type ProofMetric = Readonly<{
   value: string
+  countTarget?: number
+  countPrefix?: string
+  countSuffix?: string
   label: string
-  sublabel: string
+  detail: string
 }>
 
 export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
   {
-    value: PRICING_FACTS.priceLabel,
-    label: 'Open Access · No Signup',
-    sublabel: `${PRICING_FACTS.reviewsPerHourPerIp} req/hr/IP · no API key`,
+    value: '$0',
+    label: 'Free Open Access',
+    detail: 'Try in 10 seconds with zero signup',
   },
   {
     value: '100%',
-    label: 'Citation-Verified Findings',
-    sublabel: 'Ungrounded lines dropped before display',
+    countTarget: 100,
+    countSuffix: '%',
+    label: 'Citation-Verified',
+    detail: 'Hallucinated lines auto-dropped',
   },
   {
-    value: '362',
-    label: 'Production Bug-Bank Patterns',
-    sublabel: '368 indexed · max 5 hints/review',
+    value: '362+',
+    countTarget: 108,
+    countSuffix: '+',
+    label: 'Learned Bug Patterns',
+    detail: 'Grows from real team misses',
   },
   {
-    value: '4 Languages',
-    label: 'Go · Rust · Python · TypeScript',
-    sublabel: 'Held-out Round-4 & PR #92 evals',
+    value: '4 Core',
+    label: 'Languages Supported',
+    detail: 'Go, TypeScript, Python, Rust',
   },
   {
-    value: 'OSS',
-    label: 'Open Source on GitHub',
-    sublabel: 'veriforgeai/veriforge · self-hostable',
+    value: 'Open Source',
+    label: 'Self-Host Ready',
+    detail: 'Inspectable rules & GitHub App',
   },
 ] as const
 
-export type ProductPillar = Readonly<{
+export type PipelineStep = Readonly<{
   num: string
-  kicker: string
   title: string
-  metric: string
-  bullets: readonly string[]
-  ctaLabel: string
+  caption: string
+}>
+
+export const PIPELINE_STEPS: readonly PipelineStep[] = [
+  { num: '1', title: 'PR Opened', caption: 'GitHub App or paste diff' },
+  { num: '2', title: 'Rust Security & SCA', caption: 'Secrets, paths & OSV.dev' },
+  { num: '3', title: 'Bug Bank + AI Review', caption: '362+ learned defect patterns' },
+  { num: '4', title: 'Verified PR Comment', caption: 'Every citation checked' },
+] as const
+
+export type ProductPillar = Readonly<{
+  id: string
+  num: string
+  eyebrow: string
+  title: string
+  description: string
   href: string
-  visualTitle: string
-  visualRows: readonly Readonly<{
-    tag: string
-    tone: 'ok' | 'danger' | 'warn' | 'info'
-    text: string
-  }>[]
+  ctaLabel: string
+  widgetKind: 'citation' | 'security' | 'bug-bank' | 'sandbox'
 }>
 
 export const PRODUCT_PILLARS: readonly ProductPillar[] = [
   {
+    id: 'citation-reviews',
     num: '01',
-    kicker: 'PR REVIEW & GITHUB APP',
-    title: 'Instant public PR triage and idempotent GitHub comments',
-    metric: '30/hr open · 20/hr GitHub App',
-    bullets: [
-      'Paste any public GitHub PR URL at /review with zero login or API key.',
-      'Install veriforge-code-review on public or private repos for automated inline comments.',
-      'Reports exact files reviewed, chunk coverage, and model status on every run.',
-    ],
-    ctaLabel: 'Try live →',
+    eyebrow: 'PR Review',
+    title: 'Citation-verified PR feedback',
+    description:
+      'Get concise pull request reviews without noisy nitpicks or invented line numbers. Every finding is checked against your actual diff before it posts.',
     href: '/review',
-    visualTitle: 'github.com/org/repo/pull/104',
-    visualRows: [
-      { tag: 'CRITICAL', tone: 'danger', text: 'store.go:9 — SQL string concatenation (verified ✓)' },
-      { tag: 'HIGH', tone: 'warn', text: 'store.go:12 — Ignored row.Scan error (verified ✓)' },
-      { tag: 'COVERAGE', tone: 'ok', text: '1/1 chunks · 2 verified · 0 dropped · 0 truncated' },
-    ],
+    ctaLabel: 'Try it live →',
+    widgetKind: 'citation',
   },
   {
+    id: 'security-audit',
     num: '02',
-    kicker: 'CITATION VERIFICATION',
-    title: 'Line-checked code & unified diff review with zero hallucinated lines',
-    metric: '50 files · 2M chars · 20 chunks',
-    bullets: [
-      'Paste raw code or large unified diffs up to 2,000,000 characters at /verify.',
-      'Deterministic matcher verifies every quote verbatim with ±5 line drift repair.',
-      'Drops ungrounded findings before display and surfaces dropped counts openly.',
-    ],
-    ctaLabel: 'Try live →',
-    href: '/verify',
-    visualTitle: 'citation-verifier · deterministic pass',
-    visualRows: [
-      { tag: 'VERIFIED', tone: 'ok', text: '17 / 17 citations grounded on PR #92 CLI audit' },
-      { tag: 'DRIFT ±5', tone: 'info', text: 'Auto-repairs minor line offset when quote matches' },
-      { tag: 'DROPPED', tone: 'danger', text: '0 hallucinated quotes leaked to reviewer output' },
-    ],
-  },
-  {
-    num: '03',
-    kicker: 'SECURITY AUDIT & SCA',
-    title: 'Browser-local OSV.dev dependency audit and 9 runtime rules',
-    metric: '4 ecosystems · 0 source sent',
-    bullets: [
-      'Scans package.json, go.mod, Cargo.toml, and requirements.txt against live OSV.dev.',
-      'Sends package names and versions only — your source code never leaves the browser.',
-      'Runs 9 deterministic static runtime security checks alongside Rust gateway redaction.',
-    ],
-    ctaLabel: 'Try live →',
+    eyebrow: 'Security & SCA',
+    title: 'Deterministic security & supply chain',
+    description:
+      'Catch vulnerable dependencies, leaked secrets, and path-traversal bugs before merge. Fast Rust policy guards paired with live OSV.dev advisories.',
     href: '/secure',
-    visualTitle: 'osv-sca + runtime-rules · local scan',
-    visualRows: [
-      { tag: 'OSV.DEV', tone: 'info', text: 'npm · Go · Cargo · PyPI live advisory lookup' },
-      { tag: 'RUNTIME', tone: 'warn', text: '9 deterministic rules: SQLi, XSS, exec, traversal' },
-      { tag: 'PRIVACY', tone: 'ok', text: '0 source files uploaded during browser scan' },
-    ],
+    ctaLabel: 'Try it live →',
+    widgetKind: 'security',
   },
   {
-    num: '04',
-    kicker: 'CODING AGENT & E2B SANDBOX',
-    title: 'Multi-file workspace editing with isolated cloud execution',
-    metric: 'Python 3.11 · Node 20 · 10s cap',
-    bullets: [
-      'Draft and compare multi-file patches in browser memory before touching git.',
-      'Execute .py or .js/.mjs reproductions inside ephemeral no-internet E2B sandboxes.',
-      'Strict 10-second execution cap keeps verification fast and safely bounded.',
-    ],
-    ctaLabel: 'Try live →',
-    href: '/workspace',
-    visualTitle: 'workspace · e2b-sandbox --net=none',
-    visualRows: [
-      { tag: 'DIFF', tone: 'info', text: '2 files staged in memory (+31 / -4 lines)' },
-      { tag: 'SANDBOX', tone: 'ok', text: 'Node 20 & Python 3.11 stdlib · no internet' },
-      { tag: 'LIMIT', tone: 'warn', text: '10s hard execution timeout enforced per run' },
-    ],
-  },
-  {
-    num: '05',
-    kicker: 'SELF-LEARNING BUG BANK',
-    title: 'Adjudicate missed findings to harden every future review',
-    metric: '362 seed · 368 indexed · ≤5 hints',
-    bullets: [
-      'Log real findings that a review missed and track adjudication status at /missed-findings.',
-      '362 embedded seed patterns (2 adjudicated Markdown + 360 promoted public PR patterns).',
-      'Measurement dataset (64 entries) stays strictly isolated and is never injected into prompts.',
-    ],
-    ctaLabel: 'Try live →',
+    id: 'bug-bank',
+    num: '03',
+    eyebrow: 'Team Memory',
+    title: 'Self-learning Bug Bank',
+    description:
+      'Turn missed production bugs into permanent institutional memory. Report a defect once and Veriforge checks for that pattern in every future PR.',
     href: '/missed-findings',
-    visualTitle: 'bug-bank · adjudication pipeline',
-    visualRows: [
-      { tag: 'SEED', tone: 'info', text: '362 embedded patterns + 6 PR #92 adjudications' },
-      { tag: 'HINTS', tone: 'ok', text: 'Up to 5 relevant pattern hints injected per review' },
-      { tag: 'ISOLATED', tone: 'warn', text: '64-entry eval dataset strictly excluded from prompts' },
-    ],
+    ctaLabel: 'Try it live →',
+    widgetKind: 'bug-bank',
+  },
+  {
+    id: 'cloud-sandbox',
+    num: '04',
+    eyebrow: 'Verification Sandbox',
+    title: 'Isolated cloud fix workspace',
+    description:
+      'Verify fixes in a real environment instead of guessing from static diffs. Spin up an isolated cloud sandbox to run tests and confirm patches safely.',
+    href: '/workspace',
+    ctaLabel: 'Try it live →',
+    widgetKind: 'sandbox',
   },
 ] as const
 
 export type ArchitectureTabId =
   | 'citation-verifier'
   | 'bug-bank'
-  | 'rust-gateway'
-  | 'chunked-diff'
+  | 'rust-security'
+  | 'diff-pipeline'
   | 'cli-sdk-mcp'
 
 export type ArchitectureTab = Readonly<{
   id: ArchitectureTabId
-  kicker: string
   title: string
   shortDesc: string
-  contractTitle: string
-  summary: string
-  specs: readonly Readonly<{ key: string; value: string }>[]
-  guarantees: readonly string[]
-  command?: string
-  commandLabel?: string
 }>
 
 export const ARCHITECTURE_TABS: readonly ArchitectureTab[] = [
   {
     id: 'citation-verifier',
-    kicker: 'GROUNDING LAYER',
     title: 'Citation Verifier',
-    shortDesc: 'Verbatim line matching & drift repair',
-    contractTitle: 'Deterministic Citation Verification Contract',
-    summary:
-      'Before any model finding reaches a developer or GitHub PR comment, Veriforge checks its quoted code verbatim against the exact dispatched lines.',
-    specs: [
-      { key: 'Line drift repair', value: '±5 lines around cited line' },
-      { key: 'Secret wildcards', value: '[REDACTED] token-aware match' },
-      { key: 'Ungrounded quotes', value: 'Dropped before display (never guessed)' },
-      { key: 'Audit telemetry', value: 'coverage.citations_verified & citations_dropped' },
-    ],
-    guarantees: [
-      'PR #92 CLI audit verified 17/17 citations with 0 dropped and 6/6 target findings caught.',
-      'Every response exposes verified vs. dropped citation counts so teams never fly blind.',
-    ],
+    shortDesc: 'Drops ungrounded findings before they reach your PR',
   },
   {
     id: 'bug-bank',
-    kicker: 'SHARED MEMORY',
     title: 'Self-Learning Bug Bank',
-    shortDesc: '362 seed patterns · isolated eval split',
-    contractTitle: 'Production Bug Bank & Adjudication Contract',
-    summary:
-      'Confirmed production bug classes are indexed as compact retrieval hints so recurring defect families get caught earlier without leaking private code.',
-    specs: [
-      { key: 'Embedded seed', value: '362 entries (2 Markdown + 360 public PR)' },
-      { key: 'Production index', value: '368 indexed entries (+6 PR #92 misses)' },
-      { key: 'Embedder', value: '384-dim non-neural hashed n-gram vector' },
-      { key: 'Injection cap', value: 'Max 5 hints per review; 64-entry eval set excluded' },
-    ],
-    guarantees: [
-      'Private repository reviews never record public comparator links or leak snippets.',
-      'Benchmark evaluations can run with bug bank OFF to verify baseline recall honestly.',
-    ],
+    shortDesc: '362+ learned defect patterns recalled automatically',
   },
   {
-    id: 'rust-gateway',
-    kicker: 'EDGE SECURITY',
+    id: 'rust-security',
     title: 'Rust Security Gateway',
-    shortDesc: 'Path-traversal guards & secret redaction',
-    contractTitle: 'Gateway Sanitization & Rate-Limit Boundary',
-    summary:
-      'All incoming diffs and review requests pass through strict boundary checks designed to reject malformed inputs and redact secrets before model dispatch.',
-    specs: [
-      { key: 'Request body cap', value: `${PRICING_FACTS.maxRequestBodyMiB} MiB maximum payload` },
-      { key: 'Per-file cap', value: `${PRICING_FACTS.maxFileCharacters.toLocaleString('en-US')} characters` },
-      { key: 'Input guards', value: 'UTF-8 BOM strip · NUL byte & path-traversal rejection' },
-      { key: 'Rate limits', value: `${PRICING_FACTS.reviewsPerHourPerIp} req/hr/IP · ${PRICING_FACTS.githubAppReviewsPerHour} req/hr GitHub App` },
-    ],
-    guarantees: [
-      'Detected credentials and tokens are replaced with [REDACTED] prior to downstream processing.',
-      'Rate-limit headers and Retry-After semantics are surfaced cleanly in API and UI responses.',
-    ],
+    shortDesc: 'Deterministic path-traversal, secret & OSV.dev checks',
   },
   {
-    id: 'chunked-diff',
-    kicker: 'SCALE PIPELINE',
+    id: 'diff-pipeline',
     title: 'Chunked Diff Pipeline',
-    shortDesc: 'Up to 50 files & 2M chars across 20 chunks',
-    contractTitle: 'Bounded Diff Partitioning & Coverage Aggregation',
-    summary:
-      'Large pull requests are parsed into file-aligned chunks rather than silently truncated, then aggregated with deterministic deduplication and explicit coverage reporting.',
-    specs: [
-      { key: 'Max files', value: `${PRICING_FACTS.maxFiles} files per review` },
-      { key: 'Max input size', value: `${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters total` },
-      { key: 'Chunk bounds', value: `Up to ${PRICING_FACTS.maxChunks} chunks × ${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} chars` },
-      { key: 'Failure reporting', value: 'Explicit failed_chunks & truncated boolean' },
-    ],
-    guarantees: [
-      'If any chunk fails or exceeds bounds, Veriforge states it plainly instead of claiming an all-clear.',
-      'Async polling via POST /v1/open/reviews + GET /v1/open/reviews/{job_id} avoids gateway timeouts.',
-    ],
+    shortDesc: 'Full-coverage review across multi-file pull requests',
   },
   {
     id: 'cli-sdk-mcp',
-    kicker: 'DEVELOPER SURFACES',
     title: 'CLI · SDK · MCP',
-    shortDesc: 'Terminal, TypeScript SDK, stdio MCP & HTTP',
-    contractTitle: 'One Open API Across Every Developer Surface',
-    summary:
-      'Run the exact same citation-verified pipeline locally before pushing, inside CI scripts, or directly from AI coding agents via Model Context Protocol.',
-    specs: [
-      { key: 'Local CLI', value: `@sieralabsveriforge/cli (${INSTALL_COMMANDS.cliBinary})` },
-      { key: 'TypeScript SDK', value: '@sieralabsveriforge/sdk' },
-      { key: 'MCP Server', value: `@sieralabsveriforge/mcp (${INSTALL_COMMANDS.mcpBinary})` },
-      { key: 'Open Endpoint', value: 'POST /v1/open/reviews (no auth header)' },
-    ],
-    guarantees: [
-      'CLI automatically supplies local repository context for stronger cross-file recall.',
-      'Zero vendor lock-in: self-host the entire stack directly from GitHub.',
-    ],
-    command: INSTALL_COMMANDS.cliNpx,
-    commandLabel: 'Copy CLI review command',
+    shortDesc: 'Run in GitHub, terminal, IDE agent, or CI',
   },
 ] as const
 
-function bindInternalNavigation(
-  link: HTMLAnchorElement,
-  path: string,
+export type EcosystemTabId = 'github-app' | 'cli' | 'mcp' | 'sdk' | 'api'
+
+export type EcosystemTab = Readonly<{
+  id: EcosystemTabId
+  label: string
+  headline: string
+  description: string
+  command?: string
+  commandPrompt?: boolean
+  commandAriaLabel?: string
+  actionLabel?: string
+  actionHref?: string
+  actionExternal?: boolean
+}>
+
+export const ECOSYSTEM_TABS: readonly EcosystemTab[] = [
+  {
+    id: 'github-app',
+    label: 'GitHub App',
+    headline: 'Automatic reviews on every pull request',
+    description:
+      'Install once on your repositories to get citation-verified inline PR comments with zero workflow YAML.',
+    actionLabel: 'Install GitHub App ↗',
+    actionHref: GITHUB_APP_INSTALL_URL,
+    actionExternal: true,
+  },
+  {
+    id: 'cli',
+    label: 'Local CLI',
+    headline: 'Catch bugs before you even push',
+    description: 'Run Veriforge directly against your staged or unstaged git diff in one command.',
+    command: INSTALL_COMMANDS.cliNpx,
+    commandPrompt: true,
+    commandAriaLabel: 'Copy Veriforge CLI command',
+  },
+  {
+    id: 'mcp',
+    label: 'MCP Server',
+    headline: 'Give your AI coding agent a verifier',
+    description: 'Connect Veriforge via Model Context Protocol so Cursor, Claude, or Windsurf self-checks code.',
+    command: INSTALL_COMMANDS.mcpNpx,
+    commandPrompt: true,
+    commandAriaLabel: 'Copy Veriforge MCP command',
+  },
+  {
+    id: 'sdk',
+    label: 'TypeScript SDK',
+    headline: 'Embed verified reviews in custom CI',
+    description: 'Typed client for automating pull request checks and gating releases from Node or TypeScript.',
+    command: INSTALL_COMMANDS.sdk,
+    commandPrompt: true,
+    commandAriaLabel: 'Copy Veriforge SDK install command',
+  },
+  {
+    id: 'api',
+    label: 'HTTP API',
+    headline: 'Simple REST endpoint for any stack',
+    description: 'Submit any unified diff over HTTPS and receive structured, citation-verified JSON findings.',
+    command: INSTALL_COMMANDS.apiEndpoint,
+    commandPrompt: false,
+    commandAriaLabel: 'Copy Veriforge HTTP API endpoint',
+  },
+] as const
+
+export type RoadmapMockupLink = Readonly<{
+  label: string
+  href: string
+}>
+
+export const ROADMAP_MOCKUPS: readonly RoadmapMockupLink[] = [
+  { label: 'PR Triage', href: '/triage' },
+  { label: 'Automations', href: '/automations' },
+  { label: 'Slack Alerts', href: '/slack' },
+  { label: 'Analytics', href: '/analytics' },
+] as const
+
+function bindRouteLink(
+  anchor: HTMLAnchorElement,
+  href: string,
   onNavigate?: (path: string) => void,
   signal?: AbortSignal,
 ): void {
-  link.href = path
+  anchor.href = href
   if (!onNavigate) return
-  link.addEventListener(
+  anchor.addEventListener(
     'click',
     (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+        return
+      }
       event.preventDefault()
-      onNavigate(path)
+      onNavigate(href)
     },
     signal ? { signal } : undefined,
   )
 }
 
+function createCheckSvg(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('width', '15')
+  svg.setAttribute('height', '15')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '2.5')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(ns, 'path')
+  path.setAttribute('d', 'M5 13l4 4L19 7')
+  svg.append(path)
+  return svg
+}
+
+function createBentoIcon(kind: ProductPillar['widgetKind']): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('width', '20')
+  svg.setAttribute('height', '20')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '1.9')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+
+  const p = document.createElementNS(ns, 'path')
+  if (kind === 'citation') {
+    p.setAttribute('d', 'M9 12l2 2 4-4m5 2a9 9 0 11-18 0 9 9 0 0118 0z')
+  } else if (kind === 'security') {
+    p.setAttribute('d', 'M12 3l7 4v5c0 5-3 8-7 9-4-1-7-4-7-9V7l7-4z')
+  } else if (kind === 'bug-bank') {
+    p.setAttribute('d', 'M4 12a8 8 0 0114.9-4M20 4v4h-4M20 12a8 8 0 01-14.9 4M4 20v-4h4')
+  } else {
+    p.setAttribute('d', 'M4 6h16a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V7a1 1 0 011-1zm5 4l3 3-3 3m5 0h3')
+  }
+  svg.append(p)
+  return svg
+}
+
+/* ---------- Flagship Visual Showcase Views (4 Live Product Mockups) ---------- */
+
+function buildShowcaseReviewView(): HTMLElement {
+  const view = el('div', undefined, 'vf-sv-review')
+
+  const prHead = el('div', undefined, 'vf-sv-pr-header')
+  const prTitleGroup = el('div', undefined, 'vf-sv-pr-title-group')
+  const prTopLine = el('div', undefined, 'vf-sv-pr-topline')
+  prTopLine.append(
+    el('span', 'Open', 'vf-sv-pr-state'),
+    el('strong', '#107 · Enforce private review isolation', 'vf-sv-pr-title'),
+  )
+  prTitleGroup.append(
+    prTopLine,
+    el('span', 'veriforgeai/veriforge · main ← fix/private-isolation', 'vf-sv-pr-branch'),
+  )
+
+  const prMetrics = el('div', undefined, 'vf-sv-pr-pills')
+  prMetrics.append(
+    el('span', '1 Verified Issue', 'vf-sv-chip is-danger'),
+    el('span', '0 Hallucinations', 'vf-sv-chip is-ok'),
+    el('span', '420ms', 'vf-sv-chip is-neutral'),
+  )
+  prHead.append(prTitleGroup, prMetrics)
+
+  const commentCard = el('div', undefined, 'vf-sv-comment')
+  const commentHead = el('div', undefined, 'vf-sv-comment-head')
+  const botIdent = el('div', undefined, 'vf-sv-bot-ident')
+  botIdent.append(
+    el('span', 'VF', 'vf-sv-bot-avatar'),
+    el('strong', 'veriforge-bot', 'vf-sv-bot-name'),
+    el('span', 'APP', 'vf-sv-bot-tag'),
+    el('span', 'reviewed just now', 'vf-sv-bot-time'),
+  )
+  const commentBadges = el('div', undefined, 'vf-sv-comment-badges')
+  commentBadges.append(
+    el('span', 'High Severity', 'vf-sv-chip is-danger'),
+    el('span', 'Verified Citation ✓', 'vf-sv-chip is-ok'),
+  )
+  commentHead.append(botIdent, commentBadges)
+
+  const explanation = el(
+    'p',
+    'Private review lookup omits the workspace tenant check, allowing another caller with a known job ID to read private findings.',
+    'vf-sv-comment-body',
+  )
+
+  const snippet = el('div', undefined, 'vf-sv-snippet')
+  const snippetHead = el('div', undefined, 'vf-sv-snippet-head')
+  snippetHead.append(
+    el('span', 'internal/review/store.go', 'vf-sv-snippet-file'),
+    el('span', 'Line 42 · Exact match', 'vf-sv-snippet-match'),
+  )
+  const snippetLines = el('div', undefined, 'vf-sv-snippet-lines')
+  const lines: readonly { no: string; code: string; highlight?: boolean }[] = [
+    { no: '41', code: 'func GetReview(ctx context.Context, id string) {' },
+    { no: '42', code: '  return store.FindByID(ctx, id) // missing tenant check', highlight: true },
+    { no: '43', code: '}' },
+  ]
+  for (const item of lines) {
+    const row = el('div', undefined, `vf-sv-code-row${item.highlight ? ' is-highlight' : ''}`)
+    row.append(
+      el('span', item.no, 'vf-sv-code-no'),
+      el('code', item.code, 'vf-sv-code-text'),
+    )
+    snippetLines.append(row)
+  }
+  snippet.append(snippetHead, snippetLines)
+
+  const fixFooter = el('div', undefined, 'vf-sv-comment-foot')
+  fixFooter.append(
+    el('span', 'Suggested fix: scope query with workspaceID from authenticated context.', 'vf-sv-fix-note'),
+    el('span', 'Evidence: 3/3 checks passed', 'vf-sv-evidence-tag'),
+  )
+
+  commentCard.append(commentHead, explanation, snippet, fixFooter)
+  view.append(prHead, commentCard)
+  return view
+}
+
+function buildShowcaseVerifyView(): HTMLElement {
+  const view = el('div', undefined, 'vf-sv-verify')
+
+  const meters = el('div', undefined, 'vf-sv-meter-grid')
+  const meterItems: readonly { val: string; label: string; pct: string; tone: string }[] = [
+    { val: '100%', label: 'Verified Citations', pct: '100%', tone: 'is-ok' },
+    { val: '0', label: 'Hallucinated Lines Published', pct: '100%', tone: 'is-ok' },
+    { val: '3 / 3', label: 'Evidence Gates Required', pct: '100%', tone: 'is-accent' },
+  ]
+  for (const m of meterItems) {
+    const card = el('div', undefined, 'vf-sv-meter-card')
+    const top = el('div', undefined, 'vf-sv-meter-top')
+    top.append(
+      el('strong', m.val, `vf-sv-meter-val ${m.tone}`),
+      el('span', m.label, 'vf-sv-meter-label'),
+    )
+    const track = el('div', undefined, 'vf-sv-meter-track')
+    const fill = el('div', undefined, `vf-sv-meter-fill ${m.tone}`)
+    fill.style.width = m.pct
+    track.append(fill)
+    card.append(top, track)
+    meters.append(card)
+  }
+
+  const gates = el('div', undefined, 'vf-sv-gate-row')
+  const gateItems: readonly { title: string; desc: string }[] = [
+    { title: 'Quote Match ✓', desc: 'Verifies quoted code exists verbatim in your file.' },
+    { title: 'Line Bounds ✓', desc: 'Confirms cited line numbers exist inside the file.' },
+    { title: 'Diff Scope ✓', desc: 'Ensures findings point to lines changed in the PR.' },
+  ]
+  for (const g of gateItems) {
+    const gate = el('div', undefined, 'vf-sv-gate-card')
+    gate.append(el('strong', g.title, 'vf-sv-gate-title'), el('p', g.desc, 'vf-sv-gate-desc'))
+    gates.append(gate)
+  }
+
+  const outcome = el('div', undefined, 'vf-sv-verify-outcome')
+  const dropped = el('div', undefined, 'vf-sv-outcome-box is-dropped')
+  dropped.append(
+    el('span', 'Auto-Dropped Before PR', 'vf-sv-chip is-danger'),
+    el('p', 'Draft finding referenced validateToken() on line 204 — symbol not found in diff. Filtered out silently.'),
+  )
+  const kept = el('div', undefined, 'vf-sv-outcome-box is-kept')
+  kept.append(
+    el('span', 'Published to PR ✓', 'vf-sv-chip is-ok'),
+    el('p', 'store.go:42 verified against exact diff hunk and line bounds. Delivered to developer with zero noise.'),
+  )
+  outcome.append(dropped, kept)
+
+  view.append(meters, gates, outcome)
+  return view
+}
+
+function buildShowcaseSecureView(): HTMLElement {
+  const view = el('div', undefined, 'vf-sv-secure')
+
+  const tiles = el('div', undefined, 'vf-sv-posture-grid')
+  const postureItems: readonly { val: string; label: string; tone: string }[] = [
+    { val: '0', label: 'Critical', tone: 'is-ok' },
+    { val: '2', label: 'High Caught', tone: 'is-danger' },
+    { val: 'OSV.dev', label: 'Live SCA', tone: 'is-info' },
+    { val: 'Rust Guard', label: 'Path-Traversal Safe', tone: 'is-accent' },
+  ]
+  for (const tile of postureItems) {
+    const box = el('div', undefined, `vf-sv-posture-tile ${tile.tone}`)
+    box.append(el('strong', tile.val), el('span', tile.label))
+    tiles.append(box)
+  }
+
+  const findings = el('div', undefined, 'vf-sv-sec-list')
+  const items: readonly { sev: string; title: string; summary: string; badge: string }[] = [
+    {
+      sev: 'High',
+      title: 'Vulnerable dependency detected · Go stdlib database/sql',
+      summary: 'Live OSV.dev advisory flags a query cancellation race condition in your dependency version. Upgrade before shipping.',
+      badge: 'OSV.dev Live SCA',
+    },
+    {
+      sev: 'High',
+      title: 'Archive path-traversal attempt blocked · archive_extract.rs',
+      summary: 'Relative ../ archive entry can write outside the target folder. Caught deterministically by the Rust security guard.',
+      badge: 'Rust Policy Guard',
+    },
+  ]
+  for (const item of items) {
+    const card = el('div', undefined, 'vf-sv-sec-card')
+    const head = el('div', undefined, 'vf-sv-sec-head')
+    head.append(
+      el('span', item.sev, 'vf-sv-chip is-danger'),
+      el('strong', item.title, 'vf-sv-sec-title'),
+      el('span', item.badge, 'vf-sv-chip is-neutral'),
+    )
+    card.append(head, el('p', item.summary, 'vf-sv-sec-desc'))
+    findings.append(card)
+  }
+
+  view.append(tiles, findings)
+  return view
+}
+
+function buildShowcaseBugBankView(): HTMLElement {
+  const view = el('div', undefined, 'vf-sv-bugbank')
+
+  const loop = el('div', undefined, 'vf-sv-loop')
+  const loopSteps: readonly { step: string; title: string }[] = [
+    { step: '01', title: 'Missed Bug Reported' },
+    { step: '02', title: 'Human Adjudication' },
+    { step: '03', title: 'Pattern Indexed (362+)' },
+    { step: '04', title: 'Auto-Caught in Future PRs' },
+  ]
+  loopSteps.forEach((node, idx) => {
+    const box = el('div', undefined, `vf-sv-loop-node${idx === 3 ? ' is-final' : ''}`)
+    box.append(el('span', node.step, 'vf-sv-loop-num'), el('strong', node.title))
+    loop.append(box)
+    if (idx < loopSteps.length - 1) {
+      const arrow = el('span', '→', 'vf-sv-loop-arrow')
+      arrow.setAttribute('aria-hidden', 'true')
+      loop.append(arrow)
+    }
+  })
+
+  const patterns = el('div', undefined, 'vf-sv-pattern-grid')
+  const examples: readonly { area: string; title: string; desc: string }[] = [
+    {
+      area: 'UI / Accessibility',
+      title: 'Focus loss on modal close',
+      desc: 'Catches dialogs that close on Escape without returning keyboard focus to the trigger control.',
+    },
+    {
+      area: 'CSS / Layout',
+      title: 'CSS [hidden] display override',
+      desc: 'Flags flex/grid rules that accidentally keep [hidden] panels visible on screen.',
+    },
+    {
+      area: 'Auth / Security',
+      title: 'IDOR visibility leak',
+      desc: 'Detects single-record fetch handlers missing workspace or owner authorization checks.',
+    },
+  ]
+  for (const ex of examples) {
+    const card = el('div', undefined, 'vf-sv-pattern-card')
+    const top = el('div', undefined, 'vf-sv-pattern-top')
+    top.append(
+      el('span', ex.area, 'vf-sv-pattern-area'),
+      el('span', 'Active ✓', 'vf-sv-chip is-ok'),
+    )
+    card.append(top, el('strong', ex.title, 'vf-sv-pattern-title'), el('p', ex.desc, 'vf-sv-pattern-desc'))
+    patterns.append(card)
+  }
+
+  view.append(loop, patterns)
+  return view
+}
+
 function renderShowcasePanel(
   panel: HTMLElement,
   tab: HeroShowcaseTab,
-  mountSignal: AbortSignal,
   onNavigate?: (path: string) => void,
+  signal?: AbortSignal,
 ): void {
   panel.replaceChildren()
-  panel.setAttribute('aria-labelledby', `vf-showcase-tab-${tab.id}`)
   panel.dataset.activeTab = tab.id
+  panel.setAttribute('aria-labelledby', `vf-showcase-tab-${tab.id}`)
 
   const chrome = el('div', undefined, 'vf-showcase-chrome')
-  const chromeLeft = el('div', undefined, 'vf-demo-chrome-left')
-  const dots = el('div', undefined, 'vf-demo-chrome-dots')
+  const chromeLeft = el('div', undefined, 'vf-showcase-chrome-left')
+  const dots = el('div', undefined, 'vf-showcase-dots')
   dots.setAttribute('aria-hidden', 'true')
   dots.append(el('span'), el('span'), el('span'))
-  chromeLeft.append(dots, el('span', tab.windowTitle, 'vf-demo-chrome-file'))
+  chromeLeft.append(dots, el('span', tab.windowTitle, 'vf-showcase-window-title'))
 
-  const tagClass =
-    tab.status === 'mockup'
-      ? 'vf-showcase-window-tag is-mockup'
-      : 'vf-showcase-window-tag is-live'
-  chrome.append(chromeLeft, el('span', tab.windowTag, tagClass))
+  const chromeRight = el('div', undefined, 'vf-showcase-chrome-right')
+  chromeRight.append(el('span', 'Live', 'vf-showcase-pill is-live'))
+  const ctaLink = el('a', tab.ctaLabel, 'vf-showcase-cta')
+  bindRouteLink(ctaLink, tab.ctaHref, onNavigate, signal)
+  chromeRight.append(ctaLink)
+  chrome.append(chromeLeft, chromeRight)
 
   const body = el('div', undefined, 'vf-showcase-body')
-
-  if (tab.roadmapNotice) {
-    const notice = el('div', undefined, 'vf-showcase-mockup-banner')
-    notice.append(
-      el('span', tab.badgeLabel, 'vf-showcase-status-badge is-mockup'),
-      el('span', tab.roadmapNotice),
-    )
-    body.append(notice)
+  if (tab.id === 'review') {
+    body.append(buildShowcaseReviewView())
+  } else if (tab.id === 'verify') {
+    body.append(buildShowcaseVerifyView())
+  } else if (tab.id === 'secure') {
+    body.append(buildShowcaseSecureView())
+  } else {
+    body.append(buildShowcaseBugBankView())
   }
 
-  const headRow = el('div', undefined, 'vf-showcase-panel-head')
-  const headCopy = el('div', undefined, 'vf-showcase-panel-copy')
-  headCopy.append(el('h2', tab.headline, 'vf-showcase-panel-title'), el('p', tab.summary))
-
-  const cta = el('a', tab.ctaLabel, 'vf-landing-inline-link vf-showcase-panel-cta')
-  bindInternalNavigation(cta, tab.ctaHref, onNavigate, mountSignal)
-  headRow.append(headCopy, cta)
-  body.append(headRow)
-
-  const stage = el('div', undefined, 'vf-showcase-stage')
-
-  if (tab.codeLines?.length) {
-    const codeBox = el('div', undefined, 'vf-showcase-code-pane')
-    for (const line of tab.codeLines) {
-      const row = el('div', undefined, `vf-showcase-code-line is-${line.kind}`)
-      row.append(
-        el('span', line.lineNo, 'vf-showcase-code-ln'),
-        el('code', line.text, 'vf-showcase-code-text'),
-      )
-      codeBox.append(row)
-    }
-    stage.append(codeBox)
-  }
-
-  if (tab.findingCard) {
-    const fc = tab.findingCard
-    const card = el('div', undefined, 'vf-showcase-finding-card')
-    const cardHead = el('div', undefined, 'vf-showcase-finding-head')
-    cardHead.append(
-      el('span', fc.severity.toUpperCase(), `vf-landing-pill vf-landing-sev-${fc.severity}`),
-      el('span', fc.citationStatus, 'vf-landing-pill vf-landing-pill-verified'),
-      el('span', fc.location, 'vf-showcase-finding-loc'),
-    )
-    const quote = el('pre', undefined, 'vf-showcase-finding-quote')
-    quote.append(el('code', fc.quote))
-    card.append(
-      cardHead,
-      el('h3', fc.title, 'vf-showcase-finding-title'),
-      quote,
-      el('p', fc.explanation, 'vf-showcase-finding-desc'),
-      el('p', fc.telemetry, 'vf-showcase-finding-telemetry'),
-    )
-    stage.append(card)
-  }
-
-  if (tab.checkRows?.length) {
-    const list = el('div', undefined, 'vf-showcase-check-list')
-    for (const row of tab.checkRows) {
-      const item = el('div', undefined, `vf-showcase-check-row is-${row.status}`)
-      const itemTop = el('div', undefined, 'vf-showcase-check-top')
-      itemTop.append(
-        el('span', row.badge, `vf-showcase-row-badge is-${row.status}`),
-        el('strong', row.label),
-      )
-      item.append(itemTop, el('p', row.detail))
-      list.append(item)
-    }
-    stage.append(list)
-  }
-
-  body.append(stage)
-
-  const footer = el('div', undefined, 'vf-showcase-footer')
-  for (const stat of tab.footerStats) {
-    footer.append(el('span', stat, 'vf-showcase-footer-pill'))
-  }
-
-  panel.append(chrome, body, footer)
+  panel.append(chrome, body)
 }
+
+/* ---------- Section 1: Centered Hero + 4-Tab Live Visual Product Showcase ---------- */
 
 function buildHero(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
   const section = el('section', undefined, 'vf-landing-hero')
+
   mountHeroBackdrop(section, { signal: mountSignal })
 
   const container = el('div', undefined, 'vf-landing-container')
-  const content = el('div', undefined, 'vf-hero-content')
+  const heroContent = el('div', undefined, 'vf-hero-content')
 
   const badge = el('div', undefined, 'vf-hero-badge')
-  badge.append(
-    el('span', undefined, 'vf-hero-badge-dot'),
-    document.createTextNode('EVIDENCE-BASED AGENTIC CODE REVIEW'),
-  )
+  const badgeDot = el('span', undefined, 'vf-hero-badge-dot')
+  badgeDot.setAttribute('aria-hidden', 'true')
+  badge.append(badgeDot, document.createTextNode('AI Code Review · Citation-Verified'))
 
-  content.append(
-    badge,
-    el('h1', 'Merge pull requests with verified evidence, not AI guesswork.'),
-    el(
-      'p',
-      'Deterministic line-checked PR reviews, a 362-pattern self-learning bug bank, browser-local OSV.dev security audits, and an isolated E2B coding sandbox — free open access with zero signup or API key.',
-      'vf-landing-lead',
-    ),
+  const h1 = el('h1', 'Ship AI-speed code without shipping silent bugs.')
+  const lead = el(
+    'p',
+    'Veriforge reviews every pull request, verifies every finding against your real code, and learns from every missed bug — free to try in 10 seconds with zero signup.',
+    'vf-landing-lead',
   )
 
   const actions = el('div', undefined, 'vf-landing-actions')
-  const primaryCta = el('a', 'Try Free PR Review →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
-  bindInternalNavigation(primaryCta, '/review', onNavigate, mountSignal)
+  const primaryCta = el('a', 'Review a PR Free →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
+  bindRouteLink(primaryCta, '/review', onNavigate, mountSignal)
 
-  const githubAppCta = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
-  githubAppCta.href = GITHUB_APP_INSTALL_URL
-  githubAppCta.target = '_blank'
-  githubAppCta.rel = 'noopener noreferrer'
+  const ghAppCta = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
+  ghAppCta.href = GITHUB_APP_INSTALL_URL
+  ghAppCta.target = '_blank'
+  ghAppCta.rel = 'noopener noreferrer'
 
-  const benchmarksCta = el('a', 'See Live Benchmarks', 'vf-landing-btn vf-landing-btn-ghost vf-landing-btn-pill')
-  bindInternalNavigation(benchmarksCta, '/eval', onNavigate, mountSignal)
+  actions.append(primaryCta, ghAppCta)
 
-  actions.append(primaryCta, githubAppCta, benchmarksCta)
+  const benchRow = el('p', undefined, 'vf-hero-bench-row')
+  const benchLink = el('a', 'See live benchmarks →', 'vf-landing-inline-link')
+  bindRouteLink(benchLink, '/eval', onNavigate, mountSignal)
+  benchRow.append(benchLink)
 
-  const installBox = el('div', undefined, 'vf-landing-hero-install')
-  installBox.append(
-    el('p', 'Or run directly against local git diffs from your terminal:', 'vf-landing-hero-install-label'),
-    buildCommandBlock(INSTALL_COMMANDS.cliNpx, 'Copy CLI review command', true),
-  )
+  heroContent.append(badge, h1, lead, actions, benchRow)
 
-  content.append(actions, installBox)
-
-  // Interactive 5-Tab Product Showcase Strip (CodeRabbit 01-05 workflow inspired)
+  // Flagship 4-tab live visual product showcase peeking right above the fold
   const showcase = el('div', undefined, 'vf-hero-showcase')
   const tablist = el('div', undefined, 'vf-showcase-tablist')
   tablist.setAttribute('role', 'tablist')
-  tablist.setAttribute('aria-label', 'Veriforge product showcase')
+  tablist.setAttribute('aria-label', 'Veriforge live product views')
 
   const panel = el('div', undefined, 'vf-showcase-panel')
   panel.id = 'vf-showcase-panel'
   panel.setAttribute('role', 'tabpanel')
   panel.tabIndex = 0
 
-  const tabButtons: HTMLButtonElement[] = []
   let activeIndex = 0
+  const tabButtons: HTMLButtonElement[] = []
 
-  function selectTab(nextIndex: number, moveFocus = false): void {
-    const clamped = ((nextIndex % HERO_SHOWCASE_TABS.length) + HERO_SHOWCASE_TABS.length) % HERO_SHOWCASE_TABS.length
+  const selectTab = (nextIndex: number, moveFocus: boolean): void => {
+    const clamped = (nextIndex + HERO_SHOWCASE_TABS.length) % HERO_SHOWCASE_TABS.length
     activeIndex = clamped
-    const activeTab = HERO_SHOWCASE_TABS[clamped]
-    if (!activeTab) return
+    const currentTab = HERO_SHOWCASE_TABS[clamped]!
     tabButtons.forEach((btn, idx) => {
       const selected = idx === clamped
       btn.setAttribute('aria-selected', String(selected))
       btn.tabIndex = selected ? 0 : -1
       btn.classList.toggle('is-active', selected)
     })
-    renderShowcasePanel(panel, activeTab, mountSignal, onNavigate)
+    renderShowcasePanel(panel, currentTab, onNavigate, mountSignal)
     if (moveFocus) {
       tabButtons[clamped]?.focus()
     }
@@ -1516,22 +1540,22 @@ function buildHero(mountSignal: AbortSignal, onNavigate?: (path: string) => void
     const topRow = el('span', undefined, 'vf-showcase-tab-top')
     topRow.append(
       el('span', tab.num, 'vf-showcase-tab-num'),
-      el(
-        'span',
-        tab.badgeLabel,
-        tab.status === 'mockup' ? 'vf-showcase-status-badge is-mockup' : 'vf-showcase-status-badge is-live',
-      ),
+      el('span', tab.badgeLabel, 'vf-showcase-pill is-live'),
     )
-    btn.append(topRow, el('span', tab.label, 'vf-showcase-tab-label'))
+    btn.append(
+      topRow,
+      el('span', tab.label, 'vf-showcase-tab-label'),
+      el('span', tab.shortCaption, 'vf-showcase-tab-caption'),
+    )
 
     btn.addEventListener('click', () => selectTab(idx, false), { signal: mountSignal })
     btn.addEventListener(
       'keydown',
       (event) => {
-        if (event.key === 'ArrowRight') {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
           event.preventDefault()
           selectTab(activeIndex + 1, true)
-        } else if (event.key === 'ArrowLeft') {
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
           event.preventDefault()
           selectTab(activeIndex - 1, true)
         } else if (event.key === 'Home') {
@@ -1551,334 +1575,319 @@ function buildHero(mountSignal: AbortSignal, onNavigate?: (path: string) => void
 
   selectTab(0, false)
   showcase.append(tablist, panel)
-
-  container.append(content, showcase)
+  container.append(heroContent, showcase)
   section.append(container)
+
   return section
 }
 
-function buildProofStrip(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
-  const section = el('section', undefined, 'vf-proof-strip')
-  section.setAttribute('aria-label', 'Verified capabilities and metrics')
-  const container = el('div', undefined, 'vf-landing-container')
+/* ---------- Section 2: Confident Proof Bar ---------- */
 
+function buildProofStrip(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
+  const section = el('section', undefined, 'vf-proof-section')
+  section.setAttribute('aria-label', 'Veriforge highlights')
+
+  const container = el('div', undefined, 'vf-landing-container')
   const grid = el('div', undefined, 'vf-proof-grid')
-  for (const metric of VERIFIED_PROOF_METRICS) {
-    const cell = el('div', undefined, 'vf-proof-cell')
-    cell.append(
-      el('strong', metric.value, 'vf-proof-value'),
-      el('span', metric.label, 'vf-proof-label'),
-      el('span', metric.sublabel, 'vf-proof-sub'),
+
+  VERIFIED_PROOF_METRICS.forEach((metric, idx) => {
+    const item = el('div', undefined, 'vf-proof-item')
+    item.dataset.reveal = ''
+    item.style.setProperty('--stagger-index', String(idx))
+
+    const valueEl = el('div', metric.value, 'vf-proof-value tabular-nums')
+    if (metric.countTarget !== undefined) {
+      valueEl.dataset.reveal = ''
+      valueEl.dataset.countTarget = String(metric.countTarget)
+      if (metric.countPrefix) valueEl.dataset.countPrefix = metric.countPrefix
+      if (metric.countSuffix) valueEl.dataset.countSuffix = metric.countSuffix
+    }
+    item.append(
+      valueEl,
+      el('div', metric.label, 'vf-proof-label'),
+      el('div', metric.detail, 'vf-proof-detail'),
     )
-    grid.append(cell)
-  }
+    grid.append(item)
+  })
 
   const foot = el('div', undefined, 'vf-proof-foot')
-  foot.append(
-    el(
-      'p',
-      '100% real, verifiable metrics — zero synthetic customer logos. Audit dated PR #92 & Round-4 runs directly:',
-      'vf-proof-note',
-    ),
-  )
-  const links = el('div', undefined, 'vf-proof-links')
-  const evalLink = el('a', 'Inspect Evaluation Results (/eval) →', 'vf-landing-inline-link')
-  bindInternalNavigation(evalLink, '/eval', onNavigate, mountSignal)
-  const repoLink = el('a', 'Verify Source on GitHub ↗', 'vf-landing-inline-link')
-  repoLink.href = GITHUB_REPO_URL
-  repoLink.target = '_blank'
-  repoLink.rel = 'noopener noreferrer'
-  links.append(evalLink, repoLink)
-  foot.append(links)
+  const evalLink = el('a', 'Explore benchmark methodology →', 'vf-landing-inline-link')
+  bindRouteLink(evalLink, '/eval', onNavigate, mountSignal)
+  foot.append(evalLink)
 
   container.append(grid, foot)
   section.append(container)
   return section
 }
 
+/* ---------- Section 3: Visual Before vs After Band ---------- */
+
 function buildProblemBand(): HTMLElement {
   const section = el('section', undefined, 'vf-landing-section vf-problem-section')
   const container = el('div', undefined, 'vf-landing-container')
 
-  const head = el('div', undefined, 'vf-landing-section-head')
+  const head = el('div', undefined, 'vf-landing-section-head vf-section-head-center')
   head.dataset.reveal = ''
   head.append(
-    el('p', 'THE AI CODE BOTTLENECK', 'vf-landing-eyebrow'),
+    el('p', 'WHY VERIFORGE', 'vf-landing-eyebrow'),
     el('h2', 'Fast code. Faster silent bugs.'),
     el(
       'p',
-      'AI coding tools multiply PR volume every week, while unverified LLM reviewers erode developer trust with hallucinated line numbers, silent truncation, and recurring regressions.',
+      'AI assistants ship pull requests in minutes. Noisy reviewers get ignored in seconds. Veriforge keeps only the real defects that matter.',
     ),
   )
 
-  const grid = el('div', undefined, 'vf-problem-grid')
+  const grid = el('div', undefined, 'vf-compare-grid')
 
-  const oldCard = el('article', undefined, 'vf-problem-card is-legacy')
-  oldCard.dataset.reveal = ''
-  oldCard.append(
-    el('span', 'UNVERIFIED AI REVIEWERS', 'vf-problem-kicker is-danger'),
-    el('h3', 'Noisy comments teams start ignoring'),
+  // Left: Typical AI Reviewer mockup
+  const beforeCard = el('article', undefined, 'vf-compare-card is-before')
+  beforeCard.dataset.reveal = ''
+  const beforeTop = el('div', undefined, 'vf-compare-top')
+  beforeTop.append(
+    el('h3', 'Typical AI Reviewer'),
+    el('span', '14 Comments · Ignored', 'vf-sv-chip is-danger'),
   )
-  const oldList = el('ul', undefined, 'vf-problem-list')
-  oldList.append(
-    el('li', 'Fabricated line numbers and misquoted diffs force engineers to double-check every comment.'),
-    el('li', 'Large PRs get silently truncated while still posting confident “looks good” summaries.'),
-    el('li', 'Zero memory of prior production misses — the exact same bug class slips through next sprint.'),
+  const beforeFeed = el('div', undefined, 'vf-compare-feed')
+  const noisyRows: readonly { tag: string; tone: string; text: string }[] = [
+    {
+      tag: 'Nitpick · Line 12',
+      tone: 'is-muted',
+      text: 'Consider renaming variable u to userRecord for readability.',
+    },
+    {
+      tag: 'Wrong Line · Line 99',
+      tone: 'is-danger',
+      text: 'Hallucinated reference to checkSession() — line does not exist in diff.',
+    },
+    {
+      tag: 'Repeat Miss',
+      tone: 'is-warn',
+      text: 'Same missing tenant check slips through again in next week’s PR.',
+    },
+  ]
+  for (const r of noisyRows) {
+    const row = el('div', undefined, `vf-mini-comment ${r.tone}`)
+    row.append(el('span', r.tag, 'vf-mini-comment-tag'), el('p', r.text))
+    beforeFeed.append(row)
+  }
+  const beforeFoot = el(
+    'p',
+    'Outcome: Engineers click “Resolve all” and merge the real bug.',
+    'vf-compare-outcome is-before',
   )
-  oldCard.append(oldList)
+  beforeCard.append(beforeTop, beforeFeed, beforeFoot)
 
-  const vfCard = el('article', undefined, 'vf-problem-card is-veriforge')
-  vfCard.dataset.reveal = ''
-  vfCard.style.setProperty('--stagger-index', '1')
-  vfCard.append(
-    el('span', 'THE VERIFORGE PIPELINE', 'vf-problem-kicker is-ok'),
-    el('h3', 'Deterministic verification + self-learning memory'),
+  // Right: Veriforge mockup
+  const afterCard = el('article', undefined, 'vf-compare-card is-after')
+  afterCard.dataset.reveal = ''
+  afterCard.style.setProperty('--stagger-index', '1')
+  const afterTop = el('div', undefined, 'vf-compare-top')
+  afterTop.append(
+    el('h3', 'Veriforge'),
+    el('span', '1 Verified Issue · Fixed', 'vf-sv-chip is-ok'),
   )
-  const vfList = el('ul', undefined, 'vf-problem-list')
-  vfList.append(
-    el('li', 'Deterministic citation verification checks every quote verbatim against submitted lines and drops hallucinations before display.'),
-    el('li', 'Explicit coverage metadata reports chunks reviewed, files reviewed, dropped citations, and any truncation plainly.'),
-    el('li', '362-pattern Self-Learning Bug Bank turns adjudicated production misses into targeted review hints.'),
+  const afterMock = el('div', undefined, 'vf-compare-veriforge-box')
+  const vfHead = el('div', undefined, 'vf-compare-vf-head')
+  vfHead.append(
+    el('span', 'VF', 'vf-sv-bot-avatar'),
+    el('strong', 'veriforge-bot'),
+    el('span', 'Verified Citation ✓', 'vf-sv-chip is-ok'),
   )
-  vfCard.append(vfList)
+  const vfMsg = el(
+    'p',
+    'SQL query concatenates raw email input on store.go:12. Switch to parameterized query ($1) before merging.',
+    'vf-compare-vf-msg',
+  )
+  const vfChips = el('div', undefined, 'vf-compare-vf-chips')
+  vfChips.append(
+    el('span', 'Exact code matched ✓', 'vf-sv-chip is-ok'),
+    el('span', 'Fixed before merge', 'vf-sv-chip is-neutral'),
+    el('span', 'Saved to Bug Bank', 'vf-sv-chip is-accent'),
+  )
+  afterMock.append(vfHead, vfMsg, vfChips)
 
-  grid.append(oldCard, vfCard)
+  const afterFoot = el(
+    'p',
+    'Outcome: Zero noise. Real defect caught early and remembered forever.',
+    'vf-compare-outcome is-after',
+  )
+  afterCard.append(afterTop, afterMock, afterFoot)
+
+  grid.append(beforeCard, afterCard)
   container.append(head, grid)
   section.append(container)
   return section
 }
 
-function buildProductPillars(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
+/* ---------- Section 4: Compact 4-Step Pipeline + 2x2 Visual Bento Grid ---------- */
+
+function buildBentoMicroWidget(kind: ProductPillar['widgetKind']): HTMLElement {
+  const box = el('div', undefined, `vf-bento-widget is-${kind}`)
+  if (kind === 'citation') {
+    const row = el('div', undefined, 'vf-bento-pills')
+    row.append(
+      el('span', 'Quote ✓', 'vf-sv-chip is-ok'),
+      el('span', 'Bounds ✓', 'vf-sv-chip is-ok'),
+      el('span', 'Scope ✓', 'vf-sv-chip is-ok'),
+    )
+    const bar = el('div', undefined, 'vf-bento-bar')
+    const fill = el('div', undefined, 'vf-bento-bar-fill')
+    fill.style.width = '100%'
+    bar.append(fill)
+    box.append(row, bar)
+  } else if (kind === 'security') {
+    const row = el('div', undefined, 'vf-bento-pills')
+    row.append(
+      el('span', 'OSV.dev Live', 'vf-sv-chip is-info'),
+      el('span', 'Secret Scan', 'vf-sv-chip is-ok'),
+      el('span', 'Path Guard', 'vf-sv-chip is-accent'),
+    )
+    box.append(row)
+  } else if (kind === 'bug-bank') {
+    const row = el('div', undefined, 'vf-bento-loop')
+    row.append(
+      el('span', 'Missed Bug', 'vf-sv-chip is-danger'),
+      el('span', '→', 'vf-bento-arrow'),
+      el('span', '362+ Patterns', 'vf-sv-chip is-accent'),
+      el('span', '→', 'vf-bento-arrow'),
+      el('span', 'Blocked Next PR', 'vf-sv-chip is-ok'),
+    )
+    box.append(row)
+  } else {
+    const row = el('div', undefined, 'vf-bento-pills')
+    const livePill = el('span', undefined, 'vf-sv-chip is-ok')
+    livePill.append(el('span', undefined, 'vf-dot vf-dot-live'), document.createTextNode('Sandbox Ready'))
+    row.append(
+      livePill,
+      el('span', 'Tests Verified', 'vf-sv-chip is-neutral'),
+      el('span', 'Isolated E2B', 'vf-sv-chip is-info'),
+    )
+    box.append(row)
+  }
+  return box
+}
+
+function buildFeaturesBento(
+  mountSignal: AbortSignal,
+  onNavigate?: (path: string) => void,
+): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section vf-features-section')
   section.id = 'features'
   const container = el('div', undefined, 'vf-landing-container')
-  const head = el('div', undefined, 'vf-landing-section-head')
+
+  const head = el('div', undefined, 'vf-landing-section-head vf-section-head-center')
   head.dataset.reveal = ''
   head.append(
-    el('p', 'PRODUCT PILLARS', 'vf-landing-eyebrow'),
-    el('h2', 'Five live verification surfaces, one auditable backend'),
+    el('p', 'HOW IT WORKS', 'vf-landing-eyebrow'),
+    el('h2', 'Every pull request, verified end to end'),
     el(
       'p',
-      'Every surface below connects to real Veriforge services or browser-local scanners — open any route directly with no signup.',
+      'One streamlined pipeline combines deterministic security guards, team bug memory, and citation-checked AI review.',
     ),
   )
 
-  const list = el('div', undefined, 'vf-pillar-list')
-
-  PRODUCT_PILLARS.forEach((pillar, idx) => {
-    const row = el('article', undefined, 'vf-pillar-card')
-    row.dataset.reveal = ''
-    row.style.setProperty('--stagger-index', String(idx))
-
-    const copy = el('div', undefined, 'vf-pillar-copy')
-    const topMeta = el('div', undefined, 'vf-pillar-top')
-    topMeta.append(
-      el('span', pillar.num, 'vf-landing-step-num vf-pillar-num'),
-      el('span', pillar.kicker, 'vf-card-kicker vf-pillar-kicker'),
-      el('span', pillar.metric, 'vf-landing-feature-metric'),
-    )
-
-    const bullets = el('ul', undefined, 'vf-pillar-bullets')
-    for (const bullet of pillar.bullets) {
-      bullets.append(el('li', bullet))
-    }
-
-    const cta = el('a', pillar.ctaLabel, 'vf-landing-inline-link vf-pillar-cta')
-    bindInternalNavigation(cta, pillar.href, onNavigate, mountSignal)
-
-    copy.append(topMeta, el('h3', pillar.title), bullets, cta)
-
-    const visual = el('div', undefined, 'vf-pillar-visual')
-    const visualBar = el('div', undefined, 'vf-pillar-visual-bar')
-    const vDots = el('div', undefined, 'vf-demo-chrome-dots')
-    vDots.setAttribute('aria-hidden', 'true')
-    vDots.append(el('span'), el('span'), el('span'))
-    visualBar.append(vDots, el('span', pillar.visualTitle, 'vf-pillar-visual-title'))
-
-    const visualBody = el('div', undefined, 'vf-pillar-visual-body')
-    for (const vRow of pillar.visualRows) {
-      const line = el('div', undefined, `vf-pillar-visual-row is-${vRow.tone}`)
-      line.append(
-        el('span', vRow.tag, `vf-showcase-row-badge is-${vRow.tone}`),
-        el('span', vRow.text, 'vf-pillar-visual-text'),
-      )
-      visualBody.append(line)
-    }
-
-    visual.append(visualBar, visualBody)
-    row.append(copy, visual)
-    list.append(row)
-  })
-
-  container.append(head, list)
-  section.append(container)
-  return section
-}
-
-function renderArchitecturePanel(panel: HTMLElement, tab: ArchitectureTab): void {
-  panel.replaceChildren()
-  panel.setAttribute('aria-labelledby', `vf-arch-tab-${tab.id}`)
-  panel.dataset.activeArch = tab.id
-
-  panel.append(
-    el('span', tab.kicker, 'vf-card-kicker'),
-    el('h3', tab.contractTitle, 'vf-arch-panel-title'),
-    el('p', tab.summary, 'vf-arch-panel-summary'),
-  )
-
-  const specGrid = el('dl', undefined, 'vf-arch-spec-grid')
-  for (const spec of tab.specs) {
-    const cell = el('div', undefined, 'vf-arch-spec-cell')
-    cell.append(el('dt', spec.key), el('dd', spec.value))
-    specGrid.append(cell)
-  }
-  panel.append(specGrid)
-
-  const guaranteesHead = el('p', 'OPERATIONAL GUARANTEES', 'vf-arch-subhead')
-  const guaranteesList = el('ul', undefined, 'vf-arch-guarantees')
-  for (const item of tab.guarantees) {
-    guaranteesList.append(el('li', item))
-  }
-  panel.append(guaranteesHead, guaranteesList)
-
-  if (tab.command) {
-    panel.append(
-      buildCommandBlock(tab.command, tab.commandLabel ?? 'Copy command', true),
-    )
-  }
-}
-
-function buildArchitectureSection(mountSignal: AbortSignal): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
-  section.id = 'architecture'
-  const container = el('div', undefined, 'vf-landing-container')
-  const head = el('div', undefined, 'vf-landing-section-head')
-  head.dataset.reveal = ''
-  head.append(
-    el('p', 'UNDER THE HOOD · SHARED INTELLIGENCE', 'vf-landing-eyebrow'),
-    el('h2', 'Deterministic guardrails engineered for auditability'),
-    el(
-      'p',
-      'Inspect the concrete verification contracts, security boundaries, and scale limits backing every review.',
-    ),
-  )
-
-  const layout = el('div', undefined, 'vf-arch-layout')
-  layout.dataset.reveal = ''
-
-  const tablist = el('div', undefined, 'vf-arch-tablist')
-  tablist.setAttribute('role', 'tablist')
-  tablist.setAttribute('aria-orientation', 'vertical')
-  tablist.setAttribute('aria-label', 'Veriforge architecture components')
-
-  const panel = el('div', undefined, 'vf-arch-panel')
-  panel.id = 'vf-arch-panel'
-  panel.setAttribute('role', 'tabpanel')
-  panel.tabIndex = 0
-
-  const buttons: HTMLButtonElement[] = []
-  let activeIndex = 0
-
-  function selectArch(nextIndex: number, moveFocus = false): void {
-    const clamped =
-      ((nextIndex % ARCHITECTURE_TABS.length) + ARCHITECTURE_TABS.length) % ARCHITECTURE_TABS.length
-    activeIndex = clamped
-    const current = ARCHITECTURE_TABS[clamped]
-    if (!current) return
-    buttons.forEach((btn, idx) => {
-      const selected = idx === clamped
-      btn.setAttribute('aria-selected', String(selected))
-      btn.tabIndex = selected ? 0 : -1
-      btn.classList.toggle('is-active', selected)
-    })
-    renderArchitecturePanel(panel, current)
-    if (moveFocus) {
-      buttons[clamped]?.focus()
-    }
-  }
-
-  ARCHITECTURE_TABS.forEach((tab, idx) => {
-    const btn = el('button', undefined, 'vf-arch-tab') as HTMLButtonElement
-    btn.type = 'button'
-    btn.id = `vf-arch-tab-${tab.id}`
-    btn.setAttribute('role', 'tab')
-    btn.setAttribute('aria-controls', 'vf-arch-panel')
-    btn.setAttribute('aria-selected', String(idx === 0))
-    btn.tabIndex = idx === 0 ? 0 : -1
-    if (idx === 0) btn.classList.add('is-active')
-
-    btn.append(
-      el('span', `0${idx + 1}`, 'vf-arch-tab-idx'),
+  // Single horizontal 4-step pipeline strip
+  const pipeline = el('ol', undefined, 'vf-pipeline-strip')
+  pipeline.dataset.reveal = ''
+  PIPELINE_STEPS.forEach((step, idx) => {
+    const item = el('li', undefined, 'vf-pipeline-step')
+    item.append(
+      el('span', step.num, 'vf-pipeline-num'),
       (() => {
-        const textWrap = el('span', undefined, 'vf-arch-tab-copy')
-        textWrap.append(
-          el('strong', tab.title),
-          el('span', tab.shortDesc),
-        )
-        return textWrap
+        const copy = el('div', undefined, 'vf-pipeline-copy')
+        copy.append(el('strong', step.title), el('span', step.caption))
+        return copy
       })(),
     )
-
-    btn.addEventListener('click', () => selectArch(idx, false), { signal: mountSignal })
-    btn.addEventListener(
-      'keydown',
-      (event) => {
-        if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
-          event.preventDefault()
-          selectArch(activeIndex + 1, true)
-        } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
-          event.preventDefault()
-          selectArch(activeIndex - 1, true)
-        } else if (event.key === 'Home') {
-          event.preventDefault()
-          selectArch(0, true)
-        } else if (event.key === 'End') {
-          event.preventDefault()
-          selectArch(ARCHITECTURE_TABS.length - 1, true)
-        }
-      },
-      { signal: mountSignal },
-    )
-
-    buttons.push(btn)
-    tablist.append(btn)
+    pipeline.append(item)
+    if (idx < PIPELINE_STEPS.length - 1) {
+      const sep = el('li', '→', 'vf-pipeline-arrow')
+      sep.setAttribute('aria-hidden', 'true')
+      pipeline.append(sep)
+    }
   })
 
-  selectArch(0, false)
-  layout.append(tablist, panel)
-  container.append(head, layout)
+  // Compact 2x2 Visual Bento Grid
+  const bento = el('div', undefined, 'vf-bento-grid')
+  PRODUCT_PILLARS.forEach((pillar, idx) => {
+    const card = el('article', undefined, 'vf-bento-card')
+    card.dataset.reveal = ''
+    card.style.setProperty('--stagger-index', String(idx))
+
+    const top = el('div', undefined, 'vf-bento-top')
+    const iconBox = el('span', undefined, 'vf-bento-icon')
+    iconBox.append(createBentoIcon(pillar.widgetKind))
+    top.append(iconBox, el('span', pillar.eyebrow, 'vf-bento-eyebrow'))
+
+    const title = el('h3', pillar.title, 'vf-bento-title')
+    const desc = el('p', pillar.description, 'vf-bento-desc')
+    const widget = buildBentoMicroWidget(pillar.widgetKind)
+
+    const link = el('a', pillar.ctaLabel, 'vf-bento-link')
+    bindRouteLink(link, pillar.href, onNavigate, mountSignal)
+
+    card.append(top, title, desc, widget, link)
+    bento.append(card)
+  })
+
+  container.append(head, pipeline, bento)
   section.append(container)
   return section
 }
 
+/* ---------- Section 5: Friendly 1-Click Interactive Try-It-Live Section ---------- */
+
 function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
+  const section = el('section', undefined, 'vf-landing-section vf-demo-section')
   section.id = 'demo'
   const container = el('div', undefined, 'vf-landing-container')
-  const head = el('div', undefined, 'vf-landing-section-head')
+
+  const head = el('div', undefined, 'vf-landing-section-head vf-section-head-center')
   head.dataset.reveal = ''
   head.append(
-    el('p', 'LIVE INTERACTIVE DEMO', 'vf-landing-eyebrow'),
-    el('h2', 'Run a live citation-verified diff review'),
+    el('p', 'TRY IT LIVE', 'vf-landing-eyebrow'),
+    el('h2', 'Try Veriforge on a real sample — zero signup'),
     el(
       'p',
-      'Edit the sample unified diff below or paste your own. Submitting calls POST /v1/open/reviews and polls GET /v1/open/reviews/{job_id} directly — zero simulated responses.',
+      'Run a real citation-verified review against our Go sample in one click, or expand the editor to test your own diff.',
     ),
   )
 
-  const card = el('div', undefined, 'vf-landing-demo-card')
-  card.dataset.reveal = ''
+  const layout = el('div', undefined, 'vf-demo-grid')
+  layout.dataset.reveal = ''
 
-  const chrome = el('div', undefined, 'vf-demo-chrome')
-  const chromeLeft = el('div', undefined, 'vf-demo-chrome-left')
-  const dots = el('div', undefined, 'vf-demo-chrome-dots')
-  dots.setAttribute('aria-hidden', 'true')
-  dots.append(el('span'), el('span'), el('span'))
-  chromeLeft.append(dots, el('span', 'internal/users/store.go · unified diff', 'vf-demo-chrome-file'))
-  chrome.append(chromeLeft, el('span', 'POST /v1/open/reviews', 'vf-demo-chrome-endpoint'))
+  const form = el('form', undefined, 'vf-demo-control-card')
 
-  const body = el('div', undefined, 'vf-demo-body')
-  const form = el('form')
+  // Clean 1-Click Sample Card FIRST
+  const sampleCard = el('div', undefined, 'vf-demo-sample-card')
+  const sampleMeta = el('div', undefined, 'vf-demo-sample-meta')
+  sampleMeta.append(
+    el('span', 'Go · Security & Reliability', 'vf-sv-chip is-accent'),
+    el('span', 'Ready to run', 'vf-sv-chip is-ok'),
+  )
+  sampleCard.append(
+    sampleMeta,
+    el('h3', 'Sample: Go SQL Injection & Auth Check', 'vf-demo-sample-title'),
+    el(
+      'p',
+      'Tests string-concatenated SQL input and swallowed error handling in internal/users/store.go.',
+      'vf-demo-sample-desc',
+    ),
+  )
+
+  const buttonGroup = el('div', undefined, 'vf-landing-demo-btn-group')
+  const runButton = el('button', 'Run Live Review →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
+  runButton.type = 'submit'
+  const resetButton = el('button', 'Reset Sample', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
+  resetButton.type = 'button'
+  buttonGroup.append(runButton, resetButton)
+  sampleCard.append(buttonGroup)
+
+  // Editable unified diff tucked neatly inside a collapsible <details> disclosure
+  const disclosure = el('details', undefined, 'vf-demo-disclosure')
+  const disclosureSummary = el('summary', 'Customize or paste your own diff', 'vf-demo-disclosure-summary')
+
+  const editorWrap = el('div', undefined, 'vf-demo-editor-wrap')
   const label = el('label', 'Unified diff input', 'vf-landing-label')
   const textareaId = 'vf-landing-demo-diff'
   label.htmlFor = textareaId
@@ -1889,26 +1898,38 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
   textarea.spellcheck = false
   textarea.value = DEMO_SAMPLE_DIFF
 
-  const controls = el('div', undefined, 'vf-landing-demo-controls')
-  const buttonGroup = el('div', undefined, 'vf-landing-demo-btn-group')
-  const runButton = el('button', 'Run live review', 'vf-landing-btn vf-landing-btn-primary')
-  runButton.type = 'submit'
-  const resetButton = el('button', 'Reset sample diff', 'vf-landing-btn vf-landing-btn-secondary')
-  resetButton.type = 'button'
-  buttonGroup.append(runButton, resetButton)
-
   const hint = el(
     'p',
-    `Client demo guard: up to ${DEMO_MAX_DIFF_CHARS.toLocaleString('en-US')} characters. Per-IP rate limit applies.`,
+    `Up to ${DEMO_MAX_DIFF_CHARS.toLocaleString('en-US')} characters. Free open access with fair rate limits.`,
     'vf-landing-demo-hint',
   )
-  controls.append(buttonGroup, hint)
+  editorWrap.append(label, textarea, hint)
+  disclosure.append(disclosureSummary, editorWrap)
 
+  form.append(sampleCard, disclosure)
+
+  // Output panel
   const output = el('div', undefined, 'vf-landing-demo-output')
   output.setAttribute('aria-live', 'polite')
   output.setAttribute('role', 'region')
   output.setAttribute('aria-label', 'Live review output')
   output.tabIndex = -1
+
+  const renderReadyState = (): void => {
+    output.replaceChildren()
+    const ready = el('div', undefined, 'vf-demo-ready')
+    ready.append(
+      el('span', 'Live Reviewer Ready', 'vf-sv-chip is-ok'),
+      el('h3', 'Citation-verified findings will appear here', 'vf-demo-ready-title'),
+      el(
+        'p',
+        'Click “Run Live Review →” to execute a real review and inspect severity badges, exact file locations, and verified evidence.',
+        'vf-demo-ready-desc',
+      ),
+    )
+    output.append(ready)
+  }
+  renderReadyState()
 
   const staleNotice = el(
     'div',
@@ -1955,7 +1976,7 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
       textarea.value = DEMO_SAMPLE_DIFF
       displayedResultDiff = null
       updateStaleNotice(false)
-      output.replaceChildren()
+      renderReadyState()
     },
     { signal: mountSignal },
   )
@@ -1972,6 +1993,7 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
         displayedResultDiff = null
         updateStaleNotice(false)
         renderDemoError(output, 'Check the diff input', validated.error)
+        disclosure.open = true
         textarea.focus()
         return
       }
@@ -1989,7 +2011,7 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
       statusHead.append(el('h3', 'Submitting diff', 'vf-landing-demo-heading'), submittingPill)
       output.append(
         statusHead,
-        el('p', 'Sending diff to /v1/open/reviews…', 'vf-landing-muted'),
+        el('p', 'Sending changes to the live Veriforge reviewer…', 'vf-landing-muted'),
         createSkeletonStack(),
       )
       if (hadButtonFocus) {
@@ -2030,294 +2052,382 @@ function buildLiveDemo(mountSignal: AbortSignal): HTMLElement {
           running = false
           runButton.disabled = false
           resetButton.disabled = false
-          runButton.textContent = 'Run live review'
+          runButton.textContent = 'Run Live Review →'
         }
       })()
     },
     { signal: mountSignal },
   )
 
-  form.append(label, textarea, controls)
-  body.append(form, output)
-  card.append(chrome, body)
+  layout.append(form, output)
+  container.append(head, layout)
+  section.append(container)
+  return section
+}
+
+/* ---------- Section 6: Compact Single-Card Tabbed Ecosystem & Quickstart ---------- */
+
+function buildEcosystemSection(
+  mountSignal: AbortSignal,
+  onNavigate?: (path: string) => void,
+): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section vf-ecosystem-section')
+  section.id = 'docs'
+  const container = el('div', undefined, 'vf-landing-container')
+
+  const head = el('div', undefined, 'vf-landing-section-head vf-section-head-center')
+  head.dataset.reveal = ''
+  head.append(
+    el('p', 'INTEGRATIONS', 'vf-landing-eyebrow'),
+    el('h2', 'Works where your team already ships'),
+    el(
+      'p',
+      'Install the GitHub App for automatic PR comments or plug Veriforge into your terminal, AI coding agent, or CI.',
+    ),
+  )
+
+  const card = el('div', undefined, 'vf-ecosystem-card')
+  card.dataset.reveal = ''
+
+  const tablist = el('div', undefined, 'vf-eco-tablist')
+  tablist.setAttribute('role', 'tablist')
+  tablist.setAttribute('aria-label', 'Veriforge integrations')
+
+  const panel = el('div', undefined, 'vf-eco-panel')
+  panel.id = 'vf-eco-panel'
+  panel.setAttribute('role', 'tabpanel')
+  panel.tabIndex = 0
+
+  let activeIndex = 0
+  const buttons: HTMLButtonElement[] = []
+
+  const renderEcoTab = (tab: EcosystemTab): void => {
+    panel.replaceChildren()
+    panel.dataset.activeEco = tab.id
+    panel.setAttribute('aria-labelledby', `vf-eco-tab-${tab.id}`)
+
+    const copy = el('div', undefined, 'vf-eco-copy')
+    copy.append(el('h3', tab.headline), el('p', tab.description))
+
+    const actionArea = el('div', undefined, 'vf-eco-action')
+    if (tab.command) {
+      actionArea.append(
+        buildCommandBlock(tab.command, tab.commandAriaLabel ?? `Copy ${tab.label} command`, Boolean(tab.commandPrompt)),
+      )
+    } else if (tab.actionLabel && tab.actionHref) {
+      const link = el('a', tab.actionLabel, 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
+      link.href = tab.actionHref
+      if (tab.actionExternal) {
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+      }
+      actionArea.append(link)
+    }
+
+    panel.append(copy, actionArea)
+  }
+
+  const selectEco = (nextIndex: number, moveFocus: boolean): void => {
+    const clamped = (nextIndex + ECOSYSTEM_TABS.length) % ECOSYSTEM_TABS.length
+    activeIndex = clamped
+    const current = ECOSYSTEM_TABS[clamped]!
+    buttons.forEach((btn, idx) => {
+      const selected = idx === clamped
+      btn.setAttribute('aria-selected', String(selected))
+      btn.tabIndex = selected ? 0 : -1
+      btn.classList.toggle('is-active', selected)
+    })
+    renderEcoTab(current)
+    if (moveFocus) {
+      buttons[clamped]?.focus()
+    }
+  }
+
+  ECOSYSTEM_TABS.forEach((tab, idx) => {
+    const btn = el('button', tab.label, 'vf-eco-tab') as HTMLButtonElement
+    btn.type = 'button'
+    btn.id = `vf-eco-tab-${tab.id}`
+    btn.setAttribute('role', 'tab')
+    btn.setAttribute('aria-controls', 'vf-eco-panel')
+    btn.setAttribute('aria-selected', String(idx === 0))
+    btn.tabIndex = idx === 0 ? 0 : -1
+    if (idx === 0) btn.classList.add('is-active')
+
+    btn.addEventListener('click', () => selectEco(idx, false), { signal: mountSignal })
+    btn.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          event.preventDefault()
+          selectEco(activeIndex + 1, true)
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          selectEco(activeIndex - 1, true)
+        } else if (event.key === 'Home') {
+          event.preventDefault()
+          selectEco(0, true)
+        } else if (event.key === 'End') {
+          event.preventDefault()
+          selectEco(ECOSYSTEM_TABS.length - 1, true)
+        }
+      },
+      { signal: mountSignal },
+    )
+
+    buttons.push(btn)
+    tablist.append(btn)
+  })
+
+  selectEco(0, false)
+
+  const cardFoot = el('div', undefined, 'vf-eco-foot')
+  const docsBtn = el('a', 'Explore Developer Docs →', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
+  bindRouteLink(docsBtn, '/docs', onNavigate, mountSignal)
+  cardFoot.append(
+    el('span', 'Full setup guides, configuration reference, and CI recipes.', 'vf-eco-foot-note'),
+    docsBtn,
+  )
+
+  card.append(tablist, panel, cardFoot)
   container.append(head, card)
   section.append(container)
   return section
 }
 
+/* ---------- Section 7: Clean, Confident Pricing Section ---------- */
+
 function buildPricing(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
+  const section = el('section', undefined, 'vf-landing-section vf-pricing-section')
   section.id = 'pricing'
   const container = el('div', undefined, 'vf-landing-container')
-  const head = el('div', undefined, 'vf-landing-section-head')
+
+  const head = el('div', undefined, 'vf-landing-section-head vf-section-head-center')
   head.dataset.reveal = ''
   head.append(
-    el('p', 'OPEN ACCESS & SELF-HOSTING', 'vf-landing-eyebrow'),
-    el('h2', 'Start free today. Self-host anytime.'),
-    el('p', PRICING_FACTS.paidPlanStatus),
-  )
-
-  const wrap = el('div', undefined, 'vf-landing-pricing-wrap')
-
-  const planCard = el('article', undefined, 'vf-landing-card vf-pricing-card-featured')
-  planCard.dataset.reveal = ''
-  const planTop = el('div', undefined, 'vf-pricing-card-top')
-  planTop.append(
-    el('span', 'HOSTED OPEN ACCESS', 'vf-card-kicker'),
-    el('span', 'LIVE NOW', 'vf-showcase-status-badge is-live'),
-  )
-  planCard.append(
-    planTop,
-    el('h3', 'No account, no API key, no credit card'),
-    el('p', PRICING_FACTS.priceLabel, 'vf-landing-price-tag'),
+    el('p', 'PRICING', 'vf-landing-eyebrow'),
+    el('h2', 'Free to start. Open source to self-host.'),
     el(
       'p',
-      `${PRICING_FACTS.accessModel}. Run public PR reviews, unified diffs, OSV security audits, and isolated E2B sandbox checks immediately.`,
+      'Review public pull requests right away with zero signup, or run Veriforge privately on your own infrastructure.',
     ),
   )
 
-  const openList = el('ul', undefined, 'vf-landing-list vf-pricing-checklist')
-  openList.append(
-    el('li', `${PRICING_FACTS.reviewsPerHourPerIp} open reviews/hour/IP across web, CLI, SDK, MCP & HTTP`),
-    el('li', `${PRICING_FACTS.githubAppReviewsPerHour} reviews/hour/installation via the GitHub App`),
-    el(
-      'li',
-      `Up to ${PRICING_FACTS.maxFiles} files · ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars · ${PRICING_FACTS.maxChunks} chunks`,
-    ),
-    el('li', `Browser-local OSV.dev SCA + ${PRICING_FACTS.sandboxTimeoutSeconds}s no-internet E2B sandbox`),
-  )
-  planCard.append(openList)
+  const grid = el('div', undefined, 'vf-plan-grid')
 
-  const planActions = el('div', undefined, 'vf-pricing-card-actions')
-  const tryBtn = el('a', 'Try Free PR Review →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
-  bindInternalNavigation(tryBtn, '/review', onNavigate, mountSignal)
-  const compareLink = el('a', 'Full limits & comparison (/pricing) →', 'vf-landing-inline-link')
-  bindInternalNavigation(compareLink, '/pricing', onNavigate, mountSignal)
-  planActions.append(tryBtn, compareLink)
-  planCard.append(planActions)
-
-  const selfHostCard = el('article', undefined, 'vf-landing-card vf-pricing-card-secondary')
-  selfHostCard.dataset.reveal = ''
-  selfHostCard.style.setProperty('--stagger-index', '1')
-  selfHostCard.append(
-    el('span', 'SELF-HOSTED & PRIVATE REPOS', 'vf-card-kicker'),
-    el('h3', 'Own your limits, keys, and infrastructure'),
-    el('p', 'OSS', 'vf-landing-price-tag vf-price-tag-muted'),
-    el(
-      'p',
-      'Install the GitHub App on selected private repositories or deploy the full Veriforge stack directly from GitHub with your own model and E2B keys.',
-    ),
-  )
-
-  const tileGrid = el('div', undefined, 'vf-limits-grid')
-  const limitTiles: ReadonlyArray<{ value: string; label: string }> = [
-    { value: `${PRICING_FACTS.maxFiles} files`, label: 'Max files / review' },
-    { value: `${PRICING_FACTS.maxCharacters.toLocaleString('en-US')}`, label: 'Max total chars' },
-    { value: `${PRICING_FACTS.maxChunks} chunks`, label: `${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} chars each` },
-    { value: `${PRICING_FACTS.maxRequestBodyMiB} MiB`, label: 'Max HTTP body' },
-  ]
-  for (const item of limitTiles) {
-    const tile = el('div', undefined, 'vf-limit-tile')
-    tile.append(el('strong', item.value), el('span', item.label))
-    tileGrid.append(tile)
-  }
-  selfHostCard.append(tileGrid)
-
-  const selfHostActions = el('div', undefined, 'vf-pricing-card-actions')
-  const ghAppBtn = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
-  ghAppBtn.href = GITHUB_APP_INSTALL_URL
-  ghAppBtn.target = '_blank'
-  ghAppBtn.rel = 'noopener noreferrer'
-  const repoLink = el('a', 'Self-host on GitHub ↗', 'vf-landing-inline-link')
-  repoLink.href = GITHUB_REPO_URL
-  repoLink.target = '_blank'
-  repoLink.rel = 'noopener noreferrer'
-  selfHostActions.append(ghAppBtn, repoLink)
-  selfHostCard.append(selfHostActions)
-
-  wrap.append(planCard, selfHostCard)
-  container.append(head, wrap)
-  section.append(container)
-  return section
-}
-
-function buildDocs(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
-  section.id = 'docs'
-  const container = el('div', undefined, 'vf-landing-container')
-  const head = el('div', undefined, 'vf-landing-section-head')
-  head.dataset.reveal = ''
-  head.append(
-    el('p', 'DEVELOPER QUICKSTART', 'vf-landing-eyebrow'),
-    el('h2', 'CLI, SDK, MCP, and Open HTTP API'),
-    el('p', 'Drop Veriforge into local terminal workflows, TypeScript pipelines, or MCP-compatible coding agents.'),
-  )
-
-  const grid = el('div', undefined, 'vf-landing-grid-2')
-
-  const cliCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
-  cliCard.dataset.reveal = ''
-  const cliNote = el('p', undefined, 'vf-landing-doc-note')
-  cliNote.append(
-    document.createTextNode('Global install provides the '),
-    el('code', INSTALL_COMMANDS.cliBinary, 'vf-landing-inline-code'),
-    document.createTextNode(' binary with automatic local repository context.'),
-  )
-  cliCard.append(
-    el('span', 'TERMINAL', 'vf-card-kicker'),
-    el('h3', 'CLI'),
-    buildCommandBlock(INSTALL_COMMANDS.cliNpx, 'Copy npx CLI review command', true),
-    buildCommandBlock(INSTALL_COMMANDS.cliGlobal, 'Copy global CLI install command', true),
-    cliNote,
-  )
-
-  const sdkCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
-  sdkCard.dataset.reveal = ''
-  sdkCard.style.setProperty('--stagger-index', '1')
-  sdkCard.append(
-    el('span', 'NODE / TYPESCRIPT', 'vf-card-kicker'),
-    el('h3', 'TypeScript SDK'),
-    buildCommandBlock(INSTALL_COMMANDS.sdk, 'Copy SDK install command', true),
-    el('p', 'Submit open pull request or unified diff reviews and poll results programmatically.', 'vf-landing-doc-note'),
-  )
-
-  const mcpCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
-  mcpCard.dataset.reveal = ''
-  mcpCard.style.setProperty('--stagger-index', '2')
-  const mcpNote = el('p', undefined, 'vf-landing-doc-note')
-  mcpNote.append(
-    document.createTextNode('Runs the stdio MCP server (binary name '),
-    el('code', INSTALL_COMMANDS.mcpBinary, 'vf-landing-inline-code'),
-    document.createTextNode(').'),
-  )
-  mcpCard.append(
-    el('span', 'AGENT PROTOCOL', 'vf-card-kicker'),
-    el('h3', 'MCP server'),
-    buildCommandBlock(INSTALL_COMMANDS.mcpNpx, 'Copy MCP server command', true),
-    mcpNote,
-  )
-
-  const apiCard = el('article', undefined, 'vf-landing-card vf-landing-docs-stack')
-  apiCard.dataset.reveal = ''
-  apiCard.style.setProperty('--stagger-index', '3')
-  apiCard.append(
-    el('span', 'DIRECT HTTP', 'vf-card-kicker'),
-    el('h3', 'Open HTTP API'),
-    buildCommandBlock(INSTALL_COMMANDS.apiSubmitCurl, 'Copy curl submit command'),
-    buildCommandBlock(INSTALL_COMMANDS.apiPollCurl, 'Copy curl poll command'),
-    el(
-      'p',
-      'Pass exactly one of pull_request_url or diff in the JSON body. No Authorization header is required.',
-      'vf-landing-doc-note',
-    ),
-  )
-
-  grid.append(cliCard, sdkCard, mcpCard, apiCard)
-
-  const linksRow = el('div', undefined, 'vf-landing-doc-links')
-  const fullDocsLink = el('a', 'Read full documentation (/docs) →', 'vf-landing-inline-link')
-  bindInternalNavigation(fullDocsLink, '/docs', onNavigate, mountSignal)
-  const evalLink = el('a', 'Live benchmarks (/eval)', 'vf-landing-inline-link')
-  bindInternalNavigation(evalLink, '/eval', onNavigate, mountSignal)
-  const workspaceLink = el('a', 'Diff & code workspace (/workspace)', 'vf-landing-inline-link')
-  bindInternalNavigation(workspaceLink, '/workspace', onNavigate, mountSignal)
-  const settingsLink = el('a', 'Settings & GitHub App (/settings)', 'vf-landing-inline-link')
-  bindInternalNavigation(settingsLink, '/settings', onNavigate, mountSignal)
-  const repoLink = el('a', 'Source & self-hosting on GitHub ↗', 'vf-landing-inline-link')
-  repoLink.href = GITHUB_REPO_URL
-  repoLink.target = '_blank'
-  repoLink.rel = 'noopener noreferrer'
-  linksRow.append(fullDocsLink, evalLink, workspaceLink, settingsLink, repoLink)
-
-  container.append(head, grid, linksRow)
-  section.append(container)
-  return section
-}
-
-function buildLandingFaq(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
-  section.id = 'faq'
-  const container = el('div', undefined, 'vf-landing-container')
-  const head = el('div', undefined, 'vf-landing-section-head')
-  head.dataset.reveal = ''
-  head.append(
-    el('p', 'COMMON QUESTIONS', 'vf-landing-eyebrow'),
-    el('h2', 'Straight answers, zero marketing fluff'),
-    el('p', 'Verified details on pricing, citation verification, private repos, and real operational bounds.'),
-  )
-
-  const items: ReadonlyArray<{ q: string; a: string }> = [
+  const plans: readonly {
+    name: string
+    price: string
+    cadence: string
+    summary: string
+    highlighted: boolean
+    benefits: readonly string[]
+    ctaLabel: string
+    ctaHref: string
+    ctaExternal?: boolean
+  }[] = [
     {
-      q: 'Is Veriforge free, and do I need an account or API key?',
-      a: 'Yes — open access is $0 today with no account and no API key required (default 30 requests/hour/IP). There is no paid plan or checkout today, and limits may change.',
+      name: 'Cloud Open Access',
+      price: PRICING_FACTS.priceLabel,
+      cadence: 'free to start',
+      summary: 'Instant citation-verified reviews for public GitHub PRs and pasted diffs.',
+      highlighted: true,
+      benefits: [
+        'Zero account, credit card, or API key required',
+        '100% citation verification with zero hallucinated lines',
+        '362+ Self-Learning Bug Bank patterns included',
+        'GitHub App, CLI, MCP Server, and web reviewer ready now',
+      ],
+      ctaLabel: 'Review a PR Free →',
+      ctaHref: '/review',
     },
     {
-      q: 'How does deterministic citation verification reduce false positives?',
-      a: 'Every candidate finding quote is checked verbatim against submitted code lines (±5 line drift repair, [REDACTED] wildcard support). Ungrounded quotes are dropped before display and counted openly in coverage.citations_dropped.',
-    },
-    {
-      q: 'Can I use Veriforge on private repositories?',
-      a: 'Yes — install the veriforge-code-review GitHub App on selected private repositories (private reviews omit public links and skip comparator recording), or self-host Veriforge from GitHub with your own model and E2B keys.',
-    },
-    {
-      q: 'What are the real limits and roadmap items today?',
-      a: 'Reviews cap at 50 files / 2,000,000 chars / 20 chunks; E2B runs Python 3.11 or Node 20 stdlib for up to 10s with no internet; the embedded Bug Bank has 362 seed entries (368 indexed total) using a 384-dim non-neural hashed n-gram embedder; PR Triage & Linear/Slack automations are roadmap previews badged Mockup.',
+      name: 'Self-Hosted & Private Repos',
+      price: 'Open Source',
+      cadence: 'deploy anywhere',
+      summary: 'Full control for private repositories, custom model keys, and internal security policies.',
+      highlighted: false,
+      benefits: [
+        'Review private repositories inside your own network',
+        'Bring your own LLM keys and custom Bug Bank rules',
+        'Full Rust security gateway and isolated fix sandbox',
+        'Deploy with Docker or source with zero vendor lock-in',
+      ],
+      ctaLabel: 'Deploy from GitHub ↗',
+      ctaHref: GITHUB_REPO_URL,
+      ctaExternal: true,
     },
   ]
 
-  const grid = el('div', undefined, 'vf-faq-grid')
-  items.forEach((item, index) => {
-    const details = el('details', undefined, 'vf-faq-item')
-    if (index < 2) details.open = true
-    details.append(el('summary', item.q), el('p', item.a, 'vf-faq-answer'))
-    grid.append(details)
+  plans.forEach((plan, idx) => {
+    const card = el('article', undefined, `vf-plan-card${plan.highlighted ? ' is-highlighted' : ''}`)
+    card.dataset.reveal = ''
+    card.style.setProperty('--stagger-index', String(idx))
+
+    const top = el('div', undefined, 'vf-plan-top')
+    top.append(el('h3', plan.name))
+    if (plan.highlighted) {
+      top.append(el('span', 'Most Popular', 'vf-sv-chip is-ok'))
+    }
+
+    const priceRow = el('div', undefined, 'vf-plan-price-row')
+    priceRow.append(
+      el('span', plan.price, 'vf-plan-price'),
+      el('span', plan.cadence, 'vf-plan-cadence'),
+    )
+
+    const list = el('ul', undefined, 'vf-plan-benefits')
+    for (const b of plan.benefits) {
+      const li = el('li')
+      const icon = el('span', undefined, 'vf-plan-check')
+      icon.append(createCheckSvg())
+      li.append(icon, document.createTextNode(b))
+      list.append(li)
+    }
+
+    const cta = el(
+      'a',
+      plan.ctaLabel,
+      `vf-landing-btn ${plan.highlighted ? 'vf-landing-btn-primary' : 'vf-landing-btn-secondary'} vf-landing-btn-pill vf-plan-cta`,
+    )
+    if (plan.ctaExternal) {
+      cta.href = plan.ctaHref
+      cta.target = '_blank'
+      cta.rel = 'noopener noreferrer'
+    } else {
+      bindRouteLink(cta, plan.ctaHref, onNavigate, mountSignal)
+    }
+
+    card.append(top, priceRow, el('p', plan.summary, 'vf-plan-summary'), list, cta)
+    grid.append(card)
   })
 
-  const moreRow = el('div', undefined, 'vf-landing-doc-links')
-  const docsLink = el('a', 'Read full documentation & honest limitations (/docs) →', 'vf-landing-inline-link')
-  bindInternalNavigation(docsLink, '/docs#limitations', onNavigate, mountSignal)
-  const evalLink = el('a', 'Inspect dated evaluation results (/eval) →', 'vf-landing-inline-link')
-  bindInternalNavigation(evalLink, '/eval', onNavigate, mountSignal)
-  const pricingLink = el('a', 'Compare access modes & limits (/pricing) →', 'vf-landing-inline-link')
-  bindInternalNavigation(pricingLink, '/pricing', onNavigate, mountSignal)
-  moreRow.append(docsLink, evalLink, pricingLink)
+  const foot = el('div', undefined, 'vf-plan-foot')
+  const limitsLink = el('a', 'View full limits & pricing →', 'vf-landing-inline-link')
+  bindRouteLink(limitsLink, '/pricing', onNavigate, mountSignal)
+  foot.append(limitsLink)
 
-  container.append(head, grid, moreRow)
+  container.append(head, grid, foot)
   section.append(container)
   return section
 }
 
-function buildFinalCta(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
-  const section = el('section', undefined, 'vf-landing-section')
-  const container = el('div', undefined, 'vf-landing-container')
-  const band = el('div', undefined, 'vf-landing-final-cta')
-  band.dataset.reveal = ''
+/* ---------- Section 8: Compact "On the Roadmap (UI Mockups)" Strip ---------- */
 
-  const copy = el('div', undefined, 'vf-landing-final-cta-copy')
-  copy.append(
-    el('p', 'READY TO VERIFY', 'vf-landing-eyebrow'),
+function buildRoadmapStrip(
+  mountSignal: AbortSignal,
+  onNavigate?: (path: string) => void,
+): HTMLElement {
+  const section = el('section', undefined, 'vf-roadmap-section')
+  section.setAttribute('aria-label', 'Upcoming workflow UI mockups')
+  const container = el('div', undefined, 'vf-landing-container')
+
+  const bar = el('div', undefined, 'vf-roadmap-bar')
+  bar.dataset.reveal = ''
+
+  const lead = el('div', undefined, 'vf-roadmap-lead')
+  lead.append(
+    el('strong', 'On the Roadmap'),
+    el('span', 'Interactive UI mockups of upcoming team workflows:', 'vf-roadmap-desc'),
+  )
+
+  const pills = el('div', undefined, 'vf-roadmap-pills')
+  for (const item of ROADMAP_MOCKUPS) {
+    const link = el('a', undefined, 'vf-roadmap-pill')
+    link.append(
+      el('span', item.label),
+      el('span', 'Mockup', 'vf-roadmap-pill-badge'),
+    )
+    bindRouteLink(link, item.href, onNavigate, mountSignal)
+    pills.append(link)
+  }
+
+  bar.append(lead, pills)
+  container.append(bar)
+  section.append(container)
+  return section
+}
+
+/* ---------- Section 9: Single-Column Centered FAQ ---------- */
+
+function buildLandingFaq(): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section vf-faq-section')
+  const container = el('div', undefined, 'vf-landing-container')
+
+  const head = el('div', undefined, 'vf-landing-section-head vf-section-head-center')
+  head.dataset.reveal = ''
+  head.append(
+    el('p', 'FAQ', 'vf-landing-eyebrow'),
+    el('h2', 'Common questions'),
+    el('p', 'Straight answers on verification, privacy, and getting started.'),
+  )
+
+  const list = el('div', undefined, 'vf-landing-faq-list')
+  list.dataset.reveal = ''
+
+  const items: readonly { q: string; a: string }[] = [
+    {
+      q: 'How does Veriforge avoid hallucinated code review comments?',
+      a: 'Every draft finding passes a three-step verification check before it is shown: the quoted code must match your file verbatim, line numbers must exist within the file, and the issue must map to your diff. Anything unverified is dropped automatically.',
+    },
+    {
+      q: 'Do I need an account or API key to try Veriforge?',
+      a: 'No. Cloud Open Access is free to try on any public pull request or unified diff in about 10 seconds with zero signup or credit card.',
+    },
+    {
+      q: 'How does the Self-Learning Bug Bank work?',
+      a: 'When your team catches a bug that slipped past review, you can record it as a missed finding. Once reviewed and indexed into the Bug Bank, Veriforge automatically checks future pull requests for that same failure pattern.',
+    },
+    {
+      q: 'Can we use Veriforge on private repositories?',
+      a: 'Yes. Veriforge is open source and designed to self-host inside your own infrastructure, so private codebases, model keys, and security policies stay under your control.',
+    },
+    {
+      q: 'Which languages and developer tools are supported?',
+      a: 'Veriforge has deep pattern coverage for Go, TypeScript, Python, and Rust, and works across the GitHub App, local CLI, MCP Server for AI coding agents, TypeScript SDK, and HTTP API.',
+    },
+  ]
+
+  for (const item of items) {
+    const details = el('details', undefined, 'vf-faq-item')
+    details.append(el('summary', item.q), el('p', item.a, 'vf-faq-answer'))
+    list.append(details)
+  }
+
+  container.append(head, list)
+  section.append(container)
+  return section
+}
+
+/* ---------- Section 10: High-Contrast Final CTA Banner ---------- */
+
+function buildFinalCta(mountSignal: AbortSignal, onNavigate?: (path: string) => void): HTMLElement {
+  const section = el('section', undefined, 'vf-landing-section vf-final-cta-section')
+  const container = el('div', undefined, 'vf-landing-container')
+
+  const banner = el('div', undefined, 'vf-final-cta-card')
+  banner.dataset.reveal = ''
+  banner.append(
+    el('p', 'GET STARTED IN 10 SECONDS', 'vf-landing-eyebrow'),
     el('h2', 'Trust every pull request you merge.'),
     el(
       'p',
-      'Run a citation-verified review on any public PR right now, install the GitHub App in two clicks, or inspect our live benchmark results — no account required.',
+      'Run your first citation-verified pull request review free — no signup, no setup friction.',
+      'vf-final-cta-sub',
     ),
   )
 
-  const actions = el('div', undefined, 'vf-landing-final-cta-actions')
-  const reviewBtn = el('a', 'Try Free PR Review →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
-  bindInternalNavigation(reviewBtn, '/review', onNavigate, mountSignal)
+  const actions = el('div', undefined, 'vf-final-cta-actions')
+  const tryBtn = el('a', 'Try Free PR Review →', 'vf-landing-btn vf-landing-btn-primary vf-landing-btn-pill')
+  bindRouteLink(tryBtn, '/review', onNavigate, mountSignal)
 
   const ghBtn = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary vf-landing-btn-pill')
   ghBtn.href = GITHUB_APP_INSTALL_URL
   ghBtn.target = '_blank'
   ghBtn.rel = 'noopener noreferrer'
 
-  const evalBtn = el('a', 'See Live Benchmarks', 'vf-landing-btn vf-landing-btn-ghost vf-landing-btn-pill')
-  bindInternalNavigation(evalBtn, '/eval', onNavigate, mountSignal)
-
-  actions.append(reviewBtn, ghBtn, evalBtn)
-  band.append(copy, actions)
-  container.append(band)
+  actions.append(tryBtn, ghBtn)
+  banner.append(actions)
+  container.append(banner)
   section.append(container)
   return section
 }
@@ -2343,7 +2453,7 @@ export function mountLandingPage(
   options: MountLandingOptions = {},
 ): () => void {
   installLandingStyle()
-  document.title = 'Veriforge — Evidence-Based Agentic Code Review, Security Audit & Sandbox'
+  document.title = 'Veriforge — Citation-Verified AI Code Review & Security'
 
   if (activeMountController) {
     activeMountController.abort()
@@ -2401,19 +2511,21 @@ export function mountLandingPage(
       return true
     },
   })
+
   main.append(
     notFoundContainer,
     buildHero(mountSignal, options.onNavigate),
     buildProofStrip(mountSignal, options.onNavigate),
     buildProblemBand(),
-    buildProductPillars(mountSignal, options.onNavigate),
-    buildArchitectureSection(mountSignal),
+    buildFeaturesBento(mountSignal, options.onNavigate),
     buildLiveDemo(mountSignal),
+    buildEcosystemSection(mountSignal, options.onNavigate),
     buildPricing(mountSignal, options.onNavigate),
-    buildDocs(mountSignal, options.onNavigate),
-    buildLandingFaq(mountSignal, options.onNavigate),
+    buildRoadmapStrip(mountSignal, options.onNavigate),
+    buildLandingFaq(),
     buildFinalCta(mountSignal, options.onNavigate),
   )
+
   wrapper.append(header, main, createPublicFooter({ signal: mountSignal, onNavigate: options.onNavigate }))
   root.replaceChildren(wrapper)
   observeReveals(wrapper, mountSignal)

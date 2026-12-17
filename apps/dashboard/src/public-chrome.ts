@@ -67,9 +67,9 @@ export const PUBLIC_FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'Evaluation Results', href: '/eval' },
       { label: 'Install GitHub App', href: GITHUB_APP_INSTALL_URL, external: true },
       { label: 'GitHub Repository', href: GITHUB_REPO_URL, external: true },
-      { label: 'CLI (@sieralabsveriforge/cli)', href: NPM_PACKAGE_URLS.cli, external: true },
-      { label: 'SDK (@sieralabsveriforge/sdk)', href: NPM_PACKAGE_URLS.sdk, external: true },
-      { label: 'MCP (@sieralabsveriforge/mcp)', href: NPM_PACKAGE_URLS.mcp, external: true },
+      { label: 'CLI Package', href: NPM_PACKAGE_URLS.cli, external: true },
+      { label: 'TypeScript SDK', href: NPM_PACKAGE_URLS.sdk, external: true },
+      { label: 'MCP Server', href: NPM_PACKAGE_URLS.mcp, external: true },
     ],
   },
   {
@@ -78,7 +78,7 @@ export const PUBLIC_FOOTER_COLUMNS: readonly FooterColumn[] = [
       { label: 'SIERA Labs', href: SIERA_LABS_URL, external: true },
       { label: 'Settings & Capabilities', href: '/settings' },
       { label: 'Honest Limitations', href: '/docs#limitations' },
-      { label: 'Health Endpoint (/healthz)', href: '/healthz', direct: true },
+      { label: 'System Status', href: '/healthz', direct: true },
     ],
   },
 ] as const
@@ -445,7 +445,7 @@ export function createPublicFooter(options: PublicFooterOptions = {}): HTMLEleme
   bindLink(statusLink, { href: '/settings' }, options.onNavigate, undefined, undefined, options.signal)
   const statusDot = el('span', undefined, 'vf-footer-status-dot is-checking')
   statusDot.setAttribute('aria-hidden', 'true')
-  const statusText = el('span', 'Checking /healthz…')
+  const statusText = el('span', 'Checking status…')
   statusLink.append(statusDot, statusText)
 
   brandCol.append(brandLink, summary, statusLink)
@@ -505,7 +505,7 @@ export function createPublicFooter(options: PublicFooterOptions = {}): HTMLEleme
     })
   } else {
     statusDot.classList.remove('is-checking')
-    statusText.textContent = 'Service status (/settings)'
+    statusText.textContent = 'Service status'
   }
 
   return footer
