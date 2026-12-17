@@ -72,6 +72,7 @@ export type LandingRoute = Readonly<{
 export type AppRoute =
   | LandingRoute
   | Readonly<{ page: 'pricing' }>
+  | Readonly<{ page: 'eval' }>
   | Readonly<{ page: 'docs'; sectionId?: string }>
   | Readonly<{ page: 'dashboard' }>
   | Readonly<{ page: 'review' }>
@@ -85,6 +86,9 @@ export function routeForPath(pathname: string): AppRoute {
   if (pathname === '/') return { page: 'landing', notFound: false, pathname }
   if (pathname === '/pricing' || pathname === '/pricing/') {
     return { page: 'pricing' }
+  }
+  if (pathname === '/eval' || pathname === '/eval/') {
+    return { page: 'eval' }
   }
   if (pathname === '/docs' || pathname === '/docs/') {
     return { page: 'docs' }

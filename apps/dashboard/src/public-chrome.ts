@@ -33,6 +33,7 @@ export const PUBLIC_NAV_ITEMS: readonly PublicNavItem[] = [
   { label: 'Workspace', href: '/workspace' },
   { label: 'Docs', href: '/docs' },
   { label: 'Pricing', href: '/pricing' },
+  { label: 'Eval', href: '/eval' },
   { label: 'GitHub', href: GITHUB_REPO_URL, external: true },
 ] as const
 
@@ -52,6 +53,7 @@ export const PUBLIC_FOOTER_COLUMNS: readonly FooterColumn[] = [
     links: [
       { label: 'Documentation', href: '/docs' },
       { label: 'Pricing & Limits', href: '/pricing' },
+      { label: 'Evaluation Results', href: '/eval' },
       { label: 'Install GitHub App', href: GITHUB_APP_INSTALL_URL, external: true },
       { label: 'GitHub Repository', href: GITHUB_REPO_URL, external: true },
       { label: 'CLI (@sieralabsveriforge/cli)', href: NPM_PACKAGE_URLS.cli, external: true },
