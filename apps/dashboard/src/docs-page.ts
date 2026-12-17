@@ -620,13 +620,19 @@ export function getDocsPagination(
   activeSectionId: string,
   visibleSectionIds?: readonly string[],
 ): DocsPaginationState {
+  if (visibleSectionIds !== undefined && visibleSectionIds.length === 0) {
+    return {}
+  }
   const pool =
-    visibleSectionIds && visibleSectionIds.length > 0
+    visibleSectionIds !== undefined
       ? DOCS_ALL_NAV_ITEMS.filter((item) => visibleSectionIds.includes(item.id))
       : DOCS_ALL_NAV_ITEMS
+  if (pool.length === 0) {
+    return {}
+  }
   const index = pool.findIndex((item) => item.id === activeSectionId)
   if (index === -1) {
-    return { next: pool[1] }
+    return { next: pool[0] }
   }
   return {
     ...(index > 0 ? { prev: pool[index - 1] } : {}),
@@ -1236,6 +1242,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
       const selected = tabId === activeCategoryId
       btn.classList.toggle('is-active', selected)
       btn.setAttribute('aria-selected', String(selected))
+      btn.tabIndex = selected ? 0 : -1
     }
 
     topSearchClear.hidden = !activeSearchQuery.trim()
@@ -1300,41 +1307,87 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   filterResetBtn.addEventListener('click', resetAllFilters, { signal })
   emptyClearBtn.addEventListener('click', resetAllFilters, { signal })
 
-  // Populate Product Category Tabs
-  for (const tab of DOCS_PRODUCT_TABS) {
+  const DOCS_CONTENT_PANEL_ID = 'vf-docs-content-panel'
+
+  const focusSectionTarget = (sectionId: string, fallbackEl?: HTMLElement): void => {
+    const target = sectionNodes.get(sectionId) ?? document.getElementById(sectionId)
+    if (target && !target.hidden) {
+      const heading = target.querySelector<HTMLElement>('h2') ?? target
+      heading.setAttribute('tabindex', '-1')
+      heading.focus?.({ preventScroll: true })
+      return
+    }
+    fallbackEl?.focus?.()
+  }
+
+  const activateCategoryTab = (tab: DocsProductTab): void => {
+    activeCategoryId = tab.id
+    applyFilterState()
+    const visibleAfterTab = filterDocsSections(activeSearchQuery, activeCategoryId)
+    if (visibleAfterTab.length === 0) {
+      if (tab.id === 'all' && typeof window !== 'undefined' && window.history?.replaceState) {
+        window.history.replaceState(null, '', '/docs')
+      }
+      return
+    }
+    const targetId = visibleAfterTab.includes(tab.targetSectionId)
+      ? tab.targetSectionId
+      : visibleAfterTab[0]!
+    setActiveSection(targetId)
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      const nextUrl = tab.id === 'all' && targetId === tab.targetSectionId ? '/docs' : `/docs#${targetId}`
+      if (`${window.location.pathname}${window.location.hash}` !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl)
+      }
+    }
+    if (tab.id !== 'all') {
+      const target = sectionNodes.get(targetId) ?? document.getElementById(targetId)
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        })
+      }
+    }
+  }
+
+  // Populate Product Category Tabs (WAI-ARIA tablist with roving tabindex + arrow/Home/End navigation)
+  DOCS_PRODUCT_TABS.forEach((tab, tabIndex) => {
     const btn = el('button', tab.label, `vf-docs-category-tab${tab.id === 'all' ? ' is-active' : ''}`) as HTMLButtonElement
     btn.type = 'button'
+    btn.id = `vf-docs-cat-tab-${tab.id}`
     btn.setAttribute('role', 'tab')
     btn.setAttribute('aria-selected', String(tab.id === 'all'))
+    btn.setAttribute('aria-controls', DOCS_CONTENT_PANEL_ID)
+    btn.tabIndex = tab.id === 'all' ? 0 : -1
     btn.dataset.categoryId = tab.id
+    btn.addEventListener('click', () => activateCategoryTab(tab), { signal })
     btn.addEventListener(
-      'click',
-      () => {
-        activeCategoryId = tab.id
-        applyFilterState()
-        const visibleAfterTab = filterDocsSections(activeSearchQuery, activeCategoryId)
-        const targetId = visibleAfterTab.includes(tab.targetSectionId) ? tab.targetSectionId : (visibleAfterTab[0] ?? tab.targetSectionId)
-        if (tab.id === 'all') {
-          setActiveSection(tab.targetSectionId)
-          if (typeof window !== 'undefined' && window.history?.replaceState) {
-            window.history.replaceState(null, '', '/docs')
-          }
-        } else {
-          setActiveSection(targetId)
-          const target = sectionNodes.get(targetId) ?? document.getElementById(targetId)
-          if (target && typeof target.scrollIntoView === 'function') {
-            target.scrollIntoView({
-              behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-              block: 'start',
-            })
-          }
+      'keydown',
+      (event) => {
+        let nextIdx: number | undefined
+        if (event.key === 'ArrowRight') {
+          nextIdx = (tabIndex + 1) % DOCS_PRODUCT_TABS.length
+        } else if (event.key === 'ArrowLeft') {
+          nextIdx = (tabIndex - 1 + DOCS_PRODUCT_TABS.length) % DOCS_PRODUCT_TABS.length
+        } else if (event.key === 'Home') {
+          nextIdx = 0
+        } else if (event.key === 'End') {
+          nextIdx = DOCS_PRODUCT_TABS.length - 1
+        }
+        if (nextIdx === undefined) return
+        event.preventDefault()
+        const nextTab = DOCS_PRODUCT_TABS[nextIdx]
+        if (nextTab) {
+          activateCategoryTab(nextTab)
+          categoryTabButtons.get(nextTab.id)?.focus?.()
         }
       },
       { signal },
     )
     categoryTabButtons.set(tab.id, btn)
     categoryBar.append(btn)
-  }
+  })
 
   const syncSearchValue = (value: string, source?: HTMLInputElement): void => {
     activeSearchQuery = value
@@ -1426,6 +1479,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
             event.preventDefault()
             if (isMobile) closeMobileDrawer?.()
             scrollToSection(item.sectionId!, true)
+            if (isMobile) focusSectionTarget(item.sectionId!, mobileToggle)
           },
           { signal },
         )
@@ -1483,6 +1537,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
           event.preventDefault()
           if (isMobile) closeMobileDrawer?.()
           scrollToSection(item.id, true)
+          if (isMobile) focusSectionTarget(item.id, mobileToggle)
         },
         { signal },
       )
@@ -1538,16 +1593,19 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     return box
   }
 
-  const sidebar = el('aside', undefined, 'vf-docs-sidebar')
-  sidebar.setAttribute('aria-label', 'Documentation sections')
-  sidebar.append(buildNavContent(false))
-
   const mobileToc = el('div', undefined, 'vf-docs-mobile-toc')
   const mobileToggle = el('button', undefined, 'vf-docs-mobile-toggle') as HTMLButtonElement
   mobileToggle.type = 'button'
   mobileToggle.setAttribute('aria-expanded', 'false')
-  mobileToggle.append(el('span', 'On this handbook'), el('span', 'Sections ▾', 'vf-docs-mobile-caret'))
   const mobileDrawer = el('div', undefined, 'vf-docs-mobile-drawer')
+  mobileDrawer.id = 'vf-docs-mobile-drawer'
+  mobileToggle.setAttribute('aria-controls', mobileDrawer.id)
+  mobileToggle.append(el('span', 'On this handbook'), el('span', 'Sections ▾', 'vf-docs-mobile-caret'))
+
+  const sidebar = el('aside', undefined, 'vf-docs-sidebar')
+  sidebar.setAttribute('aria-label', 'Documentation sections')
+  sidebar.append(buildNavContent(false))
+
   mobileDrawer.hidden = true
   mobileDrawer.append(buildNavContent(true))
   closeMobileDrawer = () => {
@@ -1567,6 +1625,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
 
   // Center Documentation Column
   const content = el('div', undefined, 'vf-docs-content')
+  content.id = DOCS_CONTENT_PANEL_ID
 
   // Article Hero Header with Copy Page button
   const heroCard = el('header', undefined, 'vf-docs-hero')
@@ -2583,7 +2642,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   applyFilterState()
 
   const initialSection =
-    options.sectionId ??
+    resolveDocsSectionSlug(options.sectionId) ??
     (typeof window !== 'undefined' && window.location?.hash
       ? resolveDocsSectionSlug(window.location.hash.slice(1))
       : undefined)

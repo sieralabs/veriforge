@@ -810,7 +810,7 @@
 }
 
 .vf-docs-step-item:not(:last-child)::before {
-  content: ;
+  content: '';
   position: absolute;
   left: 16px;
   top: 34px;
@@ -1579,4 +1579,27 @@
   .vf-docs-toc-link {
     transition: none;
   }
+}
+
+/* Explicit [hidden] rules so author display declarations never override HTML hidden */
+.vf-docs-root [hidden],
+.vf-docs-shell [hidden] {
+  display: none !important;
+}
+
+.vf-docs-section[hidden],
+.vf-docs-empty-card[hidden],
+.vf-docs-filter-banner[hidden],
+.vf-docs-page-card[hidden],
+.vf-docs-search-clear[hidden],
+.vf-docs-search-kbd[hidden],
+.vf-docs-nav-group[hidden],
+.vf-docs-mobile-drawer[hidden],
+.vf-docs-code-panel[hidden],
+.vf-docs-feedback-ack[hidden],
+.vf-docs-filter-empty[hidden],
+.vf-docs-copy-page-btn[hidden],
+.vf-docs-copy-btn[hidden],
+.vf-docs-feedback-btn[hidden] {
+  display: none;
 }

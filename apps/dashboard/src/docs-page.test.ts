@@ -1,4 +1,8 @@
+/// <reference types="node" />
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+const docsCssRaw = readFileSync(new URL('./styles/docs.css', import.meta.url), 'utf8')
 import {
   DOCS_ALL_NAV_ITEMS,
   DOCS_API_ENDPOINTS,
@@ -213,7 +217,7 @@ class FakeElement extends FakeNode {
     this.dispatchEvent(createMockEvent('click', { target: this }))
   }
 
-  focus(): void {
+  focus(_options?: { preventScroll?: boolean }): void {
     this.focused = true
   }
 
@@ -313,6 +317,9 @@ function installMockDom() {
     },
   }
 
+  let rafSeq = 0
+  const pendingRafs = new Map<number, ReturnType<typeof setTimeout>>()
+
   const fakeWin = {
     scrollY: 0,
     location: { pathname: '/docs', hash: '' },
@@ -329,10 +336,21 @@ function installMockDom() {
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     requestAnimationFrame: (cb: () => void) => {
-      cb()
-      return 1
+      const id = ++rafSeq
+      const timer = globalThis.setTimeout(() => {
+        pendingRafs.delete(id)
+        cb()
+      }, 0)
+      pendingRafs.set(id, timer)
+      return id
     },
-    cancelAnimationFrame: () => {},
+    cancelAnimationFrame: (id: number) => {
+      const timer = pendingRafs.get(id)
+      if (timer !== undefined) {
+        globalThis.clearTimeout(timer)
+        pendingRafs.delete(id)
+      }
+    },
     addEventListener(
       type: string,
       fn: (event: MockEvent) => void,
@@ -372,6 +390,8 @@ function installMockDom() {
     fakeWin,
     writeText,
     restore() {
+      for (const timer of pendingRafs.values()) globalThis.clearTimeout(timer)
+      pendingRafs.clear()
       Object.defineProperty(globalThis, 'document', { value: origDocument, configurable: true })
       Object.defineProperty(globalThis, 'window', { value: origWindow, configurable: true })
       Object.defineProperty(globalThis, 'navigator', { value: origNavigator, configurable: true })
@@ -627,5 +647,120 @@ describe('mountDocsPage interactive DOM behavior', () => {
     searchInput.focused = false
     dom.fakeWin.dispatchEvent(createMockEvent('keydown', { key: 'k', ctrlKey: true }))
     expect(searchInput.focused).toBe(false)
+  })
+})
+
+describe('PR review regressions: CSS [hidden]/content, pagination edge cases, slug resolution, focus & ARIA', () => {
+  it('defines valid stepper content and explicit [hidden] rules in styles/docs.css', () => {
+    expect(docsCssRaw).not.toMatch(/content:\s*;/)
+    expect(docsCssRaw).toContain("content: '';")
+    expect(docsCssRaw).toContain('.vf-docs-root [hidden]')
+    expect(docsCssRaw).toContain('.vf-docs-shell [hidden]')
+    for (const selector of [
+      '.vf-docs-section[hidden]',
+      '.vf-docs-empty-card[hidden]',
+      '.vf-docs-filter-banner[hidden]',
+      '.vf-docs-page-card[hidden]',
+      '.vf-docs-search-clear[hidden]',
+      '.vf-docs-nav-group[hidden]',
+      '.vf-docs-mobile-drawer[hidden]',
+    ]) {
+      expect(docsCssRaw).toContain(selector)
+    }
+  })
+
+  it('handles empty visibleSectionIds and unknown activeSectionId in getDocsPagination', () => {
+    expect(getDocsPagination('overview', [])).toEqual({})
+    expect(getDocsPagination('unknown', ['not-a-real-section'])).toEqual({})
+    expect(getDocsPagination('unknown-section')).toEqual({ next: DOCS_ALL_NAV_ITEMS[0] })
+    expect(getDocsPagination('unknown-section', ['api-reference', 'github-app'])).toEqual({
+      next: DOCS_ALL_NAV_ITEMS.find((i) => i.id === 'api-reference'),
+    })
+  })
+
+  it('resolves options.sectionId aliases and rejects invalid slugs cleanly', () => {
+    const dom = installMockDom()
+    activeRestore = dom.restore
+
+    const disposeAlias = mountDocsPage(dom.root as unknown as HTMLElement, {
+      sectionId: 'quickstart',
+      probeHealth: false,
+    })
+    const gsToc = dom.root.querySelector('[data-toc-section-id="getting-started"]')!
+    expect(gsToc.classList.contains('is-active')).toBe(true)
+    disposeAlias()
+
+    const disposeInvalid = mountDocsPage(dom.root as unknown as HTMLElement, {
+      sectionId: '__proto__',
+      probeHealth: false,
+    })
+    const overviewToc = dom.root.querySelector('[data-toc-section-id="overview"]')!
+    expect(overviewToc.classList.contains('is-active')).toBe(true)
+    disposeInvalid()
+  })
+
+  it('preserves visible target on category switch under active search, updates URL hash, and supports tablist ARIA/keyboard nav', () => {
+    const dom = installMockDom()
+    activeRestore = dom.restore
+
+    const dispose = mountDocsPage(dom.root as unknown as HTMLElement, {
+      probeHealth: false,
+    })
+
+    const contentPanel = dom.root.querySelector('.vf-docs-content')!
+    expect(contentPanel.id).toBe('vf-docs-content-panel')
+
+    const catTabs = dom.root.querySelectorAll('.vf-docs-category-tab')
+    for (const tab of catTabs) {
+      expect(tab.getAttribute('aria-controls')).toBe('vf-docs-content-panel')
+    }
+
+    // ArrowRight & End keyboard navigation on category tabs
+    const allTab = catTabs[0]!
+    expect(allTab.tabIndex).toBe(0)
+    expect(catTabs[1]!.tabIndex).toBe(-1)
+
+    allTab.dispatchEvent(createMockEvent('keydown', { key: 'ArrowRight', target: allTab }))
+    expect(catTabs[1]!.getAttribute('aria-selected')).toBe('true')
+    expect(catTabs[1]!.tabIndex).toBe(0)
+    expect(catTabs[1]!.focused).toBe(true)
+    expect(dom.fakeWin.location.hash).toBe('#getting-started')
+
+    catTabs[1]!.dispatchEvent(createMockEvent('keydown', { key: 'End', target: catTabs[1]! }))
+    const lastTab = catTabs[catTabs.length - 1]!
+    expect(lastTab.getAttribute('aria-selected')).toBe('true')
+    expect(dom.fakeWin.location.hash).toBe('#configuration')
+
+    // Filter with search so overview is hidden, then click All Docs: active section stays visible (roadmap-mockups)
+    const searchInput = dom.root.querySelector('.vf-docs-global-search-input')!
+    searchInput.value = 'slack bot'
+    searchInput.dispatchEvent(createMockEvent('input', { target: searchInput }))
+
+    allTab.click()
+    const overviewToc = dom.root.querySelector('[data-toc-section-id="overview"]')!
+    const roadmapToc = dom.root.querySelector('[data-toc-section-id="roadmap-mockups"]')!
+    expect(overviewToc.classList.contains('is-active')).toBe(false)
+    expect(roadmapToc.classList.contains('is-active')).toBe(true)
+
+    // Mobile toggle aria-controls + focus transfer out of hidden mobile drawer on link activation
+    const mobileToggle = dom.root.querySelector('.vf-docs-mobile-toggle')!
+    const mobileDrawer = dom.root.querySelector('.vf-docs-mobile-drawer')!
+    expect(mobileDrawer.id).toBe('vf-docs-mobile-drawer')
+    expect(mobileToggle.getAttribute('aria-controls')).toBe('vf-docs-mobile-drawer')
+
+    // Clear search and open mobile drawer, then click a mobile nav link
+    searchInput.value = ''
+    searchInput.dispatchEvent(createMockEvent('input', { target: searchInput }))
+    mobileToggle.click()
+    expect(mobileDrawer.hidden).toBe(false)
+
+    const mobileApiLink = mobileDrawer.querySelector('[data-section-id="api-reference"]')!
+    mobileApiLink.click()
+    expect(mobileDrawer.hidden).toBe(true)
+    const apiHeading = dom.fakeDoc.getElementById('api-reference')!.querySelector('h2')!
+    expect(apiHeading.getAttribute('tabindex')).toBe('-1')
+    expect(apiHeading.focused).toBe(true)
+
+    dispose()
   })
 })
