@@ -32,6 +32,26 @@ const VALID_KINDS: ReadonlySet<string> = new Set<SessionReviewKind>(['pr', 'diff
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
+let activeReviewStorageUserId: string | undefined
+
+export function getSessionReviewsStorageKey(userId?: string): string {
+  const effective = (userId !== undefined ? userId : activeReviewStorageUserId)?.trim()
+  return effective ? `${SESSION_REVIEWS_STORAGE_KEY}.${effective}` : SESSION_REVIEWS_STORAGE_KEY
+}
+
+export function getActiveReviewStorageUser(): string | undefined {
+  return activeReviewStorageUserId
+}
+
+export function setActiveReviewStorageUser(userId?: string): void {
+  const normalized = userId?.trim() || undefined
+  if (normalized === activeReviewStorageUserId) return
+  if (activeReviewStorageUserId) {
+    memoryFallbackByKey.delete(getSessionReviewsStorageKey(activeReviewStorageUserId))
+  }
+  activeReviewStorageUserId = normalized
+}
+
 function defaultStorage(): StorageLike | undefined {
   try {
     if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -118,14 +138,36 @@ export function sessionReviewFromOpenResult(
   }
 }
 
-let memoryFallbackEntries: SessionReviewEntry[] = []
-const authoritativeMemoryStorages = new WeakSet<StorageLike>()
+const memoryFallbackByKey = new Map<string, SessionReviewEntry[]>()
+const authoritativeMemoryByStorage = new WeakMap<StorageLike, Set<string>>()
 
-export function loadSessionReviews(storage: StorageLike | undefined = defaultStorage()): SessionReviewEntry[] {
-  if (!storage || authoritativeMemoryStorages.has(storage)) return [...memoryFallbackEntries]
+function isAuthoritativeMemory(storage: StorageLike, key: string): boolean {
+  return authoritativeMemoryByStorage.get(storage)?.has(key) ?? false
+}
+
+function markAuthoritativeMemory(storage: StorageLike, key: string): void {
+  let set = authoritativeMemoryByStorage.get(storage)
+  if (!set) {
+    set = new Set<string>()
+    authoritativeMemoryByStorage.set(storage, set)
+  }
+  set.add(key)
+}
+
+function unmarkAuthoritativeMemory(storage: StorageLike, key: string): void {
+  authoritativeMemoryByStorage.get(storage)?.delete(key)
+}
+
+export function loadSessionReviews(
+  storage: StorageLike | undefined = defaultStorage(),
+  userId?: string,
+): SessionReviewEntry[] {
+  const storageKey = getSessionReviewsStorageKey(userId)
+  const fallback = memoryFallbackByKey.get(storageKey) ?? []
+  if (!storage || isAuthoritativeMemory(storage, storageKey)) return [...fallback]
   try {
-    const raw = storage.getItem(SESSION_REVIEWS_STORAGE_KEY)
-    if (!raw) return [...memoryFallbackEntries]
+    const raw = storage.getItem(storageKey)
+    if (!raw) return [...fallback]
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     const entries: SessionReviewEntry[] = []
@@ -137,43 +179,49 @@ export function loadSessionReviews(storage: StorageLike | undefined = defaultSto
       entries.push(normalized)
       if (entries.length >= MAX_SESSION_REVIEWS) break
     }
-    memoryFallbackEntries = entries
-    return entries
+    memoryFallbackByKey.set(storageKey, entries)
+    return [...entries]
   } catch {
-    return [...memoryFallbackEntries]
+    return [...fallback]
   }
 }
 
 export function upsertSessionReview(
   entry: SessionReviewEntry,
   storage: StorageLike | undefined = defaultStorage(),
+  userId?: string,
 ): SessionReviewEntry[] {
-  const existing = loadSessionReviews(storage)
+  const storageKey = getSessionReviewsStorageKey(userId)
+  const existing = loadSessionReviews(storage, userId)
   const next = [entry, ...existing.filter((item) => item.job_id !== entry.job_id)].slice(
     0,
     MAX_SESSION_REVIEWS,
   )
-  memoryFallbackEntries = next
+  memoryFallbackByKey.set(storageKey, next)
   if (storage) {
     try {
-      storage.setItem(SESSION_REVIEWS_STORAGE_KEY, JSON.stringify(next))
-      authoritativeMemoryStorages.delete(storage)
+      storage.setItem(storageKey, JSON.stringify(next))
+      unmarkAuthoritativeMemory(storage, storageKey)
     } catch {
       // Keep in-memory fallback authoritative when sessionStorage rejects writes.
-      authoritativeMemoryStorages.add(storage)
+      markAuthoritativeMemory(storage, storageKey)
     }
   }
   return next
 }
 
-export function clearSessionReviews(storage: StorageLike | undefined = defaultStorage()): void {
-  memoryFallbackEntries = []
+export function clearSessionReviews(
+  storage: StorageLike | undefined = defaultStorage(),
+  userId?: string,
+): void {
+  const storageKey = getSessionReviewsStorageKey(userId)
+  memoryFallbackByKey.set(storageKey, [])
   if (!storage) return
   try {
-    storage.removeItem(SESSION_REVIEWS_STORAGE_KEY)
-    authoritativeMemoryStorages.delete(storage)
+    storage.removeItem(storageKey)
+    unmarkAuthoritativeMemory(storage, storageKey)
   } catch {
     // Keep cleared in-memory state authoritative if removal fails.
-    authoritativeMemoryStorages.add(storage)
+    markAuthoritativeMemory(storage, storageKey)
   }
 }

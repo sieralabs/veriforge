@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { routeForPath } from './landing'
 import { PRICING_COMPARISON_ROWS, PRICING_FAQS, PRICING_TIERS } from './pricing-page'
-import { GITHUB_APP_INSTALL_URL } from './site-config'
+
 
 describe('pricing-page data and commercial tier guarantees', () => {
   it('exposes three stack-aligned SaaS tiers (Free $0, Pro $15, Team $49) with Sign Up CTAs', () => {
@@ -20,9 +20,9 @@ describe('pricing-page data and commercial tier guarantees', () => {
     }
 
     const hrefs = PRICING_TIERS.map((tier) => tier.ctaHref)
-    expect(hrefs).toContain('/review')
-    expect(hrefs).toContain(GITHUB_APP_INSTALL_URL)
-    expect(hrefs).toContain('/settings/billing')
+    expect(hrefs).toEqual(['/signup?plan=free', '/signup?plan=pro', '/signup?plan=team'])
+    expect(routeForPath('/signup')).toEqual({ page: 'signup' })
+    expect(routeForPath('/login')).toEqual({ page: 'login' })
     expect(routeForPath('/review')).toEqual({ page: 'review' })
   })
 

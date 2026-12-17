@@ -27,6 +27,14 @@ export default defineConfig(({ mode }) => {
   return {
     server: {
       proxy: {
+        '/v1/auth': {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
+        '/v1/me': {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
         '/v1/open': {
           target: proxyTarget,
           changeOrigin: true,

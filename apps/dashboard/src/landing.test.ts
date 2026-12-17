@@ -965,6 +965,13 @@ describe('true zero-code SaaS product homepage', () => {
       'Pro:$15:Sign Up for Pro →',
       'Team / Self-Hosted:$49:Sign Up for Team →',
     ])
+    expect(LANDING_PRICING_TIERS.map((t) => t.ctaHref)).toEqual([
+      '/signup?plan=free',
+      '/signup?plan=pro',
+      '/signup?plan=team',
+    ])
+    expect(routeForPath('/login')).toEqual({ page: 'login' })
+    expect(routeForPath('/signup')).toEqual({ page: 'signup' })
     expect(LANDING_FAQS).toHaveLength(4)
   })
 

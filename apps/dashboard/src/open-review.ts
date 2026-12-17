@@ -1,3 +1,4 @@
+import { getCachedAuthUser, syncUserReview } from './auth-client'
 import { probeServiceHealth } from './health'
 import {
   computeSessionMetrics,
@@ -610,7 +611,13 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
 
   function recordSessionResult(result: OpenReviewResult, kind: 'pr' | 'diff', runEpoch: number): void {
     if (runEpoch !== historyClearEpoch) return
-    sessionEntries = upsertSessionReview(sessionReviewFromOpenResult(result, kind))
+    const entry = sessionReviewFromOpenResult(result, kind)
+    sessionEntries = upsertSessionReview(entry)
+    if (getCachedAuthUser()) {
+      void syncUserReview(entry, { signal: mountController.signal }).catch(() => {
+        // Keep open-review UX non-blocking if background personal-dashboard sync fails.
+      })
+    }
     if (result.status === 'completed') {
       markOnboardingMilestone('reviewCompleted')
     }

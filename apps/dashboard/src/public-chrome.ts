@@ -1,3 +1,4 @@
+import { getCachedAuthUser, subscribeAuthState, type AuthUser } from './auth-client'
 import { createBrandMark } from './brand-mark'
 import { probeServiceHealth } from './health'
 import {
@@ -240,6 +241,7 @@ export type PublicHeaderOptions = Readonly<{
   onNavigate?: (path: string) => void
   onBrandClick?: () => boolean
   onOverrideHref?: (href: string) => boolean
+  authUser?: AuthUser | null
 }>
 
 export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
@@ -401,14 +403,63 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
     options.signal,
   )
 
+  let currentAuthUser: AuthUser | null =
+    options.authUser !== undefined ? options.authUser : getCachedAuthUser()
+
+  const authLink = el('a', undefined, 'vf-landing-nav-auth')
+  const mobileAuthLink = el('a', undefined, 'vf-landing-mobile-auth')
+
+  function syncAuthLinks(user: AuthUser | null): void {
+    currentAuthUser = user
+    const targetHref = user ? '/dashboard' : '/login'
+    const label = user ? 'My Dashboard' : 'Sign In'
+    authLink.href = targetHref
+    authLink.textContent = label
+    authLink.classList.toggle('is-authenticated', Boolean(user))
+    authLink.setAttribute('data-auth-state', user ? 'authenticated' : 'anonymous')
+    if (isPublicNavActive(options.activePath, targetHref)) {
+      authLink.setAttribute('aria-current', 'page')
+    } else if (typeof authLink.removeAttribute === 'function') {
+      authLink.removeAttribute('aria-current')
+    }
+    mobileAuthLink.href = targetHref
+    mobileAuthLink.textContent = label
+    mobileAuthLink.classList.toggle('is-authenticated', Boolean(user))
+  }
+
+  function bindDynamicAuthLink(link: HTMLAnchorElement): void {
+    link.addEventListener(
+      'click',
+      (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        if (!options.onNavigate) return
+        event.preventDefault()
+        closeMobileMenu()
+        options.onNavigate(currentAuthUser ? '/dashboard' : '/login')
+      },
+      { signal: options.signal },
+    )
+  }
+
+  syncAuthLinks(currentAuthUser)
+  bindDynamicAuthLink(authLink)
+  bindDynamicAuthLink(mobileAuthLink)
+
+  if (options.authUser === undefined) {
+    const unsub = subscribeAuthState((nextUser) => {
+      if (!options.signal.aborted) syncAuthLinks(nextUser)
+    })
+    options.signal.addEventListener('abort', unsub, { once: true })
+  }
+
   const openAppCta = el('a', 'Try Free Review →', 'vf-landing-nav-cta')
   bindLink(openAppCta, { href: '/review' }, options.onNavigate, closeMobileMenu, undefined, options.signal)
 
   const mobileCta = el('a', 'Try Free Review →', 'is-primary')
   bindLink(mobileCta, { href: '/review' }, options.onNavigate, closeMobileMenu, undefined, options.signal)
-  mobileMenu.append(mobileCta)
+  mobileMenu.append(mobileAuthLink, mobileCta)
 
-  actions.append(githubLink, openAppCta, menuBtn)
+  actions.append(githubLink, authLink, openAppCta, menuBtn)
   container.append(brand, nav, actions)
   header.append(container, mobileMenu)
   return header

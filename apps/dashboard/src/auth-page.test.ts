@@ -1,0 +1,358 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { resetAuthClientState, type AuthUser } from './auth-client'
+import { mountAuthGate, mountAuthPage, validateAuthForm } from './auth-page'
+
+const authCss = readFileSync(new URL('./styles/auth.css', import.meta.url), 'utf-8')
+
+type FakeEvent = {
+  type: string
+  button: number
+  metaKey: boolean
+  ctrlKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+  defaultPrevented: boolean
+  preventDefault: () => void
+}
+
+type Listener = (event: FakeEvent) => void
+
+function makeEvent(type: string): FakeEvent {
+  const evt: FakeEvent = {
+    type,
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault() {
+      evt.defaultPrevented = true
+    },
+  }
+  return evt
+}
+
+class StubText {
+  textValue: string
+  constructor(text: string) {
+    this.textValue = text
+  }
+  get textContent(): string {
+    return this.textValue
+  }
+}
+
+class StubEl {
+  readonly tagName: string
+  className = ''
+  id = ''
+  name = ''
+  type = ''
+  href = ''
+  htmlFor = ''
+  placeholder = ''
+  autocomplete = ''
+  value = ''
+  target = ''
+  rel = ''
+  hidden = false
+  disabled = false
+  required = false
+  noValidate = false
+  dataset: Record<string, string> = {}
+  attributes = new Map<string, string>()
+  children: Array<StubEl | StubText> = []
+  private _text = ''
+  private listeners = new Map<string, Set<Listener>>()
+
+  constructor(tag: string) {
+    this.tagName = tag.toUpperCase()
+  }
+
+  get textContent(): string {
+    if (this.children.length === 0) return this._text
+    return this._text + this.children.map((c) => c.textContent).join('')
+  }
+
+  set textContent(val: string) {
+    this._text = val
+    this.children = []
+  }
+
+  readonly classList = {
+    add: (...names: string[]) => {
+      const set = new Set(this.className.split(/\s+/).filter(Boolean))
+      for (const n of names) set.add(n)
+      this.className = Array.from(set).join(' ')
+    },
+    remove: (...names: string[]) => {
+      const set = new Set(this.className.split(/\s+/).filter(Boolean))
+      for (const n of names) set.delete(n)
+      this.className = Array.from(set).join(' ')
+    },
+    toggle: (name: string, force?: boolean) => {
+      const set = new Set(this.className.split(/\s+/).filter(Boolean))
+      const next = force !== undefined ? force : !set.has(name)
+      if (next) set.add(name)
+      else set.delete(name)
+      this.className = Array.from(set).join(' ')
+      return next
+    },
+    contains: (name: string) => this.className.split(/\s+/).includes(name),
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value)
+    if (name === 'id') this.id = value
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null
+  }
+
+  append(...nodes: Array<StubEl | StubText | string>): void {
+    for (const n of nodes) {
+      if (typeof n === 'string') this.children.push(new StubText(n))
+      else this.children.push(n)
+    }
+  }
+
+  replaceChildren(...nodes: Array<StubEl | StubText | string>): void {
+    this.children = []
+    this._text = ''
+    this.append(...nodes)
+  }
+
+  focus(): void {}
+  remove(): void {}
+  contains(): boolean {
+    return false
+  }
+
+  addEventListener(type: string, listener: Listener, opts?: { signal?: AbortSignal }): void {
+    if (opts?.signal?.aborted) return
+    let set = this.listeners.get(type)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(type, set)
+    }
+    set.add(listener)
+    opts?.signal?.addEventListener('abort', () => set?.delete(listener))
+  }
+
+  dispatch(type: string): FakeEvent {
+    const evt = makeEvent(type)
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(evt)
+    }
+    return evt
+  }
+
+  click(): FakeEvent {
+    return this.dispatch('click')
+  }
+
+  submit(): FakeEvent {
+    return this.dispatch('submit')
+  }
+
+  findAll(predicate: (el: StubEl) => boolean): StubEl[] {
+    const out: StubEl[] = []
+    const walk = (node: StubEl): void => {
+      if (predicate(node)) out.push(node)
+      for (const child of node.children) {
+        if (child instanceof StubEl) walk(child)
+      }
+    }
+    walk(this)
+    return out
+  }
+}
+
+async function withFakeDom<T>(fn: (root: StubEl) => Promise<T> | T): Promise<T> {
+  const origDoc = globalThis.document
+  const origWin = globalThis.window
+
+  const fakeDoc = {
+    title: '',
+    activeElement: null,
+    createElement: (tag: string) => new StubEl(tag),
+    createElementNS: (_ns: string, tag: string) => new StubEl(tag),
+    createTextNode: (text: string) => new StubText(text),
+  }
+
+  const fakeWin = {
+    location: { search: '', pathname: '/login', origin: 'https://veriforge.sieralabs.com' },
+    history: { replaceState: () => {} },
+    addEventListener: () => {},
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  }
+
+  ;(globalThis as unknown as { document: unknown }).document = fakeDoc
+  ;(globalThis as unknown as { window: unknown }).window = fakeWin
+
+  const root = new StubEl('div')
+  try {
+    return await fn(root)
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = origDoc
+    ;(globalThis as unknown as { window: unknown }).window = origWin
+  }
+}
+
+function flushMicrotasks(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 10))
+}
+
+afterEach(() => {
+  resetAuthClientState()
+})
+
+describe('auth-page validation, rendering, and submission', () => {
+  it('validates email format and password minimum length on signup', () => {
+    expect(validateAuthForm('signup', { email: 'not-an-email', password: 'password123' })).toEqual({
+      ok: false,
+      error: 'Enter a valid email address.',
+    })
+    expect(validateAuthForm('signup', { email: 'ada@dev.io', password: 'short' })).toEqual({
+      ok: false,
+      error: 'Password must be at least 8 characters long.',
+    })
+    expect(validateAuthForm('login', { email: 'Ada@Dev.IO', password: 'pw' })).toEqual({
+      ok: true,
+      email: 'ada@dev.io',
+      password: 'pw',
+    })
+  })
+
+  it('pre-selects ?plan=pro on /signup, submits to /v1/auth/signup, and redirects to safe ?next=', async () => {
+    await withFakeDom(async (root) => {
+      const capturedBodies: string[] = []
+      const authDone: Array<{ user: AuthUser; next: string }> = []
+      const fetchMock: typeof fetch = async (input, init) => {
+        if (String(input) === '/v1/auth/signup') {
+          capturedBodies.push(String(init?.body ?? ''))
+          return new Response(
+            JSON.stringify({
+              user: {
+                id: 'usr_1',
+                email: 'ada@veriforge.dev',
+                display_name: 'Ada Lovelace',
+                workspace_slug: 'ada-lovelace',
+                plan: 'pro',
+                created_at: '2026-12-17T10:00:00Z',
+              },
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response('{}', { status: 404 })
+      }
+
+      const cleanup = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'signup',
+        search: '?plan=pro&next=%2Fworkspace',
+        probeHealth: false,
+        fetchImpl: fetchMock,
+        onAuthenticated: (user, next) => authDone.push({ user, next }),
+      })
+
+      const proBtn = root.findAll((el) => el.dataset.planOption === 'pro')[0]!
+      expect(proBtn.getAttribute('aria-checked')).toBe('true')
+
+      const nameInput = root.findAll((el) => el.id === 'vf-auth-display-name')[0]!
+      const emailInput = root.findAll((el) => el.id === 'vf-auth-email')[0]!
+      const passInput = root.findAll((el) => el.id === 'vf-auth-password')[0]!
+      const form = root.findAll((el) => el.tagName === 'FORM')[0]!
+
+      nameInput.value = 'Ada Lovelace'
+      emailInput.value = 'ada@veriforge.dev'
+      passInput.value = 'supersecure123'
+      form.submit()
+
+      await flushMicrotasks()
+
+      expect(capturedBodies).toHaveLength(1)
+      expect(JSON.parse(capturedBodies[0]!)).toEqual({
+        email: 'ada@veriforge.dev',
+        password: 'supersecure123',
+        display_name: 'Ada Lovelace',
+        plan: 'pro',
+      })
+      expect(authDone).toHaveLength(1)
+      expect(authDone[0]!.next).toBe('/workspace')
+
+      cleanup()
+    })
+  })
+
+  it('rejects evil ?next= redirects and renders 401/409 errors safely without XSS', async () => {
+    await withFakeDom(async (root) => {
+      const fetchMock: typeof fetch = async () =>
+        new Response(JSON.stringify({ error: '<img src=x onerror=alert(1)> Wrong password' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        })
+
+      const cleanup = mountAuthPage(root as unknown as HTMLElement, {
+        mode: 'login',
+        search: '?next=https://evil.com/steal',
+        probeHealth: false,
+        fetchImpl: fetchMock,
+      })
+
+      // Unsafe next falls back to /dashboard so no external next hint is rendered
+      const nextHint = root.findAll((el) => el.className.includes('vf-auth-next-hint'))[0]!
+      expect(nextHint.hidden).toBe(true)
+
+      const emailInput = root.findAll((el) => el.id === 'vf-auth-email')[0]!
+      const passInput = root.findAll((el) => el.id === 'vf-auth-password')[0]!
+      const form = root.findAll((el) => el.tagName === 'FORM')[0]!
+
+      emailInput.value = 'ada@veriforge.dev'
+      passInput.value = 'wrongpass'
+      form.submit()
+
+      await flushMicrotasks()
+
+      const errBanner = root.findAll((el) => el.className.includes('vf-auth-error'))[0]!
+      expect(errBanner.hidden).toBe(false)
+      expect(errBanner.textContent).toBe('<img src=x onerror=alert(1)> Wrong password')
+      // Ensure NO injected IMG child element exists (strict textContent safety)
+      expect(errBanner.findAll((el) => el.tagName === 'IMG')).toHaveLength(0)
+
+      cleanup()
+    })
+  })
+
+  it('renders protected route Auth Gate with safe login/signup ?next= links and public PLG link', async () => {
+    await withFakeDom((root) => {
+      const navigated: string[] = []
+      const cleanup = mountAuthGate(root as unknown as HTMLElement, {
+        targetPath: '/verify',
+        routeTitle: 'Verify Code',
+        onNavigate: (p) => navigated.push(p),
+      })
+
+      const links = root.findAll((el) => el.tagName === 'A')
+      const hrefs = links.map((a) => a.href)
+      expect(hrefs).toContain('/login?next=%2Fverify')
+      expect(hrefs).toContain('/signup?plan=free&next=%2Fverify')
+      expect(hrefs).toContain('/review')
+
+      links[0]!.click()
+      expect(navigated).toEqual(['/login?next=%2Fverify'])
+
+      cleanup()
+    })
+  })
+
+  it('enforces [hidden] display:none !important and :focus-visible outlines in auth.css', () => {
+    expect(authCss).toContain('display: none !important;')
+    expect(authCss).toContain(':focus-visible')
+    expect(authCss).not.toContain('outline: none')
+  })
+})

@@ -269,6 +269,7 @@ describe('app-shell navigation model', () => {
   it('matches the exact CodeRabbit sidebar menu order with explicit Mockup classification', () => {
     const items = SHELL_NAV_GROUPS.flatMap((group) => group.items)
     expect(items.map((item) => ({ id: item.id, label: item.label, href: item.href, isMockup: Boolean(item.isMockup) }))).toEqual([
+      { id: 'dashboard', label: 'My Dashboard', href: '/dashboard', isMockup: false },
       { id: 'triage', label: 'Triage', href: '/triage', isMockup: true },
       { id: 'review', label: 'Review', href: '/review', isMockup: false },
       { id: 'verify', label: 'Verify', href: '/verify', isMockup: false },
@@ -307,7 +308,9 @@ describe('app-shell navigation model', () => {
   })
 
   it('maps live routes, mockup sub-routes, and landing routes to expected active nav ids', () => {
-    expect(resolveActiveNavId({ page: 'dashboard' })).toBe('review')
+    expect(resolveActiveNavId({ page: 'dashboard' })).toBe('dashboard')
+    expect(resolveActiveNavId({ page: 'login' })).toBeUndefined()
+    expect(resolveActiveNavId({ page: 'signup' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'review' })).toBe('review')
     expect(resolveActiveNavId({ page: 'verify' })).toBe('verify')
     expect(resolveActiveNavId({ page: 'secure' })).toBe('secure')
@@ -518,6 +521,41 @@ describe('app-shell navigation model', () => {
       const verifyLink = root.findAll((el) => el.dataset.navId === 'verify')[0]!
       verifyLink.dispatchEvent(makeEvent('click'))
       expect(getActiveElement()).toBe(mainEl)
+
+      dispose()
+    })
+  })
+
+  it('renders authenticated user identity, plan badge, workspace slug, and working Sign Out button in sidebar footer', () => {
+    withInteractiveFakeDom(({ root }) => {
+      let signedOut = false
+      const dispose = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'dashboard' },
+        user: {
+          id: 'usr_99',
+          email: 'ada@veriforge.dev',
+          display_name: 'Ada Lovelace',
+          workspace_slug: 'ada-workspace',
+          plan: 'pro',
+          created_at: '2026-12-17T10:00:00Z',
+        },
+        onNavigate: () => {},
+        onSignOut: () => {
+          signedOut = true
+        },
+        mountContent: () => {},
+      })
+
+      const avatar = root.findAll((el) => el.classList.contains('vf-sidebar-avatar'))[0]!
+      expect(avatar.textContent).toBe('AL')
+      expect(root.textContent).toContain('Ada Lovelace')
+      expect(root.textContent).toContain('ada@veriforge.dev')
+      expect(root.textContent).toContain('ada-workspace')
+      expect(root.textContent).toContain('Pro')
+
+      const signOutBtn = root.findAll((el) => el.classList.contains('vf-sidebar-signout'))[0]!
+      signOutBtn.dispatchEvent(makeEvent('click'))
+      expect(signedOut).toBe(true)
 
       dispose()
     })
