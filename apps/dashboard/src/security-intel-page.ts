@@ -643,13 +643,35 @@ function walkTreeFind(
   return null
 }
 
-function isFocusableTarget(target: HTMLElement | null): target is HTMLElement {
+function isElementHiddenOrAriaHidden(node: unknown): boolean {
+  if (!node || typeof node !== 'object') return false
+  const candidate = node as HTMLElement & {
+    getAttribute?: (name: string) => string | null
+    hasAttribute?: (name: string) => boolean
+  }
+  if (candidate.hidden === true) return true
+  if (typeof candidate.hasAttribute === 'function' && candidate.hasAttribute('hidden')) return true
+  if (
+    typeof candidate.getAttribute === 'function' &&
+    candidate.getAttribute('aria-hidden') === 'true'
+  ) {
+    return true
+  }
+  return false
+}
+
+export function isFocusableTarget(target: HTMLElement | null): target is HTMLElement {
   if (!target) return false
   if (typeof target.hasAttribute === 'function' && target.hasAttribute('disabled')) return false
   if ((target as HTMLButtonElement).disabled === true) return false
-  if (target.hidden === true) return false
-  if (typeof target.hasAttribute === 'function' && target.hasAttribute('hidden')) return false
-  return typeof target.focus === 'function'
+  if (typeof target.focus !== 'function') return false
+  let current: unknown = target
+  while (current && typeof current === 'object') {
+    if (isElementHiddenOrAriaHidden(current)) return false
+    const node = current as { parentElement?: unknown; parentNode?: unknown }
+    current = node.parentElement ?? node.parentNode ?? null
+  }
+  return true
 }
 
 function restoreActiveFocus(root: HTMLElement, snapshot: FocusSnapshot | null): void {
@@ -1473,6 +1495,7 @@ export function mountAttackSurfacePage(
       }
       loaded = true
       loadError = null
+      errorMessage = null
       render()
     } catch (error) {
       if (signal.aborted) return
@@ -2258,6 +2281,7 @@ export function mountSupplyChainPage(
       summary = payload.summary
       loaded = true
       loadError = null
+      errorMessage = null
       render()
     } catch (error) {
       if (signal.aborted) return

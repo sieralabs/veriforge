@@ -9,6 +9,7 @@ import {
   computeSurfaceKpis,
   filterAndSortLanePoints,
   filterSupplyChainItems,
+  isFocusableTarget,
   mountAttackSurfacePage,
   mountSupplyChainPage,
   parseAttackSurfacePayload,
@@ -68,6 +69,8 @@ class StubEl {
   style: Record<string, string> = {}
   dataset: Record<string, string> = {}
   attributes = new Map<string, string>()
+  parentElement: StubEl | null = null
+  parentNode: StubEl | null = null
   children: Array<StubEl | StubText> = []
   private _text = ''
   private listeners = new Map<string, Set<Listener>>()
@@ -109,12 +112,25 @@ class StubEl {
 
   append(...nodes: Array<StubEl | StubText | string>): void {
     for (const node of nodes) {
-      if (typeof node === 'string') this.children.push(new StubText(node))
-      else this.children.push(node)
+      if (typeof node === 'string') {
+        this.children.push(new StubText(node))
+      } else {
+        if (node instanceof StubEl) {
+          node.parentElement = this
+          node.parentNode = this
+        }
+        this.children.push(node)
+      }
     }
   }
 
   replaceChildren(...nodes: Array<StubEl | StubText | string>): void {
+    for (const child of this.children) {
+      if (child instanceof StubEl) {
+        child.parentElement = null
+        child.parentNode = null
+      }
+    }
     this.children = []
     this._text = ''
     this.append(...nodes)
@@ -451,6 +467,33 @@ describe('security-intel pure validation, clamping & truncation helpers', () => 
     const sc = sampleSupplyChainPayload()
     expect(filterSupplyChainItems(sc.items, true).map((i) => i.id)).toEqual(['sc-1'])
     expect(filterSupplyChainItems(sc.items, false).map((i) => i.id)).toEqual(['sc-1', 'sc-2'])
+  })
+
+  it('rejects focus targets that are inside hidden or aria-hidden ancestors', () => {
+    const outer = new StubEl('section')
+    const inner = new StubEl('div')
+    const btn = new StubEl('button')
+    inner.append(btn)
+    outer.append(inner)
+
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(true)
+
+    outer.hidden = true
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(false)
+    outer.hidden = false
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(true)
+
+    inner.setAttribute('aria-hidden', 'true')
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(false)
+    inner.attributes.delete('aria-hidden')
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(true)
+
+    btn.setAttribute('aria-hidden', 'true')
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(false)
+    btn.attributes.delete('aria-hidden')
+
+    btn.disabled = true
+    expect(isFocusableTarget(btn as unknown as HTMLElement)).toBe(false)
   })
 })
 
@@ -1014,5 +1057,97 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
     expect(findFirst(container, (el) => el.dataset.action === 'refresh')?.disabled).toBe(false)
 
     unmount()
+  })
+
+  it('rejects focus restoration into hidden or aria-hidden ancestors and clears stale error banners on successful reload', async () => {
+    // 1. Attack Surface: hidden ancestor rejection + stale error banner cleared on reload
+    let surfaceGetCount = 0
+    const surfaceFetch: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (method === 'GET' && url === '/v1/me/security/surface') {
+        surfaceGetCount += 1
+        if (surfaceGetCount === 2) {
+          return makeJsonResponse({ error: 'Temporary surface outage' }, 503)
+        }
+        return makeJsonResponse(sampleSurfacePayload())
+      }
+      return makeJsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmountSurface = mountAttackSurfacePage(container as unknown as HTMLElement, {
+      fetchImpl: surfaceFetch,
+    })
+    await flushPromises()
+
+    // Open collapsible form, focus title input inside it, then collapse via toggle button
+    findFirst(container, (el) => el.dataset.action === 'toggle-create-form')!.dispatch('click')
+    const titleInput = findFirst(container, (el) => el.id === 'vf-surface-title')!
+    titleInput.focus()
+    expect(activeElement).toBe(titleInput)
+
+    // Clicking Cancel collapses the panel (ancestor section becomes hidden=true);
+    // keep focus snapshot on the input to verify ancestor hidden check rejects it and falls back to <h1>
+    const cancelBtn = findFirst(container, (el) => el.dataset.action === 'cancel-create-surface')!
+    cancelBtn.dispatch('click')
+    expect(findFirst(container, (el) => el.dataset.role === 'surface-create-panel')?.hidden).toBe(true)
+    expect(activeElement?.tagName).toBe('H1')
+    expect(activeElement?.dataset.focusKey).toBe('attack-surface-heading')
+
+    // Trigger a failing refresh -> shows assertive error banner
+    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    await flushPromises()
+    const surfaceErrBanner = findFirst(container, (el) => el.dataset.role === 'surface-error-banner')
+    expect(surfaceErrBanner?.hidden).toBe(false)
+    expect(surfaceErrBanner?.textContent).toContain('Temporary surface outage')
+
+    // Trigger a succeeding refresh -> clears stale error banner
+    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    await flushPromises()
+    const clearedSurfaceErr = findFirst(container, (el) => el.dataset.role === 'surface-error-banner')
+    expect(clearedSurfaceErr?.hidden).toBe(true)
+    expect(clearedSurfaceErr?.textContent).toBe('')
+    unmountSurface()
+
+    // 2. Supply Chain: aria-hidden="true" ancestor rejection + stale error banner cleared on reload
+    let scGetCount = 0
+    const scFetch: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (method === 'GET' && url === '/v1/me/security/supply-chain') {
+        scGetCount += 1
+        if (scGetCount === 2) {
+          return makeJsonResponse({ error: 'Temporary supply chain outage' }, 503)
+        }
+        return makeJsonResponse(sampleSupplyChainPayload())
+      }
+      return makeJsonResponse({ error: 'unexpected' }, 500)
+    }
+
+    const unmountSc = mountSupplyChainPage(container as unknown as HTMLElement, {
+      fetchImpl: scFetch,
+    })
+    await flushPromises()
+
+    // Failing refresh populates sc-error-banner
+    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    await flushPromises()
+    const scErrBanner = findFirst(container, (el) => el.dataset.role === 'sc-error-banner')
+    expect(scErrBanner?.hidden).toBe(false)
+    expect(scErrBanner?.textContent).toContain('Temporary supply chain outage')
+
+    // Mark parent panel aria-hidden="true" while focusing an input inside it, then trigger focus-restoring re-render
+    const pkgInput = findFirst(container, (el) => el.id === 'vf-sc-package')!
+    pkgInput.focus()
+    const checkPanel = findFirst(container, (el) => el.dataset.role === 'sc-check-panel')!
+    checkPanel.setAttribute('aria-hidden', 'true')
+    // Simulate a succeeding refresh -> clears stale error banner
+    findFirst(container, (el) => el.dataset.action === 'refresh')!.dispatch('click')
+    await flushPromises()
+    const clearedScErr = findFirst(container, (el) => el.dataset.role === 'sc-error-banner')
+    expect(clearedScErr?.hidden).toBe(true)
+    expect(clearedScErr?.textContent).toBe('')
+
+    unmountSc()
   })
 })
