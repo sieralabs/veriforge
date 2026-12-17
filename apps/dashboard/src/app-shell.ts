@@ -1436,6 +1436,11 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
           if (signal.aborted) return
           copyBtn.textContent = 'Select'
           showToast('Clipboard unavailable — select command to copy', 'error')
+          if (resetTimer !== undefined) clearTimeout(resetTimer)
+          resetTimer = setTimeout(() => {
+            resetTimer = undefined
+            if (!signal.aborted) copyBtn.textContent = 'Copy'
+          }, 1600)
         })()
       },
       { signal },
@@ -1520,10 +1525,12 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   let docsPreviouslyFocused: HTMLElement | null = null
 
   function resolveSafeFocusReturn(candidate: HTMLElement | null): HTMLElement | null {
-    if (!candidate) return null
+    if (!candidate || candidate.hidden) return null
     if (
       (typeof docsBackdrop.contains === 'function' && docsBackdrop.contains(candidate)) ||
-      (typeof paletteBackdrop.contains === 'function' && paletteBackdrop.contains(candidate))
+      (typeof paletteBackdrop.contains === 'function' && paletteBackdrop.contains(candidate)) ||
+      (typeof orgPopover.contains === 'function' && orgPopover.contains(candidate)) ||
+      (sidebar.inert && typeof sidebar.contains === 'function' && sidebar.contains(candidate))
     ) {
       return null
     }
@@ -1555,7 +1562,9 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     quickDocsBtn.setAttribute('aria-expanded', 'false')
     quickDocsBtn.classList.remove('is-active')
     if (focusMode === 'restore') {
-      const target = resolveSafeFocusReturn(docsPreviouslyFocused) ?? quickDocsBtn
+      const target =
+        resolveSafeFocusReturn(docsPreviouslyFocused) ??
+        (sidebar.inert ? menuBtn : quickDocsBtn)
       target.focus()
     } else if (focusMode === 'main') {
       main.focus()

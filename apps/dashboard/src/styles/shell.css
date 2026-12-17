@@ -9,8 +9,10 @@
   transition: grid-template-columns var(--dur-base) var(--ease-out);
 }
 
-.vf-app-shell.is-sidebar-collapsed {
-  grid-template-columns: 60px minmax(0, 1fr);
+@media (min-width: 901px) {
+  .vf-app-shell.is-sidebar-collapsed {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
 }
 
 .vf-skip-link {
