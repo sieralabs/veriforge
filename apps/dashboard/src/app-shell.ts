@@ -27,16 +27,11 @@ export type ShellRoute =
 
 export type ShellNavId =
   | 'dashboard'
-  | 'triage'
   | 'review'
-  | 'verify'
+  | 'triage'
   | 'secure'
   | 'workspace'
-  | 'automations'
-  | 'slack'
-  | 'missed-findings'
   | 'analytics'
-  | 'scopes'
   | 'settings'
 
 export type ShellIconName =
@@ -157,37 +152,30 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
     items: [
       {
         id: 'dashboard',
-        label: 'Dashboard',
+        label: 'Overview',
         href: '/dashboard',
-        description: 'Personal isolated dashboard, review history, and tracked repositories',
+        description: 'Personal isolated workspace overview, review history, and tracked repositories',
         icon: 'dashboard',
       },
       {
+        id: 'review',
+        label: 'PR Reviews',
+        href: '/review',
+        description: 'GitHub pull request reviews, session history, and missed findings',
+        icon: 'review',
+      },
+      {
         id: 'triage',
-        label: 'Triage',
+        label: 'Issues',
         href: '/triage',
         description: 'Cross-repo PR & finding risk triage queue with P1–P3 prioritization',
         icon: 'triage',
       },
       {
-        id: 'review',
-        label: 'Review',
-        href: '/review',
-        description: 'Open GitHub pull request reviews and session triage',
-        icon: 'review',
-      },
-      {
-        id: 'verify',
-        label: 'Verify',
-        href: '/verify',
-        description: 'Paste diffs or source files for citation-verified findings',
-        icon: 'verify',
-      },
-      {
         id: 'secure',
-        label: 'Secure',
+        label: 'Security',
         href: '/secure',
-        description: 'OSV.dev dependency check, runtime rules, and security review',
+        description: 'Deep scan, code verification, attack surface mapping, and supply chain posture',
         icon: 'secure',
       },
       {
@@ -196,20 +184,6 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         href: '/workspace',
         description: 'Multi-file editor, AI coding turns, and E2B cloud sandbox',
         icon: 'workspace',
-      },
-      {
-        id: 'automations',
-        label: 'Automations',
-        href: '/automations',
-        description: 'Declarative review gates, ticket sync, and automated PR workflows',
-        icon: 'automations',
-      },
-      {
-        id: 'slack',
-        label: 'Slack Bot',
-        href: '/slack',
-        description: 'Slack webhook integration, alert routing, and live delivery logs',
-        icon: 'slack',
       },
       {
         id: 'analytics',
@@ -226,17 +200,10 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
     hideLabel: true,
     items: [
       {
-        id: 'scopes',
-        label: 'Scopes',
-        href: '/scopes',
-        description: 'Repository review scopes, path allowlists, language presets, and YAML policies',
-        icon: 'scopes',
-      },
-      {
         id: 'settings',
-        label: 'Organization Settings',
+        label: 'Settings',
         href: '/settings',
-        description: 'Account security, GitHub App, CLI/MCP setup, billing, and API keys',
+        description: 'General settings, review rules, automations, Slack bot, billing, and API keys',
         icon: 'settings',
       },
     ],
@@ -255,31 +222,26 @@ export type PageMeta = Readonly<{
 
 export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
   switch (route.page) {
-    case 'triage':
-      return 'triage'
     case 'dashboard':
       return 'dashboard'
     case 'review':
+    case 'missed-findings':
       return 'review'
-    case 'verify':
-      return 'verify'
+    case 'triage':
+      return 'triage'
     case 'secure':
+    case 'verify':
     case 'secure-attack-surface':
     case 'secure-supply-chain':
       return 'secure'
     case 'workspace':
       return 'workspace'
-    case 'automations':
-      return 'automations'
-    case 'slack':
-      return 'slack'
-    case 'missed-findings':
-      return 'missed-findings'
     case 'analytics':
       return 'analytics'
-    case 'scopes':
-      return 'scopes'
     case 'settings':
+    case 'scopes':
+    case 'automations':
+    case 'slack':
     case 'settings-billing':
       return 'settings'
     case 'landing':
@@ -297,15 +259,22 @@ export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
 export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
   if (
     route.page === 'secure' ||
+    route.page === 'verify' ||
     route.page === 'secure-attack-surface' ||
     route.page === 'secure-supply-chain'
   ) {
     return [
       {
-        id: 'secure-audit',
-        label: 'Repositories & Findings',
+        id: 'secure-deep-scan',
+        label: 'Deep Scan',
         href: '/secure',
         isActive: route.page === 'secure',
+      },
+      {
+        id: 'secure-verify',
+        label: 'Verify Code',
+        href: '/verify',
+        isActive: route.page === 'verify',
       },
       {
         id: 'secure-attack-surface',
@@ -322,13 +291,37 @@ export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
     ]
   }
 
-  if (route.page === 'settings' || route.page === 'settings-billing') {
+  if (
+    route.page === 'settings' ||
+    route.page === 'scopes' ||
+    route.page === 'automations' ||
+    route.page === 'slack' ||
+    route.page === 'settings-billing'
+  ) {
     return [
       {
         id: 'settings-general',
-        label: 'General & Security',
+        label: 'General',
         href: '/settings',
         isActive: route.page === 'settings',
+      },
+      {
+        id: 'settings-scopes',
+        label: 'Review Rules',
+        href: '/scopes',
+        isActive: route.page === 'scopes',
+      },
+      {
+        id: 'settings-automations',
+        label: 'Automations',
+        href: '/automations',
+        isActive: route.page === 'automations',
+      },
+      {
+        id: 'settings-slack',
+        label: 'Slack Bot',
+        href: '/slack',
+        isActive: route.page === 'slack',
       },
       {
         id: 'settings-billing',
@@ -347,43 +340,43 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
     case 'review':
       return {
         eyebrow: 'Workspace',
-        title: 'Review',
+        title: 'PR Reviews',
         subtitle: 'Submit a public GitHub pull request or inspect reviews from this browser session.',
-        documentTitle: 'PR Review — Veriforge',
+        documentTitle: 'PR Reviews — Veriforge',
         ctaLabel: 'Open Coding Agent',
         ctaHref: '/workspace',
       }
     case 'dashboard':
       return {
         eyebrow: 'Workspace',
-        title: 'Dashboard',
+        title: 'Overview',
         subtitle: 'Your isolated personal workspace, review history, and tracked repositories.',
-        documentTitle: 'Dashboard — Veriforge',
+        documentTitle: 'Overview — Veriforge',
         ctaLabel: 'New PR Review',
         ctaHref: '/review',
       }
     case 'triage':
       return {
         eyebrow: 'Workspace',
-        title: 'PR Triage Queue',
+        title: 'Issues',
         subtitle: 'Prioritize cross-repo pull requests and citation-verified P1–P3 findings.',
-        documentTitle: 'Triage — Veriforge',
-        ctaLabel: 'Open PR Review',
+        documentTitle: 'Issues — Veriforge',
+        ctaLabel: 'Open PR Reviews',
         ctaHref: '/review',
       }
     case 'automations':
       return {
-        eyebrow: 'Workspace',
-        title: 'Automations & Workflows',
+        eyebrow: 'Settings',
+        title: 'Automations',
         subtitle: 'Configure declarative review gates, alert triggers, and automated ticket sync.',
         documentTitle: 'Automations — Veriforge',
-        ctaLabel: 'Open Triage Queue',
+        ctaLabel: 'Open Issues',
         ctaHref: '/triage',
       }
     case 'slack':
       return {
-        eyebrow: 'Workspace',
-        title: 'Slack Bot & Alerts',
+        eyebrow: 'Settings',
+        title: 'Slack Bot',
         subtitle: 'Route real-time Veriforge review alerts and test webhook deliveries to Slack.',
         documentTitle: 'Slack Bot — Veriforge',
         ctaLabel: 'Configure Automations',
@@ -392,7 +385,7 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
     case 'analytics':
       return {
         eyebrow: 'Workspace',
-        title: 'Review Analytics',
+        title: 'Analytics',
         subtitle: 'Track review throughput, finding resolution rates, and security trends across windows.',
         documentTitle: 'Analytics — Veriforge',
         ctaLabel: 'View Eval Benchmarks',
@@ -400,8 +393,8 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
       }
     case 'verify':
       return {
-        eyebrow: 'Workspace',
-        title: 'Verify Code & Diffs',
+        eyebrow: 'Security',
+        title: 'Verify Code',
         subtitle: 'Paste code or a unified diff for deterministic citation-verified review.',
         documentTitle: 'Verify Code — Veriforge',
         ctaLabel: 'Review a PR',
@@ -410,9 +403,9 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
     case 'secure':
       return {
         eyebrow: 'Security',
-        title: 'Security Audit',
+        title: 'Deep Scan',
         subtitle: 'OSV.dev dependency lookups, static runtime checks, and security-mode review.',
-        documentTitle: 'Security Audit — Veriforge',
+        documentTitle: 'Deep Scan — Veriforge',
         ctaLabel: 'Open Coding Agent',
         ctaHref: '/workspace',
       }
@@ -422,7 +415,7 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Attack Surface',
         subtitle: 'Map HTTP entry points, auth controls, data sinks, and secret configs across tracked repositories.',
         documentTitle: 'Attack Surface — Veriforge',
-        ctaLabel: 'Run Security Audit',
+        ctaLabel: 'Run Deep Scan',
         ctaHref: '/secure',
       }
     case 'secure-supply-chain':
@@ -431,53 +424,53 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Supply Chain',
         subtitle: 'Monitor package advisories, lockfile vulnerability coverage, and dependency remediation posture.',
         documentTitle: 'Supply Chain — Veriforge',
-        ctaLabel: 'Run OSV.dev Scan',
+        ctaLabel: 'Run Deep Scan',
         ctaHref: '/secure',
       }
     case 'workspace':
       return {
         eyebrow: 'Workspace',
-        title: 'Coding Agent & Sandbox',
+        title: 'Coding Agent',
         subtitle: 'Review code, iterate with the coding agent, and execute in an isolated E2B sandbox.',
-        documentTitle: 'Workspace & Coding Agent — Veriforge',
-        ctaLabel: 'Security Audit',
+        documentTitle: 'Coding Agent — Veriforge',
+        ctaLabel: 'Deep Scan',
         ctaHref: '/secure',
       }
     case 'missed-findings':
       return {
-        eyebrow: 'Insights',
-        title: 'Learnings & Bug Bank',
+        eyebrow: 'PR Reviews',
+        title: 'Missed Findings',
         subtitle: 'Operator adjudication comparing recorded Veriforge reviews and promoting confirmed bugs.',
-        documentTitle: 'Learnings & Bug Bank — Veriforge',
-        ctaLabel: 'Review a PR',
+        documentTitle: 'Missed Findings — Veriforge',
+        ctaLabel: 'Open PR Reviews',
         ctaHref: '/review',
       }
     case 'scopes':
       return {
-        eyebrow: 'Organization',
-        title: 'Scopes',
+        eyebrow: 'Settings',
+        title: 'Review Rules',
         subtitle: 'Configure repository review scopes, glob filters, language presets, and YAML verification policies.',
-        documentTitle: 'Scopes — Veriforge',
-        ctaLabel: 'Open PR Review',
+        documentTitle: 'Review Rules — Veriforge',
+        ctaLabel: 'Open PR Reviews',
         ctaHref: '/review',
       }
     case 'settings':
       return {
-        eyebrow: 'Organization',
-        title: 'Organization Settings',
+        eyebrow: 'Settings',
+        title: 'General',
         subtitle: 'Manage account security, GitHub App integration, CLI/MCP setup, exports, and live service health.',
-        documentTitle: 'Organization Settings — Veriforge',
+        documentTitle: 'Settings — Veriforge',
         ctaLabel: 'Install GitHub App',
         ctaHref: GITHUB_APP_INSTALL_URL,
         ctaExternal: true,
       }
     case 'settings-billing':
       return {
-        eyebrow: 'Organization',
+        eyebrow: 'Settings',
         title: 'Billing & API Keys',
         subtitle: 'Manage your workspace plan, monthly review usage, spend alerts, and scoped API keys.',
         documentTitle: 'Billing & API Keys — Veriforge',
-        ctaLabel: 'General & Security',
+        ctaLabel: 'General Settings',
         ctaHref: '/settings',
       }
     case 'pricing':
@@ -540,39 +533,80 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
 }
 
 export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly CommandPaletteItem[] {
-  const navItems: CommandPaletteItem[] = SHELL_NAV_GROUPS.flatMap((group) =>
-    group.items.map((item) => ({
-      id: `nav-${item.id}`,
-      label: item.label,
-      description: item.description,
-      section: group.section === 'secondary' ? ('Security & Settings' as const) : ('Workspace' as const),
-      keywords: [
-        item.id,
-        item.label,
-        item.href,
-        ...(item.id === 'scopes' ? ['scopes', 'rules', 'review rules', 'policies', 'yaml'] : []),
-        ...(item.id === 'settings' ? ['general', 'security', 'password', 'export', 'organization'] : []),
-        'live',
-      ],
-      href: item.href,
-    })),
-  )
-
-  const subViewItems: CommandPaletteItem[] = [
+  const workspaceItems: CommandPaletteItem[] = [
+    {
+      id: 'nav-dashboard',
+      label: 'Overview',
+      description: 'Personal isolated workspace overview, review history, and tracked repositories',
+      section: 'Workspace',
+      keywords: ['dashboard', 'overview', 'home', 'personal', 'repos', 'live'],
+      href: '/dashboard',
+    },
+    {
+      id: 'nav-review',
+      label: 'PR Reviews',
+      description: 'Submit a public GitHub pull request or inspect session reviews',
+      section: 'Workspace',
+      keywords: ['review', 'pr', 'pr reviews', 'pull request', 'github', 'live'],
+      href: '/review',
+    },
+    {
+      id: 'nav-triage',
+      label: 'Issues / Triage',
+      description: 'Cross-repo PR & finding risk triage queue with P1–P3 prioritization',
+      section: 'Workspace',
+      keywords: ['triage', 'issues', 'queue', 'findings', 'p1', 'p2', 'p3', 'live'],
+      href: '/triage',
+    },
+    {
+      id: 'nav-workspace',
+      label: 'Coding Agent',
+      description: 'Multi-file editor, AI coding turns, and E2B cloud sandbox',
+      section: 'Workspace',
+      keywords: ['workspace', 'coding', 'agent', 'sandbox', 'e2b', 'editor', 'live'],
+      href: '/workspace',
+    },
+    {
+      id: 'nav-analytics',
+      label: 'Analytics',
+      description: 'Personal review velocity, security coverage, and finding trends',
+      section: 'Workspace',
+      keywords: ['analytics', 'metrics', 'velocity', 'trends', 'coverage', 'live'],
+      href: '/analytics',
+    },
     {
       id: 'nav-missed-findings',
-      label: 'Learnings & Bug Bank',
-      description: 'Compare recorded reviews and adjudicate production bug bank entries',
+      label: 'Missed Findings',
+      description: 'Compare recorded reviews and adjudicate confirmed production bug bank entries',
       section: 'Workspace',
       keywords: ['missed', 'findings', 'bug', 'bank', 'learnings', 'adjudicate', 'live'],
       href: '/missed-findings',
+    },
+  ]
+
+  const securityAndSettingsItems: CommandPaletteItem[] = [
+    {
+      id: 'nav-secure',
+      label: 'Deep Scan',
+      description: 'Security audit: OSV.dev dependency lookups, static runtime rules, and deep scan',
+      section: 'Security & Settings',
+      keywords: ['secure', 'security', 'deep', 'scan', 'deep scan', 'audit', 'osv', 'live'],
+      href: '/secure',
+    },
+    {
+      id: 'sub-verify',
+      label: 'Verify Code',
+      description: 'Paste diffs or source files for deterministic citation-verified findings',
+      section: 'Security & Settings',
+      keywords: ['verify', 'verify code', 'diff', 'paste', 'citation', 'security', 'live'],
+      href: '/verify',
     },
     {
       id: 'sub-attack-surface',
       label: 'Attack Surface',
       description: 'Map HTTP entry points, auth controls, data sinks, and secret configs across tracked repositories',
       section: 'Security & Settings',
-      keywords: ['attack', 'surface', 'secure', 'matrix', 'live'],
+      keywords: ['attack', 'surface', 'secure', 'security', 'matrix', 'live'],
       href: '/secure/attack-surface',
     },
     {
@@ -580,8 +614,40 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
       label: 'Supply Chain',
       description: 'Monitor package advisories, lockfile vulnerability coverage, and dependency remediation posture',
       section: 'Security & Settings',
-      keywords: ['supply', 'chain', 'sca', 'sbom', 'osv', 'license', 'live'],
+      keywords: ['supply', 'chain', 'sca', 'sbom', 'osv', 'license', 'security', 'live'],
       href: '/secure/supply-chain',
+    },
+    {
+      id: 'nav-settings',
+      label: 'Settings',
+      description: 'General account security, GitHub App integration, CLI/MCP setup, and service health',
+      section: 'Security & Settings',
+      keywords: ['settings', 'general', 'security', 'password', 'export', 'organization', 'github', 'live'],
+      href: '/settings',
+    },
+    {
+      id: 'sub-scopes',
+      label: 'Review Rules / Scopes',
+      description: 'Repository review scopes, path allowlists, language presets, and YAML policies',
+      section: 'Security & Settings',
+      keywords: ['scopes', 'rules', 'review rules', 'policies', 'yaml', 'settings', 'live'],
+      href: '/scopes',
+    },
+    {
+      id: 'sub-automations',
+      label: 'Automations',
+      description: 'Declarative review gates, alert triggers, and automated PR workflows',
+      section: 'Security & Settings',
+      keywords: ['automations', 'workflows', 'gates', 'triggers', 'settings', 'live'],
+      href: '/automations',
+    },
+    {
+      id: 'sub-slack',
+      label: 'Slack Bot',
+      description: 'Slack webhook integration, alert routing, and live delivery logs',
+      section: 'Security & Settings',
+      keywords: ['slack', 'bot', 'alerts', 'webhook', 'notifications', 'settings', 'live'],
+      href: '/slack',
     },
     {
       id: 'sub-billing',
@@ -596,10 +662,10 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
   const resourceItems: CommandPaletteItem[] = [
     {
       id: 'action-quick-docs',
-      label: 'Quick Docs (In-Dashboard)',
+      label: 'Quick Docs',
       description: 'Open the Quick Reference & CLI slide-over drawer without leaving the dashboard',
       section: 'Resources',
-      keywords: ['quick', 'docs', 'cli', 'mcp', 'sdk', 'api', 'drawer', 'reference'],
+      keywords: ['quick', 'docs', 'quick docs', 'cli', 'mcp', 'sdk', 'api', 'drawer', 'reference'],
       action: 'open-quick-docs',
     },
     {
@@ -631,7 +697,7 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
       label: 'Home / Landing',
       description: 'Return to Veriforge public landing page',
       section: 'Resources',
-      keywords: ['home', 'landing', 'overview'],
+      keywords: ['home', 'landing', 'public'],
       href: '/',
     },
   ]
@@ -649,7 +715,7 @@ export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly Co
     },
   ]
 
-  return [...navItems, ...subViewItems, ...resourceItems, ...actionItems]
+  return [...workspaceItems, ...securityAndSettingsItems, ...resourceItems, ...actionItems]
 }
 
 export function filterCommandPaletteItems(
@@ -880,7 +946,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const orgActiveRow = el('div', undefined, 'vf-org-popover-active')
   orgActiveRow.append(orgActiveName, orgActiveSub)
 
-  const orgSettingsItem = el('a', 'Organization Settings', 'vf-org-popover-item')
+  const orgSettingsItem = el('a', 'Settings', 'vf-org-popover-item')
   orgSettingsItem.href = '/settings'
   orgSettingsItem.setAttribute('role', 'menuitem')
   orgSettingsItem.addEventListener(
@@ -1331,10 +1397,17 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   topbar.append(topbarLeft, topbarRight)
   workspaceCol.append(topbar)
 
-  // Horizontal sub-tab strip for sections with sub-views (Secure, Organization Settings)
+  // Horizontal sub-tab strip for unified Security & Settings hubs
   if (subTabs.length > 0) {
     const subTabsNav = el('nav', undefined, 'vf-subtabs-bar')
-    subTabsNav.setAttribute('aria-label', 'Section views')
+    subTabsNav.setAttribute(
+      'aria-label',
+      activeNavId === 'secure'
+        ? 'Security views'
+        : activeNavId === 'settings'
+          ? 'Settings views'
+          : 'Section views',
+    )
     const subTabsList = el('div', undefined, 'vf-subtabs-list')
     for (const tab of subTabs) {
       const tabLink = el('a', undefined, 'vf-subtab')
@@ -1458,7 +1531,7 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const docsShortcutsSection = el('div', undefined, 'vf-docs-drawer-item')
   docsShortcutsSection.append(
     el('span', 'Shortcuts & Integrations', 'vf-docs-drawer-item-title'),
-    el('p', 'Press Ctrl+K anywhere to jump between views, scopes, billing, or Bug Bank.', 'vf-docs-drawer-item-desc'),
+    el('p', 'Press Ctrl+K anywhere to jump between views, review rules, security scans, or billing.', 'vf-docs-drawer-item-desc'),
   )
   const docsQuickLinks = el('div', undefined, 'vf-docs-drawer-quicklinks')
   const drawerGhLink = el('a', 'Install GitHub App ↗', 'vf-docs-drawer-inline-link')
