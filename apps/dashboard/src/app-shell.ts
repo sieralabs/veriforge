@@ -1,3 +1,11 @@
+import {
+  getCachedAuthUser,
+  logoutAccount,
+  planDisplayLabel,
+  subscribeAuthState,
+  userInitials,
+  type AuthUser,
+} from './auth-client'
 import { createBrandMark } from './brand-mark'
 import { probeServiceHealth } from './health'
 import type { AppRoute } from './landing'
@@ -17,6 +25,7 @@ export type MockupShellRoute = Readonly<{
 export type ShellRoute = AppRoute | MockupShellRoute
 
 export type ShellNavId =
+  | 'dashboard'
   | 'triage'
   | 'review'
   | 'verify'
@@ -30,6 +39,7 @@ export type ShellNavId =
   | 'settings'
 
 export type ShellIconName =
+  | 'dashboard'
   | 'triage'
   | 'review'
   | 'verify'
@@ -107,6 +117,13 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
     section: 'primary',
     hideLabel: true,
     items: [
+      {
+        id: 'dashboard',
+        label: 'My Dashboard',
+        href: '/dashboard',
+        description: 'Personal isolated dashboard, review history, and tracked repositories',
+        icon: 'dashboard',
+      },
       {
         id: 'triage',
         label: 'Triage',
@@ -226,8 +243,9 @@ export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
   switch (route.page) {
     case 'triage':
       return 'triage'
-    case 'review':
     case 'dashboard':
+      return 'dashboard'
+    case 'review':
       return 'review'
     case 'verify':
       return 'verify'
@@ -254,6 +272,8 @@ export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
     case 'pricing':
     case 'docs':
     case 'eval':
+    case 'login':
+    case 'signup':
       return undefined
   }
 }
@@ -341,12 +361,12 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
       }
     case 'dashboard':
       return {
-        eyebrow: 'Workspace',
-        title: 'Review Queue',
-        subtitle: 'Live public PR triage and configured operator review queue.',
-        documentTitle: 'Review Queue — Veriforge',
-        ctaLabel: 'Open Coding Agent',
-        ctaHref: '/workspace',
+        eyebrow: 'Personal Tenant',
+        title: 'My Dashboard',
+        subtitle: 'Your isolated personal workspace, review history, and tracked repositories.',
+        documentTitle: 'My Dashboard — Veriforge',
+        ctaLabel: 'New PR Review',
+        ctaHref: '/review',
       }
     case 'verify':
       return {
@@ -414,6 +434,20 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Veriforge Documentation',
         subtitle: 'Technical handbook covering review methodology, API reference, CLI/SDK/MCP, and honest limitations.',
         documentTitle: 'Documentation — Veriforge',
+      }
+    case 'login':
+      return {
+        eyebrow: 'Account',
+        title: 'Sign In',
+        subtitle: 'Sign in to access your isolated personal dashboard.',
+        documentTitle: 'Sign In — Veriforge',
+      }
+    case 'signup':
+      return {
+        eyebrow: 'Account',
+        title: 'Create Account',
+        subtitle: 'Create your isolated personal Veriforge dashboard.',
+        documentTitle: 'Create Personal Dashboard — Veriforge',
       }
     case 'landing':
       return {
@@ -599,6 +633,9 @@ function createIcon(name: ShellIconName): SVGSVGElement {
   }
 
   switch (name) {
+    case 'dashboard':
+      addPath('M3.5 4h5.5v5.5H3.5zM11 4h5.5v3.5H11zM11 9.5h5.5V16H11zM3.5 11.5h5.5V16H3.5z')
+      break
     case 'triage':
       addPath('M3.5 5h13M5.5 10h9M7.5 15h5')
       break
@@ -686,6 +723,8 @@ export type MountAppShellOptions = Readonly<{
   route: ShellRoute
   onNavigate: (path: string) => void
   mountContent: (container: HTMLElement) => void | (() => void)
+  user?: AuthUser | null
+  onSignOut?: () => void | Promise<void>
 }>
 
 export function mountAppShell(root: HTMLElement, options: MountAppShellOptions): () => void {
@@ -726,11 +765,10 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   orgButton.setAttribute('aria-expanded', 'false')
   orgButton.title = 'veriforgeai — Open Workspace'
 
+  const orgNameEl = el('span', 'veriforgeai', 'vf-org-name')
+  const orgSubEl = el('span', 'Open Workspace', 'vf-org-sub')
   const orgMeta = el('span', undefined, 'vf-org-meta')
-  orgMeta.append(
-    el('span', 'veriforgeai', 'vf-org-name'),
-    el('span', 'Open Workspace', 'vf-org-sub'),
-  )
+  orgMeta.append(orgNameEl, orgSubEl)
   const orgChevron = createIcon('chevron-down')
   orgChevron.classList.add('vf-org-chevron')
   orgButton.append(createBrandMark(), orgMeta, orgChevron)
@@ -739,11 +777,10 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   orgPopover.setAttribute('role', 'menu')
   orgPopover.hidden = true
 
+  const orgActiveName = el('strong', 'veriforgeai')
+  const orgActiveSub = el('span', 'Open Workspace · Active', 'vf-org-popover-sub')
   const orgActiveRow = el('div', undefined, 'vf-org-popover-active')
-  orgActiveRow.append(
-    el('strong', 'veriforgeai'),
-    el('span', 'Open Workspace · Active', 'vf-org-popover-sub'),
-  )
+  orgActiveRow.append(orgActiveName, orgActiveSub)
   const orgHomeItem = el('a', 'Landing Page', 'vf-org-popover-item')
   orgHomeItem.href = '/'
   orgHomeItem.setAttribute('role', 'menuitem')
@@ -963,7 +1000,109 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   repoLink.rel = 'noopener noreferrer'
   footerLinks.append(homeLink, docsSublink, repoLink)
 
-  sidebarFooter.append(ghAppLink, footerLinks)
+  const userCardSlot = el('div', undefined, 'vf-sidebar-account-slot')
+  let signingOut = false
+
+  function renderAccountArea(activeUser: AuthUser | null): void {
+    if (activeUser) {
+      orgNameEl.textContent = activeUser.workspace_slug || 'personal'
+      orgSubEl.textContent = `${planDisplayLabel(activeUser.plan)} Plan · Isolated`
+      orgButton.title = `${activeUser.workspace_slug} — ${planDisplayLabel(activeUser.plan)} Plan`
+      orgActiveName.textContent = activeUser.workspace_slug || activeUser.email
+      orgActiveSub.textContent = `${planDisplayLabel(activeUser.plan)} Plan · Personal Tenant`
+    } else {
+      orgNameEl.textContent = 'veriforgeai'
+      orgSubEl.textContent = 'Open Workspace'
+      orgButton.title = 'veriforgeai — Open Workspace'
+      orgActiveName.textContent = 'veriforgeai'
+      orgActiveSub.textContent = 'Open Workspace · Active'
+    }
+
+    if (!activeUser) {
+      const signInPrompt = el('a', 'Sign In / Create Dashboard', 'vf-sidebar-signin-link')
+      signInPrompt.href = '/login'
+      signInPrompt.addEventListener(
+        'click',
+        (event) => {
+          if (!isPlainPrimaryClick(event)) return
+          event.preventDefault()
+          closeMobileNav('main')
+          options.onNavigate('/login')
+        },
+        { signal },
+      )
+      userCardSlot.replaceChildren(signInPrompt)
+      return
+    }
+
+    const card = el('div', undefined, 'vf-sidebar-user')
+    const topRow = el('div', undefined, 'vf-sidebar-user-top')
+    const avatar = el('span', userInitials(activeUser), 'vf-sidebar-avatar')
+    avatar.setAttribute('aria-hidden', 'true')
+
+    const info = el('div', undefined, 'vf-sidebar-user-meta')
+    const nameRow = el('div', undefined, 'vf-sidebar-user-name-row')
+    const displayName = activeUser.display_name.trim() || activeUser.email.split('@')[0] || 'User'
+    nameRow.append(
+      el('span', displayName, 'vf-sidebar-user-name'),
+      el('span', planDisplayLabel(activeUser.plan), `vf-plan-pill is-${activeUser.plan}`),
+    )
+    const emailEl = el('span', activeUser.email, 'vf-sidebar-user-email')
+    const slugEl = el('span', activeUser.workspace_slug, 'vf-sidebar-user-slug')
+    info.append(nameRow, emailEl, slugEl)
+    topRow.append(avatar, info)
+
+    const signOutBtn = el('button', signingOut ? 'Signing out…' : 'Sign Out', 'vf-sidebar-signout') as HTMLButtonElement
+    signOutBtn.type = 'button'
+    signOutBtn.disabled = signingOut
+    signOutBtn.addEventListener(
+      'click',
+      () => {
+        if (signingOut) return
+        signingOut = true
+        signOutBtn.disabled = true
+        signOutBtn.textContent = 'Signing out…'
+        let action: Promise<unknown>
+        if (options.onSignOut) {
+          try {
+            action = Promise.resolve(options.onSignOut())
+          } catch (error) {
+            action = Promise.reject(error)
+          }
+        } else {
+          action = logoutAccount().then(() => {
+            options.onNavigate('/login')
+          })
+        }
+        void action
+          .catch(() => {
+            // Swallow sign-out failure cleanly after resetting button interactivity so no unhandled rejection leaks.
+          })
+          .finally(() => {
+            signingOut = false
+            if (!signal.aborted) {
+              signOutBtn.disabled = false
+              signOutBtn.textContent = 'Sign Out'
+            }
+          })
+      },
+      { signal },
+    )
+
+    card.append(topRow, signOutBtn)
+    userCardSlot.replaceChildren(card)
+  }
+
+  const initialUser = options.user !== undefined ? options.user : getCachedAuthUser()
+  renderAccountArea(initialUser)
+  if (options.user === undefined) {
+    const unsubAuth = subscribeAuthState((nextUser) => {
+      if (!signal.aborted) renderAccountArea(nextUser)
+    })
+    signal.addEventListener('abort', unsubAuth, { once: true })
+  }
+
+  sidebarFooter.append(userCardSlot, ghAppLink, footerLinks)
   sidebar.append(sidebarHeader, searchWrap, nav, sidebarFooter)
 
   function syncSidebarCollapseUi(): void {

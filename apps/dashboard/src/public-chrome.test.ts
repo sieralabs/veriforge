@@ -484,6 +484,45 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
     expect(publicChromeCss).toContain('backdrop-filter: blur(18px)')
   })
 
+  it('shows Sign In when unauthenticated and My Dashboard when authenticated in the public header', () => {
+    withStubDom(() => {
+      const controller = new AbortController()
+      const navigated: string[] = []
+
+      const anonHeader = createPublicHeader({
+        activePath: '/',
+        signal: controller.signal,
+        authUser: null,
+        onNavigate: (path) => navigated.push(path),
+      }) as unknown as StubElement
+      const anonAuth = findElements(anonHeader, (node) => node.className.includes('vf-landing-nav-auth'))[0]!
+      expect(anonAuth.textContent).toBe('Sign In')
+      expect(anonAuth.href).toBe('/login')
+      anonAuth.click()
+
+      const authedHeader = createPublicHeader({
+        activePath: '/',
+        signal: controller.signal,
+        authUser: {
+          id: 'usr_1',
+          email: 'ada@veriforge.dev',
+          display_name: 'Ada Lovelace',
+          workspace_slug: 'ada',
+          plan: 'free',
+          created_at: '2026-12-17T10:00:00Z',
+        },
+        onNavigate: (path) => navigated.push(path),
+      }) as unknown as StubElement
+      const authedLink = findElements(authedHeader, (node) => node.className.includes('vf-landing-nav-auth'))[0]!
+      expect(authedLink.textContent).toBe('My Dashboard')
+      expect(authedLink.href).toBe('/dashboard')
+      authedLink.click()
+
+      expect(navigated).toEqual(['/login', '/dashboard'])
+      controller.abort()
+    })
+  })
+
   it('keeps visible navigation and footer labels free of raw route suffixes', () => {
     const allLabels = [
       ...PUBLIC_NAV_ITEMS.map((item) => item.label),
