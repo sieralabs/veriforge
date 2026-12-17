@@ -160,38 +160,37 @@ export type HeroHeadlineSlide = Readonly<{
 
 export const HERO_HEADLINE_SLIDES: readonly HeroHeadlineSlide[] = [
   {
-    headline: 'Never ship the same bug twice.',
+    headline: 'bug',
     badge: 'AI Code Review That Proves Every Finding',
     capability: 'bug-bank',
   },
   {
-    headline: 'Catch security leaks before merge.',
-    badge: 'Real-Time Security & Secret Scanning',
+    headline: 'leak',
+    badge: 'AI Code Review That Proves Every Finding',
     capability: 'security',
   },
   {
-    headline: 'Verify every alert against real code.',
-    badge: 'Zero-Noise Citation-Verified Reviews',
+    headline: 'flaw',
+    badge: 'AI Code Review That Proves Every Finding',
     capability: 'citation-verify',
   },
   {
-    headline: 'Give every engineer a private dashboard.',
-    badge: '1 User = 1 Isolated Personal Workspace',
-    capability: 'isolated-dashboard',
+    headline: 'exploit',
+    badge: 'AI Code Review That Proves Every Finding',
+    capability: 'access-control',
   },
   {
-    headline: 'Prove fixes before production breaks.',
-    badge: 'Automated Sandbox Verification & Proof',
+    headline: 'outage',
+    badge: 'AI Code Review That Proves Every Finding',
     capability: 'sandbox-verify',
   },
 ] as const
 
-/* ---------- 1b. Hero Kinetic Rotating Capability Headline ---------- */
+/* ---------- 1b. Hero Kinetic Rotating Ending Phrase ---------- */
 function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
   const rotator = root.querySelector<HTMLElement>('.vf-hero-h1-rotator')
   if (!rotator) return
 
-  const badgeText = root.querySelector<HTMLElement>('.vf-hero-badge-text')
   const hoverHost = root.querySelector<HTMLElement>('.vf-hero-header') ?? rotator
 
   const applySlide = (index: number): void => {
@@ -200,9 +199,6 @@ function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
     rotator.textContent = slide.headline
     rotator.dataset.heroRotateIndex = String(safeIndex)
     rotator.dataset.heroCapability = slide.capability
-    if (badgeText) {
-      badgeText.textContent = slide.badge
-    }
   }
 
   applySlide(0)
@@ -269,19 +265,7 @@ function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
           // Fallback to instant text swap
         }
       }
-      if (badgeText && canUseDomMotion(badgeText)) {
-        try {
-          activeAnims.push(
-            animate(
-              badgeText,
-              { opacity: [1, 0], y: [0, -5] },
-              { duration: 0.24, ease: 'easeIn' },
-            ) as unknown as ActiveAnimation,
-          )
-        } catch {
-          // Ignore in stub DOM
-        }
-      }
+
 
       swapTimer = globalThis.setTimeout(() => {
         swapTimer = undefined
@@ -302,29 +286,17 @@ function mountHeroHeadlineRotator(root: ParentNode, signal: AbortSignal): void {
             // Ignore in stub DOM
           }
         }
-        if (badgeText && canUseDomMotion(badgeText)) {
-          try {
-            activeAnims.push(
-              animate(
-                badgeText,
-                { opacity: [0, 1], y: [5, 0] },
-                { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
-              ) as unknown as ActiveAnimation,
-            )
-          } catch {
-            // Ignore in stub DOM
-          }
-        }
 
-        scheduleNext(3200)
-      }, hasDomMotion ? 270 : 0)
+
+        scheduleNext(2500)
+      }, hasDomMotion ? 220 : 0)
     }, delayMs)
   }
 
   createViewportLoop(rotator, signal, (visible) => {
     if (visible && !running) {
       running = true
-      scheduleNext(2600)
+      scheduleNext(2400)
     } else if (!visible && running) {
       running = false
       clearTimersAndAnims()

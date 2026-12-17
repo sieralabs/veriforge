@@ -217,7 +217,7 @@ describe('landing-living-ui', () => {
     controller.abort()
   })
 
-  it('rotates hero capability headline and synced badge text cleanly and stops on abort', () => {
+  it('rotates only the hero ending phrase cleanly and stops on abort', () => {
     vi.useFakeTimers()
     ;(globalThis as Record<string, unknown>).window = {
       matchMedia: () => ({ matches: false }),
@@ -230,6 +230,7 @@ describe('landing-living-ui', () => {
     const root = new FakeElement('vf-landing-root')
     const header = new FakeElement('vf-hero-header')
     const badgeText = new FakeElement('vf-hero-badge-text')
+    badgeText.textContent = 'AI Code Review That Proves Every Finding'
     const rotator = new FakeElement('vf-hero-h1-accent vf-hero-h1-rotator')
     header.append(badgeText, rotator)
     root.append(header)
@@ -238,19 +239,19 @@ describe('landing-living-ui', () => {
     mountLandingLivingUi(root as unknown as ParentNode, controller.signal)
 
     expect(HERO_HEADLINE_SLIDES.length).toBeGreaterThanOrEqual(5)
-    expect(rotator.textContent).toBe('Never ship the same bug twice.')
+    expect(rotator.textContent).toBe('bug')
     expect(rotator.dataset.heroRotateIndex).toBe('0')
-    expect(badgeText.textContent).toBe(HERO_HEADLINE_SLIDES[0]!.badge)
+    expect(badgeText.textContent).toBe('AI Code Review That Proves Every Finding')
 
-    // Advances to capability #2 (security)
-    vi.advanceTimersByTime(2700)
-    expect(rotator.textContent).toBe(HERO_HEADLINE_SLIDES[1]!.headline)
+    // Advances to word #2 (leak) while badge stays untouched
+    vi.advanceTimersByTime(2500)
+    expect(rotator.textContent).toBe('leak')
     expect(rotator.dataset.heroRotateIndex).toBe('1')
-    expect(badgeText.textContent).toBe(HERO_HEADLINE_SLIDES[1]!.badge)
+    expect(badgeText.textContent).toBe('AI Code Review That Proves Every Finding')
 
-    // Advances to capability #3 (citation-verify)
-    vi.advanceTimersByTime(3300)
-    expect(rotator.textContent).toBe(HERO_HEADLINE_SLIDES[2]!.headline)
+    // Advances to word #3 (flaw)
+    vi.advanceTimersByTime(2600)
+    expect(rotator.textContent).toBe('flaw')
     expect(rotator.dataset.heroRotateIndex).toBe('2')
 
     // Abort halts further cycling cleanly
@@ -259,7 +260,7 @@ describe('landing-living-ui', () => {
     expect(rotator.dataset.heroRotateIndex).toBe('2')
   })
 
-  it('keeps hero headline static when prefers-reduced-motion is enabled', () => {
+  it('keeps hero ending phrase static when prefers-reduced-motion is enabled', () => {
     vi.useFakeTimers()
     ;(globalThis as Record<string, unknown>).window = {
       matchMedia: (q: string) => ({ matches: q.includes('prefers-reduced-motion') }),
@@ -277,7 +278,7 @@ describe('landing-living-ui', () => {
     mountLandingLivingUi(root as unknown as ParentNode, controller.signal)
     vi.advanceTimersByTime(10000)
 
-    expect(rotator.textContent).toBe('Never ship the same bug twice.')
+    expect(rotator.textContent).toBe('bug')
     expect(rotator.dataset.heroRotateIndex).toBe('0')
     controller.abort()
   })
