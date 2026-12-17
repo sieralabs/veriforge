@@ -537,7 +537,7 @@ describe('settings-page account security, export & deletion controls', () => {
       deleteForm.submit()
       await flushMicrotasks()
 
-      expect(deleteBody).toEqual({ confirm_email: 'OWNER@Veriforge.dev' })
+      expect(deleteBody).toEqual({ confirm_email: 'owner@veriforge.dev' })
       expect(getCachedAuthUser()).toBeNull()
       expect(navigated).toEqual(['/'])
 
@@ -555,5 +555,6 @@ describe('settings-page account security, export & deletion controls', () => {
     expect(settingsCss).toContain('display: none !important;')
     expect(settingsCss).toContain('.vf-settings-danger-card')
     expect(settingsCss).toContain('.vf-settings-danger-btn')
+    expect(settingsCss).toContain('.vf-settings-danger-btn[hidden]')
   })
 })

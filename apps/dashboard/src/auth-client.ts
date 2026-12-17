@@ -995,7 +995,7 @@ export async function deleteAccount(
 ): Promise<DeleteAccountResult> {
   const { status, data } = await requestJson(
     '/v1/me/account',
-    { method: 'DELETE', body: { confirm_email: confirmEmail.trim() } },
+    { method: 'DELETE', body: { confirm_email: confirmEmail.trim().toLowerCase() } },
     options,
   )
   if (!isRecord(data) || data.deleted !== true) {

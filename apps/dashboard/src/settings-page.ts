@@ -84,7 +84,7 @@ export type MountSettingsPageOptions = Readonly<{
   fetchImpl?: typeof fetch
   initialUser?: AuthUser | null
   initialHasPassword?: boolean
-  triggerDownload?: (filename: string, text: string, contentType: string) => void
+  triggerDownload?: (filename: string, text: string, contentType: string) => boolean | void
 }>
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -164,14 +164,14 @@ function formatSettingsError(error: unknown, fallback: string): string {
   return fallback
 }
 
-export function triggerFileDownload(filename: string, text: string, contentType: string): void {
+export function triggerFileDownload(filename: string, text: string, contentType: string): boolean {
   if (
     typeof document === 'undefined' ||
     typeof Blob === 'undefined' ||
     typeof URL === 'undefined' ||
     typeof URL.createObjectURL !== 'function'
   ) {
-    return
+    return false
   }
   const blob = new Blob([text], { type: contentType || 'application/json; charset=utf-8' })
   const objectUrl = URL.createObjectURL(blob)
@@ -185,6 +185,7 @@ export function triggerFileDownload(filename: string, text: string, contentType:
   }
   try {
     link.click()
+    return true
   } finally {
     if (typeof link.remove === 'function') {
       link.remove()
@@ -604,9 +605,17 @@ export function mountSettingsPage(
       void exportAccountData({ fetchImpl: fetchFn, signal })
         .then((result) => {
           if (signal.aborted) return
-          downloadFn(result.filename, result.text, result.contentType)
+          const started = downloadFn(result.filename, result.text, result.contentType) !== false
           exportingData = false
           syncAccountUi()
+          if (!started) {
+            setBanner(
+              exportFeedback,
+              'error',
+              'Export snapshot fetched, but automatic browser downloads are unavailable in this environment.',
+            )
+            return
+          }
           setBanner(
             exportFeedback,
             'ok',
@@ -840,15 +849,27 @@ export function mountSettingsPage(
     if (!fetchFn) return
     checkNowBtn.disabled = true
     setHealthBadge('Checking…', 'status-queued', true)
-    const result = await probeServiceHealth(fetchFn, signal)
-    if (signal.aborted) return
-    checkNowBtn.disabled = false
-    if (result.kind === 'ok') {
-      setHealthBadge('Healthy', 'status-completed', false)
-      healthMessage.textContent = `GET /healthz returned 200 OK (${result.service}) at ${formatCheckedTime(result.checkedAt)}.`
-    } else if (result.kind === 'error') {
+    try {
+      const result = await probeServiceHealth(fetchFn, signal)
+      if (signal.aborted) return
+      if (result.kind === 'ok') {
+        setHealthBadge('Healthy', 'status-completed', false)
+        healthMessage.textContent = `GET /healthz returned 200 OK (${result.service}) at ${formatCheckedTime(result.checkedAt)}.`
+      } else if (result.kind === 'error') {
+        setHealthBadge('Unreachable', 'status-failed', false)
+        healthMessage.textContent = `${result.message} Checked at ${formatCheckedTime(result.checkedAt)}.`
+      }
+    } catch (error: unknown) {
+      if (signal.aborted) return
       setHealthBadge('Unreachable', 'status-failed', false)
-      healthMessage.textContent = `${result.message} Checked at ${formatCheckedTime(result.checkedAt)}.`
+      healthMessage.textContent = formatSettingsError(
+        error,
+        'Could not probe GET /healthz on the current origin.',
+      )
+    } finally {
+      if (!signal.aborted) {
+        checkNowBtn.disabled = false
+      }
     }
   }
 

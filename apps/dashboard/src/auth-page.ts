@@ -841,7 +841,11 @@ function scrubResetTokenFromBrowserUrl(): void {
   const pathname = window.location.pathname || '/reset-password'
   const hash = window.location.hash || ''
   const cleanedUrl = `${pathname}${remaining ? `?${remaining}` : ''}${hash}`
-  window.history.replaceState(null, '', cleanedUrl)
+  try {
+    window.history.replaceState(null, '', cleanedUrl)
+  } catch {
+    // Never abort reset page mount if history.replaceState is blocked by browser policy.
+  }
 }
 
 export function mountResetPasswordPage(
@@ -1008,6 +1012,9 @@ export function mountResetPasswordPage(
             'Your password has been updated. All previous sessions were signed out — you can now sign in with your new password.'
           successBanner.hidden = false
           postResetActions.hidden = false
+          if (typeof signInBtn.focus === 'function') {
+            signInBtn.focus()
+          }
         })
         .catch((error: unknown) => {
           if (signal.aborted) return

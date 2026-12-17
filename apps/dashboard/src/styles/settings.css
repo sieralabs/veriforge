@@ -302,7 +302,15 @@
   vertical-align: top;
 }
 
-.vf-settings-page [hidden] {
+/* Ensure HTML [hidden] always wins over author display rules */
+.vf-settings-page [hidden],
+.vf-settings-account-section[hidden],
+.vf-settings-card[hidden],
+.vf-settings-field[hidden],
+.vf-settings-banner[hidden],
+.vf-settings-actions[hidden],
+.vf-settings-link-btn[hidden],
+.vf-settings-danger-btn[hidden] {
   display: none !important;
 }
 
