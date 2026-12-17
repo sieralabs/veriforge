@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-instance-cached-resource-stales-after-eviction",
+  "bank": "production",
+  "language": "Python",
+  "class": "instance-cached-resource-stales-after-eviction",
+  "category": "resource-lifecycle",
+  "trigger": "An instance caches a shared model reference when the manager later frees or moves",
+  "guard_missing": "Query the shared cache manager on each invocation instead of caching on self",
+  "root_cause": "Caching a shared model reference on `self` becomes stale after the lifecycle manager evicts or",
+  "example": "A mapper stores self._model once, then free_models() moves it to CPU, causing a device mismatch",
+  "fix_example": "Query `get_model(key, ...)` on each invocation instead of caching `self._model` across calls.",
+  "trap": "The instance owns the resource exclusively and no external lifecycle manager evicts or mutates it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datajuicer/data-juicer",
+    "pr_number": 1218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Qirui-jiao (Apache-2.0); verbatim comment not stored. Source: https://github.com/datajuicer/data-juicer/pull/1218#discussion_r4677425878 at data_juicer/ops/mapper/robot_depth_estimation_mapper.py:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-field-discards-computed-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-field-discards-computed-context",
+  "category": "data-integrity",
+  "trigger": "Response builder hardcodes a provenance field instead of accepting the caller's resolved value",
+  "guard_missing": "Pass the computed resolution source into the builder or preserve it after construction",
+  "root_cause": "Response builder hardcodes a provenance field literal, discarding the caller's computed resolution source.",
+  "example": "Builder sets Resolved to 'pod' even when caller auto-selected the pod from a workload",
+  "fix_example": "Pass the computed resolution source into the builder or assign it after construction.",
+  "trap": "The builder is only invoked from a single path where that literal is always accurate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kiali/kiali",
+    "pr_number": 10616,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hhovsepy (Apache-2.0); verbatim comment not stored. Source: https://github.com/kiali/kiali/pull/10616#discussion_r4769847600 at ai/mcp/get_pod_performance/build_response.go:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

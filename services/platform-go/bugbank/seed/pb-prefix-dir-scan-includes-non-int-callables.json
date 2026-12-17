@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-dir-scan-includes-non-int-callables",
+  "bank": "production",
+  "language": "Python",
+  "class": "prefix-dir-scan-includes-non-int-callables",
+  "category": "api-contract",
+  "trigger": "Filtering module attributes by name prefix without checking value type.",
+  "guard_missing": "isinstance(val, int) check before inserting attribute into integer constant map.",
+  "root_cause": "Filtering dir(stat) by S_I prefix includes S_IS* callable functions alongside integer permission flags.",
+  "example": "Building a permission-bit map from dir(stat) where name.startswith(\"S_I\") includes S_ISDIR functions.",
+  "fix_example": "{k: v for k in dir(mod) if k.startswith(prefix) and isinstance(v := getattr(mod, k), int)}",
+  "trap": "When the prefix only matches integer constants or callers handle non-int values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/bandit",
+    "pr_number": 1410,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/PyCQA/bandit/pull/1410#discussion_r3215375114 at bandit/plugins/general_bad_file_permissions.py:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

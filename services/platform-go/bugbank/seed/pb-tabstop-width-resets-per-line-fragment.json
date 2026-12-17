@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tabstop-width-resets-per-line-fragment",
+  "bank": "production",
+  "language": "Rust",
+  "class": "tabstop-width-resets-per-line-fragment",
+  "category": "ui-state",
+  "trigger": "A line-width function assuming column zero is called on individual styled line fragments containing",
+  "guard_missing": "Pass and carry the current column offset across fragment width calculations",
+  "root_cause": "Line-width helper assumes column zero per call, so calling it on styled fragments resets",
+  "example": "Iterating over styled text spans and calling line_width(span) resets tabstop alignment to column zero",
+  "fix_example": "col = width_from_col(fragment, col); carrying the cumulative column offset across styled fragments.",
+  "trap": "Fragments never contain tabs or the width function accepts and tracks starting column",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zkat/miette",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by olivia-fl (Apache-2.0); verbatim comment not stored. Source: https://github.com/zkat/miette/pull/313#discussion_r1382334289 at src/handlers/graphical.rs:709.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

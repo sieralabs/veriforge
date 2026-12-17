@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-host-substring-match",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unanchored-host-substring-match",
+  "category": "api-contract",
+  "trigger": "A URL host containing the target domain as a substring is matched",
+  "guard_missing": "Exact hostname equality or dot-prefixed suffix check on window.location.hostname",
+  "root_cause": "host.includes('domain') performs an unanchored substring match, falsely matching unrelated domains containing the target string.",
+  "example": "Checking host.includes('example.com') matches unrelated hosts like notexample.com.attacker.org",
+  "fix_example": "const h = window.location.hostname; const isMatch = h === 'example.com' || h.endsWith('.example.com');",
+  "trap": "When matching is intentionally a loose substring search across arbitrary labels",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mermaid-js/mermaid-live-editor",
+    "pr_number": 1883,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mermaid-js/mermaid-live-editor/pull/1883#discussion_r2798996443 at src/lib/util/util.ts:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-unlink-before-symlink-breaks-rollback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inplace-unlink-before-symlink-breaks-rollback",
+  "category": "data-integrity",
+  "trigger": "Creating multiple symlinks in a bin directory fails partway through.",
+  "guard_missing": "Original binaries are unlinked before all symlinks succeed, without backup for rollback.",
+  "root_cause": "Unlinking existing binaries before creating all symlinks leaves dangling symlinks and lost binaries if linking",
+  "example": "Linker unlinks existing binary, creates first symlink, fails on second, leaving dangling symlink.",
+  "fix_example": "Back up existing target binaries before unlinking, and restore them if any subsequent symlink creation fails.",
+  "trap": "Not a bug if existing targets are backed up and restored on rollback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "utooland/utoo",
+    "pr_number": 3494,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xusd320 (MIT); verbatim comment not stored. Source: https://github.com/utooland/utoo/pull/3494#discussion_r4797337063 at crates/pm/src/helper/auto_update.rs:1162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bulk-queryset-delete-bypasses-hooks",
+  "bank": "production",
+  "language": "Python",
+  "class": "bulk-queryset-delete-bypasses-hooks",
+  "category": "data-integrity",
+  "trigger": "ORM admin bulk delete calls queryset.delete() directly",
+  "guard_missing": "Override delete_queryset to invoke model/manager cleanup helpers",
+  "root_cause": "Default ModelAdmin bulk delete calls `queryset.delete()`, bypassing manager cleanup hooks and leaving stale derived state.",
+  "example": "Django ModelAdmin bulk delete skips summary-refreshing manager delete method",
+  "fix_example": "Override `delete_queryset` on the ModelAdmin to invoke the manager's cleanup helper.",
+  "trap": "Model has no derived state or cascade hooks on delete",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inventree/InvenTree",
+    "pr_number": 13294,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/inventree/InvenTree/pull/13294#discussion_r4655419095 at src/backend/InvenTree/pricing/admin.py:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

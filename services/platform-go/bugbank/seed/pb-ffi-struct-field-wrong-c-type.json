@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-struct-field-wrong-c-type",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-struct-field-wrong-c-type",
+  "category": "api-contract",
+  "trigger": "Constructing a POSIX FFI struct on a platform where suseconds_t differs from c_long.",
+  "guard_missing": "Missing exact C ABI field type (c_long) for timespec.tv_nsec.",
+  "root_cause": "Casting `tv_nsec` to `suseconds_t` instead of `c_long` violates POSIX `timespec` ABI where types differ.",
+  "example": "Casting subsec_nanos() to libc::suseconds_t for libc::timespec.tv_nsec fails compilation or truncates.",
+  "fix_example": "Cast `subsec_nanos()` to `libc::c_long` (or field type) for `timespec.tv_nsec`.",
+  "trap": "Not a bug if the target platform defines suseconds_t identically to c_long.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "libpnet/libpnet",
+    "pr_number": 757,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/libpnet/libpnet/pull/757#discussion_r2820419561 at pnet_sys/src/unix.rs:108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

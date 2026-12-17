@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-go-switch-case-skips-handler",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-go-switch-case-skips-handler",
+  "category": "error-handling",
+  "trigger": "A Go switch statement has an empty case clause before another case for the same condition",
+  "guard_missing": "Remove the empty case clause or add explicit fallthrough",
+  "root_cause": "An empty Go switch case matches the error without fallthrough, skipping the handler in the duplicate case below.",
+  "example": "switch { case errors.As(err, &e): case errors.As(err, &e): handle(e) }",
+  "fix_example": "Remove the duplicate empty `case` clause so the matching error enters the handling branch.",
+  "trap": "Not a bug when the empty case intentionally suppresses handling for that specific condition",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-sdk-go-v2",
+    "pr_number": 3588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sbiscigl (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-sdk-go-v2/pull/3588#discussion_r4831406999 at credentials/logincreds/provider.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

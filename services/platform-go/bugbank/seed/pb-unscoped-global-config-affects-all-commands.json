@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscoped-global-config-affects-all-commands",
+  "bank": "production",
+  "language": "Go",
+  "class": "unscoped-global-config-affects-all-commands",
+  "category": "api-contract",
+  "trigger": "Subcommand-specific config key is read globally for every command invocation",
+  "guard_missing": "Scope config lookup to the target command group before applying client options",
+  "root_cause": "Reading a subcommand-specific config key in global client setup reroutes or fails unrelated commands when set in config files.",
+  "example": "Global client setup reads harness.region from config file and reroutes unrelated commands",
+  "fix_example": "`if cmd.NS == targetCmd || strings.HasPrefix(cmd.NS, targetCmd+\".\") { opts, err = targetOpts() }`",
+  "trap": "When the configuration key is intentionally global across all commands",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/doctl",
+    "pr_number": 2065,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DO-rrao (Apache-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/doctl/pull/2065#discussion_r4470380494 at commands/command_config.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

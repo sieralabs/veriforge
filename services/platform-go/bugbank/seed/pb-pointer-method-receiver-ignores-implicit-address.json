@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-method-receiver-ignores-implicit-address",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-method-receiver-ignores-implicit-address",
+  "category": "api-contract",
+  "trigger": "Value expression calls a pointer-receiver method and analyzer tracks nilness of value instead of &value",
+  "guard_missing": "Account for implicit address-of (&x) when a value calls a pointer-receiver method",
+  "root_cause": "Analyzer tracks nilness of value receiver s instead of implicit &s, falsely reporting nil when calling pointer-receiver methods.",
+  "example": "var s Slice; s.self() passes &s (non-nil) as receiver, not nil slice s.",
+  "fix_example": "Model addressable value receiver x calling a pointer-receiver method as non-nil &x.",
+  "trap": "Not a bug when the receiver expression is already a pointer type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uber-go/nilaway",
+    "pr_number": 566,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ccuetoh (Apache-2.0); verbatim comment not stored. Source: https://github.com/uber-go/nilaway/pull/566#discussion_r4819696365 at assertion/function/assertiontree/root_assertion_node.go:721.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

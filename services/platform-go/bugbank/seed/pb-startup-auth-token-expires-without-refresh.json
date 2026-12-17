@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-startup-auth-token-expires-without-refresh",
+  "bank": "production",
+  "language": "Go",
+  "class": "startup-auth-token-expires-without-refresh",
+  "category": "resource-lifecycle",
+  "trigger": "Short-lived auth token is minted once during client initialization and reused indefinitely",
+  "guard_missing": "Per-request token refresh or background renewal before TTL expiration",
+  "root_cause": "Short-lived JWT is signed once at startup and reused statically without refresh after expiration.",
+  "example": "gRPC client credentials mint a 10-minute JWT in New() and attach it statically",
+  "fix_example": "Mint or refresh the token dynamically per RPC in GetRequestMetadata before expiration.",
+  "trap": "Token has no expiration or the connection is short-lived within TTL",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflyoss/dragonfly",
+    "pr_number": 4488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflyoss/dragonfly/pull/4488#discussion_r2595095149 at scheduler/scheduler.go:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

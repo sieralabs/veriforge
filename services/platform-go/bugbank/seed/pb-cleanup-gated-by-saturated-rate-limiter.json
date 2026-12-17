@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-gated-by-saturated-rate-limiter",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-gated-by-saturated-rate-limiter",
+  "category": "resource-lifecycle",
+  "trigger": "Resource cleanup/stop call goes through the same rate or concurrency limiter as queries",
+  "guard_missing": "Exempt cleanup/teardown calls from the concurrency limiter",
+  "root_cause": "Cleanup calls share the query rate limiter, so saturation causes cleanup to time out and leak.",
+  "example": "Deferred `StopQuery` acquires datasource limiter and times out when datasource is saturated",
+  "fix_example": "Exempt cleanup or teardown calls from the rate or concurrency limiter.",
+  "trap": "Cleanup itself is expensive enough to require rate limiting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/mcp-grafana",
+    "pr_number": 1918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sd2k (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/mcp-grafana/pull/1918#discussion_r4944805864 at tools/ds_query.go:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

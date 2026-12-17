@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-options-rebuild-drops-caller-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "options-rebuild-drops-caller-fields",
+  "category": "api-contract",
+  "trigger": "Wrapper constructs a new options object with only one overridden field before forwarding",
+  "guard_missing": "Spread callerOptions before overriding the specific field",
+  "root_cause": "Constructing a new options object with only one overridden field silently drops other caller options.",
+  "example": "Passing `{ abortSignal: merged }` to inner runner drops `onTrace` and `team` from `callerOptions`",
+  "fix_example": "Spread `callerOptions` before overriding the specific field: `{ ...callerOptions, field: value }`.",
+  "trap": "When the inner callee intentionally accepts only that single option.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-multi-agent/open-multi-agent",
+    "pr_number": 182,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JackChen-me (MIT); verbatim comment not stored. Source: https://github.com/open-multi-agent/open-multi-agent/pull/182#discussion_r3143743692 at src/agent/agent.ts:540.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

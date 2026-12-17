@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rollback-snapshot-stale-on-unchanged-size",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rollback-snapshot-stale-on-unchanged-size",
+  "category": "ui-state",
+  "trigger": "A resize or scale request succeeds without changing physical dimensions",
+  "guard_missing": "Clear rollback snapshot on request completion even when dimensions are unchanged",
+  "root_cause": "Clearing the rollback snapshot only when physical dimensions change leaves it stale after same-size requests.",
+  "example": "A scale-only update leaves size_before_request set, so a later failure rolls back to an outdated state",
+  "fix_example": "Clear the rollback snapshot unconditionally when a resize or scale request completes.",
+  "trap": "Not a bug if the rollback snapshot is cleared unconditionally on request completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vizia/vizia",
+    "pr_number": 857,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vizia/vizia/pull/857#discussion_r4906377709 at crates/vizia_baseview/src/application.rs:723.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

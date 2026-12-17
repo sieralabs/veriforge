@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wav-decode-assumes-mono-int16",
+  "bank": "production",
+  "language": "Python",
+  "class": "wav-decode-assumes-mono-int16",
+  "category": "api-contract",
+  "trigger": "A stereo or non-16-bit WAV file is decoded with np.frombuffer(..., dtype=np.int16).",
+  "guard_missing": "Check getnchannels() and getsampwidth() to decode sample width properly and mix down.",
+  "root_cause": "Decoding raw WAV frames as int16 mono misinterprets stereo channels as extra samples and misaligns 24-bit PCM.",
+  "example": "np.frombuffer(w.readframes(n), dtype=np.int16) treats stereo as 2x mono and misaligns 24-bit PCM.",
+  "fix_example": "Inspect getnchannels() and getsampwidth() to decode the actual sample width and mix channels down to mono.",
+  "trap": "Input WAV files are strictly validated to be mono 16-bit PCM.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vllm-project/vllm-omni",
+    "pr_number": 12406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LinzeShi (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/vllm-omni/pull/12406#discussion_r4957746656 at vllm_omni/entrypoints/openai/tts_adapters/voxcpm2.py:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

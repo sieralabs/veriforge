@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-resize-mutates-caller-output",
+  "bank": "production",
+  "language": "Python",
+  "class": "inplace-resize-mutates-caller-output",
+  "category": "api-contract",
+  "trigger": "Function resizes caller-provided output buffer when shapes differ",
+  "guard_missing": "Validate output shape or fail instead of mutating caller-owned buffer",
+  "root_cause": "Calling `out.resize_()` silently mutates a caller-owned output tensor instead of honoring the caller-allocated shape contract.",
+  "example": "if out is not None and out.shape != res.shape: out.resize_(res.shape)",
+  "fix_example": "`if out is not None: out.copy_(result)` without resizing the caller-owned buffer.",
+  "trap": "API explicitly documents and contracts in-place resizing of the output buffer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitsandbytes-foundation/bitsandbytes",
+    "pr_number": 1659,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimDettmers (MIT); verbatim comment not stored. Source: https://github.com/bitsandbytes-foundation/bitsandbytes/pull/1659#discussion_r2813567392 at bitsandbytes/autograd/_functions.py:318.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

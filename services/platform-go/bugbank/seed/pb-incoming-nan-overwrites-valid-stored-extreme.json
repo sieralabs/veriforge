@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-incoming-nan-overwrites-valid-stored-extreme",
+  "bank": "production",
+  "language": "Python",
+  "class": "incoming-nan-overwrites-valid-stored-extreme",
+  "category": "data-integrity",
+  "trigger": "Incoming all-null batch produces NaN and is merged with valid stored min/max",
+  "guard_missing": "Missingness/NaN check on incoming intermediate representation before min/max merge",
+  "root_cause": "Checking missingness only on stored values lets an all-null incoming batch produce `NaN`, overwriting valid stored",
+  "example": "max(NaN, stored_val) overwrites valid stored extreme when incoming batch is all-null",
+  "fix_example": "`if is_missing(incoming): return stored` before computing `min(incoming, stored)` or `max(incoming, stored)`.",
+  "trap": "Not a bug if NaN is intentionally propagated to poison invalid aggregations",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7358,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7358#discussion_r4912002543 at sdk/python/feast/aggregation/tiling/online.py:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

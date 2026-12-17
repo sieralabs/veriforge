@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-stripped-before-exact-alias-lookup",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefix-stripped-before-exact-alias-lookup",
+  "category": "api-contract",
+  "trigger": "Stripping a conventional prefix like 'v' from an input before checking exact names or",
+  "guard_missing": "Checking exact-name and alias tables with the raw input before stripping the prefix as",
+  "root_cause": "Stripping a conventional prefix before exact-name and alias lookup causes aliases starting with that prefix",
+  "example": "Strip leading 'v' during argument parsing, then look up alias 'v1' and match version '1'",
+  "fix_example": "Check exact installed names and aliases with the raw input first, stripping the prefix only",
+  "trap": "When aliases and named entries are forbidden from starting with the conventional prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "version-fox/vfox",
+    "pr_number": 736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aooohan (Apache-2.0); verbatim comment not stored. Source: https://github.com/version-fox/vfox/pull/736#discussion_r4344339043 at cmd/commands/use.go:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

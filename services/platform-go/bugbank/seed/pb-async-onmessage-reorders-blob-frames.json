@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-onmessage-reorders-blob-frames",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-onmessage-reorders-blob-frames",
+  "category": "concurrency",
+  "trigger": "Consecutive WebSocket frames arrive where an earlier Blob frame awaits async decoding",
+  "guard_missing": "Serialize message decoding and dispatch per connection",
+  "root_cause": "Independent async onmessage handlers await blob.text(), allowing later synchronous frames to be dispatched before earlier Blob frames.",
+  "example": "Async onmessage awaits blob.text() without a queue, letting later frames process first",
+  "fix_example": "Serialize message decoding and dispatch per connection through an async queue.",
+  "trap": "All frames are synchronous strings or decoded through a serialized queue.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NeuralNomadsAI/CodeNomad",
+    "pr_number": 762,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pascalandr (MIT); verbatim comment not stored. Source: https://github.com/NeuralNomadsAI/CodeNomad/pull/762#discussion_r4093631517 at packages/ui/src/stores/live-voice-session.ts:783.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

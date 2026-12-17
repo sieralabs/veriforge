@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-bypasses-init-omits-default-attr",
+  "bank": "production",
+  "language": "Python",
+  "class": "new-bypasses-init-omits-default-attr",
+  "category": "api-contract",
+  "trigger": "Deserialization uses __new__ skipping __init__ leaving instance attributes unset",
+  "guard_missing": "Define class-level default attributes or initialize them in from_state",
+  "root_cause": "Deserializing via `cls.__new__` skips `__init__`, leaving instance attributes unset and raising `AttributeError`.",
+  "example": "obj = cls.__new__(cls); obj.max_size # AttributeError if only set in __init__",
+  "fix_example": "Define class-level default attributes (e.g., max_size = None) or initialize them in from_state.",
+  "trap": "When all attributes accessed on the restored object are explicitly populated by __new__ factory",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ml-explore/mlx-lm",
+    "pr_number": 1920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ipazarbasi (MIT); verbatim comment not stored. Source: https://github.com/ml-explore/mlx-lm/pull/1920#discussion_r4654065822 at mlx_lm/models/cache.py:289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

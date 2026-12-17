@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lockfile-parent-dir-not-created",
+  "bank": "production",
+  "language": "Python",
+  "class": "lockfile-parent-dir-not-created",
+  "category": "resource-lifecycle",
+  "trigger": "Acquiring a file lock at a nested path without creating the parent directory.",
+  "guard_missing": "Ensure the lockfile's parent directory exists with mkdir(parents=True, exist_ok=True) before locking.",
+  "root_cause": "Acquiring a file lock under a nested directory without creating the parent directory",
+  "example": "Opening SoftFileLock(work_dir / '.locks' / name) fails with FileNotFoundError when .locks does not",
+  "fix_example": "Create the lockfile parent directory with `mkdir(parents=True, exist_ok=True)` before acquiring the lock.",
+  "trap": "Not a bug if the caller or initialization guarantees the lock directory already",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-compass/opencompass",
+    "pr_number": 2403,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-compass/opencompass/pull/2403#discussion_r2909513721 at opencompass/utils/infer_status.py:23. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-compass/opencompass/pull/2403#discussion_r2909513665 at opencompass/utils/infer_status.py:29. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-compass/opencompass/pull/2403#discussion_r2909513726 at opencompass/utils/heartbeat.py:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

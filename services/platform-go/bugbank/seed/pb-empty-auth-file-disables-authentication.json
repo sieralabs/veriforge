@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-auth-file-disables-authentication",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-auth-file-disables-authentication",
+  "category": "security",
+  "trigger": "Explicitly configured authentication file is empty or contains only comments",
+  "guard_missing": "Rejecting an empty parsed user map when an auth file was explicitly configured",
+  "root_cause": "Loading an empty or comment-only auth file yields zero users, silently disabling authentication middleware.",
+  "example": "Loading an empty htpasswd file yields zero users, causing auth middleware to disable itself",
+  "fix_example": "Return an error at startup if an explicitly configured auth file parses to zero users.",
+  "trap": "When no auth file is configured and authentication is intentionally disabled",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "static-web-server/static-web-server",
+    "pr_number": 848,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joseluisq (Apache-2.0); verbatim comment not stored. Source: https://github.com/static-web-server/static-web-server/pull/848#discussion_r4874186862 at src/basic_auth.rs:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

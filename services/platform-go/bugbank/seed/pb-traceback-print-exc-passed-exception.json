@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-traceback-print-exc-passed-exception",
+  "bank": "production",
+  "language": "Python",
+  "class": "traceback-print-exc-passed-exception",
+  "category": "error-handling",
+  "trigger": "An exception is caught and passed as the first positional argument to traceback.print_exc(exc)",
+  "guard_missing": "Call traceback.print_exc() with no exception argument because its first parameter is limit",
+  "root_cause": "Passing an exception object as the first positional argument to traceback.print_exc() passes it",
+  "example": "except Exception as err: traceback.print_exc(err) raises TypeError instead of printing the traceback",
+  "fix_example": "Call traceback.print_exc() with no positional exception argument, or pass limit as an integer.",
+  "trap": "Passing an integer limit or None to traceback.print_exc(limit=10) is valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bndr/pipreqs",
+    "pr_number": 287,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jonas-eschle (Apache-2.0); verbatim comment not stored. Source: https://github.com/bndr/pipreqs/pull/287#discussion_r1788112146 at pipreqs/pipreqs.py:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-literal-percent-treated-as-format-specifier",
+  "bank": "production",
+  "language": "Go",
+  "class": "literal-percent-treated-as-format-specifier",
+  "category": "api-contract",
+  "trigger": "Passing a string containing literal `%` directly as a `Sprintf` format string.",
+  "guard_missing": "Validate format placeholders or escape literal `%` before calling `Sprintf`.",
+  "root_cause": "Passing a string containing literal '%' directly to Sprintf turns it into an invalid format verb.",
+  "example": "Checking `strings.Contains(s, \"%\")` and calling `fmt.Sprintf(s, args...)` turns `\"Disk90%\"` into `\"Disk90%!(NOVERB)\"`.",
+  "fix_example": "Validate format placeholders or escape literal '%' before passing the string to Sprintf.",
+  "trap": "Safe if the input string is documented and validated as a format template.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes/node-problem-detector",
+    "pr_number": 1068,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DigitalVeer (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes/node-problem-detector/pull/1068#discussion_r3555268260 at pkg/systemlogmonitor/log_monitor.go:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

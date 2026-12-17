@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-notify-unignores-nohup-sighup",
+  "bank": "production",
+  "language": "Go",
+  "class": "signal-notify-unignores-nohup-sighup",
+  "category": "resource-lifecycle",
+  "trigger": "A process started with nohup registers syscall.SIGHUP in signal.Notify unconditionally",
+  "guard_missing": "Check !signal.Ignored(syscall.SIGHUP) before registering SIGHUP with signal.Notify",
+  "root_cause": "Unconditionally calling `signal.Notify` for `SIGHUP` overrides `nohup`'s ignore mask, killing background processes",
+  "example": "Calling signal.Notify(ch, syscall.SIGHUP) overrides nohup's ignore mask, so terminal close kills the",
+  "fix_example": "`if !signal.Ignored(syscall.SIGHUP) { signal.Notify(ch, syscall.SIGHUP) }`",
+  "trap": "The program is an interactive foreground-only process that must exit on SIGHUP even",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ddev/ddev",
+    "pr_number": 9139,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rfay (Apache-2.0); verbatim comment not stored. Source: https://github.com/ddev/ddev/pull/9139#discussion_r4744516848 at cmd/ddev/cmd/share.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chunked-sleep-compounds-overshoot",
+  "bank": "production",
+  "language": "Rust",
+  "class": "chunked-sleep-compounds-overshoot",
+  "category": "concurrency",
+  "trigger": "A sleep loop subtracts the requested slice duration from remaining time on each",
+  "guard_missing": "Use an absolute deadline and recompute remaining time from the current clock each iteration",
+  "root_cause": "Subtracting requested slice duration instead of elapsed clock time compounds OS sleep overshoot.",
+  "example": "Looping sleep(min(remaining, 50ms)) and subtracting 50ms compounds OS timer overshoot across every slice",
+  "fix_example": "Compute deadline = now + duration and sleep slice.min(deadline - now) each iteration.",
+  "trap": "When the loop recomputes remaining = deadline.saturating_duration_since(now) on every iteration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mthom/scryer-prolog",
+    "pr_number": 3389,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Skgland (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/mthom/scryer-prolog/pull/3389#discussion_r3436286440 at src/machine/system_calls.rs:6985.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

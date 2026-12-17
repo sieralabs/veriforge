@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unc-leading-double-slash-collapsed-by-join",
+  "bank": "production",
+  "language": "Go",
+  "class": "unc-leading-double-slash-collapsed-by-join",
+  "category": "api-contract",
+  "trigger": "path.Join or fs.Glob collapses leading // on Windows UNC network-share paths",
+  "guard_missing": "Separate UNC volume prefix before globbing and reattach without path.Join",
+  "root_cause": "`fs.Glob` uses `path.Join`, collapsing leading `//` on UNC paths and corrupting share prefixes.",
+  "example": "fs.Glob(fsys, '//server/share/*.txt') returns /server/share/a.txt losing UNC prefix.",
+  "fix_example": "Separate the UNC volume prefix before globbing and reattach it without `path.Join`.",
+  "trap": "When UNC paths are not supported or are resolved to mapped drives",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hairyhenderson/gomplate",
+    "pr_number": 2838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hairyhenderson/gomplate/pull/2838#discussion_r4367147768 at internal/datafs/wdfs.go:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

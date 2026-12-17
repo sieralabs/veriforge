@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parent-parser-attributes-leak-to-subcommands",
+  "bank": "production",
+  "language": "Python",
+  "class": "parent-parser-attributes-leak-to-subcommands",
+  "category": "api-contract",
+  "trigger": "Parent parser defaults remain on namespace when dispatching to a subcommand without those",
+  "guard_missing": "Remove parent-only attributes or pass only accepted kwargs to the subcommand handler",
+  "root_cause": "Parent parser defaults remain on namespace when dispatching to subcommands without those options",
+  "example": "Parent parser sets csv_display=False on namespace, causing subcommand func(**vars(args)) to raise TypeError",
+  "fix_example": "Strip parent-only attributes from namespace or pass only accepted kwargs to each subcommand",
+  "trap": "Not a bug if all subcommands accept **kwargs or share all parent options.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kaggle/kaggle-cli",
+    "pr_number": 1258,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevemessick (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kaggle/kaggle-cli/pull/1258#discussion_r4745548550 at src/kaggle/cli.py:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

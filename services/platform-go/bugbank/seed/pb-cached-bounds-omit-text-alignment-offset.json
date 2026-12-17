@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-bounds-omit-text-alignment-offset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cached-bounds-omit-text-alignment-offset",
+  "category": "ui-state",
+  "trigger": "Text is center- or right-aligned when drawing",
+  "guard_missing": "Apply the same per-line alignment offset to cached hit-test bounds",
+  "root_cause": "Caching hit-test span rectangles from unaligned layout omits the per-line horizontal alignment offset applied during drawing.",
+  "example": "Drawing shifts glyphs by line alignment offset while hit-testing uses unaligned layout rectangles",
+  "fix_example": "Apply compute_line_x_offset to cached span rectangles, or share an aligned layout between hit-testing and drawing.",
+  "trap": "When text is left-aligned and horizontal alignment offset is zero",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vizia/vizia",
+    "pr_number": 859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vizia/vizia/pull/859#discussion_r4916168583 at crates/vizia_core/src/systems/text.rs:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

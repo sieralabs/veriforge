@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bracket-regex-ignores-quoted-strings",
+  "bank": "production",
+  "language": "Python",
+  "class": "bracket-regex-ignores-quoted-strings",
+  "category": "api-contract",
+  "trigger": "Input contains brackets inside quoted identifiers or quoted values",
+  "guard_missing": "Parser or regex must skip quoted strings when matching bracketed blocks",
+  "root_cause": "Unquoted-context regex \\[([^\\]]*)\\] matches brackets inside quoted strings and truncates at quoted ] characters.",
+  "example": "Matching `[...]` with `\\[([^\\]]*)\\]` alters quoted names and stops early at quoted `]`.",
+  "fix_example": "Use a lexer or regex that skips \"...\" quoted strings before matching [...] blocks.",
+  "trap": "Quoted strings cannot appear in the grammar or contain brackets",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "py-why/dowhy",
+    "pr_number": 1842,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/py-why/dowhy/pull/1842#discussion_r4280487206 at dowhy/utils/graph_operations.py:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

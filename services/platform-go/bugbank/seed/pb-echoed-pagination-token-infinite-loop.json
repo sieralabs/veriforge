@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-echoed-pagination-token-infinite-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "echoed-pagination-token-infinite-loop",
+  "category": "api-contract",
+  "trigger": "Client loops over a paginated list endpoint while NextToken is present in response",
+  "guard_missing": "Omit or clear next_token when pagination is unimplemented or no more pages exist",
+  "root_cause": "Returning the input pagination token unchanged when unimplemented causes client pagination loops forever.",
+  "example": "Returning the input next_token unchanged in list_items() causes while-has-NextToken callers to loop infinitely",
+  "fix_example": "Omit or return None for next_token when pagination is unimplemented or exhausted.",
+  "trap": "Returning None or a new advancing cursor token when pagination is implemented",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getmoto/moto",
+    "pr_number": 9627,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bblommers (Apache-2.0); verbatim comment not stored. Source: https://github.com/getmoto/moto/pull/9627#discussion_r2696212497 at moto/resourcegroups/models.py:474.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

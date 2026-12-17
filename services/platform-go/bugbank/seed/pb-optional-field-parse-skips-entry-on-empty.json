@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-field-parse-skips-entry-on-empty",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-field-parse-skips-entry-on-empty",
+  "category": "api-contract",
+  "trigger": "An entry with an empty optional string field is parsed in a loop",
+  "guard_missing": "Non-empty check before parsing optional fields so empty values stay zero",
+  "root_cause": "Unconditionally parsing an optional string field and continuing on error drops valid entries when the field is empty.",
+  "example": "Calling netip.ParsePrefix(ic.Range) unconditionally and continuing on error drops valid IPAM configs",
+  "fix_example": "var r netip.Prefix; if ic.Range != \"\" { r, err = netip.ParsePrefix(ic.Range); if err != nil { continue } }",
+  "trap": "When the field is required and an empty string is genuinely invalid",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moby/swarmkit",
+    "pr_number": 3239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/moby/swarmkit/pull/3239#discussion_r4004911402 at swarmd/dockerexec/container.go:568.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

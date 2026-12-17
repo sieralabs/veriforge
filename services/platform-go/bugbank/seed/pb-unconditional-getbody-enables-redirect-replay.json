@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-getbody-enables-redirect-replay",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-getbody-enables-redirect-replay",
+  "category": "api-contract",
+  "trigger": "Middleware rewrites request body and unconditionally sets GetBody on a one-shot request",
+  "guard_missing": "Check req.GetBody != nil before installing a new GetBody closure",
+  "root_cause": "Unconditionally setting req.GetBody turns a one-shot request body into a replayable one, letting HTTP clients resend on",
+  "example": "req.Body = io.NopCloser(bytes.NewReader(b)); req.GetBody = func() { ... } // even when req.GetBody was nil",
+  "fix_example": "if req.GetBody != nil { req.GetBody = func() (io.ReadCloser, error) { ... } }",
+  "trap": "Middleware intentionally making all requests replayable or req.GetBody already non-nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openai/openai-go",
+    "pr_number": 1383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yoni-oai (Apache-2.0); verbatim comment not stored. Source: https://github.com/openai/openai-go/pull/1383#discussion_r4878685426 at azure/azure.go:680.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

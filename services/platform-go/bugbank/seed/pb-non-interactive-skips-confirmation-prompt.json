@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-interactive-skips-confirmation-prompt",
+  "bank": "production",
+  "language": "Go",
+  "class": "non-interactive-skips-confirmation-prompt",
+  "category": "security",
+  "trigger": "Command runs with non-TTY stdin or stdout without explicit confirmation flag",
+  "guard_missing": "Require explicit --yes flag when stdin or stdout is not a terminal",
+  "root_cause": "Skipping confirmation prompts when stdin or stdout is non-TTY lets piped scripts execute privileged actions without explicit consent.",
+  "example": "Piped script deploys untrusted package with user secrets because non-TTY skips prompt",
+  "fix_example": "`if !isTTY() && !yesFlag { return errors.New(\"pass --yes for non-interactive mode\") }`",
+  "trap": "When the operation is read-only or idempotent and needs no user consent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/doctl",
+    "pr_number": 2068,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sdharavath (Apache-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/doctl/pull/2068#discussion_r4626893788 at commands/agent_marketplace.go:795.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

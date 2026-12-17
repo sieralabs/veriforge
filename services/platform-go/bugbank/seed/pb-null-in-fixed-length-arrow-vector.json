@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-in-fixed-length-arrow-vector",
+  "bank": "production",
+  "language": "Python",
+  "class": "null-in-fixed-length-arrow-vector",
+  "category": "data-integrity",
+  "trigger": "Missing values are written as None into an Arrow fixed-length list/vector column",
+  "guard_missing": "Convert fixed-length vector feature to variable-length list when null entries are possible",
+  "root_cause": "Writing None for missing observations into a fixed-length Arrow vector column produces Parquet",
+  "example": "Writing None for missing step into a fixed-length Arrow list writes Parquet that fails",
+  "fix_example": "Convert fixed-length vector output features to variable-length lists preserving element type when null entries",
+  "trap": "Input column is guaranteed to have no missing observations or uses variable-length lists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datajuicer/data-juicer",
+    "pr_number": 1307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Qirui-jiao (Apache-2.0); verbatim comment not stored. Source: https://github.com/datajuicer/data-juicer/pull/1307#discussion_r4766994628 at data_juicer/ops/mapper/robot_episode_alignment_mapper.py:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

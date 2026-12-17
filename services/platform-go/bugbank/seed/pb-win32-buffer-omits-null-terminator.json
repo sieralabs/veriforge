@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-win32-buffer-omits-null-terminator",
+  "bank": "production",
+  "language": "Rust",
+  "class": "win32-buffer-omits-null-terminator",
+  "category": "api-contract",
+  "trigger": "Win32 query returns character count excluding null terminator and buffer is sized to exact count",
+  "guard_missing": "Add 1 to returned length when allocating buffer for null-terminated string",
+  "root_cause": "GetLogicalDriveStringsW returns character count excluding the null terminator, so allocating vec![0u16; required] omits space for null.",
+  "example": "Calling GetLogicalDriveStringsW(None) and allocating vec![0u16; required as usize] without space for null",
+  "fix_example": "let mut buffer = vec![0u16; required as usize + 1];",
+  "trap": "Not a bug if the API's returned length already includes the terminating null character.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GuillaumeGomez/sysinfo",
+    "pr_number": 1824,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GuillaumeGomez (MIT); verbatim comment not stored. Source: https://github.com/GuillaumeGomez/sysinfo/pull/1824#discussion_r4739477850 at src/windows/disk.rs:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

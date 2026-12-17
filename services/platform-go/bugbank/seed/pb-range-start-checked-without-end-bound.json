@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-start-checked-without-end-bound",
+  "bank": "production",
+  "language": "Go",
+  "class": "range-start-checked-without-end-bound",
+  "category": "api-contract",
+  "trigger": "A range [start, end) is mapped using start's segment without checking end against segment bounds",
+  "guard_missing": "Bounds check verifying end - segment.Start <= segment.Size",
+  "root_cause": "Mapping a range checks only start against segment bounds, allowing end past segment size to read unrelated bytes.",
+  "example": "ELF section end symbol exceeds PT_LOAD Filesz, causing downstream parser to read unrelated bytes",
+  "fix_example": "Verify end - segment.Start <= segment.Size and return an error when out of bounds.",
+  "trap": "The underlying reader slices or bounds-checks the full [start, end) range itself",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-ebpf-profiler",
+    "pr_number": 2227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by florianl (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-ebpf-profiler/pull/2227#discussion_r4913825262 at nativeunwind/elfunwindinfo/elfgopclntab.go:366.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

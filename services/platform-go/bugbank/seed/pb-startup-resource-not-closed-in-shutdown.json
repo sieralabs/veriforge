@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-startup-resource-not-closed-in-shutdown",
+  "bank": "production",
+  "language": "Go",
+  "class": "startup-resource-not-closed-in-shutdown",
+  "category": "resource-lifecycle",
+  "trigger": "Lifecycle Shutdown runs after Startup initialized a resource with background goroutines",
+  "guard_missing": "Close or stop the initialized resource during Shutdown",
+  "root_cause": "Startup initializes a cache with background goroutines, but Shutdown never closes it, leaking goroutines.",
+  "example": "Allocating an async cache in Startup without calling Close in Shutdown leaks goroutines",
+  "fix_example": "Close the initialized resource in Shutdown when non-nil: `if res != nil { res.Close() }`.",
+  "trap": "Resource has no background workers or is closed by another owner.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cshum/imagor",
+    "pr_number": 773,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mevinbabuc (Apache-2.0); verbatim comment not stored. Source: https://github.com/cshum/imagor/pull/773#discussion_r2936225117 at processor/vipsprocessor/processor.go:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

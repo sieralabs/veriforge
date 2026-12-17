@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-batch-upsert-overwrites-bucket-aggregate",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-batch-upsert-overwrites-bucket-aggregate",
+  "category": "data-integrity",
+  "trigger": "Two separate pushes land in the same time bucket and upsert by bucket key",
+  "guard_missing": "Incremental read-combine-write or merge semantics instead of full-replacement upsert",
+  "root_cause": "Upserting a replacement tile built from only the current push's rows overwrites earlier events in the same time bucket.",
+  "example": "Push of 10 then push of 7 in same hop upserts 7, losing 10",
+  "fix_example": "Read and merge existing bucket state with incoming events before writing, or use incremental store updates.",
+  "trap": "Not a bug if every push is documented to supply the complete bucket state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7358,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7358#discussion_r4898245236 at sdk/python/feast/aggregation/tiling/producer.py:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

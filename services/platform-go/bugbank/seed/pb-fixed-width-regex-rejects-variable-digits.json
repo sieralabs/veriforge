@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-width-regex-rejects-variable-digits",
+  "bank": "production",
+  "language": "Python",
+  "class": "fixed-width-regex-rejects-variable-digits",
+  "category": "api-contract",
+  "trigger": "input numeric or hex value has fewer or more characters than the fixed quantifier",
+  "guard_missing": "using variable-length quantifiers (+) instead of fixed counts ({2}, {4})",
+  "root_cause": "Fixed-width regex quantifiers like {2} and {4} reject valid numeric or hex values with different character lengths.",
+  "example": "A regex matching [0-9]{2} or [x0-9]{4} fails when values have different widths.",
+  "fix_example": "Use variable-length quantifiers like \\d+ and [0-9a-fA-F]+ instead of fixed-width counts for numeric and hex fields.",
+  "trap": "Intentional when the format specification strictly mandates fixed-width fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitsandbytes-foundation/bitsandbytes",
+    "pr_number": 1833,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimDettmers (MIT); verbatim comment not stored. Source: https://github.com/bitsandbytes-foundation/bitsandbytes/pull/1833#discussion_r2813526588 at bitsandbytes/cuda_specs.py:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

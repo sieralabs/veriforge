@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mask-text-replacement-unremapped-byte-selection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mask-text-replacement-unremapped-byte-selection",
+  "category": "ui-state",
+  "trigger": "Replacing editor buffer with masked characters without remapping byte-based selection offsets",
+  "guard_missing": "Remap selection anchor and focus in grapheme space across masked text replacement",
+  "root_cause": "Calling editor.set_text(display) with masked text retains old byte-based selection offsets, shifting the caret",
+  "example": "Masking 'éxy' to '***' keeps byte offset 2, shifting the caret past the first",
+  "fix_example": "Save selection in grapheme indices before set_text(display), then restore byte offsets from the new",
+  "trap": "Not a bug if all characters have identical byte lengths before and after masking",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vizia/vizia",
+    "pr_number": 859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vizia/vizia/pull/859#discussion_r4916170594 at crates/vizia_core/src/views/textbox.rs:1278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-process-env-lookup-defeats-defineplugin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dynamic-process-env-lookup-defeats-defineplugin",
+  "category": "api-contract",
+  "trigger": "Code aliases process and indexes env[key] in a browser bundle using DefinePlugin",
+  "guard_missing": "Static process.env.VAR_NAME access so bundler DefinePlugin can inline values",
+  "root_cause": "Aliasing `process` and indexing `env[key]` defeats compile-time `DefinePlugin` replacement, returning `undefined` in browser",
+  "example": "const p = process; p.env[name] evaluates to undefined when process is absent at runtime",
+  "fix_example": "Use static `process.env.VAR_NAME` expressions so the bundler can inline values at build time.",
+  "trap": "Not a bug in Node.js server environments where process.env exists at runtime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 6724,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/6724#discussion_r4816465189 at ui/src/utils/environment.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

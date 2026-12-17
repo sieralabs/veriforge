@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keepalive-timeout-misses-unread-pong-frames",
+  "bank": "production",
+  "language": "Python",
+  "class": "keepalive-timeout-misses-unread-pong-frames",
+  "category": "concurrency",
+  "trigger": "Background ping thread checks pong timestamp only updated when caller polls the read loop",
+  "guard_missing": "Do not enforce pong timeout from a separate thread when caller may not poll",
+  "root_cause": "Background ping thread checks pong timestamp only updated on caller reads, closing idle healthy",
+  "example": "Idle stream leaves pong frames unread in socket buffer, so ping_timeout closes a healthy connection",
+  "fix_example": "Remove ping_timeout from the background thread or drain pong frames in a dedicated reader.",
+  "trap": "A dedicated reader thread continuously drains incoming frames and updates the pong timestamp",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-client/python",
+    "pr_number": 2807,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by roycaihw (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-client/python/pull/2807#discussion_r4699095377 at kubernetes/stream/ws_client.py:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

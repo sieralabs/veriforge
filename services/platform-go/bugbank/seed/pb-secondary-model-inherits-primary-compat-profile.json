@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-model-inherits-primary-compat-profile",
+  "bank": "production",
+  "language": "Go",
+  "class": "secondary-model-inherits-primary-compat-profile",
+  "category": "api-contract",
+  "trigger": "A secondary model request executes using the primary model's compatibility profile and",
+  "guard_missing": "Resolve compatibility profile and wire parameters for the selected request model instead",
+  "root_cause": "Secondary model execution reuses the primary model's compatibility profile and reasoning parameters",
+  "example": "Summary generation selects `req.Model` but executes with `agent.compat`, sending primary-only fields to",
+  "fix_example": "Resolve the compatibility profile and wire parameters for the selected request model instead",
+  "trap": "Not a bug when the secondary request always targets the same model and",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-admin",
+    "pr_number": 1585,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by larry-zy (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-admin/pull/1585#discussion_r4900790643 at ai/component/agent/react/summary.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-loop-mutates-address-unrestored",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fallback-loop-mutates-address-unrestored",
+  "category": "data-integrity",
+  "trigger": "All fallback candidates fail after mutating the request context address on each attempt",
+  "guard_missing": "Restore the original primary address on the context before returning an error",
+  "root_cause": "Fallback dial loop mutates the context address per attempt and returns on total failure without restoring",
+  "example": "Dial loop sets ctx.address = candidate per attempt; total failure leaves last fallback, breaking retry",
+  "fix_example": "Save the original primary address before the fallback loop and restore it on total failure before",
+  "trap": "Context is discarded on error and never reused for another dial attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudwego/volo",
+    "pr_number": 654,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Joshuahoky (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudwego/volo/pull/654#discussion_r3879595784 at volo-thrift/src/transport/dial.rs:338.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

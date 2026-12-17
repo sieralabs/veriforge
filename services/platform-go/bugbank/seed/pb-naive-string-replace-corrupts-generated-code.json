@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-naive-string-replace-corrupts-generated-code",
+  "bank": "production",
+  "language": "Go",
+  "class": "naive-string-replace-corrupts-generated-code",
+  "category": "api-contract",
+  "trigger": "user import alias or string literal contains the substring targeted by variant replacement",
+  "guard_missing": "rendering variants from templates with structured data instead of raw string replacement",
+  "root_cause": "Raw string replacement over generated source rewrites user import aliases and string literals",
+  "example": "Replacing a package qualifier via string replace on generated code corrupts user identifiers",
+  "fix_example": "Render variants from templates with structured qualifier data instead of performing raw string",
+  "trap": "Safe when the replaced token is guaranteed unique and never appears in user",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-sdk-go-v2",
+    "pr_number": 3664,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lucix-aws (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-sdk-go-v2/pull/3664#discussion_r4788027422 at x/tools/pkg/reflectionless/target.go:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

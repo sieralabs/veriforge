@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transmute-unvalidated-int-to-enum",
+  "bank": "production",
+  "language": "Rust",
+  "class": "transmute-unvalidated-int-to-enum",
+  "category": "security",
+  "trigger": "TryFrom or conversion function transmutes an unvalidated integer into a Rust enum",
+  "guard_missing": "Validate integer against valid enum discriminants before constructing enum, or match integer directly",
+  "root_cause": "TryFrom<u32> calls unsafe { transmute(n) } before validating n, causing undefined behavior on invalid enum discriminants.",
+  "example": "match unsafe { transmute::<u32, MyEnum>(n) } { ... } causes UB on invalid n",
+  "fix_example": "match n { 0 => Ok(Enum::A), 1 => Ok(Enum::B), _ => Err(()) }",
+  "trap": "Not a bug if n is already guaranteed to be a valid enum discriminant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Rust-SDL2/rust-sdl2",
+    "pr_number": 1444,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Cobrand (MIT); verbatim comment not stored. Source: https://github.com/Rust-SDL2/rust-sdl2/pull/1444#discussion_r1910468063 at src/sdl2/render.rs:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

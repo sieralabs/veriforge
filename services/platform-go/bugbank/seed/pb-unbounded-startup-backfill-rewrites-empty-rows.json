@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-startup-backfill-rewrites-empty-rows",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-startup-backfill-rewrites-empty-rows",
+  "category": "data-integrity",
+  "trigger": "Startup backfill runs without schema gaps and matches rows with legitimately empty optional fields",
+  "guard_missing": "Completed-migration marker or check that row differs from its serialized source",
+  "root_cause": "Startup backfill runs without schema gaps and matches rows with legitimately empty optional fields",
+  "example": "Every startup loads and rewrites all legacy rows whose optional columns are empty",
+  "fix_example": "Record a completed-migration marker or skip rows whose columns already match their serialized source.",
+  "trap": "Not a bug if backfill only runs when schema migration actually adds missing columns",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7340,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7340#discussion_r4871372843 at sdk/python/feast/infra/registry/sql.py:676.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

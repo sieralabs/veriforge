@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ref-initialized-to-prop-skips-mount-effect",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ref-initialized-to-prop-skips-mount-effect",
+  "category": "ui-state",
+  "trigger": "Effect guard compares `ref.current === prop` when `ref` was initialized with `useRef(prop)`",
+  "guard_missing": "Initialize the tracking ref to `null` or `undefined` so mount effect runs",
+  "root_cause": "Initializing tracking ref to prop causes `ref.current === prop` to skip the effect on initial mount.",
+  "example": "`useRef(projectId)` causes `if (ref.current === projectId) return` to skip initial mount",
+  "fix_example": "Initialize the tracking ref to `null` or `undefined` so the mount effect runs.",
+  "trap": "Effect is intentionally meant to run only on subsequent prop changes, not mount.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "get-bb/bb",
+    "pr_number": 8464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andremonteiro95 (MIT); verbatim comment not stored. Source: https://github.com/get-bb/bb/pull/8464#discussion_r4910666279 at apps/app/src/components/promptbox/NewThreadComposer.tsx:1840.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

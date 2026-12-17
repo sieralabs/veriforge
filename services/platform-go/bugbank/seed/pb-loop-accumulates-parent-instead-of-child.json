@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-accumulates-parent-instead-of-child",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-accumulates-parent-instead-of-child",
+  "category": "data-integrity",
+  "trigger": "Iterating over child items while summing metrics from the outer parent object",
+  "guard_missing": "Read per-item metrics from the loop's child element instead of the parent",
+  "root_cause": "Loop over child edges accumulates metrics from the outer parent object instead of each child element.",
+  "example": "A loop over `vertex.Children` adds `parent.Bandwidth` each iteration, over-counting by the child count.",
+  "fix_example": "for _, child := range children { total += child.Value.Metric() } instead of reading parent.Metric().",
+  "trap": "Not a bug if the parent metric is intentionally a per-edge constant",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflyoss/dragonfly",
+    "pr_number": 4365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflyoss/dragonfly/pull/4365#discussion_r2436285097 at scheduler/resource/standard/task.go:391.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

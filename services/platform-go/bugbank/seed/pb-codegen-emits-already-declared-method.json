@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-codegen-emits-already-declared-method",
+  "bank": "production",
+  "language": "Go",
+  "class": "codegen-emits-already-declared-method",
+  "category": "api-contract",
+  "trigger": "code generator processes a struct that already has a hand-written implementation of the target",
+  "guard_missing": "checking AST for existing method declarations on the receiver type before generating",
+  "root_cause": "Code generator emits interface methods for every struct without checking if the receiver already",
+  "example": "A code generator emits interface methods for all structs, causing duplicate method compile errors.",
+  "fix_example": "Inspect AST for existing method declarations on the receiver type and skip or error before",
+  "trap": "Intentional when the generator owns the entire file and manual methods are forbidden.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-sdk-go-v2",
+    "pr_number": 3664,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lucix-aws (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-sdk-go-v2/pull/3664#discussion_r4788027431 at x/tools/internal/reflectionless/generator.go:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
