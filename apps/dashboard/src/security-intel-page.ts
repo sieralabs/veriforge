@@ -334,7 +334,7 @@ export function parseAttackSurfacePayload(raw: unknown): AttackSurfacePayload {
     }
     for (const entry of rawList) {
       const point = parseSurfacePoint(entry)
-      if (point) {
+      if (point && point.lane === laneKey) {
         parsedLanes[laneKey].push(point)
       }
     }

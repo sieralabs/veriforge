@@ -238,7 +238,7 @@ function sanitizeCoverage(raw: unknown): OpenReviewResult['coverage'] {
     chunks_failed: finiteOrZero(cov.chunks_failed),
     files_total: finiteOrZero(cov.files_total),
     files_reviewed: finiteOrZero(cov.files_reviewed),
-    complete: Boolean(cov.complete),
+    complete: cov.complete === true,
     failed_chunks: failedChunks,
     ...(citationsVerified !== undefined ? { citations_verified: citationsVerified } : {}),
     ...(citationsDropped !== undefined ? { citations_dropped: citationsDropped } : {}),
@@ -1233,9 +1233,8 @@ export function formatRelativeAge(iso: string | undefined, nowMs: number = Date.
   if (diffHours < 24) return `${diffHours}h ago`
   const diffDays = Math.floor(diffHours / 24)
   if (diffDays < 30) return `${diffDays}d ago`
-  const diffMonths = Math.floor(diffDays / 30)
-  if (diffMonths < 12) return `${diffMonths}mo ago`
-  const diffYears = Math.floor(diffDays / 365)
+  if (diffDays < 365) return `${Math.min(11, Math.floor(diffDays / 30))}mo ago`
+  const diffYears = Math.max(1, Math.floor(diffDays / 365))
   return `${diffYears}y ago`
 }
 
@@ -1246,7 +1245,8 @@ function conciseImpactLine(raw: string | undefined, fallback: string): string {
     .map((line) => line.trim())
     .find((line) => line.length > 0)
   if (!firstLine) return fallback
-  return firstLine.length > 180 ? `${firstLine.slice(0, 179)}…` : firstLine
+  const chars = Array.from(firstLine)
+  return chars.length > 180 ? `${chars.slice(0, 179).join('')}…` : firstLine
 }
 
 function isSafeHttpsGitHubUrl(raw: unknown): raw is string {
@@ -1707,6 +1707,7 @@ export function mountWorkspacePage(
     | Readonly<{ mode: 'reproduce'; row: DeepScanFindingRow }>
     | Readonly<{ mode: 'fix-fallback'; row: DeepScanFindingRow; promptText: string }>
     | null = null
+  let drawerReturnFocusKey: string | undefined
 
   let secureSection: HTMLElement | undefined
   let secureRepoSelect: HTMLSelectElement | undefined
@@ -1716,6 +1717,44 @@ export function mountWorkspacePage(
   let secureStatusBanner: HTMLParagraphElement | undefined
   let secureTableBody: HTMLTableSectionElement | undefined
   let secureDrawer: HTMLElement | undefined
+
+  const findSecureFocusTarget = (rootEl: HTMLElement | undefined, focusKey: string): HTMLElement | null => {
+    if (!rootEl || !focusKey) return null
+    let hit: HTMLElement | null = null
+    walkSubtree(rootEl, (node) => {
+      if (!hit && node.dataset?.focusKey === focusKey && !node.hidden && !(node as HTMLButtonElement).disabled) {
+        hit = node
+      }
+    })
+    return hit
+  }
+
+  const captureSecureTableFocusKey = (): string | undefined => {
+    if (typeof document === 'undefined' || !secureTableBody) return undefined
+    const active = document.activeElement as
+      | (HTMLElement & { dataset?: Record<string, string> })
+      | null
+    if (!active) return undefined
+    const isInside =
+      active === secureTableBody ||
+      (typeof secureTableBody.contains === 'function' && secureTableBody.contains(active))
+    if (!isInside) return undefined
+    return active.dataset?.focusKey?.trim() || undefined
+  }
+
+  const focusSecureTarget = (focusKey: string | undefined, fallback?: HTMLElement): void => {
+    if (focusKey) {
+      const target = findSecureFocusTarget(secureSection, focusKey)
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true })
+        return
+      }
+    }
+    const fb = fallback ?? secureSection
+    if (fb && typeof fb.focus === 'function') {
+      fb.focus({ preventScroll: true })
+    }
+  }
 
   const getAllSecureRows = (): DeepScanFindingRow[] => [
     ...secureSessionReviewRows,
@@ -1765,7 +1804,7 @@ export function mountWorkspacePage(
     secureRepoSelect.value = secureRepoFilter
   }
 
-  const renderSecureDrawer = (): void => {
+  const renderSecureDrawer = (moveFocusIntoDrawer = false): void => {
     if (!secureDrawer) return
     if (!activeDrawerState) {
       secureDrawer.hidden = true
@@ -1791,14 +1830,19 @@ export function mountWorkspacePage(
     ) as HTMLButtonElement
     closeBtn.type = 'button'
     closeBtn.dataset.action = 'close-secure-drawer'
+    closeBtn.dataset.focusKey = 'secure-drawer-close'
     closeBtn.addEventListener('click', () => {
+      const returnKey = drawerReturnFocusKey
+      drawerReturnFocusKey = undefined
       activeDrawerState = null
-      renderSecureDrawer()
-      renderSecureFindingsTable()
+      renderSecureDrawer(false)
+      renderSecureFindingsTable(false)
+      focusSecureTarget(returnKey, secureSection)
     })
     head.append(headCopy, closeBtn)
 
     const nodes: HTMLElement[] = [head]
+    let drawerInitialFocus: HTMLElement = closeBtn
     if (activeDrawerState.mode === 'reproduce') {
       nodes.push(el('p', row.impact, 'vf-secure-drawer-body'))
       if (row.evidence) {
@@ -1830,11 +1874,14 @@ export function mountWorkspacePage(
       loadSnippetBtn.addEventListener('click', () => {
         snippetWorkbenchOpen = true
         syncSnippetWorkbenchVisibility()
-        if (row.evidence && !textarea.value.trim()) {
-          setMode('code')
+        const destinationCodeDraft = mode === 'code' ? textarea.value : drafts.code
+        setMode('code')
+        if (row.evidence && !destinationCodeDraft.trim()) {
           textarea.value = row.evidence
           drafts.code = row.evidence
           updateEditorChrome()
+        } else if (row.evidence && destinationCodeDraft.trim()) {
+          setSecureStatus('Opened snippet workbench with your existing Code draft preserved.')
         }
         textarea.focus()
       })
@@ -1854,6 +1901,7 @@ export function mountWorkspacePage(
       promptBox.value = activeDrawerState.promptText
       promptBox.setAttribute('aria-label', 'Deep scan fix prompt')
       nodes.push(promptBox)
+      drawerInitialFocus = promptBox
 
       if (options.onNavigate) {
         const actions = el('div', undefined, 'vf-secure-drawer-actions')
@@ -1873,10 +1921,14 @@ export function mountWorkspacePage(
     }
 
     secureDrawer.replaceChildren(...nodes)
+    if (moveFocusIntoDrawer && typeof drawerInitialFocus.focus === 'function') {
+      drawerInitialFocus.focus({ preventScroll: true })
+    }
   }
 
-  const renderSecureFindingsTable = (): void => {
+  const renderSecureFindingsTable = (preserveTableFocus = true): void => {
     if (!secureTableBody) return
+    const previousFocusKey = preserveTableFocus ? captureSecureTableFocusKey() : undefined
     const allRows = getAllSecureRows()
     const visibleRows = filterDeepScanRows(allRows, secureRepoFilter, secureSearchQuery)
 
@@ -1911,12 +1963,14 @@ export function mountWorkspacePage(
         ) as HTMLButtonElement
         clearFilterBtn.type = 'button'
         clearFilterBtn.dataset.action = 'clear-secure-filters'
+        clearFilterBtn.dataset.focusKey = 'secure-clear-filters'
         clearFilterBtn.addEventListener('click', () => {
           secureRepoFilter = ''
           secureSearchQuery = ''
           if (secureRepoSelect) secureRepoSelect.value = ''
           if (secureSearchInput) secureSearchInput.value = ''
-          renderSecureFindingsTable()
+          renderSecureFindingsTable(false)
+          focusSecureTarget(undefined, secureSearchInput ?? secureRepoSelect ?? secureSection)
         })
         box.append(clearFilterBtn)
       } else {
@@ -1934,6 +1988,7 @@ export function mountWorkspacePage(
         ) as HTMLButtonElement
         openSnippetBtn.type = 'button'
         openSnippetBtn.dataset.action = 'empty-open-snippet'
+        openSnippetBtn.dataset.focusKey = 'secure-empty-open-snippet'
         openSnippetBtn.addEventListener('click', () => {
           snippetWorkbenchOpen = true
           syncSnippetWorkbenchVisibility()
@@ -1944,6 +1999,9 @@ export function mountWorkspacePage(
       td.append(box)
       tr.append(td)
       secureTableBody.replaceChildren(tr)
+      if (previousFocusKey) {
+        focusSecureTarget(previousFocusKey, secureSection)
+      }
       return
     }
 
@@ -1993,6 +2051,7 @@ export function mountWorkspacePage(
 
       const isReproducing =
         activeDrawerState?.mode === 'reproduce' && activeDrawerState.row.id === row.id
+      const reproduceFocusKey = `secure-reproduce:${row.id}`
       const reproduceBtn = el(
         'button',
         '▷ Reproduce',
@@ -2001,17 +2060,24 @@ export function mountWorkspacePage(
       reproduceBtn.type = 'button'
       reproduceBtn.dataset.action = 'reproduce-finding'
       reproduceBtn.dataset.findingId = row.id
+      reproduceBtn.dataset.focusKey = reproduceFocusKey
       reproduceBtn.setAttribute('aria-expanded', String(isReproducing))
       reproduceBtn.addEventListener('click', () => {
         if (activeDrawerState?.mode === 'reproduce' && activeDrawerState.row.id === row.id) {
+          drawerReturnFocusKey = undefined
           activeDrawerState = null
+          renderSecureDrawer(false)
+          renderSecureFindingsTable(false)
+          focusSecureTarget(reproduceFocusKey, secureSection)
         } else {
+          drawerReturnFocusKey = reproduceFocusKey
           activeDrawerState = { mode: 'reproduce', row }
+          renderSecureFindingsTable(false)
+          renderSecureDrawer(true)
         }
-        renderSecureDrawer()
-        renderSecureFindingsTable()
       })
 
+      const fixFocusKey = `secure-fix:${row.id}`
       const fixBtn = el(
         'button',
         '✦ Fix',
@@ -2020,12 +2086,14 @@ export function mountWorkspacePage(
       fixBtn.type = 'button'
       fixBtn.dataset.action = 'fix-finding'
       fixBtn.dataset.findingId = row.id
+      fixBtn.dataset.focusKey = fixFocusKey
       fixBtn.addEventListener('click', () => {
         const promptText = buildDeepScanFixPrompt(row)
         const openFallbackDrawer = (): void => {
+          drawerReturnFocusKey = fixFocusKey
           activeDrawerState = { mode: 'fix-fallback', row, promptText }
-          renderSecureDrawer()
-          renderSecureFindingsTable()
+          renderSecureFindingsTable(false)
+          renderSecureDrawer(true)
         }
         const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
         if (!clip || typeof clip.writeText !== 'function') {
@@ -2059,6 +2127,9 @@ export function mountWorkspacePage(
     })
 
     secureTableBody.replaceChildren(...rowNodes)
+    if (previousFocusKey) {
+      focusSecureTarget(previousFocusKey, secureSection)
+    }
   }
 
   const loadSecureFindingsData = async (isManualRefresh = false): Promise<void> => {
@@ -2117,7 +2188,14 @@ export function mountWorkspacePage(
             ? `Findings refreshed for ${secureRepoFilter}. Paste a snippet below to run an immediate ad-hoc deep scan.`
             : 'Deep scan findings refreshed. Paste a snippet below to run an immediate ad-hoc deep scan.',
         )
+      } else {
+        setSecureStatus('')
       }
+    } else if (triageRes.status >= 400 && triageRes.status !== 401 && triageRes.status !== 403) {
+      setSecureStatus(
+        `Could not load workspace findings (HTTP ${triageRes.status}). Use the inline snippet workbench below to run a local Deep Scan.`,
+        true,
+      )
     } else if (isManualRefresh) {
       setSecureStatus(
         'Could not refresh workspace findings. Use the inline snippet workbench below to run a local Deep Scan.',
@@ -2132,6 +2210,8 @@ export function mountWorkspacePage(
   if (focus === 'secure') {
     secureSection = el('section', undefined, 'vf-secure-section')
     secureSection.dataset.role = 'secure-findings-section'
+    secureSection.tabIndex = -1
+    secureSection.setAttribute('tabindex', '-1')
 
     const toolbar = el('div', undefined, 'vf-ds-toolbar vf-secure-toolbar')
     toolbar.dataset.role = 'secure-toolbar'
@@ -2230,6 +2310,8 @@ export function mountWorkspacePage(
     secureDrawer = el('section', undefined, 'vf-secure-drawer')
     secureDrawer.dataset.role = 'secure-finding-drawer'
     secureDrawer.setAttribute('aria-live', 'polite')
+    secureDrawer.tabIndex = -1
+    secureDrawer.setAttribute('tabindex', '-1')
     secureDrawer.hidden = true
 
     secureSection.append(toolbar, secureStatusBanner, tableWrap, secureDrawer)
@@ -2277,6 +2359,7 @@ export function mountWorkspacePage(
   type WorkspaceRunViewState = {
     snapshot: WorkspaceSnapshot
     sourceLabel: string
+    scanRepository: string
     reviewState: ReviewRunState
     securityState: SecurityRunState
   }
@@ -2654,10 +2737,14 @@ export function mountWorkspacePage(
       void navigator.clipboard
         .writeText(promptText)
         .then(() => {
+          if (mountController.signal.aborted) return
           fallbackWrap.hidden = true
           copyButton.textContent = 'Copied fix prompt'
-          if (resetTimer !== undefined) window.clearTimeout(resetTimer)
-          resetTimer = window.setTimeout(() => {
+          if (resetTimer !== undefined) {
+            window.clearTimeout(resetTimer)
+            activeTimers.delete(resetTimer)
+          }
+          resetTimer = scheduleTimer(() => {
             copyButton.textContent = 'Copy fix prompt'
             resetTimer = undefined
           }, 2000)
@@ -3190,7 +3277,7 @@ export function mountWorkspacePage(
             secureSessionSecurityRows = deepScanRowsFromWorkspaceFindings(
               securityResult.findings,
               'session-security',
-              secureRepoFilter || currentView.sourceLabel || 'Local snippet',
+              currentView.scanRepository,
             )
             syncSecureRepoOptions()
             renderSecureFindingsTable()
@@ -3247,6 +3334,7 @@ export function mountWorkspacePage(
     currentView = {
       snapshot: prepared.snapshot,
       sourceLabel: prepared.sourceLabel,
+      scanRepository: secureRepoFilter || prepared.sourceLabel || 'Local snippet',
       reviewState: { kind: 'not_requested' },
       securityState: { kind: 'running' },
     }
@@ -3276,6 +3364,7 @@ export function mountWorkspacePage(
     currentView = {
       snapshot: prepared.snapshot,
       sourceLabel: prepared.sourceLabel,
+      scanRepository: secureRepoFilter || prepared.sourceLabel || 'Local snippet',
       reviewState: { kind: 'running', statusMessage: 'Submitting review input to Veriforge…' },
       securityState: { kind: 'running' },
     }
@@ -3315,7 +3404,7 @@ export function mountWorkspacePage(
             secureSessionReviewRows = deepScanRowsFromWorkspaceFindings(
               sanitizeFindings(result.findings),
               'session-review',
-              secureRepoFilter || currentView.sourceLabel || 'Local snippet',
+              currentView.scanRepository,
             )
             syncSecureRepoOptions()
             renderSecureFindingsTable()

@@ -1136,6 +1136,8 @@ describe('/secure Deep Scan Findings Table & Light/Dark token compliance', () =>
     expect(formatRelativeAge('2026-12-17T11:45:00.000Z', now)).toBe('15m ago')
     expect(formatRelativeAge('2026-12-17T09:00:00.000Z', now)).toBe('3h ago')
     expect(formatRelativeAge('2026-12-12T12:00:00.000Z', now)).toBe('5d ago')
+    expect(formatRelativeAge('2025-12-20T12:00:00.000Z', now)).toBe('11mo ago')
+    expect(formatRelativeAge('2025-12-17T12:00:00.000Z', now)).toBe('1y ago')
     expect(formatRelativeAge('invalid-date', now)).toBe('—')
     expect(normalizeDeepScanSeverity('CRITICAL')).toBe('critical')
     expect(normalizeDeepScanSeverity('info')).toBe('low')
@@ -1198,6 +1200,23 @@ describe('/secure Deep Scan Findings Table & Light/Dark token compliance', () =>
     const prompt = buildDeepScanFixPrompt(rows[0]!)
     expect(prompt).toContain('CWE-89')
     expect(prompt).toContain('SQL injection in user search')
+
+    // Astral emoji truncation never splits surrogate pairs
+    const astralRows = parseDeepScanTriageRows({
+      items: [
+        {
+          id: 'trg-astral',
+          title: 'Astral note truncation',
+          repository: 'acme/api',
+          severity: 'low',
+          status: 'open',
+          notes: '🔐'.repeat(185),
+        },
+      ],
+    })
+    expect(Array.from(astralRows[0]!.impact)).toHaveLength(180)
+    expect(astralRows[0]!.impact.endsWith('…')).toBe(true)
+    expect(astralRows[0]!.impact).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)
   })
 
   it('mounts /secure on the Deep Scan Findings Table with toolbar, 4-bar severity meter, Reproduce, Fix, and Paste snippet toggle', async () => {
@@ -1478,7 +1497,28 @@ describe('/secure Deep Scan Findings Table & Light/Dark token compliance', () =>
       const mergedRows = table.findAll((el) => el.tagName === 'TR' && Boolean(el.dataset.findingId))
       expect(mergedRows.length).toBeGreaterThan(2)
 
+      // 7. Preserves non-empty Code draft when switching to empty diff mode and clicking Load in snippet workbench
+      const savedDraft = textarea.value
+      const diffBtn = root.findAll((el) => el.tagName === 'BUTTON' && el.textContent === 'Unified diff')[0]!
+      diffBtn.click()
+      expect(textarea.value).toBe('')
+      const loadSnippetBtn = drawer.findAll((el) => el.dataset.action === 'drawer-load-snippet')[0]!
+      loadSnippetBtn.click()
+      expect(textarea.value).toBe(savedDraft)
+
       cleanup()
+
+      // 8. Initial /v1/me/triage HTTP 503 failure surfaces a visible warning banner
+      const errRoot = new MiniEl('div')
+      const errCleanup = mountWorkspacePage(errRoot as unknown as HTMLElement, {
+        focus: 'secure',
+        fetchImpl: async () => new Response('{"error":"unavailable"}', { status: 503 }),
+      })
+      await new Promise((r) => setTimeout(r, 20))
+      const statusBanner = errRoot.findAll((el) => el.dataset.role === 'secure-status-banner')[0]!
+      expect(statusBanner.hidden).toBe(false)
+      expect(statusBanner.textContent).toContain('HTTP 503')
+      errCleanup()
     } finally {
       ;(globalThis as unknown as { document: unknown }).document = origDocument
       ;(globalThis as unknown as { window: unknown }).window = origWindow
