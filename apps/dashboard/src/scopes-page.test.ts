@@ -396,14 +396,19 @@ describe('mountScopesPage', () => {
         const deleteBtn = root.findAll((el) => el.dataset.scopeDelete === 'scope_backend')[0]!
         expect(deleteBtn.getAttribute('aria-label')).toContain(deleteBtn.textContent)
 
-        // Default mode: visual visible, YAML hidden
+        // Default mode: visual visible, form panel collapsed initially, YAML hidden
         const visualBtn = root.findAll((el) => el.dataset.modeToggle === 'visual')[0]!
         const yamlBtn = root.findAll((el) => el.dataset.modeToggle === 'yaml')[0]!
         const visualPanel = root.findAll((el) => el.dataset.scopesVisualPanel === 'true')[0]!
+        const formPanel = root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!
         const yamlPanel = root.findAll((el) => el.dataset.scopesYamlPanel === 'true')[0]!
+        const newScopeBtn = root.findAll((el) => el.dataset.newScope === 'true')[0]!
         expect(visualBtn.getAttribute('aria-pressed')).toBe('true')
         expect(yamlBtn.getAttribute('aria-pressed')).toBe('false')
         expect(visualPanel.hidden).toBe(false)
+        expect(formPanel.hidden).toBe(true)
+        expect(newScopeBtn.textContent).toBe('+ New Scope Rule')
+        expect(newScopeBtn.getAttribute('aria-expanded')).toBe('false')
         expect(yamlPanel.hidden).toBe(true)
 
         // Switch to YAML Preview mode
@@ -481,6 +486,12 @@ describe('mountScopesPage', () => {
       const cleanup = mountScopesPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
       await flush()
 
+      // Form starts collapsed; clicking "+ New Scope Rule" opens it cleanly
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(true)
+      root.findAll((el) => el.dataset.newScope === 'true')[0]!.click()
+      await flush()
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(false)
+
       // Invalid submission (empty name) -> assertive error, no POST
       const form0 = root.findAll((el) => el.dataset.scopesForm === 'true')[0]!
       form0.submit()
@@ -533,7 +544,10 @@ describe('mountScopesPage', () => {
 
       expect(root.textContent).toContain('Rust Security Core')
       expect(root.textContent).toContain('acme/sandbox-*')
-      const okBanner = root.findAll((el) => el.dataset.feedbackSlot === 'form')[0]!
+      // Form closes cleanly after creation and shows confirmation above the list
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(true)
+      const okBanner = root.findAll((el) => el.dataset.feedbackSlot === 'scopes')[0]!
+      expect(okBanner.hidden).toBe(false)
       expect(okBanner.getAttribute('aria-live')).toBe('polite')
       expect(okBanner.textContent).toContain('Created review scope "Rust Security Core"')
 
@@ -578,23 +592,26 @@ describe('mountScopesPage', () => {
       const cleanup = mountScopesPage(root as unknown as HTMLElement, { fetchImpl: fetchMock })
       await flush()
 
-      // Cancel button hidden initially
-      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.hidden).toBe(true)
+      // Form panel hidden initially
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(true)
 
-      // Click Edit on scope_backend
+      // Click Edit on scope_backend -> opens form populated with scope data
       root.findAll((el) => el.dataset.scopeEdit === 'scope_backend')[0]!.click()
       await flush()
 
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(false)
       expect(root.findAll((el) => el.id === 'vf-scope-name')[0]!.value).toBe('Core Backend Services')
       expect(root.findAll((el) => el.id === 'vf-scope-repo-pattern')[0]!.value).toBe('acme/platform-*')
       expect(root.findAll((el) => el.id === 'vf-scope-lang-go')[0]!.checked).toBe(true)
-      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.hidden).toBe(false)
+      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.textContent).toBe(
+        'Cancel Edit',
+      )
 
-      // Click Cancel Edit -> resets form and hides Cancel Edit
+      // Click Cancel Edit -> resets form and collapses form panel
       root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.click()
       await flush()
       expect(root.findAll((el) => el.id === 'vf-scope-name')[0]!.value).toBe('')
-      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.hidden).toBe(true)
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(true)
 
       // Click Edit again, change name & profile, and save via PATCH
       root.findAll((el) => el.dataset.scopeEdit === 'scope_backend')[0]!.click()
@@ -609,7 +626,7 @@ describe('mountScopesPage', () => {
       expect(patchBodies[0]?.name).toBe('Updated Backend Scope')
       expect(patchBodies[0]?.review_profile).toBe('fast')
       expect(root.textContent).toContain('Updated Backend Scope')
-      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.hidden).toBe(true)
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(true)
 
       cleanup()
     })
@@ -744,7 +761,9 @@ describe('mountScopesPage', () => {
       expect(refreshingBtn.disabled).toBe(true)
       expect(refreshingBtn.textContent).toBe('Refreshing…')
 
-      // Complete a newer POST mutation while refresh is still in flight
+      // Open create form and complete a newer POST mutation while refresh is still in flight
+      root.findAll((el) => el.dataset.newScope === 'true')[0]!.click()
+      await flush()
       root.findAll((el) => el.id === 'vf-scope-name')[0]!.input('Fresh Newer Scope')
       root.findAll((el) => el.id === 'vf-scope-repo-pattern')[0]!.input('acme/fresh')
       root.findAll((el) => el.dataset.scopesForm === 'true')[0]!.submit()
@@ -904,8 +923,9 @@ describe('mountScopesPage', () => {
       root.findAll((el) => el.dataset.scopeDelete === 'scope_backend')[0]!.click()
       await flush()
 
-      // Switched back to create mode (Cancel Edit hidden), but user's draft text is preserved!
-      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.hidden).toBe(true)
+      // Switched back to create mode (form stays open with Cancel button), preserving user's draft!
+      expect(root.findAll((el) => el.dataset.scopesFormPanel === 'true')[0]!.hidden).toBe(false)
+      expect(root.findAll((el) => el.dataset.focusKey === 'scope-form-cancel')[0]!.textContent).toBe('Cancel')
       expect(root.findAll((el) => el.id === 'vf-scope-name')[0]!.value).toBe('Unsaved Draft Kept')
       cleanup()
     })
@@ -947,9 +967,13 @@ describe('mountScopesPage', () => {
     expect(scopesSource).not.toMatch(/import\s+['"][^'"]*\.css['"]/)
   })
 
-  it('enforces dark color-scheme, WCAG AA placeholder contrast (#9ca3af), top-level [hidden], and :focus-visible outlines in scopes.css', () => {
+  it('enforces dark color-scheme, flat full-width layout, WCAG AA placeholder contrast (#9ca3af), top-level [hidden], and :focus-visible outlines in scopes.css', () => {
     expect(scopesCss).toContain('color-scheme: dark;')
+    expect(scopesCss).toContain('var(--bg-canvas, #09090b)')
     expect(scopesCss).toContain('color: #9ca3af;')
+    expect(scopesCss).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));')
+    expect(scopesCss).toContain('overflow-wrap: break-word;')
+    expect(scopesCss).toContain('flex-wrap: wrap;')
     expect(scopesCss).toMatch(/^\[hidden\],/m)
     expect(scopesCss).toContain('.vf-scopes-root [hidden]')
     expect(scopesCss).toContain('display: none !important;')

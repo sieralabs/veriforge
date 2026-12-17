@@ -507,9 +507,9 @@ type ScopeFormDraft = {
 }
 
 function profilePillClass(profile: ScopeReviewProfile): string {
-  if (profile === 'strict') return 'vf-scopes-profile-pill is-strict'
-  if (profile === 'fast') return 'vf-scopes-profile-pill is-fast'
-  return 'vf-scopes-profile-pill is-balanced'
+  if (profile === 'strict') return 'vf-scopes-profile-tag is-strict'
+  if (profile === 'fast') return 'vf-scopes-profile-tag is-fast'
+  return 'vf-scopes-profile-tag is-balanced'
 }
 
 export function mountScopesPage(
@@ -552,10 +552,13 @@ export function mountScopesPage(
   let yamlPreview = ''
   let viewMode: ScopeViewMode = 'visual'
 
+  let formOpen = false
   let editingScopeId: string | null = null
   let formDirty = false
   let savingForm = false
   let copyingYaml = false
+  let pendingFocusKey: string | null = null
+  let shouldScrollForm = false
 
   let scopesFeedback: FeedbackMessage | null = null
   let formFeedback: FeedbackMessage | null = null
@@ -806,8 +809,10 @@ export function mountScopesPage(
       if (editingScopeId === scope.id) {
         if (!formDirty) {
           resetFormDraft()
+          formOpen = false
         } else {
           editingScopeId = null
+          formOpen = true
           formFeedback = {
             tone: 'ok',
             message: 'The scope you were editing was deleted. Your unsaved draft was kept as a new scope.',
@@ -910,7 +915,9 @@ export function mountScopesPage(
         scopes = scopes.map((item) => (item.id === updated.id ? updated : item))
         yamlPreview = yaml_preview
         resetFormDraft()
-        formFeedback = {
+        formOpen = false
+        formFeedback = null
+        scopesFeedback = {
           tone: 'ok',
           message: `Updated review scope "${updated.name}".`,
         }
@@ -940,7 +947,9 @@ export function mountScopesPage(
         scopes = [created, ...scopes.filter((item) => item.id !== created.id)]
         yamlPreview = yaml_preview
         resetFormDraft()
-        formFeedback = {
+        formOpen = false
+        formFeedback = null
+        scopesFeedback = {
           tone: 'ok',
           message: `Created review scope "${created.name}".`,
         }
@@ -965,38 +974,92 @@ export function mountScopesPage(
     }
   }
 
-  function buildScopeCard(scope: WorkspaceScope, rSignal: AbortSignal): HTMLElement {
+  function buildScopeRow(scope: WorkspaceScope, rSignal: AbortSignal): HTMLElement {
     const busy = isScopeBusy(scope.id)
     const toggling = togglingScopeIds.has(scope.id)
     const deleting = deletingScopeIds.has(scope.id)
-    const isEditing = editingScopeId === scope.id
+    const isEditing = formOpen && editingScopeId === scope.id
 
-    const card = el(
+    const row = el(
       'article',
       undefined,
-      `vf-scopes-card${scope.enabled ? '' : ' is-disabled'}${isEditing ? ' is-editing' : ''}`,
+      `vf-scopes-row${scope.enabled ? '' : ' is-disabled'}${isEditing ? ' is-editing' : ''}`,
     )
-    card.dataset.scopeId = scope.id
+    row.dataset.scopeId = scope.id
 
-    const topRow = el('div', undefined, 'vf-scopes-card-head')
-    const titleWrap = el('div', undefined, 'vf-scopes-card-title-wrap')
-    const title = el('h3', scope.name, 'vf-scopes-card-title')
-    const badgeRow = el('div', undefined, 'vf-scopes-card-badges')
+    const mainCol = el('div', undefined, 'vf-scopes-row-main')
 
-    const repoPill = el('span', scope.repo_pattern, 'vf-scopes-repo-pill')
-    repoPill.dataset.scopeRepoPattern = scope.repo_pattern
+    const titleLine = el('div', undefined, 'vf-scopes-row-title-line')
+    const title = el('h3', scope.name, 'vf-scopes-row-title')
+    const repoText = el('span', scope.repo_pattern, 'vf-scopes-row-repo')
+    repoText.dataset.scopeRepoPattern = scope.repo_pattern
 
-    const profilePill = el(
+    const profileTag = el(
       'span',
       REVIEW_PROFILE_LABELS[scope.review_profile],
       profilePillClass(scope.review_profile),
     )
-    profilePill.dataset.scopeProfile = scope.review_profile
+    profileTag.dataset.scopeProfile = scope.review_profile
 
-    badgeRow.append(repoPill, profilePill)
-    titleWrap.append(title, badgeRow)
+    titleLine.append(title, repoText, profileTag)
+    mainCol.append(titleLine)
 
-    const actions = el('div', undefined, 'vf-scopes-card-actions')
+    if (scope.description.trim()) {
+      mainCol.append(el('p', scope.description.trim(), 'vf-scopes-row-desc'))
+    }
+
+    const metaLine = el('div', undefined, 'vf-scopes-row-meta')
+
+    const langsSpan = el('span', undefined, 'vf-scopes-meta-group')
+    if (scope.language_presets.length > 0) {
+      scope.language_presets.forEach((preset, idx) => {
+        if (idx > 0) langsSpan.append(', ')
+        const langItem = el('span', LANGUAGE_PRESET_LABELS[preset], 'vf-scopes-meta-lang')
+        langItem.dataset.langChip = preset
+        langsSpan.append(langItem)
+      })
+    } else {
+      langsSpan.append(el('span', 'All languages', 'vf-scopes-meta-muted'))
+    }
+    metaLine.append(langsSpan)
+
+    const makeSep = (): HTMLElement => {
+      const sep = el('span', '·', 'vf-scopes-meta-sep')
+      sep.setAttribute('aria-hidden', 'true')
+      return sep
+    }
+
+    if (scope.include_paths.length > 0) {
+      metaLine.append(
+        makeSep(),
+        el('span', `Include: ${scope.include_paths.join(', ')}`, 'vf-scopes-meta-path is-include'),
+      )
+    }
+    if (scope.exclude_paths.length > 0) {
+      metaLine.append(
+        makeSep(),
+        el('span', `Exclude: ${scope.exclude_paths.join(', ')}`, 'vf-scopes-meta-path is-exclude'),
+      )
+    }
+    metaLine.append(
+      makeSep(),
+      el('span', `Updated ${formatDate(scope.updated_at)}`, 'vf-scopes-meta-updated'),
+    )
+    mainCol.append(metaLine)
+
+    if (scope.custom_instructions.trim()) {
+      const excerptBox = el('p', undefined, 'vf-scopes-row-excerpt')
+      const excerptLabel = el('span', 'Custom Instructions: ', 'vf-scopes-excerpt-label')
+      const excerptBody = el(
+        'span',
+        truncateExcerpt(scope.custom_instructions, 160),
+        'vf-scopes-excerpt-body',
+      )
+      excerptBox.append(excerptLabel, excerptBody)
+      mainCol.append(excerptBox)
+    }
+
+    const actions = el('div', undefined, 'vf-scopes-row-actions')
 
     const toggleLabel = toggling ? 'Updating…' : scope.enabled ? 'Enabled' : 'Disabled'
     const toggleBtn = el(
@@ -1026,21 +1089,24 @@ export function mountScopesPage(
     )
 
     const editLabel = isEditing ? 'Editing' : 'Edit'
-    const editBtn = el('button', editLabel, 'vf-scopes-btn vf-scopes-btn-secondary') as HTMLButtonElement
+    const editBtn = el('button', editLabel, 'vf-scopes-btn vf-scopes-btn-ghost') as HTMLButtonElement
     editBtn.type = 'button'
-    editBtn.disabled = busy || savingForm
+    editBtn.disabled = busy || savingForm || isEditing
     editBtn.setAttribute('aria-label', `${editLabel} ${scope.name}`)
     editBtn.dataset.focusKey = `scope-edit-${scope.id}`
     editBtn.dataset.scopeEdit = scope.id
     editBtn.addEventListener(
       'click',
       () => {
-        if (isScopeBusy(scope.id) || savingForm) return
+        if (isScopeBusy(scope.id) || savingForm || (formOpen && editingScopeId === scope.id)) return
         editingScopeId = scope.id
+        formOpen = true
         formDirty = false
         syncDraftFromScope(scope)
         formFeedback = null
         viewMode = 'visual'
+        pendingFocusKey = 'scope-form-name'
+        shouldScrollForm = true
         renderPage()
       },
       { signal: rSignal },
@@ -1062,71 +1128,24 @@ export function mountScopesPage(
     )
 
     actions.append(toggleBtn, editBtn, deleteBtn)
-    topRow.append(titleWrap, actions)
-    card.append(topRow)
+    row.append(mainCol, actions)
 
-    if (scope.description.trim()) {
-      const desc = el('p', scope.description.trim(), 'vf-scopes-card-desc')
-      card.append(desc)
-    }
-
-    const presetsRow = el('div', undefined, 'vf-scopes-chips-row')
-    if (scope.language_presets.length > 0) {
-      for (const preset of scope.language_presets) {
-        const chip = el('span', LANGUAGE_PRESET_LABELS[preset], 'vf-scopes-lang-chip')
-        chip.dataset.langChip = preset
-        presetsRow.append(chip)
-      }
-    } else {
-      const anyChip = el('span', 'All languages', 'vf-scopes-lang-chip is-muted')
-      presetsRow.append(anyChip)
-    }
-    card.append(presetsRow)
-
-    if (scope.include_paths.length > 0 || scope.exclude_paths.length > 0) {
-      const pathsRow = el('div', undefined, 'vf-scopes-paths-row')
-      for (const inc of scope.include_paths) {
-        const pill = el('span', `Include: ${inc}`, 'vf-scopes-path-pill is-include')
-        pathsRow.append(pill)
-      }
-      for (const exc of scope.exclude_paths) {
-        const pill = el('span', `Exclude: ${exc}`, 'vf-scopes-path-pill is-exclude')
-        pathsRow.append(pill)
-      }
-      card.append(pathsRow)
-    }
-
-    if (scope.custom_instructions.trim()) {
-      const excerptBox = el('div', undefined, 'vf-scopes-instructions-excerpt')
-      const excerptLabel = el('span', 'Custom Instructions: ', 'vf-scopes-excerpt-label')
-      const excerptBody = el(
-        'span',
-        truncateExcerpt(scope.custom_instructions, 140),
-        'vf-scopes-excerpt-body',
-      )
-      excerptBox.append(excerptLabel, excerptBody)
-      card.append(excerptBox)
-    }
-
-    const metaRow = el('div', undefined, 'vf-scopes-card-meta')
-    metaRow.append(
-      el('span', `Updated ${formatDate(scope.updated_at)}`, 'vf-scopes-meta-item'),
-    )
-    card.append(metaRow)
-
-    return card
+    return row
   }
 
   function buildEditorForm(rSignal: AbortSignal): HTMLElement {
     const isEditing = editingScopeId !== null
     const editingBusy = editingScopeId ? isScopeBusy(editingScopeId) : false
 
-    const panel = el('section', undefined, 'vf-scopes-panel vf-scopes-form-panel')
+    const panel = el('section', undefined, 'vf-scopes-form-panel')
     panel.dataset.scopesFormPanel = 'true'
+    panel.hidden = !formOpen
 
+    const panelHead = el('div', undefined, 'vf-scopes-form-head')
+    const headCopy = el('div', undefined, 'vf-scopes-form-head-copy')
     const heading = el(
       'h2',
-      isEditing ? 'Edit Rule Scope' : 'Create Rule Scope',
+      isEditing ? 'Edit Scope Rule' : 'New Scope Rule',
       'vf-scopes-section-title',
     )
     const sub = el(
@@ -1136,6 +1155,27 @@ export function mountScopesPage(
         : 'Define repository patterns, language stack presets, and custom review instructions.',
       'vf-scopes-section-sub',
     )
+    headCopy.append(heading, sub)
+
+    const closeBtn = el('button', 'Close', 'vf-scopes-btn vf-scopes-btn-ghost') as HTMLButtonElement
+    closeBtn.type = 'button'
+    closeBtn.disabled = savingForm
+    closeBtn.dataset.focusKey = 'scope-form-close'
+    closeBtn.dataset.scopesFormClose = 'true'
+    closeBtn.setAttribute('aria-label', 'Close scope rule form')
+    closeBtn.addEventListener(
+      'click',
+      () => {
+        if (savingForm) return
+        resetFormDraft()
+        formOpen = false
+        formFeedback = null
+        pendingFocusKey = 'scopes-new-rule'
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+    panelHead.append(headCopy, closeBtn)
 
     const feedbackBox = buildFeedbackBanner(formFeedback, 'form')
 
@@ -1151,7 +1191,9 @@ export function mountScopesPage(
       { signal: rSignal },
     )
 
-    // Rule Name
+    // Top 2-column row: Rule Name + Repository Pattern side-by-side
+    const topFieldsGrid = el('div', undefined, 'vf-scopes-two-col')
+
     const nameField = el('div', undefined, 'vf-scopes-field')
     const nameLabel = el('label', 'Rule Name', 'vf-scopes-label') as HTMLLabelElement
     nameLabel.htmlFor = 'vf-scope-name'
@@ -1173,7 +1215,6 @@ export function mountScopesPage(
     )
     nameField.append(nameLabel, nameInput)
 
-    // Repository Pattern
     const repoField = el('div', undefined, 'vf-scopes-field')
     const repoLabel = el('label', 'Repository Pattern', 'vf-scopes-label') as HTMLLabelElement
     repoLabel.htmlFor = 'vf-scope-repo-pattern'
@@ -1200,6 +1241,8 @@ export function mountScopesPage(
     )
     repoField.append(repoLabel, repoInput, repoHint)
 
+    topFieldsGrid.append(nameField, repoField)
+
     // Description
     const descField = el('div', undefined, 'vf-scopes-field')
     const descLabel = el('label', 'Description', 'vf-scopes-label') as HTMLLabelElement
@@ -1222,7 +1265,7 @@ export function mountScopesPage(
     )
     descField.append(descLabel, descInput)
 
-    // Review Profile selector cards (radio group)
+    // Review Profile roomy 3-column horizontal selector (radio group)
     const profileFieldset = el('fieldset', undefined, 'vf-scopes-fieldset')
     const profileLegend = el('legend', 'Review Profile', 'vf-scopes-legend')
     const profileGrid = el('div', undefined, 'vf-scopes-profile-grid')
@@ -1232,7 +1275,7 @@ export function mountScopesPage(
       const cardLabel = el(
         'label',
         undefined,
-        `vf-scopes-profile-card${selected ? ' is-selected' : ''}`,
+        `vf-scopes-profile-option${selected ? ' is-selected' : ''}`,
       ) as HTMLLabelElement
       cardLabel.htmlFor = `vf-scope-profile-${option.id}`
       cardLabel.dataset.profileCard = option.id
@@ -1267,21 +1310,23 @@ export function mountScopesPage(
     }
     profileFieldset.append(profileLegend, profileGrid)
 
-    // 6 Language Stack Presets checkboxes
+    // 6 Language Stack Presets — compact inline pill/chip checkboxes
     const langFieldset = el('fieldset', undefined, 'vf-scopes-fieldset')
     const langLegend = el('legend', 'Language Stack Presets', 'vf-scopes-legend')
-    const langGrid = el('div', undefined, 'vf-scopes-lang-grid')
+    const langChips = el('div', undefined, 'vf-scopes-lang-chips')
 
     for (const preset of SCOPE_LANGUAGE_PRESETS) {
       const checked = formDraft.language_presets.includes(preset.id)
       const presetLabel = el(
         'label',
         undefined,
-        `vf-scopes-lang-card${checked ? ' is-selected' : ''}`,
+        `vf-scopes-lang-pill${checked ? ' is-selected' : ''}`,
       ) as HTMLLabelElement
       presetLabel.htmlFor = `vf-scope-lang-${preset.id}`
       presetLabel.dataset.langCard = preset.id
+      presetLabel.setAttribute('title', preset.hint)
 
+      const hintId = `vf-scope-lang-hint-${preset.id}`
       const checkbox = el('input', undefined, 'vf-scopes-checkbox') as HTMLInputElement
       checkbox.type = 'checkbox'
       checkbox.name = 'language_presets'
@@ -1289,6 +1334,7 @@ export function mountScopesPage(
       checkbox.value = preset.id
       checkbox.checked = checked
       checkbox.disabled = savingForm
+      checkbox.setAttribute('aria-describedby', hintId)
       checkbox.dataset.focusKey = `scope-form-lang-${preset.id}`
       checkbox.addEventListener(
         'change',
@@ -1308,16 +1354,12 @@ export function mountScopesPage(
         { signal: rSignal },
       )
 
-      const copy = el('span', undefined, 'vf-scopes-lang-copy')
-      copy.append(
-        el('span', preset.label, 'vf-scopes-lang-name'),
-        el('span', preset.hint, 'vf-scopes-lang-hint'),
-      )
-
-      presetLabel.append(checkbox, copy)
-      langGrid.append(presetLabel)
+      const hintSr = el('span', ` (${preset.hint})`, 'vf-scopes-sr-only')
+      hintSr.id = hintId
+      presetLabel.append(checkbox, el('span', preset.label, 'vf-scopes-lang-name'), hintSr)
+      langChips.append(presetLabel)
     }
-    langFieldset.append(langLegend, langGrid)
+    langFieldset.append(langLegend, langChips)
 
     // Include & Exclude Paths
     const pathsGrid = el('div', undefined, 'vf-scopes-two-col')
@@ -1377,7 +1419,7 @@ export function mountScopesPage(
     const instrTextarea = el('textarea', undefined, 'vf-scopes-textarea') as HTMLTextAreaElement
     instrTextarea.id = 'vf-scope-custom-instructions'
     instrTextarea.name = 'custom_instructions'
-    instrTextarea.rows = 4
+    instrTextarea.rows = 3
     instrTextarea.placeholder =
       'e.g. Require parameterized queries for all Postgres calls and flag unauthenticated admin endpoints.'
     instrTextarea.value = formDraft.custom_instructions
@@ -1393,7 +1435,9 @@ export function mountScopesPage(
     )
     instrField.append(instrLabel, instrTextarea)
 
-    // Enabled checkbox
+    // Footer: Enabled checkbox + Cancel / Submit
+    const formFooter = el('div', undefined, 'vf-scopes-form-footer')
+
     const enabledRow = el('label', undefined, 'vf-scopes-enabled-row') as HTMLLabelElement
     enabledRow.htmlFor = 'vf-scope-enabled'
     const enabledCheck = el('input', undefined, 'vf-scopes-checkbox') as HTMLInputElement
@@ -1416,8 +1460,28 @@ export function mountScopesPage(
       el('span', 'Enable this review scope immediately on matching pull requests'),
     )
 
-    // Actions
     const formActions = el('div', undefined, 'vf-scopes-form-actions')
+    const cancelBtn = el(
+      'button',
+      isEditing ? 'Cancel Edit' : 'Cancel',
+      'vf-scopes-btn vf-scopes-btn-secondary',
+    ) as HTMLButtonElement
+    cancelBtn.type = 'button'
+    cancelBtn.disabled = savingForm
+    cancelBtn.dataset.focusKey = 'scope-form-cancel'
+    cancelBtn.addEventListener(
+      'click',
+      () => {
+        if (savingForm) return
+        resetFormDraft()
+        formOpen = false
+        formFeedback = null
+        pendingFocusKey = 'scopes-new-rule'
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+
     const submitLabel = savingForm
       ? 'Saving…'
       : isEditing
@@ -1432,41 +1496,20 @@ export function mountScopesPage(
     submitBtn.disabled = savingForm || editingBusy
     submitBtn.dataset.focusKey = 'scope-form-submit'
 
-    const cancelBtn = el(
-      'button',
-      'Cancel Edit',
-      'vf-scopes-btn vf-scopes-btn-secondary',
-    ) as HTMLButtonElement
-    cancelBtn.type = 'button'
-    cancelBtn.hidden = !isEditing
-    cancelBtn.disabled = savingForm
-    cancelBtn.dataset.focusKey = 'scope-form-cancel'
-    cancelBtn.addEventListener(
-      'click',
-      () => {
-        if (savingForm) return
-        resetFormDraft()
-        formFeedback = null
-        renderPage()
-      },
-      { signal: rSignal },
-    )
-
-    formActions.append(submitBtn, cancelBtn)
+    formActions.append(cancelBtn, submitBtn)
+    formFooter.append(enabledRow, formActions)
 
     form.append(
-      nameField,
-      repoField,
+      topFieldsGrid,
       descField,
       profileFieldset,
       langFieldset,
       pathsGrid,
       instrField,
-      enabledRow,
-      formActions,
+      formFooter,
     )
 
-    panel.append(heading, sub, feedbackBox, form)
+    panel.append(panelHead, feedbackBox, form)
     return panel
   }
 
@@ -1541,20 +1584,20 @@ export function mountScopesPage(
     const header = el('header', undefined, 'vf-scopes-header')
     const headerCopy = el('div', undefined, 'vf-scopes-header-copy')
 
-    const kickerRow = el('div', undefined, 'vf-scopes-kicker-row')
+    const titleRow = el('div', undefined, 'vf-scopes-title-row')
+    const h1 = buildFocusableHeading('Review Rules & Repo Scopes', 'scopes-heading')
     const badge = el('span', undefined, 'vf-scopes-live-badge')
     const dot = el('span', undefined, 'vf-scopes-live-dot')
     dot.setAttribute('aria-hidden', 'true')
     badge.append(dot, 'Live · Tenant Isolated')
-    kickerRow.append(badge)
+    titleRow.append(h1, badge)
 
-    const h1 = buildFocusableHeading('Review Rules & Repo Scopes', 'scopes-heading')
     const subtitle = el(
       'p',
       'Group your repositories by language stack, path filters, and review strictness — without digging through 60 individual linter switches.',
       'vf-scopes-subtitle',
     )
-    headerCopy.append(kickerRow, h1, subtitle)
+    headerCopy.append(titleRow, subtitle)
 
     const headerControls = el('div', undefined, 'vf-scopes-header-controls')
 
@@ -1636,10 +1679,46 @@ export function mountScopesPage(
       { signal: rSignal },
     )
 
-    headerControls.append(modeSwitch, toolbarCopyBtn, refreshBtn)
+    const newScopeBtn = el(
+      'button',
+      '+ New Scope Rule',
+      'vf-scopes-btn vf-scopes-btn-primary',
+    ) as HTMLButtonElement
+    newScopeBtn.type = 'button'
+    newScopeBtn.disabled = savingForm
+    newScopeBtn.dataset.newScope = 'true'
+    newScopeBtn.dataset.focusKey = 'scopes-new-rule'
+    newScopeBtn.setAttribute(
+      'aria-expanded',
+      formOpen && editingScopeId === null && viewMode === 'visual' ? 'true' : 'false',
+    )
+    newScopeBtn.addEventListener(
+      'click',
+      () => {
+        if (savingForm) return
+        if (formOpen && editingScopeId === null && viewMode === 'visual') {
+          formOpen = false
+          formFeedback = null
+          renderPage()
+          return
+        }
+        if (editingScopeId !== null) {
+          resetFormDraft()
+        }
+        formOpen = true
+        viewMode = 'visual'
+        formFeedback = null
+        pendingFocusKey = 'scope-form-name'
+        shouldScrollForm = true
+        renderPage()
+      },
+      { signal: rSignal },
+    )
+
+    headerControls.append(modeSwitch, toolbarCopyBtn, refreshBtn, newScopeBtn)
     header.append(headerCopy, headerControls)
 
-    // KPI Summary Strip
+    // Single Hairline-Divided Horizontal KPI Strip
     const activeCount = scopes.filter((s) => s.enabled).length
     const strictCount = scopes.filter((s) => s.review_profile === 'strict').length
     const uniquePresets = new Set<ScopeLanguagePreset>()
@@ -1656,8 +1735,8 @@ export function mountScopesPage(
       { label: 'Strict Profile', value: String(strictCount), tone: strictCount > 0 ? 'warn' : undefined },
     ]
     for (const item of kpiData) {
-      const kpiCard = el('div', undefined, 'vf-scopes-kpi-card')
-      kpiCard.append(
+      const kpiCell = el('div', undefined, 'vf-scopes-kpi')
+      kpiCell.append(
         el('span', item.label, 'vf-scopes-kpi-label'),
         el(
           'strong',
@@ -1665,7 +1744,7 @@ export function mountScopesPage(
           item.tone ? `vf-scopes-kpi-value is-${item.tone}` : 'vf-scopes-kpi-value',
         ),
       )
-      kpis.append(kpiCard)
+      kpis.append(kpiCell)
     }
 
     // Toolbar copy feedback when in Visual mode (YAML panel displays its own banner in YAML mode)
@@ -1674,45 +1753,63 @@ export function mountScopesPage(
       'toolbar-yaml',
     )
 
-    // Visual Editor Grid
-    const visualGrid = el('div', undefined, 'vf-scopes-visual-grid')
-    visualGrid.dataset.scopesVisualPanel = 'true'
-    visualGrid.hidden = viewMode !== 'visual'
+    // Single Full-Width Column Visual Stack (toggleable form above + flat hairline list below)
+    const visualStack = el('div', undefined, 'vf-scopes-visual-stack')
+    visualStack.dataset.scopesVisualPanel = 'true'
+    visualStack.hidden = viewMode !== 'visual'
 
-    const listPanel = el('section', undefined, 'vf-scopes-panel vf-scopes-list-panel')
+    const formPanel = buildEditorForm(rSignal)
+
+    const listSection = el('section', undefined, 'vf-scopes-list-section')
     const listHead = el('div', undefined, 'vf-scopes-list-head')
     listHead.append(
       el('h2', 'Configured Repo Scopes', 'vf-scopes-section-title'),
-      el('span', `${scopes.length} ${scopes.length === 1 ? 'scope' : 'scopes'}`, 'vf-scopes-count-pill'),
+      el('span', `${scopes.length} ${scopes.length === 1 ? 'scope' : 'scopes'}`, 'vf-scopes-count-meta'),
     )
     const listFeedback = buildFeedbackBanner(scopesFeedback, 'scopes')
 
-    listPanel.append(listHead, listFeedback)
+    listSection.append(listHead, listFeedback)
 
     if (scopes.length === 0) {
       const empty = el(
         'div',
-        'No repository scopes yet. Create your first rule scope on the right to target repos with language presets, path filters, and custom instructions.',
+        'No repository scopes yet. Click "+ New Scope Rule" above to target repos with language presets, path filters, and custom instructions.',
         'vf-scopes-empty',
       )
-      listPanel.append(empty)
+      listSection.append(empty)
     } else {
-      const cardsWrap = el('div', undefined, 'vf-scopes-cards-list')
+      const rowsWrap = el('div', undefined, 'vf-scopes-rows')
       for (const scope of scopes) {
-        cardsWrap.append(buildScopeCard(scope, rSignal))
+        rowsWrap.append(buildScopeRow(scope, rSignal))
       }
-      listPanel.append(cardsWrap)
+      listSection.append(rowsWrap)
     }
 
-    const formPanel = buildEditorForm(rSignal)
-    visualGrid.append(listPanel, formPanel)
+    visualStack.append(formPanel, listSection)
 
     // YAML Preview Panel
     const yamlPanel = buildYamlPreviewPanel(rSignal)
 
-    root.append(header, kpis, toolbarFeedback, visualGrid, yamlPanel)
+    root.append(header, kpis, toolbarFeedback, visualStack, yamlPanel)
     container.replaceChildren(root)
-    restoreActiveFocus(container, focusSnapshot)
+
+    if (pendingFocusKey) {
+      const focusKey = pendingFocusKey
+      const doScroll = shouldScrollForm
+      pendingFocusKey = null
+      shouldScrollForm = false
+      const target = findFocusableBySnapshot(container, { focusKey })
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: !doScroll })
+      } else {
+        restoreActiveFocus(container, focusSnapshot)
+      }
+      if (doScroll && typeof formPanel.scrollIntoView === 'function') {
+        formPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+    } else {
+      restoreActiveFocus(container, focusSnapshot)
+    }
   }
 
   async function loadScopes(isRefresh: boolean): Promise<void> {
@@ -1747,13 +1844,23 @@ export function mountScopesPage(
       refreshing = false
       inFlightLoadEpoch = null
 
-      // Preserve user edits whenever formDirty is true!
-      if (!formDirty && editingScopeId) {
+      // Preserve user edits whenever formDirty is true; detach stale editingScopeId if removed remotely.
+      if (editingScopeId) {
         const refreshed = scopes.find((item) => item.id === editingScopeId)
-        if (refreshed) {
+        if (!refreshed) {
+          if (formDirty) {
+            editingScopeId = null
+            formOpen = true
+            formFeedback = {
+              tone: 'ok',
+              message: 'The scope you were editing is no longer present. Your unsaved draft was kept as a new scope.',
+            }
+          } else {
+            resetFormDraft()
+            formOpen = false
+          }
+        } else if (!formDirty) {
           syncDraftFromScope(refreshed)
-        } else {
-          resetFormDraft()
         }
       }
 
