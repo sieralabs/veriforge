@@ -14,11 +14,56 @@ export type DocsNavItem = Readonly<{
   num: string
   label: string
   keywords: string
+  badge?: 'Live' | 'Mockup'
 }>
 
 export type DocsNavGroup = Readonly<{
   heading: string
   items: readonly DocsNavItem[]
+}>
+
+export type DocsProductTab = Readonly<{
+  id: string
+  label: string
+  sectionIds: readonly string[]
+  targetSectionId: string
+}>
+
+export type DocsQuickstartTab = Readonly<{
+  id: 'cli' | 'http' | 'sdk' | 'mcp'
+  label: string
+  codeLabel: string
+  copyLabel: string
+  code: string
+}>
+
+export type DocsOverviewCard = Readonly<{
+  title: string
+  description: string
+  href: string
+  routeLabel: string
+  badge: 'Live' | 'Mockup'
+  icon: DocsIconKind
+  featured?: boolean
+  sectionId?: string
+  secondaryHref?: string
+  secondaryLabel?: string
+  secondarySectionId?: string
+}>
+
+export type DocsIntegrationModeRow = Readonly<{
+  mode: string
+  auth: string
+  limits: string
+  bestFor: string
+  status: 'Live'
+}>
+
+export type DocsFeatureStatusRow = Readonly<{
+  feature: string
+  surface: string
+  status: 'Live' | 'Mockup'
+  notes: string
 }>
 
 export type DocsApiRow = Readonly<{
@@ -45,38 +90,65 @@ export type DocsFaqItem = Readonly<{
   answer: string
 }>
 
+export type DocsTocItem = Readonly<{
+  id: string
+  num: string
+  label: string
+  badge?: 'Live' | 'Mockup'
+}>
+
+export type DocsIconKind =
+  | 'rocket'
+  | 'review'
+  | 'eval'
+  | 'github'
+  | 'search'
+  | 'copy'
+  | 'verify'
+  | 'shield'
+  | 'terminal'
+  | 'database'
+  | 'layers'
+  | 'info'
+  | 'tip'
+  | 'warning'
+  | 'chevron'
+  | 'list'
+  | 'thumb-up'
+  | 'thumb-down'
+
 export const DOCS_NAV_GROUPS: readonly DocsNavGroup[] = [
   {
-    heading: 'Getting Started',
+    heading: 'Start Here',
     items: [
       { id: 'overview', num: '01', label: 'Overview', keywords: 'architecture services summary open access' },
       {
         id: 'getting-started',
         num: '02',
         label: 'Getting Started',
-        keywords: 'quickstart github app install cli npx curl no-key',
+        keywords: 'quickstart github app install cli npx curl no-key stepper',
       },
     ],
   },
   {
-    heading: 'How It Works',
+    heading: 'Core Products',
     items: [
       {
         id: 'how-review-works',
         num: '03',
         label: 'How Review Works',
-        keywords: 'chunking 2m 400k 200k 50 files citation verification coverage bug bank missed findings',
+        keywords: 'chunking 2m 400k 200k 50 files citation verification coverage bug bank missed findings eval',
       },
       {
         id: 'workspace-security',
         num: '04',
         label: 'Workspace & Security',
-        keywords: 'e2b sandbox coding agent python node osv dependencies runtime rules 9 rules',
+        keywords: 'e2b sandbox coding agent python node osv dependencies runtime rules 9 rules sca',
       },
     ],
   },
   {
-    heading: 'Packages & API',
+    heading: 'Developer Tools',
     items: [
       {
         id: 'cli-sdk-mcp',
@@ -123,21 +195,373 @@ export const DOCS_NAV_GROUPS: readonly DocsNavGroup[] = [
   },
 ] as const
 
+export const DOCS_ROADMAP_NAV_ITEM: DocsNavItem = {
+  id: 'roadmap-mockups',
+  num: '11',
+  label: 'Roadmap Mockups',
+  badge: 'Mockup',
+  keywords:
+    'roadmap mockup mockups planned dashboard triage automations slack bot analytics scopes attack surface supply chain billing',
+} as const
+
 export const DOCS_SECTION_IDS: readonly string[] = DOCS_NAV_GROUPS.flatMap((group) =>
   group.items.map((item) => item.id),
 )
+
+export const DOCS_ALL_NAV_ITEMS: readonly DocsNavItem[] = [
+  ...DOCS_NAV_GROUPS.flatMap((group) => group.items),
+  DOCS_ROADMAP_NAV_ITEM,
+]
+
+export const DOCS_TOC_ITEMS: readonly DocsTocItem[] = DOCS_ALL_NAV_ITEMS.map((item) => ({
+  id: item.id,
+  num: item.num,
+  label: item.label,
+  ...(item.badge ? { badge: item.badge } : {}),
+}))
+
+export const DOCS_PRODUCT_TABS: readonly DocsProductTab[] = [
+  {
+    id: 'all',
+    label: 'All Docs',
+    sectionIds: DOCS_ALL_NAV_ITEMS.map((item) => item.id),
+    targetSectionId: 'overview',
+  },
+  {
+    id: 'quickstart',
+    label: 'Quickstart',
+    sectionIds: ['overview', 'getting-started'],
+    targetSectionId: 'getting-started',
+  },
+  {
+    id: 'pr-review',
+    label: 'PR Review',
+    sectionIds: ['how-review-works'],
+    targetSectionId: 'how-review-works',
+  },
+  {
+    id: 'verify-citations',
+    label: 'Verify & Citations',
+    sectionIds: ['overview', 'how-review-works'],
+    targetSectionId: 'how-review-works',
+  },
+  {
+    id: 'secure',
+    label: 'Secure',
+    sectionIds: ['workspace-security'],
+    targetSectionId: 'workspace-security',
+  },
+  {
+    id: 'cli-sdk-mcp',
+    label: 'CLI, SDK & MCP',
+    sectionIds: ['cli-sdk-mcp'],
+    targetSectionId: 'cli-sdk-mcp',
+  },
+  {
+    id: 'api',
+    label: 'API',
+    sectionIds: ['api-reference'],
+    targetSectionId: 'api-reference',
+  },
+  {
+    id: 'github-app',
+    label: 'GitHub App',
+    sectionIds: ['github-app'],
+    targetSectionId: 'github-app',
+  },
+  {
+    id: 'bug-bank-eval',
+    label: 'Bug Bank & Eval',
+    sectionIds: ['how-review-works', 'limitations'],
+    targetSectionId: 'how-review-works',
+  },
+  {
+    id: 'self-hosting',
+    label: 'Self-Hosting',
+    sectionIds: ['configuration', 'limitations', 'roadmap-mockups', 'faq'],
+    targetSectionId: 'configuration',
+  },
+] as const
+
+export const DOCS_OVERVIEW_CARDS: readonly DocsOverviewCard[] = [
+  {
+    title: 'Open PR Review',
+    description:
+      'Submit any public GitHub PR URL or unified diff for deterministic citation-verified code review. Explicit chunk & file coverage disclosed on every run — $0 open access with zero signup or API key.',
+    href: '/review',
+    routeLabel: '/review',
+    badge: 'Live',
+    icon: 'review',
+    featured: true,
+    secondaryHref: '/docs#how-review-works',
+    secondaryLabel: 'How verification works',
+    secondarySectionId: 'how-review-works',
+  },
+  {
+    title: 'Citation Verification',
+    description:
+      'Paste raw diffs or source files at /verify. Every finding quote is checked verbatim against submitted lines (±5 line drift repair); ungrounded findings are dropped.',
+    href: '/verify',
+    routeLabel: '/verify',
+    badge: 'Live',
+    icon: 'verify',
+  },
+  {
+    title: 'Security Gateway & SCA',
+    description:
+      'Browser-local OSV.dev dependency scanning across npm, Go, Rust, and Python manifests plus 9 deterministic static runtime security rules at 0 server quota.',
+    href: '/secure',
+    routeLabel: '/secure',
+    badge: 'Live',
+    icon: 'shield',
+  },
+  {
+    title: 'Coding Agent & Sandbox',
+    description:
+      'Stateless multi-file coding turns paired with ephemeral no-internet E2B Python 3.11 / Node 20 execution (10s cap, immediate teardown).',
+    href: '/workspace',
+    routeLabel: '/workspace',
+    badge: 'Live',
+    icon: 'terminal',
+  },
+  {
+    title: 'Self-Learning Bug Bank',
+    description:
+      '362 embedded seed patterns retrieved via 384-dim HashedNGramEmbedder, plus operator missed-finding adjudication & promotion.',
+    href: '/missed-findings',
+    routeLabel: '/missed-findings',
+    badge: 'Live',
+    icon: 'database',
+  },
+  {
+    title: 'CLI · SDK · MCP',
+    description:
+      'Published @sieralabsveriforge/*@0.1.0 packages for local git diff CI gating, programmatic TypeScript calls, and stdio MCP agent tools.',
+    href: '/docs#cli-sdk-mcp',
+    routeLabel: '#cli-sdk-mcp',
+    badge: 'Live',
+    icon: 'layers',
+    sectionId: 'cli-sdk-mcp',
+  },
+] as const
+
+export const DOCS_QUICKSTART_TABS: readonly DocsQuickstartTab[] = [
+  {
+    id: 'cli',
+    label: 'CLI (npx)',
+    codeLabel: 'bash · @sieralabsveriforge/cli@0.1.0',
+    copyLabel: 'Copy CLI quickstart commands',
+    code: [
+      '# Review local uncommitted changes against https://veriforge.sieralabs.com',
+      'npx -y @sieralabsveriforge/cli@0.1.0 review',
+      '',
+      '# Gate CI on staged or branch changes (exit code 1 if findings >= high)',
+      'npx -y @sieralabsveriforge/cli@0.1.0 review --base origin/main --fail-on high',
+    ].join('\n'),
+  },
+  {
+    id: 'http',
+    label: 'HTTP API (curl)',
+    codeLabel: 'bash · Open HTTP API (submit + poll)',
+    copyLabel: 'Copy Open HTTP API curl commands',
+    code: [
+      INSTALL_COMMANDS.apiSubmitCurl,
+      '',
+      '# Poll job status (GET polling consumes 0 rate-limit quota)',
+      INSTALL_COMMANDS.apiPollCurl,
+    ].join('\n'),
+  },
+  {
+    id: 'sdk',
+    label: 'TypeScript SDK',
+    codeLabel: 'typescript · @sieralabsveriforge/sdk@0.1.0',
+    copyLabel: 'Copy TypeScript SDK quickstart',
+    code: [
+      'npm install @sieralabsveriforge/sdk@0.1.0',
+      '',
+      'import { VeriforgeClient } from "@sieralabsveriforge/sdk";',
+      'const client = new VeriforgeClient();',
+      'const job = await client.submitDiffReview(unifiedDiff, { wait: false });',
+      'const result = await client.getOpenReview(job.job_id);',
+    ].join('\n'),
+  },
+  {
+    id: 'mcp',
+    label: 'MCP Server',
+    codeLabel: 'json · @sieralabsveriforge/mcp@0.1.0 (stdio)',
+    copyLabel: 'Copy MCP server JSON configuration',
+    code: JSON.stringify(
+      {
+        mcpServers: {
+          veriforge: {
+            command: 'npx',
+            args: ['-y', '@sieralabsveriforge/mcp@0.1.0'],
+          },
+        },
+      },
+      null,
+      2,
+    ),
+  },
+] as const
+
+export const DOCS_INTEGRATION_MODES: readonly DocsIntegrationModeRow[] = [
+  {
+    mode: 'Web UI (/review)',
+    auth: 'None ($0 open access)',
+    limits: '30 req/hr/IP · 50 files · 2M chars',
+    bestFor: 'Instant public PR inspection, citation audit, and sharing links without installing anything.',
+    status: 'Live',
+  },
+  {
+    mode: 'Local CLI',
+    auth: 'None (defaults to hosted HTTPS)',
+    limits: '30 req/hr/IP · 1 MiB/file · 4 MiB total',
+    bestFor: 'Pre-commit checks, local branch diffs with full repo context, and CI exit-code gating (--fail-on).',
+    status: 'Live',
+  },
+  {
+    mode: 'GitHub App',
+    auth: 'GitHub App installation (HMAC-SHA256)',
+    limits: '20 reviews/hr/installation · 4 workers',
+    bestFor: 'Zero-config idempotent inline PR comments on selected public or private repositories.',
+    status: 'Live',
+  },
+  {
+    mode: 'Open HTTP API',
+    auth: 'None on /v1/open/* (Bearer on operator routes)',
+    limits: '30 POST/hr/IP · 8 MiB body · 0 quota GET polls',
+    bestFor: 'Custom bots, CI scripts, and internal tooling submitting PR URLs, diffs, or sandbox runs.',
+    status: 'Live',
+  },
+  {
+    mode: 'MCP Server',
+    auth: 'None (local stdio transport)',
+    limits: 'Shares 30 req/hr/IP · wait_seconds 1..900',
+    bestFor: 'Giving AI coding agents (Claude Code, Cursor, Antigravity) citation-verified review tools.',
+    status: 'Live',
+  },
+] as const
+
+export const DOCS_FEATURE_STATUS_ROWS: readonly DocsFeatureStatusRow[] = [
+  {
+    feature: 'Open PR Review & Diff Chunking',
+    surface: '/review · POST /v1/open/reviews',
+    status: 'Live',
+    notes: 'Up to 50 files, 2,000,000 chars, 20 chunks, deterministic citation verification, explicit coverage.',
+  },
+  {
+    feature: 'Citation Verification Surface',
+    surface: '/verify',
+    status: 'Live',
+    notes: 'Verbatim quote & ±5 line drift check against dispatched code; unverified findings dropped.',
+  },
+  {
+    feature: 'Client-Side OSV & 9 Runtime Rules',
+    surface: '/secure · /workspace',
+    status: 'Live',
+    notes: 'Local manifest parsing + api.osv.dev/v1/querybatch + 9 static browser rules (0 server quota).',
+  },
+  {
+    feature: 'Coding Agent & E2B Cloud Sandbox',
+    surface: '/workspace · /v1/open/coding/*',
+    status: 'Live',
+    notes: 'Stateless turns + isolated no-internet Python 3.11 / Node 20 sandbox (10s timeout, Unix socket broker).',
+  },
+  {
+    feature: 'Self-Learning Bug Bank & Adjudication',
+    surface: '/missed-findings · /v1/missed-findings',
+    status: 'Live',
+    notes: '362 embedded seed patterns + 384-dim HashedNGramEmbedder + operator verdict/export workflow.',
+  },
+  {
+    feature: 'Eval Benchmarks Snapshot',
+    surface: '/eval',
+    status: 'Live',
+    notes: 'Dated reproducible recall & precision audit (PR #92 6/6 catch, stratified n=12 held-out replay).',
+  },
+  {
+    feature: 'CLI, TypeScript SDK & Stdio MCP',
+    surface: '@sieralabsveriforge/*@0.1.0',
+    status: 'Live',
+    notes: 'Published on npm; defaults to https://veriforge.sieralabs.com with HTTPS enforcement.',
+  },
+  {
+    feature: 'GitHub App Automated PR Reviews',
+    surface: 'veriforge-code-review',
+    status: 'Live',
+    notes: 'Handles pull_request webhooks with single marker-tracked comment and private-repo privacy.',
+  },
+  {
+    feature: 'Triage Queue',
+    surface: 'Dashboard · Triage',
+    status: 'Mockup',
+    notes: 'UI mockup preview for cross-repo finding assignment and SLA workflows; backend persistence planned.',
+  },
+  {
+    feature: 'Automations & Rules Engine',
+    surface: 'Dashboard · Automations',
+    status: 'Mockup',
+    notes: 'UI mockup preview for event-driven remediation pipelines; no hosted rule runner active yet.',
+  },
+  {
+    feature: 'Slack Bot Alerts',
+    surface: 'Dashboard · Slack Bot',
+    status: 'Mockup',
+    notes: 'UI mockup preview for Slack channel notifications; no Slack OAuth or webhook delivery exists today.',
+  },
+  {
+    feature: 'Team Analytics',
+    surface: 'Dashboard · Analytics',
+    status: 'Mockup',
+    notes: 'UI mockup preview for historical multi-repo trend charts; hosted usage is currently stateless per session.',
+  },
+  {
+    feature: 'Repository Scopes',
+    surface: 'Dashboard · Scopes',
+    status: 'Mockup',
+    notes: 'UI mockup preview for org-level repository allowlists and custom review policies; planned for backend buildout.',
+  },
+  {
+    feature: 'Attack Surface Map',
+    surface: 'Dashboard · Attack Surface',
+    status: 'Mockup',
+    notes: 'UI mockup preview for external endpoint & asset inventory; planned beyond browser-local SCA.',
+  },
+  {
+    feature: 'Supply Chain Graph',
+    surface: 'Dashboard · Supply Chain',
+    status: 'Mockup',
+    notes: 'UI mockup preview for transitive SBOM & lockfile graphs; live /secure checks direct manifests via OSV.dev.',
+  },
+  {
+    feature: 'Billing & Plan Management',
+    surface: 'Dashboard · Billing',
+    status: 'Mockup',
+    notes: 'UI mockup preview only — Veriforge has no paid plan, checkout, or subscription billing today ($0 open access).',
+  },
+] as const
 
 const DOCS_SECTION_ALIASES: ReadonlyMap<string, string> = new Map<string, string>([
   ['quickstart', 'getting-started'],
   ['methodology', 'how-review-works'],
   ['review', 'how-review-works'],
+  ['citations', 'how-review-works'],
+  ['bug-bank', 'how-review-works'],
+  ['eval', 'how-review-works'],
   ['sandbox', 'workspace-security'],
   ['security', 'workspace-security'],
+  ['secure', 'workspace-security'],
   ['cli', 'cli-sdk-mcp'],
   ['sdk', 'cli-sdk-mcp'],
   ['mcp', 'cli-sdk-mcp'],
   ['api', 'api-reference'],
+  ['github', 'github-app'],
   ['config', 'configuration'],
+  ['self-hosting', 'configuration'],
+  ['roadmap', 'roadmap-mockups'],
+  ['mockups', 'roadmap-mockups'],
+  ['roadmap-mockups', 'roadmap-mockups'],
 ])
 
 export function resolveDocsSectionSlug(slug: string | undefined): string | undefined {
@@ -164,6 +588,100 @@ export function filterDocsNavGroups(query: string): readonly DocsNavGroup[] {
     }
   }
   return result
+}
+
+export function filterDocsSections(query: string, activeCategoryId = 'all'): readonly string[] {
+  const category = DOCS_PRODUCT_TABS.find((tab) => tab.id === activeCategoryId)
+  const allowedIds = new Set(
+    category ? category.sectionIds : DOCS_ALL_NAV_ITEMS.map((item) => item.id),
+  )
+  const needle = query.trim().toLowerCase()
+  const matched: string[] = []
+  for (const item of DOCS_ALL_NAV_ITEMS) {
+    if (!allowedIds.has(item.id)) continue
+    if (!needle) {
+      matched.push(item.id)
+      continue
+    }
+    const haystack = `${item.num} ${item.label} ${item.keywords} ${item.badge ?? ''}`.toLowerCase()
+    if (haystack.includes(needle)) {
+      matched.push(item.id)
+    }
+  }
+  return matched
+}
+
+export type DocsPaginationState = Readonly<{
+  prev?: DocsNavItem
+  next?: DocsNavItem
+}>
+
+export function getDocsPagination(
+  activeSectionId: string,
+  visibleSectionIds?: readonly string[],
+): DocsPaginationState {
+  if (visibleSectionIds !== undefined && visibleSectionIds.length === 0) {
+    return {}
+  }
+  const pool =
+    visibleSectionIds !== undefined
+      ? DOCS_ALL_NAV_ITEMS.filter((item) => visibleSectionIds.includes(item.id))
+      : DOCS_ALL_NAV_ITEMS
+  if (pool.length === 0) {
+    return {}
+  }
+  const index = pool.findIndex((item) => item.id === activeSectionId)
+  if (index === -1) {
+    return { next: pool[0] }
+  }
+  return {
+    ...(index > 0 ? { prev: pool[index - 1] } : {}),
+    ...(index < pool.length - 1 ? { next: pool[index + 1] } : {}),
+  }
+}
+
+export function buildDocsPageMarkdown(options: Readonly<{ categoryId?: string; sectionId?: string }> = {}): string {
+  const activeTab = DOCS_PRODUCT_TABS.find((tab) => tab.id === (options.categoryId ?? 'all')) ?? DOCS_PRODUCT_TABS[0]
+  const activeNav = options.sectionId
+    ? DOCS_ALL_NAV_ITEMS.find((item) => item.id === options.sectionId)
+    : undefined
+
+  const lines: string[] = [
+    '# Veriforge Documentation',
+    '',
+    `> Scope: ${activeTab.label}${activeNav ? ` · Section ${activeNav.num} (${activeNav.label})` : ''}`,
+    `> Access: ${PRICING_FACTS.priceLabel} Open Access — ${PRICING_FACTS.reviewsPerHourPerIp} req/hr/IP, up to ${PRICING_FACTS.maxFiles} files / ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars.`,
+    '',
+    '## Quickstart',
+    '```bash',
+    'npx -y @sieralabsveriforge/cli@0.1.0 review --base origin/main --fail-on high',
+    '```',
+    '',
+    '## Open HTTP API',
+    '```bash',
+    INSTALL_COMMANDS.apiSubmitCurl,
+    INSTALL_COMMANDS.apiPollCurl,
+    '```',
+    '',
+    '## Core Sections',
+  ]
+
+  for (const id of activeTab.sectionIds) {
+    const item = DOCS_ALL_NAV_ITEMS.find((entry) => entry.id === id)
+    if (!item) continue
+    const badgeText = item.badge ? ` [${item.badge}]` : ''
+    lines.push(`- ${item.num} ${item.label}${badgeText}: https://veriforge.sieralabs.com/docs#${item.id}`)
+  }
+
+  lines.push(
+    '',
+    '## Live Routes vs Planned Dashboard Mockups',
+    '- Live: /review, /verify, /secure, /workspace, /missed-findings, /eval, @sieralabsveriforge/*@0.1.0, GitHub App',
+    '- UI Mockup Roadmap: Triage, Automations, Slack Bot, Analytics, Scopes, Attack Surface, Supply Chain, Billing',
+    '',
+    `Source: ${GITHUB_REPO_URL}`,
+  )
+  return lines.join('\n')
 }
 
 export const DOCS_ARCHITECTURE_ROWS: readonly Readonly<{
@@ -200,7 +718,7 @@ export const DOCS_ARCHITECTURE_ROWS: readonly Readonly<{
     service: 'dashboard',
     runtime: 'TypeScript + Vite + nginx',
     interface: 'Public HTTPS (:8081)',
-    role: 'SPA routes (/, /review, /verify, /secure, /workspace, /missed-findings, /settings, /docs, /pricing) + browser-local OSV/runtime security scanner.',
+    role: 'SPA routes (/, /review, /verify, /secure, /workspace, /missed-findings, /eval, /settings, /docs, /pricing) + browser-local OSV/runtime security scanner.',
   },
 ] as const
 
@@ -350,33 +868,95 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+const ICON_PATHS: Readonly<Record<DocsIconKind, readonly string[]>> = {
+  rocket: ['M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z', 'M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z'],
+  review: ['M18 18m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0', 'M6 6m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0', 'M13 6h3a2 2 0 0 1 2 2v7', 'M6 9v12'],
+  eval: ['M3 3v18h18', 'M18 9l-5 5-4-4-3 3'],
+  github: ['M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21'],
+  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M21 21l-4.35-4.35'],
+  copy: ['M9 9h11a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z', 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'],
+  verify: ['M9 12l2 2 4-4', 'M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z'],
+  shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', 'M9 12l2 2 4-4'],
+  terminal: ['M4 17l6-5-6-5', 'M12 19h8'],
+  database: ['M12 5c-4.97 0-9 1.34-9 3s4.03 3 9 3 9-1.34 9-3-4.03-3-9-3z', 'M3 8v8c0 1.66 4.03 3 9 3s9-1.34 9-3V8', 'M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3'],
+  layers: ['M12 2L2 7l10 5 10-5-10-5z', 'M2 17l10 5 10-5', 'M2 12l10 5 10-5'],
+  info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16v-4', 'M12 8h.01'],
+  tip: ['M9 18h6', 'M10 22h4', 'M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z'],
+  warning: ['M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z', 'M12 9v4', 'M12 17h.01'],
+  chevron: ['M9 6l6 6-6 6'],
+  list: ['M4 6h16', 'M4 12h12', 'M4 18h8'],
+  'thumb-up': ['M7 10v12', 'M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z'],
+  'thumb-down': ['M17 14V2', 'M9 18.12L10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88z'],
+}
+
+function createSvgIcon(kind: DocsIconKind, className = 'vf-docs-icon'): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '1.8')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('class', className)
+  for (const d of ICON_PATHS[kind]) {
+    const path = document.createElementNS(SVG_NS, 'path')
+    path.setAttribute('d', d)
+    svg.append(path)
+  }
+  return svg
+}
+
+function createStatusPill(status: 'Live' | 'Mockup'): HTMLSpanElement {
+  const pill = el(
+    'span',
+    status,
+    `vf-docs-pill ${status === 'Live' ? 'is-live' : 'is-mockup'}`,
+  )
+  return pill
+}
+
 function attachInternalLink(
   link: HTMLAnchorElement,
   href: string,
   onNavigate?: (path: string) => void,
+  signal?: AbortSignal,
 ): void {
   link.href = href
   if (!onNavigate) return
-  link.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-    event.preventDefault()
-    onNavigate(href)
-  })
+  link.addEventListener(
+    'click',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      event.preventDefault()
+      onNavigate(href)
+    },
+    signal ? { signal } : undefined,
+  )
 }
 
-function createCodeCard(
-  label: string,
-  code: string,
-  copyLabel: string,
+function createCopyButton(
+  getText: () => string,
+  idleLabel: string,
+  copyAriaLabel: string,
+  toastSuccessMessage: string,
   signal: AbortSignal,
-): HTMLElement {
-  const wrap = el('div', undefined, 'vf-docs-pre')
-  const bar = el('div', undefined, 'vf-docs-pre-head')
-  bar.append(el('span', label, 'vf-docs-pre-label'))
-
-  const btn = el('button', 'Copy', 'vf-docs-copy-btn') as HTMLButtonElement
+  className = 'vf-docs-copy-btn',
+  withIcon = false,
+): HTMLButtonElement {
+  const btn = el('button', undefined, className) as HTMLButtonElement
   btn.type = 'button'
-  btn.setAttribute('aria-label', copyLabel)
+  btn.setAttribute('aria-label', copyAriaLabel)
+
+  const labelSpan = el('span', idleLabel)
+  if (withIcon) {
+    btn.append(createSvgIcon('copy', 'vf-docs-icon vf-docs-icon-xs'), labelSpan)
+  } else {
+    btn.append(labelSpan)
+  }
+
   let resetTimer: number | undefined
   signal.addEventListener(
     'abort',
@@ -391,15 +971,18 @@ function createCodeCard(
   btn.addEventListener(
     'click',
     () => {
+      const payload = getText()
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(code).then(
+        void navigator.clipboard.writeText(payload).then(
           () => {
             if (signal.aborted) return
-            btn.textContent = 'Copied ✓'
-            showToast('Copied to clipboard', 'ok')
+            labelSpan.textContent = 'Copied ✓'
+            btn.classList.add('is-copied')
+            showToast(toastSuccessMessage, 'ok')
             if (resetTimer !== undefined) window.clearTimeout(resetTimer)
             resetTimer = window.setTimeout(() => {
-              btn.textContent = 'Copy'
+              labelSpan.textContent = idleLabel
+              btn.classList.remove('is-copied')
               resetTimer = undefined
             }, 1600)
           },
@@ -413,18 +996,63 @@ function createCodeCard(
     },
     { signal },
   )
+  return btn
+}
 
-  bar.append(btn)
+function createCodeCard(
+  label: string,
+  code: string,
+  copyLabel: string,
+  signal: AbortSignal,
+): HTMLElement {
+  const wrap = el('div', undefined, 'vf-docs-pre')
+  const bar = el('div', undefined, 'vf-docs-pre-head')
+  bar.append(
+    el('span', label, 'vf-docs-pre-label'),
+    createCopyButton(() => code, 'Copy', copyLabel, 'Copied to clipboard', signal),
+  )
   const pre = el('pre', undefined, 'vf-docs-pre-body')
   pre.append(el('code', code))
   wrap.append(bar, pre)
   return wrap
 }
 
-function createSection(id: string, num: string, kickerTitle: string, heading: string, lead?: string): HTMLElement {
+function createCallout(
+  tone: 'info' | 'tip' | 'warning',
+  title: string,
+  body: string,
+): HTMLElement {
+  const box = el('aside', undefined, `vf-docs-callout is-${tone}`)
+  box.setAttribute('role', 'note')
+  const head = el('div', undefined, 'vf-docs-callout-head')
+  const iconKind: DocsIconKind = tone === 'info' ? 'info' : tone === 'tip' ? 'tip' : 'warning'
+  const badgeText = tone === 'info' ? 'INFO' : tone === 'tip' ? 'TIP' : 'WARNING'
+  head.append(
+    createSvgIcon(iconKind, 'vf-docs-icon vf-docs-callout-icon'),
+    el('span', badgeText, 'vf-docs-callout-tag'),
+    el('strong', title, 'vf-docs-callout-title'),
+  )
+  box.append(head, el('p', body, 'vf-docs-callout-body'))
+  return box
+}
+
+function createSection(
+  id: string,
+  num: string,
+  kickerTitle: string,
+  heading: string,
+  lead?: string,
+  badge?: 'Live' | 'Mockup',
+): HTMLElement {
   const section = el('section', undefined, 'vf-docs-section')
   section.id = id
-  section.append(el('p', `${num} / ${kickerTitle.toUpperCase()}`, 'vf-docs-eyebrow'), el('h2', heading))
+  section.dataset.sectionId = id
+  const eyebrowRow = el('div', undefined, 'vf-docs-eyebrow-row')
+  eyebrowRow.append(el('p', `${num} / ${kickerTitle.toUpperCase()}`, 'vf-docs-eyebrow'))
+  if (badge) {
+    eyebrowRow.append(createStatusPill(badge))
+  }
+  section.append(eyebrowRow, el('h2', heading))
   if (lead) {
     section.append(el('p', lead, 'vf-docs-lead'))
   }
@@ -451,42 +1079,438 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     onNavigate: options.onNavigate,
   })
 
-  const main = el('main', undefined, 'vf-landing-main vf-docs-main')
-  const container = el('div', undefined, 'vf-landing-container')
-  const shell = el('div', undefined, 'vf-docs-shell')
+  // State shared across product tabs, search, sidebar, content, right TOC, and pagination
+  let activeCategoryId = 'all'
+  let activeSearchQuery = ''
+  let activeSectionId = DOCS_SECTION_IDS[0] ?? 'overview'
+  let closeMobileDrawer: (() => void) | undefined
 
-  // Build desktop sticky sidebar + mobile collapsible TOC drawer
   const sidebarLinks = new Map<string, HTMLAnchorElement[]>()
-  const filterInputs: HTMLInputElement[] = []
+  const tocLinks = new Map<string, HTMLAnchorElement>()
+  const sectionNodes = new Map<string, HTMLElement>()
+  const categoryTabButtons = new Map<string, HTMLButtonElement>()
+  const searchInputs: HTMLInputElement[] = []
   const navListsContainers: HTMLElement[] = []
 
+  const isTypingElement = (target: EventTarget | null): boolean => {
+    if (!target || typeof target !== 'object') return false
+    const node = target as { tagName?: string; isContentEditable?: boolean }
+    const tag = (node.tagName ?? '').toUpperCase()
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(node.isContentEditable)
+  }
+
+  // Top CodeRabbit / Mintlify-style Utility Bar (Product Category Tabs + Search docs Ctrl K)
+  const subbar = el('div', undefined, 'vf-docs-subbar')
+  const subbarInner = el('div', undefined, 'vf-docs-container vf-docs-subbar-inner')
+
+  const categoryBar = el('div', undefined, 'vf-docs-category-tabs')
+  categoryBar.setAttribute('role', 'tablist')
+  categoryBar.setAttribute('aria-label', 'Documentation product categories')
+
+  const topSearchWrap = el('div', undefined, 'vf-docs-global-search')
+  topSearchWrap.append(createSvgIcon('search', 'vf-docs-icon vf-docs-search-icon'))
+  const topSearchInput = el('input', undefined, 'vf-docs-global-search-input') as HTMLInputElement
+  topSearchInput.type = 'search'
+  topSearchInput.placeholder = 'Search docs...'
+  topSearchInput.setAttribute('aria-label', 'Search documentation')
+  topSearchInput.setAttribute('autocomplete', 'off')
+
+  const topSearchClear = el('button', '×', 'vf-docs-search-clear') as HTMLButtonElement
+  topSearchClear.type = 'button'
+  topSearchClear.setAttribute('aria-label', 'Clear documentation search')
+  topSearchClear.hidden = true
+
+  const topSearchKbd = el('kbd', 'Ctrl K', 'vf-docs-search-kbd')
+  topSearchWrap.append(topSearchInput, topSearchClear, topSearchKbd)
+  searchInputs.push(topSearchInput)
+
+  subbarInner.append(categoryBar, topSearchWrap)
+  subbar.append(subbarInner)
+
+  const main = el('main', undefined, 'vf-landing-main vf-docs-main')
+  const container = el('div', undefined, 'vf-docs-container')
+  const shell = el('div', undefined, 'vf-docs-shell')
+
+  // Pagination & Filter status nodes (updated dynamically)
+  const filterStatusStrip = el('div', undefined, 'vf-docs-filter-banner')
+  filterStatusStrip.hidden = true
+  const filterStatusText = el('span', '', 'vf-docs-filter-banner-text')
+  const filterResetBtn = el('button', 'Show all docs', 'vf-docs-filter-reset') as HTMLButtonElement
+  filterResetBtn.type = 'button'
+  filterStatusStrip.append(filterStatusText, filterResetBtn)
+
+  const emptyResultsCard = el('div', undefined, 'vf-docs-empty-card')
+  emptyResultsCard.hidden = true
+  const emptyResultsTitle = el('h3', 'No matching documentation sections')
+  const emptyResultsBody = el(
+    'p',
+    'Try searching for citation, chunking, osv, e2b, cli, mcp, github app, or mockup.',
+  )
+  const emptyClearBtn = el('button', 'Clear search & filters', 'vf-landing-btn vf-landing-btn-secondary') as HTMLButtonElement
+  emptyClearBtn.type = 'button'
+  emptyResultsCard.append(emptyResultsTitle, emptyResultsBody, emptyClearBtn)
+
+  const prevLink = el('a', undefined, 'vf-docs-page-card is-prev') as HTMLAnchorElement
+  const nextLink = el('a', undefined, 'vf-docs-page-card is-next') as HTMLAnchorElement
+
+  const updatePagination = (currentId: string): void => {
+    const visibleIds = filterDocsSections(activeSearchQuery, activeCategoryId)
+    const { prev, next } = getDocsPagination(currentId, visibleIds)
+
+    if (prev) {
+      prevLink.hidden = false
+      prevLink.href = `/docs#${prev.id}`
+      prevLink.dataset.sectionId = prev.id
+      prevLink.replaceChildren(
+        el('span', '← Previous', 'vf-docs-page-dir'),
+        el('strong', `${prev.num} · ${prev.label}`, 'vf-docs-page-title'),
+      )
+    } else {
+      prevLink.hidden = true
+      prevLink.dataset.sectionId = ''
+    }
+
+    if (next) {
+      nextLink.hidden = false
+      nextLink.href = `/docs#${next.id}`
+      nextLink.dataset.sectionId = next.id
+      nextLink.replaceChildren(
+        el('span', 'Next →', 'vf-docs-page-dir'),
+        el('strong', `${next.num} · ${next.label}`, 'vf-docs-page-title'),
+      )
+    } else {
+      nextLink.hidden = true
+      nextLink.dataset.sectionId = ''
+    }
+  }
+
+  const setActiveSection = (id: string): void => {
+    activeSectionId = id
+    for (const [secId, links] of sidebarLinks.entries()) {
+      for (const link of links) {
+        link.classList.toggle('is-active', secId === id)
+        if (secId === id) {
+          link.setAttribute('aria-current', 'location')
+        } else {
+          link.removeAttribute('aria-current')
+        }
+      }
+    }
+    for (const [secId, link] of tocLinks.entries()) {
+      link.classList.toggle('is-active', secId === id)
+      if (secId === id) {
+        link.setAttribute('aria-current', 'location')
+      } else {
+        link.removeAttribute('aria-current')
+      }
+    }
+    updatePagination(id)
+  }
+
+  const applyFilterState = (): void => {
+    const visibleIds = filterDocsSections(activeSearchQuery, activeCategoryId)
+    const visibleSet = new Set(visibleIds)
+
+    for (const [id, node] of sectionNodes.entries()) {
+      node.hidden = !visibleSet.has(id)
+    }
+
+    for (const [id, link] of tocLinks.entries()) {
+      const parentLi = link.parentElement
+      if (parentLi) parentLi.hidden = !visibleSet.has(id)
+    }
+
+    // Update sidebar visibility: search filters sidebar items; category tab keeps full nav reachable while marking category scope
+    const needle = activeSearchQuery.trim().toLowerCase()
+    for (const host of navListsContainers) {
+      let visibleCount = 0
+      for (const groupNode of Array.from(host.querySelectorAll<HTMLElement>('.vf-docs-nav-group'))) {
+        let groupVisible = 0
+        for (const li of Array.from(groupNode.querySelectorAll<HTMLElement>('li'))) {
+          const matched = !needle || (li.dataset.keywords ?? '').includes(needle)
+          li.hidden = !matched
+          if (matched) groupVisible += 1
+        }
+        groupNode.hidden = groupVisible === 0
+        visibleCount += groupVisible
+      }
+      const notice = host.querySelector<HTMLElement>('.vf-docs-filter-empty')
+      if (notice) notice.hidden = visibleCount > 0
+    }
+
+    for (const [tabId, btn] of categoryTabButtons.entries()) {
+      const selected = tabId === activeCategoryId
+      btn.classList.toggle('is-active', selected)
+      btn.setAttribute('aria-selected', String(selected))
+      btn.tabIndex = selected ? 0 : -1
+    }
+
+    topSearchClear.hidden = !activeSearchQuery.trim()
+    topSearchKbd.hidden = Boolean(activeSearchQuery.trim())
+
+    const hasActiveFilter = activeCategoryId !== 'all' || Boolean(needle)
+    if (hasActiveFilter) {
+      const tabLabel = DOCS_PRODUCT_TABS.find((t) => t.id === activeCategoryId)?.label ?? 'All Docs'
+      const parts: string[] = []
+      if (activeCategoryId !== 'all') parts.push(`Category: ${tabLabel}`)
+      if (needle) parts.push(`Query: "${activeSearchQuery.trim()}"`)
+      parts.push(`${visibleIds.length} of ${DOCS_ALL_NAV_ITEMS.length} sections`)
+      filterStatusText.textContent = parts.join(' · ')
+      filterStatusStrip.hidden = false
+    } else {
+      filterStatusStrip.hidden = true
+    }
+
+    emptyResultsCard.hidden = visibleIds.length > 0
+
+    if (visibleIds.length > 0 && !visibleSet.has(activeSectionId)) {
+      setActiveSection(visibleIds[0]!)
+    } else {
+      updatePagination(activeSectionId)
+    }
+  }
+
   const scrollToSection = (sectionId: string, pushHash = true): void => {
-    const target = document.getElementById(sectionId)
+    const visibleSet = new Set(filterDocsSections(activeSearchQuery, activeCategoryId))
+    if (!visibleSet.has(sectionId)) {
+      activeCategoryId = 'all'
+      if (activeSearchQuery.trim()) {
+        activeSearchQuery = ''
+        for (const inp of searchInputs) inp.value = ''
+      }
+      applyFilterState()
+    }
+    setActiveSection(sectionId)
+    const target = sectionNodes.get(sectionId) ?? document.getElementById(sectionId)
     if (!target) return
-    if (pushHash && typeof window !== 'undefined') {
+    if (pushHash && typeof window !== 'undefined' && window.history?.replaceState) {
       const nextUrl = `/docs#${sectionId}`
       if (`${window.location.pathname}${window.location.hash}` !== nextUrl) {
         window.history.replaceState(null, '', nextUrl)
       }
     }
-    target.scrollIntoView({
-      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      block: 'start',
-    })
+    if (typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    }
   }
 
-  let closeMobileDrawer: (() => void) | undefined
+  const resetAllFilters = (): void => {
+    activeCategoryId = 'all'
+    activeSearchQuery = ''
+    for (const inp of searchInputs) inp.value = ''
+    applyFilterState()
+  }
 
+  filterResetBtn.addEventListener('click', resetAllFilters, { signal })
+  emptyClearBtn.addEventListener('click', resetAllFilters, { signal })
+
+  const DOCS_CONTENT_PANEL_ID = 'vf-docs-content-panel'
+
+  const focusSectionTarget = (sectionId: string, fallbackEl?: HTMLElement): void => {
+    const target = sectionNodes.get(sectionId) ?? document.getElementById(sectionId)
+    if (target && !target.hidden) {
+      const heading = target.querySelector<HTMLElement>('h2') ?? target
+      heading.setAttribute('tabindex', '-1')
+      heading.focus?.({ preventScroll: true })
+      return
+    }
+    fallbackEl?.focus?.()
+  }
+
+  const activateCategoryTab = (tab: DocsProductTab): void => {
+    activeCategoryId = tab.id
+    applyFilterState()
+    const visibleAfterTab = filterDocsSections(activeSearchQuery, activeCategoryId)
+    if (visibleAfterTab.length === 0) {
+      if (tab.id === 'all' && typeof window !== 'undefined' && window.history?.replaceState) {
+        window.history.replaceState(null, '', '/docs')
+      }
+      return
+    }
+    const targetId = visibleAfterTab.includes(tab.targetSectionId)
+      ? tab.targetSectionId
+      : visibleAfterTab[0]!
+    setActiveSection(targetId)
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      const nextUrl = tab.id === 'all' && targetId === tab.targetSectionId ? '/docs' : `/docs#${targetId}`
+      if (`${window.location.pathname}${window.location.hash}` !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl)
+      }
+    }
+    if (tab.id !== 'all') {
+      const target = sectionNodes.get(targetId) ?? document.getElementById(targetId)
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        })
+      }
+    }
+  }
+
+  // Populate Product Category Tabs (WAI-ARIA tablist with roving tabindex + arrow/Home/End navigation)
+  DOCS_PRODUCT_TABS.forEach((tab, tabIndex) => {
+    const btn = el('button', tab.label, `vf-docs-category-tab${tab.id === 'all' ? ' is-active' : ''}`) as HTMLButtonElement
+    btn.type = 'button'
+    btn.id = `vf-docs-cat-tab-${tab.id}`
+    btn.setAttribute('role', 'tab')
+    btn.setAttribute('aria-selected', String(tab.id === 'all'))
+    btn.setAttribute('aria-controls', DOCS_CONTENT_PANEL_ID)
+    btn.tabIndex = tab.id === 'all' ? 0 : -1
+    btn.dataset.categoryId = tab.id
+    btn.addEventListener('click', () => activateCategoryTab(tab), { signal })
+    btn.addEventListener(
+      'keydown',
+      (event) => {
+        let nextIdx: number | undefined
+        if (event.key === 'ArrowRight') {
+          nextIdx = (tabIndex + 1) % DOCS_PRODUCT_TABS.length
+        } else if (event.key === 'ArrowLeft') {
+          nextIdx = (tabIndex - 1 + DOCS_PRODUCT_TABS.length) % DOCS_PRODUCT_TABS.length
+        } else if (event.key === 'Home') {
+          nextIdx = 0
+        } else if (event.key === 'End') {
+          nextIdx = DOCS_PRODUCT_TABS.length - 1
+        }
+        if (nextIdx === undefined) return
+        event.preventDefault()
+        const nextTab = DOCS_PRODUCT_TABS[nextIdx]
+        if (nextTab) {
+          activateCategoryTab(nextTab)
+          categoryTabButtons.get(nextTab.id)?.focus?.()
+        }
+      },
+      { signal },
+    )
+    categoryTabButtons.set(tab.id, btn)
+    categoryBar.append(btn)
+  })
+
+  const syncSearchValue = (value: string, source?: HTMLInputElement): void => {
+    activeSearchQuery = value
+    for (const peer of searchInputs) {
+      if (peer !== source && peer.value !== value) peer.value = value
+    }
+    applyFilterState()
+  }
+
+  topSearchInput.addEventListener(
+    'input',
+    () => syncSearchValue(topSearchInput.value, topSearchInput),
+    { signal },
+  )
+  topSearchClear.addEventListener(
+    'click',
+    () => {
+      syncSearchValue('')
+      topSearchInput.focus()
+    },
+    { signal },
+  )
+  topSearchInput.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape') {
+        if (activeSearchQuery) {
+          event.preventDefault()
+          syncSearchValue('')
+        }
+        topSearchInput.blur()
+      }
+    },
+    { signal },
+  )
+
+  // Global Ctrl+K / Cmd+K / "/" search shortcut
+  if (typeof window !== 'undefined') {
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault()
+          topSearchInput.focus()
+          topSearchInput.select?.()
+          return
+        }
+        if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTypingElement(event.target)) {
+          event.preventDefault()
+          topSearchInput.focus()
+          topSearchInput.select?.()
+        }
+      },
+      { signal },
+    )
+  }
+
+  // Build Left Sticky Sidebar + Mobile Collapsible TOC Drawer
   const buildNavContent = (isMobile: boolean): HTMLElement => {
     const box = el('div', undefined, 'vf-docs-nav-inner')
 
-    const searchWrap = el('div', undefined, 'vf-docs-filter-wrap')
-    const searchInput = el('input', undefined, 'vf-docs-filter-input') as HTMLInputElement
-    searchInput.type = 'search'
-    searchInput.placeholder = 'Filter sections…'
-    searchInput.setAttribute('aria-label', 'Filter documentation sections')
-    searchWrap.append(searchInput)
-    filterInputs.push(searchInput)
+    // Pinned Quick Links at top of sidebar (CodeRabbit / Mintlify style)
+    const pinnedWrap = el('div', undefined, 'vf-docs-pinned-links')
+    const pinnedItems: ReadonlyArray<{
+      label: string
+      route?: string
+      href: string
+      icon: DocsIconKind
+      sectionId?: string
+      external?: boolean
+    }> = [
+      { label: 'Quickstart', href: '/docs#getting-started', icon: 'rocket', sectionId: 'getting-started' },
+      { label: 'Try Live PR Review', route: '/review', href: '/review', icon: 'review' },
+      { label: 'Eval Benchmarks', route: '/eval', href: '/eval', icon: 'eval' },
+      { label: 'GitHub Repo', route: '↗', href: GITHUB_REPO_URL, icon: 'github', external: true },
+    ]
+    for (const item of pinnedItems) {
+      const a = el('a', undefined, 'vf-docs-pinned-link')
+      if (item.external) {
+        a.href = item.href
+        a.target = '_blank'
+        a.rel = 'noopener noreferrer'
+      } else if (item.sectionId) {
+        a.href = item.href
+        a.addEventListener(
+          'click',
+          (event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+            event.preventDefault()
+            if (isMobile) closeMobileDrawer?.()
+            scrollToSection(item.sectionId!, true)
+            if (isMobile) focusSectionTarget(item.sectionId!, mobileToggle)
+          },
+          { signal },
+        )
+      } else {
+        attachInternalLink(a, item.href, options.onNavigate, signal)
+      }
+      const left = el('span', undefined, 'vf-docs-pinned-left')
+      left.append(createSvgIcon(item.icon, 'vf-docs-icon vf-docs-icon-sm'), el('span', item.label))
+      a.append(left)
+      if (item.route) {
+        a.append(el('span', item.route, 'vf-docs-side-route'))
+      }
+      pinnedWrap.append(a)
+    }
+    box.append(pinnedWrap)
+
+    if (isMobile) {
+      const mobileSearchWrap = el('div', undefined, 'vf-docs-filter-wrap')
+      const mobileSearchInput = el('input', undefined, 'vf-docs-filter-input') as HTMLInputElement
+      mobileSearchInput.type = 'search'
+      mobileSearchInput.placeholder = 'Search docs...'
+      mobileSearchInput.setAttribute('aria-label', 'Filter documentation sections')
+      mobileSearchInput.addEventListener(
+        'input',
+        () => syncSearchValue(mobileSearchInput.value, mobileSearchInput),
+        { signal },
+      )
+      mobileSearchWrap.append(mobileSearchInput)
+      searchInputs.push(mobileSearchInput)
+      box.append(mobileSearchWrap)
+    }
 
     const groupsWrap = el('div', undefined, 'vf-docs-nav-groups')
     navListsContainers.push(groupsWrap)
@@ -494,37 +1518,59 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     const emptyNotice = el('p', 'No sections match that filter.', 'vf-docs-filter-empty')
     emptyNotice.hidden = true
 
-    for (const group of DOCS_NAV_GROUPS) {
-      const groupEl = el('div', undefined, 'vf-docs-nav-group')
-      groupEl.append(el('p', group.heading, 'vf-docs-nav-heading'))
-      const ul = el('ul', undefined, 'vf-docs-nav-list')
-      for (const item of group.items) {
-        const li = el('li')
-        li.dataset.keywords = `${item.num} ${item.label} ${item.keywords}`.toLowerCase()
-        const a = el('a', undefined, 'vf-docs-nav-link')
-        a.href = `/docs#${item.id}`
-        a.dataset.sectionId = item.id
-        a.append(el('span', item.num, 'vf-docs-nav-num'), document.createTextNode(item.label))
-        a.addEventListener('click', (event) => {
+    const renderNavListItem = (item: DocsNavItem): HTMLLIElement => {
+      const li = el('li')
+      li.dataset.keywords = `${item.num} ${item.label} ${item.keywords} ${item.badge ?? ''}`.toLowerCase()
+      const a = el('a', undefined, 'vf-docs-nav-link')
+      a.href = `/docs#${item.id}`
+      a.dataset.sectionId = item.id
+      const mainText = el('span', undefined, 'vf-docs-nav-label-wrap')
+      mainText.append(el('span', item.num, 'vf-docs-nav-num'), el('span', item.label, 'vf-docs-nav-text'))
+      a.append(mainText)
+      if (item.badge) {
+        a.append(createStatusPill(item.badge))
+      }
+      a.addEventListener(
+        'click',
+        (event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
           event.preventDefault()
           if (isMobile) closeMobileDrawer?.()
           scrollToSection(item.id, true)
-        })
-        const bucket = sidebarLinks.get(item.id) ?? []
-        bucket.push(a)
-        sidebarLinks.set(item.id, bucket)
-        li.append(a)
-        ul.append(li)
-      }
-      groupEl.append(ul)
-      groupsWrap.append(groupEl)
+          if (isMobile) focusSectionTarget(item.id, mobileToggle)
+        },
+        { signal },
+      )
+      const bucket = sidebarLinks.get(item.id) ?? []
+      bucket.push(a)
+      sidebarLinks.set(item.id, bucket)
+      li.append(a)
+      return li
     }
+
+    DOCS_NAV_GROUPS.forEach((group, groupIndex) => {
+      const groupEl = el('details', undefined, 'vf-docs-nav-group') as HTMLDetailsElement
+      groupEl.open = true
+      const summary = el('summary', undefined, 'vf-docs-nav-heading')
+      summary.append(
+        el('span', group.heading),
+        createSvgIcon('chevron', 'vf-docs-icon vf-docs-nav-chevron'),
+      )
+      const ul = el('ul', undefined, 'vf-docs-nav-list')
+      for (const item of group.items) {
+        ul.append(renderNavListItem(item))
+      }
+      // Append clearly badged Roadmap Mockups [Mockup] entry inside Operations & Trust
+      if (groupIndex === DOCS_NAV_GROUPS.length - 1) {
+        ul.append(renderNavListItem(DOCS_ROADMAP_NAV_ITEM))
+      }
+      groupEl.append(summary, ul)
+      groupsWrap.append(groupEl)
+    })
     groupsWrap.append(emptyNotice)
 
     const sideLinks = el('div', undefined, 'vf-docs-side-links')
     const quickLinks: ReadonlyArray<{ label: string; route: string; href: string; external?: boolean; direct?: boolean }> = [
-      { label: 'PR Review', route: '/review', href: '/review' },
       { label: 'Workspace', route: '/workspace', href: '/workspace' },
       { label: 'Pricing', route: '/pricing', href: '/pricing' },
       { label: 'Health', route: '/healthz', href: '/healthz', direct: true },
@@ -537,79 +1583,53 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
         a.target = '_blank'
         a.rel = 'noopener noreferrer'
       } else {
-        attachInternalLink(a, ql.href, options.onNavigate)
+        attachInternalLink(a, ql.href, options.onNavigate, signal)
       }
       a.append(el('span', ql.label), el('span', ql.route, 'vf-docs-side-route'))
       sideLinks.append(a)
     }
 
-    searchInput.addEventListener(
-      'input',
-      () => {
-        const value = searchInput.value
-        const needle = value.trim().toLowerCase()
-        for (const peer of filterInputs) {
-          if (peer !== searchInput && peer.value !== value) peer.value = value
-        }
-        for (const host of navListsContainers) {
-          let visibleCount = 0
-          for (const groupNode of Array.from(host.querySelectorAll<HTMLElement>('.vf-docs-nav-group'))) {
-            let groupVisible = 0
-            for (const li of Array.from(groupNode.querySelectorAll<HTMLElement>('li'))) {
-              const matched = !needle || (li.dataset.keywords ?? '').includes(needle)
-              li.hidden = !matched
-              if (matched) groupVisible += 1
-            }
-            groupNode.hidden = groupVisible === 0
-            visibleCount += groupVisible
-          }
-          const empty = host.querySelector<HTMLElement>('.vf-docs-filter-empty')
-          if (empty) empty.hidden = visibleCount > 0
-        }
-      },
-      { signal },
-    )
-
-    box.append(searchWrap, groupsWrap, sideLinks)
+    box.append(groupsWrap, sideLinks)
     return box
   }
 
-  // Mobile collapsible TOC
   const mobileToc = el('div', undefined, 'vf-docs-mobile-toc')
   const mobileToggle = el('button', undefined, 'vf-docs-mobile-toggle') as HTMLButtonElement
   mobileToggle.type = 'button'
   mobileToggle.setAttribute('aria-expanded', 'false')
-  mobileToggle.setAttribute('aria-controls', 'vf-docs-mobile-drawer')
-  const toggleLabel = el('span', 'Browse & filter documentation')
-  const toggleChevron = el('span', '▾', 'vf-docs-mobile-chevron')
-  mobileToggle.append(toggleLabel, toggleChevron)
-
   const mobileDrawer = el('div', undefined, 'vf-docs-mobile-drawer')
   mobileDrawer.id = 'vf-docs-mobile-drawer'
-  mobileDrawer.hidden = true
-  mobileDrawer.append(buildNavContent(true))
+  mobileToggle.setAttribute('aria-controls', mobileDrawer.id)
+  mobileToggle.append(el('span', 'On this handbook'), el('span', 'Sections ▾', 'vf-docs-mobile-caret'))
 
-  let drawerOpen = false
-  const setMobileDrawer = (open: boolean): void => {
-    drawerOpen = open
-    mobileDrawer.hidden = !open
-    mobileToggle.setAttribute('aria-expanded', String(open))
-    toggleChevron.textContent = open ? '▴' : '▾'
-  }
-  closeMobileDrawer = () => setMobileDrawer(false)
-  mobileToggle.addEventListener('click', () => setMobileDrawer(!drawerOpen), { signal })
-  mobileToc.append(mobileToggle, mobileDrawer)
-
-  // Desktop sticky sidebar
   const sidebar = el('aside', undefined, 'vf-docs-sidebar')
-  sidebar.setAttribute('aria-label', 'Documentation table of contents')
+  sidebar.setAttribute('aria-label', 'Documentation sections')
   sidebar.append(buildNavContent(false))
 
-  // Content column
-  const content = el('div', undefined, 'vf-docs-content')
+  mobileDrawer.hidden = true
+  mobileDrawer.append(buildNavContent(true))
+  closeMobileDrawer = () => {
+    mobileDrawer.hidden = true
+    mobileToggle.setAttribute('aria-expanded', 'false')
+  }
+  mobileToggle.addEventListener(
+    'click',
+    () => {
+      const nextOpen = mobileDrawer.hidden
+      mobileDrawer.hidden = !nextOpen
+      mobileToggle.setAttribute('aria-expanded', String(nextOpen))
+    },
+    { signal },
+  )
+  mobileToc.append(mobileToggle, mobileDrawer)
 
-  // Docs Hero Card (Base Rate style)
+  // Center Documentation Column
+  const content = el('div', undefined, 'vf-docs-content')
+  content.id = DOCS_CONTENT_PANEL_ID
+
+  // Article Hero Header with Copy Page button
   const heroCard = el('header', undefined, 'vf-docs-hero')
+  const heroTopRow = el('div', undefined, 'vf-docs-hero-top')
   const badgesRow = el('div', undefined, 'vf-docs-badges')
   badgesRow.append(el('span', 'Technical Handbook', 'vf-docs-badge'))
   const liveBadge = el(
@@ -619,73 +1639,32 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   )
   badgesRow.append(liveBadge)
 
+  const copyPageBtn = createCopyButton(
+    () => buildDocsPageMarkdown({ categoryId: activeCategoryId, sectionId: activeSectionId }),
+    'Copy page',
+    'Copy Markdown summary of this documentation page',
+    'Copied Markdown summary to clipboard',
+    signal,
+    'vf-docs-copy-page-btn',
+    true,
+  )
+  copyPageBtn.dataset.action = 'copy-page'
+
+  heroTopRow.append(badgesRow, copyPageBtn)
+
   heroCard.append(
-    badgesRow,
+    heroTopRow,
     el('h1', 'Veriforge Documentation'),
     el(
       'p',
-      'Plain-English engineering documentation for Veriforge: deterministic citation verification, chunked diff coverage, client-side OSV security audits, isolated E2B coding sandboxes, and exact service limits — with honest limitations stated up front.',
+      'Plain-English engineering documentation for Veriforge: deterministic citation verification, chunked diff coverage, client-side OSV security audits, isolated E2B coding sandboxes, and exact service limits — with honest limitations and roadmap mockups labeled up front.',
       'vf-docs-hero-lead',
     ),
   )
 
-  const quickCards = el('div', undefined, 'vf-docs-quick-cards')
-  const heroActions: ReadonlyArray<{
-    title: string
-    desc: string
-    href: string
-    primary?: boolean
-    external?: boolean
-    sectionId?: string
-  }> = [
-    {
-      title: 'Review a Public PR',
-      desc: 'Run a citation-verified review with no account or API key.',
-      href: '/review',
-      primary: true,
-    },
-    {
-      title: 'CLI, SDK & MCP',
-      desc: 'Install @sieralabsveriforge/* v0.1.0 packages.',
-      href: '/docs#cli-sdk-mcp',
-      sectionId: 'cli-sdk-mcp',
-    },
-    {
-      title: 'Open HTTP API',
-      desc: 'Submit diffs and poll results directly via REST.',
-      href: '/docs#api-reference',
-      sectionId: 'api-reference',
-    },
-    {
-      title: 'Install GitHub App ↗',
-      desc: 'Automated PR comments on selected repos.',
-      href: GITHUB_APP_INSTALL_URL,
-      external: true,
-    },
-  ]
-  for (const cardDef of heroActions) {
-    const a = el('a', undefined, `vf-docs-quick-card${cardDef.primary ? ' is-primary' : ''}`)
-    if (cardDef.external) {
-      a.href = cardDef.href
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-    } else if (cardDef.sectionId) {
-      a.href = cardDef.href
-      a.addEventListener('click', (event) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-        event.preventDefault()
-        scrollToSection(cardDef.sectionId!, true)
-      })
-    } else {
-      attachInternalLink(a, cardDef.href, options.onNavigate)
-    }
-    a.append(el('strong', cardDef.title), el('span', cardDef.desc))
-    quickCards.append(a)
-  }
-  heroCard.append(quickCards)
-  content.append(heroCard)
+  content.append(heroCard, filterStatusStrip, emptyResultsCard)
 
-  // 01 / Overview
+  // 01 / Overview (with CodeRabbit/Mintlify Product Cards Grid + KPIs + Architecture Table)
   const s01 = createSection(
     'overview',
     '01',
@@ -693,6 +1672,79 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     'What Veriforge verifies',
     'Veriforge is an open code verification platform built around three concrete guarantees: every finding is checked against submitted code lines, every response discloses exact chunk and file coverage, and public access requires zero account or API key.',
   )
+
+  // Featured Full-Width Card + 2-Column Product Cards Grid
+  const productGridWrap = el('div', undefined, 'vf-docs-product-grid-wrap')
+  const featuredCardData = DOCS_OVERVIEW_CARDS.find((c) => c.featured)
+  if (featuredCardData) {
+    const featCard = el('article', undefined, 'vf-docs-product-card is-featured')
+    const featHead = el('div', undefined, 'vf-docs-product-card-head')
+    const featTitleGroup = el('div', undefined, 'vf-docs-product-card-title')
+    featTitleGroup.append(
+      el('span', undefined, 'vf-docs-product-icon-wrap'),
+      el('h3', featuredCardData.title),
+      createStatusPill(featuredCardData.badge),
+    )
+    featTitleGroup.firstElementChild?.append(createSvgIcon(featuredCardData.icon, 'vf-docs-icon'))
+    featHead.append(featTitleGroup, el('span', featuredCardData.routeLabel, 'vf-docs-side-route'))
+
+    const featActions = el('div', undefined, 'vf-docs-inline-actions')
+    const primaryLink = el('a', 'Open PR Review →', 'vf-landing-btn vf-landing-btn-primary')
+    attachInternalLink(primaryLink, featuredCardData.href, options.onNavigate, signal)
+    featActions.append(primaryLink)
+
+    if (featuredCardData.secondaryHref && featuredCardData.secondaryLabel) {
+      const secLink = el('a', featuredCardData.secondaryLabel, 'vf-landing-btn vf-landing-btn-secondary')
+      secLink.href = featuredCardData.secondaryHref
+      if (featuredCardData.secondarySectionId) {
+        secLink.addEventListener(
+          'click',
+          (event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+            event.preventDefault()
+            scrollToSection(featuredCardData.secondarySectionId!, true)
+          },
+          { signal },
+        )
+      }
+      featActions.append(secLink)
+    }
+
+    featCard.append(featHead, el('p', featuredCardData.description), featActions)
+    productGridWrap.append(featCard)
+  }
+
+  const productGrid = el('div', undefined, 'vf-docs-product-grid')
+  for (const cardData of DOCS_OVERVIEW_CARDS.filter((c) => !c.featured)) {
+    const cardLink = el('a', undefined, 'vf-docs-product-card')
+    if (cardData.sectionId) {
+      cardLink.href = cardData.href
+      cardLink.addEventListener(
+        'click',
+        (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+          event.preventDefault()
+          scrollToSection(cardData.sectionId!, true)
+        },
+        { signal },
+      )
+    } else {
+      attachInternalLink(cardLink, cardData.href, options.onNavigate, signal)
+    }
+    const cardHead = el('div', undefined, 'vf-docs-product-card-head')
+    const titleGroup = el('div', undefined, 'vf-docs-product-card-title')
+    const iconBox = el('span', undefined, 'vf-docs-product-icon-wrap')
+    iconBox.append(createSvgIcon(cardData.icon, 'vf-docs-icon'))
+    titleGroup.append(iconBox, el('h3', cardData.title))
+    cardHead.append(titleGroup, createStatusPill(cardData.badge))
+    const cardFoot = el('div', undefined, 'vf-docs-product-card-foot')
+    cardFoot.append(el('span', cardData.routeLabel, 'vf-docs-side-route'), el('span', 'Open →', 'vf-docs-product-arrow'))
+    cardLink.append(cardHead, el('p', cardData.description), cardFoot)
+    productGrid.append(cardLink)
+  }
+  productGridWrap.append(productGrid)
+  s01.append(productGridWrap)
+
   const kpiGrid = el('div', undefined, 'vf-docs-kpis')
   const kpis: ReadonlyArray<{ title: string; body: string }> = [
     {
@@ -741,72 +1793,192 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   archTable.append(archHead, archBody)
   archWrap.append(archTable)
   s01.append(archWrap)
+  sectionNodes.set('overview', s01)
   content.append(s01)
 
-  // 02 / Getting Started
+  // 02 / Getting Started (Numbered 1 -> 4 Stepper + Interactive Tabbed Code Switcher + Integration Modes Comparison Table)
   const s02 = createSection(
     'getting-started',
     '02',
     'Getting Started',
-    'Run your first review in 60 seconds',
-    'Start from GitHub (automated PR comments), the browser UI (no key needed), the terminal CLI, or direct HTTP curl.',
+    'Run your first citation-verified review in 60 seconds',
+    'Follow the 4-step workflow below using the hosted web UI, local CLI, Open HTTP API, TypeScript SDK, or stdio MCP server — no signup or API key required.',
   )
-  const gsGrid = el('div', undefined, 'vf-docs-steps-grid')
 
-  const stepGh = el('article', undefined, 'vf-docs-step-card')
-  stepGh.append(
-    el('span', 'STEP 01 · GITHUB APP', 'vf-card-kicker'),
-    el('h3', 'Install veriforge-code-review on GitHub'),
+  const stepper = el('ol', undefined, 'vf-docs-stepper')
+
+  // Step 1
+  const st1 = el('li', undefined, 'vf-docs-step-item')
+  st1.append(el('span', '1', 'vf-docs-step-num'))
+  const st1Body = el('div', undefined, 'vf-docs-step-body')
+  st1Body.append(
+    el('h3', 'Pick your entry surface'),
     el(
       'p',
-      'Open the GitHub App installation page, select specific public or private repositories, and open or push to a non-draft pull request. Veriforge posts an idempotent review comment with up to 20 inline findings.',
+      'Start immediately in the browser at /review (public GitHub PR URLs) or /verify (raw unified diffs), or run directly from your terminal and CI with zero authentication.',
     ),
   )
-  const ghBtn = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-primary')
-  ghBtn.href = GITHUB_APP_INSTALL_URL
-  ghBtn.target = '_blank'
-  ghBtn.rel = 'noopener noreferrer'
-  stepGh.append(ghBtn)
-
-  const stepWeb = el('article', undefined, 'vf-docs-step-card')
-  stepWeb.append(
-    el('span', 'STEP 02 · NO-KEY OPEN REVIEW', 'vf-card-kicker'),
-    el('h3', 'Paste a public PR URL or unified diff'),
-    el(
-      'p',
-      'Visit /review to submit any public GitHub PR URL, or /verify to paste raw files or diffs. No signup or API key is required; default limit is 30 submissions/hour/IP.',
-    ),
-  )
-  const webRow = el('div', undefined, 'vf-docs-inline-actions')
-  const openRev = el('a', 'Open /review', 'vf-landing-btn vf-landing-btn-secondary')
-  attachInternalLink(openRev, '/review', options.onNavigate)
+  const st1Actions = el('div', undefined, 'vf-docs-inline-actions')
+  const openRev = el('a', 'Try Live PR Review (/review)', 'vf-landing-btn vf-landing-btn-primary')
+  attachInternalLink(openRev, '/review', options.onNavigate, signal)
   const openVer = el('a', 'Open /verify', 'vf-landing-btn vf-landing-btn-secondary')
-  attachInternalLink(openVer, '/verify', options.onNavigate)
-  webRow.append(openRev, openVer)
-  stepWeb.append(webRow)
+  attachInternalLink(openVer, '/verify', options.onNavigate, signal)
+  const installGhQuick = el('a', 'Install GitHub App ↗', 'vf-landing-btn vf-landing-btn-secondary')
+  installGhQuick.href = GITHUB_APP_INSTALL_URL
+  installGhQuick.target = '_blank'
+  installGhQuick.rel = 'noopener noreferrer'
+  st1Actions.append(openRev, openVer, installGhQuick)
+  st1Body.append(st1Actions)
+  st1.append(st1Body)
 
-  gsGrid.append(stepGh, stepWeb)
-  s02.append(
-    gsGrid,
-    createCodeCard(
-      'bash · CLI quickstart (Node 18+)',
-      [
-        '# Review local uncommitted changes against https://veriforge.sieralabs.com',
-        'npx -y @sieralabsveriforge/cli@0.1.0 review',
-        '',
-        '# Or review staged changes and fail CI on high/critical findings',
-        'npx -y @sieralabsveriforge/cli@0.1.0 review --staged --fail-on high',
-      ].join('\n'),
-      'Copy CLI quickstart commands',
-      signal,
-    ),
-    createCodeCard(
-      'bash · Open HTTP API (submit + poll)',
-      `${INSTALL_COMMANDS.apiSubmitCurl}\n\n# Poll job status (does not consume rate-limit quota)\n${INSTALL_COMMANDS.apiPollCurl}`,
-      'Copy Open HTTP API curl commands',
-      signal,
+  // Step 2 (with interactive Tabbed Code Switcher: CLI | HTTP API | TypeScript SDK | MCP Server)
+  const st2 = el('li', undefined, 'vf-docs-step-item')
+  st2.append(el('span', '2', 'vf-docs-step-num'))
+  const st2Body = el('div', undefined, 'vf-docs-step-body')
+  st2Body.append(
+    el('h3', 'Submit a diff or pull request'),
+    el(
+      'p',
+      'Switch between CLI, raw curl, TypeScript SDK, and stdio MCP below. All clients default to https://veriforge.sieralabs.com.',
     ),
   )
+
+  const codeTabsWrap = el('div', undefined, 'vf-docs-code-tabs')
+  const codeTabBar = el('div', undefined, 'vf-docs-code-tablist')
+  codeTabBar.setAttribute('role', 'tablist')
+  codeTabBar.setAttribute('aria-label', 'Quickstart code examples')
+  const codeTabPanelsWrap = el('div', undefined, 'vf-docs-code-panels')
+
+  const quickstartButtons = new Map<string, HTMLButtonElement>()
+  const quickstartPanels = new Map<string, HTMLElement>()
+
+  const selectQuickstartTab = (tabId: string): void => {
+    for (const [id, btn] of quickstartButtons.entries()) {
+      const active = id === tabId
+      btn.classList.toggle('is-active', active)
+      btn.setAttribute('aria-selected', String(active))
+      btn.tabIndex = active ? 0 : -1
+    }
+    for (const [id, panel] of quickstartPanels.entries()) {
+      panel.hidden = id !== tabId
+    }
+  }
+
+  DOCS_QUICKSTART_TABS.forEach((tab, idx) => {
+    const btn = el(
+      'button',
+      tab.label,
+      `vf-docs-code-tab${idx === 0 ? ' is-active' : ''}`,
+    ) as HTMLButtonElement
+    btn.type = 'button'
+    btn.id = `vf-qs-tab-${tab.id}`
+    btn.setAttribute('role', 'tab')
+    btn.setAttribute('aria-selected', String(idx === 0))
+    btn.setAttribute('aria-controls', `vf-qs-panel-${tab.id}`)
+    btn.dataset.quickstartTab = tab.id
+    btn.tabIndex = idx === 0 ? 0 : -1
+    btn.addEventListener('click', () => selectQuickstartTab(tab.id), { signal })
+    btn.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+        event.preventDefault()
+        const delta = event.key === 'ArrowRight' ? 1 : -1
+        const nextIdx = (idx + delta + DOCS_QUICKSTART_TABS.length) % DOCS_QUICKSTART_TABS.length
+        const nextTab = DOCS_QUICKSTART_TABS[nextIdx]
+        if (nextTab) {
+          selectQuickstartTab(nextTab.id)
+          quickstartButtons.get(nextTab.id)?.focus()
+        }
+      },
+      { signal },
+    )
+    quickstartButtons.set(tab.id, btn)
+    codeTabBar.append(btn)
+
+    const panel = el('div', undefined, 'vf-docs-code-panel')
+    panel.id = `vf-qs-panel-${tab.id}`
+    panel.setAttribute('role', 'tabpanel')
+    panel.setAttribute('aria-labelledby', btn.id)
+    panel.dataset.quickstartPanel = tab.id
+    panel.hidden = idx !== 0
+    panel.append(createCodeCard(tab.codeLabel, tab.code, tab.copyLabel, signal))
+    quickstartPanels.set(tab.id, panel)
+    codeTabPanelsWrap.append(panel)
+  })
+
+  codeTabsWrap.append(codeTabBar, codeTabPanelsWrap)
+  st2Body.append(codeTabsWrap)
+  st2.append(st2Body)
+
+  // Step 3
+  const st3 = el('li', undefined, 'vf-docs-step-item')
+  st3.append(el('span', '3', 'vf-docs-step-num'))
+  const st3Body = el('div', undefined, 'vf-docs-step-body')
+  st3Body.append(
+    el('h3', 'Inspect verified citations & explicit coverage'),
+    el(
+      'p',
+      'Check coverage.complete, chunks_reviewed, citations_verified, citations_dropped, and model_status ("reviewed" vs "skipped"). Every surviving finding carries verbatim quoted lines from your diff.',
+    ),
+  )
+  st3.append(st3Body)
+
+  // Step 4
+  const st4 = el('li', undefined, 'vf-docs-step-item')
+  st4.append(el('span', '4', 'vf-docs-step-num'))
+  const st4Body = el('div', undefined, 'vf-docs-step-body')
+  st4Body.append(
+    el('h3', 'Automate pull requests & audit dependencies'),
+    el(
+      'p',
+      'Install veriforge-code-review on GitHub for automatic idempotent PR comments (20/hr/installation), or launch /secure and /workspace for zero-quota browser OSV audits and ephemeral E2B sandbox runs.',
+    ),
+  )
+  st4.append(st4Body)
+
+  stepper.append(st1, st2, st3, st4)
+  s02.append(
+    stepper,
+    createCallout(
+      'info',
+      'Non-waiting 202 polling at Cloudflare edge',
+      'POST /v1/open/reviews returns 202 Accepted immediately behind Cloudflare ingress so long multi-chunk reviews never hit HTTP edge timeouts. Poll GET /v1/open/reviews/{job_id} freely — GET polling consumes 0 rate-limit quota.',
+    ),
+  )
+
+  // Comparison Table 1: Integration Modes
+  const modeHeading = el('h3', 'Comparison: Integration Modes', 'vf-docs-subheading')
+  const modeWrap = el('div', undefined, 'vf-docs-table-wrap')
+  const modeTable = el('table', undefined, 'vf-docs-table')
+  const modeHead = el('thead')
+  const modeHeadRow = el('tr')
+  for (const col of ['Integration Mode', 'Auth', 'Limits', 'Best For']) {
+    modeHeadRow.append(el('th', col))
+  }
+  modeHead.append(modeHeadRow)
+  const modeBody = el('tbody')
+  for (const row of DOCS_INTEGRATION_MODES) {
+    const tr = el('tr')
+    const c0 = el('td')
+    c0.dataset.label = 'Integration Mode'
+    const modeCell = el('div', undefined, 'vf-docs-cell-flex')
+    modeCell.append(el('strong', row.mode), createStatusPill(row.status))
+    c0.append(modeCell)
+    const c1 = el('td', row.auth)
+    c1.dataset.label = 'Auth'
+    const c2 = el('td', row.limits)
+    c2.dataset.label = 'Limits'
+    const c3 = el('td', row.bestFor)
+    c3.dataset.label = 'Best For'
+    tr.append(c0, c1, c2, c3)
+    modeBody.append(tr)
+  }
+  modeTable.append(modeHead, modeBody)
+  modeWrap.append(modeTable)
+  s02.append(modeHeading, modeWrap)
+
+  sectionNodes.set('getting-started', s02)
   content.append(s02)
 
   // 03 / How Review Works
@@ -841,12 +2013,24 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     card.append(el('h3', m.heading), el('p', m.body))
     methodGrid.append(card)
   }
+
+  const evalCallout = createCallout(
+    'tip',
+    'Maximize recall with local CLI repository context',
+    'In our dated benchmark audit (/eval), supplying local repository context via @sieralabsveriforge/cli improved PR #92 first-catch recall from 5/6 (raw diff) to 6/6 (100%) with 17 verified citations and 0 dropped citations.',
+  )
+  const evalLinkRow = el('div', undefined, 'vf-docs-inline-actions')
+  const evalLinkBtn = el('a', 'Inspect Eval Benchmarks (/eval) →', 'vf-landing-btn vf-landing-btn-secondary')
+  attachInternalLink(evalLinkBtn, '/eval', options.onNavigate, signal)
+  evalLinkRow.append(evalLinkBtn)
+
   const methodNote = el(
     'p',
     'Offline provenance metadata (original PR numbers, repositories, and reviewer identities) is stripped before injecting Bug Bank patterns into the model prompt; held-out evaluation PRs (#51–#53) are strictly excluded.',
     'vf-docs-footnote',
   )
-  s03.append(methodGrid, methodNote)
+  s03.append(methodGrid, evalCallout, evalLinkRow, methodNote)
+  sectionNodes.set('how-review-works', s03)
   content.append(s03)
 
   // 04 / Workspace Coding & Security Audit
@@ -908,7 +2092,15 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   }
   rulesTable.append(rulesHead, rulesBody)
   rulesWrap.append(rulesTable)
-  s04.append(rulesWrap)
+  s04.append(
+    rulesWrap,
+    createCallout(
+      'warning',
+      'Never submit live secrets or credentials',
+      'Pre-dispatch redaction masks recognized token patterns and secret-named assignments, but arbitrary plain string literals are not caught. Keep real API keys, private keys, and production credentials out of open diffs and coding prompts.',
+    ),
+  )
+  sectionNodes.set('workspace-security', s04)
   content.append(s04)
 
   // 05 / CLI, TypeScript SDK & MCP
@@ -925,7 +2117,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   const cliRow = el('div', undefined, 'vf-docs-pkg-row')
   const cliInfo = el('div', undefined, 'vf-docs-pkg-info')
   cliInfo.append(
-    el('span', 'STEP 01 · CLI (@sieralabsveriforge/cli@0.1.0)', 'vf-card-kicker'),
+    el('span', 'PACKAGE 01 · CLI (@sieralabsveriforge/cli@0.1.0)', 'vf-card-kicker'),
     el('h3', 'Local git diffs & CI gating'),
     el(
       'p',
@@ -949,7 +2141,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   const sdkRow = el('div', undefined, 'vf-docs-pkg-row')
   const sdkInfo = el('div', undefined, 'vf-docs-pkg-info')
   sdkInfo.append(
-    el('span', 'STEP 02 · TYPESCRIPT SDK (@sieralabsveriforge/sdk@0.1.0)', 'vf-card-kicker'),
+    el('span', 'PACKAGE 02 · TYPESCRIPT SDK (@sieralabsveriforge/sdk@0.1.0)', 'vf-card-kicker'),
     el('h3', 'Programmatic VeriforgeClient'),
     el(
       'p',
@@ -976,7 +2168,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   const mcpRow = el('div', undefined, 'vf-docs-pkg-row')
   const mcpInfo = el('div', undefined, 'vf-docs-pkg-info')
   mcpInfo.append(
-    el('span', 'STEP 03 · STDIO MCP SERVER (@sieralabsveriforge/mcp@0.1.0)', 'vf-card-kicker'),
+    el('span', 'PACKAGE 03 · STDIO MCP SERVER (@sieralabsveriforge/mcp@0.1.0)', 'vf-card-kicker'),
     el('h3', '3 tools for MCP-compatible agents'),
     el(
       'p',
@@ -1006,6 +2198,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
 
   pkgSteps.append(cliRow, sdkRow, mcpRow)
   s05.append(pkgSteps)
+  sectionNodes.set('cli-sdk-mcp', s05)
   content.append(s05)
 
   // 06 / Open HTTP API Reference
@@ -1075,6 +2268,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
       signal,
     ),
   )
+  sectionNodes.set('api-reference', s06)
   content.append(s06)
 
   // 07 / GitHub App
@@ -1112,6 +2306,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   ghDocs.rel = 'noopener noreferrer'
   ghActionRow.append(ghInstall, ghDocs)
   s07.append(ghCard, ghActionRow)
+  sectionNodes.set('github-app', s07)
   content.append(s07)
 
   // 08 / Configuration & Self-Hosting
@@ -1165,6 +2360,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
   cfgLink.rel = 'noopener noreferrer'
   cfgNote.append(cfgLink, document.createTextNode(' and '), el('code', 'docker-compose.staging.yml', 'vf-docs-inline-code'), document.createTextNode('.'))
   s08.append(cfgWrap, cfgNote)
+  sectionNodes.set('configuration', s08)
   content.append(s08)
 
   // 09 / Honest Limitations
@@ -1182,6 +2378,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     limList.append(card)
   }
   s09.append(limList)
+  sectionNodes.set('limitations', s09)
   content.append(s09)
 
   // 10 / Common Questions (FAQ)
@@ -1200,9 +2397,178 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     faqGrid.append(details)
   })
   s10.append(faqGrid)
+  sectionNodes.set('faq', s10)
   content.append(s10)
 
-  shell.append(mobileToc, sidebar, content)
+  // 11 / Roadmap Mockups [Mockup] — Comparison Table 2 (Live Production vs UI Mockup Roadmap)
+  const s11 = createSection(
+    'roadmap-mockups',
+    '11',
+    'Roadmap Mockups',
+    'Live production capabilities vs. dashboard UI mockups',
+    'To keep Veriforge transparent, dashboard views for Triage, Automations, Slack Bot, Analytics, Scopes, Attack Surface, Supply Chain, and Billing are explicitly labeled as UI mockups while their backend services are planned and built.',
+    'Mockup',
+  )
+
+  s11.append(
+    createCallout(
+      'warning',
+      'Mockup dashboard views do not persist data yet',
+      'Any view tagged with a Mockup pill in the dashboard navigation (Triage, Automations, Slack Bot, Analytics, Scopes, Attack Surface, Supply Chain, Billing) renders interactive UX previews only — no backend database, Slack OAuth, or billing checkout is connected today.',
+    ),
+  )
+
+  const statusHeading = el('h3', 'Feature Status: Live Production vs. UI Mockup Roadmap', 'vf-docs-subheading')
+  const statusWrap = el('div', undefined, 'vf-docs-table-wrap')
+  const statusTable = el('table', undefined, 'vf-docs-table')
+  const statusHead = el('thead')
+  const statusHeadRow = el('tr')
+  for (const col of ['Feature', 'Surface', 'Status', 'Current Reality']) {
+    statusHeadRow.append(el('th', col))
+  }
+  statusHead.append(statusHeadRow)
+  const statusBody = el('tbody')
+  for (const row of DOCS_FEATURE_STATUS_ROWS) {
+    const tr = el('tr')
+    const c0 = el('td')
+    c0.dataset.label = 'Feature'
+    c0.append(el('strong', row.feature))
+    const c1 = el('td')
+    c1.dataset.label = 'Surface'
+    c1.append(el('code', row.surface, 'vf-docs-inline-code'))
+    const c2 = el('td')
+    c2.dataset.label = 'Status'
+    c2.append(createStatusPill(row.status))
+    const c3 = el('td', row.notes)
+    c3.dataset.label = 'Current Reality'
+    tr.append(c0, c1, c2, c3)
+    statusBody.append(tr)
+  }
+  statusTable.append(statusHead, statusBody)
+  statusWrap.append(statusTable)
+  s11.append(statusHeading, statusWrap)
+  sectionNodes.set('roadmap-mockups', s11)
+  content.append(s11)
+
+  // Article Footer: "Was this page helpful?" Feedback Widget + Previous / Next Section Pagination
+  const articleFooter = el('footer', undefined, 'vf-docs-article-footer')
+
+  const feedbackBox = el('div', undefined, 'vf-docs-feedback')
+  const feedbackPrompt = el('span', 'Was this page helpful?', 'vf-docs-feedback-label')
+  const feedbackActions = el('div', undefined, 'vf-docs-feedback-actions')
+  const yesBtn = el('button', undefined, 'vf-docs-feedback-btn') as HTMLButtonElement
+  yesBtn.type = 'button'
+  yesBtn.dataset.feedback = 'yes'
+  yesBtn.setAttribute('aria-pressed', 'false')
+  yesBtn.append(createSvgIcon('thumb-up', 'vf-docs-icon vf-docs-icon-xs'), el('span', 'Yes'))
+
+  const noBtn = el('button', undefined, 'vf-docs-feedback-btn') as HTMLButtonElement
+  noBtn.type = 'button'
+  noBtn.dataset.feedback = 'no'
+  noBtn.setAttribute('aria-pressed', 'false')
+  noBtn.append(createSvgIcon('thumb-down', 'vf-docs-icon vf-docs-icon-xs'), el('span', 'No'))
+
+  const feedbackStatus = el('p', '', 'vf-docs-feedback-ack')
+  feedbackStatus.setAttribute('role', 'status')
+  feedbackStatus.setAttribute('aria-live', 'polite')
+  feedbackStatus.hidden = true
+
+  let currentVote: 'yes' | 'no' | null = null
+  const setFeedbackVote = (vote: 'yes' | 'no'): void => {
+    currentVote = currentVote === vote ? null : vote
+    yesBtn.setAttribute('aria-pressed', String(currentVote === 'yes'))
+    noBtn.setAttribute('aria-pressed', String(currentVote === 'no'))
+    yesBtn.classList.toggle('is-selected', currentVote === 'yes')
+    noBtn.classList.toggle('is-selected', currentVote === 'no')
+    if (currentVote === 'yes') {
+      feedbackStatus.textContent = 'Thanks for the feedback! Glad these docs helped.'
+      feedbackStatus.hidden = false
+    } else if (currentVote === 'no') {
+      feedbackStatus.textContent = 'Thanks — open an issue on GitHub so we can sharpen this section.'
+      feedbackStatus.hidden = false
+    } else {
+      feedbackStatus.textContent = ''
+      feedbackStatus.hidden = true
+    }
+  }
+  yesBtn.addEventListener('click', () => setFeedbackVote('yes'), { signal })
+  noBtn.addEventListener('click', () => setFeedbackVote('no'), { signal })
+
+  feedbackActions.append(yesBtn, noBtn)
+  feedbackBox.append(feedbackPrompt, feedbackActions, feedbackStatus)
+
+  const paginationNav = el('nav', undefined, 'vf-docs-pagination')
+  paginationNav.setAttribute('aria-label', 'Documentation section pagination')
+
+  const wirePaginationLink = (link: HTMLAnchorElement): void => {
+    link.addEventListener(
+      'click',
+      (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        const targetId = link.dataset.sectionId
+        if (targetId) scrollToSection(targetId, true)
+      },
+      { signal },
+    )
+  }
+  wirePaginationLink(prevLink)
+  wirePaginationLink(nextLink)
+  paginationNav.append(prevLink, nextLink)
+
+  articleFooter.append(feedbackBox, paginationNav)
+  content.append(articleFooter)
+
+  // Right Sticky "On this page" TOC (visible on wide desktop >= 1200px)
+  const rightToc = el('aside', undefined, 'vf-docs-toc')
+  rightToc.setAttribute('aria-label', 'On this page')
+
+  const tocHeader = el('div', undefined, 'vf-docs-toc-head')
+  tocHeader.append(createSvgIcon('list', 'vf-docs-icon vf-docs-icon-xs'), el('span', 'On this page'))
+
+  const tocList = el('ul', undefined, 'vf-docs-toc-list')
+  for (const item of DOCS_TOC_ITEMS) {
+    const li = el('li')
+    const a = el('a', undefined, 'vf-docs-toc-link')
+    a.href = `/docs#${item.id}`
+    a.dataset.tocSectionId = item.id
+    a.append(el('span', item.label, 'vf-docs-toc-label'))
+    if (item.badge) {
+      a.append(createStatusPill(item.badge))
+    }
+    a.addEventListener(
+      'click',
+      (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+        event.preventDefault()
+        scrollToSection(item.id, true)
+      },
+      { signal },
+    )
+    tocLinks.set(item.id, a)
+    li.append(a)
+    tocList.append(li)
+  }
+
+  const tocActions = el('div', undefined, 'vf-docs-toc-actions')
+  const tocCopyBtn = createCopyButton(
+    () => buildDocsPageMarkdown({ categoryId: activeCategoryId, sectionId: activeSectionId }),
+    'Copy page as Markdown',
+    'Copy documentation summary as Markdown',
+    'Copied Markdown summary to clipboard',
+    signal,
+    'vf-docs-toc-action-btn',
+    true,
+  )
+  const tocGhLink = el('a', 'Edit on GitHub ↗', 'vf-docs-toc-action-link')
+  tocGhLink.href = `${GITHUB_REPO_URL}/tree/main/docs`
+  tocGhLink.target = '_blank'
+  tocGhLink.rel = 'noopener noreferrer'
+  tocActions.append(tocCopyBtn, tocGhLink)
+
+  rightToc.append(tocHeader, tocList, tocActions)
+
+  shell.append(mobileToc, sidebar, content, rightToc)
   container.append(shell)
   main.append(container)
 
@@ -1213,45 +2579,43 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     probeHealth: options.probeHealth,
   })
 
-  wrapper.append(header, main, footer)
+  wrapper.append(header, subbar, main, footer)
   root.replaceChildren(wrapper)
   observeReveals(wrapper, signal)
 
-  // Scroll-spy for active sidebar link
-  const setActiveSection = (activeId: string): void => {
-    for (const [id, links] of sidebarLinks.entries()) {
-      for (const link of links) {
-        link.classList.toggle('is-active', id === activeId)
-      }
-    }
-  }
-
+  // Scroll-spy for active sidebar link, right TOC, and pagination
   const updateScrollSpy = (): void => {
-    const probeY = window.scrollY + 140
-    let activeId = DOCS_SECTION_IDS[0] ?? 'overview'
-    for (const id of DOCS_SECTION_IDS) {
-      const node = document.getElementById(id)
-      if (!node) continue
+    const visibleIds = filterDocsSections(activeSearchQuery, activeCategoryId)
+    if (visibleIds.length === 0) return
+    const probeY = window.scrollY + 160
+    let current = visibleIds[0]!
+    for (const id of visibleIds) {
+      const node = sectionNodes.get(id) ?? document.getElementById(id)
+      if (!node || node.hidden) continue
       const top = node.getBoundingClientRect().top + window.scrollY
       if (top <= probeY) {
-        activeId = id
+        current = id
       }
     }
-    setActiveSection(activeId)
+    if (current !== activeSectionId) {
+      setActiveSection(current)
+    }
   }
 
   let spyRaf: number | undefined
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (spyRaf !== undefined) return
-      spyRaf = window.requestAnimationFrame(() => {
-        spyRaf = undefined
-        updateScrollSpy()
-      })
-    },
-    { passive: true, signal },
-  )
+  if (typeof window !== 'undefined') {
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (spyRaf !== undefined) return
+        spyRaf = window.requestAnimationFrame(() => {
+          spyRaf = undefined
+          updateScrollSpy()
+        })
+      },
+      { passive: true, signal },
+    )
+  }
 
   // Live /healthz badge update
   const resolvedFetch = options.fetchImpl ?? (typeof fetch === 'function' ? fetch : undefined)
@@ -1275,21 +2639,28 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     liveBadge.textContent = `${PRICING_FACTS.priceLabel} Open Access · ${PRICING_FACTS.reviewsPerHourPerIp} req/hr/IP`
   }
 
+  applyFilterState()
+
   const initialSection =
-    options.sectionId ??
-    (typeof window !== 'undefined' && window.location.hash
+    resolveDocsSectionSlug(options.sectionId) ??
+    (typeof window !== 'undefined' && window.location?.hash
       ? resolveDocsSectionSlug(window.location.hash.slice(1))
       : undefined)
 
   if (initialSection) {
     setActiveSection(initialSection)
-    queueMicrotask(() => scrollToSection(initialSection, false))
+    queueMicrotask(() => {
+      if (!signal.aborted) scrollToSection(initialSection, false)
+    })
   } else {
     setActiveSection(DOCS_SECTION_IDS[0] ?? 'overview')
   }
 
   return () => {
-    if (spyRaf !== undefined) window.cancelAnimationFrame(spyRaf)
+    if (spyRaf !== undefined && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(spyRaf)
+      spyRaf = undefined
+    }
     controller.abort()
   }
 }

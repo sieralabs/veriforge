@@ -1,38 +1,45 @@
 import { createBrandMark } from './brand-mark'
 import { probeServiceHealth } from './health'
 import type { AppRoute } from './landing'
+import { MOCKUP_PAGE_META, type MockupPageId } from './mockup-views'
 import { markOnboardingMilestone } from './onboarding'
 import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL } from './site-config'
 
 export { GITHUB_APP_INSTALL_URL }
 
+export const SIDEBAR_COLLAPSE_STORAGE_KEY = 'veriforge.sidebar.collapsed'
+
+export type MockupShellRoute = Readonly<{
+  page: MockupPageId
+  mockup: true
+}>
+
+export type ShellRoute = AppRoute | MockupShellRoute
+
 export type ShellNavId =
+  | 'triage'
   | 'review'
   | 'verify'
   | 'secure'
   | 'workspace'
+  | 'automations'
+  | 'slack'
   | 'missed-findings'
+  | 'analytics'
+  | 'scopes'
   | 'settings'
-
-export type ShellNavItem = Readonly<{
-  id: ShellNavId
-  label: string
-  href: string
-  description: string
-  icon: ShellIconName
-}>
-
-export type ShellNavGroup = Readonly<{
-  label: string
-  items: readonly ShellNavItem[]
-}>
 
 export type ShellIconName =
   | 'triage'
+  | 'review'
   | 'verify'
   | 'secure'
   | 'workspace'
+  | 'automations'
+  | 'slack'
   | 'bugbank'
+  | 'analytics'
+  | 'scopes'
   | 'settings'
   | 'github'
   | 'menu'
@@ -40,41 +47,88 @@ export type ShellIconName =
   | 'external'
   | 'docs'
   | 'pricing'
+  | 'eval'
+  | 'search'
+  | 'collapse'
+  | 'expand'
+  | 'chevron-down'
+
+export type ShellNavItem = Readonly<{
+  id: ShellNavId
+  label: string
+  href: string
+  description: string
+  icon: ShellIconName
+  isMockup?: boolean
+}>
+
+export type ShellNavGroup = Readonly<{
+  label: string
+  dividerBefore?: boolean
+  hideLabel?: boolean
+  section?: 'primary' | 'secondary'
+  items: readonly ShellNavItem[]
+}>
 
 export type ShellResourceLink = Readonly<{
   label: string
   href: string
-  icon: 'docs' | 'pricing'
+  icon: 'docs' | 'pricing' | 'eval'
+}>
+
+export type ShellSubTab = Readonly<{
+  id: string
+  label: string
+  href: string
+  isMockup?: boolean
+  isActive: boolean
+}>
+
+export type CommandPaletteItem = Readonly<{
+  id: string
+  label: string
+  description: string
+  section: 'Workspace' | 'Security & Settings' | 'Resources' | 'Actions'
+  keywords: readonly string[]
+  href?: string
+  action?: 'toggle-sidebar'
+  isMockup?: boolean
 }>
 
 export const SHELL_RESOURCE_LINKS: readonly ShellResourceLink[] = [
   { label: 'Documentation', href: '/docs', icon: 'docs' },
   { label: 'Pricing & Limits', href: '/pricing', icon: 'pricing' },
+  { label: 'Eval Benchmarks', href: '/eval', icon: 'eval' },
 ] as const
 
 export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
   {
-    label: 'Reviews',
+    label: 'Workspace',
+    section: 'primary',
+    hideLabel: true,
     items: [
       {
-        id: 'review',
-        label: 'Triage & PRs',
-        href: '/review',
-        description: 'Open GitHub pull request reviews and session triage queue',
+        id: 'triage',
+        label: 'Triage',
+        href: '/triage',
+        description: 'Cross-repo PR risk triage queue (UI mockup)',
         icon: 'triage',
+        isMockup: true,
+      },
+      {
+        id: 'review',
+        label: 'Review',
+        href: '/review',
+        description: 'Open GitHub pull request reviews and session triage',
+        icon: 'review',
       },
       {
         id: 'verify',
-        label: 'Verify Code',
+        label: 'Verify',
         href: '/verify',
         description: 'Paste diffs or source files for citation-verified findings',
         icon: 'verify',
       },
-    ],
-  },
-  {
-    label: 'Security & Agent',
-    items: [
       {
         id: 'secure',
         label: 'Secure',
@@ -89,26 +143,62 @@ export const SHELL_NAV_GROUPS: readonly ShellNavGroup[] = [
         description: 'Multi-file editor, AI coding turns, and E2B cloud sandbox',
         icon: 'workspace',
       },
-    ],
-  },
-  {
-    label: 'Quality',
-    items: [
       {
-        id: 'missed-findings',
-        label: 'Bug Bank & Missed',
-        href: '/missed-findings',
-        description: 'Compare recorded reviews and adjudicate production bug bank entries',
-        icon: 'bugbank',
+        id: 'automations',
+        label: 'Automations',
+        href: '/automations',
+        description: 'Linear/Jira workflows and automated PR gates (UI mockup)',
+        icon: 'automations',
+        isMockup: true,
+      },
+      {
+        id: 'slack',
+        label: 'Slack Bot',
+        href: '/slack',
+        description: 'Slack @Veriforge alerts and war-room thread summaries (UI mockup)',
+        icon: 'slack',
+        isMockup: true,
       },
     ],
   },
   {
-    label: 'Setup',
+    label: 'Insights',
+    section: 'primary',
+    dividerBefore: true,
+    hideLabel: true,
     items: [
       {
+        id: 'missed-findings',
+        label: 'Learnings & Bug Bank',
+        href: '/missed-findings',
+        description: 'Compare recorded reviews and adjudicate production bug bank entries',
+        icon: 'bugbank',
+      },
+      {
+        id: 'analytics',
+        label: 'Analytics',
+        href: '/analytics',
+        description: 'Organization review velocity and defect trends (UI mockup)',
+        icon: 'analytics',
+        isMockup: true,
+      },
+    ],
+  },
+  {
+    label: 'General',
+    section: 'secondary',
+    items: [
+      {
+        id: 'scopes',
+        label: 'Scopes',
+        href: '/scopes',
+        description: 'Git provider connectors and repository scope policies (UI mockup)',
+        icon: 'scopes',
+        isMockup: true,
+      },
+      {
         id: 'settings',
-        label: 'Settings & Integrations',
+        label: 'Organization Settings',
         href: '/settings',
         description: 'GitHub App install, CLI/MCP/SDK setup, and live service status',
         icon: 'settings',
@@ -122,25 +212,43 @@ export type PageMeta = Readonly<{
   title: string
   subtitle: string
   documentTitle: string
+  isMockup?: boolean
   ctaLabel?: string
   ctaHref?: string
   ctaExternal?: boolean
 }>
 
-export function resolveActiveNavId(route: AppRoute): ShellNavId | undefined {
+export function isMockupShellRoute(route: ShellRoute): route is MockupShellRoute {
+  return 'mockup' in route && route.mockup === true
+}
+
+export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
   switch (route.page) {
+    case 'triage':
+      return 'triage'
     case 'review':
     case 'dashboard':
       return 'review'
     case 'verify':
       return 'verify'
     case 'secure':
+    case 'secure-attack-surface':
+    case 'secure-supply-chain':
       return 'secure'
     case 'workspace':
       return 'workspace'
+    case 'automations':
+      return 'automations'
+    case 'slack':
+      return 'slack'
     case 'missed-findings':
       return 'missed-findings'
+    case 'analytics':
+      return 'analytics'
+    case 'scopes':
+      return 'scopes'
     case 'settings':
+    case 'settings-billing':
       return 'settings'
     case 'landing':
     case 'pricing':
@@ -150,21 +258,91 @@ export function resolveActiveNavId(route: AppRoute): ShellNavId | undefined {
   }
 }
 
-export function pageMetaForRoute(route: AppRoute): PageMeta {
+export function resolveSubTabs(route: ShellRoute): readonly ShellSubTab[] {
+  if (
+    route.page === 'secure' ||
+    route.page === 'secure-attack-surface' ||
+    route.page === 'secure-supply-chain'
+  ) {
+    return [
+      {
+        id: 'secure-audit',
+        label: 'Security Audit',
+        href: '/secure',
+        isActive: route.page === 'secure',
+      },
+      {
+        id: 'secure-attack-surface',
+        label: 'Attack Surface',
+        href: '/secure/attack-surface',
+        isMockup: true,
+        isActive: route.page === 'secure-attack-surface',
+      },
+      {
+        id: 'secure-supply-chain',
+        label: 'Supply Chain Protection',
+        href: '/secure/supply-chain',
+        isMockup: true,
+        isActive: route.page === 'secure-supply-chain',
+      },
+      {
+        id: 'secure-pr-reviews',
+        label: 'PR Security Reviews',
+        href: '/review',
+        isActive: false,
+      },
+    ]
+  }
+
+  if (route.page === 'settings' || route.page === 'settings-billing') {
+    return [
+      {
+        id: 'settings-integrations',
+        label: 'Settings & Integrations',
+        href: '/settings',
+        isActive: route.page === 'settings',
+      },
+      {
+        id: 'settings-billing',
+        label: 'Billing & Usage',
+        href: '/settings/billing',
+        isMockup: true,
+        isActive: route.page === 'settings-billing',
+      },
+    ]
+  }
+
+  return []
+}
+
+export function pageMetaForRoute(route: ShellRoute): PageMeta {
+  if (isMockupShellRoute(route)) {
+    const meta = MOCKUP_PAGE_META[route.page]
+    return {
+      eyebrow: meta.eyebrow,
+      title: meta.title,
+      subtitle: meta.subtitle,
+      documentTitle: meta.documentTitle,
+      isMockup: true,
+      ctaLabel: meta.liveCtaLabel,
+      ctaHref: meta.liveCtaHref,
+    }
+  }
+
   switch (route.page) {
     case 'review':
       return {
-        eyebrow: 'Reviews',
-        title: 'Triage & PR Review',
+        eyebrow: 'Workspace',
+        title: 'Review',
         subtitle: 'Submit a public GitHub pull request or inspect reviews from this browser session.',
-        documentTitle: 'Triage & PR Review — Veriforge',
+        documentTitle: 'PR Review — Veriforge',
         ctaLabel: 'Open Coding Agent',
         ctaHref: '/workspace',
       }
     case 'dashboard':
       return {
-        eyebrow: 'Reviews',
-        title: 'Triage & Review Queue',
+        eyebrow: 'Workspace',
+        title: 'Review Queue',
         subtitle: 'Live public PR triage and configured operator review queue.',
         documentTitle: 'Review Queue — Veriforge',
         ctaLabel: 'Open Coding Agent',
@@ -172,7 +350,7 @@ export function pageMetaForRoute(route: AppRoute): PageMeta {
       }
     case 'verify':
       return {
-        eyebrow: 'Reviews',
+        eyebrow: 'Workspace',
         title: 'Verify Code & Diffs',
         subtitle: 'Paste code or a unified diff for deterministic citation-verified review.',
         documentTitle: 'Verify Code — Veriforge',
@@ -199,19 +377,19 @@ export function pageMetaForRoute(route: AppRoute): PageMeta {
       }
     case 'missed-findings':
       return {
-        eyebrow: 'Quality',
-        title: 'Bug Bank & Missed Findings',
+        eyebrow: 'Insights',
+        title: 'Learnings & Bug Bank',
         subtitle: 'Operator adjudication comparing recorded Veriforge reviews and promoting confirmed bugs.',
-        documentTitle: 'Bug Bank & Missed Findings — Veriforge',
+        documentTitle: 'Learnings & Bug Bank — Veriforge',
         ctaLabel: 'Review a PR',
         ctaHref: '/review',
       }
     case 'settings':
       return {
-        eyebrow: 'Setup',
-        title: 'Settings & Integrations',
+        eyebrow: 'General',
+        title: 'Organization Settings',
         subtitle: 'GitHub App installation, CLI/MCP/SDK commands, and live endpoint status.',
-        documentTitle: 'Settings & Integrations — Veriforge',
+        documentTitle: 'Organization Settings — Veriforge',
         ctaLabel: 'Install GitHub App',
         ctaHref: GITHUB_APP_INSTALL_URL,
         ctaExternal: true,
@@ -244,6 +422,143 @@ export function pageMetaForRoute(route: AppRoute): PageMeta {
         subtitle: 'Verified findings, security audits, and isolated sandbox execution with no API key.',
         documentTitle: 'Veriforge — open code review, no API key',
       }
+  }
+}
+
+export function buildCommandPaletteItems(sidebarCollapsed: boolean): readonly CommandPaletteItem[] {
+  const navItems: CommandPaletteItem[] = SHELL_NAV_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({
+      id: `nav-${item.id}`,
+      label: item.label,
+      description: item.description,
+      section: group.section === 'secondary' ? ('Security & Settings' as const) : ('Workspace' as const),
+      keywords: [item.id, item.label, item.href, item.isMockup ? 'mockup' : 'live'],
+      href: item.href,
+      isMockup: item.isMockup,
+    })),
+  )
+
+  const subViewItems: CommandPaletteItem[] = [
+    {
+      id: 'sub-attack-surface',
+      label: 'Attack Surface',
+      description: MOCKUP_PAGE_META['secure-attack-surface'].subtitle,
+      section: 'Security & Settings',
+      keywords: ['attack', 'surface', 'secure', 'matrix', 'mockup'],
+      href: '/secure/attack-surface',
+      isMockup: true,
+    },
+    {
+      id: 'sub-supply-chain',
+      label: 'Supply Chain Protection',
+      description: MOCKUP_PAGE_META['secure-supply-chain'].subtitle,
+      section: 'Security & Settings',
+      keywords: ['supply', 'chain', 'sca', 'sbom', 'osv', 'license', 'mockup'],
+      href: '/secure/supply-chain',
+      isMockup: true,
+    },
+    {
+      id: 'sub-billing',
+      label: 'Billing & Usage',
+      description: MOCKUP_PAGE_META['settings-billing'].subtitle,
+      section: 'Security & Settings',
+      keywords: ['billing', 'usage', 'invoices', 'quota', 'settings', 'mockup'],
+      href: '/settings/billing',
+      isMockup: true,
+    },
+  ]
+
+  const resourceItems: CommandPaletteItem[] = [
+    {
+      id: 'res-docs',
+      label: 'Documentation',
+      description: 'Review methodology, API reference, CLI, SDK, and MCP guides',
+      section: 'Resources',
+      keywords: ['docs', 'documentation', 'handbook', 'api', 'cli', 'mcp'],
+      href: '/docs',
+    },
+    {
+      id: 'res-eval',
+      label: 'Eval Benchmarks',
+      description: 'Measured first-catch recall, held-out replay, and language lane scores',
+      section: 'Resources',
+      keywords: ['eval', 'benchmarks', 'recall', 'metrics', 'scores'],
+      href: '/eval',
+    },
+    {
+      id: 'res-pricing',
+      label: 'Pricing & Limits',
+      description: 'Free open-access quotas, GitHub App limits, and self-hosting',
+      section: 'Resources',
+      keywords: ['pricing', 'limits', 'free', 'quotas'],
+      href: '/pricing',
+    },
+    {
+      id: 'res-home',
+      label: 'Home / Landing',
+      description: 'Return to Veriforge public landing page',
+      section: 'Resources',
+      keywords: ['home', 'landing', 'overview'],
+      href: '/',
+    },
+  ]
+
+  const actionItems: CommandPaletteItem[] = [
+    {
+      id: 'action-toggle-sidebar',
+      label: sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar',
+      description: sidebarCollapsed
+        ? 'Restore full navigation labels in the left sidebar'
+        : 'Switch the left sidebar to compact icon rail mode',
+      section: 'Actions',
+      keywords: ['collapse', 'expand', 'sidebar', 'rail', 'layout', 'toggle'],
+      action: 'toggle-sidebar',
+    },
+  ]
+
+  return [...navItems, ...subViewItems, ...resourceItems, ...actionItems]
+}
+
+export function filterCommandPaletteItems(
+  items: readonly CommandPaletteItem[],
+  query: string,
+): readonly CommandPaletteItem[] {
+  const normalized = query.trim().toLowerCase()
+  if (!normalized) return items
+  const tokens = normalized.split(/\s+/).filter(Boolean)
+  return items.filter((item) => {
+    const haystack = [
+      item.label,
+      item.description,
+      item.section,
+      item.href ?? '',
+      item.isMockup ? 'mockup planned' : 'live',
+      ...item.keywords,
+    ]
+      .join(' ')
+      .toLowerCase()
+    return tokens.every((token) => haystack.includes(token))
+  })
+}
+
+export function readSidebarCollapsed(storage?: Pick<Storage, 'getItem'>): boolean {
+  try {
+    const target = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined)
+    return target?.getItem(SIDEBAR_COLLAPSE_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function writeSidebarCollapsed(
+  collapsed: boolean,
+  storage?: Pick<Storage, 'setItem'>,
+): void {
+  try {
+    const target = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined)
+    target?.setItem(SIDEBAR_COLLAPSE_STORAGE_KEY, collapsed ? '1' : '0')
+  } catch {
+    // Ignore storage quota or private-mode access errors.
   }
 }
 
@@ -285,6 +600,9 @@ function createIcon(name: ShellIconName): SVGSVGElement {
 
   switch (name) {
     case 'triage':
+      addPath('M3.5 5h13M5.5 10h9M7.5 15h5')
+      break
+    case 'review':
       addPath('M4 5h12M4 10h8M4 15h6M14 11l2 2 3-4')
       break
     case 'verify':
@@ -298,8 +616,21 @@ function createIcon(name: ShellIconName): SVGSVGElement {
       addPath('M3.5 4.5h13a1 1 0 011 1v9a1 1 0 01-1 1h-13a1 1 0 01-1-1v-9a1 1 0 011-1z')
       addPath('M7 8.5l2 1.8-2 1.8M11 12.1h2.5')
       break
+    case 'automations':
+      addPath('M11 2.5L5.5 10.5h4.5L9 17.5l5.5-8H10l1-7z')
+      break
+    case 'slack':
+      addPath('M7 4.5v11M13 4.5v11M4.5 7h11M4.5 13h11')
+      break
     case 'bugbank':
       addPath('M4 15.5h12M6 12.5v-3M10 12.5v-6M14 12.5v-8')
+      break
+    case 'analytics':
+      addPath('M3.5 15.5h13M5.5 13l3-3.5 3 2.5 3.5-5.5')
+      break
+    case 'scopes':
+      addPath('M10 3.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13z')
+      addPath('M10 7.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z')
       break
     case 'settings':
       addPath('M4 6h12M4 14h12')
@@ -325,6 +656,23 @@ function createIcon(name: ShellIconName): SVGSVGElement {
       addPath('M10 3v14')
       addPath('M13.5 6.2c0-1.3-1.57-2.2-3.5-2.2s-3.5.9-3.5 2.2 1.57 2.2 3.5 2.2 3.5.9 3.5 2.2-1.57 2.2-3.5 2.2-3.5-.9-3.5-2.2')
       break
+    case 'eval':
+      addPath('M4 15.5h12M6 12v-3.5M10 12V6M14 12V4.5')
+      break
+    case 'search':
+      addPath('M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM13.2 13.2L16.5 16.5')
+      break
+    case 'collapse':
+      addPath('M4 4.5h12a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1v-9a1 1 0 011-1z')
+      addPath('M8 4.5v11M13 8l-2 2 2 2')
+      break
+    case 'expand':
+      addPath('M4 4.5h12a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1v-9a1 1 0 011-1z')
+      addPath('M8 4.5v11M11 8l2 2-2 2')
+      break
+    case 'chevron-down':
+      addPath('M6 8l4 4 4-4')
+      break
   }
 
   return svg
@@ -335,7 +683,7 @@ export function installAppShellStyles(): void {
 }
 
 export type MountAppShellOptions = Readonly<{
-  route: AppRoute
+  route: ShellRoute
   onNavigate: (path: string) => void
   mountContent: (container: HTMLElement) => void | (() => void)
 }>
@@ -345,13 +693,17 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   const meta = pageMetaForRoute(options.route)
   const activeNavId = resolveActiveNavId(options.route)
+  const subTabs = resolveSubTabs(options.route)
   document.title = meta.documentTitle
 
   const controller = new AbortController()
   const { signal } = controller
 
+  let sidebarCollapsed = readSidebarCollapsed()
+
   const shell = el('div', undefined, 'vf-app-shell')
   shell.dataset.routePage = options.route.page
+  if (meta.isMockup) shell.dataset.mockup = 'true'
 
   const skipLink = el('a', 'Skip to main content', 'vf-skip-link')
   skipLink.href = '#vf-main-content'
@@ -359,79 +711,202 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const backdrop = el('div', undefined, 'vf-sidebar-backdrop')
   backdrop.hidden = true
 
-  // Left sidebar (CodeRabbit-inspired structured navigation)
+  // Left sidebar (CodeRabbit-parity navigation)
   const sidebar = el('aside', undefined, 'vf-sidebar')
   sidebar.id = 'vf-sidebar-nav'
   sidebar.setAttribute('aria-label', 'Workspace navigation')
 
+  // Top header row: Workspace/Org switcher pill + Collapse sidebar toggle
   const sidebarHeader = el('div', undefined, 'vf-sidebar-header')
-  const brandLink = el('a', undefined, 'vf-sidebar-brand')
-  brandLink.href = '/'
-  brandLink.append(
-    createBrandMark(),
-    el('span', 'Veriforge', 'vf-brand-wordmark'),
-    el('span', 'Open', 'vf-brand-pill'),
+
+  const orgWrap = el('div', undefined, 'vf-org-switcher-wrap')
+  const orgButton = el('button', undefined, 'vf-org-switcher') as HTMLButtonElement
+  orgButton.type = 'button'
+  orgButton.setAttribute('aria-haspopup', 'menu')
+  orgButton.setAttribute('aria-expanded', 'false')
+  orgButton.title = 'veriforgeai — Open Workspace'
+
+  const orgMeta = el('span', undefined, 'vf-org-meta')
+  orgMeta.append(
+    el('span', 'veriforgeai', 'vf-org-name'),
+    el('span', 'Open Workspace', 'vf-org-sub'),
   )
-  brandLink.addEventListener('click', (event) => {
-    if (!isPlainPrimaryClick(event)) return
-    event.preventDefault()
-    closeMobileNav()
-    options.onNavigate('/')
-  })
+  const orgChevron = createIcon('chevron-down')
+  orgChevron.classList.add('vf-org-chevron')
+  orgButton.append(createBrandMark(), orgMeta, orgChevron)
+
+  const orgPopover = el('div', undefined, 'vf-org-popover')
+  orgPopover.setAttribute('role', 'menu')
+  orgPopover.hidden = true
+
+  const orgActiveRow = el('div', undefined, 'vf-org-popover-active')
+  orgActiveRow.append(
+    el('strong', 'veriforgeai'),
+    el('span', 'Open Workspace · Active', 'vf-org-popover-sub'),
+  )
+  const orgHomeItem = el('a', 'Landing Page', 'vf-org-popover-item')
+  orgHomeItem.href = '/'
+  orgHomeItem.setAttribute('role', 'menuitem')
+  orgHomeItem.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeOrgPopover()
+      closeMobileNav('main')
+      options.onNavigate('/')
+    },
+    { signal },
+  )
+  const orgSettingsItem = el('a', 'Organization Settings', 'vf-org-popover-item')
+  orgSettingsItem.href = '/settings'
+  orgSettingsItem.setAttribute('role', 'menuitem')
+  orgSettingsItem.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeOrgPopover()
+      closeMobileNav('main')
+      options.onNavigate('/settings')
+    },
+    { signal },
+  )
+  const orgGhItem = el('a', 'Install GitHub App', 'vf-org-popover-item')
+  orgGhItem.href = GITHUB_APP_INSTALL_URL
+  orgGhItem.target = '_blank'
+  orgGhItem.rel = 'noopener noreferrer'
+  orgGhItem.setAttribute('role', 'menuitem')
+  orgGhItem.append(createIcon('external'))
+
+  orgPopover.append(orgActiveRow, orgHomeItem, orgSettingsItem, orgGhItem)
+  orgWrap.append(orgButton, orgPopover)
+
+  let orgOpen = false
+  function closeOrgPopover(): void {
+    if (!orgOpen) return
+    orgOpen = false
+    orgPopover.hidden = true
+    orgButton.setAttribute('aria-expanded', 'false')
+  }
+  orgButton.addEventListener(
+    'click',
+    (event) => {
+      event.stopPropagation()
+      orgOpen = !orgOpen
+      orgPopover.hidden = !orgOpen
+      orgButton.setAttribute('aria-expanded', orgOpen ? 'true' : 'false')
+    },
+    { signal },
+  )
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (orgOpen && !orgWrap.contains(event.target as Node)) {
+        closeOrgPopover()
+      }
+    },
+    { signal },
+  )
+
+  const collapseBtn = el('button', undefined, 'vf-icon-button vf-sidebar-collapse-btn') as HTMLButtonElement
+  collapseBtn.type = 'button'
+  collapseBtn.setAttribute('aria-controls', 'vf-sidebar-nav')
 
   const closeNavBtn = el('button', undefined, 'vf-icon-button vf-sidebar-close') as HTMLButtonElement
   closeNavBtn.type = 'button'
   closeNavBtn.setAttribute('aria-label', 'Close navigation menu')
   closeNavBtn.append(createIcon('close'))
 
-  sidebarHeader.append(brandLink, closeNavBtn)
+  sidebarHeader.append(orgWrap, collapseBtn, closeNavBtn)
+
+  // Search trigger button with right-aligned Ctrl K kbd badge
+  const searchWrap = el('div', undefined, 'vf-sidebar-search-wrap')
+  const searchTrigger = el('button', undefined, 'vf-sidebar-search-btn') as HTMLButtonElement
+  searchTrigger.type = 'button'
+  searchTrigger.setAttribute('aria-label', 'Search navigation and commands (Ctrl+K)')
+  searchTrigger.setAttribute('aria-keyshortcuts', 'Control+K Meta+K')
+  searchTrigger.title = 'Search (Ctrl K)'
+  searchTrigger.append(
+    createIcon('search'),
+    el('span', 'Search', 'vf-sidebar-search-label'),
+    el('kbd', 'Ctrl K', 'vf-kbd'),
+  )
+  searchWrap.append(searchTrigger)
 
   const nav = el('nav', undefined, 'vf-sidebar-nav')
   nav.setAttribute('aria-label', 'Primary')
 
   for (const group of SHELL_NAV_GROUPS) {
     const groupWrap = el('div', undefined, 'vf-nav-group')
-    const groupLabel = el('p', group.label, 'vf-nav-group-label')
+    if (group.dividerBefore) groupWrap.classList.add('has-divider-before')
+    if (group.section === 'secondary') groupWrap.classList.add('is-secondary')
+
+    if (!group.hideLabel) {
+      groupWrap.append(el('p', group.label, 'vf-nav-group-label'))
+    }
+
     const list = el('ul', undefined, 'vf-nav-list')
+    list.setAttribute('aria-label', group.label)
 
     for (const item of group.items) {
       const li = el('li')
       const link = el('a', undefined, 'vf-nav-item')
       link.href = item.href
       link.dataset.navId = item.id
+      link.title = item.isMockup ? `${item.label} (Mockup)` : item.label
+      if (item.isMockup) {
+        link.dataset.mockup = 'true'
+        link.classList.add('is-mockup')
+      }
       if (item.id === activeNavId) {
         link.classList.add('is-active')
         link.setAttribute('aria-current', 'page')
       }
       link.append(createIcon(item.icon), el('span', item.label, 'vf-nav-item-label'))
-      link.addEventListener('click', (event) => {
-        if (!isPlainPrimaryClick(event)) return
-        event.preventDefault()
-        closeMobileNav()
-        options.onNavigate(item.href)
-      })
+      if (item.isMockup) {
+        const pill = el('span', 'Mockup', 'vf-mockup-pill')
+        pill.dataset.mockup = 'true'
+        link.append(pill)
+      }
+      link.addEventListener(
+        'click',
+        (event) => {
+          if (!isPlainPrimaryClick(event)) return
+          event.preventDefault()
+          closeMobileNav('main')
+          options.onNavigate(item.href)
+        },
+        { signal },
+      )
       li.append(link)
       list.append(li)
     }
 
-    groupWrap.append(groupLabel, list)
+    groupWrap.append(list)
     nav.append(groupWrap)
   }
 
-  const resourcesGroup = el('div', undefined, 'vf-nav-group')
+  const resourcesGroup = el('div', undefined, 'vf-nav-group is-resources')
   resourcesGroup.append(el('p', 'Resources', 'vf-nav-group-label'))
   const resourcesList = el('ul', undefined, 'vf-nav-list')
+  resourcesList.setAttribute('aria-label', 'Resources')
   for (const res of SHELL_RESOURCE_LINKS) {
     const li = el('li')
     const link = el('a', undefined, 'vf-nav-item')
     link.href = res.href
+    link.title = res.label
     link.append(createIcon(res.icon), el('span', res.label, 'vf-nav-item-label'))
-    link.addEventListener('click', (event) => {
-      if (!isPlainPrimaryClick(event)) return
-      event.preventDefault()
-      closeMobileNav()
-      options.onNavigate(res.href)
-    })
+    link.addEventListener(
+      'click',
+      (event) => {
+        if (!isPlainPrimaryClick(event)) return
+        event.preventDefault()
+        closeMobileNav('main')
+        options.onNavigate(res.href)
+      },
+      { signal },
+    )
     li.append(link)
     resourcesList.append(li)
   }
@@ -443,32 +918,45 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   ghAppLink.href = GITHUB_APP_INSTALL_URL
   ghAppLink.target = '_blank'
   ghAppLink.rel = 'noopener noreferrer'
-  ghAppLink.addEventListener('click', () => {
-    markOnboardingMilestone('githubAppOrCliOpened')
-  })
+  ghAppLink.title = 'Install GitHub App'
+  ghAppLink.addEventListener(
+    'click',
+    () => {
+      markOnboardingMilestone('githubAppOrCliOpened')
+    },
+    { signal },
+  )
   ghAppLink.append(
     createIcon('github'),
-    el('span', 'Install GitHub App'),
+    el('span', 'Install GitHub App', 'vf-sidebar-cta-label'),
     createIcon('external'),
   )
 
   const footerLinks = el('div', undefined, 'vf-sidebar-footer-links')
   const homeLink = el('a', 'Home', 'vf-sidebar-sublink')
   homeLink.href = '/'
-  homeLink.addEventListener('click', (event) => {
-    if (!isPlainPrimaryClick(event)) return
-    event.preventDefault()
-    closeMobileNav()
-    options.onNavigate('/')
-  })
+  homeLink.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeMobileNav('main')
+      options.onNavigate('/')
+    },
+    { signal },
+  )
   const docsSublink = el('a', 'Docs', 'vf-sidebar-sublink')
   docsSublink.href = '/docs'
-  docsSublink.addEventListener('click', (event) => {
-    if (!isPlainPrimaryClick(event)) return
-    event.preventDefault()
-    closeMobileNav()
-    options.onNavigate('/docs')
-  })
+  docsSublink.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      closeMobileNav('main')
+      options.onNavigate('/docs')
+    },
+    { signal },
+  )
   const repoLink = el('a', 'GitHub', 'vf-sidebar-sublink')
   repoLink.href = GITHUB_REPO_URL
   repoLink.target = '_blank'
@@ -476,9 +964,28 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   footerLinks.append(homeLink, docsSublink, repoLink)
 
   sidebarFooter.append(ghAppLink, footerLinks)
-  sidebar.append(sidebarHeader, nav, sidebarFooter)
+  sidebar.append(sidebarHeader, searchWrap, nav, sidebarFooter)
 
-  // Right column: contextual top bar + main content
+  function syncSidebarCollapseUi(): void {
+    shell.classList.toggle('is-sidebar-collapsed', sidebarCollapsed)
+    shell.dataset.sidebarCollapsed = sidebarCollapsed ? 'true' : 'false'
+    collapseBtn.setAttribute('aria-expanded', sidebarCollapsed ? 'false' : 'true')
+    const label = sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
+    collapseBtn.setAttribute('aria-label', label)
+    collapseBtn.title = label
+    collapseBtn.replaceChildren(createIcon(sidebarCollapsed ? 'expand' : 'collapse'))
+  }
+
+  function toggleSidebarCollapse(): void {
+    sidebarCollapsed = !sidebarCollapsed
+    writeSidebarCollapsed(sidebarCollapsed)
+    syncSidebarCollapseUi()
+  }
+
+  collapseBtn.addEventListener('click', toggleSidebarCollapse, { signal })
+  syncSidebarCollapseUi()
+
+  // Right column: contextual top bar + optional sub-tabs + main content
   const workspaceCol = el('div', undefined, 'vf-shell-body')
 
   const topbar = el('header', undefined, 'vf-topbar')
@@ -495,6 +1002,11 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   const breadcrumb = el('span', meta.eyebrow, 'vf-topbar-eyebrow')
   const topbarTitle = el('span', meta.title, 'vf-topbar-title')
   titleGroup.append(breadcrumb, topbarTitle)
+  if (meta.isMockup) {
+    const topMockupPill = el('span', 'Mockup', 'vf-mockup-pill')
+    topMockupPill.dataset.mockup = 'true'
+    titleGroup.append(topMockupPill)
+  }
 
   topbarLeft.append(menuBtn, titleGroup)
 
@@ -507,11 +1019,15 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   edgeDot.setAttribute('aria-hidden', 'true')
   const edgeText = el('span', 'Checking…')
   edgePill.append(edgeDot, edgeText)
-  edgePill.addEventListener('click', (event) => {
-    if (!isPlainPrimaryClick(event)) return
-    event.preventDefault()
-    options.onNavigate('/settings')
-  })
+  edgePill.addEventListener(
+    'click',
+    (event) => {
+      if (!isPlainPrimaryClick(event)) return
+      event.preventDefault()
+      options.onNavigate('/settings')
+    },
+    { signal },
+  )
   topbarRight.append(edgePill)
 
   if (typeof fetch === 'function') {
@@ -548,23 +1064,269 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       cta.rel = 'noopener noreferrer'
       cta.append(createIcon('external'))
     } else {
-      cta.addEventListener('click', (event) => {
-        if (!isPlainPrimaryClick(event)) return
-        event.preventDefault()
-        options.onNavigate(ctaHref)
-      })
+      cta.addEventListener(
+        'click',
+        (event) => {
+          if (!isPlainPrimaryClick(event)) return
+          event.preventDefault()
+          options.onNavigate(ctaHref)
+        },
+        { signal },
+      )
     }
     topbarRight.append(cta)
   }
 
   topbar.append(topbarLeft, topbarRight)
+  workspaceCol.append(topbar)
+
+  // Horizontal sub-tab strip for sections with sub-views (Secure, Organization Settings)
+  if (subTabs.length > 0) {
+    const subTabsNav = el('nav', undefined, 'vf-subtabs-bar')
+    subTabsNav.setAttribute('aria-label', 'Section views')
+    const subTabsList = el('div', undefined, 'vf-subtabs-list')
+    for (const tab of subTabs) {
+      const tabLink = el('a', undefined, 'vf-subtab')
+      tabLink.href = tab.href
+      tabLink.dataset.subtabId = tab.id
+      if (tab.isMockup) tabLink.dataset.mockup = 'true'
+      if (tab.isActive) {
+        tabLink.classList.add('is-active')
+        tabLink.setAttribute('aria-current', 'page')
+      }
+      tabLink.append(el('span', tab.label))
+      if (tab.isMockup) {
+        const tabPill = el('span', 'Mockup', 'vf-mockup-pill')
+        tabPill.dataset.mockup = 'true'
+        tabLink.append(tabPill)
+      }
+      tabLink.addEventListener(
+        'click',
+        (event) => {
+          if (!isPlainPrimaryClick(event)) return
+          event.preventDefault()
+          options.onNavigate(tab.href)
+        },
+        { signal },
+      )
+      subTabsList.append(tabLink)
+    }
+    subTabsNav.append(subTabsList)
+    workspaceCol.append(subTabsNav)
+  }
 
   const main = el('main', undefined, 'vf-shell-main')
   main.id = 'vf-main-content'
   main.tabIndex = -1
 
-  workspaceCol.append(topbar, main)
-  shell.append(skipLink, backdrop, sidebar, workspaceCol)
+  workspaceCol.append(main)
+
+  // Command Palette Modal (Ctrl+K / Cmd+K)
+  const paletteBackdrop = el('div', undefined, 'vf-cmdk-backdrop')
+  paletteBackdrop.hidden = true
+
+  const paletteDialog = el('div', undefined, 'vf-cmdk-dialog')
+  paletteDialog.setAttribute('role', 'dialog')
+  paletteDialog.setAttribute('aria-modal', 'true')
+  paletteDialog.setAttribute('aria-label', 'Command palette')
+
+  const paletteHeader = el('div', undefined, 'vf-cmdk-input-row')
+  const paletteInput = el('input', undefined, 'vf-cmdk-input') as HTMLInputElement
+  paletteInput.type = 'search'
+  paletteInput.placeholder = 'Jump to a page, mockup view, docs, or action…'
+  paletteInput.setAttribute('role', 'combobox')
+  paletteInput.setAttribute('aria-expanded', 'true')
+  paletteInput.setAttribute('aria-controls', 'vf-cmdk-list')
+  paletteInput.setAttribute('aria-autocomplete', 'list')
+  paletteInput.autocomplete = 'off'
+
+  const paletteCloseBtn = el('button', 'Esc', 'vf-cmdk-close') as HTMLButtonElement
+  paletteCloseBtn.type = 'button'
+  paletteCloseBtn.setAttribute('aria-label', 'Close command palette')
+  paletteCloseBtn.addEventListener('click', () => closePalette(true), { signal })
+  paletteHeader.append(createIcon('search'), paletteInput, paletteCloseBtn)
+
+  const paletteList = el('ul', undefined, 'vf-cmdk-list')
+  paletteList.id = 'vf-cmdk-list'
+  paletteList.setAttribute('role', 'listbox')
+
+  const paletteFooter = el('div', undefined, 'vf-cmdk-footer')
+  paletteFooter.append(
+    el('span', '↑↓ navigate · Enter select · Esc close'),
+    el('span', 'Items tagged [Mockup] open UI mockups'),
+  )
+
+  paletteDialog.append(paletteHeader, paletteList, paletteFooter)
+  paletteBackdrop.append(paletteDialog)
+
+  let paletteOpen = false
+  let paletteItems: readonly CommandPaletteItem[] = []
+  let paletteActiveIndex = 0
+  let previouslyFocused: HTMLElement | null = null
+
+  function executePaletteItem(item: CommandPaletteItem): void {
+    if (item.action === 'toggle-sidebar') {
+      closePalette(false)
+      toggleSidebarCollapse()
+      if (mobileMedia?.matches) {
+        menuBtn.focus()
+      } else {
+        collapseBtn.focus()
+      }
+      return
+    }
+    closePalette(false)
+    if (item.href) {
+      closeMobileNav('main')
+      options.onNavigate(item.href)
+    }
+  }
+
+  function renderPaletteList(): void {
+    paletteItems = filterCommandPaletteItems(
+      buildCommandPaletteItems(sidebarCollapsed),
+      paletteInput.value,
+    )
+    if (paletteActiveIndex >= paletteItems.length) {
+      paletteActiveIndex = 0
+    }
+    paletteList.replaceChildren()
+
+    if (paletteItems.length === 0) {
+      const empty = el('li', 'No matching routes or actions.', 'vf-cmdk-empty')
+      paletteList.append(empty)
+      paletteInput.removeAttribute('aria-activedescendant')
+      return
+    }
+
+    paletteItems.forEach((item, index) => {
+      const li = el('li', undefined, 'vf-cmdk-option')
+      li.id = `vf-cmdk-opt-${item.id}`
+      li.setAttribute('role', 'option')
+      const isSelected = index === paletteActiveIndex
+      li.setAttribute('aria-selected', isSelected ? 'true' : 'false')
+      li.classList.toggle('is-selected', isSelected)
+      if (item.isMockup) li.dataset.mockup = 'true'
+
+      const left = el('div', undefined, 'vf-cmdk-option-copy')
+      const titleRow = el('div', undefined, 'vf-cmdk-option-title')
+      titleRow.append(el('span', item.label, 'vf-cmdk-option-label'))
+      if (item.isMockup) {
+        titleRow.append(el('span', '[Mockup]', 'vf-mockup-pill'))
+      }
+      left.append(titleRow, el('span', item.description, 'vf-cmdk-option-desc'))
+
+      const right = el('div', undefined, 'vf-cmdk-option-meta')
+      right.append(el('span', item.section, 'vf-cmdk-option-section'))
+      if (item.href) {
+        right.append(el('span', item.href, 'vf-cmdk-option-path'))
+      }
+
+      li.append(left, right)
+      li.addEventListener(
+        'mouseenter',
+        () => {
+          paletteActiveIndex = index
+          syncPaletteSelection()
+        },
+        { signal },
+      )
+      li.addEventListener(
+        'click',
+        () => {
+          executePaletteItem(item)
+        },
+        { signal },
+      )
+      paletteList.append(li)
+    })
+
+    const activeItem = paletteItems[paletteActiveIndex]
+    if (activeItem) {
+      paletteInput.setAttribute('aria-activedescendant', `vf-cmdk-opt-${activeItem.id}`)
+    }
+  }
+
+  function syncPaletteSelection(): void {
+    const children = Array.from(paletteList.children)
+    children.forEach((child, idx) => {
+      const selected = idx === paletteActiveIndex
+      child.classList.toggle('is-selected', selected)
+      child.setAttribute('aria-selected', selected ? 'true' : 'false')
+    })
+    const activeChild = children[paletteActiveIndex] as HTMLElement | undefined
+    activeChild?.scrollIntoView?.({ block: 'nearest' })
+    const activeItem = paletteItems[paletteActiveIndex]
+    if (activeItem) {
+      paletteInput.setAttribute('aria-activedescendant', `vf-cmdk-opt-${activeItem.id}`)
+    }
+  }
+
+  function openPalette(): void {
+    if (paletteOpen) return
+    closeOrgPopover()
+    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    paletteOpen = true
+    paletteBackdrop.hidden = false
+    paletteInput.value = ''
+    paletteActiveIndex = 0
+    renderPaletteList()
+    paletteInput.focus()
+  }
+
+  function closePalette(restoreFocus = true): void {
+    if (!paletteOpen) return
+    paletteOpen = false
+    paletteBackdrop.hidden = true
+    if (restoreFocus && previouslyFocused) {
+      previouslyFocused.focus()
+    }
+    previouslyFocused = null
+  }
+
+  searchTrigger.addEventListener('click', openPalette, { signal })
+  paletteBackdrop.addEventListener(
+    'click',
+    (event) => {
+      if (event.target === paletteBackdrop) {
+        closePalette(true)
+      }
+    },
+    { signal },
+  )
+  paletteInput.addEventListener(
+    'input',
+    () => {
+      paletteActiveIndex = 0
+      renderPaletteList()
+    },
+    { signal },
+  )
+  paletteInput.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        if (paletteItems.length > 0) {
+          paletteActiveIndex = (paletteActiveIndex + 1) % paletteItems.length
+          syncPaletteSelection()
+        }
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        if (paletteItems.length > 0) {
+          paletteActiveIndex = (paletteActiveIndex - 1 + paletteItems.length) % paletteItems.length
+          syncPaletteSelection()
+        }
+      } else if (event.key === 'Enter') {
+        event.preventDefault()
+        const selected = paletteItems[paletteActiveIndex]
+        if (selected) executePaletteItem(selected)
+      }
+    },
+    { signal },
+  )
+
+  shell.append(skipLink, backdrop, sidebar, workspaceCol, paletteBackdrop)
   root.replaceChildren(shell)
 
   let mobileOpen = false
@@ -593,21 +1355,25 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     closeNavBtn.focus()
   }
 
-  function closeMobileNav(restoreFocus = false): void {
+  function closeMobileNav(focusTarget: 'none' | 'trigger' | 'main' = 'main'): void {
     if (!mobileOpen) return
     mobileOpen = false
     sidebar.classList.remove('is-open')
     backdrop.hidden = true
     menuBtn.setAttribute('aria-expanded', 'false')
     syncSidebarInteractivity()
-    if (restoreFocus) menuBtn.focus()
+    if (focusTarget === 'trigger') {
+      menuBtn.focus()
+    } else if (focusTarget === 'main') {
+      main.focus()
+    }
   }
 
   syncSidebarInteractivity()
   if (mobileMedia) {
     const onViewportChange = (): void => {
       if (!mobileMedia.matches && mobileOpen) {
-        closeMobileNav(false)
+        closeMobileNav('none')
       } else {
         syncSidebarInteractivity()
       }
@@ -618,20 +1384,47 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   menuBtn.addEventListener(
     'click',
     () => {
-      if (mobileOpen) closeMobileNav(true)
+      if (mobileOpen) closeMobileNav('trigger')
       else openMobileNav()
     },
     { signal },
   )
 
-  closeNavBtn.addEventListener('click', () => closeMobileNav(true), { signal })
-  backdrop.addEventListener('click', () => closeMobileNav(true), { signal })
+  closeNavBtn.addEventListener('click', () => closeMobileNav('trigger'), { signal })
+  backdrop.addEventListener('click', () => closeMobileNav('trigger'), { signal })
 
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape' && mobileOpen) {
-        closeMobileNav(true)
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (paletteOpen) closePalette(true)
+        else openPalette()
+        return
+      }
+      if (paletteOpen && event.key === 'Tab') {
+        event.preventDefault()
+        const focusables: HTMLElement[] = [paletteInput, paletteCloseBtn]
+        const currentIdx = focusables.indexOf(document.activeElement as HTMLElement)
+        if (event.shiftKey) {
+          const prevIdx = currentIdx <= 0 ? focusables.length - 1 : currentIdx - 1
+          focusables[prevIdx]?.focus()
+        } else {
+          const nextIdx = currentIdx < 0 || currentIdx >= focusables.length - 1 ? 0 : currentIdx + 1
+          focusables[nextIdx]?.focus()
+        }
+        return
+      }
+      if (event.key === 'Escape') {
+        if (paletteOpen) {
+          event.preventDefault()
+          closePalette(true)
+        } else if (orgOpen) {
+          closeOrgPopover()
+          orgButton.focus()
+        } else if (mobileOpen) {
+          closeMobileNav('trigger')
+        }
       }
     },
     { signal },

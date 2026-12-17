@@ -26,6 +26,17 @@ export type FooterColumn = Readonly<{
   links: readonly FooterLink[]
 }>
 
+export const ANNOUNCEMENT_STORAGE_KEY = 'veriforge.announcement.bugbank108.dismissed'
+
+export const ANNOUNCEMENT_BAR = {
+  prefix: 'New:',
+  body: '362-pattern Self-Learning Bug Bank + citation-verified PR reviews — ',
+  cta: 'Try any public PR free →',
+  fullText:
+    'New: 362-pattern Self-Learning Bug Bank + citation-verified PR reviews — Try any public PR free →',
+  href: '/review',
+} as const
+
 export const PUBLIC_NAV_ITEMS: readonly PublicNavItem[] = [
   { label: 'Reviews', href: '/review' },
   { label: 'Verify', href: '/verify' },
@@ -83,6 +94,45 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+function resolveSessionStorage(
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null,
+): Pick<Storage, 'getItem' | 'setItem'> | null {
+  if (storage !== undefined) return storage
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      return window.sessionStorage
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+export function isAnnouncementDismissed(
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null,
+): boolean {
+  const target = resolveSessionStorage(storage)
+  if (!target) return false
+  try {
+    return target.getItem(ANNOUNCEMENT_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function dismissAnnouncement(
+  storage?: Pick<Storage, 'getItem' | 'setItem'> | null,
+): boolean {
+  const target = resolveSessionStorage(storage)
+  if (!target) return false
+  try {
+    target.setItem(ANNOUNCEMENT_STORAGE_KEY, '1')
+    return true
+  } catch {
+    return false
+  }
+}
+
 function createMenuIcon(open: boolean): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')
@@ -96,6 +146,40 @@ function createMenuIcon(open: boolean): SVGSVGElement {
   svg.setAttribute('aria-hidden', 'true')
   const path = document.createElementNS(ns, 'path')
   path.setAttribute('d', open ? 'M6 6l12 12M18 6l-12 12' : 'M4 7h16M4 12h16M4 17h16')
+  svg.append(path)
+  return svg
+}
+
+function createDismissIcon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('width', '14')
+  svg.setAttribute('height', '14')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '2.2')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(ns, 'path')
+  path.setAttribute('d', 'M6 6l12 12M18 6l-12 12')
+  svg.append(path)
+  return svg
+}
+
+function createGitHubIcon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  svg.setAttribute('width', '15')
+  svg.setAttribute('height', '15')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('fill', 'currentColor')
+  svg.setAttribute('aria-hidden', 'true')
+  const path = document.createElementNS(ns, 'path')
+  path.setAttribute(
+    'd',
+    'M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.9 1.57 2.35 1.12 2.92.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.72 0 0 .84-.27 2.75 1.05A9.3 9.3 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z',
+  )
   svg.append(path)
   return svg
 }
@@ -124,30 +208,30 @@ function bindLink(
   onNavigate?: (path: string) => void,
   onBeforeNavigate?: () => void,
   onOverrideClick?: (href: string) => boolean,
+  signal?: AbortSignal,
 ): void {
   link.href = item.href
-  if (item.external) {
+  if (item.external || item.direct) {
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
     return
   }
-  if (item.direct) {
-    link.target = '_blank'
-    link.rel = 'noopener noreferrer'
-    return
-  }
-  link.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-    if (onOverrideClick && onOverrideClick(item.href)) {
+  link.addEventListener(
+    'click',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      if (onOverrideClick && onOverrideClick(item.href)) {
+        event.preventDefault()
+        onBeforeNavigate?.()
+        return
+      }
+      if (!onNavigate) return
       event.preventDefault()
       onBeforeNavigate?.()
-      return
-    }
-    if (!onNavigate) return
-    event.preventDefault()
-    onBeforeNavigate?.()
-    onNavigate(item.href)
-  })
+      onNavigate(item.href)
+    },
+    signal ? { signal } : undefined,
+  )
 }
 
 export type PublicHeaderOptions = Readonly<{
@@ -160,23 +244,62 @@ export type PublicHeaderOptions = Readonly<{
 
 export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
   const header = el('header', undefined, 'vf-landing-header')
+
+  if (!isAnnouncementDismissed()) {
+    const announcement = el('div', undefined, 'vf-announcement-bar')
+    announcement.setAttribute('role', 'region')
+    announcement.setAttribute('aria-label', 'Product announcement')
+
+    const barInner = el('div', undefined, 'vf-landing-container vf-announcement-inner')
+    const link = el('a', undefined, 'vf-announcement-link')
+    const dot = el('span', undefined, 'vf-announcement-dot')
+    dot.setAttribute('aria-hidden', 'true')
+    const badge = el('span', ANNOUNCEMENT_BAR.prefix, 'vf-announcement-badge')
+    const body = el('span', ` ${ANNOUNCEMENT_BAR.body}`, 'vf-announcement-body')
+    const cta = el('span', ANNOUNCEMENT_BAR.cta, 'vf-announcement-cta')
+    link.append(dot, badge, body, cta)
+    bindLink(link, { href: ANNOUNCEMENT_BAR.href }, options.onNavigate, undefined, undefined, options.signal)
+
+    const dismissBtn = el('button', undefined, 'vf-announcement-dismiss') as HTMLButtonElement
+    dismissBtn.type = 'button'
+    dismissBtn.setAttribute('aria-label', 'Dismiss announcement')
+    dismissBtn.append(createDismissIcon())
+    dismissBtn.addEventListener(
+      'click',
+      () => {
+        dismissAnnouncement()
+        brand.focus()
+        announcement.remove()
+      },
+      { signal: options.signal },
+    )
+
+    barInner.append(link, dismissBtn)
+    announcement.append(barInner)
+    header.append(announcement)
+  }
+
   const container = el('div', undefined, 'vf-landing-container vf-landing-nav-bar')
 
   const brand = el('a', undefined, 'vf-landing-brand')
   brand.href = '/'
   brand.append(createBrandMark(24), document.createTextNode('Veriforge'))
-  brand.addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-    closeMobileMenu()
-    if (options.onBrandClick && options.onBrandClick()) {
-      event.preventDefault()
-      return
-    }
-    if (options.onNavigate) {
-      event.preventDefault()
-      options.onNavigate('/')
-    }
-  })
+  brand.addEventListener(
+    'click',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+      closeMobileMenu()
+      if (options.onBrandClick && options.onBrandClick()) {
+        event.preventDefault()
+        return
+      }
+      if (options.onNavigate) {
+        event.preventDefault()
+        options.onNavigate('/')
+      }
+    },
+    { signal: options.signal },
+  )
 
   const nav = el('nav', undefined, 'vf-landing-nav')
   nav.setAttribute('aria-label', 'Primary')
@@ -184,6 +307,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
   const mobileMenu = el('nav', undefined, 'vf-landing-mobile-menu')
   mobileMenu.id = 'vf-public-mobile-nav'
   mobileMenu.setAttribute('aria-label', 'Mobile navigation')
+  mobileMenu.hidden = true
 
   const menuBtn = el('button', undefined, 'vf-icon-button vf-landing-menu-btn') as HTMLButtonElement
   menuBtn.type = 'button'
@@ -193,68 +317,98 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
   menuBtn.append(createMenuIcon(false))
 
   let mobileMenuOpen = false
-  function setMobileMenu(open: boolean): void {
+  function isFocusInsideMobileMenu(): boolean {
+    if (typeof document === 'undefined') return false
+    const active = document.activeElement
+    if (!active) return false
+    return typeof mobileMenu.contains === 'function' ? mobileMenu.contains(active) : active === mobileMenu
+  }
+  function setMobileMenu(open: boolean, focusTarget?: HTMLElement | null): void {
+    const hadMenuFocus = !open && isFocusInsideMobileMenu()
     mobileMenuOpen = open
     mobileMenu.classList.toggle('is-open', open)
+    mobileMenu.hidden = !open
     menuBtn.setAttribute('aria-expanded', String(open))
     menuBtn.replaceChildren(createMenuIcon(open))
+    if (!open && (focusTarget || hadMenuFocus)) {
+      ;(focusTarget ?? menuBtn).focus()
+    }
   }
   function closeMobileMenu(): void {
-    if (mobileMenuOpen) setMobileMenu(false)
+    if (mobileMenuOpen) {
+      setMobileMenu(false, isFocusInsideMobileMenu() ? menuBtn : undefined)
+    }
   }
 
   menuBtn.addEventListener('click', () => setMobileMenu(!mobileMenuOpen), { signal: options.signal })
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const mobileQuery = window.matchMedia('(max-width: 860px)')
+    const mobileQuery = window.matchMedia('(max-width: 960px)')
     mobileQuery.addEventListener(
       'change',
       (event) => {
         if (!event.matches && mobileMenuOpen) {
-          setMobileMenu(false)
+          setMobileMenu(false, isFocusInsideMobileMenu() ? brand : undefined)
         }
       },
       { signal: options.signal },
     )
   }
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape' && mobileMenuOpen) {
-        setMobileMenu(false)
-        menuBtn.focus()
-      }
-    },
-    { signal: options.signal },
-  )
+  if (typeof window !== 'undefined') {
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Escape' && mobileMenuOpen) {
+          setMobileMenu(false, menuBtn)
+        }
+      },
+      { signal: options.signal },
+    )
+  }
 
+  let githubItem: PublicNavItem | undefined
   for (const item of PUBLIC_NAV_ITEMS) {
     const active = !item.external && isPublicNavActive(options.activePath, item.href)
-    const link = el('a', item.label)
-    if (active) {
-      link.setAttribute('aria-current', 'page')
-      link.classList.add('is-active')
+    if (item.external && item.label === 'GitHub') {
+      githubItem = item
+    } else {
+      const link = el('a', item.label)
+      if (active) {
+        link.setAttribute('aria-current', 'page')
+        link.classList.add('is-active')
+      }
+      bindLink(link, item, options.onNavigate, closeMobileMenu, options.onOverrideHref, options.signal)
+      nav.append(link)
     }
-    bindLink(link, item, options.onNavigate, closeMobileMenu, options.onOverrideHref)
-    nav.append(link)
 
     const mobileLink = el('a', item.label)
     if (active) {
       mobileLink.setAttribute('aria-current', 'page')
       mobileLink.classList.add('is-active')
     }
-    bindLink(mobileLink, item, options.onNavigate, closeMobileMenu, options.onOverrideHref)
+    bindLink(mobileLink, item, options.onNavigate, closeMobileMenu, options.onOverrideHref, options.signal)
     mobileMenu.append(mobileLink)
   }
 
   const actions = el('div', undefined, 'vf-landing-nav-actions')
-  const openAppCta = el('a', 'Open App', 'vf-landing-nav-cta')
-  bindLink(openAppCta, { href: '/review' }, options.onNavigate, closeMobileMenu)
+  const githubLink = el('a', undefined, 'vf-landing-nav-github')
+  githubLink.append(createGitHubIcon(), el('span', 'GitHub'))
+  bindLink(
+    githubLink,
+    githubItem ?? { href: GITHUB_REPO_URL, external: true },
+    options.onNavigate,
+    closeMobileMenu,
+    options.onOverrideHref,
+    options.signal,
+  )
 
-  const mobileCta = el('a', 'Open App', 'is-primary')
-  bindLink(mobileCta, { href: '/review' }, options.onNavigate, closeMobileMenu)
+  const openAppCta = el('a', 'Try Free Review →', 'vf-landing-nav-cta')
+  bindLink(openAppCta, { href: '/review' }, options.onNavigate, closeMobileMenu, undefined, options.signal)
+
+  const mobileCta = el('a', 'Try Free Review →', 'is-primary')
+  bindLink(mobileCta, { href: '/review' }, options.onNavigate, closeMobileMenu, undefined, options.signal)
   mobileMenu.append(mobileCta)
 
-  actions.append(openAppCta, menuBtn)
+  actions.append(githubLink, openAppCta, menuBtn)
   container.append(brand, nav, actions)
   header.append(container, mobileMenu)
   return header
@@ -278,7 +432,7 @@ export function createPublicFooter(options: PublicFooterOptions = {}): HTMLEleme
   const brandLink = el('a', undefined, 'vf-landing-brand')
   brandLink.href = '/'
   brandLink.append(createBrandMark(22), document.createTextNode('Veriforge'))
-  bindLink(brandLink, { href: '/' }, options.onNavigate)
+  bindLink(brandLink, { href: '/' }, options.onNavigate, undefined, undefined, options.signal)
 
   const summary = el(
     'p',
@@ -288,7 +442,7 @@ export function createPublicFooter(options: PublicFooterOptions = {}): HTMLEleme
 
   const statusLink = el('a', undefined, 'vf-footer-status-pill')
   statusLink.href = '/settings'
-  bindLink(statusLink, { href: '/settings' }, options.onNavigate)
+  bindLink(statusLink, { href: '/settings' }, options.onNavigate, undefined, undefined, options.signal)
   const statusDot = el('span', undefined, 'vf-footer-status-dot is-checking')
   statusDot.setAttribute('aria-hidden', 'true')
   const statusText = el('span', 'Checking /healthz…')
@@ -304,7 +458,7 @@ export function createPublicFooter(options: PublicFooterOptions = {}): HTMLEleme
     for (const item of column.links) {
       const li = el('li')
       const a = el('a', item.label, 'vf-site-footer-link')
-      bindLink(a, item, options.onNavigate)
+      bindLink(a, item, options.onNavigate, undefined, undefined, options.signal)
       if (item.external) {
         const ext = el('span', ' ↗', 'vf-site-footer-ext')
         ext.setAttribute('aria-hidden', 'true')
