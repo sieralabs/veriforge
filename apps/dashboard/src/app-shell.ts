@@ -1519,12 +1519,28 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   let quickDocsOpen = false
   let docsPreviouslyFocused: HTMLElement | null = null
 
-  function openQuickDocs(): void {
+  function resolveSafeFocusReturn(candidate: HTMLElement | null): HTMLElement | null {
+    if (!candidate) return null
+    if (
+      (typeof docsBackdrop.contains === 'function' && docsBackdrop.contains(candidate)) ||
+      (typeof paletteBackdrop.contains === 'function' && paletteBackdrop.contains(candidate))
+    ) {
+      return null
+    }
+    return candidate
+  }
+
+  function openQuickDocs(priorFocusOverride?: HTMLElement | null): void {
     if (quickDocsOpen) return
+    const capturedFocus = resolveSafeFocusReturn(
+      priorFocusOverride ??
+        (paletteOpen ? previouslyFocused : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+    )
     closeOrgPopover()
     closePalette(false)
     closeMobileNav('none')
-    docsPreviouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    docsPreviouslyFocused = capturedFocus
     quickDocsOpen = true
     docsBackdrop.hidden = false
     quickDocsBtn.setAttribute('aria-expanded', 'true')
@@ -1538,8 +1554,9 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     docsBackdrop.hidden = true
     quickDocsBtn.setAttribute('aria-expanded', 'false')
     quickDocsBtn.classList.remove('is-active')
-    if (restoreFocus && docsPreviouslyFocused) {
-      docsPreviouslyFocused.focus()
+    if (restoreFocus) {
+      const target = resolveSafeFocusReturn(docsPreviouslyFocused) ?? quickDocsBtn
+      target.focus()
     }
     docsPreviouslyFocused = null
   }
@@ -1618,8 +1635,9 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
       return
     }
     if (item.action === 'open-quick-docs') {
+      const handoffFocus = resolveSafeFocusReturn(previouslyFocused)
       closePalette(false)
-      openQuickDocs()
+      openQuickDocs(handoffFocus)
       return
     }
     closePalette(false)
@@ -1707,9 +1725,13 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
 
   function openPalette(): void {
     if (paletteOpen) return
+    const capturedFocus = resolveSafeFocusReturn(
+      (quickDocsOpen ? docsPreviouslyFocused : null) ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null),
+    )
     closeOrgPopover()
     closeQuickDocs(false)
-    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    previouslyFocused = capturedFocus
     paletteOpen = true
     paletteBackdrop.hidden = false
     paletteInput.value = ''
@@ -1722,8 +1744,13 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     if (!paletteOpen) return
     paletteOpen = false
     paletteBackdrop.hidden = true
-    if (restoreFocus && previouslyFocused) {
-      previouslyFocused.focus()
+    if (restoreFocus) {
+      const target = resolveSafeFocusReturn(previouslyFocused)
+      if (target) {
+        target.focus()
+      } else {
+        main.focus()
+      }
     }
     previouslyFocused = null
   }

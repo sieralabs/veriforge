@@ -901,6 +901,15 @@ describe('app-shell navigation model', () => {
       expect(getActiveElement()).toBe(quickDocsBtn)
       expect(navigated).toEqual([])
 
+      // Re-open and test Ctrl+K <-> Quick Docs focus handoff (never focuses hidden overlay controls)
+      quickDocsBtn.focus()
+      quickDocsBtn.dispatchEvent(makeEvent('click'))
+      expect(docsBackdrop.hidden).toBe(false)
+      dispatchWindowKey({ key: 'k', ctrlKey: true })
+      expect(docsBackdrop.hidden).toBe(true)
+      dispatchWindowKey({ key: 'Escape' })
+      expect(getActiveElement()).toBe(quickDocsBtn)
+
       // Re-open and click "Open full Docs ↗" -> closes drawer and navigates to /docs
       quickDocsBtn.dispatchEvent(makeEvent('click'))
       expect(docsBackdrop.hidden).toBe(false)

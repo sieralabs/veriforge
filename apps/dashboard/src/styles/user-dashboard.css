@@ -770,9 +770,24 @@
   outline-offset: 2px;
 }
 
+.vf-user-dash[hidden],
+.vf-user-dash [hidden],
 .vf-ud-picker[hidden],
 .vf-ud-picker [hidden],
-.vf-user-dash .vf-ud-quickstart-list[hidden] {
+.vf-ud-picker-row[hidden],
+.vf-ud-picker-list[hidden],
+.vf-ud-picker-head[hidden],
+.vf-ud-picker-owner-form[hidden],
+.vf-ud-picker-filter-row[hidden],
+.vf-ud-picker-app-link[hidden],
+.vf-ud-picker-connected[hidden],
+.vf-ud-picker-badge[hidden],
+.vf-ud-btn[hidden],
+.vf-ud-btn-github[hidden],
+.vf-user-dash .vf-ud-quickstart-list[hidden],
+.vf-user-dash .vf-ud-launcher-bar[hidden],
+.vf-user-dash .vf-ud-launcher-row[hidden],
+.vf-user-dash .vf-ud-launcher-form[hidden] {
   display: none !important;
 }
 
