@@ -74,6 +74,10 @@ export type AppRoute =
   | Readonly<{ page: 'eval' }>
   | Readonly<{ page: 'docs'; sectionId?: string }>
   | Readonly<{ page: 'dashboard' }>
+  | Readonly<{ page: 'triage' }>
+  | Readonly<{ page: 'automations' }>
+  | Readonly<{ page: 'slack' }>
+  | Readonly<{ page: 'analytics' }>
   | Readonly<{ page: 'review' }>
   | Readonly<{ page: 'verify' }>
   | Readonly<{ page: 'secure' }>
@@ -103,6 +107,10 @@ export function routeForPath(pathname: string): AppRoute {
     return { page: 'landing', notFound: true, pathname }
   }
   if (pathname === '/dashboard' || pathname === '/dashboard/') return { page: 'dashboard' }
+  if (pathname === '/triage' || pathname === '/triage/') return { page: 'triage' }
+  if (pathname === '/automations' || pathname === '/automations/') return { page: 'automations' }
+  if (pathname === '/slack' || pathname === '/slack/') return { page: 'slack' }
+  if (pathname === '/analytics' || pathname === '/analytics/') return { page: 'analytics' }
   if (pathname === '/review' || pathname === '/review/') return { page: 'review' }
   if (pathname === '/verify' || pathname === '/verify/') return { page: 'verify' }
   if (pathname === '/secure' || pathname === '/secure/') return { page: 'secure' }
@@ -1833,10 +1841,10 @@ function buildPricingSection(signal: AbortSignal, onNavigate?: (path: string) =>
   bindRouteLink(fullPricingLink, '/pricing', onNavigate, signal)
   subfooter.append(fullPricingLink)
 
-  // Subtle 1-line roadmap pill bar below pricing
+  // Subtle 1-line live dashboard feature pill bar below pricing
   const roadmapBar = el('div', undefined, 'vf-roadmap-bar')
-  roadmapBar.setAttribute('aria-label', 'Upcoming dashboard views')
-  roadmapBar.append(el('span', 'Coming soon in Dashboard:', 'vf-roadmap-label'))
+  roadmapBar.setAttribute('aria-label', 'Live dashboard features')
+  roadmapBar.append(el('span', 'Included in your Dashboard:', 'vf-roadmap-label'))
 
   const roadmapItems: readonly { label: string; href: string }[] = [
     { label: 'Triage', href: '/triage' },
@@ -1847,7 +1855,7 @@ function buildPricingSection(signal: AbortSignal, onNavigate?: (path: string) =>
   for (const item of roadmapItems) {
     const pill = el('a', undefined, 'vf-roadmap-pill')
     bindRouteLink(pill, item.href, onNavigate, signal)
-    pill.append(document.createTextNode(`${item.label} `), el('span', '[Mockup]', 'vf-roadmap-tag'))
+    pill.append(document.createTextNode(`${item.label} `), el('span', 'Live', 'vf-roadmap-tag is-live'))
     roadmapBar.append(pill)
   }
 

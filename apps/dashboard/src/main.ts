@@ -16,9 +16,15 @@ import './styles/missed-findings.css'
 import './styles/settings.css'
 import './styles/mockup.css'
 import './styles/auth.css'
+import './styles/triage.css'
+import './styles/automations.css'
+import './styles/slack.css'
+import './styles/analytics.css'
 
 import { AdapterError, createConfiguredAdapter, type Finding, type JobStatus, type ReviewJob } from './adapter'
+import { mountAnalyticsPage } from './analytics-page'
 import { installAppShellStyles, mountAppShell, pageMetaForRoute } from './app-shell'
+import { mountAutomationsPage } from './automations-page'
 import {
   fetchAuthMe,
   getCachedAuthUser,
@@ -36,6 +42,8 @@ import { matchMockupRoute, mountMockupView } from './mockup-views'
 import { mountOpenReviewPage } from './open-review'
 import { mountPricingPage } from './pricing-page'
 import { mountSettingsPage } from './settings-page'
+import { mountSlackPage } from './slack-page'
+import { mountTriagePage } from './triage-page'
 import { actionErrorMessage, clearActionError, restoreHorizontalScroll, retainActionError } from './ui-state'
 import { showToast } from './toast'
 import { mountUserDashboardPage } from './user-dashboard'
@@ -559,6 +567,10 @@ function isProtectedPathname(pathname: string): boolean {
   const route = routeForPath(pathname)
   return (
     route.page === 'dashboard' ||
+    route.page === 'triage' ||
+    route.page === 'automations' ||
+    route.page === 'slack' ||
+    route.page === 'analytics' ||
     route.page === 'verify' ||
     route.page === 'secure' ||
     route.page === 'workspace' ||
@@ -698,6 +710,18 @@ function mountCurrentRoute(): void {
       }
       if (route.page === 'settings') {
         return mountSettingsPage(container)
+      }
+      if (route.page === 'triage') {
+        return mountTriagePage(container, { onNavigate: navigateTo })
+      }
+      if (route.page === 'automations') {
+        return mountAutomationsPage(container, { onNavigate: navigateTo })
+      }
+      if (route.page === 'slack') {
+        return mountSlackPage(container, { onNavigate: navigateTo })
+      }
+      if (route.page === 'analytics') {
+        return mountAnalyticsPage(container, { onNavigate: navigateTo })
       }
       if (route.page === 'dashboard') {
         return mountUserDashboardPage(container, {

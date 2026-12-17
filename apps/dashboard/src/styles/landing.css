@@ -1339,6 +1339,18 @@
   opacity: 0.9;
 }
 
+.vf-roadmap-tag.is-live {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.34);
+  font-weight: 600;
+  opacity: 1;
+}
+
 /* ========================================================================== */
 /* Section 6: Single-Column Human FAQ + Dramatic Final CTA Banner             */
 /* ========================================================================== */

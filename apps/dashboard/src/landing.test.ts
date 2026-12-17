@@ -57,9 +57,17 @@ describe('routeForPath', () => {
     })
   })
 
-  it('preserves dashboard, review, verify, secure, workspace, missed-findings, and settings routes', () => {
+  it('preserves dashboard, triage, automations, slack, analytics, review, verify, secure, workspace, missed-findings, and settings routes', () => {
     expect(routeForPath('/dashboard')).toEqual({ page: 'dashboard' })
     expect(routeForPath('/dashboard/')).toEqual({ page: 'dashboard' })
+    expect(routeForPath('/triage')).toEqual({ page: 'triage' })
+    expect(routeForPath('/triage/')).toEqual({ page: 'triage' })
+    expect(routeForPath('/automations')).toEqual({ page: 'automations' })
+    expect(routeForPath('/automations/')).toEqual({ page: 'automations' })
+    expect(routeForPath('/slack')).toEqual({ page: 'slack' })
+    expect(routeForPath('/slack/')).toEqual({ page: 'slack' })
+    expect(routeForPath('/analytics')).toEqual({ page: 'analytics' })
+    expect(routeForPath('/analytics/')).toEqual({ page: 'analytics' })
     expect(routeForPath('/review')).toEqual({ page: 'review' })
     expect(routeForPath('/review/')).toEqual({ page: 'review' })
     expect(routeForPath('/verify')).toEqual({ page: 'verify' })
@@ -1049,17 +1057,30 @@ describe('true zero-code SaaS product homepage', () => {
       )
       expect(integrationCards).toHaveLength(5)
 
-      // 6. Verify 3 commercial pricing cards with Sign Up CTAs + 4 roadmap [Mockup] pills
+      // 6. Verify 3 commercial pricing cards with Sign Up CTAs + 4 live dashboard feature pills
       const pricingCards = findStubElements(root, (el) => el.tagName === 'ARTICLE' && el.className.includes('vf-pricing-card'))
       expect(pricingCards).toHaveLength(3)
       const featuredCards = findStubElements(root, (el) => el.className.includes('is-featured'))
       expect(featuredCards).toHaveLength(1)
+      const roadmapBars = findStubElements(root, (el) => el.className.includes('vf-roadmap-bar'))
+      expect(roadmapBars).toHaveLength(1)
+      expect(roadmapBars[0]?.getAttribute('aria-label')).toBe('Live dashboard features')
+      expect(roadmapBars[0]?.textContent).toContain('Included in your Dashboard:')
       const roadmapPills = findStubElements(
         root,
         (el) => el.className.includes('vf-roadmap-pill') && el.tagName === 'A',
       )
       expect(roadmapPills).toHaveLength(4)
       expect(roadmapPills.map((p) => p.href)).toEqual(['/triage', '/automations', '/slack', '/analytics'])
+      for (const pill of roadmapPills) {
+        expect(pill.textContent).not.toContain('[Mockup]')
+        const liveTag = findStubElements(
+          pill,
+          (el) => el.className.includes('vf-roadmap-tag') && el.className.includes('is-live'),
+        )
+        expect(liveTag).toHaveLength(1)
+        expect(liveTag[0]?.textContent).toBe('Live')
+      }
 
       // 7. Verify centered single-column 4-question FAQ + Final CTA card
       const faqItems = findStubElements(root, (el) => el.className.includes('vf-faq-item'))
@@ -1111,5 +1132,6 @@ describe('true zero-code SaaS product homepage', () => {
     expect(publicChromeCss).toContain('background: #050608;')
     expect(landingCss).toContain('.vf-landing-root [hidden]')
     expect(landingCss).toContain('.vf-landing-root .vf-landing-btn[hidden]')
+    expect(landingCss).toContain('.vf-roadmap-tag.is-live')
   })
 })
