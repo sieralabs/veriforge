@@ -8,6 +8,26 @@ import {
 } from './auth-client'
 
 export type BillingPlan = 'free' | 'pro' | 'team'
+export type DodoCheckoutPlan = 'pro' | 'team'
+export type BillingProvider = 'dodo' | 'manual'
+export type BillingCheckoutMode = 'test' | 'live' | ''
+export type BillingSubscriptionStatus = 'none' | 'active' | 'past_due' | 'cancelled' | 'expired'
+
+export type DodoCheckoutSession = Readonly<{
+  session_id: string
+  checkout_url: string
+  plan: DodoCheckoutPlan
+  mode: 'test' | 'live'
+}>
+
+export type DodoPortalSession = Readonly<{
+  url: string
+}>
+
+export type DodoSessionOptions = Readonly<{
+  fetchImpl?: typeof fetch
+  signal?: AbortSignal
+}>
 
 export type BillingUsage = Readonly<{
   reviews_used: number
@@ -42,6 +62,12 @@ export type BillingPayload = Readonly<{
   usage: BillingUsage
   spend_alert: SpendAlertConfig
   invoices: readonly BillingInvoice[]
+  provider?: BillingProvider
+  checkout_enabled?: boolean
+  checkout_mode?: BillingCheckoutMode
+  portal_enabled?: boolean
+  subscription_status?: BillingSubscriptionStatus
+  current_period_end?: string
 }>
 
 export type ApiKeyScope = 'review' | 'security' | 'read'
@@ -72,8 +98,11 @@ export type BillingPatchPayload = Readonly<{
 
 export type MountBillingPageOptions = Readonly<{
   onNavigate?: (path: string) => void
+  onExternalRedirect?: (url: string) => void
   fetchImpl?: typeof fetch
   signal?: AbortSignal
+  search?: string
+  pollIntervalMs?: number
 }>
 
 export type PlanTierDefinition = Readonly<{
@@ -147,10 +176,23 @@ export const API_KEY_SCOPE_DEFINITIONS: readonly Readonly<{
 ]
 
 const VALID_PLANS: ReadonlySet<string> = new Set<BillingPlan>(['free', 'pro', 'team'])
+const VALID_CHECKOUT_PLANS: ReadonlySet<string> = new Set<DodoCheckoutPlan>(['pro', 'team'])
+const VALID_PROVIDERS: ReadonlySet<string> = new Set<BillingProvider>(['dodo', 'manual'])
+const VALID_CHECKOUT_MODES: ReadonlySet<string> = new Set<string>(['test', 'live', ''])
+const VALID_SUBSCRIPTION_STATUSES: ReadonlySet<string> = new Set<BillingSubscriptionStatus>([
+  'none',
+  'active',
+  'past_due',
+  'cancelled',
+  'expired',
+])
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/
 const MAX_ERROR_CODE_POINTS = 240
 const MAX_KEY_NAME_CODE_POINTS = 80
 const MAX_MONTHLY_CAP_USD = 1_000_000
+const DEFAULT_CHECKOUT_POLL_INTERVAL_MS = 1500
+const MAX_CHECKOUT_SYNC_POLLS = 3
 
 export class BillingApiError extends Error {
   readonly status: number
@@ -307,6 +349,38 @@ export function parseBillingPayload(raw: unknown): BillingPayload {
   }
   const invoices = raw.invoices.map((item) => parseInvoiceRecord(item))
 
+  const providerRaw =
+    typeof raw.provider === 'string' ? raw.provider.trim().toLowerCase() : ''
+  const provider = VALID_PROVIDERS.has(providerRaw)
+    ? (providerRaw as BillingProvider)
+    : undefined
+
+  const checkout_enabled =
+    typeof raw.checkout_enabled === 'boolean' ? raw.checkout_enabled : undefined
+
+  const checkoutModeRaw =
+    typeof raw.checkout_mode === 'string' ? raw.checkout_mode.trim().toLowerCase() : undefined
+  const checkout_mode =
+    checkoutModeRaw !== undefined && VALID_CHECKOUT_MODES.has(checkoutModeRaw)
+      ? (checkoutModeRaw as BillingCheckoutMode)
+      : undefined
+
+  const portal_enabled =
+    typeof raw.portal_enabled === 'boolean' ? raw.portal_enabled : undefined
+
+  const subscriptionStatusRaw =
+    typeof raw.subscription_status === 'string'
+      ? raw.subscription_status.trim().toLowerCase()
+      : ''
+  const subscription_status = VALID_SUBSCRIPTION_STATUSES.has(subscriptionStatusRaw)
+    ? (subscriptionStatusRaw as BillingSubscriptionStatus)
+    : undefined
+
+  const current_period_end =
+    typeof raw.current_period_end === 'string' && raw.current_period_end.trim()
+      ? raw.current_period_end.trim()
+      : undefined
+
   return {
     plan,
     plan_label,
@@ -314,7 +388,101 @@ export function parseBillingPayload(raw: unknown): BillingPayload {
     usage,
     spend_alert,
     invoices,
+    ...(provider !== undefined ? { provider } : {}),
+    ...(checkout_enabled !== undefined ? { checkout_enabled } : {}),
+    ...(checkout_mode !== undefined ? { checkout_mode } : {}),
+    ...(portal_enabled !== undefined ? { portal_enabled } : {}),
+    ...(subscription_status !== undefined ? { subscription_status } : {}),
+    ...(current_period_end !== undefined ? { current_period_end } : {}),
   }
+}
+
+export function validateDodoRedirectUrl(rawUrl: unknown): string {
+  if (typeof rawUrl !== 'string') {
+    throw new BillingApiError(
+      'Payment redirect URL is missing or invalid.',
+      502,
+      'invalid_redirect_url',
+    )
+  }
+  const trimmed = rawUrl.trim()
+  if (!trimmed || CONTROL_CHAR_PATTERN.test(trimmed)) {
+    throw new BillingApiError(
+      'Payment redirect URL failed security validation.',
+      502,
+      'invalid_redirect_url',
+    )
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new BillingApiError(
+      'Payment redirect URL is malformed.',
+      502,
+      'invalid_redirect_url',
+    )
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new BillingApiError(
+      'Payment redirect URL must use HTTPS.',
+      502,
+      'invalid_redirect_url',
+    )
+  }
+  if (parsed.username !== '' || parsed.password !== '' || parsed.port !== '') {
+    throw new BillingApiError(
+      'Payment redirect URL failed security validation.',
+      502,
+      'invalid_redirect_url',
+    )
+  }
+  const host = parsed.hostname.toLowerCase()
+  const isAllowedHost =
+    (host === 'dodopayments.com' || host.endsWith('.dodopayments.com')) &&
+    !host.startsWith('.') &&
+    !host.includes('..')
+  if (!isAllowedHost) {
+    throw new BillingApiError(
+      'Payment redirect URL must target dodopayments.com.',
+      502,
+      'invalid_redirect_url',
+    )
+  }
+  return parsed.toString()
+}
+
+export function parseDodoCheckoutSessionResponse(raw: unknown): DodoCheckoutSession {
+  if (!isRecord(raw)) {
+    throw new BillingApiError('Invalid checkout session response from server.', 502, 'invalid_response')
+  }
+  const session_id = typeof raw.session_id === 'string' ? raw.session_id.trim() : ''
+  if (!session_id) {
+    throw new BillingApiError('Checkout session response is missing session_id.', 502, 'invalid_response')
+  }
+  const checkout_url = validateDodoRedirectUrl(raw.checkout_url)
+  const planRaw = typeof raw.plan === 'string' ? raw.plan.trim().toLowerCase() : ''
+  if (!VALID_CHECKOUT_PLANS.has(planRaw)) {
+    throw new BillingApiError('Checkout session response has an invalid plan.', 502, 'invalid_response')
+  }
+  const modeRaw = typeof raw.mode === 'string' ? raw.mode.trim().toLowerCase() : ''
+  if (modeRaw !== 'test' && modeRaw !== 'live') {
+    throw new BillingApiError('Checkout session response has an invalid mode.', 502, 'invalid_response')
+  }
+  return {
+    session_id,
+    checkout_url,
+    plan: planRaw as DodoCheckoutPlan,
+    mode: modeRaw,
+  }
+}
+
+export function parseDodoPortalSessionResponse(raw: unknown): DodoPortalSession {
+  if (!isRecord(raw)) {
+    throw new BillingApiError('Invalid billing portal response from server.', 502, 'invalid_response')
+  }
+  const url = validateDodoRedirectUrl(raw.url)
+  return { url }
 }
 
 export function parseApiKeyRecord(raw: unknown): ApiKeyRecord {
@@ -472,13 +640,14 @@ async function requestBillingJson(
   options: Readonly<{
     method: 'GET' | 'PATCH' | 'POST' | 'DELETE'
     body?: unknown
-    signal: AbortSignal
+    signal?: AbortSignal
+    credentials?: RequestCredentials
   }>,
   fallbackError: string,
 ): Promise<unknown> {
   const response = await fetchImpl(path, {
     method: options.method,
-    credentials: 'same-origin',
+    credentials: options.credentials ?? 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -494,6 +663,46 @@ async function requestBillingJson(
     throw new BillingApiError('Server returned malformed JSON.', 502, 'invalid_response')
   }
   return parsed
+}
+
+export async function createDodoCheckoutSession(
+  plan: DodoCheckoutPlan,
+  options: DodoSessionOptions = {},
+): Promise<DodoCheckoutSession> {
+  if (!VALID_CHECKOUT_PLANS.has(plan)) {
+    throw new BillingApiError('Unsupported checkout plan selected.', 400, 'invalid_plan')
+  }
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
+  const raw = await requestBillingJson(
+    fetchImpl,
+    '/v1/me/billing/checkout',
+    {
+      method: 'POST',
+      credentials: 'include',
+      body: { plan },
+      signal: options.signal,
+    },
+    'Could not start Dodo Payments checkout',
+  )
+  return parseDodoCheckoutSessionResponse(raw)
+}
+
+export async function createDodoPortalSession(
+  options: DodoSessionOptions = {},
+): Promise<DodoPortalSession> {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
+  const raw = await requestBillingJson(
+    fetchImpl,
+    '/v1/me/billing/portal',
+    {
+      method: 'POST',
+      credentials: 'include',
+      body: {},
+      signal: options.signal,
+    },
+    'Could not open Dodo Payments billing portal',
+  )
+  return parseDodoPortalSessionResponse(raw)
 }
 
 const OPEN_REVIEWS_API_ENDPOINT = 'https://veriforge.sieralabs.com/v1/open/reviews'
@@ -708,6 +917,115 @@ type RevealedSecretState = {
   curlCopyStatus: 'idle' | 'copied' | 'failed'
 }
 
+type CheckoutBannerState = Readonly<{
+  state: 'syncing' | 'active' | 'pending'
+  targetPlan: DodoCheckoutPlan | null
+  message: string
+}>
+
+function formatCheckoutPlanTitle(plan: DodoCheckoutPlan | null): string {
+  if (plan === 'pro') return 'Veriforge Pro'
+  if (plan === 'team') return 'Veriforge Team'
+  return 'Veriforge'
+}
+
+function formatSubscriptionStatus(current: BillingPayload): Readonly<{
+  label: string
+  toneClass: string
+  statusKey: string
+}> {
+  switch (current.subscription_status) {
+    case 'active':
+      return { label: 'Active', toneClass: 'is-emerald', statusKey: 'active' }
+    case 'past_due':
+      return { label: 'Past Due', toneClass: 'is-danger', statusKey: 'past_due' }
+    case 'cancelled':
+      return { label: 'Cancelled', toneClass: 'is-amber', statusKey: 'cancelled' }
+    case 'expired':
+      return { label: 'Expired', toneClass: 'is-danger', statusKey: 'expired' }
+    case 'none':
+    case undefined:
+      if (current.plan === 'free') {
+        return { label: 'Free Tier', toneClass: '', statusKey: 'free' }
+      }
+      return { label: 'Active', toneClass: 'is-emerald', statusKey: 'active' }
+  }
+}
+
+function formatInvoiceStatus(status: string): Readonly<{
+  label: string
+  toneClass: string
+}> {
+  const normalized = status.trim().toLowerCase()
+  const label = normalized
+    ? `${normalized.charAt(0).toUpperCase()}${normalized.slice(1).replace(/_/g, ' ')}`
+    : 'Recorded'
+  if (normalized === 'paid' || normalized === 'succeeded' || normalized === 'completed') {
+    return { label, toneClass: 'is-emerald' }
+  }
+  if (normalized === 'pending' || normalized === 'open' || normalized === 'processing') {
+    return { label, toneClass: 'is-amber' }
+  }
+  if (normalized === 'failed' || normalized === 'void' || normalized === 'refunded') {
+    return { label, toneClass: 'is-danger' }
+  }
+  return { label, toneClass: '' }
+}
+
+function isCheckoutSubscriptionSynced(
+  payload: BillingPayload,
+  targetPlan: DodoCheckoutPlan | null,
+): boolean {
+  const inactiveStatus =
+    payload.subscription_status === 'past_due' ||
+    payload.subscription_status === 'cancelled' ||
+    payload.subscription_status === 'expired'
+  if (inactiveStatus) return false
+  if (targetPlan !== null) {
+    return payload.plan === targetPlan
+  }
+  return payload.plan !== 'free' && payload.subscription_status === 'active'
+}
+
+function waitAbortable(ms: number, abortSignal: AbortSignal): Promise<boolean> {
+  if (abortSignal.aborted) return Promise.resolve(false)
+  const safeMs = Number.isFinite(ms) && ms > 0 ? ms : 0
+  return new Promise<boolean>((resolve) => {
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      resolve(false)
+    }
+    const timer = setTimeout(() => {
+      abortSignal.removeEventListener('abort', onAbort)
+      resolve(!abortSignal.aborted)
+    }, safeMs)
+    abortSignal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+function scrubCheckoutQueryParams(initialSearch: string): void {
+  if (
+    typeof window === 'undefined' ||
+    !window.history ||
+    typeof window.history.replaceState !== 'function'
+  ) {
+    return
+  }
+  try {
+    const params = new URLSearchParams(initialSearch)
+    if (!params.has('checkout') && !params.has('plan')) return
+    params.delete('checkout')
+    params.delete('plan')
+    const pathname = window.location?.pathname || '/settings/billing'
+    const hash = window.location?.hash || ''
+    const nextSearch = params.toString()
+    const nextUrl = `${pathname}${nextSearch ? `?${nextSearch}` : ''}${hash}`
+    window.history.replaceState(window.history.state, '', nextUrl)
+  } catch {
+    // Ignore history API restrictions in embedded/stubbed environments.
+  }
+}
+
 function createFeedbackBanner(feedback: FeedbackMessage | null, dataRole: string): HTMLElement {
   const box = el(
     'div',
@@ -741,6 +1059,10 @@ export function mountBillingPage(
 ): () => void {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch
   const externalSignal = options.signal
+  const pollIntervalMs =
+    typeof options.pollIntervalMs === 'number' && Number.isFinite(options.pollIntervalMs)
+      ? Math.max(0, options.pollIntervalMs)
+      : DEFAULT_CHECKOUT_POLL_INTERVAL_MS
   const mountController = new AbortController()
   const signal = mountController.signal
 
@@ -750,6 +1072,38 @@ export function mountBillingPage(
       // Already aborted prior to mount.
     }
   }
+
+  const initialSearch =
+    options.search !== undefined
+      ? options.search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search ?? ''
+        : ''
+  const initialParams = new URLSearchParams(initialSearch)
+  const checkoutParam = initialParams.get('checkout')?.trim().toLowerCase() ?? ''
+  const planParam = initialParams.get('plan')?.trim().toLowerCase() ?? ''
+  const upgradeParam = initialParams.get('upgrade')?.trim().toLowerCase() ?? ''
+
+  const checkoutReturnPlan: DodoCheckoutPlan | null = VALID_CHECKOUT_PLANS.has(planParam)
+    ? (planParam as DodoCheckoutPlan)
+    : null
+  const highlightedUpgradePlan: DodoCheckoutPlan | null = VALID_CHECKOUT_PLANS.has(upgradeParam)
+    ? (upgradeParam as DodoCheckoutPlan)
+    : null
+
+  let checkoutBanner: CheckoutBannerState | null = null
+  if (checkoutParam === 'success') {
+    checkoutBanner = {
+      state: 'syncing',
+      targetPlan: checkoutReturnPlan,
+      message: `Payment received — syncing your ${formatCheckoutPlanTitle(checkoutReturnPlan)} subscription…`,
+    }
+    scrubCheckoutQueryParams(initialSearch)
+  }
+
+  let checkoutSyncPollStarted = false
+  let checkoutPollEpoch = 0
+  let upgradeFocusApplied = false
 
   let renderController: AbortController | null = null
   let mountedRoot: HTMLElement | null = null
@@ -782,10 +1136,13 @@ export function mountBillingPage(
   let apiKeys: ApiKeyRecord[] = []
 
   let globalFeedback: FeedbackMessage | null = null
+  let portalFeedback: FeedbackMessage | null = null
   let spendFeedback: FeedbackMessage | null = null
   let keysFeedback: FeedbackMessage | null = null
 
   let switchingPlan: BillingPlan | null = null
+  let redirectingPlan: DodoCheckoutPlan | null = null
+  let openingPortal = false
   let savingSpendAlert = false
   let creatingKey = false
   let apiUsageOpen = false
@@ -818,7 +1175,12 @@ export function mountBillingPage(
   }
 
   function isBillingPatchBusy(): boolean {
-    return switchingPlan !== null || savingSpendAlert
+    return (
+      switchingPlan !== null ||
+      redirectingPlan !== null ||
+      openingPortal ||
+      savingSpendAlert
+    )
   }
 
   function supersedeActiveLoads(): void {
@@ -826,6 +1188,69 @@ export function mountBillingPage(
     inFlightLoadEpoch = null
     loading = false
     refreshing = false
+  }
+
+  function cancelCheckoutSyncPoll(clearBanner = false): void {
+    checkoutPollEpoch += 1
+    if (clearBanner) {
+      checkoutBanner = null
+    } else if (checkoutBanner?.state === 'syncing') {
+      checkoutBanner = {
+        state: 'pending',
+        targetPlan: checkoutBanner.targetPlan,
+        message:
+          'Payment received — your subscription is still finalizing. Click Refresh in a moment if your plan has not updated yet.',
+      }
+    }
+  }
+
+  function navigateExternal(url: string): void {
+    const safeUrl = validateDodoRedirectUrl(url)
+    if (options.onExternalRedirect) {
+      options.onExternalRedirect(safeUrl)
+      return
+    }
+    if (
+      typeof window !== 'undefined' &&
+      window.location &&
+      typeof window.location.assign === 'function'
+    ) {
+      window.location.assign(safeUrl)
+    }
+  }
+
+  function buildCheckoutBanner(renderSignal: AbortSignal | null): HTMLElement | null {
+    if (!checkoutBanner) return null
+    const banner = el('div', undefined, `vf-billing-checkout-banner is-${checkoutBanner.state}`)
+    banner.dataset.checkoutBanner = 'true'
+    banner.dataset.checkoutBannerState = checkoutBanner.state
+    banner.setAttribute('role', 'status')
+    banner.setAttribute('aria-live', 'polite')
+
+    const copy = el('div', undefined, 'vf-billing-checkout-banner-copy')
+    copy.append(
+      el('span', undefined, 'vf-billing-live-dot'),
+      el('span', checkoutBanner.message),
+    )
+    banner.append(copy)
+
+    if (checkoutBanner.state !== 'syncing' && renderSignal) {
+      const dismissBtn = el('button', 'Dismiss', 'vf-billing-btn vf-billing-btn-compact')
+      dismissBtn.type = 'button'
+      dismissBtn.dataset.focusKey = 'billing-dismiss-checkout-banner'
+      dismissBtn.dataset.dismissCheckoutBanner = 'true'
+      dismissBtn.addEventListener(
+        'click',
+        () => {
+          cancelCheckoutSyncPoll(true)
+          renderPage()
+          findFallbackHeading(container)?.focus({ preventScroll: true })
+        },
+        { signal: renderSignal },
+      )
+      banner.append(dismissBtn)
+    }
+    return banner
   }
 
   function resetRenderListeners(): AbortSignal {
@@ -847,6 +1272,11 @@ export function mountBillingPage(
 
     const root = el('div', undefined, 'vf-billing-root')
     root.dataset.page = 'billing'
+
+    const checkoutConfirmation = buildCheckoutBanner(null)
+    if (checkoutConfirmation) {
+      root.append(checkoutConfirmation)
+    }
 
     const panel = el('section', undefined, 'vf-billing-state-panel')
     panel.dataset.billingState = 'loading'
@@ -871,6 +1301,11 @@ export function mountBillingPage(
 
     const root = el('div', undefined, 'vf-billing-root')
     root.dataset.page = 'billing'
+
+    const checkoutConfirmation = buildCheckoutBanner(null)
+    if (checkoutConfirmation) {
+      root.append(checkoutConfirmation)
+    }
 
     const panel = el('section', undefined, 'vf-billing-state-panel')
     panel.dataset.billingState = 'error'
@@ -1028,23 +1463,100 @@ export function mountBillingPage(
     )
     head.append(headCopy, activeSummary)
 
+    // Payment Provider & Subscription Status Row
+    const statusBar = el('div', undefined, 'vf-billing-subscription-bar')
+    statusBar.dataset.billingSubscriptionBar = 'true'
+
+    const statusMeta = el('div', undefined, 'vf-billing-subscription-meta')
+    const subStatus = formatSubscriptionStatus(current)
+    const statusPill = el(
+      'span',
+      subStatus.label,
+      `vf-billing-pill ${subStatus.toneClass}`.trim(),
+    )
+    statusPill.dataset.subscriptionStatus = subStatus.statusKey
+    statusMeta.append(statusPill)
+
+    const renewalDateLabel = formatDateLabel(current.current_period_end)
+    if (current.current_period_end && renewalDateLabel !== 'Unknown') {
+      const renewalPrefix = current.subscription_status === 'cancelled' ? 'Access until' : 'Renews'
+      const renewalEl = el(
+        'span',
+        `${renewalPrefix} ${renewalDateLabel}`,
+        'vf-billing-subscription-renewal',
+      )
+      renewalEl.dataset.subscriptionRenewal = 'true'
+      statusMeta.append(renewalEl)
+    }
+
+    if (current.checkout_enabled === true) {
+      const providerPill = el('span', 'Secured by Dodo Payments', 'vf-billing-pill is-dodo')
+      providerPill.dataset.paymentProvider = 'dodo'
+      statusMeta.append(providerPill)
+
+      if (current.checkout_mode === 'test') {
+        const testModeBadge = el('span', 'TEST MODE', 'vf-billing-pill is-test-mode')
+        testModeBadge.dataset.checkoutMode = 'test'
+        statusMeta.append(testModeBadge)
+      }
+    }
+
+    statusBar.append(statusMeta)
+
+    if (current.portal_enabled === true) {
+      const statusActions = el('div', undefined, 'vf-billing-subscription-actions')
+      const portalBtn = el(
+        'button',
+        openingPortal ? 'Opening Billing Portal…' : 'Manage Subscription & Invoices ↗',
+        'vf-billing-btn',
+      )
+      portalBtn.type = 'button'
+      portalBtn.dataset.focusKey = 'billing-open-portal'
+      portalBtn.dataset.openPortal = 'true'
+      portalBtn.disabled = isBillingPatchBusy()
+      portalBtn.addEventListener(
+        'click',
+        () => {
+          void handleOpenPortal()
+        },
+        { signal: renderSignal },
+      )
+      statusActions.append(portalBtn)
+      statusBar.append(statusActions)
+    }
+
+    const portalFeedbackBox = createFeedbackBanner(portalFeedback, 'portal')
+
+    const checkoutEnabled = current.checkout_enabled === true
+    const portalEnabled = current.portal_enabled === true
+
     const grid = el('div', undefined, 'vf-billing-plan-grid')
     for (const tier of BILLING_PLAN_CATALOG) {
       const isActive = current.plan === tier.id
       const isSwitchingThis = switchingPlan === tier.id
+      const isRedirectingThis = redirectingPlan === tier.id
+      const isUpgradeTarget = !isActive && highlightedUpgradePlan === tier.id
 
-      const card = el(
-        'article',
-        undefined,
-        `vf-billing-plan-card ${isActive ? 'is-active' : ''}`.trim(),
-      )
+      const cardClasses = [
+        'vf-billing-plan-card',
+        isActive ? 'is-active' : '',
+        isUpgradeTarget ? 'is-upgrade-target' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+      const card = el('article', undefined, cardClasses)
       card.dataset.planCard = tier.id
+      if (isUpgradeTarget) {
+        card.dataset.upgradeHighlight = 'true'
+      }
 
       const top = el('div')
       const cardHead = el('div', undefined, 'vf-billing-plan-head')
       cardHead.append(el('h3', tier.name, 'vf-billing-plan-name'))
       if (isActive) {
         cardHead.append(el('span', 'Active Plan', 'vf-billing-pill is-emerald'))
+      } else if (isUpgradeTarget) {
+        cardHead.append(el('span', 'Selected Upgrade', 'vf-billing-pill is-amber'))
       }
 
       const priceRow = el('div', undefined, 'vf-billing-plan-price-row')
@@ -1062,21 +1574,71 @@ export function mountBillingPage(
 
       top.append(cardHead, priceRow, tagline, list)
 
-      const btn = el(
-        'button',
-        isActive ? 'Current Plan' : isSwitchingThis ? 'Switching…' : 'Switch Plan',
-        `vf-billing-btn vf-billing-btn-full ${isActive ? '' : 'vf-billing-btn-primary'}`.trim(),
-      )
+      let btnLabel: string
+      let btnClass = `vf-billing-btn vf-billing-btn-full ${isActive ? '' : 'vf-billing-btn-primary'}`.trim()
+      let ariaLabel: string
+      let actionKind: 'none' | 'checkout' | 'portal' | 'patch' = 'none'
+
+      if (isActive) {
+        btnLabel = 'Current Plan'
+        ariaLabel = `${tier.name} is your current plan`
+      } else if (checkoutEnabled) {
+        if (tier.id === 'pro' || tier.id === 'team') {
+          const priceSuffix = tier.id === 'pro' ? '($15/mo)' : '($49/mo)'
+          btnLabel = isRedirectingThis
+            ? 'Redirecting to Dodo Checkout…'
+            : `Upgrade to ${tier.name} ${priceSuffix}`
+          ariaLabel = `Upgrade to ${tier.name} ${priceSuffix} via Dodo Payments`
+          actionKind = 'checkout'
+        } else if (portalEnabled) {
+          btnLabel = openingPortal
+            ? 'Opening Billing Portal…'
+            : 'Manage / Cancel in Billing Portal ↗'
+          btnClass = 'vf-billing-btn vf-billing-btn-full'
+          ariaLabel = 'Manage or cancel your subscription in the Billing Portal'
+          actionKind = 'portal'
+        } else {
+          btnLabel = isSwitchingThis ? 'Switching…' : 'Switch to Free'
+          btnClass = 'vf-billing-btn vf-billing-btn-full'
+          ariaLabel = 'Switch Plan to Free'
+          actionKind = 'patch'
+        }
+      } else {
+        btnLabel = isSwitchingThis ? 'Switching…' : 'Switch Plan'
+        ariaLabel = `Switch Plan to ${tier.name}`
+        actionKind = 'patch'
+      }
+
+      const btn = el('button', btnLabel, btnClass)
       btn.type = 'button'
       btn.dataset.focusKey = `plan-switch-${tier.id}`
       btn.dataset.planSwitch = tier.id
+      if (actionKind === 'checkout') {
+        btn.dataset.planCheckout = tier.id
+      } else if (actionKind === 'portal') {
+        btn.dataset.planPortalCancel = 'true'
+      }
       btn.disabled = isActive || isBillingPatchBusy()
-      btn.setAttribute(
-        'aria-label',
-        isActive ? `${tier.name} is your current plan` : `Switch Plan to ${tier.name}`,
-      )
+      btn.setAttribute('aria-label', ariaLabel)
 
-      if (!isActive) {
+      if (actionKind === 'checkout' && (tier.id === 'pro' || tier.id === 'team')) {
+        const checkoutTier = tier.id
+        btn.addEventListener(
+          'click',
+          () => {
+            void handleDodoCheckout(checkoutTier)
+          },
+          { signal: renderSignal },
+        )
+      } else if (actionKind === 'portal') {
+        btn.addEventListener(
+          'click',
+          () => {
+            void handleOpenPortal()
+          },
+          { signal: renderSignal },
+        )
+      } else if (actionKind === 'patch') {
         btn.addEventListener(
           'click',
           () => {
@@ -1090,7 +1652,7 @@ export function mountBillingPage(
       grid.append(card)
     }
 
-    panel.append(head, grid)
+    panel.append(head, statusBar, portalFeedbackBox, grid)
     return panel
   }
 
@@ -1574,18 +2136,39 @@ export function mountBillingPage(
       return panel
     }
 
-    const list = el('div', undefined, 'vf-billing-invoice-list')
-    for (const inv of invoices) {
-      const row = el('div', undefined, 'vf-billing-invoice-row')
-      row.dataset.invoiceId = inv.id
-      row.append(
-        el('span', inv.period, 'vf-billing-invoice-period'),
-        el('span', formatUsd(inv.amount_usd), 'vf-billing-invoice-amount'),
-        el('span', inv.status, 'vf-billing-pill'),
-      )
-      list.append(row)
+    const tableWrap = el('div', undefined, 'vf-billing-invoice-table-wrap')
+    const table = el('table', undefined, 'vf-billing-invoice-table')
+    table.dataset.invoicesTable = 'true'
+
+    const thead = el('thead')
+    const headRow = el('tr')
+    for (const label of ['Date', 'Period', 'Amount', 'Status']) {
+      headRow.append(el('th', label))
     }
-    panel.append(head, list)
+    thead.append(headRow)
+
+    const tbody = el('tbody')
+    for (const inv of invoices) {
+      const row = el('tr', undefined, 'vf-billing-invoice-table-row')
+      row.dataset.invoiceId = inv.id
+      const dateText = inv.issued_at ? formatDateLabel(inv.issued_at) : '—'
+      const invStatus = formatInvoiceStatus(inv.status)
+
+      const dateCell = el('td', dateText, 'vf-billing-invoice-date')
+      const periodCell = el('td', inv.period, 'vf-billing-invoice-period')
+      const amountCell = el('td', formatUsd(inv.amount_usd), 'vf-billing-invoice-amount')
+      const statusCell = el('td', undefined, 'vf-billing-invoice-status')
+      statusCell.append(
+        el('span', invStatus.label, `vf-billing-pill ${invStatus.toneClass}`.trim()),
+      )
+
+      row.append(dateCell, periodCell, amountCell, statusCell)
+      tbody.append(row)
+    }
+
+    table.append(thead, tbody)
+    tableWrap.append(table)
+    panel.append(head, tableWrap)
     return panel
   }
 
@@ -1630,6 +2213,7 @@ export function mountBillingPage(
     headerActions.append(refreshBtn)
     header.append(headerCopy, headerActions)
 
+    const checkoutConfirmation = buildCheckoutBanner(renderSignal)
     const globalBanner = createFeedbackBanner(globalFeedback, 'global')
     const usageSection = buildUsageSection(billing.usage)
     const plansSection = buildPlansSection(billing, renderSignal)
@@ -1642,7 +2226,19 @@ export function mountBillingPage(
 
     const invoicesSection = buildInvoicesSection(billing.invoices)
 
-    root.append(header, globalBanner, usageSection, plansSection, mainGrid, invoicesSection)
+    if (checkoutConfirmation) {
+      root.append(
+        header,
+        checkoutConfirmation,
+        globalBanner,
+        usageSection,
+        plansSection,
+        mainGrid,
+        invoicesSection,
+      )
+    } else {
+      root.append(header, globalBanner, usageSection, plansSection, mainGrid, invoicesSection)
+    }
     commitRoot(root, focusSnapshot)
   }
 
@@ -1702,7 +2298,45 @@ export function mountBillingPage(
       if (silent) {
         globalFeedback = null
       }
+      if (checkoutBanner && isCheckoutSubscriptionSynced(parsedBilling, checkoutBanner.targetPlan)) {
+        checkoutPollEpoch += 1
+        checkoutBanner = {
+          state: 'active',
+          targetPlan: checkoutBanner.targetPlan,
+          message: `Your Veriforge ${parsedBilling.plan_label} subscription is now active! Thank you for upgrading.`,
+        }
+      }
       renderPage()
+
+      if (
+        !upgradeFocusApplied &&
+        highlightedUpgradePlan !== null &&
+        parsedBilling.plan !== highlightedUpgradePlan
+      ) {
+        upgradeFocusApplied = true
+        const targetBtn = findFocusableBySnapshot(container, {
+          focusKey: `plan-switch-${highlightedUpgradePlan}`,
+        })
+        if (targetBtn && typeof targetBtn.focus === 'function') {
+          targetBtn.focus({ preventScroll: false })
+        }
+        const scrollCandidate = targetBtn as (WalkableEl & { scrollIntoView?: (opts?: ScrollIntoViewOptions) => void }) | null
+        if (scrollCandidate && typeof scrollCandidate.scrollIntoView === 'function') {
+          try {
+            scrollCandidate.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          } catch {
+            // Ignore scrollIntoView errors in stubbed DOMs.
+          }
+        }
+      }
+
+      if (
+        checkoutBanner &&
+        checkoutBanner.state === 'syncing' &&
+        !checkoutSyncPollStarted
+      ) {
+        void pollCheckoutSubscriptionSync(checkoutBanner.targetPlan)
+      }
     } catch (error) {
       if (signal.aborted) return
       if (requestEpoch !== loadEpoch) {
@@ -1736,11 +2370,154 @@ export function mountBillingPage(
     }
   }
 
+  async function pollCheckoutSubscriptionSync(
+    targetPlan: DodoCheckoutPlan | null,
+  ): Promise<void> {
+    if (checkoutSyncPollStarted || signal.aborted) return
+    checkoutSyncPollStarted = true
+    const pollEpoch = checkoutPollEpoch
+
+    for (let attempt = 0; attempt < MAX_CHECKOUT_SYNC_POLLS; attempt += 1) {
+      const waited = await waitAbortable(pollIntervalMs, signal)
+      if (!waited || signal.aborted) return
+      if (pollEpoch !== checkoutPollEpoch) {
+        if (checkoutBanner?.state === 'syncing') {
+          checkoutBanner = {
+            state: 'pending',
+            targetPlan,
+            message:
+              'Payment received — your subscription is still finalizing. Click Refresh in a moment if your plan has not updated yet.',
+          }
+          renderPage()
+        }
+        return
+      }
+
+      try {
+        const rawBilling = await requestBillingJson(
+          fetchImpl,
+          '/v1/me/billing',
+          { method: 'GET', signal },
+          'Could not refresh subscription status',
+        )
+        if (signal.aborted) return
+        if (pollEpoch !== checkoutPollEpoch) {
+          if (checkoutBanner?.state === 'syncing') {
+            checkoutBanner = {
+              state: 'pending',
+              targetPlan,
+              message:
+                'Payment received — your subscription is still finalizing. Click Refresh in a moment if your plan has not updated yet.',
+            }
+            renderPage()
+          }
+          return
+        }
+        const parsedBilling = parseBillingPayload(rawBilling)
+        billing = parsedBilling
+        if (!spendDraftDirty) {
+          syncSpendDraftFromBilling(parsedBilling.spend_alert)
+        }
+        syncCachedAuthPlan(parsedBilling.plan)
+
+        if (isCheckoutSubscriptionSynced(parsedBilling, targetPlan)) {
+          checkoutPollEpoch += 1
+          checkoutBanner = {
+            state: 'active',
+            targetPlan,
+            message: `Your Veriforge ${parsedBilling.plan_label} subscription is now active! Thank you for upgrading.`,
+          }
+          renderPage()
+          return
+        }
+        renderPage()
+      } catch {
+        if (signal.aborted || pollEpoch !== checkoutPollEpoch) return
+      }
+    }
+
+    if (
+      !signal.aborted &&
+      pollEpoch === checkoutPollEpoch &&
+      checkoutBanner?.state === 'syncing'
+    ) {
+      checkoutBanner = {
+        state: 'pending',
+        targetPlan,
+        message:
+          'Payment received — your subscription is still finalizing. Click Refresh in a moment if your plan has not updated yet.',
+      }
+      renderPage()
+    }
+  }
+
+  async function handleDodoCheckout(targetPlan: DodoCheckoutPlan): Promise<void> {
+    if (signal.aborted || !billing || isBillingPatchBusy() || billing.plan === targetPlan) {
+      return
+    }
+    supersedeActiveLoads()
+    cancelCheckoutSyncPoll(true)
+    redirectingPlan = targetPlan
+    globalFeedback = null
+    portalFeedback = null
+    renderPage()
+
+    try {
+      const session = await createDodoCheckoutSession(targetPlan, { fetchImpl, signal })
+      if (signal.aborted) return
+      navigateExternal(session.checkout_url)
+      redirectingPlan = null
+      renderPage()
+    } catch (error) {
+      if (signal.aborted) return
+      redirectingPlan = null
+      globalFeedback = {
+        tone: 'error',
+        message:
+          error instanceof BillingApiError
+            ? error.message
+            : 'Could not start Dodo Payments checkout right now. Please try again.',
+      }
+      renderPage()
+    }
+  }
+
+  async function handleOpenPortal(): Promise<void> {
+    if (signal.aborted || !billing || isBillingPatchBusy()) {
+      return
+    }
+    supersedeActiveLoads()
+    cancelCheckoutSyncPoll(false)
+    openingPortal = true
+    portalFeedback = null
+    renderPage()
+
+    try {
+      const session = await createDodoPortalSession({ fetchImpl, signal })
+      if (signal.aborted) return
+      navigateExternal(session.url)
+      openingPortal = false
+      renderPage()
+    } catch (error) {
+      if (signal.aborted) return
+      openingPortal = false
+      portalFeedback = {
+        tone: 'error',
+        message:
+          error instanceof BillingApiError
+            ? error.message
+            : 'Could not open the billing portal right now. Please try again.',
+      }
+      renderPage()
+    }
+  }
+
   async function handlePlanSwitch(targetPlan: BillingPlan): Promise<void> {
     if (signal.aborted || !billing || isBillingPatchBusy() || billing.plan === targetPlan) {
       return
     }
     supersedeActiveLoads()
+    cancelCheckoutSyncPoll(true)
     switchingPlan = targetPlan
     globalFeedback = null
     renderPage()

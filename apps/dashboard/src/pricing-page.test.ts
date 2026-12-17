@@ -1,7 +1,18 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { resetAuthClientState, setCachedAuthUser } from './auth-client'
 import { routeForPath } from './landing'
-import { mountPricingPage, PRICING_COMPARISON_ROWS, PRICING_FAQS, PRICING_TIERS } from './pricing-page'
+import {
+  mountPricingPage,
+  PRICING_COMPARISON_ROWS,
+  PRICING_FAQS,
+  PRICING_TIERS,
+  resolvePricingTierCta,
+} from './pricing-page'
+
+afterEach(() => {
+  resetAuthClientState()
+})
 
 
 describe('pricing-page data and commercial tier guarantees', () => {
@@ -50,6 +61,42 @@ describe('pricing-page data and commercial tier guarantees', () => {
     expect(tiersText).toContain('Live usage meters, spend alerts & Personal API Keys')
     expect(tiersText).toContain('Live Triage, Automations, Slack Bot & Analytics included')
     expect(firstAnswer.toLowerCase()).not.toContain('mockup')
+    expect(firstAnswer).toContain('Dodo Payments')
+
+    const pricingSource = readFileSync(new URL('./pricing-page.ts', import.meta.url), 'utf8')
+    expect(pricingSource).not.toContain('no fake checkout buttons')
+    expect(pricingSource).toContain('Dodo Payments')
+  })
+
+  it('routes authenticated users directly to /settings/billing?upgrade=pro|team and keeps /signup for anonymous visitors', () => {
+    const proTier = PRICING_TIERS.find((t) => t.id === 'pro')!
+    const teamTier = PRICING_TIERS.find((t) => t.id === 'team-self-hosted')!
+    const freeTier = PRICING_TIERS.find((t) => t.id === 'free')!
+
+    expect(resolvePricingTierCta(freeTier, false)).toEqual({
+      label: 'Sign Up Free →',
+      href: '/signup?plan=free',
+      external: undefined,
+    })
+    expect(resolvePricingTierCta(proTier, false)).toEqual({
+      label: 'Sign Up for Pro →',
+      href: '/signup?plan=pro',
+      external: undefined,
+    })
+    expect(resolvePricingTierCta(teamTier, false)).toEqual({
+      label: 'Sign Up for Team →',
+      href: '/signup?plan=team',
+      external: undefined,
+    })
+
+    expect(resolvePricingTierCta(proTier, true)).toEqual({
+      label: 'Upgrade to Pro →',
+      href: '/settings/billing?upgrade=pro',
+    })
+    expect(resolvePricingTierCta(teamTier, true)).toEqual({
+      label: 'Upgrade to Team →',
+      href: '/settings/billing?upgrade=team',
+    })
   })
 
   it('prevents mobile comparison table clipping and tier pill wrapping in pricing.css', () => {
@@ -187,6 +234,38 @@ describe('pricing-page data and commercial tier guarantees', () => {
       dispose()
       reviewCta.click()
       expect(navigated).toEqual(['/review'])
+
+      // Authenticated mount routes Pro & Team CTAs directly to /settings/billing?upgrade=...
+      setCachedAuthUser(
+        {
+          id: 'usr_pricing_1',
+          email: 'founder@acme.dev',
+          display_name: 'Founder',
+          workspace_slug: 'acme',
+          plan: 'free',
+          created_at: '2026-12-01T00:00:00Z',
+        },
+        true,
+      )
+      const authNav: string[] = []
+      const disposeAuth = mountPricingPage(root as unknown as HTMLElement, {
+        onNavigate: (path) => authNav.push(path),
+        probeHealth: false,
+      })
+      const proCta = root.findAll((el) => el.dataset.pricingTierCta === 'pro')[0]!
+      const teamCta = root.findAll((el) => el.dataset.pricingTierCta === 'team-self-hosted')[0]!
+      expect(proCta.textContent).toBe('Upgrade to Pro →')
+      expect(proCta.href).toBe('/settings/billing?upgrade=pro')
+      expect(teamCta.textContent).toBe('Upgrade to Team →')
+      expect(teamCta.href).toBe('/settings/billing?upgrade=team')
+
+      proCta.click()
+      teamCta.click()
+      expect(authNav).toEqual([
+        '/settings/billing?upgrade=pro',
+        '/settings/billing?upgrade=team',
+      ])
+      disposeAuth()
     } finally {
       ;(globalThis as unknown as { document: unknown }).document = origDocument
       ;(globalThis as unknown as { window: unknown }).window = origWindow

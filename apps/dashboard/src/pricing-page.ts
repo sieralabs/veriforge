@@ -1,3 +1,4 @@
+import { getCachedAuthUser } from './auth-client'
 import { observeReveals } from './motion'
 import { createPublicFooter, createPublicHeader } from './public-chrome'
 import { PRICING_FACTS } from './site-config'
@@ -162,7 +163,7 @@ export const PRICING_FAQS: readonly PricingFaqItem[] = [
   {
     question: 'Is Veriforge really free? Is there a paid plan or billing today?',
     answer:
-      'Free ($0) covers public pull requests today. Pro ($15/seat/mo) and Team ($49/team/mo) reflect our managed LLM, E2B sandbox, and private repo stack; live usage meters, spend alerts, and Personal API Keys are active in /settings/billing, and you can start free or install the GitHub App today.',
+      'Free ($0) covers public pull requests with zero credit card required. Pro ($15/seat/mo) and Team ($49/team/mo) unlock private repositories, managed LLM inference, and E2B cloud sandboxes via secure Dodo Payments checkout in /settings/billing, alongside live usage meters, spend alerts, invoices, and Personal API Keys.',
   },
   {
     question: 'Do I need to create an account or supply an API key?',
@@ -221,6 +222,28 @@ function attachInternalLink(
   )
 }
 
+export function resolvePricingTierCta(
+  tier: PricingTier,
+  isAuthenticated: boolean,
+): Readonly<{ label: string; href: string; external?: boolean }> {
+  if (isAuthenticated) {
+    if (tier.id === 'pro') {
+      return { label: 'Upgrade to Pro →', href: '/settings/billing?upgrade=pro' }
+    }
+    if (tier.id === 'team-self-hosted') {
+      return { label: 'Upgrade to Team →', href: '/settings/billing?upgrade=team' }
+    }
+    if (tier.id === 'free') {
+      return { label: 'Manage Free Plan →', href: '/settings/billing' }
+    }
+  }
+  return {
+    label: tier.ctaLabel,
+    href: tier.ctaHref,
+    external: tier.ctaExternal,
+  }
+}
+
 export type MountPricingOptions = Readonly<{
   onNavigate?: (path: string) => void
   fetchImpl?: typeof fetch
@@ -254,7 +277,7 @@ export function mountPricingPage(
     el('h1', 'Transparent access. Real limits.'),
     el(
       'p',
-      'Free open access today — no account, no API key, and no fake checkout buttons. Every quota, payload cap, and timeout listed below comes directly from the running Veriforge backend.',
+      'Start free ($0) on public repositories, or upgrade to Pro ($15/mo) and Team ($49/mo) with instant Dodo Payments checkout. Every quota, payload cap, and timeout listed below comes directly from the running Veriforge backend.',
       'vf-landing-lead',
     ),
   )
@@ -265,7 +288,7 @@ export function mountPricingPage(
     el('span', 'BILLING STATUS', 'vf-pricing-status-badge'),
     el(
       'p',
-      `Early Access pricing reflects our real compute stack (LLM inference, E2B Cloud Sandboxes, Rust Security Gateway, and private GitHub App reviews). Live usage meters, spend alerts, and Personal API Keys are active in /settings/billing — Free & Early Access GitHub App are live today.`,
+      'Free ($0) is live today, and Pro ($15/mo) and Team ($49/mo) subscriptions are powered by Dodo Payments checkout & self-serve billing portal in /settings/billing — alongside live usage meters, spend alerts, invoices, and Personal API Keys.',
     ),
   )
   heroInner.append(billingBanner)
@@ -276,6 +299,8 @@ export function mountPricingPage(
   const tiersSection = el('section', undefined, 'vf-pricing-section')
   const tiersContainer = el('div', undefined, 'vf-landing-container')
   const tiersGrid = el('div', undefined, 'vf-pricing-grid')
+
+  const isAuthenticated = getCachedAuthUser() !== null
 
   PRICING_TIERS.forEach((tier, idx) => {
     const card = el(
@@ -304,17 +329,19 @@ export function mountPricingPage(
     }
 
     const actions = el('div', undefined, 'vf-pricing-card-actions')
+    const resolvedCta = resolvePricingTierCta(tier, isAuthenticated)
     const primary = el(
       'a',
-      tier.ctaLabel,
+      resolvedCta.label,
       `vf-landing-btn ${tier.highlighted ? 'vf-landing-btn-primary' : 'vf-landing-btn-secondary'}`,
     )
-    if (tier.ctaExternal) {
-      primary.href = tier.ctaHref
+    primary.dataset.pricingTierCta = tier.id
+    if (resolvedCta.external) {
+      primary.href = resolvedCta.href
       primary.target = '_blank'
       primary.rel = 'noopener noreferrer'
     } else {
-      attachInternalLink(primary, tier.ctaHref, options.onNavigate, signal)
+      attachInternalLink(primary, resolvedCta.href, options.onNavigate, signal)
     }
     actions.append(primary)
 
