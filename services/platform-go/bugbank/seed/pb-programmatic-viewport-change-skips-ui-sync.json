@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-programmatic-viewport-change-skips-ui-sync",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "programmatic-viewport-change-skips-ui-sync",
+  "category": "ui-state",
+  "trigger": "Initial programmatic fitView updates the viewport without triggering user-only onMove callbacks.",
+  "guard_missing": "No initial sync or onViewportChange listener to update UI state after programmatic zoom.",
+  "root_cause": "Removing initial zoom sync leaves UI state stale because onMove ignores programmatic fitView",
+  "example": "Using only onMove to setZoom leaves the zoom display stale after programmatic fitView.",
+  "fix_example": "Read instance.getViewport().zoom in requestAnimationFrame on init or use onViewportChange for all updates.",
+  "trap": "The canvas does not use programmatic fitView or initializes at the exact default",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iflytek/astron-agent",
+    "pr_number": 1789,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utafrali (Apache-2.0); verbatim comment not stored. Source: https://github.com/iflytek/astron-agent/pull/1789#discussion_r4583505338 at console/frontend/src/pages/workflow/components/flow-container/index.tsx:188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

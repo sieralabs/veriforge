@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-origin-check-misses-ssh-fetch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-origin-check-misses-ssh-fetch",
+  "category": "security",
+  "trigger": "HTTP origin check passes when fetch actually uses SSH transport ignoring scheme and port",
+  "guard_missing": "check effective SSH host/destination instead of HTTP URL origin when SSH is used",
+  "root_cause": "Comparing HTTP URL.origin skips verification even when SSH fetch ignores scheme and port.",
+  "example": "Comparing URL.origin before git fetch over SSH allows non-default port URLs to bypass origin checks.",
+  "fix_example": "Check the effective SSH host/destination against the trusted endpoint when SSH transport is used.",
+  "trap": "Fetch uses HTTPS with the exact validated URL origin rather than SSH.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "actions/checkout",
+    "pr_number": 2617,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/actions/checkout/pull/2617#discussion_r4788655696 at src/unsafe-pr-checkout-helper.ts:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

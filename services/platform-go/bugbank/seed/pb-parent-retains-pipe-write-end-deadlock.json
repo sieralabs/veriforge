@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parent-retains-pipe-write-end-deadlock",
+  "bank": "production",
+  "language": "Python",
+  "class": "parent-retains-pipe-write-end-deadlock",
+  "category": "concurrency",
+  "trigger": "Parent spawns child process with pipe and waits for EOF on read end",
+  "guard_missing": "Close write end of pipe in parent immediately after spawning child",
+  "root_cause": "Parent keeps child's pipe write fd open after fork, so OS never delivers EOF when worker dies, deadlocking forever.",
+  "example": "Parent creates unidirectional pipe, forks worker, reads until EOFError, but never closes child's write fd.",
+  "fix_example": "process.start(); child_conn.close()",
+  "trap": "Parent also writes to the same pipe or uses a sentinel message instead of EOF.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bridgecrewio/checkov",
+    "pr_number": 7687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AdamDev (Apache-2.0); verbatim comment not stored. Source: https://github.com/bridgecrewio/checkov/pull/7687#discussion_r4033954412 at checkov/common/parallelizer/parallel_runner.py:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

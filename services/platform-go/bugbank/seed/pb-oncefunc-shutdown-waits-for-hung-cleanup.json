@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oncefunc-shutdown-waits-for-hung-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "oncefunc-shutdown-waits-for-hung-cleanup",
+  "category": "concurrency",
+  "trigger": "A shutdown helper bounds server stop with a timer but deferred cleanup calls sync.OnceFunc",
+  "guard_missing": "Bound cleanup command execution and respect shutdown deadline in the final wait",
+  "root_cause": "Deferred restore calls sync.OnceFunc, which blocks indefinitely waiting for a hung cleanup action despite the",
+  "example": "Calling runNow() in deferred restore blocks inside sync.OnceFunc on a hung cleanup action",
+  "fix_example": "Bound cleanup command execution with a context timeout and make the final restore wait respect the",
+  "trap": "When the cleanup function itself is strictly bounded by a short context timeout",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xvzc/spoofdpi",
+    "pr_number": 426,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/xvzc/spoofdpi/pull/426#discussion_r4811859152 at internal/cmd/serve/run_once.go:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-resume-appends-full-200-response",
+  "bank": "production",
+  "language": "Python",
+  "class": "range-resume-appends-full-200-response",
+  "category": "data-integrity",
+  "trigger": "Resuming a file download when server ignores Range header and returns 200 OK",
+  "guard_missing": "Check for 200 status to truncate partial file or reject before appending",
+  "root_cause": "Server ignores Range and returns 200 OK, but client appends full body to partial file.",
+  "example": "Client sends Range header, receives 200 OK, and appends full body to existing partial file.",
+  "fix_example": "if resp.status_code == 200 and resume_offset > 0: temp_file.seek(0); temp_file.truncate()",
+  "trap": "Server returns 206 Partial Content or client truncates file on 200 OK.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelscope/modelscope",
+    "pr_number": 1802,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alcholiclg (Apache-2.0); verbatim comment not stored. Source: https://github.com/modelscope/modelscope/pull/1802#discussion_r4513345884 at modelscope/hub/file_download.py:397.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

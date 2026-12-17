@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-normalization-on-parse-misses-cached-data",
+  "bank": "production",
+  "language": "Python",
+  "class": "normalization-on-parse-misses-cached-data",
+  "category": "data-integrity",
+  "trigger": "Input normalization is added only to request parsing while legacy unnormalized cached data is loaded",
+  "guard_missing": "Normalize or reject invalid legacy values when deserializing from cache",
+  "root_cause": "Request parser normalizes coordinates, but deserializing legacy cached points skips normalization, leaving negative values that",
+  "example": "left, right = sorted((l, r)) in parser, but from_dict(cached) skips it",
+  "fix_example": "Normalize or reject invalid legacy values when deserializing cached entries, or version/invalidate the cache key on",
+  "trap": "When cache keys are versioned or invalidated on schema change",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thumbor/thumbor",
+    "pr_number": 1996,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thumbor/thumbor/pull/1996#discussion_r4882016736 at thumbor/filters/focal.py:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

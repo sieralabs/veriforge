@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expanduser-unexpanded-tilde-passes-truthy-filter",
+  "bank": "production",
+  "language": "Python",
+  "class": "expanduser-unexpanded-tilde-passes-truthy-filter",
+  "category": "security",
+  "trigger": "HOME is unset and UID has no passwd entry when calling os.path.expanduser('~')",
+  "guard_missing": "check that expanded path does not equal literal '~' before using it",
+  "root_cause": "When HOME is unset and UID lacks passwd entry, expanduser(\"~\") returns literal \"~\", bypassing truthy filter.",
+  "example": "filtering home = expanduser('~') with if home accepts literal '~', resolving blocklist paths under cwd",
+  "fix_example": "homes = [h for h in homes if h and h != \"~\"]",
+  "trap": "HOME is always set or passwd entry exists for the process UID.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/mcp",
+    "pr_number": 5269,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scottschreckengaust (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/mcp/pull/5269#discussion_r4948145590 at src/sagemaker-ai-mcp-server/awslabs/sagemaker_ai_mcp_server/path_validation.py:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

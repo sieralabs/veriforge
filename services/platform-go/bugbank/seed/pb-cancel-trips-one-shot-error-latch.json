@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-trips-one-shot-error-latch",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancel-trips-one-shot-error-latch",
+  "category": "error-handling",
+  "trigger": "Context cancellation during shutdown triggers a one-shot error-suppression flag",
+  "guard_missing": "Return early without tripping the failure latch when the error is context.Canceled",
+  "root_cause": "Shutdown cancels in-flight export, tripping the one-shot failure latch on context.Canceled and suppressing real errors on final flush.",
+  "example": "Client.Close cancels an in-flight export, setting emittedFailure and suppressing real errors on final flush",
+  "fix_example": "if errors.Is(err, context.Canceled) { return nil }",
+  "trap": "Context cancellation is genuinely unexpected and should permanently silence subsequent warnings",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "googleapis/google-cloud-go",
+    "pr_number": 21185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sahusneha2004 (Apache-2.0); verbatim comment not stored. Source: https://github.com/googleapis/google-cloud-go/pull/21185#discussion_r4962230871 at storage/grpc_metrics.go:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

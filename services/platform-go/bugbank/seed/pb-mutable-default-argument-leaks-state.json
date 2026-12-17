@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutable-default-argument-leaks-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "mutable-default-argument-leaks-state",
+  "category": "data-integrity",
+  "trigger": "A Python function defines a mutable list or dict as a default parameter value",
+  "guard_missing": "Use None as the default value and initialize a fresh container inside the function body",
+  "root_cause": "Python evaluates default argument objects once at definition time, sharing mutations across subsequent calls.",
+  "example": "def dialog(default_values=[]): shares the same list across calls if mutated",
+  "fix_example": "def fn(items: Optional[List[T]] = None):\n    if items is None: items = []",
+  "trap": "Safe when the default parameter is never mutated or is copied before modification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prompt-toolkit/python-prompt-toolkit",
+    "pr_number": 1563,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jonathanslenders (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/prompt-toolkit/python-prompt-toolkit/pull/1563#discussion_r802784149 at prompt_toolkit/shortcuts/dialogs.py:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

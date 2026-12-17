@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-field-validated-when-overridden",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-field-validated-when-overridden",
+  "category": "api-contract",
+  "trigger": "Validating an optional fallback file field even when the primary inline value is set",
+  "guard_missing": "Skip fallback field validation when the higher-precedence inline field is non-empty",
+  "root_cause": "File validator runs on fallback file field even when higher-precedence inline credential is set.",
+  "example": "Config has inline username/password and missing usernameFile, but file validator still rejects load",
+  "fix_example": "Skip fallback file validation when the higher-precedence inline field is non-empty.",
+  "trap": "Both inline and file fields are required to be valid simultaneously",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crazy-max/diun",
+    "pr_number": 1951,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/crazy-max/diun/pull/1951#discussion_r4903715498 at pkg/registry/auth/static.go:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

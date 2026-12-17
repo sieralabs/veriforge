@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-positive-retention-disables-expiry",
+  "bank": "production",
+  "language": "Go",
+  "class": "non-positive-retention-disables-expiry",
+  "category": "api-contract",
+  "trigger": "Operator configures a zero or negative retention duration expecting immediate expiry.",
+  "guard_missing": "Config parser accepts non-positive duration while expiry logic returns early when <= 0.",
+  "root_cause": "Config parser accepts zero/negative retention duration, which silently disables expiry instead of expiring immediately.",
+  "example": "d, err := time.ParseDuration(val); if retention <= 0 { return } // disables expiry",
+  "fix_example": "if duration <= 0 { return nil, errors.New(\"retention must be positive\") }",
+  "trap": "When non-positive durations are rejected at config load time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openziti/ziti",
+    "pr_number": 4391,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewpmartinez (Apache-2.0); verbatim comment not stored. Source: https://github.com/openziti/ziti/pull/4391#discussion_r4072236272 at router/env/config_forwarder.go:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

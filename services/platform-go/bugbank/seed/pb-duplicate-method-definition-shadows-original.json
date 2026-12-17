@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-method-definition-shadows-original",
+  "bank": "production",
+  "language": "Python",
+  "class": "duplicate-method-definition-shadows-original",
+  "category": "error-handling",
+  "trigger": "class defines a method or property with the same name as an earlier one",
+  "guard_missing": "check for existing method definition before adding a new one",
+  "root_cause": "Defining a duplicate property in the same class silently overwrites the original, dropping the parallelism-zero check for killed jobs.",
+  "example": "second @property def has_failed in class silently overwrites the first",
+  "fix_example": "Remove the duplicate property definition and merge the missing parallelism == 0 check into the single property.",
+  "trap": "when intentionally overriding a method from a base class",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Netflix/metaflow",
+    "pr_number": 3504,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atishay-kasliwal (Apache-2.0); verbatim comment not stored. Source: https://github.com/Netflix/metaflow/pull/3504#discussion_r4849280425 at metaflow/plugins/kubernetes/kubernetes_job.py:736.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

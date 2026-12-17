@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-brackets-in-regex-class",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-brackets-in-regex-class",
+  "category": "api-contract",
+  "trigger": "Regex intended to match literal brackets uses unescaped [ and ]",
+  "guard_missing": "Escape literal bracket characters \\[ and \\] in the regex pattern",
+  "root_cause": "Regex intended to match literal brackets uses unescaped [ and ], creating a character class instead.",
+  "example": "regexp.MustCompile(\"[[[:digit:]]*]\") creates a character class instead of matching literal [1234]",
+  "fix_example": "Escape literal brackets in the regex pattern: regexp.MustCompile(`\\[[[:digit:]]+\\]`).",
+  "trap": "When the regex actually intends a character class rather than literal brackets",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/tracee",
+    "pr_number": 5364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/tracee/pull/5364#discussion_r3707374217 at pkg/events/usermode.go:121.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

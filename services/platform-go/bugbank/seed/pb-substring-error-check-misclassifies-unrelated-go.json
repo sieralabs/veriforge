@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-error-check-misclassifies-unrelated-go",
+  "bank": "production",
+  "language": "Go",
+  "class": "substring-error-check-misclassifies-unrelated",
+  "category": "error-handling",
+  "trigger": "Error classification checks for a substring in the error message string",
+  "guard_missing": "Missing sentinel error or typed error check instead of substring matching",
+  "root_cause": "Checking for an \"EOF\" substring in error text misclassifies unrelated errors mentioning EOF as cancelled.",
+  "example": "Checking strings.Contains(err.Error(), \"EOF\") classifies unrelated errors mentioning EOF as cancelled",
+  "fix_example": "if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) { ... }",
+  "trap": "Underlying library returns untyped string errors with no sentinel",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vllm-project/aibrix",
+    "pr_number": 3871,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by varungup90 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/aibrix/pull/3871#discussion_r4934037711 at pkg/plugins/gateway/gateway.go:1166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

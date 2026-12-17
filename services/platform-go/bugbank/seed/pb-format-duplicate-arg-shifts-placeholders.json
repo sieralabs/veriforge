@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-format-duplicate-arg-shifts-placeholders",
+  "bank": "production",
+  "language": "Rust",
+  "class": "format-duplicate-arg-shifts-placeholders",
+  "category": "api-contract",
+  "trigger": "Passing a duplicate positional argument to format! shifts all subsequent placeholder values",
+  "guard_missing": "Matching each format! argument to its corresponding placeholder in order",
+  "root_cause": "Passing a duplicate positional argument to format! shifts all subsequent values into the wrong placeholders.",
+  "example": "format!(\"{} {} {}\", name, name, count) // count lands in wrong slot",
+  "fix_example": "Match each format! argument to its corresponding placeholder in order.",
+  "trap": "The format string intentionally repeats the same argument via positional index",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sopaco/deepwiki-rs",
+    "pr_number": 100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sopaco/deepwiki-rs/pull/100#discussion_r3115727689 at src/generator/preprocess/agents/directory_summary.rs:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

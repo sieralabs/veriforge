@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-overlap-check-misses-intermediate-links",
+  "bank": "production",
+  "language": "Rust",
+  "class": "symlink-overlap-check-misses-intermediate-links",
+  "category": "data-integrity",
+  "trigger": "Path overlap check compares only lexical paths and final canonical targets",
+  "guard_missing": "Walk intermediate symlink targets with cycle detection before unlinking",
+  "root_cause": "Overlap check only compares lexical paths and final realpaths, missing intermediate symlinks and dangling external aliases.",
+  "example": "Checking only lexical path and realpath for a->b->c misses b, unlinking b and dangling a",
+  "fix_example": "Walk intermediate symlink targets with cycle and dangling-link handling before unlinking.",
+  "trap": "Symlink chains are disallowed or only final target existence matters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakehq/sail",
+    "pr_number": 3349,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakehq/sail/pull/3349#discussion_r4959179790 at crates/sail-catalog-memory/src/provider.rs:257.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

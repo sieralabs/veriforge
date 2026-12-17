@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-struct-conflates-absent-with-empty",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-struct-conflates-absent-with-empty",
+  "category": "security",
+  "trigger": "Config presence is checked by comparing a value struct against its zero value",
+  "guard_missing": "Use a pointer field to distinguish an omitted block from an empty one",
+  "root_cause": "Comparing a value struct to its zero value conflates an omitted block with an empty-field block, disabling TLS.",
+  "example": "hasTLS := cfg.TLS != (TLS{}) treats tls: { ca: \"\" } as no TLS",
+  "fix_example": "Use a pointer field (`TLS *TLS`) so `nil` means omitted and `*TLS == (TLS{})` is rejected.",
+  "trap": "An all-empty config block is semantically identical to omitting the block",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/tbls",
+    "pr_number": 847,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by k1LoW (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/tbls/pull/847#discussion_r3709851797 at datasource/datasource.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

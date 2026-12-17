@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hasattr-isatty-guard-passes-none-stream",
+  "bank": "production",
+  "language": "Python",
+  "class": "hasattr-isatty-guard-passes-none-stream",
+  "category": "error-handling",
+  "trigger": "Standard input is None or a custom object without an isatty method",
+  "guard_missing": "Rejecting streams that lack isatty alongside those where isatty returns False",
+  "root_cause": "Checking hasattr(stream, 'isatty') and not stream.isatty() lets None or custom streams without isatty fall through and crash.",
+  "example": "Checking hasattr(stream, 'isatty') and not stream.isatty() lets None fall through to interactive terminal setup",
+  "fix_example": "if not hasattr(stream, \"isatty\") or not stream.isatty(): raise UserError(...)",
+  "trap": "The caller intends to allow non-TTY custom stream objects that omit isatty",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "platformio/platformio-core",
+    "pr_number": 5503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/platformio/platformio-core/pull/5503#discussion_r3850080632 at platformio/device/monitor/terminal.py:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

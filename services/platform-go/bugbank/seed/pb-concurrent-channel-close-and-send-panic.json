@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-channel-close-and-send-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "concurrent-channel-close-and-send-panic",
+  "category": "concurrency",
+  "trigger": "Multiple goroutines close or send to a shared channel-backed queue concurrently",
+  "guard_missing": "sync.Once or single-owner close coordination before closing or sending",
+  "root_cause": "Multiple goroutines concurrently close or send to a shared channel-backed queue, causing close-of-closed or send-on-closed panics.",
+  "example": "A worker goroutine closes a shared queue while another goroutine still calls Put or Close",
+  "fix_example": "Guard Close with sync.Once and coordinate shutdown so senders cannot Put after close.",
+  "trap": "Close is guarded by sync.Once and senders synchronize with shutdown before sending",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tair-opensource/RedisShake",
+    "pr_number": 1041,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tair-opensource/RedisShake/pull/1041#discussion_r3068251132 at internal/reader/scan_standalone_reader.go:223.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

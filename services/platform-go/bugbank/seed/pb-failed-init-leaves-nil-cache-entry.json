@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-init-leaves-nil-cache-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-init-leaves-nil-cache-entry",
+  "category": "data-integrity",
+  "trigger": "A cache entry is inserted before fallible initialization and only cleared on error",
+  "guard_missing": "Delete the map entry or store the initialization error on failure",
+  "root_cause": "Inserting a cache entry before fallible initialization and only clearing its value on error leaves a nil cache hit.",
+  "example": "On makeExec error, ref.exec is set to nil but resMap keeps the key, returning (nil, nil) later",
+  "fix_example": "if err != nil { delete(cache, key); return nil, err } or store and return the cached error.",
+  "trap": "When callers treat a nil cached value as a valid negative cache hit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graph-gophers/graphql-go",
+    "pr_number": 751,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/graph-gophers/graphql-go/pull/751#discussion_r3233783669 at internal/exec/resolvable/resolvable.go:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

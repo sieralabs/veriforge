@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nullable-value-before-index",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-nullable-value-before-index",
+  "category": "error-handling",
+  "trigger": "Indexing into a wrapper's .value cast to a record when .value is null or undefined",
+  "guard_missing": "Non-null object check on the unwrapped .value before property indexing",
+  "root_cause": "Casting an unwrapped .value to a record and indexing it crashes when .value is null, undefined, or non-object.",
+  "example": "const group = entry.sv.value as Record<string, unknown>; out[k] = group[entry.key];",
+  "fix_example": "if (group != null && typeof group === 'object') { out[k] = group[key]; } before indexing.",
+  "trap": "Wrapper .value is guaranteed non-null by an invariant or prior validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wcandillon/react-native-skia",
+    "pr_number": 3899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/3899#discussion_r3636166524 at packages/skia/src/sksg/Recorder/Core.ts:92. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/3899#discussion_r3636166461 at packages/skia/src/sksg/utils.ts:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

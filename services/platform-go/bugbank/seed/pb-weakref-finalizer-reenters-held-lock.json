@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-weakref-finalizer-reenters-held-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "weakref-finalizer-reenters-held-lock",
+  "category": "concurrency",
+  "trigger": "Garbage collection runs while holding a non-reentrant lock and invokes a finalizer",
+  "guard_missing": "Lock-free finalizer path or deferred queue instead of acquiring the same lock",
+  "root_cause": "Holding a non-reentrant lock during Queue.put can trigger GC, whose weakref finalizer re-acquires the same",
+  "example": "Holding `self._lock` during `Queue.put` triggers GC, whose `weakref.finalize` callback calls `close()` and deadlocks",
+  "fix_example": "Use a lock-free SimpleQueue.put or append to a deque in the finalizer instead of acquiring self._lock.",
+  "trap": "The lock is reentrant (`RLock`) or the finalizer never acquires it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oumi-ai/oumi",
+    "pr_number": 2731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wizeng23 (Apache-2.0); verbatim comment not stored. Source: https://github.com/oumi-ai/oumi/pull/2731#discussion_r4496051254 at src/oumi/core/trainers/verl_agentic/router_worker.py:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

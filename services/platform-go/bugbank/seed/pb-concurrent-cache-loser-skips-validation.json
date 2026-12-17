@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-cache-loser-skips-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "concurrent-cache-loser-skips-validation",
+  "category": "concurrency",
+  "trigger": "Two concurrent callers race to populate a cache and the loser returns the winner's entry",
+  "guard_missing": "Run the same cache-hit compatibility validation on the winning entry",
+  "root_cause": "A concurrent cache-populating loser returns the winner's entry without running cache-hit compatibility validation.",
+  "example": "cached = cache.get_or_set(key, conn); if cached is not conn: return cached",
+  "fix_example": "Run the same cache-hit validation on `cached` before returning, and guard `conn.close()` errors.",
+  "trap": "All parameters affecting compatibility are included in the cache key",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/mcp",
+    "pr_number": 5248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scottschreckengaust (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/mcp/pull/5248#discussion_r4862367521 at src/postgres-mcp-server/awslabs/postgres_mcp_server/server.py:981.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

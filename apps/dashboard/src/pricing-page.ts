@@ -68,7 +68,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `Automatic GitHub App reviews on private repos (${PRICING_FACTS.githubAppReviewsPerHour} reviews / hr / installation)`,
       'Managed LLM inference with priority review queue (4 workers, depth 32)',
       `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
-      'Team Self-Learning Bug Bank (1703+ patterns) + custom defect adjudications',
+      'Team Self-Learning Bug Bank (2025+ patterns) + custom defect adjudications',
       'Private repo protection: omits public review links & skips public comparators',
       'Live usage meters, spend alerts & Personal API Keys (/settings/billing)',
     ],

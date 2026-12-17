@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-nil-wrapper-masks-nil-inner",
+  "bank": "production",
+  "language": "Go",
+  "class": "non-nil-wrapper-masks-nil-inner",
+  "category": "api-contract",
+  "trigger": "A pool factory wraps a nilable return value in a non-nil wrapper struct",
+  "guard_missing": "Return nil directly when the inner factory returns nil",
+  "root_cause": "Wrapping a nilable factory result in a non-nil struct pointer makes type assertions succeed and later nil-dereference panic.",
+  "example": "New: func() any { return &wrapper{inner: newInner()} } causes type assertion to succeed with nil inner",
+  "fix_example": "Return `nil` directly from `New` when `newInner()` is `nil` instead of wrapping it.",
+  "trap": "Wrapper methods safely handle a nil inner field without panicking",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go",
+    "pr_number": 3958,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AlexStocks (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go/pull/3958#discussion_r4885003736 at protocol/triple/triple_protocol/compression.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

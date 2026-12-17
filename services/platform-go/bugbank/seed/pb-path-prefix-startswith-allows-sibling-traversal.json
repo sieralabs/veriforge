@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-prefix-startswith-allows-sibling-traversal",
+  "bank": "production",
+  "language": "Python",
+  "class": "path-prefix-startswith-allows-sibling-traversal",
+  "category": "security",
+  "trigger": "A resolved target path shares a string prefix with base but lies in a",
+  "guard_missing": "Path-component boundary comparison such as os.path.commonpath instead of raw string startswith",
+  "root_cause": "Plain startswith(base) check accepts sibling directories sharing a string prefix like /tmp/foobar for base /tmp/foo.",
+  "example": "Checking resolved.startswith('/tmp/foo') accepts '/tmp/foobar/evil' as inside the base directory",
+  "fix_example": "os.path.commonpath([norm_base, resolved]) == norm_base (and treat cross-drive ValueError as invalid).",
+  "trap": "The base string is guaranteed to end with a trailing path separator",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "platformio/platformio-core",
+    "pr_number": 5499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/platformio/platformio-core/pull/5499#discussion_r3836000832 at platformio/package/unpack.py:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

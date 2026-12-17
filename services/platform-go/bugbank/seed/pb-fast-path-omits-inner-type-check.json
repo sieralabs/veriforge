@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fast-path-omits-inner-type-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "fast-path-omits-inner-type-check",
+  "category": "api-contract",
+  "trigger": "An image has OCI manifest and layer media types but a Docker config media",
+  "guard_missing": "Check config media type in fast-path condition before returning image unchanged",
+  "root_cause": "Fast-path checks only manifest and layer media types, returning images with Docker config media",
+  "example": "Converter fast-path checks manifest.MediaType and !layersChanged, returning image without converting manifest.Config.MediaType",
+  "fix_example": "if manifest.MediaType == OCI && !layersChanged && manifest.Config.MediaType == OCIConfig { return image, nil",
+  "trap": "Not a bug when the fast path also normalizes or verifies config media type",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "werf/werf",
+    "pr_number": 8278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reyreavman (Apache-2.0); verbatim comment not stored. Source: https://github.com/werf/werf/pull/8278#discussion_r4962503145 at pkg/docker_registry/api/mutate.go:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

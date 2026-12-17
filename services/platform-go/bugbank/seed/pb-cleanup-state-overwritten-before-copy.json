@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-state-overwritten-before-copy",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cleanup-state-overwritten-before-copy",
+  "category": "resource-lifecycle",
+  "trigger": "Persisting new resource cleanup path overwrites previous path before copy succeeds",
+  "guard_missing": "record or merge previous cleanup path before allocating and persisting new path",
+  "root_cause": "Persisting new cleanup path overwrites previous path before copy succeeds, leaking the original file on failure.",
+  "example": "Saving submodule credentials path overwrites main token path; failed copy leaves main token uncleaned.",
+  "fix_example": "Record or merge the previous cleanup path before allocating and persisting the new path.",
+  "trap": "Cleanup state stores a list of paths or only updates after copy succeeds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "actions/checkout",
+    "pr_number": 2583,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/actions/checkout/pull/2583#discussion_r4082261383 at src/git-auth-helper.ts:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

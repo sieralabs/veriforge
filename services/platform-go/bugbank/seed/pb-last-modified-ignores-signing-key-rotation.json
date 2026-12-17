@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-last-modified-ignores-signing-key-rotation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "last-modified-ignores-signing-key-rotation",
+  "category": "data-integrity",
+  "trigger": "Signing key rotates, changing the signed envelope and ETag without updating content",
+  "guard_missing": "Last-Modified header uses content timestamp instead of representation or key-rotation timestamp.",
+  "root_cause": "Last-Modified uses content publication time, so key rotation changes ETag without updating Last-Modified",
+  "example": "Client sends If-Modified-Since from old key; server returns 304 despite new signed envelope.",
+  "fix_example": "Omit Last-Modified on signed envelopes or set it to max(publishedAt, keyActivatedAt).",
+  "trap": "When Last-Modified is omitted for signed envelopes or tracks key rotation time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openclaw/clawhub",
+    "pr_number": 3005,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Patrick-Erichsen (MIT); verbatim comment not stored. Source: https://github.com/openclaw/clawhub/pull/3005#discussion_r3592774182 at convex/httpApiV1/catalogFeedSigning.ts:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

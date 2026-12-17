@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-nil-error-on-span-end",
+  "bank": "production",
+  "language": "Go",
+  "class": "hardcoded-nil-error-on-span-end",
+  "category": "error-handling",
+  "trigger": "Ending a telemetry span with a hardcoded nil error after a fallible operation.",
+  "guard_missing": "Pass the operation's actual error variable to the span-ending helper.",
+  "root_cause": "Passing hardcoded `nil` to `endSpan` after a fallible operation records failed runs as successful in metrics and traces.",
+  "example": "endSpan(span, \"diff\", nil) records failed runs as successful in metrics and traces.",
+  "fix_example": "Retain the operation's error variable and pass it to `endSpan(span, op, err)`.",
+  "trap": "Not a bug if the operation cannot fail or errors are intentionally excluded from span status.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helmfile/helmfile",
+    "pr_number": 2769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/helmfile/helmfile/pull/2769#discussion_r3942429391 at pkg/state/state.go:3350.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

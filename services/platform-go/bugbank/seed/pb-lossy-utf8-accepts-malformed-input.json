@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lossy-utf8-accepts-malformed-input",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lossy-utf8-accepts-malformed-input",
+  "category": "api-contract",
+  "trigger": "Input contains invalid UTF-8 bytes",
+  "guard_missing": "Strict UTF-8 validation rejecting invalid byte sequences",
+  "root_cause": "Lossy UTF-8 decoding replaces invalid bytes with U+FFFD, letting malformed requests pass JSON parsing with altered patterns.",
+  "example": "Decoding request bytes with from_utf8_lossy replaces invalid UTF-8 with U+FFFD instead of rejecting malformed input.",
+  "fix_example": "Use String::from_utf8(bytes)? to reject invalid UTF-8 sequences instead of from_utf8_lossy.",
+  "trap": "Display or logging paths where lossy replacement is explicitly desired",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/tgrep",
+    "pr_number": 209,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/tgrep/pull/209#discussion_r4302251209 at tgrep-cli/src/serve.rs:1472.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

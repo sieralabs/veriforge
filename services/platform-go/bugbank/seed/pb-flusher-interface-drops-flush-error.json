@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flusher-interface-drops-flush-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "flusher-interface-drops-flush-error",
+  "category": "error-handling",
+  "trigger": "wrapping a fallible flush method in an errorless flusher interface",
+  "guard_missing": "accept a flush callback or interface that returns error",
+  "root_cause": "Wrapping a fallible Flush() error method in an errorless flusher interface discards flush errors, hiding broken connections.",
+  "example": "wrapping bufio.Writer.Flush() error in http.Flusher discards broken-pipe errors",
+  "fix_example": "Accept flush func() error or check interface{ Flush() error } and return its error from send.",
+  "trap": "underlying writer is guaranteed in-memory or flush errors are handled elsewhere",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielgtaylor/huma",
+    "pr_number": 1014,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielgtaylor/huma/pull/1014#discussion_r3081859550 at sse/sse.go:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

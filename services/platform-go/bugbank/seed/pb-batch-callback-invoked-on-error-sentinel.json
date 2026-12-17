@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-callback-invoked-on-error-sentinel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "batch-callback-invoked-on-error-sentinel",
+  "category": "api-contract",
+  "trigger": "Batch insert returns negative error-code strings alongside valid IDs in the same result array",
+  "guard_missing": "Filter out error-code sentinels before invoking the per-item success callback",
+  "root_cause": "Batch insert returns negative error-code strings alongside valid IDs, causing the callback to count failed items.",
+  "example": "rows.map(r => r.id).forEach((id, i) => onAdded?.(i, id))",
+  "fix_example": "Filter out negative error-code sentinels before invoking the per-item success callback.",
+  "trap": "When all returned IDs are guaranteed valid or the callback handles error codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5339#discussion_r4924723666 at src/postgres/postgres-queue-backend.ts:646.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

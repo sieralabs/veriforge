@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-default-diverges-from-struct-default",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-default-diverges-from-struct-default",
+  "category": "api-contract",
+  "trigger": "Field serde(default = fn) returns a different value than Default::default()",
+  "guard_missing": "Reuse a single constant or Default::default() in the serde default function",
+  "root_cause": "Custom serde default function returns a different value than Default::default(), causing inconsistent config defaults.",
+  "example": "serde(default = default_turns) returns 30 while Config::default() sets turns to 100",
+  "fix_example": "Return Default::default().field from the serde default function or share a single constant.",
+  "trap": "When deserialized configs intentionally use a different legacy default than new instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sopaco/deepwiki-rs",
+    "pr_number": 100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sopaco/deepwiki-rs/pull/100#discussion_r3104440626 at src/config.rs:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

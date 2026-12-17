@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-child-process-creates-zombie",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unawaited-child-process-creates-zombie",
+  "category": "resource-lifecycle",
+  "trigger": "Parent process spawns a child process without calling wait or waitpid to reap it.",
+  "guard_missing": "Reap the child process with wait or a background waiter thread.",
+  "root_cause": "Parent spawns child process without calling wait or waitpid, leaving a zombie process if child exits early.",
+  "example": "Spawning a long-lived child process without waiting leaves a zombie process on early exit.",
+  "fix_example": "if let Ok(mut child) = spawn(...) { std::thread::spawn(move || { let _ = child.wait(); }); }",
+  "trap": "Not a bug if the parent double-forks or ignores SIGCHLD.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepflowio/deepflow",
+    "pr_number": 11604,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kylewanginchina (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepflowio/deepflow/pull/11604#discussion_r3071511594 at agent/src/trident.rs:778.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

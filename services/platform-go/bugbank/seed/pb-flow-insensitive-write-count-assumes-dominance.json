@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flow-insensitive-write-count-assumes-dominance",
+  "bank": "production",
+  "language": "Go",
+  "class": "flow-insensitive-write-count-assumes-dominance",
+  "category": "api-contract",
+  "trigger": "A variable is read in an early branch before its single assignment later in the",
+  "guard_missing": "Analysis counts total writes in the function without checking whether the write dominates the read.",
+  "root_cause": "Counting total writes across a function ignores control flow, misreporting early reads before the single",
+  "example": "var code int; if err { exit(code) }; code = m.Run() has one write, so",
+  "fix_example": "Verify the target assignment dominates or reaches the read site along all control-flow paths.",
+  "trap": "The single assignment is at variable declaration or proven to dominate all paths to the read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "revive-lint/revive",
+    "pr_number": 1803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/revive-lint/revive/pull/1803#discussion_r4070632608 at rule/redundant_test_main_exit.go:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

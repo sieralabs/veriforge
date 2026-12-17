@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lossy-char-decode-misindexes-invalid-utf8",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lossy-char-decode-misindexes-invalid-utf8",
+  "category": "api-contract",
+  "trigger": "Counting characters on raw byte slice using lossy UTF-8 char iterator",
+  "guard_missing": "Decode UTF-8 bytes explicitly and track invalid sequences or byte boundaries",
+  "root_cause": "Lossy chars().count() replaces invalid UTF-8 bytes with replacement characters, miscounting character indices for byte offsets.",
+  "example": "Calling chars().count() on a byte slice with invalid UTF-8 miscounts character positions.",
+  "fix_example": "Decode UTF-8 byte-by-byte with decode_utf8 to advance character counts accurately across invalid sequences.",
+  "trap": "Input is guaranteed valid UTF-8 and needle cannot match mid-character.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "artichoke/artichoke",
+    "pr_number": 2450,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lopopolo (MIT); verbatim comment not stored. Source: https://github.com/artichoke/artichoke/pull/2450#discussion_r1177315295 at spinoso-string/src/enc/utf8/mod.rs:813.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-parent-dir-after-rmsync",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-parent-dir-after-rmsync",
+  "category": "resource-lifecycle",
+  "trigger": "Removing target root directory then calling fs.cpSync into a subdirectory",
+  "guard_missing": "Recreate targetRoot with fs.mkdirSync(..., { recursive: true }) before cpSync",
+  "root_cause": "Removing target root with rmSync before cpSync into a subdirectory fails with ENOENT on clean builds.",
+  "example": "rmSync(root); cpSync(src, path.join(root, name)) fails ENOENT if root doesn't exist",
+  "fix_example": "Recreate targetRoot with fs.mkdirSync(targetRoot, { recursive: true }) before calling cpSync.",
+  "trap": "When cpSync targets root itself rather than a nested subdirectory",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "artilleryio/artillery",
+    "pr_number": 3763,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/artilleryio/artillery/pull/3763#discussion_r3729899152 at packages/artillery/scripts/copy-builtin-packages.mjs:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-completed-tasks-pruned-before-error-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "completed-tasks-pruned-before-error-check",
+  "category": "error-handling",
+  "trigger": "reconcile loop removes finished tasks before checking their exceptions",
+  "guard_missing": "inspect and raise task errors before pruning completed tasks",
+  "root_cause": "Pruning completed tasks before checking their exceptions silently drops fatal worker errors.",
+  "example": "calling _reconcile() before _raise_finished_errors() drops worker exceptions",
+  "fix_example": "await raise_finished_errors() before calling reconcile() to prune completed tasks.",
+  "trap": "when finished tasks are inspected inside _reconcile() itself",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenPipe/ART",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bradhilton (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenPipe/ART/pull/758#discussion_r3590456274 at src/art/pipeline_tuner/worker_controller.py:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

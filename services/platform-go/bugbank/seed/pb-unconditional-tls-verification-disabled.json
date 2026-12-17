@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-tls-verification-disabled",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-tls-verification-disabled",
+  "category": "security",
+  "trigger": "HTTP client request made over HTTPS without proxy or opt-in flag",
+  "guard_missing": "Guard TLS verification disablement behind explicit user opt-in configuration",
+  "root_cause": "Passing verify=False unconditionally disables TLS certificate verification for all HTTPS requests, enabling MITM attacks.",
+  "example": "Passing verify=False unconditionally in requests.get disables certificate checks for all callers",
+  "fix_example": "requests.get(url, verify=not config.disable_ssl_verify)",
+  "trap": "User explicitly configured insecure TLS or local test environment",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "platformio/platformio-core",
+    "pr_number": 4433,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maxgerhardt (Apache-2.0); verbatim comment not stored. Source: https://github.com/platformio/platformio-core/pull/4433#discussion_r987961642 at platformio/package/download.py:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

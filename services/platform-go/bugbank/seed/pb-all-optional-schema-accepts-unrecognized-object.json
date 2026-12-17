@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-optional-schema-accepts-unrecognized-object",
+  "bank": "production",
+  "language": "Python",
+  "class": "all-optional-schema-accepts-unrecognized-object",
+  "category": "api-contract",
+  "trigger": "Validating a non-empty JSON object with only unrecognized keys against an all-optional schema",
+  "guard_missing": "Check that at least one recognized field was populated before accepting the fast-path result",
+  "root_cause": "Schema with all-optional fields ignores unknown keys in a nonempty object, returning all nulls instead of",
+  "example": "A schema with all optional fields accepts {\"msg\":\"ok\"}, discards msg, and returns all nulls",
+  "fix_example": "if input_dict and not has_recognized_field(input_dict, model): fallback()",
+  "trap": "Input is genuinely empty or all-null by design and no fallback extraction exists",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "droidrun/mobilerun",
+    "pr_number": 560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RasulOs (MIT); verbatim comment not stored. Source: https://github.com/droidrun/mobilerun/pull/560#discussion_r4772269980 at mobilerun/agent/oneflows/structured_output_agent.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

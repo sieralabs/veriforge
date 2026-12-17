@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-in-fallible-validation-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-in-fallible-validation-panics",
+  "category": "error-handling",
+  "trigger": "Nested tuple fails validation in recursive function returning Result",
+  "guard_missing": "Propagate error with ? instead of calling unwrap()",
+  "root_cause": "Calling .unwrap() on a recursive Result-returning validation call panics on nested errors instead of returning Err.",
+  "example": "Calling fn_returning_result().unwrap() inside fn_returning_result() panics on nested error instead of returning Err",
+  "fix_example": "validate_tuple(span, inner, item)?;",
+  "trap": "When the inner call is guaranteed infallible by prior validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lalrpop/lalrpop",
+    "pr_number": 1067,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Pat-Lafon (Apache-2.0); verbatim comment not stored. Source: https://github.com/lalrpop/lalrpop/pull/1067#discussion_r2217456123 at lalrpop/src/normalize/tyinfer/mod.rs:424.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

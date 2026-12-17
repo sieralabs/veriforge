@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-deserialized-index-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-deserialized-index-panics",
+  "category": "api-contract",
+  "trigger": "A deserialized index from a message is used to index a slice without bounds checking",
+  "guard_missing": "Validate that the deserialized index is less than the slice length before indexing",
+  "root_cause": "Deserialized task index is used to index slice without bounds check, allowing a kernel panic.",
+  "example": "Removing an index >= tasks.len() check after deserializing an index allows a kernel panic",
+  "fix_example": "if index >= tasks.len() { return Err(UsageError::IllegalTask); }",
+  "trap": "The index is guaranteed in-bounds by construction or checked by a wrapper type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oxidecomputer/hubris",
+    "pr_number": 2791,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamesmunns (MPL-2.0); verbatim comment not stored. Source: https://github.com/oxidecomputer/hubris/pull/2791#discussion_r4767870817 at sys/kern/src/kipc.rs:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

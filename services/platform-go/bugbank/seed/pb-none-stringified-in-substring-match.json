@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-none-stringified-in-substring-match",
+  "bank": "production",
+  "language": "Python",
+  "class": "none-stringified-in-substring-match",
+  "category": "data-integrity",
+  "trigger": "Attribute is None and filter string is a substring of \"None\".",
+  "guard_missing": "Check value is not None before converting to str for substring matching.",
+  "root_cause": "Converting None attribute with str() produces \"None\", falsely matching substring filters like \"None\" or \"one\".",
+  "example": "Evaluating filter_val in str(attr) when attr is None matches filters like \"None\" or \"one\".",
+  "fix_example": "return value is not None and filter_val in str(value)",
+  "trap": "Filter intentionally matches the literal string \"None\" against missing values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Chia-Network/chia-blockchain",
+    "pr_number": 21676,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by almogdepaz (Apache-2.0); verbatim comment not stored. Source: https://github.com/Chia-Network/chia-blockchain/pull/21676#discussion_r4586554489 at chia/farmer/farmer_rpc_api.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

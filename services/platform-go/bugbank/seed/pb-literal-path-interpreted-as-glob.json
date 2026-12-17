@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-literal-path-interpreted-as-glob",
+  "bank": "production",
+  "language": "Go",
+  "class": "literal-path-interpreted-as-glob",
+  "category": "api-contract",
+  "trigger": "A literal file path containing brackets or wildcards is passed to a glob matcher",
+  "guard_missing": "Missing glob metacharacter escaping or literal path matching",
+  "root_cause": "Passing a literal path containing brackets to a glob matcher treats brackets as character classes, excluding files.",
+  "example": "Passing literal path assets/[raw] to IncludeGlobs treats [raw] as a character class",
+  "fix_example": "Escape glob metacharacters in literal paths or use a literal path matcher.",
+  "trap": "Input path is intentionally documented as a glob pattern",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "werf/werf",
+    "pr_number": 8080,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexey-igrychev (Apache-2.0); verbatim comment not stored. Source: https://github.com/werf/werf/pull/8080#discussion_r4318779620 at pkg/build/stage/full_dockerfile.go:616.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

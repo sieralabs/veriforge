@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trimmed-leading-slash-breaks-nested-route",
+  "bank": "production",
+  "language": "Go",
+  "class": "trimmed-leading-slash-breaks-nested-route",
+  "category": "api-contract",
+  "trigger": "Trimming leading slash from an absolute URL path to make it relative to docs page",
+  "guard_missing": "Compute relative path from current route directory or preserve root-relative path",
+  "root_cause": "Trimming leading slash from absolute path makes it relative to nested docs route, breaking resolution.",
+  "example": "Docs at /reference/docs with trimmed openapi.yaml resolves to /reference/openapi.yaml instead of /openapi.yaml",
+  "fix_example": "Compute spec URL relative to the configured docs directory instead of just stripping the leading slash.",
+  "trap": "Docs page is always served at the root directory /",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielgtaylor/huma",
+    "pr_number": 775,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielgtaylor/huma/pull/775#discussion_r4410073894 at api.go:651.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

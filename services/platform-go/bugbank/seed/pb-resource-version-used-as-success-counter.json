@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resource-version-used-as-success-counter",
+  "bank": "production",
+  "language": "Go",
+  "class": "resource-version-used-as-success-counter",
+  "category": "error-handling",
+  "trigger": "A list operation succeeds without changing the resource version after an error",
+  "guard_missing": "Reset error-reporting state on actual operation success rather than on resource version",
+  "root_cause": "Tracking error-report state by resourceVersion suppresses future diagnostics after a successful relist",
+  "example": "Tracking whether a watch error was already logged by comparing resourceVersion, suppressing future",
+  "fix_example": "Reset the error-reporting state on actual list success rather than on resource version",
+  "trap": "When the tracked version token is guaranteed to monotonically increment on every successful",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nginx/kubernetes-ingress",
+    "pr_number": 11485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nginx/kubernetes-ingress/pull/11485#discussion_r4644837317 at internal/k8s/controller.go:5618.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

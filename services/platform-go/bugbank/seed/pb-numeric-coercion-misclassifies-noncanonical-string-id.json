@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numeric-coercion-misclassifies-noncanonical-string-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "numeric-coercion-misclassifies-noncanonical-string-id",
+  "category": "api-contract",
+  "trigger": "A valid non-canonical string ID like '-01' is coerced with Number(id)",
+  "guard_missing": "Canonical integer string check instead of blanket numeric coercion",
+  "root_cause": "Blanket Number(id) coercion misclassifies valid non-canonical string IDs like \"-01\" as negative numeric error codes.",
+  "example": "Number('-01') evaluates to -1, misclassifying a valid custom string ID as a negative error code",
+  "fix_example": "Match canonical negative integer strings (e.g. /^-\\d+$/ without leading zeros) instead of Number(id).",
+  "trap": "Input IDs are validated against a canonical integer regex before numeric conversion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5339#discussion_r4940413682 at src/postgres/postgres-queue-backend.ts:648.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

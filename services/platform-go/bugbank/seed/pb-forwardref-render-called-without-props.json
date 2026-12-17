@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-forwardref-render-called-without-props",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "forwardref-render-called-without-props",
+  "category": "api-contract",
+  "trigger": "Calling forwardRef render function with no arguments to inspect default props",
+  "guard_missing": "Passing the element props and null ref when invoking render",
+  "root_cause": "Calling forwardRef render with no arguments throws when it destructures props, silently losing default props.",
+  "example": "const defaults = element.type.render?.()?.props || {};",
+  "fix_example": "element.type.render?.(element.props, null)?.props || {}",
+  "trap": "The wrapped render function never destructures its props parameter",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rsuite/rsuite",
+    "pr_number": 4574,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rsuite/rsuite/pull/4574#discussion_r3209604611 at src/Table/internals/utils/getColumnProps.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

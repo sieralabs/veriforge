@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-copy-skips-symlinks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "recursive-copy-skips-symlinks",
+  "category": "data-integrity",
+  "trigger": "A custom recursive directory copy only handles isFile() and isDirectory() entries",
+  "guard_missing": "Preserve symlinks via fs.cpSync with dereference false or explicit isSymbolicLink handling",
+  "root_cause": "Custom recursive copy only handles regular files and directories, silently dropping symlinks needed by framework bundles.",
+  "example": "Skipping Dirent.isSymbolicLink() entries silently drops symlinks required by Apple framework bundles",
+  "fix_example": "fs.cpSync(src, dest, { recursive: true, dereference: false })",
+  "trap": "When symlinks are intentionally excluded from the copy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wcandillon/react-native-skia",
+    "pr_number": 3724,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wcandillon/react-native-skia/pull/3724#discussion_r2867732575 at packages/skia/scripts/copy-skia-binaries.mjs:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

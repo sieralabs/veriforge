@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpruned-speculative-hints-trigger-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unpruned-speculative-hints-trigger-error",
+  "category": "api-contract",
+  "trigger": "Speculative name-resolution hints are checked for unsupported features instead of only bound/projected columns.",
+  "guard_missing": "Pruning unused hints against the final projection before checking format support.",
+  "root_cause": "Speculative resolution hints are checked for unsupported features before pruning against the final projection.",
+  "example": "A same-named user column in a join leaves an unused metadata hint that fails Avro scans.",
+  "fix_example": "Prune unused hints against the final projection before checking format support.",
+  "trap": "Hints are already pruned to only columns actually bound to the scan.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakehq/sail",
+    "pr_number": 3305,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakehq/sail/pull/3305#discussion_r4911640405 at crates/sail-iceberg/src/datasource/scan.rs:1273.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

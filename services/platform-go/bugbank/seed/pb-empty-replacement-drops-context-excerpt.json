@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-replacement-drops-context-excerpt",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-replacement-drops-context-excerpt",
+  "category": "api-contract",
+  "trigger": "filtering out zero-length replacement spans before generating surrounding match context",
+  "guard_missing": "retaining empty-replacement anchors when context radius is positive",
+  "root_cause": "Zero-length replacement spans are filtered out before context generation, omitting rewritten lines when",
+  "example": "Skipping zero-length replacement pieces before context emission omits rewritten lines with non-zero match context",
+  "fix_example": "Retain empty-replacement anchors on rewritten lines when context radius is positive, preserving plain -o",
+  "trap": "Not a bug when emitting only matched text (-o) without surrounding context",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/tgrep",
+    "pr_number": 228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/tgrep/pull/228#discussion_r4685867279 at tgrep-cli/src/matching.rs:1468.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

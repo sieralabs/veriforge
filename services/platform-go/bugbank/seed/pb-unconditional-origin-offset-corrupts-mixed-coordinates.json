@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-origin-offset-corrupts-mixed-coordinates",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-origin-offset-corrupts-mixed-coordinates",
+  "category": "data-integrity",
+  "trigger": "Trim origin metadata is applied to all items in a list containing both pre-trim and post-trim",
+  "guard_missing": "Tag only points measured in the trimmed coordinate space or keep original-space points separate",
+  "root_cause": "Tagging all focal points with trim origin corrupts pre-load source-space points stored alongside detector points.",
+  "example": "for p in request.focal_points: store(dict(p, trim_left=left))",
+  "fix_example": "Tag only detector-measured points with trim origin or keep source-space points separate.",
+  "trap": "When all points in the list are guaranteed to be in the trimmed coordinate space.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thumbor/thumbor",
+    "pr_number": 2016,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thumbor/thumbor/pull/2016#discussion_r4934324860 at thumbor/transformer.py:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

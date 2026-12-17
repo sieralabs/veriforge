@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-nil-guard-leaves-sibling-deref",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-nil-guard-leaves-sibling-deref",
+  "category": "error-handling",
+  "trigger": "earlier if-non-nil block ends and subsequent code dereferences the same pointer",
+  "guard_missing": "check pointer for nil before the second dereference or merge blocks",
+  "root_cause": "Closing an if ptr != nil block leaves a subsequent dereference of the same pointer unguarded, causing a nil-pointer panic.",
+  "example": "if ptr != nil { ... } followed by unguarded ptr.Field.Method()",
+  "fix_example": "if ptr != nil { ...; if ptr.Field.Has(...) { ... } } by merging into the nil-checked block.",
+  "trap": "pointer is guaranteed non-nil by an earlier return in the nil branch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "esm-dev/esm.sh",
+    "pr_number": 1312,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/esm-dev/esm.sh/pull/1312#discussion_r2812799762 at web/handler.go:578.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-effect-wrapper-discards-cleanup-return",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "effect-wrapper-discards-cleanup-return",
+  "category": "resource-lifecycle",
+  "trigger": "Custom effect hook wrapper invokes effect callback without returning its cleanup function",
+  "guard_missing": "Returning the result of effect() to the underlying useEffect/useLayoutEffect",
+  "root_cause": "Effect hook wrapper invokes effect() without returning its cleanup function to useEffect/useLayoutEffect, causing resource leaks.",
+  "example": "useLayoutEffect(() => { if (!mounting) { effect(); } }, deps);",
+  "fix_example": "useLayoutEffect(() => { if (isMounting.current) { isMounting.current = false; return; } return effect(); }, deps);",
+  "trap": "The wrapper intentionally forbids cleanup functions by type and contract",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rsuite/rsuite",
+    "pr_number": 4574,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rsuite/rsuite/pull/4574#discussion_r3208200759 at src/Table/internals/hooks/useUpdateLayoutEffect.ts:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

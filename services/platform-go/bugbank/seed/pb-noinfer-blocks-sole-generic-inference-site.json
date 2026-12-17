@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noinfer-blocks-sole-generic-inference-site",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "noinfer-blocks-sole-generic-inference-site",
+  "category": "api-contract",
+  "trigger": "Generic parameter uses NoInfer on its only runtime inference site when first argument",
+  "guard_missing": "Preserve direct type inference on fallback parameter when primary argument lacks generic type",
+  "root_cause": "Wrapping the sole runtime inference site in NoInfer forces fallback to default type when",
+  "example": "Wrapping variables in NoInfer<Variables> causes string queries to fall back to default AnyVariables type",
+  "fix_example": "Remove NoInfer from variables parameter so untyped queries still infer Variables.",
+  "trap": "Not a bug when the primary argument always carries explicit generic type parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "urql-graphql/urql",
+    "pr_number": 3922,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JoviDeCroock (MIT); verbatim comment not stored. Source: https://github.com/urql-graphql/urql/pull/3922#discussion_r4471421170 at packages/core/src/client.ts:348.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

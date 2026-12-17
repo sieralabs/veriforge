@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-traceback-format-exception-missing-positional-arg",
+  "bank": "production",
+  "language": "Python",
+  "class": "traceback-format-exception-missing-positional-arg",
+  "category": "error-handling",
+  "trigger": "An exception is caught and formatted with traceback.format_exception(value=ex, tb=...).",
+  "guard_missing": "Pass the required first positional argument (exc or etype) to",
+  "root_cause": "Calling traceback.format_exception without its required first positional argument raises TypeError",
+  "example": "traceback.format_exception(value=ex, tb=ex.__traceback__) raises TypeError, masking the original exception.",
+  "fix_example": "Pass exception positionally: traceback.format_exception(ex) on Python 3.11+ or (type(ex), ex",
+  "trap": "Not a bug if traceback.format_exception(ex) is called with positional exception.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/apex",
+    "pr_number": 1987,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/NVIDIA/apex/pull/1987#discussion_r2947623076 at apex/contrib/sparsity/permutation_lib.py:2013.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

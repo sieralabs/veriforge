@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-header-cache-omits-absence-eviction",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conditional-header-cache-omits-absence-eviction",
+  "category": "data-integrity",
+  "trigger": "Request headers cached only when credential header is present, never cleared when absent",
+  "guard_missing": "Delete or invalidate cached entry when subsequent request lacks the credential header",
+  "root_cause": "Cache entries are set when a credential header is present but never cleared",
+  "example": "if (key && hasHeader(headers, 'cookie')) cache.set(key, headers); // never deletes on missing cookie",
+  "fix_example": "if (key && hasHeader(headers, 'cookie')) cache.set(key, headers); else if (key) cache.delete(key);",
+  "trap": "Intentional sticky cache where credentials are managed and cleared via explicit logout hook",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mediago-dev/mediago",
+    "pr_number": 705,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mediago-dev/mediago/pull/705#discussion_r3740670429 at apps/electron/src/services/sniffing-helper.service.ts:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

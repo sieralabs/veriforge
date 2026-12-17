@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookup-error-treated-as-not-found",
+  "bank": "production",
+  "language": "Go",
+  "class": "lookup-error-treated-as-not-found",
+  "category": "error-handling",
+  "trigger": "Backend storage or network error occurs during existence lookup",
+  "guard_missing": "Distinguish not-found sentinel error from backend failures and log or propagate",
+  "root_cause": "Returning err == nil treats backend storage or network errors identically to missing keys without logging.",
+  "example": "Returning err == nil from a cache lookup treats backend outages as missing keys",
+  "fix_example": "if err != nil && !errors.Is(err, ErrNotFound) { log(err) }; return err == nil",
+  "trap": "Caller intentionally degrades all lookup failures to absent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "projectdiscovery/interactsh",
+    "pr_number": 1607,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dwisiswant0 (MIT); verbatim comment not stored. Source: https://github.com/projectdiscovery/interactsh/pull/1607#discussion_r4899170862 at pkg/server/util.go:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

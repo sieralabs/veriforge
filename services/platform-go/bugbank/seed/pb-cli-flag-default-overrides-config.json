@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-default-overrides-config",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cli-flag-default-overrides-config",
+  "category": "api-contract",
+  "trigger": "Boolean CLI flags default to false when omitted and merge over config options",
+  "guard_missing": "Leave omitted boolean CLI flags undefined instead of defaulting to false",
+  "root_cause": "Defaulting omitted boolean CLI flags to false makes downstream option merging treat them as explicitly set, overriding config",
+  "example": "A CLI parser defines a boolean flag defaulting to false, overriding a true value in the user's config",
+  "fix_example": "Configure boolean CLI flags with no default (undefined when omitted) so config-file values are preserved.",
+  "trap": "CLI flags are the sole configuration source with no underlying config file",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conventional-changelog/conventional-changelog",
+    "pr_number": 1505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (ISC); verbatim comment not stored. Source: https://github.com/conventional-changelog/conventional-changelog/pull/1505#discussion_r3553444747 at packages/conventional-changelog/src/cli/cli.ts:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

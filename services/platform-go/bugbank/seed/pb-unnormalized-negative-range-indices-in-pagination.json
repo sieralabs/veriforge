@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-negative-range-indices-in-pagination",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unnormalized-negative-range-indices-in-pagination",
+  "category": "api-contract",
+  "trigger": "Negative slice bounds are passed directly to SQL OFFSET/LIMIT without normalizing against total count",
+  "guard_missing": "Normalize negative start and end indices using collection count before querying",
+  "root_cause": "Negative slice bounds passed directly to SQL OFFSET/LIMIT are clamped or treated as unbounded instead of offset from end.",
+  "example": "get_range(0, -2) treated as LIMIT ALL instead of count - 1",
+  "fix_example": "Normalize negative start and end indices against total count before querying.",
+  "trap": "When negative bounds are not part of the API contract.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5328#discussion_r4902897830 at rust/src/postgres/backend.rs:1765.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

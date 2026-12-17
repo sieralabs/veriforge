@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-size-limit-bypassed-when-axis-unspecified",
+  "bank": "production",
+  "language": "Python",
+  "class": "size-limit-bypassed-when-axis-unspecified",
+  "category": "api-contract",
+  "trigger": "Raster size safety limit is only applied when both requested dimensions are positive",
+  "guard_missing": "Compute a constrained fallback from intrinsic dimensions when either axis is unspecified",
+  "root_cause": "Size limit is only applied when both request axes are positive, returning unconstrained dimensions when either",
+  "example": "if width > 0 and height > 0: return clamp(w, h) else: return (None, None)",
+  "fix_example": "Compute a clamped fallback from intrinsic dimensions whenever either requested axis is unspecified or non-positive.",
+  "trap": "When intrinsic dimensions are already bounded before reaching the fallback",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thumbor/thumbor",
+    "pr_number": 1968,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thumbor/thumbor/pull/1968#discussion_r4519819212 at thumbor/engines/__init__.py:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

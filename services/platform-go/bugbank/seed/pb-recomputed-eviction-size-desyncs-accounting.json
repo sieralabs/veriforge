@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recomputed-eviction-size-desyncs-accounting",
+  "bank": "production",
+  "language": "Python",
+  "class": "recomputed-eviction-size-desyncs-accounting",
+  "category": "data-integrity",
+  "trigger": "Cache stores serialized or copied value whose measured size differs from original inserted value.",
+  "guard_missing": "Record per-key charged size on insert and subtract that exact value on delete.",
+  "root_cause": "Insert measures input view size while delete measures serialized copy size, causing cache size",
+  "example": "Inserting a strided array into a Manager-backed dict charges view size but deletion subtracts contiguous",
+  "fix_example": "self.item_sizes[key] = size; self.size += size; ... self.size -= self.item_sizes.pop(key)",
+  "trap": "Not a bug when stored values are immutable references whose size never changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "espnet/espnet",
+    "pr_number": 7174,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sw005320 (Apache-2.0); verbatim comment not stored. Source: https://github.com/espnet/espnet/pull/7174#discussion_r4892720573 at espnet2/utils/sized_dict.py:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

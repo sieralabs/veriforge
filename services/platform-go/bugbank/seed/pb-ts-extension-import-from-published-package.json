@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ts-extension-import-from-published-package",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ts-extension-import-from-published-package",
+  "category": "api-contract",
+  "trigger": "Importing a subpath from a published npm package with a .ts extension.",
+  "guard_missing": "Omit the .ts extension or import from the package's exported JS/subpath entrypoints.",
+  "root_cause": "Importing a published npm package subpath with a .ts extension fails at runtime because packages ship .js files.",
+  "example": "import {fn} from 'pkg/sub/file.ts' fails at runtime because published packages ship .js/.d.ts.",
+  "fix_example": "Omit the `.ts` extension and import from the package's standard subpath entrypoint.",
+  "trap": "The dependency is a local workspace package configured to export raw .ts files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "APIs-guru/graphql-voyager",
+    "pr_number": 471,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/APIs-guru/graphql-voyager/pull/471#discussion_r2590411204 at src/utils/sdl-to-introspection.ts:7.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-server-close-before-listen",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-server-close-before-listen",
+  "category": "resource-lifecycle",
+  "trigger": "Shutdown signal arrives before server.listen() completes and server.close() is called",
+  "guard_missing": "Check server.listening or catch ERR_SERVER_NOT_RUNNING when closing the HTTP server",
+  "root_cause": "Calling server.close() unconditionally in a signal handler throws ERR_SERVER_NOT_RUNNING if a shutdown",
+  "example": "Calling server.close() unconditionally in a signal handler throws ERR_SERVER_NOT_RUNNING during startup",
+  "fix_example": "if (server.listening) { server.close(); } or catch ERR_SERVER_NOT_RUNNING in the shutdown helper.",
+  "trap": "Signal handlers are only registered after server.listen() has resolved",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yagop/node-telegram-bot-api",
+    "pr_number": 1358,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/yagop/node-telegram-bot-api/pull/1358#discussion_r3944305645 at src/node/server.ts:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

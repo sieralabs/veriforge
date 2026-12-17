@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-min-signed-int-division-by-minus-one-overflow",
+  "bank": "production",
+  "language": "Python",
+  "class": "min-signed-int-division-by-minus-one-overflow",
+  "category": "data-integrity",
+  "trigger": "Minimum signed integer (INT64_MIN) is divided by -1",
+  "guard_missing": "No overflow check or widening before keeping native integer division",
+  "root_cause": "Skipping float widening for division by -1 causes native signed 64-bit integer division to overflow when the numerator is INT64_MIN.",
+  "example": "Skipping float widening for division by -1 overflows INT64_MIN / -1",
+  "fix_example": "Widen the numerator to exact decimal or guard against INT64_MIN before applying the division-by-minus-one shortcut.",
+  "trap": "Denominator is +1 or numerator is guaranteed above INT_MIN",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tobymao/sqlglot",
+    "pr_number": 9600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tobymao/sqlglot/pull/9600#discussion_r4939908957 at sqlglot/generator.py:4917.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

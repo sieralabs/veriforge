@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-subscription-marks-replaced-connection-subscribed",
+  "bank": "production",
+  "language": "Python",
+  "class": "unlocked-subscription-marks-replaced-connection-subscribed",
+  "category": "concurrency",
+  "trigger": "Stale caller subscribes on old connection outside lock and sets shared subscribed flag after rebuild",
+  "guard_missing": "Serialize subscription with connection rebuild or revalidate connection identity under lock",
+  "root_cause": "Subscribing outside the lock lets a stale caller run LISTEN on an old connection and mark the replacement",
+  "example": "conn = self._conn; await conn.execute('LISTEN'); self._listening = True",
+  "fix_example": "Hold the connection lock during subscription or revalidate connection identity under lock.",
+  "trap": "When subscription and connection replacement hold the same lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5259#discussion_r4902138075 at python/bullmq/backends/postgres_connection.py:297.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

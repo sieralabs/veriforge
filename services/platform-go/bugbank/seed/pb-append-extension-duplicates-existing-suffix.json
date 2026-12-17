@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-append-extension-duplicates-existing-suffix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "append-extension-duplicates-existing-suffix",
+  "category": "api-contract",
+  "trigger": "An output path already ends with the target file extension",
+  "guard_missing": "Check whether the filename already ends with the target extension before appending",
+  "root_cause": "Unconditionally appending a file extension duplicates the suffix when the path already ends with it.",
+  "example": "Unconditionally pushing '.pdf' onto a filename produces 'out.pdf.pdf' when the template already includes '.pdf'",
+  "fix_example": "Check `path.extension() == Some(ext)` (or `ends_with`) before appending the extension.",
+  "trap": "Caller always passes extensionless stems or intends to preserve dots as part of the stem",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Myriad-Dreamin/tinymist",
+    "pr_number": 2473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Myriad-Dreamin/tinymist/pull/2473#discussion_r3033951354 at crates/tinymist/src/task/export.rs:399.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

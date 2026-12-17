@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-order-wrapper-unwrap-misses-reverse",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-order-wrapper-unwrap-misses-reverse",
+  "category": "api-contract",
+  "trigger": "Decorator or middleware wrappers are composed in a different order than sequential unwrap checks",
+  "guard_missing": "Looping to unwrap known wrapper types in any order until reaching the inner concrete",
+  "root_cause": "Sequential if unwrapping assumes a fixed wrapper order, missing the inner concrete type when",
+  "example": "Sequential if-unwrap for wrapperA then wrapperB fails to reach target when wrapperB wraps wrapperA",
+  "fix_example": "loop maxDepth times: switch t := rt.(type) { case WrapperA: rt = t.Inner; case *Target",
+  "trap": "Not a bug if wrapper construction order is strictly enforced in a single constructor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nextdns/nextdns",
+    "pr_number": 1060,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nextdns/nextdns/pull/1060#discussion_r2836230182 at resolver/endpoint/doh.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trim-after-validation-introduces-path-traversal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "trim-after-validation-introduces-path-traversal",
+  "category": "security",
+  "trigger": "Trimming whitespace from path segments after validation turns padded traversal into real",
+  "guard_missing": "preserve validated path segments verbatim or validate after normalization and trimming",
+  "root_cause": "Trimming whitespace from path segments after validation turns padded traversal like ' ../x'",
+  "example": "validateUploadPaths accepts \" ../outside.txt\", then trim() turns it into \"../outside.txt\".",
+  "fix_example": "Preserve validated path segments verbatim or trim and normalize before path-traversal validation runs.",
+  "trap": "Path segments are trimmed and normalized before path-traversal validation runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agegr/pi-web",
+    "pr_number": 1971,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/agegr/pi-web/pull/1971#discussion_r4805079668 at lib/ssh-remote-workspace.ts:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

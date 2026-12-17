@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-asymmetric-offset-between-read-and-seek",
+  "bank": "production",
+  "language": "Rust",
+  "class": "asymmetric-offset-between-read-and-seek",
+  "category": "api-contract",
+  "trigger": "Read path applies a timestamp offset while the seek path still uses unshifted timestamps",
+  "guard_missing": "Apply the same timestamp offset consistently in both read and seek paths",
+  "root_cause": "Read path subtracts timestamp offset while seek path searches and returns unshifted timestamps, causing wrong seek",
+  "example": "Packet reading subtracts ts_offset from timestamps, but seek_track_by_ts searches unshifted timestamps",
+  "fix_example": "Apply the same timestamp offset consistently in both read and seek paths when searching and returning",
+  "trap": "The timestamp offset is always zero or applied at a shared lower layer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pdeljanov/Symphonia",
+    "pr_number": 473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by baylesj (MPL-2.0); verbatim comment not stored. Source: https://github.com/pdeljanov/Symphonia/pull/473#discussion_r4190028016 at symphonia-format-isomp4/src/demuxer.rs:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

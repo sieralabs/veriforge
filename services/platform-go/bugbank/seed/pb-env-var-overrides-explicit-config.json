@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-var-overrides-explicit-config",
+  "bank": "production",
+  "language": "Python",
+  "class": "env-var-overrides-explicit-config",
+  "category": "api-contract",
+  "trigger": "Environment variable credentials are checked before explicitly supplied configuration parameters",
+  "guard_missing": "Missing precedence check that prefers explicit config over environment fallback",
+  "root_cause": "Checking environment variables before explicit config parameters lets ambient environment credentials override caller-supplied settings.",
+  "example": "Reading ENV_SAS_TOKEN before explicit config.sk binds the client to the wrong account",
+  "fix_example": "val = explicit_config.get(key) or os.getenv(ENV_KEY)",
+  "trap": "Environment variables are intentionally documented to override API options",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vllm-project/aibrix",
+    "pr_number": 3855,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by varungup90 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/aibrix/pull/3855#discussion_r4916618835 at python/aibrix/aibrix/downloader/azure.py:73. Merged near-duplicate pattern: Generalized pattern from public PR review comment by googs1025 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/aibrix/pull/3855#discussion_r4914844887 at python/aibrix/aibrix/downloader/azure.py:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

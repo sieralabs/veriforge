@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-json-field-type-before-db-bind",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-json-field-type-before-db-bind",
+  "category": "api-contract",
+  "trigger": "JSON request supplies a list or object for a string field",
+  "guard_missing": "isinstance(..., str) check before passing JSON field to database query",
+  "root_cause": "Truthiness checks allow non-string JSON values like lists or objects to reach SQLite binding, causing HTTP 500.",
+  "example": "Handler checks if not body.get(\"name\"), letting a list pass to SQLite bind and raise 500.",
+  "fix_example": "if not isinstance(field, str): raise HTTPException(400)",
+  "trap": "Schema validation already enforces string types",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xorbitsai/inference",
+    "pr_number": 6503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qinxuye (Apache-2.0); verbatim comment not stored. Source: https://github.com/xorbitsai/inference/pull/6503#discussion_r4915958286 at xinference/api/routers/launch_history.py:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

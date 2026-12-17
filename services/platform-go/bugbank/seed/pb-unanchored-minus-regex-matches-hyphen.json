@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-minus-regex-matches-hyphen",
+  "bank": "production",
+  "language": "Python",
+  "class": "unanchored-minus-regex-matches-hyphen",
+  "category": "api-contract",
+  "trigger": "Regex r\"-\\d\" used to detect negative numbers in arbitrary input",
+  "guard_missing": "Require start-of-string or non-digit boundary before minus sign",
+  "root_cause": "Unanchored regex r\"-\\d\" matches hyphens inside valid tokens like ISO dates, falsely raising negative-number errors.",
+  "example": "re.search(r\"-\\d\", \"2020-01-01\") falsely triggers negative-number error on ISO date",
+  "fix_example": "Anchor the minus check to start-of-string or non-digit boundary: r\"(?:^|\\D)-\\d\".",
+  "trap": "When input format is guaranteed never to contain hyphenated tokens or dates",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arrow-py/arrow",
+    "pr_number": 1333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arrow-py/arrow/pull/1333#discussion_r3740421826 at arrow/arrow.py:1388.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

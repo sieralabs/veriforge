@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unprotected-pipe-write-kills-host-sigpipe",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unprotected-pipe-write-kills-host-sigpipe",
+  "category": "error-handling",
+  "trigger": "library writes to a child pipe after the child exits under default SIGPIPE disposition",
+  "guard_missing": "suppressing SIGPIPE locally on the write without altering process-wide signal disposition",
+  "root_cause": "Writing to a child pipe after early child exit under default SIGPIPE disposition terminates the host",
+  "example": "Writing startup bytes to a child pipe after early child exit terminates the host with SIGPIPE",
+  "fix_example": "Suppress SIGPIPE locally on the pipe write without altering process-wide signal disposition.",
+  "trap": "Not a bug in a standalone binary that ignores SIGPIPE or uses MSG_NOSIGNAL sockets",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mxc",
+    "pr_number": 2019,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/mxc/pull/2019#discussion_r4959567758 at src/mxc-sdk/src/backends/bubblewrap/common/proxy_network.rs:731.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

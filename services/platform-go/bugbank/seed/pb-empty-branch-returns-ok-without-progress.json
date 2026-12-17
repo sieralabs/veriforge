@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-branch-returns-ok-without-progress",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-branch-returns-ok-without-progress",
+  "category": "error-handling",
+  "trigger": "Loop body hits an unexpected empty-set branch and returns Ok without advancing state",
+  "guard_missing": "Return an error or panic when zero items remain to process",
+  "root_cause": "Returning Ok on an empty-set branch without advancing cursors causes the outer loop to spin infinitely on unchanged state.",
+  "example": "Returning Ok(()) on empty overlap ranges without advancing cursors causes infinite loop",
+  "fix_example": "if items.is_empty() { log_state(); return Err(unexpected_empty); } instead of returning Ok(()) without advancing.",
+  "trap": "Caller advances state unconditionally outside the function",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakesoul-io/LakeSoul",
+    "pr_number": 828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mag1c1an1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakesoul-io/LakeSoul/pull/828#discussion_r3748746643 at rust/lakesoul-io/src/physical_plan/merge/sorted/v2/window_sliding_merger.rs:250.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

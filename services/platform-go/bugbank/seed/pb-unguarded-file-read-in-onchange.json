@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-file-read-in-onchange",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-file-read-in-onchange",
+  "category": "error-handling",
+  "trigger": "Calling fs.readFileSync on the input value inside a text-input onChange callback without error handling",
+  "guard_missing": "Try-catch around file read or deferring read until path selection is complete",
+  "root_cause": "Calling synchronous file read in a text-input onChange callback throws on incomplete paths during typing.",
+  "example": "onChange = (val) => { const b64 = fs.readFileSync(val, \"base64\"); setValue(b64); }",
+  "fix_example": "Use a file picker or wrap `fs.readFileSync` in `try/catch` and defer reading until path is valid.",
+  "trap": "Not a bug if the input is a validated file picker that only emits existing paths",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BetterDiscord/BetterDiscord",
+    "pr_number": 2291,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/BetterDiscord/BetterDiscord/pull/2291#discussion_r4396960666 at src/betterdiscord/ui/settings/addoncard.tsx:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

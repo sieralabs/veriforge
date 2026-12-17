@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-precision-helper-misses-scientific-notation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "precision-helper-misses-scientific-notation",
+  "category": "api-contract",
+  "trigger": "A small step value like 1e-7 formats in scientific notation via toString()",
+  "guard_missing": "Parse scientific-notation exponents when computing decimal precision from a number",
+  "root_cause": "Counting digits after '.' in toString() returns 0 for scientific-notation numbers like 1e-7, rounding steps to zero.",
+  "example": "Counting digits after '.' in '1e-7' returns 0, causing toFixed(0) to round steps to zero",
+  "fix_example": "Parse scientific-notation exponents (`e-N`) when computing decimal precision from `num.toString()`.",
+  "trap": "Step values are always >= 1e-6 so toString() never uses scientific notation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NG-ZORRO/ng-zorro-antd",
+    "pr_number": 10088,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/NG-ZORRO/ng-zorro-antd/pull/10088#discussion_r4927207627 at components/slider/slider.component.ts:515.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

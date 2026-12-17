@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deserialization-omits-derived-validation-field",
+  "bank": "production",
+  "language": "Python",
+  "class": "deserialization-omits-derived-validation-field",
+  "category": "api-contract",
+  "trigger": "Unpickling or deserializing a legacy object that lacks a newly added validation field",
+  "guard_missing": "Derive the missing validation field from persisted state instead of defaulting to None",
+  "root_cause": "Unpickling legacy objects defaults missing validation field to None instead of deriving it from persisted URI.",
+  "example": "__setstate__ sets _universe_domain to None when missing, instead of inferring it from _batch_uri",
+  "fix_example": "if '_domain' not in self.__dict__: self._domain = DEFAULT if is_default_host(self._uri) else None",
+  "trap": "Not a bug if None is the intended default for all legacy instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "googleapis/google-api-python-client",
+    "pr_number": 2864,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chalmerlowe (Apache-2.0); verbatim comment not stored. Source: https://github.com/googleapis/google-api-python-client/pull/2864#discussion_r4827856222 at googleapiclient/http.py:1371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

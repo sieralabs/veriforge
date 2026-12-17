@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-cancel-drops-buffered-result",
+  "bank": "production",
+  "language": "Go",
+  "class": "select-cancel-drops-buffered-result",
+  "category": "concurrency",
+  "trigger": "Goroutine selects on ctx.Done() alongside sending to a pre-sized buffered result channel",
+  "guard_missing": "Send unconditionally to the pre-sized buffered channel instead of selecting on ctx.Done()",
+  "root_cause": "Selecting on ctx.Done() alongside sending to a pre-sized buffered channel can drop errors when",
+  "example": "select { case <-ctx.Done(): case resultCh <- err: } drops err when ctx is",
+  "fix_example": "Send unconditionally (`resultCh <- err`) to the pre-sized buffered channel without selecting on `ctx.Done()`.",
+  "trap": "The receiver stops reading resultCh on cancellation or channel capacity is smaller than senders",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "magefile/mage",
+    "pr_number": 373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by natefinch (Apache-2.0); verbatim comment not stored. Source: https://github.com/magefile/mage/pull/373#discussion_r4166169917 at mg/deps.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

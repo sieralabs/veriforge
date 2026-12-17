@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exponent-dependent-rounding-breaks-scale-invariance",
+  "bank": "production",
+  "language": "Python",
+  "class": "exponent-dependent-rounding-breaks-scale-invariance",
+  "category": "api-contract",
+  "trigger": "Weights rounded on an exponent-dependent grid before proportional allocation",
+  "guard_missing": "Canonicalizing ratios before rounding to preserve rational ties",
+  "root_cause": "Rounding weights on an exponent-dependent grid before proportional allocation breaks scale invariance and alters remainder ties.",
+  "example": "scale = 10 ** (digits - 1 - Decimal(max(w)).adjusted()); round(w * scale)",
+  "fix_example": "Canonicalize weight ratios before rounding while preserving exact rational ties.",
+  "trap": "Inputs are already canonicalized or exact rational arithmetic is used",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/rf-detr",
+    "pr_number": 1828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/roboflow/rf-detr/pull/1828#discussion_r4865688288 at src/rfdetr/datasets/multi_source.py:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
