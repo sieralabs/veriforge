@@ -169,6 +169,7 @@ func newCostGuardWithClock(
 		onAlert:    onAlert,
 	}
 	g.loadLocked()
+	g.probeWritableLocked()
 	return g
 }
 
@@ -372,18 +373,52 @@ func (g *CostGuard) loadLocked() {
 		log.Printf("veriforge retrieval cost-guard: corrupt ledger %q, disabling paid retrieval: %v", g.ledgerPath, err)
 		return
 	}
+	if strings.TrimSpace(disk.Month) == "" {
+		g.durableUnavailable = true
+		log.Printf("veriforge retrieval cost-guard: ledger %q missing month field, disabling paid retrieval", g.ledgerPath)
+		return
+	}
 	if disk.Month != g.month {
 		return
 	}
-	if disk.SpentUSD >= 0 && !math.IsNaN(disk.SpentUSD) && !math.IsInf(disk.SpentUSD, 0) {
-		g.spentUSD = disk.SpentUSD
-		g.alertEmitted = disk.AlertEmitted
-		for k, v := range disk.ByLayerUSD {
-			if v >= 0 && !math.IsNaN(v) && !math.IsInf(v, 0) {
-				g.byLayerUSD[k] = v
-			}
+	if disk.SpentUSD < 0 || math.IsNaN(disk.SpentUSD) || math.IsInf(disk.SpentUSD, 0) {
+		g.durableUnavailable = true
+		log.Printf("veriforge retrieval cost-guard: ledger %q has invalid spent_usd=%v, disabling paid retrieval", g.ledgerPath, disk.SpentUSD)
+		return
+	}
+	for k, v := range disk.ByLayerUSD {
+		if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+			g.durableUnavailable = true
+			log.Printf("veriforge retrieval cost-guard: ledger %q has invalid layer spend for %q, disabling paid retrieval", g.ledgerPath, k)
+			return
 		}
 	}
+	g.spentUSD = disk.SpentUSD
+	g.alertEmitted = disk.AlertEmitted
+	for k, v := range disk.ByLayerUSD {
+		g.byLayerUSD[k] = v
+	}
+}
+
+func (g *CostGuard) probeWritableLocked() {
+	if g.ledgerPath == "" || g.durableUnavailable {
+		return
+	}
+	dir := filepath.Dir(g.ledgerPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		g.durableUnavailable = true
+		log.Printf("veriforge retrieval cost-guard: ledger dir %q unwritable, disabling paid retrieval: %v", dir, err)
+		return
+	}
+	tmp, err := os.CreateTemp(dir, ".retrieval-cost-probe-*.tmp")
+	if err != nil {
+		g.durableUnavailable = true
+		log.Printf("veriforge retrieval cost-guard: ledger dir %q not writable, disabling paid retrieval: %v", dir, err)
+		return
+	}
+	tmpName := tmp.Name()
+	_ = tmp.Close()
+	_ = os.Remove(tmpName)
 }
 
 func (g *CostGuard) saveLocked() error {

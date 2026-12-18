@@ -16,7 +16,7 @@ const (
 var (
 	minimizePEMPattern       = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?-----END [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----`)
 	minimizePEMOpenPattern   = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*$`)
-	minimizeAssignSecretRE   = regexp.MustCompile(`(?i)(["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key))\b["']?\s*(?::=|[:=])\s*)(?:"[^"\n]*"|'[^'\n]*'|\S+)`)
+	minimizeAssignSecretRE   = regexp.MustCompile(`(?i)(["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key))\b["']?\s*(?::=|[:=])\s*)(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|["'][^\n]*|\S+)`)
 	minimizeBearerRE         = regexp.MustCompile(`(?i)\b(bearer\s+)\S+`)
 	minimizeKnownTokenPrefix = regexp.MustCompile(`\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9_]{12,}\b|\bgithub_pat_[A-Za-z0-9_]{12,}\b|\bsk(?:_(?:live|test)[_-]|-)[A-Za-z0-9_-]{12,}\b|\bAKIA[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bvf_live_[A-Za-z0-9_-]{12,}\b`)
 	minimizeSignatureLineRE  = regexp.MustCompile(`^\s*(?:pub\s+)?(?:async\s+)?(?:func|fn|def|class|interface|type|export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|interface|type)|router\.|app\.(?:get|post|put|delete|patch|use)|http\.Handle)`)
@@ -108,10 +108,9 @@ func MinimizeDiffForEmbedding(items []QueryItem) string {
 				}
 			}
 		} else {
-			// Source mode: emit ONLY declaration/signature lines so full
-			// customer source files are never sent to external endpoints.
-			// If no declarations match, skip the item so retrieval fails open
-			// to local embeddings.
+			// Source mode: emit ONLY declaration/signature headers (stripping
+			// inline function/block bodies) so customer implementation code is
+			// never sent to external endpoints.
 			for _, raw := range lines {
 				if len(extracted) >= maxLinesPerItemQuery {
 					break
@@ -120,7 +119,9 @@ func MinimizeDiffForEmbedding(items []QueryItem) string {
 					continue
 				}
 				if minimizeSignatureLineRE.MatchString(raw) {
-					extracted = append(extracted, strings.TrimRight(raw, " \t"))
+					if sig := extractSignatureOnly(raw); sig != "" {
+						extracted = append(extracted, sig)
+					}
 				}
 			}
 		}
@@ -139,6 +140,31 @@ func MinimizeDiffForEmbedding(items []QueryItem) string {
 	}
 
 	return strings.TrimSpace(b.String())
+}
+
+func extractSignatureOnly(raw string) string {
+	trimmed := strings.TrimRight(raw, " \t")
+	if trimmed == "" {
+		return ""
+	}
+	if idx := strings.IndexByte(trimmed, '{'); idx >= 0 {
+		trimmed = strings.TrimRight(trimmed[:idx], " \t")
+	}
+	if idx := strings.Index(trimmed, "=>"); idx >= 0 {
+		trimmed = strings.TrimRight(trimmed[:idx], " \t")
+	}
+	low := strings.ToLower(strings.TrimSpace(trimmed))
+	if strings.HasPrefix(low, "def ") || strings.HasPrefix(low, "async def ") || strings.HasPrefix(low, "class ") {
+		if idx := strings.IndexByte(trimmed, ':'); idx >= 0 {
+			if strings.TrimSpace(trimmed[idx+1:]) != "" {
+				trimmed = strings.TrimRight(trimmed[:idx+1], " \t")
+			}
+		}
+	}
+	if strings.TrimSpace(trimmed) == "" {
+		return ""
+	}
+	return trimmed
 }
 
 func stripChunkAlias(path string) string {

@@ -29,7 +29,7 @@ Configuration environment variables:
 | `VERIFORGE_BUGBANK_0G_EMBED_ENABLED` | `false` | Master flag for 0G neural embedding recall |
 | `VERIFORGE_BUGBANK_0G_BASE_URL` | `https://router-api.0g.ai/v1` | OpenAI-compatible 0G router base URL |
 | `VERIFORGE_BUGBANK_0G_EMBED_MODEL` | `qwen3-embedding-8b` | Embedding model identifier |
-| `VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH` | `/var/lib/veriforge/eval-dataset/bugbank-index/qwen3-embedding-8b.vfidx` | Packed `VFIDX001` binary index path |
+| `VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH` | *(derived from model under `<dataset>/bugbank-index/<model>.vfidx`)* | Packed `VFIDX001` binary index path |
 | `VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS` | `6000` | Per-query hard timeout in milliseconds |
 | `VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY` | `0.45` | Cosine similarity floor for 0G recall |
 | `VERIFORGE_BUGBANK_0G_EMBED_TOPK` | `50` | Candidate pool size recalled before rerank/cap |
@@ -44,6 +44,7 @@ Configuration environment variables:
 veriforge-platform build-embed-index \
   --model qwen3-embedding-8b \
   --api-key-file /root/.config/0g-router/api-key \
+  --ledger /var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json \
   --output /var/lib/veriforge/eval-dataset/bugbank-index/qwen3-embedding-8b.vfidx
 ```
 

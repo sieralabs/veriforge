@@ -136,6 +136,10 @@ func BuildEmbeddingIndex(model string, dim int, entries []Entry, vectors [][]flo
 	if len(entries) > maxEmbedIndexEntries {
 		return nil, fmt.Errorf("embedding index entries %d exceeds max %d", len(entries), maxEmbedIndexEntries)
 	}
+	vectorBytes := int64(len(entries)) * int64(dim) * 4
+	if vectorBytes < 0 || vectorBytes > maxEmbedIndexVectorBytes {
+		return nil, fmt.Errorf("embedding index payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
+	}
 
 	metas := make([]EmbedIndexEntryMeta, 0, len(entries))
 	packed := make([]float32, 0, len(entries)*dim)

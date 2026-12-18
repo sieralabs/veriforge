@@ -153,10 +153,14 @@ func runBuildEmbedIndex(args []string) int {
 	if len(toEmbedIdx) > 0 {
 		resolvedKeyFile := strings.TrimSpace(*apiKeyFile)
 		resolvedKeyEnv := os.Getenv("VERIFORGE_BUGBANK_0G_API_KEY")
+		resolvedLedger := strings.TrimSpace(*ledgerPath)
+		if resolvedLedger == "" && datasetDir != "" {
+			resolvedLedger = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
+		}
 		costGuard := bugbank.NewCostGuard(bugbank.CostGuardConfig{
 			MonthlyBudgetUSD: *budgetUSD,
 			AlertRatio:       defaultCost.AlertRatio,
-			LedgerPath:       strings.TrimSpace(*ledgerPath),
+			LedgerPath:       resolvedLedger,
 		})
 		client, err := bugbank.NewZeroGEmbeddingClient(bugbank.ZeroGEmbedConfig{
 			Enabled:    true,

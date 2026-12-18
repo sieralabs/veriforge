@@ -451,7 +451,22 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	if fallbackReason != "" {
 		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%s)", fallbackReason)
 	}
-	return r.SelectBounded(candidates, source, fallbackReason)
+	// When neural recall already failed open to local, use local Retrieve()
+	// directly so class deduplication occurs after the token budget check.
+	if source == SourceLocal {
+		res := r.Retrieve(items)
+		res.FallbackReason = fallbackReason
+		return res
+	}
+	res := r.SelectBounded(candidates, source, fallbackReason)
+	if len(res.Entries) == 0 {
+		// If every neural candidate exceeded maxTokens, fall back cleanly to
+		// local retrieval so eligible local hints are not dropped.
+		localRes := r.Retrieve(items)
+		localRes.FallbackReason = "0G neural candidates exceeded prompt token budget"
+		return localRes
+	}
+	return res
 }
 
 // SelectBounded applies class deduplication and the hard maxEntries / maxTokens
@@ -510,15 +525,27 @@ func (r *Retriever) recallZeroGCandidates(ctx context.Context, items []QueryItem
 	if len(qVec) != r.zeroGIndex.Dim() {
 		return nil, "query embedding dimension mismatch with index"
 	}
-	hits := r.zeroGIndex.SearchTopK(qVec, langs, topK, r.zeroGMinSim)
+	// Over-fetch from the index so stale hashes, absent IDs, or class dupes
+	// do not starve eligible neural hits before the topK cut.
+	fetchK := max(topK*4, topK+64)
+	if idxCount := r.zeroGIndex.Count(); fetchK > idxCount {
+		fetchK = idxCount
+	}
+	hits := r.zeroGIndex.SearchTopK(qVec, langs, fetchK, r.zeroGMinSim)
 	if len(hits) == 0 {
 		return nil, "no index hits above floor"
 	}
-	out := make([]RetrievedEntry, 0, len(hits))
-	seenClass := make(map[string]bool, len(hits))
+	out := make([]RetrievedEntry, 0, min(len(hits), topK))
+	seenClass := make(map[string]bool, min(len(hits), topK))
 	for _, hit := range hits {
+		if len(out) >= topK {
+			break
+		}
 		ie, ok := r.byID[hit.ID]
 		if !ok {
+			continue
+		}
+		if hit.Language != "" && ie.entry.Language != hit.Language {
 			continue
 		}
 		if hit.ContentHash != "" && ie.contentHash != "" && hit.ContentHash != ie.contentHash {

@@ -162,12 +162,25 @@ func TestQueryMinimizationAndSecretRedaction(t *testing.T) {
 		t.Errorf("expected secret redaction marker, got:\n%s", minimized)
 	}
 
-	// Source-mode files without declarations must NOT send full source body.
+	// Source-mode files without declarations must NOT send full source body,
+	// and inline bodies on declaration lines must be stripped to signature only.
 	srcOnly := MinimizeDiffForEmbedding([]QueryItem{
 		{Path: "script.go", Content: "package main\nx := 1\ny := 2\n", Kind: ContentKindSource},
 	})
 	if srcOnly != "" {
 		t.Errorf("expected source file without declarations to emit empty query, got:\n%s", srcOnly)
+	}
+	inlineSrc := MinimizeDiffForEmbedding([]QueryItem{
+		{Path: "util.ts", Content: "export function computeTax(x: number) { return secretFormula * x }\n", Kind: ContentKindSource},
+	})
+	if strings.Contains(inlineSrc, "secretFormula") || !strings.Contains(inlineSrc, "export function computeTax(x: number)") {
+		t.Errorf("expected inline source body to be stripped to signature only, got:\n%s", inlineSrc)
+	}
+
+	// Escaped quotes inside a secret assignment must not leak trailing password text.
+	escapedSecret := RedactSecretsForExternalQuery(`password := "abc\"trailingLeak999"`)
+	if strings.Contains(escapedSecret, "trailingLeak999") {
+		t.Errorf("escaped quote leaked trailing secret text: %s", escapedSecret)
 	}
 }
 
