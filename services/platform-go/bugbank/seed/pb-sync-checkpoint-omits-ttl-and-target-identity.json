@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-sync-checkpoint-omits-ttl-and-target-identity",
+  "bank": "production",
+  "language": "Go",
+  "class": "sync-checkpoint-omits-ttl-and-target-identity",
+  "category": "data-integrity",
+  "trigger": "Sync skips upload by matching local content hash without checking remote TTL or destination",
+  "guard_missing": "Check RenewalDueAt expiry and target fingerprint (baseURL, model, key hash) in checkpoint",
+  "root_cause": "Local-only content hashing skips re-upload after 30-day remote expiry or account/endpoint switch.",
+  "example": "if state.ContentHash == curHash { return nil } // ignores RenewalDueAt and baseURL",
+  "fix_example": "Resync when now.After(state.RenewalDueAt) or state.TargetHash != hash(baseURL, model, key)",
+  "trap": "Checkpoint keys on content hash plus destination fingerprint and forces resync before TTL expiry",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-0026c34a9f73b228600934a7: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 190,
+    "commit_sha": "diff-7fb606ee6b97c102"
+  }
+}

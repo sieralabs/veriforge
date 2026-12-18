@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "pb-mcp-rpc-client-skips-jsonrpc-envelope-and-id-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mcp-rpc-client-skips-jsonrpc-envelope-and-id-check",
+  "category": "api-contract",
+  "trigger": "JSON-RPC/MCP client returns parsed body without checking jsonrpc === '2.0', id match, or result/error",
+  "guard_missing": "Validate object shape, jsonrpc === '2.0', response id === request id, and result or error key",
+  "root_cause": "Accepting HTML, non-JSON-RPC payloads, or mismatched ids leaks proxy errors or wrong responses.",
+  "example": "const d = await res.json(); if (d.error) throw d.error; return d.result ?? d;",
+  "fix_example": "Verify d && d.jsonrpc === '2.0' && d.id === reqId && ('result' in d || 'error' in d)",
+  "trap": "JSON-RPC notification without id, or client validates jsonrpc === '2.0', id match, and result/error",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-21d68fed5537ccd1c6dc125b: adjudicated valid missed-bug (websec/protocol-spec), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "websec",
+      "protocol-spec",
+      "typescript"
+    ],
+    "commit_sha": "diff-b154e74bd9bcaa06"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-multiword-keyword-contains-crosses-word-boundaries",
+  "bank": "production",
+  "language": "Go",
+  "class": "multiword-keyword-contains-crosses-word-boundaries",
+  "category": "data-integrity",
+  "trigger": "Multi-word keyword matcher uses raw strings.Contains without word-boundary checks",
+  "guard_missing": "Match multi-word keywords against whole extracted tokens or word-boundary anchors",
+  "root_cause": "Raw strings.Contains matches across boundaries (e.g. 'hot path' inside 'snapshot pathname').",
+  "example": "if strings.Contains(kw, \" \") { return strings.Contains(text, kw) }",
+  "fix_example": "Split kw into whole tokens and check membership against extracted word tokens",
+  "trap": "Matcher compares tokenized whole words or regex with word boundaries on both ends",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-9c8894d59fd1918fde0aff3d: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 186,
+    "commit_sha": "diff-9ea7105d5410c306"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "pb-cors-header-name-match-ignores-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "cors-header-name-match-ignores-value",
+  "category": "security",
+  "trigger": "CORS check matches Access-Control-Allow-Origin/Allow-Credentials names without checking values",
+  "guard_missing": "Inspect header values for wildcard/reflected origin and explicit Allow-Credentials: true",
+  "root_cause": "Raw header-name matching flags safe Access-Control-Allow-Credentials: false or strict origin allowlists.",
+  "example": "strings.Contains(s, \"access-control-allow-credentials\") elevates Allow-Credentials: false",
+  "fix_example": "Require wildcard/reflected origin paired with explicit Access-Control-Allow-Credentials: true",
+  "trap": "CORS wildcard * without credentials on public read-only API, or Allow-Credentials: false",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-4ce6a2169a99ce0fa77fd354: adjudicated valid missed-bug (websec/cors), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "websec",
+      "cors",
+      "go"
+    ],
+    "pr_number": 186,
+    "commit_sha": "diff-9ea7105d5410c306"
+  }
+}

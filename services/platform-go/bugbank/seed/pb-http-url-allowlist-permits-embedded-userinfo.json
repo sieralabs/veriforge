@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "pb-http-url-allowlist-permits-embedded-userinfo",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-url-allowlist-permits-embedded-userinfo",
+  "category": "security",
+  "trigger": "Cleartext http:// URL allowlist checks apiKey == \"\" and host but omits parsed.User != nil",
+  "guard_missing": "Reject parsed.User != nil before allowing cleartext http:// endpoint URLs",
+  "root_cause": "Go http.Client sends URL userinfo as Basic Authorization in cleartext even when apiKey is empty.",
+  "example": "if u.Scheme == \"http\" && apiKey == \"\" && isInternal(u.Hostname()) { return u }",
+  "fix_example": "if u.User != nil { return errors.New(\"url userinfo not allowed\") } before allowlist check",
+  "trap": "Validator explicitly rejects parsed.User != nil or clears User before permitting cleartext HTTP",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-1c10d3d0e36cf2e2c8134eea: adjudicated valid missed-bug (websec/url-allowlist), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "websec",
+      "url-allowlist",
+      "cleartext-transport",
+      "go"
+    ],
+    "pr_number": 189,
+    "commit_sha": "diff-9decae83609ef1f5"
+  }
+}

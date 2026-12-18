@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "pb-shared-api-key-inherited-across-overridden-base-url",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-api-key-inherited-across-overridden-base-url",
+  "category": "security",
+  "trigger": "CLI inherits shared API key from env before applying --base-url override to another origin",
+  "guard_missing": "Drop inherited shared API key when --base-url changes origin unless explicitly allowlisted",
+  "root_cause": "Resolving a shared key before applying --base-url forwards credentials to an arbitrary overridden host.",
+  "example": "cfg := LoadFromEnv(); if flagBaseURL != \"\" { cfg.BaseURL = flagBaseURL } // keeps shared key",
+  "fix_example": "Clear inherited shared API key when --base-url origin differs; require explicit dedicated key",
+  "trap": "Custom --base-url requires explicit key flag or verifies origin matches trusted default host",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-ff71e640e2bf7f33102ce19b: adjudicated valid missed-bug (websec/url-allowlist), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "websec",
+      "url-allowlist",
+      "go"
+    ],
+    "pr_number": 190
+  }
+}

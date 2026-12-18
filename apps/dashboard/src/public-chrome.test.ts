@@ -567,11 +567,11 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
     }
   })
 
-  it('uses exact comma-formatted 4,692 curated patterns in announcement bar without + or zero-signup contradictions', () => {
-    expect(ANNOUNCEMENT_BAR.body).toContain('4,692 curated patterns')
-    expect(ANNOUNCEMENT_BAR.fullText).toContain('4,692 curated patterns')
-    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4692')
-    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4,692+')
+  it('uses exact comma-formatted 4,722 curated patterns in announcement bar without + or zero-signup contradictions', () => {
+    expect(ANNOUNCEMENT_BAR.body).toContain('4,722 curated patterns')
+    expect(ANNOUNCEMENT_BAR.fullText).toContain('4,722 curated patterns')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4722')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4,722+')
     expect(ANNOUNCEMENT_BAR.fullText.toLowerCase()).not.toContain('zero signup')
     expect(ANNOUNCEMENT_BAR.fullText.toLowerCase()).not.toContain('no account')
   })

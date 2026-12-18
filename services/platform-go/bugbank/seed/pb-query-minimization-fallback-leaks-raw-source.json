@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "pb-query-minimization-fallback-leaks-raw-source",
+  "bank": "production",
+  "language": "Go",
+  "class": "query-minimization-fallback-leaks-raw-source",
+  "category": "security",
+  "trigger": "Outbound query minimizer falls back to raw source lines when few declarations match",
+  "guard_missing": "Emit only declaration/signature lines and fail open to local retrieval when none match",
+  "root_cause": "A line-count fallback sends raw customer source lines (and potential secrets) to an external API.",
+  "example": "if isDecl(line) || emitted < 24 { out = append(out, line) } // sent to external embedder",
+  "fix_example": "Drop the || emitted < 24 fallback; emit only signatures or skip remote call when empty",
+  "trap": "Query stays strictly local with no outbound API call, or fallback emits redacted tokens only",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-fb7a94deb5d59ec9e3f09f93: adjudicated valid missed-bug (websec/token-redaction), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "websec",
+      "token-redaction",
+      "go"
+    ],
+    "pr_number": 187,
+    "commit_sha": "diff-d815a41bc9e5708f"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scene-state-listener-ignores-error-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scene-state-listener-ignores-error-event",
+  "category": "ui-state",
+  "trigger": "Stage-state event listener handles scanning/recovered/idle but ignores dispatched 'error' state",
+  "guard_missing": "Reset active scanning/loading mode to idle or error on 'error' event",
+  "root_cause": "Ignoring 'error' events leaves the UI/3D scene stuck in active scanning mode indefinitely.",
+  "example": "if (['scanning', 'recovered', 'idle'].includes(state)) stageMode = state;",
+  "fix_example": "if (state === 'error') stageMode = 'idle'; alongside scanning/recovered/idle branches",
+  "trap": "Listener explicitly handles 'error' or defaults unknown terminal states to 'idle'",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-794790e0c1a199af88a69cd4: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "typescript"
+    ],
+    "commit_sha": "diff-96977e0704f73c84"
+  }
+}

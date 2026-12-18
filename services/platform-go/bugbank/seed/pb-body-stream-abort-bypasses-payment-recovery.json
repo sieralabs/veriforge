@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-body-stream-abort-bypasses-payment-recovery",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "body-stream-abort-bypasses-payment-recovery",
+  "category": "error-handling",
+  "trigger": "Paid request catches fetch() errors for recovery, but lets response body stream aborts throw",
+  "guard_missing": "Catch response body read errors (text/json/arrayBuffer) on paid calls and enter recovery",
+  "root_cause": "A mid-stream drop after HTTP 200 headers rejects body reading; throwing strands a paid order.",
+  "example": "try { res = await fetch(u, paid); } catch { return recover(id); } return await res.json();",
+  "fix_example": "Wrap both fetch() and response body consumption in try/catch routing transport errors to recover(id)",
+  "trap": "Body consumption runs inside the recovery try/catch, or the request is unpaid/idempotent",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-cf4486304de1b47cabc90e05: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "typescript"
+    ],
+    "commit_sha": "diff-b154e74bd9bcaa06"
+  }
+}

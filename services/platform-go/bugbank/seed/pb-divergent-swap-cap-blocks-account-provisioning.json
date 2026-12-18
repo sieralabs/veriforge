@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-divergent-swap-cap-blocks-account-provisioning",
+  "bank": "production",
+  "language": "Rust",
+  "class": "divergent-swap-cap-blocks-account-provisioning",
+  "category": "data-integrity",
+  "trigger": "Top-up amount and existing-account send_max rise while fresh-account path keeps stale lower cap",
+  "guard_missing": "Share one swap send_max constant or compute cap from target amount across both paths",
+  "root_cause": "Updating send_max in only one path causes fresh account swaps to fail under wider DEX spreads.",
+  "example": "topup_existing uses send_max = \"2000\" while fund_new_account keeps send_max = \"500\"",
+  "fix_example": "Use a shared DEFAULT_SWAP_SEND_MAX constant across both existing and fresh funding paths",
+  "trap": "Both provisioning and top-up paths share the same send_max constant or dynamic quote",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-12311b8ce2dc17c0e842c017: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "rust"
+    ],
+    "commit_sha": "diff-fd4567e6d86bdfd3"
+  }
+}

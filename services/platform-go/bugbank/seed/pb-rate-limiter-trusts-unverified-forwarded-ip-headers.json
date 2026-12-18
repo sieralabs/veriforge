@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "pb-rate-limiter-trusts-unverified-forwarded-ip-headers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rate-limiter-trusts-unverified-forwarded-ip-headers",
+  "category": "security",
+  "trigger": "Rate limiter trusts CF-Connecting-IP or X-Forwarded-For without checking trusted proxy peer",
+  "guard_missing": "Verify ConnectInfo<SocketAddr> peer IP is a trusted proxy before reading forwarding headers",
+  "root_cause": "Unconditional trust lets direct callers spoof client IPs and bypass rate limits (CWE-807).",
+  "example": "fn client_ip(h: &HeaderMap) { h.get(\"cf-connecting-ip\").or(h.get(\"x-forwarded-for\")) }",
+  "fix_example": "Pass ConnectInfo<SocketAddr> and honor forwarding headers only from trusted proxy CIDRs",
+  "trap": "X-Forwarded-For/CF-Connecting-IP read only when ConnectInfo peer is a known proxy",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-2300ff854a5792ec3ed91c2b: adjudicated valid missed-bug (websec/http-header-trust), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "websec",
+      "http-header-trust",
+      "rust"
+    ],
+    "commit_sha": "diff-fd4567e6d86bdfd3"
+  }
+}
