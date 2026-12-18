@@ -6,7 +6,7 @@ services:
     command:
       - sh
       - -c
-      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users
+      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users /var/lib/veriforge/eval-dataset/bugbank-index && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users /var/lib/veriforge/eval-dataset/bugbank-index && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users /var/lib/veriforge/eval-dataset/bugbank-index
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     network_mode: none
@@ -51,6 +51,21 @@ services:
       # ships embedded in the binary so no host production/ directory is required;
       # on-disk production entries are still read and win on ID collision when present.
       VERIFORGE_BUGBANK_ENABLED: "${VERIFORGE_BUGBANK_ENABLED:-true}"
+      # Optional 0G neural embedding recall layer (default OFF). When disabled,
+      # missing key/index, timed out, or over monthly list-price budget, retrieval
+      # fails open to the local deterministic 384-dim embedder.
+      VERIFORGE_BUGBANK_0G_EMBED_ENABLED: "${VERIFORGE_BUGBANK_0G_EMBED_ENABLED:-false}"
+      VERIFORGE_BUGBANK_0G_BASE_URL: "${VERIFORGE_BUGBANK_0G_BASE_URL:-https://router-api.0g.ai/v1}"
+      VERIFORGE_BUGBANK_0G_EMBED_MODEL: "${VERIFORGE_BUGBANK_0G_EMBED_MODEL:-qwen3-embedding-8b}"
+      VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH: "${VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH:-}"
+      VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS: "${VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS:-6000}"
+      VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY: "${VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY:-0.45}"
+      VERIFORGE_BUGBANK_0G_EMBED_TOPK: "${VERIFORGE_BUGBANK_0G_EMBED_TOPK:-50}"
+      VERIFORGE_BUGBANK_0G_API_KEY_FILE: "${VERIFORGE_BUGBANK_0G_API_KEY_FILE:-}"
+      VERIFORGE_BUGBANK_0G_API_KEY: "${VERIFORGE_BUGBANK_0G_API_KEY:-}"
+      VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD: "${VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD:-5.00}"
+      VERIFORGE_RETRIEVAL_ALERT_RATIO: "${VERIFORGE_RETRIEVAL_ALERT_RATIO:-0.80}"
+      VERIFORGE_RETRIEVAL_COST_LEDGER_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded

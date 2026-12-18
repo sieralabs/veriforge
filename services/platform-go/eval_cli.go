@@ -30,6 +30,8 @@ func runEvalCLI(args []string) (int, bool) {
 		return runConfirm(args[1:]), true
 	case "replay":
 		return runReplay(args[1:]), true
+	case "build-embed-index":
+		return runBuildEmbedIndex(args[1:]), true
 	}
 	return 0, false
 }

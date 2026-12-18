@@ -1,0 +1,51 @@
+# Veriforge Retrieval Upgrade Architecture
+
+## Source of Truth & Precision Gate
+
+The deterministic curated Bug Bank remains the sole source of truth for pattern definitions. Optional neural recall, local reranking, and memory layers only choose and remember candidate patterns from the production bank:
+
+1. **Deterministic precision gate:** Every finding produced during a review still passes deterministic citation verification against the submitted diff/source. A retrieved hint alone never creates a finding.
+2. **Held-out isolation:** Measurement and held-out entries (`vb-*`, `held_out`, `measurement`) are rejected at index build time (`BuildEmbeddingIndex`), at index load time (`LoadEmbeddingIndex`), and during retrieval construction (`NewRetriever`).
+3. **Fail-open guarantee:** Hard per-request timeouts, transport errors, missing/stale indexes, or monthly budget cap hits fall back immediately to local deterministic 384-dim retrieval. Retrieval never fails a review.
+
+## Privacy & Data Minimization
+
+- **Index side (`build-embed-index`):** Embeds only Veriforge's own curated production bug-bank pattern text (`Entry.EmbeddingText()`). No customer repositories or held-out benchmarks are embedded.
+- **Query side (`VERIFORGE_BUGBANK_0G_EMBED_ENABLED=true`):** Before sending a query to the 0G embedding endpoint (`qwen3-embedding-8b`, 4096-dim), `MinimizeDiffForEmbedding` extracts only changed diff hunks and declaration signatures, strips credentials/tokens/PEM keys via `RedactSecretsForExternalQuery`, and caps total query length at 6,000 runes.
+- **Feature-flag default:** All external retrieval layers default to **OFF** (`false`). Enabling any layer requires explicit operator opt-in after held-out evaluation passes.
+
+## List-Price Cost Guard
+
+All external retrieval layers share a thread-safe monthly `CostGuard` priced strictly at published **LIST** rates:
+
+- `qwen3-embedding-8b`: `$0.01 / 1M` tokens
+- `qwen3-embedding-0.6b`: `$0.005 / 1M` tokens
+- `0gm-2.0`: `$2.00 / 1M` input, `$12.00 / 1M` output, `$3.00 / 1M` memory write/renewal
+
+Configuration environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VERIFORGE_BUGBANK_0G_EMBED_ENABLED` | `false` | Master flag for 0G neural embedding recall |
+| `VERIFORGE_BUGBANK_0G_BASE_URL` | `https://router-api.0g.ai/v1` | OpenAI-compatible 0G router base URL |
+| `VERIFORGE_BUGBANK_0G_EMBED_MODEL` | `qwen3-embedding-8b` | Embedding model identifier |
+| `VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH` | *(derived from model under `<dataset>/bugbank-index/<model>.vfidx`)* | Packed `VFIDX001` binary index path |
+| `VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS` | `6000` | Per-query hard timeout in milliseconds |
+| `VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY` | `0.45` | Cosine similarity floor for 0G recall |
+| `VERIFORGE_BUGBANK_0G_EMBED_TOPK` | `50` | Candidate pool size recalled before rerank/cap |
+| `VERIFORGE_BUGBANK_0G_API_KEY_FILE` | *(empty)* | Preferred mode-600 key file path (never logged) |
+| `VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD` | `5.00` | Hard monthly list-price cap (`0` = kill switch) |
+| `VERIFORGE_RETRIEVAL_ALERT_RATIO` | `0.80` | Emit alert log once spend reaches 80% of cap |
+| `VERIFORGE_RETRIEVAL_COST_LEDGER_PATH` | `/var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json` | Atomic persisted monthly spend ledger |
+
+## Building the Production Index
+
+```bash
+veriforge-platform build-embed-index \
+  --model qwen3-embedding-8b \
+  --api-key-file /root/.config/0g-router/api-key \
+  --ledger /var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json \
+  --output /var/lib/veriforge/eval-dataset/bugbank-index/qwen3-embedding-8b.vfidx
+```
+
+By default `--incremental=true` reuses vectors for unchanged pattern hashes so subsequent bank waves only embed newly added or edited patterns.

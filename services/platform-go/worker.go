@@ -101,6 +101,7 @@ type reviewWorker struct {
 	bugBankDirSig      string
 	bugBankDirSigKnown bool
 	bugBankReloadCount int
+	retrievalCostGuard *bugbank.CostGuard
 }
 
 // pendingFinish is a finished outcome (completed findings or a failure
@@ -448,7 +449,7 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // scan, and a cancellation aborts it with the context error so the job
 // fails instead of completing with partially verified findings.
 func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
-	jobWithHints, bugBankMeta, bugBankEntries := w.attachBugBankHintsWithEntries(job)
+	jobWithHints, bugBankMeta, bugBankEntries := w.attachBugBankHintsWithEntries(ctx, job)
 	if len(jobWithHints.ContextFiles) > 0 {
 		jobWithHints.ContextFiles = maskedReviewContents(jobWithHints.ContextFiles)
 	}
