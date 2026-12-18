@@ -171,10 +171,10 @@ func TestQueryMinimizationAndSecretRedaction(t *testing.T) {
 		t.Errorf("expected source file without declarations to emit empty query, got:\n%s", srcOnly)
 	}
 	inlineSrc := MinimizeDiffForEmbedding([]QueryItem{
-		{Path: "util.ts", Content: "export function computeTax(x: number) { return secretFormula * x }\n", Kind: ContentKindSource},
+		{Path: "util.ts", Content: "export function computeTax(x: number) { return secretFormula * x }\nexport const price = computeInternalPrice(customerData);\n", Kind: ContentKindSource},
 	})
-	if strings.Contains(inlineSrc, "secretFormula") || !strings.Contains(inlineSrc, "export function computeTax(x: number)") {
-		t.Errorf("expected inline source body to be stripped to signature only, got:\n%s", inlineSrc)
+	if strings.Contains(inlineSrc, "secretFormula") || strings.Contains(inlineSrc, "computeInternalPrice") || !strings.Contains(inlineSrc, "export function computeTax(x: number)") {
+		t.Errorf("expected inline source body and const initializer to be excluded, got:\n%s", inlineSrc)
 	}
 
 	// Escaped quotes inside a secret assignment must not leak trailing password text.

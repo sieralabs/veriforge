@@ -278,19 +278,33 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 			// settlement finishes so caller deadline is strictly enforced.
 		}
 	}
+	releaseBounded := func() {
+		if reservation == nil {
+			return
+		}
+		done := make(chan struct{})
+		go func() {
+			reservation.Release()
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-reqCtx.Done():
+		}
+	}
 
 	bodyBytes, err := json.Marshal(embedAPIRequest{
 		Model: c.model,
 		Input: texts,
 	})
 	if err != nil {
-		reservation.Release()
+		releaseBounded()
 		return nil, 0, fmt.Errorf("encode embedding request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, c.baseURL+"/embeddings", bytes.NewReader(bodyBytes))
 	if err != nil {
-		reservation.Release()
+		releaseBounded()
 		return nil, 0, fmt.Errorf("build embedding request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
@@ -307,7 +321,7 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
-		reservation.Release()
+		releaseBounded()
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil, 0, fmt.Errorf("0G embedding endpoint returned disallowed redirect HTTP %d", resp.StatusCode)
 	}
@@ -316,7 +330,7 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized ||
 			resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound ||
 			resp.StatusCode == http.StatusTooManyRequests {
-			reservation.Release()
+			releaseBounded()
 		} else {
 			settleBounded(EstimateEmbeddingCostUSD(c.model, estTokens))
 		}

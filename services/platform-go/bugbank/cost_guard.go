@@ -343,6 +343,15 @@ func (g *CostGuard) Record(layer string, costUSD float64) {
 	}
 }
 
+// BudgetUSD returns the immutable monthly list-price cap without acquiring the
+// ledger mutex, safe for startup/reload logging while other locks are held.
+func (g *CostGuard) BudgetUSD() float64 {
+	if g == nil {
+		return 0
+	}
+	return g.budgetUSD
+}
+
 // Snapshot returns the current UTC month, accumulated list spend, and cap.
 func (g *CostGuard) Snapshot() (month string, spentUSD, budgetUSD float64) {
 	if g == nil {
