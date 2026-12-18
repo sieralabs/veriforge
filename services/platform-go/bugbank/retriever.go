@@ -1,6 +1,8 @@
 package bugbank
 
 import (
+	"context"
+	"log"
 	"math"
 	"path/filepath"
 	"regexp"
@@ -90,32 +92,43 @@ type RetrievedEntry struct {
 	Hint         PromptHint
 	BaseSeverity string
 	ElevateOn    []string
+	Source       string
 }
 
 // RetrievalResult holds the bounded, deduplicated, compressed entries selected
 // for a review call.
 type RetrievalResult struct {
-	Entries     []RetrievedEntry
-	TotalTokens int
+	Entries        []RetrievedEntry
+	TotalTokens    int
+	Source         string
+	FallbackReason string
 }
 
 type indexedEntry struct {
-	entry  Entry
-	hint   PromptHint
-	tokens int
-	vector []float32
+	entry       Entry
+	hint        PromptHint
+	tokens      int
+	vector      []float32
+	contentHash string
 }
 
 // Retriever performs language-filtered cosine similarity retrieval over
-// production bug-bank entries. It is immutable after construction and safe for
-// concurrent use across worker goroutines.
+// production bug-bank entries. It is safe for concurrent use across worker
+// goroutines once configured.
 type Retriever struct {
 	embedder      Embedder
 	byLanguage    map[string][]indexedEntry
+	byID          map[string]indexedEntry
 	totalEntries  int
 	minSimilarity float64
 	maxEntries    int
 	maxTokens     int
+
+	// Optional neural embedding recall layer (flag-gated, fail-open to local).
+	zeroGEmbedder QueryEmbedder
+	zeroGIndex    *EmbeddingIndex
+	zeroGMinSim   float64
+	zeroGTopK     int
 }
 
 // NewRetriever constructs an immutable Retriever from entries. Any invalid,
@@ -136,6 +149,7 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 	}
 
 	byLang := make(map[string][]indexedEntry)
+	byID := make(map[string]indexedEntry, len(entries))
 	seenIDs := make(map[string]bool)
 	total := 0
 
@@ -175,22 +189,99 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 			}
 		}
 
-		byLang[stored.Language] = append(byLang[stored.Language], indexedEntry{
-			entry:  stored,
-			hint:   hint,
-			tokens: tokens,
-			vector: vec,
-		})
+		ie := indexedEntry{
+			entry:       stored,
+			hint:        hint,
+			tokens:      tokens,
+			vector:      vec,
+			contentHash: EntryContentHash(stored),
+		}
+		byLang[stored.Language] = append(byLang[stored.Language], ie)
+		byID[stored.ID] = ie
 		total++
 	}
 
 	return &Retriever{
 		embedder:      embedder,
 		byLanguage:    byLang,
+		byID:          byID,
 		totalEntries:  total,
 		minSimilarity: minSimilarity,
 		maxEntries:    maxEntries,
 		maxTokens:     maxTokens,
+	}
+}
+
+// SetZeroGEmbedding attaches an optional pre-computed 0G embedding index and
+// query embedder. Passing nil disables the neural layer and keeps local
+// retrieval active. Must be called during initialization before concurrent use.
+func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingIndex, minSimilarity float64, topK int) {
+	if r == nil {
+		return
+	}
+	if client == nil || index == nil || index.Count() == 0 {
+		r.zeroGEmbedder = nil
+		r.zeroGIndex = nil
+		return
+	}
+	if minSimilarity <= 0 || minSimilarity > 1 || math.IsNaN(minSimilarity) {
+		minSimilarity = DefaultZeroGEmbedMinSim
+	}
+	if topK < 1 || topK > 200 {
+		topK = DefaultZeroGEmbedTopK
+	}
+	r.zeroGEmbedder = client
+	r.zeroGIndex = index
+	r.zeroGMinSim = minSimilarity
+	r.zeroGTopK = topK
+}
+
+// EntryByID returns the validated production entry and prompt hint for id, or
+// false if id is absent from the production bank.
+func (r *Retriever) EntryByID(id string) (RetrievedEntry, bool) {
+	if r == nil {
+		return RetrievedEntry{}, false
+	}
+	ie, ok := r.byID[id]
+	if !ok {
+		return RetrievedEntry{}, false
+	}
+	return retrievedFromIndexed(ie, 0, ""), true
+}
+
+// ProductionEntries returns a copy of all validated production entries in
+// deterministic ID order.
+func (r *Retriever) ProductionEntries() []Entry {
+	if r == nil || len(r.byID) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(r.byID))
+	for id := range r.byID {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := make([]Entry, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, r.byID[id].entry)
+	}
+	return out
+}
+
+func retrievedFromIndexed(ie indexedEntry, similarity float64, source string) RetrievedEntry {
+	var elevateOn []string
+	if len(ie.entry.ElevateOn) > 0 {
+		elevateOn = append([]string(nil), ie.entry.ElevateOn...)
+	}
+	return RetrievedEntry{
+		ID:           ie.entry.ID,
+		Class:        ie.hint.Class,
+		Language:     ie.entry.Language,
+		Similarity:   roundSimilarity(similarity),
+		Tokens:       ie.tokens,
+		Hint:         ie.hint,
+		BaseSeverity: ie.entry.BaseSeverity,
+		ElevateOn:    elevateOn,
+		Source:       source,
 	}
 }
 
@@ -300,26 +391,217 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 		}
 		seenClass[classKey] = true
 		totalTokens += c.idx.tokens
-		var elevateOn []string
-		if len(c.idx.entry.ElevateOn) > 0 {
-			elevateOn = append([]string(nil), c.idx.entry.ElevateOn...)
-		}
-		selected = append(selected, RetrievedEntry{
-			ID:           c.idx.entry.ID,
-			Class:        c.idx.hint.Class,
-			Language:     c.idx.entry.Language,
-			Similarity:   roundSimilarity(c.similarity),
-			Tokens:       c.idx.tokens,
-			Hint:         c.idx.hint,
-			BaseSeverity: c.idx.entry.BaseSeverity,
-			ElevateOn:    elevateOn,
-		})
+		selected = append(selected, retrievedFromIndexed(c.idx, c.similarity, SourceLocal))
 	}
 
 	return RetrievalResult{
 		Entries:     selected,
 		TotalTokens: totalTokens,
+		Source:      SourceLocal,
 	}
+}
+
+// RecallCandidatesWithContext recalls up to topK deduplicated production
+// candidates using the optional 0G neural embedding index when enabled,
+// failing open to the deterministic local 384-dim embedder on any error,
+// timeout, budget block, or empty result.
+func (r *Retriever) RecallCandidatesWithContext(ctx context.Context, items []QueryItem, topK int) ([]RetrievedEntry, string, string) {
+	if r == nil || r.totalEntries == 0 || len(items) == 0 {
+		return nil, SourceLocal, ""
+	}
+	if topK <= 0 {
+		topK = r.maxEntries
+	}
+
+	if r.zeroGEmbedder != nil && r.zeroGIndex != nil {
+		candidates, fallbackReason := r.recallZeroGCandidates(ctx, items, topK)
+		if len(candidates) > 0 {
+			return candidates, SourceZeroGEmbed, ""
+		}
+		// Fail-open to local retrieval whenever 0G fails, times out, or returns zero hits.
+		local := r.recallLocalCandidates(items, topK)
+		return local, SourceLocal, fallbackReason
+	}
+
+	return r.recallLocalCandidates(items, topK), SourceLocal, ""
+}
+
+// RetrieveWithContext runs the context-aware retrieval path (0G embedding when
+// flag-enabled with automatic fail-open to local retrieval) and enforces the
+// hard maxEntries / maxTokens prompt injection budget.
+func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) RetrievalResult {
+	if r == nil || r.totalEntries == 0 || len(items) == 0 {
+		return RetrievalResult{}
+	}
+	if r.zeroGEmbedder == nil || r.zeroGIndex == nil {
+		return r.Retrieve(items)
+	}
+	topK := r.zeroGTopK
+	if topK < r.maxEntries {
+		topK = r.maxEntries
+	}
+	candidates, source, fallbackReason := r.RecallCandidatesWithContext(ctx, items, topK)
+	if fallbackReason != "" {
+		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%s)", fallbackReason)
+	}
+	return r.SelectBounded(candidates, source, fallbackReason)
+}
+
+// SelectBounded applies class deduplication and the hard maxEntries / maxTokens
+// prompt injection caps to an ordered candidate list.
+func (r *Retriever) SelectBounded(candidates []RetrievedEntry, source, fallbackReason string) RetrievalResult {
+	if r == nil || len(candidates) == 0 {
+		return RetrievalResult{Source: source, FallbackReason: fallbackReason}
+	}
+	selected := make([]RetrievedEntry, 0, r.maxEntries)
+	seenClass := make(map[string]bool, r.maxEntries)
+	totalTokens := 0
+	for _, cand := range candidates {
+		if len(selected) >= r.maxEntries {
+			break
+		}
+		classKey := strings.ToLower(cand.Hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		if totalTokens+cand.Tokens > r.maxTokens {
+			continue
+		}
+		seenClass[classKey] = true
+		totalTokens += cand.Tokens
+		if cand.Source == "" {
+			cand.Source = source
+		}
+		selected = append(selected, cand)
+	}
+	return RetrievalResult{
+		Entries:        selected,
+		TotalTokens:    totalTokens,
+		Source:         source,
+		FallbackReason: fallbackReason,
+	}
+}
+
+func (r *Retriever) recallZeroGCandidates(ctx context.Context, items []QueryItem, topK int) ([]RetrievedEntry, string) {
+	langs := make(map[string]bool)
+	for _, item := range items {
+		if lang, ok := LanguageFromPath(item.Path); ok {
+			langs[lang] = true
+		}
+	}
+	if len(langs) == 0 {
+		return nil, "no supported languages in query"
+	}
+	minimized := MinimizeDiffForEmbedding(items)
+	if minimized == "" {
+		return nil, "empty minimized query"
+	}
+	qVec, _, err := r.zeroGEmbedder.EmbedQuery(ctx, minimized)
+	if err != nil {
+		return nil, err.Error()
+	}
+	if len(qVec) != r.zeroGIndex.Dim() {
+		return nil, "query embedding dimension mismatch with index"
+	}
+	hits := r.zeroGIndex.SearchTopK(qVec, langs, topK, r.zeroGMinSim)
+	if len(hits) == 0 {
+		return nil, "no index hits above floor"
+	}
+	out := make([]RetrievedEntry, 0, len(hits))
+	seenClass := make(map[string]bool, len(hits))
+	for _, hit := range hits {
+		ie, ok := r.byID[hit.ID]
+		if !ok {
+			continue
+		}
+		if hit.ContentHash != "" && ie.contentHash != "" && hit.ContentHash != ie.contentHash {
+			continue
+		}
+		classKey := strings.ToLower(ie.hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		seenClass[classKey] = true
+		out = append(out, retrievedFromIndexed(ie, hit.Similarity, SourceZeroGEmbed))
+	}
+	if len(out) == 0 {
+		return nil, "no matching production entries in index"
+	}
+	return out, ""
+}
+
+func (r *Retriever) recallLocalCandidates(items []QueryItem, topK int) []RetrievedEntry {
+	type candidate struct {
+		idx        indexedEntry
+		similarity float64
+	}
+	bestByID := make(map[string]candidate)
+	for _, item := range items {
+		lang, ok := LanguageFromPath(item.Path)
+		if !ok {
+			continue
+		}
+		langEntries := r.byLanguage[lang]
+		if len(langEntries) == 0 {
+			continue
+		}
+		chunks := SplitContentChunksWithKind(item.Content, item.Kind)
+		if len(chunks) == 0 {
+			continue
+		}
+		chunkVecs := make([][]float32, 0, len(chunks))
+		for _, chunk := range chunks {
+			vec := r.embedder.Embed(chunk)
+			if !isZeroVector(vec) {
+				chunkVecs = append(chunkVecs, vec)
+			}
+		}
+		if len(chunkVecs) == 0 {
+			continue
+		}
+		for _, ie := range langEntries {
+			maxSim := 0.0
+			for _, cv := range chunkVecs {
+				if sim := CosineSimilarity(cv, ie.vector); sim > maxSim {
+					maxSim = sim
+				}
+			}
+			if maxSim < r.minSimilarity {
+				continue
+			}
+			prev, exists := bestByID[ie.entry.ID]
+			if !exists || maxSim > prev.similarity {
+				bestByID[ie.entry.ID] = candidate{idx: ie, similarity: maxSim}
+			}
+		}
+	}
+	if len(bestByID) == 0 {
+		return nil
+	}
+	ranked := make([]candidate, 0, len(bestByID))
+	for _, c := range bestByID {
+		ranked = append(ranked, c)
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].similarity != ranked[j].similarity {
+			return ranked[i].similarity > ranked[j].similarity
+		}
+		return ranked[i].idx.entry.ID < ranked[j].idx.entry.ID
+	})
+	out := make([]RetrievedEntry, 0, min(len(ranked), topK))
+	seenClass := make(map[string]bool, topK)
+	for _, c := range ranked {
+		if len(out) >= topK {
+			break
+		}
+		classKey := strings.ToLower(c.idx.hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		seenClass[classKey] = true
+		out = append(out, retrievedFromIndexed(c.idx, c.similarity, SourceLocal))
+	}
+	return out
 }
 
 // LanguageFromPath maps a file path (including chunked segment aliases like
