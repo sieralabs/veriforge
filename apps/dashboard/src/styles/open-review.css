@@ -1,8 +1,9 @@
 /* PR Reviews (/review)
- * Calm flat-hairline single-column layout (#09090b canvas, 1px subtle dividers, Emerald primary CTA)
+ * Calm Light/Dark semantic token workbench layout using shared .vf-ds-* primitives
  */
 
 .shell.open-review-page {
+  color-scheme: inherit;
   max-width: 980px;
   gap: 20px;
 }
@@ -11,13 +12,21 @@
   display: none !important;
 }
 
-.open-review-page .panel {
+.open-review-page .panel:not(.vf-ds-card) {
   background: transparent;
   border: 0;
   border-top: 1px solid var(--border-subtle);
   border-radius: 0;
   box-shadow: none;
   padding: 20px 0 4px;
+}
+
+.open-review-page .panel.vf-ds-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  padding: 18px 20px;
 }
 
 /* Compact Header */
@@ -59,9 +68,9 @@
 /* Primary Review Form — Cohesive Workbench Bar */
 .open-review-page .open-review-form-card {
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
-  padding: 14px 16px;
+  padding: 16px 18px;
   display: grid;
   gap: 12px;
 }
@@ -84,7 +93,7 @@
   padding: 2px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  background: var(--bg-elevated);
 }
 
 .open-segmented-btn {
@@ -111,8 +120,9 @@
 }
 
 .open-segmented-btn[aria-pressed='true'] {
-  background: var(--bg-active);
+  background: var(--bg-surface);
   border-color: var(--border-hover);
+  box-shadow: var(--shadow-xs);
   color: var(--text-primary);
   font-weight: 620;
 }
@@ -145,7 +155,7 @@
   padding: 2px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
-  background: var(--bg-canvas);
+  background: var(--bg-elevated);
 }
 
 .open-mode-pill {
@@ -197,13 +207,14 @@
 }
 
 .open-pr-input {
+  color-scheme: inherit;
   min-width: 0;
   width: 100%;
   height: 44px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hover);
-  background: var(--bg-canvas);
+  background: var(--bg-surface);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.84rem;
@@ -220,6 +231,7 @@
 
 .open-submit-btn {
   height: 44px;
+  min-height: 44px;
   padding: 0 22px;
   font-size: 0.85rem;
   font-weight: 640;
@@ -232,12 +244,13 @@
 }
 
 .open-diff-input {
+  color-scheme: inherit;
   width: 100%;
   min-height: 176px;
   padding: 12px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hover);
-  background: var(--bg-canvas);
+  background: var(--bg-surface);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.8rem;
@@ -416,12 +429,25 @@
   border: 1px solid var(--status-warn-border);
   border-left: 2px solid var(--status-warn);
   background: var(--status-warn-bg);
-  color: #fde047;
+  color: var(--status-warn);
   font-size: 0.84rem;
 }
 
 .open-warnings p {
   margin: 4px 0;
+}
+
+.open-findings-wrap {
+  border-top: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.open-findings-wrap .finding {
+  padding: 15px 16px;
+}
+
+.open-findings-wrap .finding:last-child {
+  border-bottom: 0;
 }
 
 .open-no-findings {
@@ -454,16 +480,19 @@
   gap: 20px;
 }
 
+.open-kpi-wrap {
+  padding: 14px 18px;
+}
+
 .open-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
-  border-bottom: 1px solid var(--border-subtle);
   background: transparent;
 }
 
 .open-kpi-tile {
-  padding: 6px 18px 14px;
+  padding: 4px 18px;
   border: 0;
   border-right: 1px solid var(--border-subtle);
   background: transparent;
@@ -544,6 +573,7 @@
 }
 
 .open-triage-search {
+  color-scheme: inherit;
   flex: 1;
   min-width: 200px;
   height: 34px;
@@ -594,7 +624,7 @@
 .open-triage-list {
   display: grid;
   gap: 0;
-  border-top: 1px solid var(--border-subtle);
+  overflow: hidden;
 }
 
 .open-triage-card {
@@ -604,7 +634,7 @@
   border: 0;
   border-bottom: 1px solid var(--border-subtle);
   border-radius: 0;
-  padding: 12px 8px;
+  padding: 13px 16px;
   cursor: pointer;
   display: grid;
   gap: 5px;
@@ -612,8 +642,12 @@
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
+.open-triage-card:last-child {
+  border-bottom: 0;
+}
+
 .open-triage-card:hover {
-  background: var(--bg-interactive);
+  background: var(--bg-elevated);
 }
 
 .open-triage-card:focus-visible {
@@ -654,7 +688,7 @@
 
 /* Collapsed Automation & Setup Disclosure */
 .open-review-page .open-automation-panel {
-  padding-top: 14px;
+  padding: 12px 18px;
 }
 
 .open-automation-details {
@@ -793,7 +827,7 @@
 .open-onboarding-progress {
   height: 3px;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-interactive);
   overflow: hidden;
   margin-bottom: 12px;
 }

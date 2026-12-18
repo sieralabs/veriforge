@@ -204,8 +204,9 @@ export function emptyFindingsMessage(modelStatus: string | undefined): string {
 }
 
 export function modelSummary(modelStatus: string | undefined, model: string | undefined): string {
-  const status = modelStatus ?? 'not reported'
-  return model ? `${status} (${model})` : status
+  const status = modelStatus?.trim() || 'not reported'
+  const cleanModel = model?.trim()
+  return cleanModel ? `${status} (${cleanModel})` : status
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -313,10 +314,13 @@ function downloadMarkdownFile(filename: string, content: string): void {
 }
 
 export function isSafeHttpUrl(rawUrl: string | undefined): rawUrl is string {
-  if (!rawUrl || !rawUrl.trim()) return false
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false
   try {
-    const parsed = new URL(rawUrl)
-    return parsed.protocol === 'https:'
+    const parsed = new URL(rawUrl.trim())
+    if (parsed.protocol !== 'https:') return false
+    if (parsed.hostname.toLowerCase() !== 'github.com') return false
+    if (parsed.username || parsed.password || parsed.port) return false
+    return pullPathPattern.test(parsed.pathname)
   } catch {
     return false
   }
@@ -373,9 +377,12 @@ export function buildOpenReviewFixPrompt(
 }
 
 export function buildOpenReviewMarkdown(result: OpenReviewResult): string {
-  const target = collapseLineBreaks(
-    `${result.repository || 'external/diff'}${result.pull_request ? ` · PR #${result.pull_request}` : ''}`,
-  )
+  const repoLabel = escapeMarkdownInline(result.repository || 'external/diff')
+  const prSuffix =
+    typeof result.pull_request === 'number' && Number.isFinite(result.pull_request) && result.pull_request > 0
+      ? ` · PR #${Math.trunc(result.pull_request)}`
+      : ''
+  const target = `${repoLabel}${prSuffix}`
   const lines: string[] = [
     `# Veriforge PR Review — ${target}`,
     '',
@@ -433,6 +440,84 @@ export function buildOpenReviewMarkdown(result: OpenReviewResult): string {
   return `${lines.join('\n').trimEnd()}\n`
 }
 
+function parseOpenReviewFinding(raw: unknown): OpenReviewFinding | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const entry = raw as Record<string, unknown>
+  const rawSeverity = typeof entry.severity === 'string' ? entry.severity.trim().toLowerCase() : ''
+  const severity: typeof severityOrder[number] = (severityOrder as readonly string[]).includes(rawSeverity)
+    ? (rawSeverity as typeof severityOrder[number])
+    : 'info'
+  const title = typeof entry.title === 'string' && entry.title.trim() ? entry.title : 'Untitled finding'
+  const file = typeof entry.file === 'string' && entry.file.trim() ? entry.file : undefined
+  const line =
+    typeof entry.line === 'number' && Number.isFinite(entry.line) && entry.line > 0
+      ? Math.trunc(entry.line)
+      : undefined
+  const evidence = typeof entry.evidence === 'string' ? entry.evidence : undefined
+  return {
+    severity,
+    title,
+    ...(file !== undefined ? { file } : {}),
+    ...(line !== undefined ? { line } : {}),
+    ...(evidence !== undefined ? { evidence } : {}),
+    ...(typeof entry.validated === 'boolean' ? { validated: entry.validated } : {}),
+    ...(typeof entry.citation_verified === 'boolean' ? { citation_verified: entry.citation_verified } : {}),
+  }
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function parseOpenReviewCoverage(raw: unknown): OpenReviewCoverage | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const rec = raw as Record<string, unknown>
+  if (
+    !isNonNegativeInt(rec.chunks_total) ||
+    !isNonNegativeInt(rec.chunks_reviewed) ||
+    !isNonNegativeInt(rec.chunks_failed) ||
+    !isNonNegativeInt(rec.files_total) ||
+    !isNonNegativeInt(rec.files_reviewed) ||
+    typeof rec.complete !== 'boolean'
+  ) {
+    return undefined
+  }
+  const failedChunks = Array.isArray(rec.failed_chunks)
+    ? rec.failed_chunks.filter((n): n is number => isNonNegativeInt(n))
+    : []
+  return {
+    chunks_total: rec.chunks_total,
+    chunks_reviewed: rec.chunks_reviewed,
+    chunks_failed: rec.chunks_failed,
+    files_total: rec.files_total,
+    files_reviewed: rec.files_reviewed,
+    complete: rec.complete,
+    failed_chunks: failedChunks,
+    ...(isNonNegativeInt(rec.citations_verified) ? { citations_verified: rec.citations_verified } : {}),
+    ...(isNonNegativeInt(rec.citations_dropped) ? { citations_dropped: rec.citations_dropped } : {}),
+  }
+}
+
+function parseOpenReviewBugBank(raw: unknown): OpenReviewBugBank | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const rec = raw as Record<string, unknown>
+  const entries = Array.isArray(rec.entries)
+    ? rec.entries
+        .filter((e): e is Record<string, unknown> => e !== null && typeof e === 'object' && !Array.isArray(e))
+        .filter((e) => typeof e.id === 'string' && e.id.trim().length > 0)
+        .map((e) => ({
+          id: String(e.id),
+          ...(typeof e.class === 'string' ? { class: e.class } : {}),
+          ...(typeof e.language === 'string' ? { language: e.language } : {}),
+          ...(typeof e.similarity === 'number' && Number.isFinite(e.similarity) ? { similarity: e.similarity } : {}),
+        }))
+    : undefined
+  return {
+    ...(typeof rec.assisted === 'boolean' ? { assisted: rec.assisted } : {}),
+    ...(entries ? { entries } : {}),
+  }
+}
+
 export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('The review service returned an unexpected response.')
@@ -444,27 +529,48 @@ export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
   if (typeof record.status !== 'string' || !OPEN_REVIEW_STATUSES.has(record.status)) {
     throw new Error('The review service returned an unknown review status.')
   }
-  const findings = Array.isArray(record.findings) ? (record.findings as OpenReviewFinding[]) : []
+  const findings: OpenReviewFinding[] = Array.isArray(record.findings)
+    ? record.findings.map(parseOpenReviewFinding).filter((item): item is OpenReviewFinding => item !== null)
+    : []
+  const warnings = Array.isArray(record.warnings)
+    ? record.warnings.filter((w): w is string => typeof w === 'string' && w.trim().length > 0)
+    : undefined
+  const pullRequest =
+    typeof record.pull_request === 'number' && Number.isFinite(record.pull_request) && record.pull_request > 0
+      ? Math.trunc(record.pull_request)
+      : undefined
+  const pullRequestUrl =
+    typeof record.pull_request_url === 'string' && isSafeHttpUrl(record.pull_request_url)
+      ? record.pull_request_url.trim()
+      : undefined
+  const coverage = parseOpenReviewCoverage(record.coverage)
+  const bugBank = parseOpenReviewBugBank(record.bug_bank)
   const rateLimitRaw =
     record.rate_limit !== null && typeof record.rate_limit === 'object' && !Array.isArray(record.rate_limit)
       ? (record.rate_limit as Record<string, unknown>)
       : {}
   return {
-    ...(record as OpenReviewResult),
     job_id: record.job_id.trim(),
     status: record.status as OpenReviewStatus,
     findings,
+    ...(typeof record.model_status === 'string' ? { model_status: record.model_status } : {}),
+    ...(typeof record.model === 'string' ? { model: record.model } : {}),
     repository: typeof record.repository === 'string' ? record.repository : 'external/diff',
+    ...(pullRequest !== undefined ? { pull_request: pullRequest } : {}),
+    ...(pullRequestUrl !== undefined ? { pull_request_url: pullRequestUrl } : {}),
     commit_sha: typeof record.commit_sha === 'string' ? record.commit_sha : '',
     mode: typeof record.mode === 'string' && record.mode.trim() ? record.mode : 'review',
-    files_reviewed: typeof record.files_reviewed === 'number' ? record.files_reviewed : 0,
+    files_reviewed: isNonNegativeInt(record.files_reviewed) ? record.files_reviewed : 0,
     truncated: Boolean(record.truncated),
+    ...(warnings && warnings.length > 0 ? { warnings } : {}),
     rate_limit: {
-      limit: typeof rateLimitRaw.limit === 'number' ? rateLimitRaw.limit : 0,
-      remaining: typeof rateLimitRaw.remaining === 'number' ? rateLimitRaw.remaining : 0,
+      limit: isNonNegativeInt(rateLimitRaw.limit) ? rateLimitRaw.limit : 0,
+      remaining: isNonNegativeInt(rateLimitRaw.remaining) ? rateLimitRaw.remaining : 0,
       reset_at: typeof rateLimitRaw.reset_at === 'string' ? rateLimitRaw.reset_at : '',
       ...(typeof rateLimitRaw.unlimited === 'boolean' ? { unlimited: rateLimitRaw.unlimited } : {}),
     },
+    ...(coverage ? { coverage } : {}),
+    ...(bugBank ? { bug_bank: bugBank } : {}),
   }
 }
 
@@ -570,6 +676,11 @@ function findingCard(
 }
 
 function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: AbortSignal): void {
+  const hadFocus =
+    typeof document !== 'undefined' &&
+    document.activeElement !== null &&
+    typeof panel.contains === 'function' &&
+    panel.contains(document.activeElement)
   panel.replaceChildren()
   const summary = el('div', undefined, 'open-result-summary')
   const headerRow = el('div', undefined, 'open-result-header-row')
@@ -584,7 +695,11 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
 
   const actions = el('div', undefined, 'open-result-actions')
   if (result.status === 'completed' && result.findings.length > 0) {
-    const copyPromptBtn = el('button', 'Copy fix prompt', 'secondary-button open-result-action-btn') as HTMLButtonElement
+    const copyPromptBtn = el(
+      'button',
+      'Copy fix prompt',
+      'vf-ds-btn vf-ds-btn-outline secondary-button open-result-action-btn',
+    ) as HTMLButtonElement
     copyPromptBtn.type = 'button'
     copyPromptBtn.dataset.copyAllPrompts = 'true'
     copyPromptBtn.addEventListener('click', () => {
@@ -593,7 +708,11 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
     actions.append(copyPromptBtn)
   }
 
-  const exportMdBtn = el('button', 'Export Markdown', 'secondary-button open-result-action-btn') as HTMLButtonElement
+  const exportMdBtn = el(
+    'button',
+    'Export Markdown',
+    'vf-ds-btn vf-ds-btn-outline secondary-button open-result-action-btn',
+  ) as HTMLButtonElement
   exportMdBtn.type = 'button'
   exportMdBtn.dataset.exportMarkdown = 'true'
   exportMdBtn.addEventListener('click', () => {
@@ -647,17 +766,20 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
         'muted',
       ),
     )
+    if (hadFocus) panel.focus()
     return
   }
   if (!result.findings.length) {
     panel.append(el('p', emptyFindingsMessage(result.model_status), 'open-no-findings'))
+    if (hadFocus) panel.focus()
     return
   }
-  const list = el('div', undefined, 'finding-list')
+  const list = el('div', undefined, 'finding-list vf-ds-table-wrap open-findings-wrap')
   ;[...result.findings]
     .sort((a, b) => severityRank(a.severity) - severityRank(b.severity))
     .forEach((finding) => list.append(findingCard(finding, result, signal)))
   panel.append(list)
+  if (hadFocus) panel.focus()
 }
 
 type ProgressView = Readonly<{
@@ -687,7 +809,11 @@ function mountProgressView(panel: HTMLElement, initial: OpenReviewResult, onStop
   const detailText = el('p', '', 'muted')
   const jobText = el('p', '', 'code-location')
   const actions = el('div', undefined, 'open-pending-actions')
-  const stopBtn = el('button', 'Stop waiting', 'secondary-button') as HTMLButtonElement
+  const stopBtn = el(
+    'button',
+    'Stop waiting',
+    'vf-ds-btn vf-ds-btn-outline secondary-button',
+  ) as HTMLButtonElement
   stopBtn.type = 'button'
   stopBtn.addEventListener('click', onStop)
   actions.append(stopBtn)
@@ -743,7 +869,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     }
   }
 
-  const formCard = el('section', undefined, 'panel open-review-form-card')
+  const formCard = el('section', undefined, 'panel vf-ds-card open-review-form-card')
   const toolbar = el('div', undefined, 'open-review-toolbar')
 
   // Segmented input switch: GitHub PR URL | Unified Diff
@@ -813,7 +939,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     if (prefillPr) input.value = prefillPr
   }
 
-  const prSubmit = el('button', 'Run PR Review', 'primary-button open-submit-btn') as HTMLButtonElement
+  const prSubmit = el(
+    'button',
+    'Run PR Review',
+    'vf-ds-btn vf-ds-btn-primary primary-button open-submit-btn',
+  ) as HTMLButtonElement
   prSubmit.type = 'submit'
   prRow.append(prLabel, input, prSubmit)
 
@@ -839,7 +969,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     diffInput.value = SAMPLE_UNIFIED_DIFF
     diffInput.focus()
   })
-  const diffSubmit = el('button', 'Run PR Review', 'primary-button open-submit-btn') as HTMLButtonElement
+  const diffSubmit = el(
+    'button',
+    'Run PR Review',
+    'vf-ds-btn vf-ds-btn-primary primary-button open-submit-btn',
+  ) as HTMLButtonElement
   diffSubmit.type = 'submit'
   diffActionRow.append(diffSampleBtn, diffSubmit)
   diffWrap.append(diffLabel, diffInput, diffActionRow)
@@ -885,7 +1019,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   formCard.append(toolbar, form, utilityRow)
 
   // 3. Live Review Output (hidden until submitted or loaded)
-  const output = el('section', undefined, 'panel open-review-output')
+  const output = el('section', undefined, 'panel vf-ds-card open-review-output')
   output.hidden = true
   output.tabIndex = -1
   output.setAttribute('aria-live', 'polite')
@@ -894,7 +1028,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   const sessionSection = el('section', undefined, 'panel open-session-panel')
   sessionSection.hidden = true
 
-  const kpiWrap = el('div', undefined, 'open-kpi-wrap')
+  const kpiWrap = el('div', undefined, 'open-kpi-wrap vf-ds-card')
   const kpiGrid = el('div', undefined, 'open-kpi-grid')
   kpiWrap.append(kpiGrid)
 
@@ -905,7 +1039,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     el('h2', 'Session history'),
     el('p', 'Recent reviews from this browser session. Select any row to reload live findings.', 'muted'),
   )
-  const clearBtn = el('button', 'Clear history', 'secondary-button open-clear-btn') as HTMLButtonElement
+  const clearBtn = el(
+    'button',
+    'Clear history',
+    'vf-ds-btn vf-ds-btn-outline secondary-button open-clear-btn',
+  ) as HTMLButtonElement
   clearBtn.type = 'button'
   triageHeader.append(triageTitleWrap, clearBtn)
 
@@ -949,7 +1087,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
   sessionSection.append(kpiWrap, triageWrap)
 
   // 5. Collapsed Automation & Setup Disclosure (below primary form, output, and session history)
-  const automationSection = el('section', undefined, 'panel open-automation-panel')
+  const automationSection = el('section', undefined, 'panel vf-ds-card open-automation-panel')
   const automationDetails = el('details', undefined, 'open-automation-details') as HTMLDetailsElement
   automationDetails.open = false
 
@@ -967,7 +1105,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     el('h3', 'GitHub App'),
     el('p', 'Post citation-verified findings automatically on every pull request — public or private repositories.'),
   )
-  const ghAppLink = el('a', 'Install GitHub App ↗', 'secondary-button open-automation-action')
+  const ghAppLink = el(
+    'a',
+    'Install GitHub App ↗',
+    'vf-ds-btn vf-ds-btn-outline secondary-button open-automation-action',
+  )
   ghAppLink.href = GITHUB_APP_INSTALL_URL
   ghAppLink.target = '_blank'
   ghAppLink.rel = 'noopener noreferrer'
@@ -983,7 +1125,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     el('p', 'Review local git diffs in your terminal before opening a pull request.'),
     el('code', INSTALL_COMMANDS.cliNpx, 'open-automation-code'),
   )
-  const copyCliBtn = el('button', 'Copy CLI command', 'secondary-button open-automation-action') as HTMLButtonElement
+  const copyCliBtn = el(
+    'button',
+    'Copy CLI command',
+    'vf-ds-btn vf-ds-btn-outline secondary-button open-automation-action',
+  ) as HTMLButtonElement
   copyCliBtn.type = 'button'
   copyCliBtn.dataset.copyCli = 'true'
   copyCliBtn.addEventListener('click', () => {
@@ -1067,7 +1213,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       return li
     }
 
-    const statusAction = el('a', 'Status', 'secondary-button open-onboarding-action')
+    const statusAction = el(
+      'a',
+      'Status',
+      'vf-ds-btn vf-ds-btn-outline secondary-button open-onboarding-action',
+    )
     statusAction.href = '/settings'
     statusAction.dataset.milestoneFocus = 'status'
     if (options.onNavigate) {
@@ -1079,7 +1229,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       })
     }
 
-    const secAction = el('a', 'Security', 'secondary-button open-onboarding-action')
+    const secAction = el(
+      'a',
+      'Security',
+      'vf-ds-btn vf-ds-btn-outline secondary-button open-onboarding-action',
+    )
     secAction.href = '/secure'
     secAction.dataset.milestoneFocus = 'secure'
     if (options.onNavigate) {
@@ -1186,7 +1340,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
       return
     }
 
-    const list = el('div', undefined, 'open-triage-list')
+    const list = el('div', undefined, 'open-triage-list vf-ds-table-wrap')
     for (const entry of filtered) {
       const row = el('button', undefined, 'open-triage-card') as HTMLButtonElement
       row.type = 'button'
@@ -1235,7 +1389,11 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
     pill.append(el('span', undefined, 'vf-dot vf-dot-live'), document.createTextNode('working'))
     top.append(el('h2', headingText), pill)
     const actions = el('div', undefined, 'open-pending-actions')
-    const stopBtn = el('button', 'Stop waiting', 'secondary-button') as HTMLButtonElement
+    const stopBtn = el(
+    'button',
+    'Stop waiting',
+    'vf-ds-btn vf-ds-btn-outline secondary-button',
+  ) as HTMLButtonElement
     stopBtn.type = 'button'
     stopBtn.addEventListener('click', stopActiveRun)
     actions.append(stopBtn)
@@ -1292,6 +1450,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
           el('h2', 'Review timed out'),
           el('p', `Review ${entry.job_id} did not finish within 5 minutes. Select it below to check again.`, 'muted'),
         )
+        output.focus()
         return
       }
       if (runController.signal.aborted) {
@@ -1306,6 +1465,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
         el('h2', 'Could not load review'),
         el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted'),
       )
+      output.focus()
     } finally {
       window.clearTimeout(deadlineTimer)
       mountController.signal.removeEventListener('abort', onMountAbort)
@@ -1403,6 +1563,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
               'muted',
             ),
           )
+          output.focus()
           return
         }
         if (runController.signal.aborted) {
@@ -1417,6 +1578,7 @@ export function mountOpenReviewPage(root: HTMLElement, options: MountOpenReviewO
           el('h2', 'Review could not start'),
           el('p', error instanceof Error ? error.message : 'The review service could not be reached.', 'muted'),
         )
+        output.focus()
       } finally {
         window.clearTimeout(deadlineTimer)
         mountController.signal.removeEventListener('abort', onMountAbort)

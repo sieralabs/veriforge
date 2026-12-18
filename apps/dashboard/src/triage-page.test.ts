@@ -239,11 +239,16 @@ describe('triage-page validation and runtime parsing', () => {
     expect(isValidTriageRepo('veriforge/trailing.')).toBe(false)
     expect(isValidTriageRepo('a/b/c')).toBe(false)
     expect(isValidTriageRepo('-bad/repo')).toBe(false)
+    expect(isValidTriageRepo('bad-/repo')).toBe(false)
+    expect(isValidTriageRepo('bad--owner/repo')).toBe(false)
   })
 
-  it('allows only strict https://github.com/<owner>/<repo>/pull/<num> PR URLs', () => {
+  it('allows only strict https://github.com/<owner>/<repo>/pull/<num> PR URLs (case-insensitive scheme/host)', () => {
     expect(isSafeGitHubPrUrl('https://github.com/veriforge/core/pull/142')).toBe(true)
+    expect(isSafeGitHubPrUrl('HTTPS://GITHUB.COM/veriforge/core/pull/142')).toBe(true)
     expect(isSafeGitHubPrUrl('https://github.com/veriforge/core/pull/9/')).toBe(true)
+    expect(isSafeGitHubPrUrl('https://bad--owner/core/pull/9')).toBe(false)
+    expect(isSafeGitHubPrUrl('https://github.com/bad-/core/pull/9')).toBe(false)
     expect(isSafeGitHubPrUrl('http://github.com/veriforge/core/pull/142')).toBe(false)
     expect(isSafeGitHubPrUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeGitHubPrUrl('data:text/html,<script>alert(1)</script>')).toBe(false)
@@ -400,16 +405,42 @@ describe('mountTriagePage live UI and CRUD flows', () => {
       expect(root.findAll((el) => el.dataset.kpi !== undefined)).toHaveLength(0)
       expect(root.findAll((el) => el.dataset.action === 'run-pr-review')).toHaveLength(0)
 
-      // Counts sit inside the 4 segmented view tabs
+      // 2-Column Left Views Rail (.vf-ds-split + .vf-ds-subnav) with Views heading and 4 preset view buttons + count pills
+      const splitLayout = root.findAll((el) => el.className.includes('vf-ds-split'))
+      expect(splitLayout).toHaveLength(1)
+      const railHeading = root.findAll((el) => el.className.includes('vf-triage-rail-heading'))
+      expect(railHeading).toHaveLength(1)
+      expect(railHeading[0]!.textContent).toBe('Views')
+      const subnav = root.findAll((el) => el.className.split(/\s+/).includes('vf-ds-subnav'))
+      expect(subnav).toHaveLength(1)
+      const subnavBtns = root.findAll((el) => el.className.split(/\s+/).includes('vf-ds-subnav-btn'))
+      expect(subnavBtns).toHaveLength(4)
+
+      const viewBtns = root.findAll((el) => el.dataset.savedView !== undefined)
+      expect(viewBtns.map((b) => b.findAll((c) => c.className.includes('vf-triage-view-label'))[0]!.textContent)).toEqual([
+        'Action Needed',
+        'High / Critical',
+        'Resolved',
+        'All Items',
+      ])
       expect(root.findAll((el) => el.dataset.savedView === 'action_needed')[0]!.textContent).toContain('2')
       expect(root.findAll((el) => el.dataset.savedView === 'high_critical')[0]!.textContent).toContain('2')
       expect(root.findAll((el) => el.dataset.savedView === 'resolved')[0]!.textContent).toContain('1')
       expect(root.findAll((el) => el.dataset.savedView === 'all')[0]!.textContent).toContain('3')
 
+      // Right content pane toolbar (.vf-ds-toolbar) contains primary + New Issue button (.vf-ds-btn-primary)
+      const toolbar = root.findAll((el) => el.className.includes('vf-ds-toolbar'))[0]!
+      expect(toolbar).toBeDefined()
+      const newIssueBtn = toolbar.findAll((el) => el.dataset.action === 'toggle-create-form')[0]!
+      expect(newIssueBtn.className).toContain('vf-ds-btn-primary')
+      expect(newIssueBtn.textContent).toBe('+ New Issue')
+
+      // Bordered table-wrap issue list with 4-bar severity meters (.vf-ds-sev-meter) and outline actions
+      expect(root.findAll((el) => el.className.includes('vf-ds-table-wrap'))).toHaveLength(1)
       const cards = root.findAll((el) => el.dataset.triageId !== undefined && el.tagName === 'ARTICLE')
       expect(cards).toHaveLength(3)
-      const sevDots = root.findAll((el) => el.className.includes('vf-triage-sev-dot'))
-      expect(sevDots).toHaveLength(3)
+      const sevMeters = root.findAll((el) => el.className.includes('vf-ds-sev-meter'))
+      expect(sevMeters).toHaveLength(3)
       const sevSrLabels = root.findAll((el) => el.className.includes('vf-triage-sr-only'))
       expect(sevSrLabels.map((el) => el.textContent)).toEqual([
         'Critical severity',
@@ -913,18 +944,24 @@ describe('mountTriagePage live UI and CRUD flows', () => {
     })
   })
 
-  it('enforces color-scheme: dark, top-level [hidden] display:none !important, :focus-visible outlines, unclipped select sizing, flat hairline system, and zero content:; typos in triage.css', () => {
-    expect(triageCss).toContain('color-scheme: dark;')
+  it('enforces Light/Dark semantic tokens, color-scheme: inherit, top-level [hidden] display:none !important, :focus-visible outlines, unclipped select sizing, and zero hardcoded dark colors in triage.css', () => {
+    expect(triageCss).toContain('color-scheme: inherit;')
+    expect(triageCss).not.toContain('color-scheme: dark')
     expect(triageCss).toMatch(/^\[hidden\],/m)
     expect(triageCss).toContain('.vf-triage-root [hidden]')
     expect(triageCss).toContain('.vf-triage-btn[hidden]')
     expect(triageCss).toContain('display: none !important;')
     expect(triageCss).toContain(':focus-visible')
-    expect(triageCss).toContain('outline: 2px solid #34d399;')
+    expect(triageCss).toContain('outline: 2px solid var(--accent-bright);')
     expect(triageCss).not.toContain('outline: none')
     expect(triageCss).not.toMatch(/content:\s*;/)
-    expect(triageCss).toContain('rgba(255, 255, 255, 0.06)')
-    expect(triageCss).toContain('rgba(255, 255, 255, 0.03)')
+    expect(triageCss).toContain('var(--bg-surface)')
+    expect(triageCss).toContain('var(--bg-elevated)')
+    expect(triageCss).toContain('var(--border-subtle)')
+    expect(triageCss).toContain('var(--text-primary)')
+    expect(triageCss).toContain('var(--cta-primary-bg')
+    expect(triageCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(triageCss).not.toContain('rgba(')
     expect(triageCss).toContain('.vf-triage-root select.vf-triage-inline-select')
     expect(triageCss).toContain('height: 30px;')
     expect(triageCss).toContain('padding: 0 8px;')
