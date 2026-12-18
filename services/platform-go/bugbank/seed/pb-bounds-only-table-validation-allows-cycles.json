@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounds-only-table-validation-allows-cycles",
+  "bank": "production",
+  "language": "Rust",
+  "class": "bounds-only-table-validation-allows-cycles",
+  "category": "api-contract",
+  "trigger": "Deserializing parent-child table checks bounds without verifying acyclicity.",
+  "guard_missing": "Validate non-self child precedes parent or detect traversal cycles.",
+  "root_cause": "Split table decode checks bounds only, allowing cycles that hang traversal.",
+  "example": "BPE split table has two entries pointing mutually, causing infinite loops.",
+  "fix_example": "Validate non-self child precedes parent on decode or reject non-decreasing steps.",
+  "trap": "Table comes from trusted static data or is topologically verified.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/rust-gems",
+    "pr_number": 175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/rust-gems/pull/175#discussion_r4465813984 at crates/bpe/src/byte_pair_encoding.rs:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

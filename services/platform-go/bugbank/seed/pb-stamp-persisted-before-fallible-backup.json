@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stamp-persisted-before-fallible-backup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stamp-persisted-before-fallible-backup",
+  "category": "data-integrity",
+  "trigger": "Backup routine advances and persists the database stamp before performing the backup and audit sync.",
+  "guard_missing": "Persist the stamp only after backup and audit sync operations succeed.",
+  "root_cause": "Persisting the DB stamp before backup and audit sync leaves the stamp advanced if either step fails.",
+  "example": "Calling stamp() before backup() leaves the stamp advanced if backup() fails, causing future runs to skip it.",
+  "fix_example": "Call self.stamp() only after backup() and audit::sync() succeed.",
+  "trap": "The stamp represents an in-progress lock or lease that is rolled back on failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agnesoft/agdb",
+    "pr_number": 2238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/agnesoft/agdb/pull/2238#discussion_r4806710852 at agdb_server/src/db_pool.rs:244.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-is-empty-checks-impossible-zero-length",
+  "bank": "production",
+  "language": "Rust",
+  "class": "is-empty-checks-impossible-zero-length",
+  "category": "api-contract",
+  "trigger": "An is_empty helper checks length equals zero on a type whose minimum length is positive.",
+  "guard_missing": "Check for the sentinel or minimum-length representation instead of comparing length to zero.",
+  "root_cause": "is_empty() checks len() == 0 on a packed type whose minimum representable length is 2.",
+  "example": "A packed n-gram stores length minus two, so len() is always at least two and is_empty() is always false.",
+  "fix_example": "pub fn is_empty(&self) -> bool { self.0 == Self::default().0 }",
+  "trap": "Not a bug when the type can genuinely represent zero-length values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/rust-gems",
+    "pr_number": 138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/rust-gems/pull/138#discussion_r3580859131 at crates/sparse-ngrams/src/ngram.rs:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

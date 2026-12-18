@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-error-aborts-reconnect-recovery",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-error-aborts-reconnect-recovery",
+  "category": "error-handling",
+  "trigger": "Closing a disconnected handle during reconnect returns an error such as ENODEV",
+  "guard_missing": "Logging the close error and continuing to reopen the connection",
+  "root_cause": "Returning an error from closing a disconnected handle aborts reconnect before attempting to reopen the device.",
+  "example": "A USB-serial reconnect helper returns on close error instead of calling connect",
+  "fix_example": "Log the close error and continue calling connect so link recovery can reopen the device.",
+  "trap": "Close failure indicates an unrecoverable hardware fault where reconnecting is unsafe",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grid-x/modbus",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexjoedt (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/grid-x/modbus/pull/123#discussion_r3099620615 at serial.go:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

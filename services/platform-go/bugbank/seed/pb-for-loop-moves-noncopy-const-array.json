@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-for-loop-moves-noncopy-const-array",
+  "bank": "production",
+  "language": "Rust",
+  "class": "for-loop-moves-noncopy-const-array",
+  "category": "api-contract",
+  "trigger": "For loop iterates by value over a const array of non-Copy structs",
+  "guard_missing": "Iterate by reference using .iter() or &ARRAY instead of moving elements",
+  "root_cause": "Iterating a `const` array by value moves non-`Copy` elements, causing a Rust compilation error.",
+  "example": "for dep in DEPENDENCIES moves non-Copy Dependency values and fails compilation",
+  "fix_example": "Iterate by reference using `.iter()` or `&ARRAY` instead of moving elements.",
+  "trap": "Element type implements `Copy` or array is iterated via `.iter()`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "parallaxsecond/rust-tss-esapi",
+    "pr_number": 651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/parallaxsecond/rust-tss-esapi/pull/651#discussion_r3327274771 at tss-esapi-sys/build.rs:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

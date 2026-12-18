@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsafe-refcell-hashmap-ref-dangles-rehash",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsafe-refcell-hashmap-ref-dangles-rehash",
+  "category": "resource-lifecycle",
+  "trigger": "A cache returns an unsafe reference from a `RefCell` `HashMap` before later inserts rehash.",
+  "guard_missing": "Boxing cached values or returning owned clones instead of raw-pointer references.",
+  "root_cause": "Returning an unsafe reference from a `RefCell` `HashMap` lets later inserts rehash and dangle.",
+  "example": "Second `get_or_insert` call rehashes the `HashMap`, leaving the first returned reference dangling.",
+  "fix_example": "Store heap-allocated `Box` values in the `HashMap` or return owned clones.",
+  "trap": "The map is pre-sized and never mutated after references are handed out.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "starkware-libs/cairo_native",
+    "pr_number": 1557,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gabrielbosio (Apache-2.0); verbatim comment not stored. Source: https://github.com/starkware-libs/cairo_native/pull/1557#discussion_r2880604799 at src/utils/sierra_gen.rs:429.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

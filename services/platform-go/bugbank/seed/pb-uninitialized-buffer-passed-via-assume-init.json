@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uninitialized-buffer-passed-via-assume-init",
+  "bank": "production",
+  "language": "Rust",
+  "class": "uninitialized-buffer-passed-via-assume-init",
+  "category": "resource-lifecycle",
+  "trigger": "Heap buffer from `new_uninit` is passed via `assume_init_mut` before initialization.",
+  "guard_missing": "Initialize every element or accept `MaybeUninit` before creating mutable slice reference.",
+  "root_cause": "Calling `assume_init_mut` on newly allocated `Box::new_uninit` slice creates reference to uninitialized memory.",
+  "example": "Calling `heap.assume_init_mut()` on `Box::new_uninit()` triggers undefined behavior in Rust.",
+  "fix_example": "Initialize every array element before calling `assume_init_mut`, or pass `MaybeUninit` to constructor.",
+  "trap": "Buffer is fully initialized before calling `assume_init_mut`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raviqqe/stak",
+    "pr_number": 3762,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/raviqqe/stak/pull/3762#discussion_r3400199641 at sac/src/lib.rs:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

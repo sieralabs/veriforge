@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-toggle-selection-decoupled-from-confirm-index",
+  "bank": "production",
+  "language": "Go",
+  "class": "toggle-selection-decoupled-from-confirm-index",
+  "category": "ui-state",
+  "trigger": "Toggle marks an item flag while confirm activates the cursor index instead.",
+  "guard_missing": "Resolving confirm from the marked item or having toggle invoke selection.",
+  "root_cause": "Toggle updates `IsCurrent` visually while `Select` activates `visibleItems[selectedIdx]`, ignoring the marked item.",
+  "example": "Space marks item A, moving to B and pressing Enter activates B while A stays marked.",
+  "fix_example": "Resolve `Select` from the item with `IsCurrent` set, or have toggle invoke `Select`.",
+  "trap": "Confirm reads the marked item state or toggle immediately activates the highlighted item.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "genai-io/san",
+    "pr_number": 85,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yanmxa (Apache-2.0); verbatim comment not stored. Source: https://github.com/genai-io/san/pull/85#discussion_r3348296157 at internal/app/input/on_provider.go:550.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

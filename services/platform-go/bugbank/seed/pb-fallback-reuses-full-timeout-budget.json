@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-reuses-full-timeout-budget",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fallback-reuses-full-timeout-budget",
+  "category": "concurrency",
+  "trigger": "A sequential fallback request executes after an initial request fails or rejects.",
+  "guard_missing": "Subtract elapsed time from the original timeout budget before issuing the fallback.",
+  "root_cause": "Sequential fallback request reuses full timeout_ms instead of remaining budget, doubling total request duration.",
+  "example": "Fallback POST reuses full timeout_ms after SSZ rejection, doubling total request duration.",
+  "fix_example": "Subtract elapsed time from timeout_ms and pass remaining duration to the fallback request.",
+  "trap": "When the fallback runs concurrently or has its own independent deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Commit-Boost/commit-boost-client",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ninaiiad (Apache-2.0); verbatim comment not stored. Source: https://github.com/Commit-Boost/commit-boost-client/pull/468#discussion_r3577481024 at crates/pbs/src/mev_boost/submit_block.rs:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

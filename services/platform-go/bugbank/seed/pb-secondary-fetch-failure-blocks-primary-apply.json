@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-fetch-failure-blocks-primary-apply",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "secondary-fetch-failure-blocks-primary-apply",
+  "category": "error-handling",
+  "trigger": "Primary state and secondary history fetches share a fail-fast Promise.all.",
+  "guard_missing": "Apply primary state independently regardless of secondary history fetch failures.",
+  "root_cause": "Awaiting secondary history before applying primary state blocks recovery on history failure.",
+  "example": "One failed historical revision request prevents applying the loaded active revision.",
+  "fix_example": "Apply primary active state before fetching history, or handle history errors independently.",
+  "trap": "Operations that atomically require all secondary records to be consistent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wanaku-ai/wanaku",
+    "pr_number": 2399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orpiske (Apache-2.0); verbatim comment not stored. Source: https://github.com/wanaku-ai/wanaku/pull/2399#discussion_r4887988138 at ui/admin/src/Pages/Evaluators/EvaluatorsPage.tsx:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

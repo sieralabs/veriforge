@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-llm-output-rendered-as-html",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-llm-output-rendered-as-html",
+  "category": "security",
+  "trigger": "Untrusted remote LLM response rendered directly via dangerouslySetInnerHTML",
+  "guard_missing": "Missing HTML escaping or sanitization before rendering model output",
+  "root_cause": "Untrusted remote LLM response text is rendered directly via dangerouslySetInnerHTML, enabling script execution.",
+  "example": "Remote AI returns script or HTML payload that executes in chat UI",
+  "fix_example": "HTML-escape or sanitize remote model output before rendering it into the chat UI.",
+  "trap": "Output is rendered as plain text or sanitized with DOMPurify",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alienx5499/SortVision",
+    "pr_number": 828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alienx5499/SortVision/pull/828#discussion_r3077745469 at SortVision/src/components/chatbot/assistantEngine/resolvers/remoteResponse.js:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

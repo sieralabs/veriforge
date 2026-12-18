@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-assertion-skips-runtime-string-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "type-assertion-skips-runtime-string-check",
+  "category": "api-contract",
+  "trigger": "An unknown config object is cast via TypeScript type assertion and its property is returned.",
+  "guard_missing": "Runtime typeof check verifying the extracted property is actually a string before returning it.",
+  "root_cause": "TypeScript type assertion on unknown input skips runtime type checking, returning non-string values.",
+  "example": "Casting a parsed YAML object to an interface and returning .entity without checking typeof === string.",
+  "fix_example": "typeof val === 'string' ? val : undefined",
+  "trap": "When input is already validated by a runtime schema parser before the helper is called.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "troinine/ha-weather-forecast-card",
+    "pr_number": 172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/troinine/ha-weather-forecast-card/pull/172#discussion_r3542474535 at src/helpers.ts:298.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

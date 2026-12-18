@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-name-filepath-join-traversal",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsanitized-name-filepath-join-traversal",
+  "category": "security",
+  "trigger": "Interpolating an unsanitized user-supplied name into `filepath.Join` for file storage.",
+  "guard_missing": "Rejecting path separators and dot-dot segments before joining the filename.",
+  "root_cause": "Interpolating unsanitized user names into `filepath.Join` allows path traversal outside the credential store.",
+  "example": "Passing `../tmp/evil` as a server name writes credential files outside the store.",
+  "fix_example": "Validate the name against an allowlist or reject path separators and dot-dot segments.",
+  "trap": "The name is strictly validated against a safe character allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 518,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/518#discussion_r4057469940 at forge-cli/cmd/mcp_login.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

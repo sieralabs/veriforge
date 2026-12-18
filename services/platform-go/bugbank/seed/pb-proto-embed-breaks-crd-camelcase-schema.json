@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proto-embed-breaks-crd-camelcase-schema",
+  "bank": "production",
+  "language": "Go",
+  "class": "proto-embed-breaks-crd-camelcase-schema",
+  "category": "api-contract",
+  "trigger": "Kubernetes API struct embeds a protobuf-generated type with snake_case JSON tags",
+  "guard_missing": "Wrapper struct or custom marshaling preserving camelCase CRD field names",
+  "root_cause": "Embedding a protobuf struct with snake_case JSON tags changes generated CRD schemas from camelCase to snake_case.",
+  "example": "Embedding an Istio proto struct in a CRD causes controller-gen to emit snake_case schema fields",
+  "fix_example": "Use a wrapper struct or custom marshaling that preserves camelCase CRD field names.",
+  "trap": "CRD schema intentionally uses snake_case field names matching the embedded protobuf.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "knative/operator",
+    "pr_number": 2269,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houshengbo (Apache-2.0); verbatim comment not stored. Source: https://github.com/knative/operator/pull/2269#discussion_r3080108975 at pkg/apis/operator/base/ingressconfiguration.go:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

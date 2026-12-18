@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-only-import-erases-di-token",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "type-only-import-erases-di-token",
+  "category": "api-contract",
+  "trigger": "A dependency-injected class is imported using TypeScript type-only syntax.",
+  "guard_missing": "Use a runtime value import for classes referenced as dependency injection tokens.",
+  "root_cause": "Using a TypeScript type-only import for an injected class erases its runtime token, causing DI to resolve undefined.",
+  "example": "A service uses `import { type QueueService }`, erasing its metadata token so injection resolves to `undefined`.",
+  "fix_example": "Import the dependency-injected class as a value import instead of a type-only import.",
+  "trap": "Not a bug when the symbol is only used for type annotations, never runtime reflection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "team9ai/team9",
+    "pr_number": 46,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/team9ai/team9/pull/46#discussion_r3117780834 at apps/server/apps/gateway/src/im/messages/messages.service.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

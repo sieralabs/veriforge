@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shutdown-waits-on-unstarted-worker-channel",
+  "bank": "production",
+  "language": "Go",
+  "class": "shutdown-waits-on-unstarted-worker-channel",
+  "category": "concurrency",
+  "trigger": "Shutdown waits on a worker completion channel when the worker was never started.",
+  "guard_missing": "Guard shutdown channel wait with a started flag for unstarted background workers.",
+  "root_cause": "Shutdown waits on a worker done channel even when the worker was never started.",
+  "example": "Server allocates background reaper at init, skips starting it, then blocks on its done channel.",
+  "fix_example": "Guard the channel wait with a started flag or only construct the worker when started.",
+  "trap": "The worker goroutine is always started whenever non-nil or channel is pre-closed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Duragraph/duragraph",
+    "pr_number": 219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Duragraph/duragraph/pull/219#discussion_r3688740499 at controlplane/server/server.go:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-oauth-callback-omits-redirect-uri-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "oauth-callback-omits-redirect-uri-validation",
+  "category": "security",
+  "trigger": "An OAuth callback handler accepts `redirect_uri` without checking registered URIs.",
+  "guard_missing": "Exact-match validation of `redirect_uri` against pre-registered client URIs.",
+  "root_cause": "Accepting `redirect_uri` without validating against pre-registered client URIs enables open redirects.",
+  "example": "An unvalidated `redirect_uri` lets attackers intercept authorization codes or trigger open redirects.",
+  "fix_example": "Validate that incoming `redirect_uri` exactly matches one of the client's registered URIs.",
+  "trap": "Flows using a fixed server-configured redirect URI rather than a request parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/aks-mcp",
+    "pr_number": 202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by feiskyer (MIT); verbatim comment not stored. Source: https://github.com/Azure/aks-mcp/pull/202#discussion_r2331694953 at internal/auth/oauth/endpoints.go:852.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

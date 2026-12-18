@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-child-keydown-arms-before-parent-cancel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "child-keydown-arms-before-parent-cancel",
+  "category": "ui-state",
+  "trigger": "A child keydown handler arms activation before parent keydown callbacks can cancel it.",
+  "guard_missing": "Check parent cancellation or handled state before arming or executing keyup activation.",
+  "root_cause": "Child keydown arms spacePressed before bubbling, so keyup triggers click even if parent cancels.",
+  "example": "Pressing Space sets spacePressed on the link before bubbling; keyup clicks even if parent called preventDefault.",
+  "fix_example": "Check parent cancellation or handled state before arming or executing keyup activation.",
+  "trap": "Parent keydown handlers cannot cancel child link activation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevExpress/DevExtreme",
+    "pr_number": 36908,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DevExpress/DevExtreme/pull/36908#discussion_r4843227290 at packages/devextreme/js/__internal/grids/grid_core/editing/editing.ts:2654.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

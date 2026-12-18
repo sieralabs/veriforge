@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-regex-match-group",
+  "bank": "production",
+  "language": "Python",
+  "class": "unchecked-regex-match-group",
+  "category": "error-handling",
+  "trigger": "Input string fails to match the regular expression pattern",
+  "guard_missing": "Missing None check on regex match result before calling group",
+  "root_cause": "Calling group on a regex match result without checking for None raises AttributeError on non-matching input.",
+  "example": "Calling re.match(pattern, text).group(0) raises AttributeError when input does not match",
+  "fix_example": "Check that the regex match result is not None before calling group on it.",
+  "trap": "Input format is guaranteed to match the pattern by prior validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conda/grayskull",
+    "pr_number": 518,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by msarahan (Apache-2.0); verbatim comment not stored. Source: https://github.com/conda/grayskull/pull/518#discussion_r1447858724 at grayskull/strategy/py_base.py:550.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

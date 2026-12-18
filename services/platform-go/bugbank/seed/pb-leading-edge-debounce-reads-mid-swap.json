@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-leading-edge-debounce-reads-mid-swap",
+  "bank": "production",
+  "language": "Go",
+  "class": "leading-edge-debounce-reads-mid-swap",
+  "category": "concurrency",
+  "trigger": "A file watcher debounces on the leading edge, reloading before an atomic symlink swap finishes.",
+  "guard_missing": "Debounce on the trailing edge by rearming the timer on each event.",
+  "root_cause": "Leading-edge debouncing triggers reload on the first ConfigMap swap event while ..data still points to the old directory.",
+  "example": "A ConfigMap update burst triggers reload on the first event while ..data still points old.",
+  "fix_example": "Rearm a trailing-edge timer on every relevant event and reload only after the event burst settles.",
+  "trap": "Not a bug when single-file writes are atomic without multi-event bursts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "falcosecurity/falco-talon",
+    "pr_number": 799,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Issif (Apache-2.0); verbatim comment not stored. Source: https://github.com/falcosecurity/falco-talon/pull/799#discussion_r3938305857 at cmd/server.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-abi-tag-in-lib-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-abi-tag-in-lib-path",
+  "category": "api-contract",
+  "trigger": "A script hardcodes a CPython ABI tag and platform suffix in a shared library path.",
+  "guard_missing": "Locate the extension via normal import or a wildcard glob for the module prefix.",
+  "root_cause": "Hardcoding a CPython ABI tag and platform suffix in a library path breaks on other environments.",
+  "example": "Checking a fixed .cpython-311-x86_64-linux-gnu.so path fails on other Python versions or architectures.",
+  "fix_example": "Locate the extension via normal import or a wildcard glob for the module prefix.",
+  "trap": "The script targets a single pinned container image with a fixed Python version and architecture.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EfficientMoE/MoE-Infinity",
+    "pr_number": 75,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/EfficientMoE/MoE-Infinity/pull/75#discussion_r2937438201 at docker/verify_build.py:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

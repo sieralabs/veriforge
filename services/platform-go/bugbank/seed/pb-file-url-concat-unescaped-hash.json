@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-url-concat-unescaped-hash",
+  "bank": "production",
+  "language": "Go",
+  "class": "file-url-concat-unescaped-hash",
+  "category": "api-contract",
+  "trigger": "Filesystem path containing '#' is concatenated into a file:// URL without percent-encoding.",
+  "guard_missing": "Percent-encode reserved URL characters or use url.URL/pathToFileURL when building file:// URLs.",
+  "root_cause": "Concatenating paths containing '#' into a file:// URL creates a URL fragment instead of escaping.",
+  "example": "\"file:///\" + filepath.ToSlash(abs) turns /dir/with#hash/schema.json into fragment #hash/schema.json.",
+  "fix_example": "Build the file:// URL using url.URL with Path set so '#' is percent-encoded.",
+  "trap": "Not a bug when using standard URL constructors that escape path segments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pb33f/libopenapi-validator",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daveshanley (MIT); verbatim comment not stored. Source: https://github.com/pb33f/libopenapi-validator/pull/365#discussion_r4890575591 at helpers/schema_compiler.go:467.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

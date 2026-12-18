@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aggregate-includes-unauthorized-entries",
+  "bank": "production",
+  "language": "Rust",
+  "class": "aggregate-includes-unauthorized-entries",
+  "category": "data-integrity",
+  "trigger": "Computing aggregate over collection before filtering out unauthorized or unrecognized entries.",
+  "guard_missing": "Check membership against authorized set before including item in aggregate.",
+  "root_cause": "Computing minimum target across all precommits before filtering unauthorized voters corrupts base.",
+  "example": "Selecting minimum target from all submitted votes without filtering valid voters.",
+  "fix_example": "Filter precommits against authorized voter set before computing minimum target.",
+  "trap": "All collection items were already validated against authorized set before aggregation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paritytech/finality-grandpa",
+    "pr_number": 152,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by davxy (Apache-2.0); verbatim comment not stored. Source: https://github.com/paritytech/finality-grandpa/pull/152#discussion_r862520508 at src/lib.rs:465.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-transactional-table-rebuild",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-transactional-table-rebuild",
+  "category": "data-integrity",
+  "trigger": "Derived table is cleared and repopulated in a batch without an explicit transaction.",
+  "guard_missing": "Delete-and-insert rebuild is not wrapped in a transaction or savepoint.",
+  "root_cause": "Clearing and repopulating a derived table in one batch without a transaction leaves partial data on failure.",
+  "example": "Table delete and repopulation statements run without a transaction, leaving partial data on error.",
+  "fix_example": "Wrap the delete and insert statements in an explicit transaction or savepoint with rollback on error.",
+  "trap": "Not a bug if database driver automatically wraps multi-statement batches in a transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "utensils/nxv",
+    "pr_number": 46,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/utensils/nxv/pull/46#discussion_r3411717884 at src/db/mod.rs:856.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

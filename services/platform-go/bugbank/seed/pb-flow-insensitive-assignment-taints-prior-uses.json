@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flow-insensitive-assignment-taints-prior-uses",
+  "bank": "production",
+  "language": "Go",
+  "class": "flow-insensitive-assignment-taints-prior-uses",
+  "category": "api-contract",
+  "trigger": "Static analyzer collects all assignments before checking uses without program order.",
+  "guard_missing": "No flow-sensitive tracking or exclusion of reassigned variables.",
+  "root_cause": "Collecting all assignments first lets later assignments retroactively taint earlier uses.",
+  "example": "Assigning p = Probes() after using &User{} suppresses the earlier diagnostic.",
+  "fix_example": "Track bindings flow-sensitively at each use or exclude reassigned locals from classification.",
+  "trap": "Not a bug when variables are immutable or single-assignment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skudra-go/ant",
+    "pr_number": 18,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/skudra-go/ant/pull/18#discussion_r4485956146 at tools/antvet/analyzer/analyzer.go:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

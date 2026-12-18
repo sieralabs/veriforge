@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-wrapper-overwrites-caller-abort-signal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timeout-wrapper-overwrites-caller-abort-signal",
+  "category": "concurrency",
+  "trigger": "Timeout wrapper spreads options and overwrites signal with its own.",
+  "guard_missing": "Forward or combine the caller abort signal with the timeout controller.",
+  "root_cause": "Setting signal after spreading init silently overwrites caller AbortSignal, breaking cancellation.",
+  "example": "Passing `{ ...init, signal: timeout.signal }` drops the caller's abort signal.",
+  "fix_example": "Forward init?.signal abort events to the controller or combine using AbortSignal.any.",
+  "trap": "Not a bug when the wrapper forbids or composes caller signals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snapshot-labs/snapshot.js",
+    "pr_number": 1225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/snapshot-labs/snapshot.js/pull/1225#discussion_r3743817363 at src/utils/provider.ts:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

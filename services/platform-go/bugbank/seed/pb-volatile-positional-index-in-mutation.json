@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-volatile-positional-index-in-mutation",
+  "bank": "production",
+  "language": "Python",
+  "class": "volatile-positional-index-in-mutation",
+  "category": "concurrency",
+  "trigger": "Concurrent list queries rebuild positional index mappings before a destructive command runs.",
+  "guard_missing": "Resolve a stable unique identifier instead of passing raw positional index.",
+  "root_cause": "Intervening list queries rebuild positional index mappings before destructive command executes, hitting wrong item.",
+  "example": "Passing bare list index to delete rule after another session renumbers items.",
+  "fix_example": "Resolve stable unique identifier instead of passing raw positional index to mutations.",
+  "trap": "Index is resolved atomically against stable identifier in same command.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wiresage/mikrotik-mcp",
+    "pr_number": 164,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeff-claude-bot (MIT); verbatim comment not stored. Source: https://github.com/wiresage/mikrotik-mcp/pull/164#discussion_r4126545856 at src/mcp_mikrotik/scope/firewall_nat.py:307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

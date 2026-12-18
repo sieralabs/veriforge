@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-loop-resends-request-on-mismatch",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-loop-resends-request-on-mismatch",
+  "category": "api-contract",
+  "trigger": "A transport receives a mismatched response and the outer loop calls Send again",
+  "guard_missing": "Continuing only the read path without retransmitting the request payload",
+  "root_cause": "Retrying Send on a mismatched response retransmits the request on every iteration, duplicating non-idempotent write operations.",
+  "example": "A client retries Send on wrong slave ID, executing write requests multiple times",
+  "fix_example": "Keep reading inside the transport read path until the expected response arrives or the deadline expires.",
+  "trap": "The protocol requires full request retransmission on every mismatch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grid-x/modbus",
+    "pr_number": 77,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexjoedt (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/grid-x/modbus/pull/77#discussion_r2989956578 at client.go:641.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-segment-match-misses-multi-segment-prefix",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "first-segment-match-misses-multi-segment-prefix",
+  "category": "api-contract",
+  "trigger": "Route matcher inspects only first path segment when prefixes span multiple segments.",
+  "guard_missing": "Match configured prefixes against full pathname on segment boundaries, preferring longest.",
+  "root_cause": "Route matcher inspects only first segment, missing configured multi-segment locale prefixes.",
+  "example": "Referer starting with /en/us misses two-segment locale prefix, falling back to default.",
+  "fix_example": "Match configured prefixes against full pathname on segment boundaries, preferring longest match.",
+  "trap": "Prefixes are strictly constrained to single path segments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigcommerce/catalyst",
+    "pr_number": 3206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bigcommerce/catalyst/pull/3206#discussion_r4011776727 at core/i18n/locale-routing.ts:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

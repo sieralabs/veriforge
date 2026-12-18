@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dimension-product-overflows-bounds-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "dimension-product-overflows-bounds-check",
+  "category": "security",
+  "trigger": "Multiplying 32-bit dimensions in signed int64 before checking pixel limit.",
+  "guard_missing": "Enforce per-dimension bounds or overflow-checked multiplication before product check.",
+  "root_cause": "Multiplying 32-bit dimensions in int64 overflows negative, bypassing pixel limit.",
+  "example": "Forged PNG declares max uint32 dimensions; product wraps negative, bypasses limit.",
+  "fix_example": "Enforce per-dimension upper bound or division check before multiplying dimensions.",
+  "trap": "Dimensions are already validated as 16-bit or bounded before multiplication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 532,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/532#discussion_r4101100323 at forge-core/runtime/media_limits.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

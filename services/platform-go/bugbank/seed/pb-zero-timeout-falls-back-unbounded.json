@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-timeout-falls-back-unbounded",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-timeout-falls-back-unbounded",
+  "category": "concurrency",
+  "trigger": "Callers pass zero or negative timeout to a client initialization helper.",
+  "guard_missing": "Fall back to a positive default timeout when caller timeout is non-positive.",
+  "root_cause": "Non-positive timeout skips context.WithTimeout, leaving Grant calls unbounded on context.Background().",
+  "example": "Client skips context.WithTimeout when timeout <= 0, leaving remote calls unbounded on context.Background.",
+  "fix_example": "timeout := c.timeout; if timeout <= 0 { timeout = defaultTimeout }; ctx, cancel := context.WithTimeout(c.ctx, timeout)",
+  "trap": "Caller explicitly passes a bounded parent context or intends an infinite timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dubbogo/gost",
+    "pr_number": 146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Alanxtl (Apache-2.0); verbatim comment not stored. Source: https://github.com/dubbogo/gost/pull/146#discussion_r3828836431 at database/kv/etcd/v3/client.go:245.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

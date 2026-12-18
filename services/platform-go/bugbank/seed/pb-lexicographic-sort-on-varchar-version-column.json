@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexicographic-sort-on-varchar-version-column",
+  "bank": "production",
+  "language": "Go",
+  "class": "lexicographic-sort-on-varchar-version-column",
+  "category": "data-integrity",
+  "trigger": "Ordering a VARCHAR version column with ORDER BY DESC sorts lexicographically instead of numerically",
+  "guard_missing": "Order by a numeric or timestamp column rather than a string version column",
+  "root_cause": "Ordering a VARCHAR version column with ORDER BY DESC sorts lexicographically, placing \"2\" ahead of \"10\".",
+  "example": "ORDER BY version DESC on VARCHAR puts version 2 ahead of version 10",
+  "fix_example": "Order by a numeric or timestamp column such as created_at DESC instead of a string version.",
+  "trap": "Version strings are zero-padded or fixed-width so lexicographic order matches numeric order.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Duragraph/duragraph",
+    "pr_number": 224,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Duragraph/duragraph/pull/224#discussion_r3781304275 at controlplane/endpoints/assistants_graph.go:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

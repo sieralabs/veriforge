@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untyped-maxuint32-overflows-32bit-int",
+  "bank": "production",
+  "language": "Go",
+  "class": "untyped-maxuint32-overflows-32bit-int",
+  "category": "api-contract",
+  "trigger": "Comparing a signed int length against untyped math.MaxUint32 fails compilation on 32-bit architectures.",
+  "guard_missing": "Cast len(data) to uint64 before comparing against math.MaxUint32.",
+  "root_cause": "Comparing signed int len(data) against untyped math.MaxUint32 forces MaxUint32 to int, overflowing 32-bit int.",
+  "example": "if len(data) > math.MaxUint32 forces MaxUint32 to int, overflowing 32-bit int at compile time.",
+  "fix_example": "Cast len(data) to uint64 before comparing against math.MaxUint32.",
+  "trap": "Build tags restrict the file to 64-bit architectures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CrowdStrike/csproto",
+    "pr_number": 218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wmorgan6796 (MIT); verbatim comment not stored. Source: https://github.com/CrowdStrike/csproto/pull/218#discussion_r4469712314 at lazyproto/decode_result.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

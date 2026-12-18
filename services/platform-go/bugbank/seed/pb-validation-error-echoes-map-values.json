@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-validation-error-echoes-map-values",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-error-echoes-map-values",
+  "category": "security",
+  "trigger": "A map key-collision error formats both conflicting values into the returned error message.",
+  "guard_missing": "Omitting raw map values from error messages when keys may hold secrets.",
+  "root_cause": "Formatting both conflicting map values into the collision error message exposes sensitive volume attributes to callers.",
+  "example": "Returning fmt.Errorf('values %q vs %q', existing, v) on attribute collision leaks account keys to callers.",
+  "fix_example": "Report the colliding key name in the error message without interpolating the raw map values.",
+  "trap": "Map values known to be non-sensitive public enum or configuration identifiers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/blob-csi-driver",
+    "pr_number": 2603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/blob-csi-driver/pull/2603#discussion_r3701092592 at pkg/blob/blob.go:1512.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

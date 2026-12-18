@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slice-length-instead-of-capacity",
+  "bank": "production",
+  "language": "Go",
+  "class": "slice-length-instead-of-capacity",
+  "category": "resource-lifecycle",
+  "trigger": "A slice is preallocated with non-zero length instead of capacity before appending elements.",
+  "guard_missing": "Pass zero length with target capacity to make instead of non-zero length.",
+  "root_cause": "Preallocating slice with non-zero length leaves nil elements before appended items, causing nil dereference on iteration.",
+  "example": "Rebuilding a slice with make([]*T, n) leaves n nil elements before appended items, panicking on iteration.",
+  "fix_example": "Allocate slice with zero length and target capacity: make([]*T, 0, n).",
+  "trap": "Elements are assigned by index 0..n-1 rather than appended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CrowdStrike/csproto",
+    "pr_number": 218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wmorgan6796 (MIT); verbatim comment not stored. Source: https://github.com/CrowdStrike/csproto/pull/218#discussion_r4469712355 at lazyproto/decode_result.go:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

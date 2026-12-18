@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-invalid-filter-type-silently-broadens-query",
+  "bank": "production",
+  "language": "Go",
+  "class": "invalid-filter-type-silently-broadens-query",
+  "category": "api-contract",
+  "trigger": "A JSON filter field with an unexpected runtime type is silently skipped instead of rejected.",
+  "guard_missing": "Returning a validation error when an optional filter field is present with an invalid type.",
+  "root_cause": "Silently ignoring a failed type assertion on an optional filter field broadens the query instead of failing.",
+  "example": "Type-asserting filter[\"values\"] to []interface{} and omitting the value constraint when the assertion fails.",
+  "fix_example": "if !ok { return nil, fmt.Errorf(\"invalid values type\") }",
+  "trap": "When the field is explicitly documented as ignored when its type does not match.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "turbot/steampipe-plugin-aws",
+    "pr_number": 2786,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/turbot/steampipe-plugin-aws/pull/2786#discussion_r3866707524 at aws/table_aws_tagging_resource.go:236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

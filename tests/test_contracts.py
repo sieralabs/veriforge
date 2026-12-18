@@ -195,7 +195,7 @@ class ContractTests(unittest.TestCase):
         jsonschema.validate({**minimal, "language": "CSS"}, schema)
         seed_dir = ROOT / "services" / "platform-go" / "bugbank" / "seed"
         seed_files = sorted(seed_dir.glob("*.json"))
-        self.assertEqual(len(seed_files), 4730)
+        self.assertEqual(len(seed_files), 5073)
         for seed_path in seed_files:
             with self.subTest(seed=seed_path.name):
                 with seed_path.open("r", encoding="utf-8-sig") as handle:

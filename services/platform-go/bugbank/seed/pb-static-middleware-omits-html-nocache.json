@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-middleware-omits-html-nocache",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "static-middleware-omits-html-nocache",
+  "category": "api-contract",
+  "trigger": "Static middleware serves `index.html` without the `no-cache` header set on SPA fallback.",
+  "guard_missing": "Setting `Cache-Control: no-cache` for HTML files inside static middleware `setHeaders`.",
+  "root_cause": "Static middleware only sets `Cache-Control` on hashed assets, letting HTML use default caching.",
+  "example": "Express sets `no-cache` on catch-all, but `express.static` serves `/index.html` with default caching.",
+  "fix_example": "`if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');` inside `setHeaders`.",
+  "trap": "HTML documents are intentionally cached by a CDN or reverse proxy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TechSquidTV/Cliparr",
+    "pr_number": 125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TechSquidTV/Cliparr/pull/125#discussion_r3336148818 at apps/server/src/app.ts:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

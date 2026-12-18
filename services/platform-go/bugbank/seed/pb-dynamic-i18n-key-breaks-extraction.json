@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-i18n-key-breaks-extraction",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dynamic-i18n-key-breaks-extraction",
+  "category": "api-contract",
+  "trigger": "A runtime template literal or expression is passed to a static translation function.",
+  "guard_missing": "Use static string literal keys instead of runtime-interpolated translation keys.",
+  "root_cause": "Passing a runtime template literal to a translation function prevents static key extraction tools from finding keys.",
+  "example": "Passing `prefix.${mode}` to `t()` prevents i18next from extracting translation keys.",
+  "fix_example": "Use static string literal keys in translation calls instead of runtime-interpolated template strings.",
+  "trap": "Translation keys are dynamically looked up from a pre-validated map of static keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BrightID/BrightID",
+    "pr_number": 1028,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TripleSpeeder (ISC); verbatim comment not stored. Source: https://github.com/BrightID/BrightID/pull/1028#discussion_r879342590 at BrightID/src/components/Connections/ReportReasonModal.tsx:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

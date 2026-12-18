@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-session-load-retains-prior-mode",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conditional-session-load-retains-prior-mode",
+  "category": "ui-state",
+  "trigger": "Session restore initializes optional mode only when present, leaving prior mode active.",
+  "guard_missing": "No else branch to clear the previous mode when the new session omits it.",
+  "root_cause": "Initializing an optional mode only when present in a restored session leaves the prior mode active.",
+  "example": "Navigating to a plain session after a guided tour leaves the old tour active.",
+  "fix_example": "Add an else branch to clear the previous mode when the new session omits it.",
+  "trap": "Not a bug if navigation always reloads the page or resets mode state first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jirikuncar/sqlty",
+    "pr_number": 919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jirikuncar/sqlty/pull/919#discussion_r4474367962 at docs/assets/playground/playground.js:600.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

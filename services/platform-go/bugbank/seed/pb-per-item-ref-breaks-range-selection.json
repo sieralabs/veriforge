@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-item-ref-breaks-range-selection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-item-ref-breaks-range-selection",
+  "category": "ui-state",
+  "trigger": "Shift-click range selection stores last-clicked anchor in per-item component ref instead of shared state",
+  "guard_missing": "Lift selection anchor ref or state to parent list or shared selection store",
+  "root_cause": "Storing the selection anchor in a per-item ref leaves other items with null during Shift-click.",
+  "example": "Each list row initializes its own useRef anchor, so shift-clicking another row always reads null",
+  "fix_example": "Lift the selection anchor state into the parent list or shared selection store.",
+  "trap": "When selection is strictly single-item and no cross-item range exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "team9ai/team9",
+    "pr_number": 101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/team9ai/team9/pull/101#discussion_r3185298137 at apps/client/src/components/channel/MessageItem.tsx:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

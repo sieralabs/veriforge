@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-key-skips-default-value-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "omitted-key-skips-default-value-validation",
+  "category": "api-contract",
+  "trigger": "Validation continues early when a key is omitted, skipping checks on its default value.",
+  "guard_missing": "Running declared validators against the effective default value when a key is omitted.",
+  "root_cause": "Skipping omitted keys with continue bypasses declared validators on their effective default values.",
+  "example": "An omitted array with default [] and a not_empty validator passes validation.",
+  "fix_example": "Run declared validators against the effective default value before continuing on omitted keys.",
+  "trap": "When defaults are statically validated at schema definition time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ros-tooling/generate_parameter_library",
+    "pr_number": 388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tylerjw (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ros-tooling/generate_parameter_library/pull/388#discussion_r4037640094 at generate_parameter_library_py/generate_parameter_library_py/validate_config.py:659.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

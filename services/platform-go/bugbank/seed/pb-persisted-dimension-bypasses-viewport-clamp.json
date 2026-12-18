@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-dimension-bypasses-viewport-clamp",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "persisted-dimension-bypasses-viewport-clamp",
+  "category": "ui-state",
+  "trigger": "Restored UI dimension is applied directly instead of passing through the clamping setter.",
+  "guard_missing": "No viewport bounds clamp when restoring persisted size or on container resize.",
+  "root_cause": "Applying a persisted UI dimension without clamping or resize handling can overflow a smaller viewport.",
+  "example": "A panel height saved on a tall screen overflows a shorter viewport when restored.",
+  "fix_example": "Route restored dimensions through the clamping setter and re-clamp on container resize.",
+  "trap": "Not a bug if restored dimensions are passed through the same clamping setter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jirikuncar/sqlty",
+    "pr_number": 919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jirikuncar/sqlty/pull/919#discussion_r4474368007 at docs/assets/playground/playground.js:613.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

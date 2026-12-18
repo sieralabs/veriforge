@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-input-passes-nonnull-presence-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-input-passes-nonnull-presence-check",
+  "category": "api-contract",
+  "trigger": "Caller passes an empty string or empty bytes for an optional source parameter",
+  "guard_missing": "Presence check only tests for None without rejecting empty values",
+  "root_cause": "Presence check only tests for None, allowing empty strings or bytes to bypass validation.",
+  "example": "Checking url is not None accepts empty string, then if url skips validation",
+  "fix_example": "Reject empty strings and empty byte payloads in the presence check before sending requests.",
+  "trap": "Empty string or bytes is intentionally valid and handled downstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containers/podman-py",
+    "pr_number": 634,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timcoding1988 (Apache-2.0); verbatim comment not stored. Source: https://github.com/containers/podman-py/pull/634#discussion_r4493303944 at podman/domain/images_manager.py:257.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

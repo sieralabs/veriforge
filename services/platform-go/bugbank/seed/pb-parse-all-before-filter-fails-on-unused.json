@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parse-all-before-filter-fails-on-unused",
+  "bank": "production",
+  "language": "Go",
+  "class": "parse-all-before-filter-fails-on-unused",
+  "category": "error-handling",
+  "trigger": "A handler parses or validates every item in a response before selecting one",
+  "guard_missing": "Filter or locate the target item before parsing it",
+  "root_cause": "Parsing every item in a response before filtering by hint fails on unused malformed items.",
+  "example": "A client parses all returned tokens before picking the matching hint, failing on any unused malformed token",
+  "fix_example": "Locate the first item matching the hint before parsing it.",
+  "trap": "When all items in the response are required to be valid regardless of selection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spiffe/go-spiffe",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MarcosDY (Apache-2.0); verbatim comment not stored. Source: https://github.com/spiffe/go-spiffe/pull/461#discussion_r4826572962 at workloadapi/client.go:185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallible-result-fn-unwraps-input-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fallible-result-fn-unwraps-input-error",
+  "category": "error-handling",
+  "trigger": "A function returning Result calls unwrap on a fallible operation over caller input",
+  "guard_missing": "No error propagation with ? or map_err to return Err",
+  "root_cause": "Calling unwrap() on a fallible query inside a Result-returning function panics instead of returning Err on invalid input.",
+  "example": "Calling data.query(path).unwrap() inside a Result-returning handler panics on invalid path",
+  "fix_example": "Propagate the query error with map_err and ? instead of calling unwrap().",
+  "trap": "Not a bug when the operation is provably infallible by prior validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sensoris/semcache",
+    "pr_number": 22,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sensoris/semcache/pull/22#discussion_r2116235204 at src/utils/json_extract.rs:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unencoded-path-segment-in-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unencoded-path-segment-in-url",
+  "category": "api-contract",
+  "trigger": "Branch name or identifier containing slashes is interpolated into a single URL path segment.",
+  "guard_missing": "URL-encoding the interpolated segment or passing it as a query parameter.",
+  "root_cause": "Interpolating an unencoded ref containing slashes into a URL template splits one segment into multiple.",
+  "example": "Template `/commits/${ref}` with `ref='feature/nov'` splits into two path segments.",
+  "fix_example": "Encode ref with `encodeURIComponent` or pass it as a query parameter instead of raw interpolation.",
+  "trap": "Interpolated value is validated to contain no slashes or is intentionally multi-segment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-mssql",
+    "pr_number": 23307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/vscode-mssql/pull/23307#discussion_r4591833600 at extensions/mssql/src/agentPlugins/agentPluginsInstaller.ts:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

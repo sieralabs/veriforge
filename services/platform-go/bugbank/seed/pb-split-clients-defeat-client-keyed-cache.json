@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-clients-defeat-client-keyed-cache",
+  "bank": "production",
+  "language": "Python",
+  "class": "split-clients-defeat-client-keyed-cache",
+  "category": "data-integrity",
+  "trigger": "Separate client instances are passed to functions memoized with the client in the key.",
+  "guard_missing": "Share one client instance across paths or exclude client from key.",
+  "root_cause": "Separate client and read_client instances defeat lru_cache functions that include the client in their key.",
+  "example": "Read path uses retry-configured client while save path uses default client, causing unretried cache misses.",
+  "fix_example": "Share one client instance across read and write paths or exclude client from cache keys.",
+  "trap": "Cache key omits the client object or both paths share one client.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/amazon-s3-find-and-forget",
+    "pr_number": 505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matteofigus (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/amazon-s3-find-and-forget/pull/505#discussion_r4915319419 at backend/ecs_tasks/delete_files/main.py:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

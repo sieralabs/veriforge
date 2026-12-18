@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promoted-field-in-go-struct-literal",
+  "bank": "production",
+  "language": "Go",
+  "class": "promoted-field-in-go-struct-literal",
+  "category": "api-contract",
+  "trigger": "Initializing embedded struct fields directly as top-level keys in a Go struct literal",
+  "guard_missing": "Nested composite literal key for the embedded struct field",
+  "root_cause": "Go forbids promoted embedded struct fields as top-level keys in composite struct literals, causing compile errors.",
+  "example": "Writing &Child{addr: a} instead of &Child{Embedded: Embedded{addr: a}} fails compilation",
+  "fix_example": "&Outer{Embedded: Embedded{addr: addr, conn: conn}}",
+  "trap": "The field is declared directly on the outer struct rather than embedded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hemilabs/heminetwork",
+    "pr_number": 1238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hemilabs/heminetwork/pull/1238#discussion_r4381789798 at service/tbc/admin_rpc.go:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

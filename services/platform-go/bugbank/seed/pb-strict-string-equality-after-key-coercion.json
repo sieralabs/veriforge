@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-string-equality-after-key-coercion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-string-equality-after-key-coercion",
+  "category": "api-contract",
+  "trigger": "A caller passes a numeric key that object indexing coerces but strict equality rejects",
+  "guard_missing": "Normalize or stringify the key before comparing against string literals",
+  "root_cause": "Object lookup coerces numeric keys to strings, but strict === against a string silently skips the branch.",
+  "example": "Lookup networks[id] succeeds for number 1 but id === \"1\" silently takes the fallback branch",
+  "fix_example": "if (String(network) === '11155111') { ... }",
+  "trap": "Not a bug when the parameter is validated as a string at the boundary",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snapshot-labs/snapshot.js",
+    "pr_number": 1230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wa0x6e (MIT); verbatim comment not stored. Source: https://github.com/snapshot-labs/snapshot.js/pull/1230#discussion_r3801192468 at src/utils/ens.ts:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

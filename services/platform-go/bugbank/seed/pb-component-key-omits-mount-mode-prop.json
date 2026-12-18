@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-component-key-omits-mount-mode-prop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "component-key-omits-mount-mode-prop",
+  "category": "ui-state",
+  "trigger": "A React component key omits a mode prop that is only read on initial mount.",
+  "guard_missing": "Include the mode prop in the component key or reset state when the prop changes.",
+  "root_cause": "Component key omits init prop read only on mount, reusing stale state across transitions.",
+  "example": "Client-side query transitions between init=1 and default reuse stale initialization readiness when the key only tracks route params.",
+  "fix_example": "Include the mode prop in the component key or reset state on prop change.",
+  "trap": "Component syncs its internal state via an effect on prop changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigcommerce/catalyst",
+    "pr_number": 3257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bigcommerce/catalyst/pull/3257#discussion_r4151714475 at core/app/[locale]/(default)/account/payment-methods/add/[paymentMethodId]/page.tsx:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

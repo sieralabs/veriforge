@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-combined-delimiter-regex-truncates-quoted-urls",
+  "bank": "production",
+  "language": "Python",
+  "class": "combined-delimiter-regex-truncates-quoted-urls",
+  "category": "api-contract",
+  "trigger": "One regex excludes quotes and parentheses for strings and CSS URLs.",
+  "guard_missing": "Match quoted strings and unquoted URLs separately by closing delimiter.",
+  "root_cause": "Excluding all quotes and parentheses truncates quoted filenames containing parentheses or apostrophes.",
+  "example": "Combined regex truncates filenames containing parentheses inside double-quoted URL strings.",
+  "fix_example": "re.compile(r'\"(/local/[^\"\\n]+)\"|\\'(/local/[^\\'\\n]+)\\'|url\\((/local/[^()\\n]+)\\)')",
+  "trap": "Matched URLs never contain parentheses or other delimiter characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "frenck/spook",
+    "pr_number": 3278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/frenck/spook/pull/3278#discussion_r4970410075 at custom_components/spook/ectoplasms/lovelace/repairs/public_www_files.py:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

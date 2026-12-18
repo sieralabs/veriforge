@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-loop-reuses-initial-deadline",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-loop-reuses-initial-deadline",
+  "category": "concurrency",
+  "trigger": "A per-operation deadline is computed once before a retry or reconnect loop.",
+  "guard_missing": "Refreshing the attempt deadline inside the loop or after each reconnect.",
+  "root_cause": "Computing the deadline once before the retry loop leaves no budget after a slow reconnect.",
+  "example": "Capturing `time.Now().Add(timeout)` before reconnecting leaves zero budget for post-reconnect reads.",
+  "fix_example": "Refresh the per-attempt deadline inside the retry loop or after each successful reconnect.",
+  "trap": "An intentional total-operation deadline enforced across all retries rather than per attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grid-x/modbus",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexjoedt (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/grid-x/modbus/pull/123#discussion_r3049270645 at rtuclient.go:266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

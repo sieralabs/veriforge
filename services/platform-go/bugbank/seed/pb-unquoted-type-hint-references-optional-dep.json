@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-type-hint-references-optional-dep",
+  "bank": "production",
+  "language": "Python",
+  "class": "unquoted-type-hint-references-optional-dep",
+  "category": "api-contract",
+  "trigger": "Method signature uses an unquoted type annotation from an optional unimported dependency.",
+  "guard_missing": "Quote the annotation string or enable postponed evaluation of annotations.",
+  "root_cause": "Unquoted return annotation evaluates at definition time, raising NameError when optional dependency is absent.",
+  "example": "def to_sitk(self) -> SimpleITK.Image raises NameError when SimpleITK is not installed.",
+  "fix_example": "Quote optional dependency type annotation as a string literal, e.g. -> 'OptionalModule.Type'.",
+  "trap": "Module uses from __future__ import annotations or imports the dependency unconditionally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ImagingDataCommons/highdicom",
+    "pr_number": 394,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CPBridge (MIT); verbatim comment not stored. Source: https://github.com/ImagingDataCommons/highdicom/pull/394#discussion_r2962155939 at src/highdicom/volume.py:3588.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

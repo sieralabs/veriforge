@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-pointer-deref-on-optional-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-pointer-deref-on-optional-config",
+  "category": "error-handling",
+  "trigger": "Optional nested config pointer dereferenced without nil check",
+  "guard_missing": "Missing nil check on parent struct and pointer field",
+  "root_cause": "Optional Prometheus struct and ListenPort pointer are dereferenced without nil checks, causing a nil pointer panic.",
+  "example": "Dereferencing *Spec.Metrics.Prometheus.ListenPort panics when Prometheus or ListenPort is nil",
+  "fix_example": "Check both Prometheus != nil and Prometheus.ListenPort != nil before dereferencing ListenPort.",
+  "trap": "Mutating webhook guarantees non-nil defaults for all callers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alexandrevilain/temporal-operator",
+    "pr_number": 889,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexandrevilain (Apache-2.0); verbatim comment not stored. Source: https://github.com/alexandrevilain/temporal-operator/pull/889#discussion_r1929770349 at internal/resource/mtls/istio/peer_authentication_builder.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

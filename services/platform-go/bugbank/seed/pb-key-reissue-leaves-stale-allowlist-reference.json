@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-key-reissue-leaves-stale-allowlist-reference",
+  "bank": "production",
+  "language": "Go",
+  "class": "key-reissue-leaves-stale-allowlist-reference",
+  "category": "security",
+  "trigger": "Credential or service user is reissued with new key while allowlists remain unchanged.",
+  "guard_missing": "Update or warn on account allowlists that still reference the rotated public key.",
+  "root_cause": "Reissuing a service user rotates its public key without updating or warning about stale allowlist references.",
+  "example": "Reissuing an auth service user changes its public key, breaking allowlist matching.",
+  "fix_example": "Update allowlists referencing the rotated public key, or warn operator with required update command.",
+  "trap": "Allowlist references a stable user identifier rather than the rotated public key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nsc",
+    "pr_number": 867,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jarema (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nsc/pull/867#discussion_r4935776861 at cmd/reissueuser.go:300.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

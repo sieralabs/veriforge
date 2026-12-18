@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-unmarshal-error-drops-filter",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-unmarshal-error-drops-filter",
+  "category": "error-handling",
+  "trigger": "A query filter builder discards json.Unmarshal errors and skips invalid entries.",
+  "guard_missing": "Return the unmarshal or validation error instead of returning an empty filter slice.",
+  "root_cause": "Discarding `json.Unmarshal` errors produces an empty filter slice, returning all unfiltered records.",
+  "example": "Passing malformed JSON to a tag filter silently produces zero filters, returning all unfiltered records.",
+  "fix_example": "Return the unmarshal or validation error when JSON is malformed or required fields are missing.",
+  "trap": "An empty filter is intentionally treated as a no-op.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "turbot/steampipe-plugin-aws",
+    "pr_number": 2798,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cbruno10 (Apache-2.0); verbatim comment not stored. Source: https://github.com/turbot/steampipe-plugin-aws/pull/2798#discussion_r4383896856 at aws/table_aws_inspector2_finding.go:800.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

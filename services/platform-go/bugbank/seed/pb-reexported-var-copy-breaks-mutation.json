@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reexported-var-copy-breaks-mutation",
+  "bank": "production",
+  "language": "Go",
+  "class": "reexported-var-copy-breaks-mutation",
+  "category": "api-contract",
+  "trigger": "A caller mutates a re-exported package-level variable to configure library behavior.",
+  "guard_missing": "Re-exporting via value copy instead of a pointer, getter, or setter.",
+  "root_cause": "Re-exporting a package variable by value creates a separate copy, so caller mutations never affect upstream.",
+  "example": "Compatibility package defines var Null = lite.Null; caller reassignment leaves lite.Null unchanged.",
+  "fix_example": "Forward variable reads and writes to the underlying package or expose setter functions.",
+  "trap": "When the re-exported variable is immutable or never read by the underlying package.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spiffe/go-spiffe",
+    "pr_number": 432,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/spiffe/go-spiffe/pull/432#discussion_r4952156010 at logger/alias.go:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-stops-at-capped-total-count",
+  "bank": "production",
+  "language": "Python",
+  "class": "pagination-stops-at-capped-total-count",
+  "category": "api-contract",
+  "trigger": "A pagination loop breaks when offset reaches a backend-capped total count",
+  "guard_missing": "Use cursor-based traversal instead of stopping at a capped res.total",
+  "root_cause": "Stopping pagination at res.total exits early when the backend caps total below the full dataset.",
+  "example": "With MAXSEARCHRESULTS=1000 and 1005 items, client-side filtering stops at 1000 and misses the last five",
+  "fix_example": "Use cursor-based traversal instead of offset paging against a capped total count.",
+  "trap": "The backend guarantees res.total reflects the full unclipped dataset size",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redis-developer/langgraph-redis",
+    "pr_number": 242,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by limjoobin (MIT); verbatim comment not stored. Source: https://github.com/redis-developer/langgraph-redis/pull/242#discussion_r4589178698 at langgraph/store/redis/__init__.py:480.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

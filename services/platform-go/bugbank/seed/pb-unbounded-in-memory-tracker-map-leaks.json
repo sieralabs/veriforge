@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-in-memory-tracker-map-leaks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-in-memory-tracker-map-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Long-running server inserts per-client entries into in-memory Map without eviction",
+  "guard_missing": "Adding TTL expiration or max-size pruning to the tracker Map",
+  "root_cause": "Inserting per-client entries into an unbounded in-memory Map without eviction leaks memory on long-running servers.",
+  "example": "Abuse tracker Map grows per IP and user-agent without bound, leaking memory",
+  "fix_example": "Evict tracker Map entries using a TTL or max-size bound with periodic pruning.",
+  "trap": "Tracker is scoped to a short-lived process or bounded by fixed keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alienx5499/SortVision",
+    "pr_number": 828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alienx5499/SortVision/pull/828#discussion_r3077568079 at SortVision/server/index.js:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-history-written-in-separate-atomic",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "history-written-in-separate-atomic",
+  "category": "data-integrity",
+  "trigger": "Audit or history record commits in a separate atomic operation from mutation.",
+  "guard_missing": "Include history write in same atomic transaction or commit after success.",
+  "root_cause": "Committing history in separate atomic operation allows phantom history records when primary mutation fails.",
+  "example": "Delete fails version check while separate history atomic succeeds, recording phantom deletion.",
+  "fix_example": "Write history entry inside same atomic transaction as mutation or after commit confirmation.",
+  "trap": "History is intentionally best-effort and tolerates recording unapplied attempts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oliver-oloughlin/kvdex",
+    "pr_number": 301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oliver-oloughlin/kvdex/pull/301#discussion_r3174353901 at src/core/collection.ts:2841.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

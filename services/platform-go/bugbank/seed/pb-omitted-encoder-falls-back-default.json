@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-encoder-falls-back-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "omitted-encoder-falls-back-default",
+  "category": "data-integrity",
+  "trigger": "Caller with a configured custom encoder invokes a parser helper without passing its encoder.",
+  "guard_missing": "Encoder parameter is optional in helper and omitted by caller.",
+  "root_cause": "Calling a parser helper without passing the configured custom encoder falls back to default JSON decoding.",
+  "example": "Calling `parseValue({ value, model })` without `encoder: this.encoder` falls back to default JSON decoding.",
+  "fix_example": "Pass `encoder: this.encoder` to the parser helper or make the encoder parameter required.",
+  "trap": "Not a bug when the caller intentionally uses the default encoder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oliver-oloughlin/kvdex",
+    "pr_number": 303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oliver-oloughlin/kvdex/pull/303#discussion_r3184079642 at src/core/collection.ts:575.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

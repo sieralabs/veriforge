@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-public-exhaustive-enum-adds-variant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "public-exhaustive-enum-adds-variant",
+  "category": "api-contract",
+  "trigger": "A new variant is added to a public Rust enum without #[non_exhaustive].",
+  "guard_missing": "#[non_exhaustive] attribute on the public enum or keeping the existing variants.",
+  "root_cause": "Adding a variant to a public exhaustive enum breaks downstream match expressions.",
+  "example": "Adding a variant to a public exhaustive enum breaks downstream match expressions.",
+  "fix_example": "Mark the public enum #[non_exhaustive] or preserve existing variants to avoid breaking callers.",
+  "trap": "The enum is marked #[non_exhaustive] or is crate-private.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wanaku-ai/wanaku",
+    "pr_number": 2400,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orpiske (Apache-2.0); verbatim comment not stored. Source: https://github.com/wanaku-ai/wanaku/pull/2400#discussion_r4872890052 at features/evaluator/src/evaluation.rs:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

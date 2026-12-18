@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validated-wrapper-omits-validation-context",
+  "bank": "production",
+  "language": "Rust",
+  "class": "validated-wrapper-omits-validation-context",
+  "category": "security",
+  "trigger": "Validated newtype omits context or keyset it was verified against when consumed.",
+  "guard_missing": "Bind validation context identifier to wrapper or re-verify against target context.",
+  "root_cause": "Removing pool-level checks trusts `ValidatedCert` without verifying it matches pool's `EpochInfo`.",
+  "example": "`PoolImpl::add_cert` accepts `ValidatedCert` without checking it was verified against pool's `EpochInfo`.",
+  "fix_example": "Bind epoch or keyset identifier to `ValidatedCert` and verify it matches before accepting.",
+  "trap": "Only a single global validation context exists across the process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qkniep/alpenglow",
+    "pr_number": 478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/qkniep/alpenglow/pull/478#discussion_r3321676501 at src/consensus/pool.rs:425.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

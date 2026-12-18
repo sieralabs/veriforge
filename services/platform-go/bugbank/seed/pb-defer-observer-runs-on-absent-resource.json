@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-observer-runs-on-absent-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-observer-runs-on-absent-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Deferred observer runs on absent or deleting branches with placeholder object.",
+  "guard_missing": "Guard deferred observer to run only when resource exists, not deleting.",
+  "root_cause": "Deferred observer runs on absent or deleting resources, passing empty placeholder.",
+  "example": "`defer` calls `ObserveDeployment` with empty `dep`, failing status reads during deletion.",
+  "fix_example": "Guard deferred observer with `exists && !deleting` or pass `exists` to skip.",
+  "trap": "Observer explicitly handles placeholder objects and deletion states.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neutree-ai/neutree",
+    "pr_number": 736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Yuyz0112 (Apache-2.0); verbatim comment not stored. Source: https://github.com/neutree-ai/neutree/pull/736#discussion_r4470675017 at internal/orchestrator/kubernetes_orchestrator.go:601.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

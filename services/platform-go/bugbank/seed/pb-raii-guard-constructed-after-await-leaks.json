@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raii-guard-constructed-after-await-leaks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raii-guard-constructed-after-await-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Async future drops during await before RAII cleanup guard is constructed.",
+  "guard_missing": "Construct RAII guard immediately when reservation or resource is acquired.",
+  "root_cause": "Creating RAII reservation guard after awaiting upstream response leaks reservation on cancellation.",
+  "example": "Rate-limit reservation precedes upstream await, but RAII guard is created after response.",
+  "fix_example": "Construct RAII guard immediately after acquiring reservation and transfer it into response wrapper.",
+  "trap": "Operation is synchronous or cannot cancel between acquisition and guard creation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Noveum/ai-gateway",
+    "pr_number": 30,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by imshashank (Apache-2.0); verbatim comment not stored. Source: https://github.com/Noveum/ai-gateway/pull/30#discussion_r3726533694 at src/policy/middleware.rs:264.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

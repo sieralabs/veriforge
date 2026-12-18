@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-naive-brace-regex-breaks-nested-templates",
+  "bank": "production",
+  "language": "Go",
+  "class": "naive-brace-regex-breaks-nested-templates",
+  "category": "api-contract",
+  "trigger": "Path template regex [^}]+ extracts parameter names without handling modifiers or nested braces",
+  "guard_missing": "Balanced-brace parser stripping regex constraints, matrix/label prefixes, and explode suffixes",
+  "root_cause": "A naive `[^}]+` regex fails on nested braces and retains prefixes or suffixes, mismatching router names.",
+  "example": "Regex matches {id:[0-9]{3}} as id:[0-9]{3 instead of id, mismatching the router",
+  "fix_example": "Use a balanced-brace parser and strip regex constraints, matrix/label prefixes, and explode suffixes.",
+  "trap": "Template syntax forbids nested braces, prefixes, and regex constraints.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pb33f/libopenapi-validator",
+    "pr_number": 329,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daveshanley (MIT); verbatim comment not stored. Source: https://github.com/pb33f/libopenapi-validator/pull/329#discussion_r4631080497 at schema_validation/validate_path_parameters.go:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

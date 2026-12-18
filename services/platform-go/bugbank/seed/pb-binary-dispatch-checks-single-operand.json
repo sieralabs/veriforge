@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-binary-dispatch-checks-single-operand",
+  "bank": "production",
+  "language": "Rust",
+  "class": "binary-dispatch-checks-single-operand",
+  "category": "api-contract",
+  "trigger": "Binary operation inspects only one operand's type or rank to choose dispatch paths.",
+  "guard_missing": "Check both operands' types or ranks before selecting ciphertext or plaintext route.",
+  "root_cause": "Dispatching a binary operation by checking one operand's rank routes plaintexts through ciphertext paths.",
+  "example": "`add(dst, a, b)` checks `b.rank() == 0` only, routing plaintext `a` through ciphertext path.",
+  "fix_example": "Check both operands' ranks or types before selecting the ciphertext or plaintext dispatch path.",
+  "trap": "Not a bug if API type system forbids passing that variant as first operand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "poulpy-fhe/poulpy",
+    "pr_number": 557,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jdumezy (Apache-2.0); verbatim comment not stored. Source: https://github.com/poulpy-fhe/poulpy/pull/557#discussion_r4713469605 at schemes/poulpy-ckks/src/reference/carry_verb.rs:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
