@@ -144,6 +144,7 @@ type retrievalBenchConfigReport struct {
 	CatchRate         float64                     `json:"catch_rate"`
 	CleanTrapsTotal   int                         `json:"clean_traps_total"`
 	CleanTrapsClean   int                         `json:"clean_traps_clean"`
+	TrapErrors        int                         `json:"trap_errors,omitempty"`
 	FalsePositives    int                         `json:"false_positives"`
 	FPRate            float64                     `json:"fp_rate"`
 	Precision         float64                     `json:"precision"`
@@ -220,17 +221,45 @@ func runBenchmarkRetrieval(args []string) int {
 	}
 	prodBank := bugbank.MergeEntries(prodDirEntries, seedEntries)
 
-	// Load 0G binary index once.
-	embedIndex, err := bugbank.LoadEmbeddingIndex(*indexPath)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "benchmark-retrieval: load 0G index: %v\n", err)
-		return 1
+	wantConfigs := make(map[string]bool)
+	validConfigIDs := map[string]bool{"A": true, "B": true, "C": true, "D": true}
+	for _, c := range strings.Split(*configsFlag, ",") {
+		k := strings.ToUpper(strings.TrimSpace(c))
+		if k == "" {
+			continue
+		}
+		if !validConfigIDs[k] {
+			fmt.Fprintf(os.Stderr, "benchmark-retrieval: unknown config %q (valid: A,B,C,D)\n", k)
+			return 2
+		}
+		wantConfigs[k] = true
+	}
+	if len(wantConfigs) == 0 {
+		fmt.Fprintln(os.Stderr, "benchmark-retrieval: --configs must select at least one of A,B,C,D")
+		return 2
 	}
 
-	wantConfigs := make(map[string]bool)
-	for _, c := range strings.Split(*configsFlag, ",") {
-		if k := strings.ToUpper(strings.TrimSpace(c)); k != "" {
-			wantConfigs[k] = true
+	// Load 0G binary index ONLY when an external neural config (B, C, or D) is
+	// selected, and verify corpus parity with the production bank so B-D never
+	// silently benchmark a smaller subset than Config A.
+	var embedIndex *bugbank.EmbeddingIndex
+	if wantConfigs["B"] || wantConfigs["C"] || wantConfigs["D"] {
+		embedIndex, err = bugbank.LoadEmbeddingIndex(*indexPath)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "benchmark-retrieval: load 0G index: %v\n", err)
+			return 1
+		}
+		vecMap := embedIndex.VectorMap()
+		missing := 0
+		for _, entry := range prodBank {
+			if _, ok := vecMap[entry.ID]; !ok {
+				missing++
+			}
+		}
+		if missing > 0 {
+			fmt.Fprintf(os.Stderr, "benchmark-retrieval: 0G index %q covers %d/%d production bank entries (%d missing); rebuild with build-embed-index --incremental=true before comparing A vs B-D\n",
+				*indexPath, len(prodBank)-missing, len(prodBank), missing)
+			return 1
 		}
 	}
 
@@ -320,8 +349,8 @@ func runBenchmarkRetrieval(args []string) int {
 		if report.AIMeasured {
 			worker = newReviewWorkerFromEnvWithTimeout(nil, strings.TrimSpace(*analyzeURL), 0, 180*time.Second)
 			worker.bugBankMu.Lock()
-			worker.bugBank = retriever
-			worker.bugBankCfg = bugbank.Config{} // use direct retriever without disk reload override
+			worker.bugBank = nil // precomputed hints are attached per review so retrieval is billed once
+			worker.bugBankCfg = bugbank.Config{}
 			worker.bugBankMu.Unlock()
 		}
 
@@ -414,7 +443,7 @@ func runBenchmarkRetrieval(args []string) int {
 				revMs := float64(time.Since(tAI).Microseconds())/1000.0 + retrMs
 				revLatencies = append(revLatencies, revMs)
 				er.ReviewMs = math.Round(revMs*10) / 10
-				if aiErr != nil {
+				if aiErr != nil || (outcome.coverage != nil && (!outcome.coverage.Complete || outcome.coverage.ChunksFailed > 0)) {
 					er.ReplayVerdict = ReplayVerdictError
 					cfgReport.Errors++
 				} else {
@@ -450,7 +479,6 @@ func runBenchmarkRetrieval(args []string) int {
 				Source:        res.Source,
 				HintsInjected: len(res.Entries),
 				RetrievalMs:   math.Round(retrMs*10) / 10,
-				Clean:         true,
 			}
 			if worker != nil {
 				trapJob := ReviewJob{
@@ -470,6 +498,11 @@ func runBenchmarkRetrieval(args []string) int {
 				if aiErr != nil {
 					tr.Error = aiErr.Error()
 					tr.Clean = false
+					cfgReport.TrapErrors++
+				} else if outcome.coverage != nil && (!outcome.coverage.Complete || outcome.coverage.ChunksFailed > 0) {
+					tr.Error = fmt.Sprintf("incomplete chunked review (%d failed)", outcome.coverage.ChunksFailed)
+					tr.Clean = false
+					cfgReport.TrapErrors++
 				} else {
 					tr.FindingsCount = len(outcome.findings)
 					tr.Clean = len(outcome.findings) == 0
@@ -479,28 +512,38 @@ func runBenchmarkRetrieval(args []string) int {
 						cfgReport.FalsePositives += len(outcome.findings)
 					}
 				}
-			} else {
-				cfgReport.CleanTrapsClean++
 			}
 			cfgReport.Traps = append(cfgReport.Traps, tr)
-			fmt.Printf("  [%s] TRAP %-20s src=%-15s hints=%d clean=%t fp=%d\n",
-				spec.id, trap.ID, res.Source, len(res.Entries), tr.Clean, tr.FindingsCount)
+			if worker != nil {
+				fmt.Printf("  [%s] TRAP %-20s src=%-15s hints=%d clean=%t fp=%d err=%q\n",
+					spec.id, trap.ID, res.Source, len(res.Entries), tr.Clean, tr.FindingsCount, tr.Error)
+			} else {
+				fmt.Printf("  [%s] TRAP %-20s src=%-15s hints=%d ai=unmeasured\n",
+					spec.id, trap.ID, res.Source, len(res.Entries))
+			}
 		}
 
 		if cfgReport.TotalHeldOut > 0 {
 			cfgReport.RecallAt5Rate = roundMetric(float64(cfgReport.RecallAt5Hits) / float64(cfgReport.TotalHeldOut))
 			cfgReport.HintHitRate = roundMetric(float64(cfgReport.HintHitCount) / float64(cfgReport.TotalHeldOut))
-			cfgReport.CatchRate = roundMetric(float64(cfgReport.Caught) / float64(cfgReport.TotalHeldOut))
+			if report.AIMeasured {
+				cfgReport.CatchRate = roundMetric(float64(cfgReport.Caught) / float64(cfgReport.TotalHeldOut))
+			}
 		}
 		if topSimCount > 0 {
 			cfgReport.AvgTopSimilarity = roundMetric(topSimSum / float64(topSimCount))
 		}
-		if cfgReport.CleanTrapsTotal > 0 {
-			flaggedTraps := cfgReport.CleanTrapsTotal - cfgReport.CleanTrapsClean
-			cfgReport.FPRate = roundMetric(float64(flaggedTraps) / float64(cfgReport.CleanTrapsTotal))
-		}
-		if denom := cfgReport.Caught + cfgReport.FalsePositives; denom > 0 {
-			cfgReport.Precision = roundMetric(float64(cfgReport.Caught) / float64(denom))
+		if report.AIMeasured {
+			// Compute FP rate strictly over completed (non-error) trap reviews
+			// so timeouts/errors are never conflated with false positives.
+			completedTraps := cfgReport.CleanTrapsTotal - cfgReport.TrapErrors
+			if completedTraps > 0 {
+				flaggedTraps := completedTraps - cfgReport.CleanTrapsClean
+				cfgReport.FPRate = roundMetric(float64(flaggedTraps) / float64(completedTraps))
+			}
+			if denom := cfgReport.Caught + cfgReport.FalsePositives; denom > 0 {
+				cfgReport.Precision = roundMetric(float64(cfgReport.Caught) / float64(denom))
+			}
 		}
 		cfgReport.RetrievalP50Ms = percentileMs(retrLatencies, 0.50)
 		cfgReport.RetrievalP95Ms = percentileMs(retrLatencies, 0.95)
@@ -524,11 +567,41 @@ func runBenchmarkRetrieval(args []string) int {
 		fmt.Fprintf(os.Stderr, "benchmark-retrieval: marshal report: %v\n", err)
 		return 1
 	}
-	if dir := filepath.Dir(*outPath); dir != "" && dir != "." {
-		_ = os.MkdirAll(dir, 0o700)
+	// Write report atomically with mode 0600 so pre-existing broader-mode files
+	// can never expose held-out IDs or matched titles to other local accounts.
+	dir := filepath.Dir(*outPath)
+	if dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			fmt.Fprintf(os.Stderr, "benchmark-retrieval: create output dir: %v\n", err)
+			return 1
+		}
 	}
-	if err := os.WriteFile(*outPath, append(raw, '\n'), 0o600); err != nil {
-		fmt.Fprintf(os.Stderr, "benchmark-retrieval: write report: %v\n", err)
+	tmpFile, err := os.CreateTemp(dir, ".retrieval-bench-*.tmp")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "benchmark-retrieval: create temp report: %v\n", err)
+		return 1
+	}
+	tmpPath := tmpFile.Name()
+	if err := tmpFile.Chmod(0o600); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
+		fmt.Fprintf(os.Stderr, "benchmark-retrieval: chmod temp report: %v\n", err)
+		return 1
+	}
+	if _, err := tmpFile.Write(append(raw, '\n')); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
+		fmt.Fprintf(os.Stderr, "benchmark-retrieval: write temp report: %v\n", err)
+		return 1
+	}
+	if err := tmpFile.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Fprintf(os.Stderr, "benchmark-retrieval: close temp report: %v\n", err)
+		return 1
+	}
+	if err := os.Rename(tmpPath, *outPath); err != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Fprintf(os.Stderr, "benchmark-retrieval: rename report: %v\n", err)
 		return 1
 	}
 
@@ -536,12 +609,17 @@ func runBenchmarkRetrieval(args []string) int {
 	fmt.Printf("%-4s %-28s %-10s %-10s %-10s %-10s %-12s %-12s %s\n",
 		"CFG", "LABEL", "RECALL@5", "HINT_HIT", "CAUGHT", "TRAPS_CLN", "RETR_P50/95", "COST/REV", "SOURCES")
 	for _, c := range report.Configs {
-		fmt.Printf("%-4s %-28s %2d/%-2d(%4.0f%%) %2d/%-2d(%4.0f%%) %2d/%-2d(%4.0f%%) %d/%-2d(FP=%d) %5.0f/%5.0fms $%.6f %v\n",
+		caughtStr := "N/A"
+		trapsStr := "N/A"
+		if report.AIMeasured {
+			caughtStr = fmt.Sprintf("%2d/%-2d(%4.0f%%)", c.Caught, c.TotalHeldOut, c.CatchRate*100)
+			trapsStr = fmt.Sprintf("%d/%-2d(FP=%d)", c.CleanTrapsClean, c.CleanTrapsTotal, c.FalsePositives)
+		}
+		fmt.Printf("%-4s %-28s %2d/%-2d(%4.0f%%) %2d/%-2d(%4.0f%%) %-10s %-10s %5.0f/%5.0fms $%.6f %v\n",
 			c.ConfigID, c.Label,
 			c.RecallAt5Hits, c.TotalHeldOut, c.RecallAt5Rate*100,
 			c.HintHitCount, c.TotalHeldOut, c.HintHitRate*100,
-			c.Caught, c.TotalHeldOut, c.CatchRate*100,
-			c.CleanTrapsClean, c.CleanTrapsTotal, c.FalsePositives,
+			caughtStr, trapsStr,
 			c.RetrievalP50Ms, c.RetrievalP95Ms, c.ListCostPerReview, c.SourceBreakdown)
 	}
 	return 0
@@ -568,16 +646,16 @@ func attachPrecomputedHints(job ReviewJob, res bugbank.RetrievalResult) ReviewJo
 	return job
 }
 
-// analyzeWithPrecomputedHints runs the exact same AI analyze + citation
-// verification + severity calibration path as analyzeOnce, using precomputed
-// hints so the benchmark measures retrieval cost and latency once per review.
+// analyzeWithPrecomputedHints runs the exact same secret-masked AI analyze +
+// citation verification + severity calibration path as analyzeOnce, relying on
+// a worker constructed with bugBank == nil so shared state is never mutated and
+// retrieval cost/latency is measured once per review.
 func (w *reviewWorker) analyzeWithPrecomputedHints(ctx context.Context, job ReviewJob, entries []bugbank.RetrievedEntry) (analysisOutcome, error) {
-	saved := w.bugBank
-	w.bugBank = nil
-	outcome, err := w.analyzeOnce(ctx, job)
-	w.bugBank = saved
+	maskedJob := job
+	maskedJob.Contents = maskedReviewContents(job.Contents)
+	outcome, err := w.analyzeOnce(ctx, maskedJob)
 	if err == nil && len(outcome.findings) > 0 && len(entries) > 0 {
-		calibrateAndSortFindings(outcome.findings, job.Contents, entries)
+		calibrateAndSortFindings(outcome.findings, maskedJob.Contents, entries)
 	}
 	return outcome, err
 }
