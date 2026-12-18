@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-compose-database-url-ignores-postgres-overrides",
+  "bank": "production",
+  "language": "YAML",
+  "class": "compose-database-url-ignores-postgres-overrides",
+  "category": "api-contract",
+  "trigger": "Compose DATABASE_URL fallback hardcodes credentials, ignoring POSTGRES overrides",
+  "guard_missing": "Interpolate POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB into DATABASE_URL",
+  "root_cause": "Sibling env overrides diverge: database initializes with new credentials, services use old.",
+  "example": "DATABASE_URL defaults postgres://user:dev_password@postgres/db despite POSTGRES_PASSWORD override",
+  "fix_example": "DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres/${POSTGRES_DB}",
+  "trap": "DATABASE_URL always explicitly set wherever POSTGRES overrides are used",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-c423544eec7c9782111da4c6: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "yaml"
+    ],
+    "pr_number": 4
+  }
+}

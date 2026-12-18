@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-recovery-challenge-rows-cwe770",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-recovery-challenge-rows-cwe770",
+  "category": "security",
+  "trigger": "Unauthenticated challenge endpoint inserts new row every call",
+  "guard_missing": "Bound and prune active challenges per payment_id, rate-limit issuance",
+  "root_cause": "Unbounded per-receipt challenge creation lets attackers grow the table without limit.",
+  "example": "POST /api/recovery/challenge inserts recovery_challenges row, no cap or pruning",
+  "fix_example": "delete expired challenges; cap active per payment_id; reuse unexpired challenge",
+  "trap": "Endpoint authenticated, rate-limited, and challenges expire with bounded retention",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-64ca630c78f4c6a38cd1cd07: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

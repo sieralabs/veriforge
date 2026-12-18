@@ -38,7 +38,8 @@
         "Gno",
         "Markdown",
         "CSS",
-        "TOML"
+        "TOML",
+        "YAML"
       ]
     },
     "class": {

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-reconcile-batch-starves-newer-receipts",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reconcile-batch-starves-newer-receipts",
+  "category": "concurrency",
+  "trigger": "Pending reconcile ORDER BY created_at ASC LIMIT, no touch on retry",
+  "guard_missing": "Order by updated_at and touch polled rows for round-robin fairness",
+  "root_cause": "Stuck oldest batch permanently occupies every reconcile page, starving newer receipts.",
+  "example": "list_pending_for_reconcile oldest-first limit, updated_at never advances",
+  "fix_example": "ORDER BY updated_at ASC, created_at ASC; touch updated_at on each poll",
+  "trap": "Batch size exceeds maximum pending, or stuck rows expire before starvation",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-78cb3e6e82e80b57c381e66a: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-head-request-settles-paid-handler",
+  "bank": "production",
+  "language": "Rust",
+  "class": "head-request-settles-paid-handler",
+  "category": "api-contract",
+  "trigger": "Axum get() paid handler also dispatches HEAD, stripping body",
+  "guard_missing": "Reject non-GET methods before payment verify and settle",
+  "root_cause": "Framework auto-HEAD routing runs the paid GET handler but drops the payload body.",
+  "example": "routing::get(paid_handler) settles PAYMENT-SIGNATURE on HEAD without delivering bytes",
+  "fix_example": "if method != GET { return StatusCode::METHOD_NOT_ALLOWED } before verify/settle",
+  "trap": "HEAD handler is read-only, unpaid, or explicitly returns headers without side effects",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-d36f4c9bf20b9573bfa02744: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

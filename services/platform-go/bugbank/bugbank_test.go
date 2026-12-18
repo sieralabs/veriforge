@@ -1251,7 +1251,8 @@ func TestLanguageFromPathMarkdownAndUnknown(t *testing.T) {
 		{path: "styles/app.less", wantLang: "", wantOK: false},
 		{path: "styles/app.css.bak", wantLang: "", wantOK: false},
 		{path: "docs/notes.txt", wantLang: "", wantOK: false},
-		{path: "docker-compose.staging.yml", wantLang: "", wantOK: false},
+		{path: "docker-compose.staging.yml", wantLang: "YAML", wantOK: true},
+		{path: "compose.yaml", wantLang: "YAML", wantOK: true},
 		{path: "contracts/bug-bank-entry.schema.json", wantLang: "", wantOK: false},
 		{path: "docs/noext", wantLang: "", wantOK: false},
 	}
@@ -1268,7 +1269,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	const wantTotalSeeds = 3359
+	const wantTotalSeeds = 3375
 	if len(seeds) != wantTotalSeeds {
 		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
@@ -1283,11 +1284,12 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	}
 	wantLangCounts := map[string]int{
 		"Markdown":   2,
-		"TypeScript": 988,
+		"TypeScript": 991,
 		"Python":     730,
 		"Go":         1048,
-		"Rust":       590,
+		"Rust":       602,
 		"TOML":       1,
+		"YAML":       1,
 	}
 	gotLangCounts := make(map[string]int, len(wantLangCounts))
 	curatedCount := 0
@@ -1427,8 +1429,8 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		}
 	}
 	// Every embedded seed entry is curated after the legacy backfill pass.
-	if curatedCount != 3359 {
-		t.Errorf("curated seed count = %d, want 3359", curatedCount)
+	if curatedCount != 3375 {
+		t.Errorf("curated seed count = %d, want 3375", curatedCount)
 	}
 }
 

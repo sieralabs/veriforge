@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-transport-error-drops-payment-id",
+  "bank": "production",
+  "language": "Rust",
+  "class": "transport-error-drops-payment-id",
+  "category": "error-handling",
+  "trigger": "Buyer transport error returns generic 502 without payment_id",
+  "guard_missing": "Include payment_id in error response so caller can poll receipt",
+  "root_cause": "Settlement may have started before the drop; without the id the paid order is unrecoverable.",
+  "example": "POST /run timeout after signed submit, 502 body lacks Order A payment_id",
+  "fix_example": "return 502 {payment_id, status: unknown} on transport failure after submit",
+  "trap": "Failure provably occurs before submission, so no receipt can exist",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-b7eaafe33f4dd8a151809909: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

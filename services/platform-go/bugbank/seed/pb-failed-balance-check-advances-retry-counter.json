@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-failed-balance-check-advances-retry-counter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "failed-balance-check-advances-retry-counter",
+  "category": "error-handling",
+  "trigger": "Failed balance lookup still advances last_topup_check_spend counter",
+  "guard_missing": "Advance check counter only after a successful balance lookup",
+  "root_cause": "Failure consumes the retry budget, suppressing low-balance detection for many spends.",
+  "example": "ensure_funded Horizon lookup fails, counter set to successful_spends anyway",
+  "fix_example": "on lookup error, leave last_topup_check_spend unchanged and retry next spend",
+  "trap": "Counter advancement on failure is intentional backoff with bounded delay",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-08575ce6e7f837d01773452c: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

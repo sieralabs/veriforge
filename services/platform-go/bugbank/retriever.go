@@ -335,6 +335,8 @@ func LanguageFromPath(path string) (string, bool) {
 		return "CSS", true
 	case "toml":
 		return "TOML", true
+	case "yaml", "yml":
+		return "YAML", true
 	default:
 		return "", false
 	}

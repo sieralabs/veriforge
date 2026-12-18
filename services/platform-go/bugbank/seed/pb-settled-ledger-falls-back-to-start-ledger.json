@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-settled-ledger-falls-back-to-start-ledger",
+  "bank": "production",
+  "language": "Rust",
+  "class": "settled-ledger-falls-back-to-start-ledger",
+  "category": "data-integrity",
+  "trigger": "RPC getTransaction failure stores start_ledger as settled_ledger",
+  "guard_missing": "Retry lookup or defer to reconciler instead of fabricating ledger",
+  "root_cause": "Fallback writes a pre-settlement ledger as settled fact, corrupting proof records.",
+  "example": "settle success=true, get_transaction fails, settled_ledger = start_ledger",
+  "fix_example": "retry briefly; on failure mark unknown_do_not_repay for reconciler",
+  "trap": "Field explicitly named approximate and never used as settlement proof",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-5bbf33fdc94daeaefe9e33b8: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}
