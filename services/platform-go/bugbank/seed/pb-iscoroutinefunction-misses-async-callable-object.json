@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-iscoroutinefunction-misses-async-callable-object",
+  "bank": "production",
+  "language": "Python",
+  "class": "iscoroutinefunction-misses-async-callable-object",
+  "category": "api-contract",
+  "trigger": "A sync callback guard uses inspect.iscoroutinefunction, missing async def __call__ instances.",
+  "guard_missing": "Also check inspect.iscoroutinefunction(getattr(callback, \"__call__\", None)).",
+  "root_cause": "Guard checks inspect.iscoroutinefunction on the object, missing callable instances with async __call__.",
+  "example": "Passing a callable instance with async __call__ bypasses the guard, dropping an unawaited coroutine.",
+  "fix_example": "Reject callbacks whose __call__ attribute is a coroutine function in the async guard.",
+  "trap": "The emitter awaits coroutine results returned by callable handlers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "livekit/python-sdks",
+    "pr_number": 903,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cloudwebrtc (Apache-2.0); verbatim comment not stored. Source: https://github.com/livekit/python-sdks/pull/903#discussion_r4680583449 at livekit-rtc/livekit/rtc/event_emitter.py:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-settled-flag-before-await-swallows-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "settled-flag-before-await-swallows-rejection",
+  "category": "error-handling",
+  "trigger": "A promise wrapper sets its settled flag to true before awaiting the inner async task.",
+  "guard_missing": "Set the settled flag only after the task resolves or inside explicit try-catch handlers.",
+  "root_cause": "Setting the settled flag before awaiting the async task causes rejection handlers to be skipped.",
+  "example": "Marking settled true before awaiting task causes catch-block reject calls to become no-ops, hanging callers.",
+  "fix_example": "Set the settled flag only after the task resolves or inside try-catch handlers.",
+  "trap": "Not a bug if the inner task cannot reject or rejection is handled elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BytePioneer-AI/openclaw-china",
+    "pr_number": 175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/BytePioneer-AI/openclaw-china/pull/175#discussion_r2935559067 at extensions/qqbot/src/bot.ts:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unverified-feature-accepted-on-read",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unverified-feature-accepted-on-read",
+  "category": "data-integrity",
+  "trigger": "Read verification accepts an encoded manifest feature rejected by the write path.",
+  "guard_missing": "Enforce the same fail-closed feature check during read verification.",
+  "root_cause": "Read verification accepts encoded manifest features that the write path rejects, allowing unrecoverable generations.",
+  "example": "A manifest with a missing spill namespace passes verification despite publisher rejection.",
+  "fix_example": "Enforce the same fail-closed feature check during read verification as on publication.",
+  "trap": "The read path can fully authenticate and recover the feature closure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2109#discussion_r4741902752 at crates/storage/src/checkpoint_block_publication.rs:469.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

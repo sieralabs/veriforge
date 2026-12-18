@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-append-clobbers-existing-var",
+  "bank": "production",
+  "language": "Go",
+  "class": "env-append-clobbers-existing-var",
+  "category": "data-integrity",
+  "trigger": "Child process appends a list-valued environment variable directly onto os.Environ().",
+  "guard_missing": "Read the existing variable from os.Environ() and merge before setting.",
+  "root_cause": "Appending a new WSLENV entry to os.Environ() leaves duplicate keys, causing Windows to ignore earlier WSLENV values.",
+  "example": "Appending \"WSLENV=var/w\" to cmd.Env after os.Environ() overwrites any prior WSLENV entry.",
+  "fix_example": "Read any existing WSLENV value from the environment, merge the new variable name, and set it once.",
+  "trap": "Safe when the caller intentionally wants to replace and isolate the variable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openpubkey/openpubkey",
+    "pr_number": 387,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by EthanHeilman (Apache-2.0); verbatim comment not stored. Source: https://github.com/openpubkey/openpubkey/pull/387#discussion_r3611071810 at util/launch.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

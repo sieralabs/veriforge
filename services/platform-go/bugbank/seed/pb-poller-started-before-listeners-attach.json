@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poller-started-before-listeners-attach",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "poller-started-before-listeners-attach",
+  "category": "concurrency",
+  "trigger": "An event-emitting poller starts and advances its cursor before downstream listeners are subscribed.",
+  "guard_missing": "Defer starting the poller until after all event listeners are registered.",
+  "root_cause": "Poller starts and advances its cursor before downstream listeners attach, losing early catch-up events.",
+  "example": "A boot function starts a catch-up poller before returning; early events fire with no listeners and are lost.",
+  "fix_example": "Defer starting the poller until after all event listeners are registered.",
+  "trap": "Not a bug if the producer buffers emitted events until at least one listener attaches.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dharjeezy (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1500#discussion_r4912715280 at sdk/packages/simplex/src/core/boot.ts:638.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

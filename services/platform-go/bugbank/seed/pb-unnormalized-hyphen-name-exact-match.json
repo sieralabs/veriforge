@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-hyphen-name-exact-match",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unnormalized-hyphen-name-exact-match",
+  "category": "api-contract",
+  "trigger": "Matching configured module names against internal keys without normalizing hyphens to underscores.",
+  "guard_missing": "Normalize hyphens and underscores on both sides before comparing module names.",
+  "root_cause": "Comparing module names against internal keys without normalizing hyphens to underscores misses hyphenated packages.",
+  "example": "modules.contains(name) misses a hyphenated package when config uses underscores.",
+  "fix_example": "modules.iter().any(|m| normalize(m) == normalize(name))",
+  "trap": "Not a bug when config keys and internal names are already normalized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Jij-Inc/pyo3-stub-gen",
+    "pr_number": 423,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Jij-Inc/pyo3-stub-gen/pull/423#discussion_r3013359100 at pyo3-stub-gen/src/generate/stub_info.rs:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

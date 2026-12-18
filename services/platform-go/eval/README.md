@@ -227,8 +227,8 @@ depend on it.
 
 Pre-model retrieval (`VERIFORGE_BUGBANK_ENABLED=true`; binary/local default
 `false`, enabled by default in `docker-compose.staging.yml` and overridable to
-`false`) merges the embedded reviewed seed shipped in the platform binary (4372
-entries: 2 adjudicated Markdown + 4349 promoted public PR-review patterns + 21 adjudicated bug-report patterns) with
+`false`) merges the embedded reviewed seed shipped in the platform binary (4692
+entries: 2 adjudicated Markdown + 4669 promoted public PR-review patterns + 21 adjudicated bug-report patterns) with
 any optional validated entries from
 `<VERIFORGE_EVAL_DATASET_DIR>/production/` (or
 `VERIFORGE_BUGBANK_PRODUCTION_DIR`), never from the eval-dataset root
@@ -248,8 +248,8 @@ any optional validated entries from
   384-dim signed hashed n-gram TF vector (L2-normalized) behind the `Embedder`
   interface — **not** a neural embedding model — so retrieval has zero API
   cost and a local neural embedder can swap in later.
-- Embedded seed + optional override: the 4372 reviewed seed entries (2 adjudicated
-  Markdown + 4349 promoted public PR-review patterns + 21 adjudicated bug-report patterns) ship
+- Embedded seed + optional override: the 4692 reviewed seed entries (2 adjudicated
+  Markdown + 4669 promoted public PR-review patterns + 21 adjudicated bug-report patterns) ship
   in `services/platform-go/bugbank/seed/` so staging/production does not
   require a populated host directory; when `<VERIFORGE_EVAL_DATASET_DIR>/production/`
   is present, valid on-disk entries are merged and win on ID collision so

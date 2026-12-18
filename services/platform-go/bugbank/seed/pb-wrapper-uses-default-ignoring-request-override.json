@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-uses-default-ignoring-request-override",
+  "bank": "production",
+  "language": "Go",
+  "class": "wrapper-uses-default-ignoring-request-override",
+  "category": "api-contract",
+  "trigger": "A per-request callback overrides a field, but a wrapper reads the instance default instead.",
+  "guard_missing": "The wrapper does not prefer the non-empty request field over the configured default.",
+  "root_cause": "A wrapper reads the instance default model instead of honoring a per-request model override.",
+  "example": "A client wrapper escapes `m.modelName` instead of `req.Model`, overwriting or failing to escape overrides.",
+  "fix_example": "model := req.Model; if model == \"\" { model = m.defaultModel }",
+  "trap": "Request-level overrides are disallowed or already normalized before reaching the wrapper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dimetron/pi-go",
+    "pr_number": 491,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dimetron (MIT); verbatim comment not stored. Source: https://github.com/dimetron/pi-go/pull/491#discussion_r4662532618 at internal/provider/agentgateway.go:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequential-cancel-await-starts-queued-tasks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sequential-cancel-await-starts-queued-tasks",
+  "category": "concurrency",
+  "trigger": "Cancelling and awaiting async tasks one by one lets workers poll later queued tasks.",
+  "guard_missing": "Missing two-pass loop that cancels all tasks before awaiting any completion.",
+  "root_cause": "Cancelling and awaiting each task sequentially leaves later queued tasks uncancelled so idle workers start them.",
+  "example": "A Drop loop calls task.cancel().await per item, letting idle threads start remaining tasks.",
+  "fix_example": "Cancel all tasks in a first pass, then await all remaining futures in a second pass.",
+  "trap": "When tasks are already running or cancellation does not depend on polling the cancel future.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kjk-engine/kjk",
+    "pr_number": 1255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by oliverjohns (MIT); verbatim comment not stored. Source: https://github.com/kjk-engine/kjk/pull/1255#discussion_r4951231541 at third_party/bevy_render/src/render_resource/pipeline_cache.rs:375.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

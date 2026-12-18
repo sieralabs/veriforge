@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-native-resource-leaks-memory",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclosed-native-resource-leaks-memory",
+  "category": "resource-lifecycle",
+  "trigger": "Function allocates a native matrix object without scheduling its cleanup.",
+  "guard_missing": "Defer closing the native resource immediately after allocation.",
+  "root_cause": "Allocating a native matrix wrapper without deferring Close leaks unmanaged native memory on return.",
+  "example": "Allocating an unmanaged native wrapper in Go without deferring close leaks native heap memory.",
+  "fix_example": "dst := NewMat(); defer dst.Close() immediately after allocation.",
+  "trap": "Not a bug when ownership of the allocated resource is transferred to the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hybridgroup/gocv",
+    "pr_number": 719,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deadprogram (NOASSERTION); verbatim comment not stored. Source: https://github.com/hybridgroup/gocv/pull/719#discussion_r506292822 at imgproc.go:1953.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

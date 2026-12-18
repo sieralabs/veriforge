@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrapped-resolve-crashes-on-missing-peer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unwrapped-resolve-crashes-on-missing-peer",
+  "category": "error-handling",
+  "trigger": "A CLI resolves optional peer packages without catching module-not-found errors",
+  "guard_missing": "No try-catch around require.resolve skips absent optional peer dependencies",
+  "root_cause": "Resolving optional peer dependencies without catching module-not-found errors crashes when any listed peer is absent.",
+  "example": "Mapping require.resolve over an optional peers list crashes when a peer like react is not installed",
+  "fix_example": "Wrap require.resolve in try-catch, return null on failure, and filter out missing optional peers.",
+  "trap": "When all listed packages are required dependencies guaranteed to be present",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "siriwatknp/mui-treasury",
+    "pr_number": 1268,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by siriwatknp (unknown); verbatim comment not stored. Source: https://github.com/siriwatknp/mui-treasury/pull/1268#discussion_r4765715605 at packages/mui-cli/src/lib/styleRecord.mjs:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

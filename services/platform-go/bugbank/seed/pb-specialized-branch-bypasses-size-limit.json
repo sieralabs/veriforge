@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-specialized-branch-bypasses-size-limit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "specialized-branch-bypasses-size-limit",
+  "category": "resource-lifecycle",
+  "trigger": "A media-type branch invokes a transcoder directly instead of the size-checked reader.",
+  "guard_missing": "No file size check against maxSizeBytes runs before transcoding local audio.",
+  "root_cause": "The voice branch invokes audio transcoding directly, bypassing the size-checked reader and allowing oversized files to exhaust memory.",
+  "example": "Oversized audio files enter ffmpeg and wasm encoding, causing excessive memory and CPU usage.",
+  "fix_example": "if ((await fs.stat(src)).size > maxSizeBytes) throw new SizeLimitError();",
+  "trap": "When upstream callers already enforce file size limits before dispatching to send.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BytePioneer-AI/openclaw-china",
+    "pr_number": 89,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/BytePioneer-AI/openclaw-china/pull/89#discussion_r2869415804 at extensions/qqbot/src/send.ts:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

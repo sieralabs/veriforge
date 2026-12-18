@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hll-validation-omits-register-upper-bound",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hll-validation-omits-register-upper-bound",
+  "category": "api-contract",
+  "trigger": "HyperLogLog deserialization accepts out-of-range register values",
+  "guard_missing": "Validation checks register array length without bounding each register value",
+  "root_cause": "HLL report validation checks register length but omits upper-bound checks on individual register values.",
+  "example": "A crafted report with registers set to 255 passes length validation and poisons cardinality.",
+  "fix_example": "Validate each register value against the hash bit-width maximum in a checked constructor.",
+  "trap": "When register values are bounded by the hash bit-width at construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 438,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xiaguan (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/438#discussion_r3826840245 at pegaflow-metaserver/src/store.rs:638.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

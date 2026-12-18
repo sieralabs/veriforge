@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-parse-error-returns-zero-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-parse-error-returns-zero-default",
+  "category": "error-handling",
+  "trigger": "A strict Must-style accessor discards the string-to-integer parse error and returns zero instead of failing.",
+  "guard_missing": "Check the parse error and panic or fail when conversion fails.",
+  "root_cause": "MustInt discards the strconv.Atoi error, silently returning 0 for unparseable strings instead of panicking.",
+  "example": "MustInt silently returns 0 for an invalid numeric string instead of panicking.",
+  "fix_example": "Check err != nil from strconv.Atoi(t) and panic when string conversion fails in MustInt.",
+  "trap": "Not a bug when the accessor is documented to default to zero on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aarondl/sqlboiler",
+    "pr_number": 615,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aarondl (NOASSERTION); verbatim comment not stored. Source: https://github.com/aarondl/sqlboiler/pull/615#discussion_r333273195 at drivers/config.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

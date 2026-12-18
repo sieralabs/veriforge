@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullish-coalescing-after-json-parse",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullish-coalescing-after-json-parse",
+  "category": "error-handling",
+  "trigger": "Empty string is passed to JSON.parse followed by nullish coalescing fallback",
+  "guard_missing": "Fallback to empty-object string before calling JSON.parse",
+  "root_cause": "JSON.parse(content) ?? {} throws SyntaxError on an empty file because nullish coalescing only handles a parsed null.",
+  "example": "JSON.parse(content) ?? {} throws SyntaxError on empty file instead of returning an empty object",
+  "fix_example": "JSON.parse(content || \"{}\")",
+  "trap": "Empty files are invalid input and should fail fast.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yamada-ui/yamada-ui",
+    "pr_number": 8014,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bmthd (MIT); verbatim comment not stored. Source: https://github.com/yamada-ui/yamada-ui/pull/8014#discussion_r4535213613 at www/scripts/generate/icons.ts:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

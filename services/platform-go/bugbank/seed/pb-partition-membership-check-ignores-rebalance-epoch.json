@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partition-membership-check-ignores-rebalance-epoch",
+  "bank": "production",
+  "language": "Go",
+  "class": "partition-membership-check-ignores-rebalance-epoch",
+  "category": "concurrency",
+  "trigger": "Partition is revoked and reassigned while older poll records are still added",
+  "guard_missing": "Membership check omits assignment epoch to reject pre-rebalance records",
+  "root_cause": "Membership check inspects only current assignment, admitting pre-rebalance records after reassignment",
+  "example": "Checking only current assignment admits pre-rebalance records and commits past unacked offsets",
+  "fix_example": "Track monotonic assignment epoch per partition, capture before polling, and drop mismatched records",
+  "trap": "Partition assignment includes a monotonic epoch checked before admitting fetched records",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/connect",
+    "pr_number": 5396,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Leward (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/connect/pull/5396#discussion_r4916761177 at internal/impl/kafka/franz_reader_unordered.go:524.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

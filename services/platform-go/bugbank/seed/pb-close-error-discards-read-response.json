@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-error-discards-read-response",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-error-discards-read-response",
+  "category": "error-handling",
+  "trigger": "A helper returns nil response when Body.Close fails after reading the full body.",
+  "guard_missing": "Return the buffered response alongside the close error so callers retain status and body.",
+  "root_cause": "Returning nil instead of the response when Body.Close fails discards already-read status, headers, and body bytes.",
+  "example": "Discarding a 403 response on Close failure prevents rate-limit body classification from running.",
+  "fix_example": "Return the buffered response alongside the close error so callers still inspect status and body.",
+  "trap": "Not a bug if the body read itself failed and no usable response exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "actions/scaleset",
+    "pr_number": 136,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/actions/scaleset/pull/136#discussion_r4357699776 at common_client.go:259.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

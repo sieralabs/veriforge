@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-deadline-refreshed-before-slow-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "read-deadline-refreshed-before-slow-callback",
+  "category": "concurrency",
+  "trigger": "Read deadline refreshed before synchronous message callback instead of before read.",
+  "guard_missing": "Refresh the read deadline immediately before each read call.",
+  "root_cause": "Refreshing the read deadline before a slow synchronous callback lets callback duration consume the next read's timeout.",
+  "example": "Slow synchronous processing consumes the deadline budget, failing the next read despite timely pongs.",
+  "fix_example": "Call extendReadDeadline() immediately before each ReadMessage() call, including the initial read.",
+  "trap": "Message callbacks are dispatched asynchronously or complete well within the timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opamp-go",
+    "pr_number": 679,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opamp-go/pull/679#discussion_r4948015203 at server/serverimpl.go:295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

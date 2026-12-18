@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shutdown-clears-state-after-join-timeout",
+  "bank": "production",
+  "language": "Python",
+  "class": "shutdown-clears-state-after-join-timeout",
+  "category": "concurrency",
+  "trigger": "Shutdown joins a blocking worker with a short timeout then clears shared state",
+  "guard_missing": "Shutdown mutates shared state even when the worker thread join timed out",
+  "root_cause": "Clearing shared thread state after a timed-out join() races with the still-running worker thread.",
+  "example": "An accept thread blocked in recv outlives a 2-second join timeout and hits cleared state.",
+  "fix_example": "Close the socket to unblock recv(), or only clear state when not thread.is_alive().",
+  "trap": "When the worker thread is guaranteed to exit before the join timeout",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/388#discussion_r3549367774 at python/pegaflow/nixl_connector/pull_worker.py:1099.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

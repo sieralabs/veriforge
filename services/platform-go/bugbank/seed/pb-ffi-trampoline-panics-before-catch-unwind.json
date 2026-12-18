@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-trampoline-panics-before-catch-unwind",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-trampoline-panics-before-catch-unwind",
+  "category": "error-handling",
+  "trigger": "An extern \"C\" FFI trampoline calls unwrap or expect before catch_unwind.",
+  "guard_missing": "Return an error into the output slot instead of panicking before catch_unwind.",
+  "root_cause": "Calling expect on Option before catch_unwind panics and unwinds across the extern \"C\" boundary.",
+  "example": "In a C trampoline, data.take().expect(...) unwinds across FFI if None, causing undefined behavior.",
+  "fix_example": "let Some(func) = data.0.take() else { data.1.write(Err(Box::new(\"...\"))); return null_mut(); };",
+  "trap": "Safe if the function is pure Rust and never called across extern \"C\".",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytecodealliance/wasmtime-rb",
+    "pr_number": 603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bytecodealliance/wasmtime-rb/pull/603#discussion_r3328892824 at ext/src/helpers/nogvl.rs:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

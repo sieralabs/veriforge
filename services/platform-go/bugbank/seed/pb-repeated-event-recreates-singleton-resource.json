@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeated-event-recreates-singleton-resource",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "repeated-event-recreates-singleton-resource",
+  "category": "resource-lifecycle",
+  "trigger": "A window hide event fires repeatedly and allocates a new tray icon each time.",
+  "guard_missing": "No check for an existing tray instance or reset to undefined after destroy.",
+  "root_cause": "Repeated hide events allocate a new Tray without checking for an existing instance or clearing it on destroy.",
+  "example": "An event listener creates a new Tray on every hide without checking if one exists.",
+  "fix_example": "if (tray) return; tray = new Tray(icon); ... on('show', () => { tray?.destroy(); tray = undefined; });",
+  "trap": "Not a bug if the previous instance is always destroyed before creating a new one.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thomasnordquist/MQTT-Explorer",
+    "pr_number": 817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (CC-BY-4.0); verbatim comment not stored. Source: https://github.com/thomasnordquist/MQTT-Explorer/pull/817#discussion_r2729731241 at src/electron.ts:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

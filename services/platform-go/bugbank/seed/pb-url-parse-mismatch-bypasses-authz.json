@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-parse-mismatch-bypasses-authz",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-parse-mismatch-bypasses-authz",
+  "category": "security",
+  "trigger": "Authorization splits raw URL by last slash while resource lookup strips query via URL parsing.",
+  "guard_missing": "Both authorization and lookup must use the same canonical parsed URL path.",
+  "root_cause": "Authorization splits raw URL by last slash while lookup parses URL, letting query parameters bypass IAM checks.",
+  "example": "A request with ?x=/other passes authz for other while executing on jobs.",
+  "fix_example": "Use one URL parser for both authz and lookup, rejecting URLs with query, fragment, or userinfo.",
+  "trap": "Not a bug when both authz and lookup share one parsed path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stackshy/cloudemu",
+    "pr_number": 1849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thzgajendra (MIT); verbatim comment not stored. Source: https://github.com/stackshy/cloudemu/pull/1849#discussion_r4942078614 at providers/aws/sqs/queueurl.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

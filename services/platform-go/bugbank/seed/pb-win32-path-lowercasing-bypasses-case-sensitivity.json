@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-win32-path-lowercasing-bypasses-case-sensitivity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "win32-path-lowercasing-bypasses-case-sensitivity",
+  "category": "security",
+  "trigger": "A path resides in a case-sensitive NTFS directory on Windows.",
+  "guard_missing": "Path normalization lowercases Win32 paths without checking directory case sensitivity.",
+  "root_cause": "Unconditionally lowercasing Win32 paths collapses distinct entries in case-sensitive NTFS directories, bypassing validation.",
+  "example": "Lowercasing Win32 paths in trusted-root check lets a differently-cased sibling bypass validation.",
+  "fix_example": "Preserve case on case-sensitive directories or use filesystem-aware path comparison.",
+  "trap": "Not a bug when the target filesystem is guaranteed case-insensitive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Nano-Collective/nanocoder",
+    "pr_number": 1882,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ducanhnguyen223 (NOASSERTION); verbatim comment not stored. Source: https://github.com/Nano-Collective/nanocoder/pull/1882#discussion_r4417611436 at source/utils/fs/path-validation.ts:225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

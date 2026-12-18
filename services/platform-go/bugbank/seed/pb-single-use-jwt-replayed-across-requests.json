@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-use-jwt-replayed-across-requests",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-use-jwt-replayed-across-requests",
+  "category": "api-contract",
+  "trigger": "Single-use jti JWT is sent on every API call instead of once",
+  "guard_missing": "Sign in once per JWT and cache the session token until expiry",
+  "root_cause": "Auth helper returns the same single-use jti JWT per request, failing subsequent calls with JTI_ALREADY_USED.",
+  "example": "Auth helper returns the same single-use JWT per request, failing subsequent calls with JTI_ALREADY_USED.",
+  "fix_example": "Sign in once per JWT and cache the session token until expiry using single-flight.",
+  "trap": "Not a bug if the auth server allows reusing the same JWT jti.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableau/tableau-mcp",
+    "pr_number": 1352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sf-ali-mahmoud (Apache-2.0); verbatim comment not stored. Source: https://github.com/tableau/tableau-mcp/pull/1352#discussion_r4937127119 at src/sdks/tableau/buildAuthConfig.ts:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

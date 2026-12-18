@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-context-value-filter-hides-cancel-key",
+  "bank": "production",
+  "language": "Go",
+  "class": "context-value-filter-hides-cancel-key",
+  "category": "concurrency",
+  "trigger": "Custom Context.Value returns nil for all keys except an explicit allowlist.",
+  "guard_missing": "Delegate unknown keys or start from context.Background linked via context.AfterFunc.",
+  "root_cause": "Allowlist filtering hides Go's internal cancel key, forcing every child WithCancel to spawn goroutines.",
+  "example": "Filtering out Go's internal cancel key forces every child WithCancel to spawn an extra goroutine.",
+  "fix_example": "Start from context.Background() with the allowed value and link parent cancellation via context.AfterFunc.",
+  "trap": "Not a bug if the context is never passed to WithCancel or WithTimeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TykTechnologies/tyk",
+    "pr_number": 8901,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by edsonmichaque (NOASSERTION); verbatim comment not stored. Source: https://github.com/TykTechnologies/tyk/pull/8901#discussion_r4682846190 at gateway/mcp_aggregator_dispatch.go:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

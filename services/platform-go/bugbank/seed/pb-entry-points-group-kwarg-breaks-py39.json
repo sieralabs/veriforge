@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-entry-points-group-kwarg-breaks-py39",
+  "bank": "production",
+  "language": "Python",
+  "class": "entry-points-group-kwarg-breaks-py39",
+  "category": "api-contract",
+  "trigger": "Calling importlib.metadata.entry_points(group=...) on Python 3.9 or older",
+  "guard_missing": "Fallback to entry_points().get(group, []) when TypeError is raised on Python 3.9",
+  "root_cause": "importlib.metadata.entry_points(group=...) was added in Python 3.10 and raises TypeError on Python 3.9.",
+  "example": "Passing group= to entry_points() raises TypeError on Python 3.9 where keyword selection is unsupported.",
+  "fix_example": "try: eps = entry_points(group=grp) except TypeError: eps = entry_points().get(grp, [])",
+  "trap": "When the package requires Python 3.10 or newer in its runtime metadata",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deluge-torrent/deluge",
+    "pr_number": 485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cas-- (NOASSERTION); verbatim comment not stored. Source: https://github.com/deluge-torrent/deluge/pull/485#discussion_r2294216024 at deluge/ui/ui_entry.py:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

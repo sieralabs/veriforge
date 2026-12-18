@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pod-health-check-omits-init-containers",
+  "bank": "production",
+  "language": "Go",
+  "class": "pod-health-check-omits-init-containers",
+  "category": "api-contract",
+  "trigger": "Pod health check inspects ContainerStatuses while ignoring InitContainerStatuses.",
+  "guard_missing": "Check InitContainerStatuses for non-zero exits or crash-loop states too.",
+  "root_cause": "Checking only ContainerStatuses misses failing init containers when ContainerStatuses is empty.",
+  "example": "A pod in Init:CrashLoopBackOff has empty ContainerStatuses and looks waiting.",
+  "fix_example": "Inspect InitContainerStatuses for non-zero exits or waiting errors alongside ContainerStatuses.",
+  "trap": "Workloads or pods with no init containers configured.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goodrain/rainbond",
+    "pr_number": 2474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/goodrain/rainbond/pull/2474#discussion_r2647761431 at worker/appm/types/v1/status.go:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

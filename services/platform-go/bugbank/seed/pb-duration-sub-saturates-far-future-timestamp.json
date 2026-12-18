@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duration-sub-saturates-far-future-timestamp",
+  "bank": "production",
+  "language": "Go",
+  "class": "duration-sub-saturates-far-future-timestamp",
+  "category": "api-contract",
+  "trigger": "Time.Sub saturates to MaxInt64 for far-future dates instead of rejecting duration overflow.",
+  "guard_missing": "Verify that adding the computed duration back reaches the parsed target timestamp.",
+  "root_cause": "when.Sub(now) saturates to math.MaxInt64 for far-future HTTP dates instead of rejecting overflow.",
+  "example": "A far-future HTTP-date Retry-After header saturates to 292 years instead of failing.",
+  "fix_example": "Verify now.Add(wait).Equal(when) after when.Sub(now) and return 0, false on saturation.",
+  "trap": "Not a bug when saturated maximum durations are intentionally clamped and accepted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "actions/scaleset",
+    "pr_number": 134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/actions/scaleset/pull/134#discussion_r4233631762 at http_client.go:349.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

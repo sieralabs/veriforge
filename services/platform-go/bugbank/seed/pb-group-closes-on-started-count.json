@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-group-closes-on-started-count",
+  "bank": "production",
+  "language": "Rust",
+  "class": "group-closes-on-started-count",
+  "category": "concurrency",
+  "trigger": "A barrier tracks started unit counts instead of completions before closing the group.",
+  "guard_missing": "Tracking actual unit completion before releasing the group and publishing progress.",
+  "root_cause": "A barrier tracks started unit counts instead of completions, closing the group while units still run.",
+  "example": "Starting sixteen nested units closes the group while an earlier outer unit is still running.",
+  "fix_example": "Increment completed count on unit finish or drop before closing the group.",
+  "trap": "Each unit synchronously completes before the next unit starts, so started equals completed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2182,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2182#discussion_r4787202955 at crates/storage/src/background/checkpoint/group.rs:447.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

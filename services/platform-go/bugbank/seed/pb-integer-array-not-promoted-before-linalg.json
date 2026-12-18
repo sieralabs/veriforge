@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-integer-array-not-promoted-before-linalg",
+  "bank": "production",
+  "language": "Python",
+  "class": "integer-array-not-promoted-before-linalg",
+  "category": "data-integrity",
+  "trigger": "Computing cross products or determinants on an integer-dtype array before float promotion.",
+  "guard_missing": "Promote integer-backed arrays to floating-point dtype before performing linear algebra operations.",
+  "root_cause": "Performing cross products or determinants on integer-dtype arrays before float promotion causes overflow or truncation.",
+  "example": "An int16 basis array overflows or truncates during cross product before float conversion.",
+  "fix_example": "Use arr = arr.astype(float, copy=False) for np.ndarray before linear algebra operations.",
+  "trap": "When inputs are already validated as floating-point arrays.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "compas-dev/compas",
+    "pr_number": 1572,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tomvanmele (MIT); verbatim comment not stored. Source: https://github.com/compas-dev/compas/pull/1572#discussion_r4966230333 at src/compas/linalg/transformations.py:348.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

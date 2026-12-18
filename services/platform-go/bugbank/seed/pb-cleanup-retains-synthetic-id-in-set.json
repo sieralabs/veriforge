@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-retains-synthetic-id-in-set",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cleanup-retains-synthetic-id-in-set",
+  "category": "resource-lifecycle",
+  "trigger": "Adding per-call synthetic identifiers to a global tracking set during cleanup without removing them",
+  "guard_missing": "Removing temporary per-call identifiers from the tracking set on frame exit",
+  "root_cause": "Frame cleanup adds per-call synthetic array names to a global tracking set without removing them, leaking memory per call.",
+  "example": "Each call with an omitted parameter leaks a synthetic array name into a global set.",
+  "fix_example": "deleteArray(name); arrayTypedNames.delete(name);",
+  "trap": "When the identifier set is bounded or cleared per execution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/just-bash",
+    "pr_number": 764,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by privatenumber (unknown); verbatim comment not stored. Source: https://github.com/vercel-labs/just-bash/pull/764#discussion_r4657145917 at packages/just-bash/src/commands/awk/interpreter/expressions.ts:712.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

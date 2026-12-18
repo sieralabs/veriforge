@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-children-walk-misses-wrapped-components",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-children-walk-misses-wrapped-components",
+  "category": "ui-state",
+  "trigger": "Component inspects only direct children and fragments for child config props",
+  "guard_missing": "Context or effect registration from rendered descendant components",
+  "root_cause": "findChild inspects only direct children and fragments, dropping props on wrapped components",
+  "example": "Parent iterates React.Children for nameKey, dropping props inside wrapper components",
+  "fix_example": "Register child config via context during commit, or document and test direct-child restriction",
+  "trap": "Component explicitly documents and enforces direct-child-only composition",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yamada-ui/yamada-ui",
+    "pr_number": 8107,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caspar-magi (MIT); verbatim comment not stored. Source: https://github.com/yamada-ui/yamada-ui/pull/8107#discussion_r4703602821 at packages/react/src/components/chart/polar-chart.tsx:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

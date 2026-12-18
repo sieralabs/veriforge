@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-privileged-temp-file-persists-on-crash",
+  "bank": "production",
+  "language": "Rust",
+  "class": "privileged-temp-file-persists-on-crash",
+  "category": "security",
+  "trigger": "An installer writes a temporary passwordless sudoers drop-in and removes it only on return.",
+  "guard_missing": "Startup cleanup removing leftover privileged drop-in files after a crash.",
+  "root_cause": "A temporary passwordless sudoers file is removed only on return, leaving root access open after crashes.",
+  "example": "Writing a NOPASSWD sudoers file without startup cleanup leaves passwordless root access after crashes.",
+  "fix_example": "Avoid temporary sudoers drop-ins, or remove any leftover drop-in file on application startup.",
+  "trap": "The privileged file is removed via a crash-safe mechanism or not needed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rajivm1991/DroidDock",
+    "pr_number": 63,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rajivm1991 (MIT); verbatim comment not stored. Source: https://github.com/rajivm1991/DroidDock/pull/63#discussion_r4564197810 at src-tauri/src/setup/mod.rs:374.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

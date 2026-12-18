@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inconsistent-lock-order-database-deadlock",
+  "bank": "production",
+  "language": "Go",
+  "class": "inconsistent-lock-order-database-deadlock",
+  "category": "concurrency",
+  "trigger": "Two concurrent transactions acquire row locks on the same two tables in opposite orders.",
+  "guard_missing": "No canonical lock ordering or deadlock retry wraps both transaction paths.",
+  "root_cause": "Two concurrent transactions acquire row locks on the same two tables in opposite orders, causing deadlocks.",
+  "example": "One transaction locks table A then B while another locks B then A, causing deadlocks.",
+  "fix_example": "Enforce a canonical table lock order across both transactions and wrap them in deadlock-retry logic.",
+  "trap": "When both transactions acquire locks in the same table order or are serialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent/LoopForge",
+    "pr_number": 2107,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by crispinhu27 (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent/LoopForge/pull/2107#discussion_r4906298840 at internal/repo/projects.go:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chunk-allocation-uses-capacity-not-used",
+  "bank": "production",
+  "language": "Rust",
+  "class": "chunk-allocation-uses-capacity-not-used",
+  "category": "resource-lifecycle",
+  "trigger": "A chunked allocator reserves each chunk capacity instead of its used bytes",
+  "guard_missing": "Allocation size uses chunk capacity rather than actual packed bytes",
+  "root_cause": "Allocator reserves each chunk's packing capacity instead of its used bytes, wasting tail space.",
+  "example": "Non-full chunks retain unused tail bytes, exhausting a tight pool that could fit the batch.",
+  "fix_example": "Allocate chunk.used bytes or shrink each finalized chunk's size to its used bytes.",
+  "trap": "When all chunks are fixed-size slabs or always completely full.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 439,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GentleCold (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/439#discussion_r3811683174 at pegaflow-core/src/backing/ssd_cache.rs:829.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

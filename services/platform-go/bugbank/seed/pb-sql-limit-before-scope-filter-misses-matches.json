@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-limit-before-scope-filter-misses-matches",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sql-limit-before-scope-filter-misses-matches",
+  "category": "api-contract",
+  "trigger": "Query applies global LIMIT before filtering results by tenant, app, or permission scope.",
+  "guard_missing": "Apply scope and permission predicates inside the SQL query before applying LIMIT.",
+  "root_cause": "Applying SQL LIMIT before app-membership filtering truncates candidates before scoped matches, returning empty results.",
+  "example": "User search fetches 200 global matches then filters by app, missing valid members.",
+  "fix_example": "Add app-membership and permission predicates to SQL filter() before calling .limit(pool).",
+  "trap": "Not a bug when the query already enforces the full scope filter before LIMIT.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Rheosoph/flow-like",
+    "pr_number": 809,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Rheosoph/flow-like/pull/809#discussion_r3831048320 at packages/api/src/routes/user/lookup.rs:396.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-exception-acks-failed-message",
+  "bank": "production",
+  "language": "Python",
+  "class": "swallowed-exception-acks-failed-message",
+  "category": "error-handling",
+  "trigger": "Message handler catches exceptions and returns normally, acking failed messages.",
+  "guard_missing": "Re-raise unhandled exceptions or route failed messages to dead-letter storage.",
+  "root_cause": "Catching exceptions in the consumer callback and returning normally acks failed messages.",
+  "example": "A try-except callback logs and returns None, marking unprocessable messages as acknowledged.",
+  "fix_example": "Re-raise unhandled exceptions or route failed messages to dead-letter storage before returning.",
+  "trap": "Not a bug when failed messages are routed to dead-letter storage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "faust-streaming/faust",
+    "pr_number": 506,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by patkivikram (NOASSERTION); verbatim comment not stored. Source: https://github.com/faust-streaming/faust/pull/506#discussion_r1206769788 at faust/transport/conductor.py:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

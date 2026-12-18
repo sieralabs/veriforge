@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpinned-publish-races-with-reclamation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unpinned-publish-races-with-reclamation",
+  "category": "concurrency",
+  "trigger": "New objects are written to a shared namespace before pinning their root.",
+  "guard_missing": "Pinning the candidate root or holding the publication barrier before writing shared objects.",
+  "root_cause": "New blocks are written to a shared namespace before pinning their root, racing with reclamation.",
+  "example": "Concurrent reclamation deletes newly written blocks before the checkpoint root is registered.",
+  "fix_example": "Acquire the publication barrier and pin the candidate root before writing shared blocks.",
+  "trap": "Reclamation is paused or objects are staged privately until root registration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2113#discussion_r4754429520 at crates/storage/src/canonical/block_writer.rs:620.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

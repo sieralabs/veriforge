@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sealed-lookup-gated-on-bound-predicate",
+  "bank": "production",
+  "language": "Go",
+  "class": "sealed-lookup-gated-on-bound-predicate",
+  "category": "data-integrity",
+  "trigger": "Query matches a literal object constant with an unbound predicate against sealed storage.",
+  "guard_missing": "Handle sealed-value decoding and post-filtering even when the predicate is unbound.",
+  "root_cause": "Gating sealed literal matching on p.Predicate != nil skips sealed rows during wildcard-predicate queries.",
+  "example": "Guarding sealed literal matching on predicate != nil skips encrypted rows during wildcard-predicate queries.",
+  "fix_example": "Include sealed candidates and post-filter decoded objects even when p.Predicate == nil.",
+  "trap": "Not a bug if sealed values are never queried without a bound predicate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dimetron/pi-go",
+    "pr_number": 487,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dimetron (MIT); verbatim comment not stored. Source: https://github.com/dimetron/pi-go/pull/487#discussion_r4654854212 at internal/palace/kg_view.go:300.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

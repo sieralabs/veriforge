@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lstat-misses-parent-directory-symlinks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lstat-misses-parent-directory-symlinks",
+  "category": "security",
+  "trigger": "Recursive deletion uses lstat on the target while parent components remain unverified.",
+  "guard_missing": "Verify each intermediate parent directory is not a symlink before recursing or deleting.",
+  "root_cause": "lstat only checks the final component, so symlinked parent directories are still traversed.",
+  "example": "Deleting a nested workspace cache follows a symlinked parent into an external directory.",
+  "fix_example": "Validate each intermediate parent directory with lstat before recursing into or deleting the target.",
+  "trap": "The caller already resolved and validated all parent components with realpath.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-react-native",
+    "pr_number": 2976,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/vscode-react-native/pull/2976#discussion_r4131291372 at src/common/node/fileSystem.ts:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

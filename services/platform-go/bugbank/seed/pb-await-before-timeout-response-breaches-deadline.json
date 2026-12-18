@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-await-before-timeout-response-breaches-deadline",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "await-before-timeout-response-breaches-deadline",
+  "category": "concurrency",
+  "trigger": "Awaiting non-critical state persistence before sending an HTTP timeout fallback response",
+  "guard_missing": "Send the HTTP response first and run bookkeeping updates asynchronously",
+  "root_cause": "Awaiting non-critical state persistence after a timeout race delays res.end(), risking breaching the external webhook deadline.",
+  "example": "After a 4.5s timeout, awaiting database state update before res.end() breaches a 5s webhook limit.",
+  "fix_example": "res.end(\"success\"); updateAccountState(id, state).catch(logError);",
+  "trap": "When state persistence must be durably committed before acknowledging the request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BytePioneer-AI/openclaw-china",
+    "pr_number": 212,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/BytePioneer-AI/openclaw-china/pull/212#discussion_r3005113206 at extensions/wechat-mp/src/webhook.ts:470.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

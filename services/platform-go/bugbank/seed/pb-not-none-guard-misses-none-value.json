@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-not-none-guard-misses-none-value",
+  "bank": "production",
+  "language": "Python",
+  "class": "not-none-guard-misses-none-value",
+  "category": "api-contract",
+  "trigger": "Code guards against empty container with \"if not x and x is not None\"",
+  "guard_missing": "Handle None in the guard using \"if not x:\" before indexing or iterating",
+  "root_cause": "Guarding with `if not x and x is not None` lets None pass through to indexing or iteration.",
+  "example": "Checking \"if not items and items is not None\" skips None, causing TypeError when indexing items[0].",
+  "fix_example": "if not choices: continue",
+  "trap": "Not a bug when None is handled by a separate branch immediately below.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OEvortex/llm4free",
+    "pr_number": 109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OEvortex/llm4free/pull/109#discussion_r2637092323 at webscout/Provider/OPENAI/algion.py:82. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OEvortex/llm4free/pull/109#discussion_r2637092317 at webscout/Provider/OPENAI/freeassist.py:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

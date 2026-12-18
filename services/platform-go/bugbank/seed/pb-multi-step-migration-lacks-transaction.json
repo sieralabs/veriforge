@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multi-step-migration-lacks-transaction",
+  "bank": "production",
+  "language": "Go",
+  "class": "multi-step-migration-lacks-transaction",
+  "category": "data-integrity",
+  "trigger": "Multi-table database migration executes inserts sequentially without a wrapping transaction.",
+  "guard_missing": "Wrap all migration steps in a single transaction that rolls back.",
+  "root_cause": "Sequential table migrations run directly on DB without a transaction, leaving partial data.",
+  "example": "User migration succeeds before server migration fails, leaving the database partially populated.",
+  "fix_example": "Wrap all migrateTable calls inside DB.Transaction so any error rolls back.",
+  "trap": "Not a bug when steps are idempotent or DB lacks transactions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nezhahq/nezha",
+    "pr_number": 1159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (WTFPL); verbatim comment not stored. Source: https://github.com/nezhahq/nezha/pull/1159#discussion_r2697839799 at service/singleton/migrate.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dirty-check-omits-scalar-field-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dirty-check-omits-scalar-field-update",
+  "category": "data-integrity",
+  "trigger": "A scalar configuration field is mutated in memory without marking the dirty flag.",
+  "guard_missing": "No dirty-flag update tracks changes to the scalar field independently of list entries.",
+  "root_cause": "Mutating a scalar config field in memory without setting the dirty flag skips persisting it when entries match.",
+  "example": "Setting enabled = true without setting changed = true skips disk write when entries match.",
+  "fix_example": "Set changed = true whenever updating the scalar field's value differs from its prior value.",
+  "trap": "When the scalar field is always persisted unconditionally or included in equality checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent/teamai-cli",
+    "pr_number": 462,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeff-r2026 (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent/teamai-cli/pull/462#discussion_r3968357668 at src/hooks.ts:540.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

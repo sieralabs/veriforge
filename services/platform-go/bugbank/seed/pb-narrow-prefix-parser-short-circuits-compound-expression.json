@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-prefix-parser-short-circuits-compound-expression",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "narrow-prefix-parser-short-circuits-compound-expression",
+  "category": "api-contract",
+  "trigger": "Ordered-choice parser tries a narrower prefix rule before compound expressions.",
+  "guard_missing": "Require full consumption or try arithmetic expression before the ratio rule.",
+  "root_cause": "Ordered choice tries _parseRatio before _parseArithmeticExpression, failing on trailing operators.",
+  "example": "A media parser tries ratio first, misparsing numeric division followed by subtraction.",
+  "fix_example": "Parse the general arithmetic expression first, or require _parseRatio to consume everything.",
+  "trap": "Not a bug when the narrower rule cannot share a prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-css-languageservice",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-css-languageservice/pull/588#discussion_r4733432484 at src/parser/scssParser.ts:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

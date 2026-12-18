@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-polling-cancelled-task-in-drop-unwinds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "polling-cancelled-task-in-drop-unwinds",
+  "category": "error-handling",
+  "trigger": "Drop cancels a panic-propagating task and polls it after completion with a panic",
+  "guard_missing": "Drop does not detach or suppress panic unwinding when polling a cancelled task",
+  "root_cause": "Drop cancels a task and polls it; if it already panicked, polling resumes unwinding and aborts during Drop.",
+  "example": "Calling set_canceled then polling a task in Drop resumes a panic and aborts during unwinding",
+  "fix_example": "Wrap the task poll in catch_unwind inside Drop or detach completed tasks without propagating panics.",
+  "trap": "Not a bug when the task runtime swallows panics or Drop only detaches",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kjk-engine/kjk",
+    "pr_number": 1255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by oliverjohns (MIT); verbatim comment not stored. Source: https://github.com/kjk-engine/kjk/pull/1255#discussion_r4951231562 at third_party/bevy_render/src/render_resource/pipeline_cache.rs:376.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

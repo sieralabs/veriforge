@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-copy-mutates-caller-struct",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-copy-mutates-caller-struct",
+  "category": "data-integrity",
+  "trigger": "A function copies a pointer parameter and mutates its fields before passing it onward.",
+  "guard_missing": "Dereference the pointer to copy the underlying struct before modifying fields.",
+  "root_cause": "Copying a pointer parameter and mutating its field alters the caller's struct instead of a local copy.",
+  "example": "Assigning dialURI := uri and clearing uri.User mutates the caller URL struct.",
+  "fix_example": "dialURI := *uri; dialURI.User = nil",
+  "trap": "When the function is explicitly documented to mutate the caller struct.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-paho/paho.mqtt.golang",
+    "pr_number": 624,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Tieske (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/624#discussion_r1133902591 at netconn.go:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

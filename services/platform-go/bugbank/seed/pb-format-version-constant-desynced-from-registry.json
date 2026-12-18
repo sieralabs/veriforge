@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-format-version-constant-desynced-from-registry",
+  "bank": "production",
+  "language": "Rust",
+  "class": "format-version-constant-desynced-from-registry",
+  "category": "data-integrity",
+  "trigger": "Bumping format version constant without updating the object registry.",
+  "guard_missing": "No single source of truth linking version constant to registry.",
+  "root_cause": "Desynced registry version breaks content-addressed identity reconstruction.",
+  "example": "Reclamation hashes v1 candidates, causing ReferenceMismatch on valid v2 tables.",
+  "fix_example": "Update the object registry version to match the encoded table version constant.",
+  "trap": "Safe when the registry intentionally supports or migrates multiple versions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2097,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2097#discussion_r4734508584 at crates/storage/src/checkpoint_block_table.rs:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

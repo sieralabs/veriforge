@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-precondition-violated-call-silently-dropped",
+  "bank": "production",
+  "language": "Python",
+  "class": "precondition-violated-call-silently-dropped",
+  "category": "api-contract",
+  "trigger": "A state-mutating method delegates to an underlying layer that ignores calls before readiness.",
+  "guard_missing": "Enforce readiness by raising an error or buffering state until ready.",
+  "root_cause": "Wrapper delegates to an underlying method that silently drops calls before subscription, desyncing state.",
+  "example": "Calling set_enabled(False) before subscription completes is silently dropped, leaving media flowing.",
+  "fix_example": "Raise an error or buffer desired state before readiness, then apply it once subscribed.",
+  "trap": "The underlying layer queues or applies the mutation once readiness is reached.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "livekit/python-sdks",
+    "pr_number": 977,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cloudwebrtc (Apache-2.0); verbatim comment not stored. Source: https://github.com/livekit/python-sdks/pull/977#discussion_r4779908405 at livekit-rtc/livekit/rtc/track_publication.py:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

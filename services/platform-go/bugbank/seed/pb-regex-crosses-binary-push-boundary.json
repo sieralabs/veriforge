@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-crosses-binary-push-boundary",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regex-crosses-binary-push-boundary",
+  "category": "api-contract",
+  "trigger": "A regex scans unframed binary script bytes, matching length bytes as tag delimiters.",
+  "guard_missing": "Restrict pattern matching to the declared push length or explicit record delimiter.",
+  "root_cause": "Regex scans unframed binary script bytes, letting push-length bytes match as tag slash delimiters.",
+  "example": "A script tag regex matches a partial tag plus 0x2f length byte as a slash.",
+  "fix_example": "Slice the tag buffer to its declared push length or delimiter before running regex.",
+  "trap": "Input is already split into individual decoded push-data frames before regex matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mempool/mempool",
+    "pr_number": 7052,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/mempool/mempool/pull/7052#discussion_r4832885800 at backend/src/utils/bitcoin-script.ts:556.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

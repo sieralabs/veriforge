@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pooled-permit-fastpath-bypasses-governor-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pooled-permit-fastpath-bypasses-governor-state",
+  "category": "resource-lifecycle",
+  "trigger": "Pooled permit fast-path issues allocations without checking governor pressure or closure.",
+  "guard_missing": "Check critical memory pressure and closed controller state on fast-path draws.",
+  "root_cause": "Pooled fast-path draws cached slack without checking governor pressure or closed state.",
+  "example": "Pre-reserved pool slack continues serving allocations after the governor enters critical pressure.",
+  "fix_example": "Check governor pressure and closed state before pool draws, or invalidate on transition.",
+  "trap": "Not a bug when pools invalidate immediately on pressure or closure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2172#discussion_r4780989920 at crates/storage/src/background/checkpoint/served.rs:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

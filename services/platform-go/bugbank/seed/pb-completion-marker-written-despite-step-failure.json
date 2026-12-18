@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-completion-marker-written-despite-step-failure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "completion-marker-written-despite-step-failure",
+  "category": "data-integrity",
+  "trigger": "Setup writes idempotency marker even when install steps fail.",
+  "guard_missing": "Write completion marker only after all setup steps succeed.",
+  "root_cause": "Writing hash marker after failed install blocks retries until config changes.",
+  "example": "Writing hash marker after failed extension install prevents reload retries.",
+  "fix_example": "Write completion marker only after all customization and install steps succeed.",
+  "trap": "Safe if partial failures are intentionally ignored and not retried.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "posit-dev/positron",
+    "pr_number": 17831,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by austin3dickey (NOASSERTION); verbatim comment not stored. Source: https://github.com/posit-dev/positron/pull/17831#discussion_r4916532228 at extensions/positron-dev-containers/src/server/serverInstaller.ts:264.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

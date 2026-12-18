@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-close-error-before-return",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-close-error-before-return",
+  "category": "error-handling",
+  "trigger": "A function calls close on a resource then returns an earlier error without combining errors",
+  "guard_missing": "Combining the close error with the primary error before returning",
+  "root_cause": "Calling close on a resource and returning an earlier error discards any error from closing.",
+  "example": "Closing database rows after a scan failure discards any close error when returning the scan error",
+  "fix_example": "Combine the close error with the primary error using multierr.Append or errors.Join before returning.",
+  "trap": "Close errors are intentionally ignored on best-effort cleanup or already logged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pressly/goose",
+    "pr_number": 1075,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mfridman (NOASSERTION); verbatim comment not stored. Source: https://github.com/pressly/goose/pull/1075#discussion_r3388415337 at lock/internal/store/mysql.go:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

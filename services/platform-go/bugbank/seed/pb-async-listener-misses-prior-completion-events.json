@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-listener-misses-prior-completion-events",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-listener-misses-prior-completion-events",
+  "category": "concurrency",
+  "trigger": "An async event listener registers after background tasks have already started or finished.",
+  "guard_missing": "Subscribe before loading initial state and replay any missed completions.",
+  "root_cause": "Event listener registers after async state loading begins, missing completions emitted before subscription.",
+  "example": "A UI hook awaits initial job loading before subscribing, missing done events from fast jobs.",
+  "fix_example": "Register the event listener before loading initial state, and replay any missed completions.",
+  "trap": "The event bus buffers and replays past events automatically to late subscribers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "naxhq/NexQ",
+    "pr_number": 200,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/naxhq/NexQ/pull/200#discussion_r4777503845 at src/hooks/useJobs.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

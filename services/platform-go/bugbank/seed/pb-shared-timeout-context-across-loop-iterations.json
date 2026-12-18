@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-timeout-context-across-loop-iterations",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-timeout-context-across-loop-iterations",
+  "category": "concurrency",
+  "trigger": "Single timeout context is shared across loop iterations and finalization calls.",
+  "guard_missing": "Create a fresh per-iteration deadline and separate context for completion cleanup.",
+  "root_cause": "Reusing one timeout context across loop iterations causes one slow call to cancel remaining sessions.",
+  "example": "One slow provider call exhausts shared 20s context, failing later iterations and completion.",
+  "fix_example": "Create a fresh per-iteration timeout context for summaries and a separate context for completion.",
+  "trap": "When the entire batch intentionally shares a single hard caller deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dimetron/pi-go",
+    "pr_number": 371,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dimetron (MIT); verbatim comment not stored. Source: https://github.com/dimetron/pi-go/pull/371#discussion_r4057392312 at piagent/agent.go:367.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

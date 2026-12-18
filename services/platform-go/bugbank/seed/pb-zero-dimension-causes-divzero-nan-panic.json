@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-dimension-causes-divzero-nan-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-dimension-causes-divzero-nan-panic",
+  "category": "error-handling",
+  "trigger": "A non-strict >= 0 dimension check accepts zero, causing division by zero and NaN.",
+  "guard_missing": "Guard dimensions and scale factors with > 0.0 and is_finite.",
+  "root_cause": "Non-strict >= 0 check accepts zero dimensions, causing division by zero, NaN, and clamp panic.",
+  "example": "A 0x0 minimized window passes >= 0.0, divides by zero scale, and panics in clamp.",
+  "fix_example": "Require strictly positive dimensions and return early on non-positive or non-finite sizes.",
+  "trap": "Not a bug when dimensions are guaranteed positive before layout or drawing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kjk-engine/kjk",
+    "pr_number": 1085,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reclaimterrain (MIT); verbatim comment not stored. Source: https://github.com/kjk-engine/kjk/pull/1085#discussion_r4818165444 at crates/ui/src/screens/graphics.rs:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

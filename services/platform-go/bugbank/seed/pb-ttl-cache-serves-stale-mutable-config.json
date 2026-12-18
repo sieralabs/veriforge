@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ttl-cache-serves-stale-mutable-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "ttl-cache-serves-stale-mutable-config",
+  "category": "data-integrity",
+  "trigger": "A fixed-TTL cache stores transport config derived from mutable settings without invalidation.",
+  "guard_missing": "Invalidate the cache on configuration updates or avoid caching mutable TLS settings.",
+  "root_cause": "Caching mutable TLS connection config for one minute serves stale transport settings after spec changes.",
+  "example": "A deployment toggles TLS, but cached HTTP transport keeps using stale settings until expiry.",
+  "fix_example": "Invalidate connection config cache on TLS spec updates or read getConnConfig() directly.",
+  "trap": "The cached configuration is immutable or changes trigger explicit cache invalidation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arangodb/kube-arangodb",
+    "pr_number": 2076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arangodb/kube-arangodb/pull/2076#discussion_r3023049399 at pkg/deployment/deployment.go:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

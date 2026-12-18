@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dedup-by-location-collapses-macro-symbols",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dedup-by-location-collapses-macro-symbols",
+  "category": "api-contract",
+  "trigger": "Deduplicating LSP hover or navigation targets solely by source location.",
+  "guard_missing": "Include the qualified symbol path or identifier in the deduplication key.",
+  "root_cause": "Deduplicating hover targets solely by source location collapses distinct symbols expanded from the same macro.",
+  "example": "Two structs expanded from one macro share a span, so location-only dedup drops the second.",
+  "fix_example": "Include the qualified symbol path alongside the source location in the deduplication key.",
+  "trap": "Not a bug when identical symbol references at one location are intentionally collapsed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-glancer/rust-glancer",
+    "pr_number": 335,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by popzxc (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-glancer/rust-glancer/pull/335#discussion_r4943854290 at crates/lsp/engine/src/proto/hover.rs:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-text-replacement-leaves-range-selected",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "text-replacement-leaves-range-selected",
+  "category": "ui-state",
+  "trigger": "Text replacement dispatch sets selection head to the old end offset instead of collapsing",
+  "guard_missing": "Selection is not collapsed to a single cursor at the end of inserted text",
+  "root_cause": "Text replacement sets selection head to the old end offset instead of collapsing the cursor.",
+  "example": "Set selection anchor and head to from plus inserted length after replacing text",
+  "fix_example": "Set selection anchor and head to from plus inserted length after replacing text.",
+  "trap": "Not a bug when the editor command intentionally keeps the transformed range highlighted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent/cherry-markdown",
+    "pr_number": 1727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent/cherry-markdown/pull/1727#discussion_r3215228503 at packages/cherry-markdown/src/Editor.js:1319. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent/cherry-markdown/pull/1727#discussion_r3213918438 at packages/cherry-markdown/src/Editor.js:1319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

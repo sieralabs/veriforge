@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uintptr-diff-cast-before-bounds-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "uintptr-diff-cast-before-bounds-check",
+  "category": "api-contract",
+  "trigger": "Pointer difference cast to signed int before checking ordering and slice bounds",
+  "guard_missing": "Compare pointers and validate slice bounds in uintptr before casting to int",
+  "root_cause": "Casting uintptr difference to signed int before checking ordering and slice length can overflow and miss out-of-bounds tails.",
+  "example": "subsliceOffset computes int(subPtr - dataPtr) before checking subPtr >= dataPtr or diff+len(b) <= len(data).",
+  "fix_example": "Compare pointers and validate diff + len(b) <= len(data) in uintptr before casting to int.",
+  "trap": "Safe when subslice is guaranteed to lie within the base slice bounds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pelletier/go-toml",
+    "pr_number": 1051,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pelletier/go-toml/pull/1051#discussion_r3069586297 at unstable/parser.go:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

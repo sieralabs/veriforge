@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multi-item-guard-skips-single-element-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "multi-item-guard-skips-single-element-validation",
+  "category": "api-contract",
+  "trigger": "Validation only runs when a collection has more than one element",
+  "guard_missing": "Single-element collections bypass variant and mode validation checks",
+  "root_cause": "Guarding validation with len(groups) > 1 skips checks for single-group unsupported configurations.",
+  "example": "Guarding validation with len > 1 lets a single-group unsupported layout enter an invalid path.",
+  "fix_example": "Validate spec type and mode for every group regardless of collection length.",
+  "trap": "When single-element collections are guaranteed by construction to use the default variant",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 421,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GentleCold (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/421#discussion_r3719488359 at python/pegaflow/connector/common.py:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cast-mapping-proxy-to-concrete-dict",
+  "bank": "production",
+  "language": "Python",
+  "class": "cast-mapping-proxy-to-concrete-dict",
+  "category": "api-contract",
+  "trigger": "Returning a mapping proxy cast as a concrete dict.",
+  "guard_missing": "Use MutableMapping protocol annotation instead of casting to dict.",
+  "root_cause": "Casting f_locals to dict exposes dict-only methods that fail on proxies.",
+  "example": "Returning cast(dict, frame.f_locals) lets callers invoke dict-only methods on proxies.",
+  "fix_example": "Return MutableMapping[str, object] instead of dict; update callers to use mapping ops.",
+  "trap": "Safe when the runtime object is guaranteed to be a dict.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pytest-dev/pytest-factoryboy",
+    "pr_number": 282,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pytest-dev/pytest-factoryboy/pull/282#discussion_r4241784270 at src/pytest_factoryboy/fixture.py:586.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

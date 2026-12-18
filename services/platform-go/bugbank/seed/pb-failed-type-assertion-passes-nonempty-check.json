@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-type-assertion-passes-nonempty-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-type-assertion-passes-nonempty-check",
+  "category": "api-contract",
+  "trigger": "A map value is JSON null or a non-slice type during non-empty validation.",
+  "guard_missing": "A failed slice type assertion returns true instead of continuing or rejecting.",
+  "root_cause": "Failed slice type assertion on null or non-slice values evaluates !ok as true, bypassing non-empty target validation.",
+  "example": "A null field fails the slice type assertion and satisfies the non-empty target check.",
+  "fix_example": "Check ok && len(list) > 0 for known target keys, rejecting null or non-slice values.",
+  "trap": "Non-slice values are intentionally valid and checked by a separate schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stackshy/cloudemu",
+    "pr_number": 1678,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thzgajendra (MIT); verbatim comment not stored. Source: https://github.com/stackshy/cloudemu/pull/1678#discussion_r4375549055 at providers/aws/glue/crawlers.go:329.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
