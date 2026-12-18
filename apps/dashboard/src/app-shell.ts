@@ -1104,10 +1104,42 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
     themeToggleBtn.replaceChildren(createIcon(dashboardTheme === 'dark' ? 'sun' : 'moon'))
   }
 
+  let themeSwitchRaf: number | null = null
+
+  function cancelThemeSwitchRaf(): void {
+    if (themeSwitchRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(themeSwitchRaf)
+      themeSwitchRaf = null
+    }
+  }
+
+  signal.addEventListener(
+    'abort',
+    () => {
+      cancelThemeSwitchRaf()
+      shell.classList.remove('is-theme-switching')
+    },
+    { once: true },
+  )
+
   function toggleDashboardTheme(): void {
+    cancelThemeSwitchRaf()
+    shell.classList.add('is-theme-switching')
     dashboardTheme = dashboardTheme === 'dark' ? 'light' : 'dark'
     writeDashboardTheme(dashboardTheme)
     syncThemeUi()
+    // Flush style & layout while transitions are suppressed so surfaces and text flip on the same frame
+    void shell.offsetHeight
+    if (typeof requestAnimationFrame === 'function') {
+      themeSwitchRaf = requestAnimationFrame(() => {
+        themeSwitchRaf = requestAnimationFrame(() => {
+          themeSwitchRaf = null
+          shell.classList.remove('is-theme-switching')
+        })
+      })
+    } else {
+      shell.classList.remove('is-theme-switching')
+    }
   }
 
   themeToggleBtn.addEventListener('click', toggleDashboardTheme, { signal })

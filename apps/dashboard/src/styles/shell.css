@@ -9,6 +9,14 @@
   transition: grid-template-columns var(--dur-base) var(--ease-out);
 }
 
+/* Suppress asymmetric color/background transitions across the Light <-> Dark toggle frame */
+.vf-app-shell.is-theme-switching,
+.vf-app-shell.is-theme-switching *,
+.vf-app-shell.is-theme-switching *::before,
+.vf-app-shell.is-theme-switching *::after {
+  transition: none !important;
+}
+
 @media (min-width: 901px) {
   .vf-app-shell.is-sidebar-collapsed {
     grid-template-columns: 60px minmax(0, 1fr);

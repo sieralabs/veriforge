@@ -714,6 +714,8 @@ describe('app-shell navigation model', () => {
     // Wave 1: Framed rounded white sheet shell geometry on desktop & full-bleed on mobile
     expect(shellCss).toMatch(/\.vf-shell-body,\s*\.vf-main-sheet\s*\{[^}]*border-radius:\s*12px;[^}]*overflow:\s*clip;/s)
     expect(shellCss).toContain('.vf-theme-toggle[hidden]')
+    expect(shellCss).toContain('.vf-app-shell.is-theme-switching')
+    expect(shellCss).toContain('transition: none !important;')
 
     // Wave 1: Shared design system primitives & theme-inheriting select controls in components.css
     const componentsCss = readFileSync(fileURLToPath(new URL('./styles/components.css', import.meta.url)), 'utf8')
@@ -784,13 +786,44 @@ describe('app-shell navigation model', () => {
         expect(toggleBtn1.getAttribute('aria-label')).toBe('Switch to dark mode')
         expect(toggleBtn1.title).toBe('Switch to dark mode')
 
-        // 2. Click toggles instantaneously to dark and persists to localStorage
-        toggleBtn1.dispatchEvent(makeEvent('click'))
-        expect(shell1.dataset.theme).toBe('dark')
-        expect(shell1.getAttribute('data-theme')).toBe('dark')
-        expect(toggleBtn1.getAttribute('aria-label')).toBe('Switch to light mode')
-        expect(toggleBtn1.title).toBe('Switch to light mode')
-        expect(store.get(DASHBOARD_THEME_STORAGE_KEY)).toBe('dark')
+        // 2. Click toggles instantaneously to dark, suppresses transitions during the switch frame, and persists to localStorage
+        const origRaf = globalThis.requestAnimationFrame
+        const origCancelRaf = globalThis.cancelAnimationFrame
+        const rafQueue = new Map<number, FrameRequestCallback>()
+        let nextRafId = 1
+        ;(globalThis as unknown as { requestAnimationFrame: typeof requestAnimationFrame }).requestAnimationFrame = (
+          cb: FrameRequestCallback,
+        ) => {
+          const id = nextRafId++
+          rafQueue.set(id, cb)
+          return id
+        }
+        ;(globalThis as unknown as { cancelAnimationFrame: typeof cancelAnimationFrame }).cancelAnimationFrame = (
+          id: number,
+        ) => {
+          rafQueue.delete(id)
+        }
+        try {
+          toggleBtn1.dispatchEvent(makeEvent('click'))
+          expect(shell1.dataset.theme).toBe('dark')
+          expect(shell1.getAttribute('data-theme')).toBe('dark')
+          expect(shell1.classList.contains('is-theme-switching')).toBe(true)
+          expect(toggleBtn1.getAttribute('aria-label')).toBe('Switch to light mode')
+          expect(toggleBtn1.title).toBe('Switch to light mode')
+          expect(store.get(DASHBOARD_THEME_STORAGE_KEY)).toBe('dark')
+
+          // Flush both animation frames -> transition suppression cleanly clears
+          for (let step = 0; step < 2; step++) {
+            const pending = [...rafQueue.entries()]
+            rafQueue.clear()
+            for (const [, cb] of pending) cb(0)
+          }
+          expect(shell1.classList.contains('is-theme-switching')).toBe(false)
+        } finally {
+          ;(globalThis as unknown as { requestAnimationFrame: typeof requestAnimationFrame }).requestAnimationFrame = origRaf
+          ;(globalThis as unknown as { cancelAnimationFrame: typeof cancelAnimationFrame }).cancelAnimationFrame =
+            origCancelRaf
+        }
         disposeFirst()
 
         // 3. Re-mounting picks up persisted 'dark' preference and can toggle back to 'light'
