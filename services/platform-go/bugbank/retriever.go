@@ -549,10 +549,25 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 		res = r.Retrieve(items)
 		res.FallbackReason = fallbackReason
 	} else {
-		res = r.SelectBounded(upstreamCandidates, upstreamSource, fallbackReason)
+		// Respect the configured neural recall pool size on rerank fallback
+		// instead of letting the expanded top-50 reranker pool spill into SelectBounded.
+		neuralLimit := r.zeroGTopK
+		if neuralLimit < r.maxEntries {
+			neuralLimit = r.maxEntries
+		}
+		fallbackPool := upstreamCandidates
+		if len(fallbackPool) > neuralLimit {
+			fallbackPool = fallbackPool[:neuralLimit]
+		}
+		res = r.SelectBounded(fallbackPool, upstreamSource, fallbackReason)
 		if len(res.Entries) == 0 {
 			res = r.Retrieve(items)
-			res.FallbackReason = "retrieval candidates exceeded prompt token budget"
+			msg := "retrieval candidates exceeded prompt token budget"
+			if fallbackReason != "" {
+				res.FallbackReason = fallbackReason + "; " + msg
+			} else {
+				res.FallbackReason = msg
+			}
 		}
 	}
 	if r.zeroGM != nil {
@@ -623,7 +638,11 @@ func (r *Retriever) mergeZeroGMHints(
 	merged := append([]RetrievedEntry(nil), base.Entries...)
 	totalTokens := base.TotalTokens
 	added := 0
+	var replacements []RetrievedEntry
 	for _, cand := range novel {
+		if added >= r.zeroGMMaxHints {
+			break
+		}
 		classKey := strings.ToLower(cand.Hint.Class)
 		if seenClass[classKey] {
 			continue
@@ -639,22 +658,26 @@ func (r *Retriever) mergeZeroGMHints(
 		}
 		// When primary already filled all maxEntries slots, allow up to
 		// min(zeroGMMaxHints, maxEntries-2) novel 0GM entries to replace the
-		// lowest-ranked primary tail slots while honoring maxTokens.
+		// lowest-ranked primary tail slots while preserving strongest-first order.
 		maxReplace := min(r.zeroGMMaxHints, max(0, r.maxEntries-2))
-		if added >= maxReplace {
+		if len(replacements) >= maxReplace {
 			break
 		}
-		replaceIdx := len(merged) - 1 - added
+		replaceIdx := len(merged) - 1 - len(replacements)
 		if replaceIdx < 0 {
 			break
 		}
 		candidateTokens := totalTokens - merged[replaceIdx].Tokens + cand.Tokens
 		if candidateTokens <= r.maxTokens {
-			merged[replaceIdx] = cand
+			replacements = append(replacements, cand)
 			totalTokens = candidateTokens
 			seenClass[classKey] = true
 			added++
 		}
+	}
+	if len(replacements) > 0 {
+		startIdx := len(merged) - len(replacements)
+		copy(merged[startIdx:], replacements)
 	}
 	if added == 0 {
 		return base

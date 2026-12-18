@@ -100,6 +100,40 @@ func runSyncZeroGMMemory(args []string) int {
 		return 1
 	}
 
+	// Re-resolve 0GM config against the FINAL --base-url / --api-key-file flags
+	// so shared 0G credentials are NEVER forwarded to a different --base-url.
+	finalBaseURL := strings.TrimRight(strings.TrimSpace(*baseURL), "/")
+	finalModel := strings.TrimSpace(*model)
+	explicitKeyFile := strings.TrimSpace(*apiKeyFile)
+	resolvedCfg := bugbank.ZeroGMConfigFromEnv(func(k string) string {
+		switch k {
+		case "VERIFORGE_BUGBANK_0GM_BASE_URL":
+			return finalBaseURL
+		case "VERIFORGE_BUGBANK_0GM_MODEL":
+			return finalModel
+		case "VERIFORGE_BUGBANK_0GM_API_KEY_FILE":
+			if explicitKeyFile != "" && explicitKeyFile != defaultCfg.APIKeyFile {
+				return explicitKeyFile
+			}
+			return os.Getenv(k)
+		default:
+			return os.Getenv(k)
+		}
+	})
+	if explicitKeyFile != "" && explicitKeyFile != defaultCfg.APIKeyFile {
+		resolvedCfg.APIKeyFile = explicitKeyFile
+		resolvedCfg.APIKey = ""
+	}
+
+	// Offline destination check (applies to --dry-run too): invalidate stale
+	// checkpoints whenever the selected model changed.
+	if state.Model != "" && resolvedCfg.Model != "" && state.Model != resolvedCfg.Model {
+		state.SyncedEntryHashes = make(map[string]string)
+		state.RenewalInProgressHashes = make(map[string]string)
+		state.MemoryID = ""
+		state.RenewalDueAt = ""
+	}
+
 	// Build client early when live so destination/account changes invalidate
 	// stale checkpoints before skipping any entries.
 	resolvedLedger := strings.TrimSpace(*ledgerPath)
@@ -115,10 +149,10 @@ func runSyncZeroGMMemory(args []string) int {
 		})
 		client, err = bugbank.NewZeroGMClient(bugbank.ZeroGMConfig{
 			Enabled:    true,
-			BaseURL:    *baseURL,
-			Model:      strings.TrimSpace(*model),
-			APIKeyFile: strings.TrimSpace(*apiKeyFile),
-			APIKey:     defaultCfg.APIKey,
+			BaseURL:    resolvedCfg.BaseURL,
+			Model:      resolvedCfg.Model,
+			APIKeyFile: resolvedCfg.APIKeyFile,
+			APIKey:     resolvedCfg.APIKey,
 			Timeout:    time.Duration(*timeoutMs) * time.Millisecond,
 		}, costGuard, nil)
 		if err != nil {
@@ -128,6 +162,7 @@ func runSyncZeroGMMemory(args []string) int {
 		fp := client.DestinationFingerprint()
 		if state.DestinationHash != "" && state.DestinationHash != fp {
 			state.SyncedEntryHashes = make(map[string]string)
+			state.RenewalInProgressHashes = make(map[string]string)
 			state.MemoryID = ""
 			state.RenewalDueAt = ""
 		}
@@ -141,6 +176,7 @@ func runSyncZeroGMMemory(args []string) int {
 			expired = true
 		}
 	}
+	renewing := *forceRenew || expired
 
 	var pending []bugbank.Entry
 	alreadySynced := 0
@@ -149,12 +185,19 @@ func runSyncZeroGMMemory(args []string) int {
 			fmt.Fprintf(os.Stderr, "sync-0gm-memory: refusing held-out/measurement entry %q\n", entry.ID)
 			return 1
 		}
-		if err := entry.Validate(); err != nil {
-			fmt.Fprintf(os.Stderr, "sync-0gm-memory: invalid production entry %q: %v\n", entry.ID, err)
+		h, hashErr := bugbank.ZeroGMEntryHash(entry)
+		if hashErr != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: invalid production entry %q: %v\n", entry.ID, hashErr)
 			return 1
 		}
-		h := bugbank.EntryContentHash(entry)
-		if !*forceRenew && !expired && state.SyncedEntryHashes[entry.ID] == h {
+		if renewing {
+			// Resume an interrupted renewal from the last confirmed batch without
+			// re-paying for already-renewed entries while keeping RenewalDueAt overdue.
+			if state.RenewalInProgressHashes[entry.ID] == h {
+				alreadySynced++
+				continue
+			}
+		} else if state.SyncedEntryHashes[entry.ID] == h {
 			alreadySynced++
 			continue
 		}
@@ -200,7 +243,16 @@ func runSyncZeroGMMemory(args []string) int {
 			// complete so an interrupted renewal stays overdue on retry.
 			if res.Compacted {
 				for _, e := range batch.Entries {
-					state.SyncedEntryHashes[e.ID] = bugbank.EntryContentHash(e)
+					h, hErr := bugbank.ZeroGMEntryHash(e)
+					if hErr != nil {
+						fmt.Fprintf(os.Stderr, "sync-0gm-memory: hash entry %q: %v\n", e.ID, hErr)
+						return 1
+					}
+					if renewing {
+						state.RenewalInProgressHashes[e.ID] = h
+					} else {
+						state.SyncedEntryHashes[e.ID] = h
+					}
 				}
 				now := time.Now().UTC()
 				state.Model = client.Model()
@@ -217,6 +269,10 @@ func runSyncZeroGMMemory(args []string) int {
 			}
 		}
 		if uncompacted == 0 {
+			if renewing {
+				state.SyncedEntryHashes = state.RenewalInProgressHashes
+				state.RenewalInProgressHashes = make(map[string]string)
+			}
 			now := time.Now().UTC()
 			state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
 			summary.RenewalDueAt = state.RenewalDueAt

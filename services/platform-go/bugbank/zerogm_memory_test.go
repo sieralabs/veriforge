@@ -270,7 +270,8 @@ func TestZeroGMFlushBatchCompactionMetadata(t *testing.T) {
 	}
 
 	// Verify prose fallback extracts valid pb-* IDs (even when prose includes unrelated braces),
-	// preserves explicit empty JSON envelopes, and rejects vb-* / explicit-zero JSON.
+	// preserves explicit empty JSON envelopes, never rescues malformed matches JSON via prose,
+	// and rejects vb-* / explicit-zero JSON.
 	proseHits, err := parseZeroGMRecallJSON("Note {} archived match: `pb-csv-header-extended-after-file-created` and ignored `vb-01`.", 2)
 	if err != nil || len(proseHits) != 1 || proseHits[0].ID != "pb-csv-header-extended-after-file-created" {
 		t.Fatalf("unexpected prose recall hits: %+v err=%v", proseHits, err)
@@ -279,8 +280,26 @@ func TestZeroGMFlushBatchCompactionMetadata(t *testing.T) {
 	if err != nil || len(emptyHits) != 0 {
 		t.Fatalf("expected explicit empty matches JSON to succeed with 0 hits, got %+v err=%v", emptyHits, err)
 	}
-	zeroHits, err := parseZeroGMRecallJSON(`{"matches":[{"id":"pb-zero-score","confidence":0},{"id":"pb-pos-score","confidence":0.4}]}`, 1)
-	if err != nil || len(zeroHits) != 1 || zeroHits[0].ID != "pb-pos-score" {
-		t.Fatalf("expected explicit zero confidence to be discarded, got %+v err=%v", zeroHits, err)
+	malformedHits, err := parseZeroGMRecallJSON(`{"matches":[{"id":"pb-zero-score","confidence":0},{"id":"pb-bad-conf","confidence":"high"},{"id":"pb-pos-score","confidence":0.4}]}`, 2)
+	if err != nil || len(malformedHits) != 1 || malformedHits[0].ID != "pb-pos-score" {
+		t.Fatalf("expected malformed/zero JSON matches to stay out of prose fallback, got %+v err=%v", malformedHits, err)
+	}
+	// Verify default HTTPS port normalization in SameURLOrigin.
+	if !SameURLOrigin("https://compute-network-6.integratenetwork.work/v1", "https://compute-network-6.integratenetwork.work:443/v1") {
+		t.Fatal("expected https default port 443 to match implicit https origin")
+	}
+	if SameURLOrigin("https://compute-network-6.integratenetwork.work/v1", "https://other.example.com/v1") {
+		t.Fatal("expected distinct hostnames not to share origin")
+	}
+	// Verify fix-only edits change ZeroGMEntryHash.
+	hBefore, err := ZeroGMEntryHash(e1)
+	if err != nil {
+		t.Fatalf("ZeroGMEntryHash before: %v", err)
+	}
+	e1Edited := e1
+	e1Edited.FixExample = "check cryptographic digest before returning ok"
+	hAfter, err := ZeroGMEntryHash(e1Edited)
+	if err != nil || hBefore == hAfter {
+		t.Fatalf("expected fix_example edit to change ZeroGMEntryHash, before=%q after=%q err=%v", hBefore, hAfter, err)
 	}
 }

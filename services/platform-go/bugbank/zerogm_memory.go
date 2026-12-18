@@ -123,15 +123,16 @@ type ZeroGMFlushResult struct {
 // ZeroGMSyncState tracks which production patterns have been persisted into
 // 0GM-2.0 memory and when the 30-day memory retention renewal is due.
 type ZeroGMSyncState struct {
-	Model             string            `json:"model"`
-	DestinationHash   string            `json:"destination_hash,omitempty"`
-	MemoryID          string            `json:"memory_id"`
-	SyncedEntryHashes map[string]string `json:"synced_entry_hashes"`
-	FlushesCompleted  int               `json:"flushes_completed"`
-	TotalTokensWrite  int               `json:"total_tokens_written"`
-	TotalListCostUSD  float64           `json:"total_list_cost_usd"`
-	LastFlushedAt     string            `json:"last_flushed_at"`
-	RenewalDueAt      string            `json:"renewal_due_at"`
+	Model                   string            `json:"model"`
+	DestinationHash         string            `json:"destination_hash,omitempty"`
+	MemoryID                string            `json:"memory_id"`
+	SyncedEntryHashes       map[string]string `json:"synced_entry_hashes"`
+	RenewalInProgressHashes map[string]string `json:"renewal_in_progress_hashes,omitempty"`
+	FlushesCompleted        int               `json:"flushes_completed"`
+	TotalTokensWrite        int               `json:"total_tokens_written"`
+	TotalListCostUSD        float64           `json:"total_list_cost_usd"`
+	LastFlushedAt           string            `json:"last_flushed_at"`
+	RenewalDueAt            string            `json:"renewal_due_at"`
 }
 
 // DestinationFingerprint hashes the target 0GM endpoint, model, and API key
@@ -162,7 +163,22 @@ func LoadZeroGMSyncState(path string) (*ZeroGMSyncState, error) {
 	if st.SyncedEntryHashes == nil {
 		st.SyncedEntryHashes = make(map[string]string)
 	}
+	if st.RenewalInProgressHashes == nil {
+		st.RenewalInProgressHashes = make(map[string]string)
+	}
 	return &st, nil
+}
+
+// ZeroGMEntryHash hashes the exact compressed 0GM archive line for e so edits
+// to any exported field (including fix_example, root_cause, or trap) trigger
+// incremental re-sync.
+func ZeroGMEntryHash(e Entry) (string, error) {
+	line, err := FormatCompressedPatternForZeroGM(e)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(line))
+	return hex.EncodeToString(sum[:12]), nil
 }
 
 // Save atomically persists ZeroGMSyncState with 0600 permissions.
@@ -449,6 +465,9 @@ func NewZeroGMClient(cfg ZeroGMConfig, costGuard *CostGuard, httpClient *http.Cl
 	if parsedURL.User != nil {
 		return nil, errors.New("0GM base URL must not embed credentials in userinfo")
 	}
+	if parsedURL.RawQuery != "" || parsedURL.Fragment != "" {
+		return nil, errors.New("0GM base URL must not contain query parameters or fragments")
+	}
 	model := strings.TrimSpace(cfg.Model)
 	if model == "" {
 		model = DefaultZeroGMModel
@@ -611,7 +630,9 @@ func (c *ZeroGMClient) RecallPatternIDs(
 		return nil, inTok, outTok, errors.New("0GM recall returned empty content")
 	}
 
-	hits, err := parseZeroGMRecallJSON(text, maxHints)
+	// Parse slightly more candidates than maxHints so unknown IDs dropped
+	// during local r.byID verification do not crowd out valid archived IDs.
+	hits, err := parseZeroGMRecallJSON(text, max(maxHints*3, maxHints))
 	if err != nil {
 		return nil, inTok, outTok, err
 	}
@@ -627,17 +648,23 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	if c == nil {
 		return ZeroGMFlushResult{}, errors.New("0GM client is nil")
 	}
-	if len(batch.Lines) == 0 {
-		return ZeroGMFlushResult{}, errors.New("0GM flush batch is empty")
+	if len(batch.Entries) == 0 {
+		return ZeroGMFlushResult{}, errors.New("0GM flush batch has no entries")
 	}
-	// Defense-in-depth: re-verify zero held-out entries before any network call.
+	if len(batch.Lines) != 0 && len(batch.Lines) != len(batch.Entries) {
+		return ZeroGMFlushResult{}, errors.New("0GM flush batch entries/lines length mismatch")
+	}
+	// Defense-in-depth: re-verify zero held-out entries and canonically render
+	// every pattern line from validated Entries before any network call.
+	canonicalLines := make([]string, 0, len(batch.Entries))
+	recomputedTokens := 0
 	for _, e := range batch.Entries {
-		if e.IsMeasurementOrHeldOut() {
-			return ZeroGMFlushResult{}, fmt.Errorf("refusing to flush held-out/measurement entry %q to 0GM", e.ID)
+		line, err := FormatCompressedPatternForZeroGM(e)
+		if err != nil {
+			return ZeroGMFlushResult{}, fmt.Errorf("refusing to flush entry %q to 0GM: %w", e.ID, err)
 		}
-		if err := e.Validate(); err != nil {
-			return ZeroGMFlushResult{}, fmt.Errorf("refusing to flush invalid entry %q to 0GM: %w", e.ID, err)
-		}
+		canonicalLines = append(canonicalLines, line)
+		recomputedTokens += EstimateTokens(line) + 2
 	}
 
 	// Build multi-turn messages so total prompt crosses the 65,536-token
@@ -668,7 +695,7 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 		chunkBuf = nil
 		chunkTok = 0
 	}
-	for _, line := range batch.Lines {
+	for _, line := range canonicalLines {
 		t := EstimateTokens(line) + 2
 		if chunkTok > 0 && chunkTok+t > chunkTargetTokens {
 			flushChunk()
@@ -677,13 +704,14 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 		chunkTok += t
 	}
 	flushChunk()
+	archiveTurns := (partNum - 1) * 2
 	// Final user message asks 0GM-2.0 to confirm archival of all preceding parts.
 	messages = append(messages, zeroGMChatMessage{
 		Role:    "user",
-		Content: fmt.Sprintf("Confirm archival of all %d Veriforge production bug-bank patterns in JSON: {\"archived\":true,\"count\":%d}.", len(batch.Lines), len(batch.Lines)),
+		Content: fmt.Sprintf("Confirm archival of all %d Veriforge production bug-bank patterns in JSON: {\"archived\":true,\"count\":%d}.", len(canonicalLines), len(canonicalLines)),
 	})
 
-	estInput := batch.EstimatedTokens + 2000
+	estInput := max(recomputedTokens, batch.EstimatedTokens) + 2000
 	upperCost := EstimateZeroGMQueryCostUSD(estInput, maxZeroGMOutputTokensFlush) + EstimateZeroGMMemoryWriteCostUSD(estInput)
 	if err := ctx.Err(); err != nil {
 		return ZeroGMFlushResult{}, fmt.Errorf("0GM batch flush canceled before dispatch: %w", err)
@@ -742,12 +770,15 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	actualCost := EstimateZeroGMQueryCostUSD(inTok, outTok) + EstimateZeroGMMemoryWriteCostUSD(memWriteTok+renewalTok)
 	reservation.Settle(actualCost)
 
+	// Require all archived pattern turns to be compacted before checkpointing
+	// the entire batch as persisted (never mark partial compaction complete).
+	fullCompaction := newlyArchived >= archiveTurns && archiveTurns > 0
 	return ZeroGMFlushResult{
 		MemoryID:              memID,
 		CompactStatus:         compactStatus,
 		ActivePromptTokens:    activePromptTok,
 		NewlyArchivedMessages: newlyArchived,
-		Compacted:             newlyArchived > 0,
+		Compacted:             fullCompaction,
 		PatternsFlushed:       len(batch.Entries),
 		PromptTokens:          inTok,
 		CompletionTokens:      outTok,
@@ -764,7 +795,12 @@ func (c *ZeroGMClient) postChat(ctx context.Context, payload zeroGMChatRequest) 
 	reqCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(bodyBytes))
+	endpoint, err := url.Parse(c.baseURL)
+	if err != nil {
+		return nil, 0, fmt.Errorf("parse 0GM base URL: %w", err)
+	}
+	endpoint.Path = strings.TrimRight(endpoint.Path, "/") + "/chat/completions"
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, endpoint.String(), bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, 0, fmt.Errorf("build 0GM request: %w", err)
 	}
@@ -800,13 +836,44 @@ func (c *ZeroGMClient) postChat(ctx context.Context, payload zeroGMChatRequest) 
 	return &parsed, resp.StatusCode, nil
 }
 
-func sameURLOrigin(a, b string) bool {
+// SameURLOrigin compares scheme, hostname, and effective default port (80/443)
+// so shared credentials are never forwarded across distinct origins while
+// accepting explicit default ports such as https://host:443.
+func SameURLOrigin(a, b string) bool {
 	ua, errA := url.Parse(strings.TrimSpace(a))
 	ub, errB := url.Parse(strings.TrimSpace(b))
 	if errA != nil || errB != nil {
 		return false
 	}
-	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+	schemeA := strings.ToLower(ua.Scheme)
+	schemeB := strings.ToLower(ub.Scheme)
+	if schemeA == "" || schemeA != schemeB {
+		return false
+	}
+	hostA := strings.ToLower(ua.Hostname())
+	hostB := strings.ToLower(ub.Hostname())
+	if hostA == "" || hostA != hostB {
+		return false
+	}
+	return effectivePort(schemeA, ua.Port()) == effectivePort(schemeB, ub.Port())
+}
+
+func sameURLOrigin(a, b string) bool {
+	return SameURLOrigin(a, b)
+}
+
+func effectivePort(scheme, port string) string {
+	if port != "" {
+		return port
+	}
+	switch scheme {
+	case "https":
+		return "443"
+	case "http":
+		return "80"
+	default:
+		return ""
+	}
 }
 
 func isNonBillableHTTPStatus(code int) bool {
@@ -839,49 +906,60 @@ func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, err
 	start := strings.IndexByte(trimmed, '{')
 	end := strings.LastIndexByte(trimmed, '}')
 	if start >= 0 && end > start {
-		var envelope struct {
-			Matches []struct {
-				ID         string   `json:"id"`
-				Confidence *float64 `json:"confidence"`
-			} `json:"matches"`
-		}
-		if err := json.Unmarshal([]byte(trimmed[start:end+1]), &envelope); err == nil && envelope.Matches != nil {
-			seen := make(map[string]bool, len(envelope.Matches))
-			out := make([]ZeroGMRecallHit, 0, min(len(envelope.Matches), maxHints))
-			for _, m := range envelope.Matches {
-				id := strings.TrimSpace(m.ID)
-				if id == "" || seen[id] {
-					continue
+		var rawEnvelope map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(trimmed[start:end+1]), &rawEnvelope); err == nil {
+			if rawMatches, hasMatches := rawEnvelope["matches"]; hasMatches {
+				// Explicit matches envelope: decode each element independently
+				// and NEVER fall through to prose regex (so explicit zero
+				// confidence or malformed items cannot be resurrected).
+				var rawItems []json.RawMessage
+				if err := json.Unmarshal(rawMatches, &rawItems); err != nil {
+					return nil, fmt.Errorf("parse 0GM recall matches array: %w", err)
 				}
-				if !productionEntryIDPattern.MatchString(id) || containsMeasurementMarker(id) || strings.HasPrefix(strings.ToLower(id), "vb-") {
-					continue
-				}
-				conf := 0.5
-				if m.Confidence != nil {
-					conf = *m.Confidence
-					if math.IsNaN(conf) || math.IsInf(conf, 0) || conf <= 0 {
+				seen := make(map[string]bool, len(rawItems))
+				out := make([]ZeroGMRecallHit, 0, min(len(rawItems), maxHints))
+				for _, item := range rawItems {
+					var m struct {
+						ID         string   `json:"id"`
+						Confidence *float64 `json:"confidence"`
+					}
+					if err := json.Unmarshal(item, &m); err != nil {
 						continue
 					}
+					id := strings.TrimSpace(m.ID)
+					if id == "" || seen[id] {
+						continue
+					}
+					if !productionEntryIDPattern.MatchString(id) || containsMeasurementMarker(id) || strings.HasPrefix(strings.ToLower(id), "vb-") {
+						continue
+					}
+					conf := 0.5
+					if m.Confidence != nil {
+						conf = *m.Confidence
+						if math.IsNaN(conf) || math.IsInf(conf, 0) || conf <= 0 {
+							continue
+						}
+					}
+					if conf > 1 {
+						conf = 1
+					}
+					seen[id] = true
+					out = append(out, ZeroGMRecallHit{
+						ID:         id,
+						Confidence: roundSimilarity(conf),
+					})
 				}
-				if conf > 1 {
-					conf = 1
-				}
-				seen[id] = true
-				out = append(out, ZeroGMRecallHit{
-					ID:         id,
-					Confidence: roundSimilarity(conf),
+				sort.Slice(out, func(i, j int) bool {
+					if out[i].Confidence != out[j].Confidence {
+						return out[i].Confidence > out[j].Confidence
+					}
+					return out[i].ID < out[j].ID
 				})
-			}
-			sort.Slice(out, func(i, j int) bool {
-				if out[i].Confidence != out[j].Confidence {
-					return out[i].Confidence > out[j].Confidence
+				if len(out) > maxHints {
+					out = out[:maxHints]
 				}
-				return out[i].ID < out[j].ID
-			})
-			if len(out) > maxHints {
-				out = out[:maxHints]
+				return out, nil
 			}
-			return out, nil
 		}
 	}
 
