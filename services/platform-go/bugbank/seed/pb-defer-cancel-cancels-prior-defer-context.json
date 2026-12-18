@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-cancel-cancels-prior-defer-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-cancel-cancels-prior-defer-context",
+  "category": "concurrency",
+  "trigger": "A function defers context cancellation after deferring a cleanup call using ctx.",
+  "guard_missing": "The deferred call does not use context.WithoutCancel or register before cancel.",
+  "root_cause": "Deferring `cancel()` after an earlier defer runs cancellation first in LIFO order, cancelling the context.",
+  "example": "defer cancel() runs before LogAuctionObject, passing a canceled context to policy checks.",
+  "fix_example": "Wrap the context with `context.WithoutCancel(ctx)` and a short timeout before passing it to the deferred call.",
+  "trap": "Not a bug when the earlier-deferred function ignores ctx.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prebid/prebid-server",
+    "pr_number": 4398,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gpolaert (Apache-2.0); verbatim comment not stored. Source: https://github.com/prebid/prebid-server/pull/4398#discussion_r4885299204 at endpoints/openrtb2/auction.go:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

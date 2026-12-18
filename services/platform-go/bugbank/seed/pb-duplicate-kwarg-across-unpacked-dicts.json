@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-kwarg-across-unpacked-dicts",
+  "bank": "production",
+  "language": "Python",
+  "class": "duplicate-kwarg-across-unpacked-dicts",
+  "category": "api-contract",
+  "trigger": "Unpacking two dicts separately into kwargs raises TypeError on overlap.",
+  "guard_missing": "Merge dictionaries with precedence before unpacking into keyword arguments.",
+  "root_cause": "Unpacking two dicts into kwargs raises TypeError when both share a key.",
+  "example": "Calling helper(**defaults, **kwargs) fails when kwargs overrides a defaults key.",
+  "fix_example": "Merge dictionaries with explicit precedence, {**defaults, **kwargs}, before unpacking into kwargs.",
+  "trap": "The two dictionaries are guaranteed by construction to have disjoint keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "braintrustdata/autoevals",
+    "pr_number": 271,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AbhiPrasad (MIT); verbatim comment not stored. Source: https://github.com/braintrustdata/autoevals/pull/271#discussion_r4618583652 at py/autoevals/llm.py:467.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

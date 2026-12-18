@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-delete-waiter-unreachable-while-creating",
+  "bank": "production",
+  "language": "Go",
+  "class": "post-delete-waiter-unreachable-while-creating",
+  "category": "api-contract",
+  "trigger": "Delete waiter includes creating state, but preceding DELETE fails with 400 while creating.",
+  "guard_missing": "Wait for creation to finish before DELETE or retry on 400 creating errors.",
+  "root_cause": "DELETE fails with 400 while resource is creating, so post-delete waiter is never reached.",
+  "example": "Destroy after create timeout calls DELETE, gets 400, and never reaches StateChangeConf waiter.",
+  "fix_example": "Wait for creation to finish before calling DELETE, or retry on 400 creating errors.",
+  "trap": "Not a bug if the API accepts DELETE requests while the resource is creating.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/terraform-provider-digitalocean",
+    "pr_number": 1658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DO-rrao (MPL-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/terraform-provider-digitalocean/pull/1658#discussion_r4909673093 at digitalocean/microvm/resource_microvm_checkpoint.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

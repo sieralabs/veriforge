@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-diff-accepts-non-ancestor-commit",
+  "bank": "production",
+  "language": "Python",
+  "class": "git-diff-accepts-non-ancestor-commit",
+  "category": "security",
+  "trigger": "git diff is used to verify a commit without checking ancestry against HEAD.",
+  "guard_missing": "Verify the commit is an ancestor of HEAD using git merge-base --is-ancestor.",
+  "root_cause": "Using `git diff` alone accepts non-ancestor commits from sibling branches without verifying ancestry against `HEAD`.",
+  "example": "A proof SHA from an unrelated sibling branch with identical files passes a git diff check.",
+  "fix_example": "Run `git merge-base --is-ancestor sha HEAD` first and reject commits that are not ancestors.",
+  "trap": "When comparing two arbitrary commits where ancestry is intentionally not required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tech-leads-club/agent-skills",
+    "pr_number": 295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/tech-leads-club/agent-skills/pull/295#discussion_r4877764462 at packages/skills-catalog/skills/(development)/tlc-spec-driven/scripts/validate_verification.py:283.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

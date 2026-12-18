@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-after-dedup-silently-drops-invalid",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "validation-after-dedup-silently-drops-invalid",
+  "category": "api-contract",
+  "trigger": "Validating input after a deduplication filter that compares against undefined.",
+  "guard_missing": "Validate input fields before filtering or deduplicating entries.",
+  "root_cause": "Validating qos after deduplication lets 1 < undefined evaluate false, silently dropping invalid resubscription entries.",
+  "example": "Resubscribing with a missing QoS evaluates 1 < undefined as false and succeeds.",
+  "fix_example": "Validate qos before the deduplication or upgrade check so malformed entries always error.",
+  "trap": "Not a bug if deduplication runs only after schema validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2058,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2058#discussion_r4024485209 at src/lib/client.ts:1791.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-preserved-exception-bypasses-override",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-preserved-exception-bypasses-override",
+  "category": "api-contract",
+  "trigger": "Key normalization skips casing for exception keys before merging maps.",
+  "guard_missing": "Normalize casing on exception keys before merging environment maps.",
+  "root_cause": "Unnormalized exception keys leave lowercase aliases to shadow explicit overrides.",
+  "example": "Skipping NPM_CONFIG_USERCONFIG normalization lets an inherited lowercase alias shadow it.",
+  "fix_example": "Normalize casing on exception keys before merging so conflicting aliases overwrite.",
+  "trap": "Safe when downstream uses case-insensitive lookups or keys are canonical.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/rushstack",
+    "pr_number": 6276,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/rushstack/pull/6276#discussion_r4952591322 at libraries/rush-lib/src/utilities/npmrcUtilities.ts:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

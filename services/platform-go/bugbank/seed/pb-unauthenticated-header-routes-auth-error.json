@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unauthenticated-header-routes-auth-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unauthenticated-header-routes-auth-error",
+  "category": "security",
+  "trigger": "Inbound AEAD transform fails on a tampered message header",
+  "guard_missing": "Fail all pending streams and close connection instead of routing by untrusted header",
+  "root_cause": "Routing an inbound AEAD transform failure using the unauthenticated wire header lets tampered stream IDs misroute errors.",
+  "example": "Client routes an inbound decryption error using the unauthenticated stream ID from the wire header",
+  "fix_example": "Close the connection and fail all pending requests on inbound transform failure instead of routing by header.",
+  "trap": "Header authentication is verified separately before reading the stream identifier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/ttrpc-rust",
+    "pr_number": 316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/316#discussion_r3747985957 at src/sync/client.rs:211. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/316#discussion_r3747985927 at src/sync/server.rs:549. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/316#discussion_r3747985897 at src/asynchronous/client.rs:424.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

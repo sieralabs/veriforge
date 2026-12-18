@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-ast-visitor-exempts-orelse-jumps",
+  "bank": "production",
+  "language": "Python",
+  "class": "loop-ast-visitor-exempts-orelse-jumps",
+  "category": "api-contract",
+  "trigger": "AST visitor exempts break and continue inside loop body without excluding the loop orelse.",
+  "guard_missing": "Traverse loop orelse with the outer bad node types instead of loop-body exemptions.",
+  "root_cause": "Loop AST visitor replaces bad node types for the entire loop, exempting break and continue inside orelse.",
+  "example": "Exempting break in async-for hides break in its else clause that exits an outer finally.",
+  "fix_example": "Traverse loop body with exempted node types, then traverse orelse using the outer bad node types.",
+  "trap": "Safe when the loop has no orelse clause or orelse contains no jump.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/602#discussion_r4308617726 at bugbear.py:1416.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

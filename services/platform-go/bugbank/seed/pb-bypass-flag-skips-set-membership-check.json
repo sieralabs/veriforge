@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bypass-flag-skips-set-membership-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "bypass-flag-skips-set-membership-check",
+  "category": "security",
+  "trigger": "A bypass flag skips model validation by looking up from an unfiltered global map.",
+  "guard_missing": "Enforce the allowed-set membership check even when the model-name check is bypassed.",
+  "root_cause": "Bypass flag looks up from an unfiltered global map, skipping allowed-set membership and exposing disabled channels.",
+  "example": "Admin bypass flag looks up `ChannelsByID[id]` directly, allowing disabled or unexposed channels.",
+  "fix_example": "Enforce allowed-set membership check even when the model-name check is bypassed.",
+  "trap": "Safe when the bypass is intentionally meant to access all records regardless of scope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "labring/aiproxy",
+    "pr_number": 652,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/labring/aiproxy/pull/652#discussion_r3986461294 at core/controller/relay-channel.go:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

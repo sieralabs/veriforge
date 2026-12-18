@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-queryfn-returns-undefined-triggers-query-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "queryfn-returns-undefined-triggers-query-error",
+  "category": "api-contract",
+  "trigger": "React Query v5 queryFn resolves to undefined for unavailable lookup instead of null.",
+  "guard_missing": "Return null or disable the query via enabled flag when lookup is unsupported.",
+  "root_cause": "Returning `undefined` from a React Query v5 `queryFn` causes React Query to reject with an error.",
+  "example": "Async locator returns undefined for unsupported chain, causing React Query to reject.",
+  "fix_example": "Return `null` for unsupported lookups or disable the query with `enabled: false`.",
+  "trap": "Libraries that treat undefined as a valid resolved query value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-sphere/sphere",
+    "pr_number": 538,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MastaP (unknown); verbatim comment not stored. Source: https://github.com/unicity-sphere/sphere/pull/538#discussion_r4208592416 at src/modules/bridge/BridgeScreen.tsx:764.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

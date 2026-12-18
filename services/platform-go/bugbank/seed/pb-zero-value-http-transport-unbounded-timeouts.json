@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-value-http-transport-unbounded-timeouts",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-value-http-transport-unbounded-timeouts",
+  "category": "resource-lifecycle",
+  "trigger": "Bare http.Transport literal is paired with zero client timeout for streaming requests.",
+  "guard_missing": "Clone http.DefaultTransport or set explicit dial and TLS handshake timeouts.",
+  "root_cause": "Zeroing client.Timeout on &http.Transport{} leaves dial and TLS handshake timeouts unbounded.",
+  "example": "client.Timeout=0 on &http.Transport{} leaves DialContext and TLSHandshakeTimeout unbounded.",
+  "fix_example": "Clone http.DefaultTransport or set explicit dial, TLS handshake, and response header timeouts.",
+  "trap": "Transport clones http.DefaultTransport or configures all dial and handshake timeouts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go-pixiu",
+    "pr_number": 1111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by XnLemon (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go-pixiu/pull/1111#discussion_r4882631606 at pkg/filter/llm/proxy/filter.go:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-dependency-declared-as-required",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-dependency-declared-as-required",
+  "category": "api-contract",
+  "trigger": "A plugin registers an optional peer capability in its required dependencies list",
+  "guard_missing": "Declare the dependency as optional and guard its usage with a null check",
+  "root_cause": "Optional peer capability is listed in required dependencies, preventing the entire plugin from activating when absent.",
+  "example": "A dashboard plugin requires a notebook tracker, failing to activate when notebooks are disabled",
+  "fix_example": "Move the capability to optional dependencies and guard its usage with a null check.",
+  "trap": "Not a bug when the plugin cannot function at all without that dependency",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rapidsai/jupyterlab-nvdashboard",
+    "pr_number": 248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AjayThorve (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/rapidsai/jupyterlab-nvdashboard/pull/248#discussion_r3043089947 at src/index.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abort-on-blocking-task-leaks-worker",
+  "bank": "production",
+  "language": "Rust",
+  "class": "abort-on-blocking-task-leaks-worker",
+  "category": "resource-lifecycle",
+  "trigger": "A timeout aborts a JoinHandle for a spawn_blocking task stalled on I/O",
+  "guard_missing": "No cooperative cancellation or socket shutdown to wake the blocked OS thread",
+  "root_cause": "Calling abort on a spawn_blocking JoinHandle does not wake blocked OS I/O, leaking the worker and file descriptor.",
+  "example": "Calling handle.abort() after timeout leaves the blocking thread and duplicated fd stuck",
+  "fix_example": "Use cooperative cancellation or shut down the underlying socket on timeout to wake the blocked thread.",
+  "trap": "Aborting a blocking task is harmless if the blocking operation is bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/ttrpc-rust",
+    "pr_number": 316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Tim-Zhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/316#discussion_r3763251590 at src/security_extension.rs:468.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

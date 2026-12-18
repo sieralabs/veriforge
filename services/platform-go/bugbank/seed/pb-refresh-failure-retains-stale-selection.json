@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refresh-failure-retains-stale-selection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "refresh-failure-retains-stale-selection",
+  "category": "ui-state",
+  "trigger": "Selection state is only reconciled in the refresh success callback without an error handler.",
+  "guard_missing": "Clear selection on refresh failure and ignore stale responses from prior views.",
+  "root_cause": "Selection is reconciled only on refresh success, leaving stale selected IDs active after failure.",
+  "example": "A failed folder refresh empties the table while keeping old selected IDs active for deletion.",
+  "fix_example": "Clear selection in `.fail()` and ignore responses whose folder no longer matches `currentFolder`.",
+  "trap": "Safe when the UI disables actions on error or clears selection before fetching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "la5nta/pat",
+    "pr_number": 552,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mwthomson (MIT); verbatim comment not stored. Source: https://github.com/la5nta/pat/pull/552#discussion_r4151258451 at web/src/js/modules/mailbox/index.js:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-registry-lookup-throws-typeerror",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-registry-lookup-throws-typeerror",
+  "category": "error-handling",
+  "trigger": "Looking up a type or handler in a registry map without checking for undefined.",
+  "guard_missing": "Validating the looked-up entry exists before invoking methods on it.",
+  "root_cause": "Dereferencing a registry map lookup without checking for undefined throws TypeError instead of a domain error.",
+  "example": "A handler fetches types.map[typeId] and calls type.compose without checking if type is undefined.",
+  "fix_example": "Check if the looked-up entry is undefined and throw a domain error before calling methods.",
+  "trap": "Not a bug when the registry lookup is guaranteed present or checked before dereferencing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "share/sharedb",
+    "pr_number": 815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alecgibson (NOASSERTION); verbatim comment not stored. Source: https://github.com/share/sharedb/pull/815#discussion_r4825995376 at src/submit-request.ts:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

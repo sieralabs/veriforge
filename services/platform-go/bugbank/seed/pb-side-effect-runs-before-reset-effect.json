@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-side-effect-runs-before-reset-effect",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "side-effect-runs-before-reset-effect",
+  "category": "ui-state",
+  "trigger": "Search query changes while a selection index from the previous list is still active",
+  "guard_missing": "State reset effect is declared after the scroll effect or not reset during render",
+  "root_cause": "Query update commits with stale selection index, so scroll effect runs on new list before reset effect.",
+  "example": "Scroll effect runs with the old index on the new list before reset runs",
+  "fix_example": "Reset selection index in the same event handler batch: onChange={(e) => { setQuery(e.target.value); setIndex(-1); }}",
+  "trap": "When the selection index is reset in the same event handler as the query",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timwuhaotian/the-pair",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timwuhaotian (Apache-2.0); verbatim comment not stored. Source: https://github.com/timwuhaotian/the-pair/pull/12#discussion_r4302591231 at src/renderer/src/components/PairConsole.tsx:738.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

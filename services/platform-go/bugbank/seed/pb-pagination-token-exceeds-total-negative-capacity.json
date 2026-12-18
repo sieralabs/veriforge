@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-token-exceeds-total-negative-capacity",
+  "bank": "production",
+  "language": "Go",
+  "class": "pagination-token-exceeds-total-negative-capacity",
+  "category": "api-contract",
+  "trigger": "Allocating a result slice using total minus startIdx from a token",
+  "guard_missing": "Checking that startIdx does not exceed total before subtracting",
+  "root_cause": "Allocating result slice with total minus startIdx panics with negative capacity when startingToken exceeds total.",
+  "example": "make([]Item, 0, total - startIdx)",
+  "fix_example": "Check if startIdx exceeds total and return an aborted error before allocating the slice.",
+  "trap": "Safe when startIdx is already clamped or validated against total earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-csi/csi-driver-host-path",
+    "pr_number": 678,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by torredil (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-csi/csi-driver-host-path/pull/678#discussion_r3737140992 at pkg/hostpath/controllerserver.go:927.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

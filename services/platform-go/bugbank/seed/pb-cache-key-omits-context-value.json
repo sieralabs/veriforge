@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-context-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "cache-key-omits-context-value",
+  "category": "data-integrity",
+  "trigger": "Two requests share messages and options but differ in context-propagated metadata",
+  "guard_missing": "Include context-carried request metadata in the cache key or bypass caching",
+  "root_cause": "Assistant reasoning is stored only in context, while the cache key hashes only cleaned messages and options.",
+  "example": "LLM response cache hashes cleaned messages and options while ignoring assistant reasoning stored in context",
+  "fix_example": "Include effective context-carried reasoning in the cache key or bypass caching for reasoning-bearing turns.",
+  "trap": "Context metadata is purely observational and cannot alter the response.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/components-contrib",
+    "pr_number": 4850,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JeffreyJPZ (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/components-contrib/pull/4850#discussion_r4971595871 at conversation/langchaingokit/model.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-consumer-index-after-wait",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-consumer-index-after-wait",
+  "category": "concurrency",
+  "trigger": "Multiple readers wait in a sleep loop after loading the consumer index once",
+  "guard_missing": "Consumer index is not reloaded after waking from sleep before reading",
+  "root_cause": "Loading the consumer index once before a sleep loop lets waking readers use a stale index and duplicate reads.",
+  "example": "Two waiting readers wake with stale index zero and consume the same slot",
+  "fix_example": "Reload the consumer index from shared state after each sleep iteration before checking availability.",
+  "trap": "Not a bug when a mutex serializes all consumer reads and index updates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nooga/let-go",
+    "pr_number": 1095,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mparrett (MIT); verbatim comment not stored. Source: https://github.com/nooga/let-go/pull/1095#discussion_r4363202686 at pkg/rt/keysource_js_wasm.go:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

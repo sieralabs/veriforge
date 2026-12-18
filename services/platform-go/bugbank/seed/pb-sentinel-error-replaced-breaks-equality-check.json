@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sentinel-error-replaced-breaks-equality-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "sentinel-error-replaced-breaks-equality-check",
+  "category": "api-contract",
+  "trigger": "Replacing an exported sentinel error with a struct breaks equality checks.",
+  "guard_missing": "Return the original sentinel error or preserve equality semantics.",
+  "root_cause": "Swapping a sentinel error for a struct breaks caller err == ErrAborted checks.",
+  "example": "Retry loops comparing err == ErrAborted compile but stop retrying.",
+  "fix_example": "Keep returning the sentinel error and expose abort reason via transaction methods.",
+  "trap": "Safe if callers use errors.Is and the type implements Is().",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dgraph-io/dgo",
+    "pr_number": 288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shiva-istari (Apache-2.0); verbatim comment not stored. Source: https://github.com/dgraph-io/dgo/pull/288#discussion_r4868735775 at abort.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

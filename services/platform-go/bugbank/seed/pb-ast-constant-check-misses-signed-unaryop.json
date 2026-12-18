@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-constant-check-misses-signed-unaryop",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-constant-check-misses-signed-unaryop",
+  "category": "api-contract",
+  "trigger": "A numeric literal check only matches ast.Constant nodes.",
+  "guard_missing": "Unwrapping ast.UnaryOp with UAdd or USub around numeric constants.",
+  "root_cause": "Matching only ast.Constant misses signed numeric literals represented as ast.UnaryOp with UAdd or USub.",
+  "example": "Asserting -1 or +1 is missed because Python parses signed numbers as UnaryOp.",
+  "fix_example": "Unwrap ast.UnaryOp with UAdd or USub around numeric ast.Constant nodes before checking truthiness.",
+  "trap": "The unary operator wraps a non-constant expression whose value is unknown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 591,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/591#discussion_r4242487524 at bugbear.py:2656.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

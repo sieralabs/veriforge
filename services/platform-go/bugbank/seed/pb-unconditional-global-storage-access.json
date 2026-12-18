@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-global-storage-access",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-global-storage-access",
+  "category": "api-contract",
+  "trigger": "Callback or cleanup reads global sessionStorage even when custom storage is configured.",
+  "guard_missing": "Gate global storage access on feature enablement or absence of custom storage.",
+  "root_cause": "Unconditionally reading global sessionStorage throws SecurityError in sandboxed contexts despite custom storage.",
+  "example": "Calling sessionStorage unconditionally throws SecurityError in sandboxed contexts despite custom storage overrides.",
+  "fix_example": "Gate global sessionStorage lookups and cleanup on an enabled resource registry.",
+  "trap": "Safe when global sessionStorage is guaranteed available without custom storage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AxaFrance/oidc-client",
+    "pr_number": 1740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by guillaume-chervet (MIT); verbatim comment not stored. Source: https://github.com/AxaFrance/oidc-client/pull/1740#discussion_r4574964319 at packages/oidc-client/src/oidc.ts:434.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

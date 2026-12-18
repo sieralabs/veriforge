@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-deserializes-single-none-list-empty",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-string-deserializes-single-none-list-empty",
+  "category": "api-contract",
+  "trigger": "Serializing single-None list as empty string and reloading as empty list drops length.",
+  "guard_missing": "No length preservation across serialization round-trips for single-element default lists.",
+  "root_cause": "Deserializing empty string as empty list instead of padding drops single-None list positional length.",
+  "example": "A 1-branch config serializes [None] as \"\" and reloads [], causing positional mismatch.",
+  "fix_example": "Pad deserialized list with None to match expected branch count instead of returning [].",
+  "trap": "Empty list and single-element None list have identical semantics downstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324890784 at apps/cli/config.py:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

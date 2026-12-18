@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-redirect-allowlist-strips-content-encoding",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "redirect-allowlist-strips-content-encoding",
+  "category": "api-contract",
+  "trigger": "Cross-origin 307/308 redirect keeps request body while stripping headers via allowlist.",
+  "guard_missing": "Include `content-encoding` in safe-headers allowlist for body-preserving redirects.",
+  "root_cause": "Redirect header allowlist omits content-encoding, stripping it from 307/308 redirects.",
+  "example": "Gzipped JSON POST redirected via 307 arrives without `Content-Encoding`.",
+  "fix_example": "Include `content-encoding` in safe cross-origin headers allowlist for body-preserving redirects.",
+  "trap": "The redirect status is 301, 302, or 303 where body drops.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stellar/js-stellar-sdk",
+    "pr_number": 1814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stellar/js-stellar-sdk/pull/1814#discussion_r4275086374 at src/http-client/redirect-headers.ts:7.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

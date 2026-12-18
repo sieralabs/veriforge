@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-if-none-match-omits-412-conflict",
+  "bank": "production",
+  "language": "Go",
+  "class": "if-none-match-omits-412-conflict",
+  "category": "error-handling",
+  "trigger": "Conditional first-write without ETag checks one conflict code, missing HTTP 412.",
+  "guard_missing": "Map both BlobAlreadyExists and 412 ConditionNotMet on first-write.",
+  "root_cause": "Conditional first-write without ETag checks `BlobAlreadyExists` only, letting HTTP 412 `ConditionNotMet` become generic error.",
+  "example": "If-None-Match: * write returns 412, bypassing ETag-gated check and returning generic error.",
+  "fix_example": "Check `isETagConflictError(err)` alongside `BlobAlreadyExists` on `If-None-Match: *` first-write error branch.",
+  "trap": "Storage backend guarantees single error code for `If-None-Match: *`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/components-contrib",
+    "pr_number": 4849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/components-contrib/pull/4849#discussion_r4965551175 at state/azure/blobstorage/internal/blobstorage.go:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

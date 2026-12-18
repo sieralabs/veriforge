@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-skips-closed-flag-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "read-skips-closed-flag-check",
+  "category": "resource-lifecycle",
+  "trigger": "Caller invokes Read on a wrapper after Close has set its closed flag.",
+  "guard_missing": "Early return with a closed error when the wrapper closed flag is already true.",
+  "root_cause": "Read checks closed flag under mutex but still delegates to underlying reader instead of failing.",
+  "example": "Read delegates directly to the underlying body without checking r.closed, racing with Close.",
+  "fix_example": "if r.closed { r.mu.Unlock(); return 0, io.ErrClosedPipe }",
+  "trap": "The underlying reader is already atomically closed and guaranteed to fail fast.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go-pixiu",
+    "pr_number": 1111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go-pixiu/pull/1111#discussion_r4882052857 at pkg/filter/llm/proxy/filter.go:709.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

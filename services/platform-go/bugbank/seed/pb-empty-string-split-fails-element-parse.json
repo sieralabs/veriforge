@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-split-fails-element-parse",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-split-fails-element-parse",
+  "category": "api-contract",
+  "trigger": "Code splits a delimiter-separated string and parses each element without checking for empty input.",
+  "guard_missing": "No early return handles an empty string before calling strings.Split.",
+  "root_cause": "Splitting an empty string yields a one-element slice containing empty string, causing integer parsing to fail.",
+  "example": "Splitting an empty string yields a one-element slice containing empty string, failing integer parsing.",
+  "fix_example": "if s == \"\" { return nil, nil }",
+  "trap": "Not a bug when the caller guarantees non-empty input before splitting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mynaparrot/plugNmeet",
+    "pr_number": 908,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by an unknown bot account (MIT); verbatim comment not stored. Source: https://github.com/mynaparrot/plugNmeet/pull/908#discussion_r3943314308 at pkg/config/constants.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

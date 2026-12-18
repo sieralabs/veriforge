@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-accept-loop-runs-blocking-handshake-io",
+  "bank": "production",
+  "language": "Rust",
+  "class": "accept-loop-runs-blocking-handshake-io",
+  "category": "concurrency",
+  "trigger": "A slow or stalled peer connects to a synchronous server listener",
+  "guard_missing": "No offloading of connection hooks or handshake I/O off the accept thread",
+  "root_cause": "Running handshake I/O hooks synchronously on the accept thread lets one slow peer block all new connections.",
+  "example": "Running an I/O-performing accept hook in the listener thread blocks all new accepts",
+  "fix_example": "Offload connection hooks and handshake I/O from the listener thread with a timeout or cancellation.",
+  "trap": "In-thread hooks are safe if they are guaranteed to be non-blocking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/ttrpc-rust",
+    "pr_number": 316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Tim-Zhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/316#discussion_r3756568896 at src/sync/server.rs:465. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/316#discussion_r3757146975 at src/sync/server.rs:467.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

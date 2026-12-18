@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-powershell-file-missing-execution-policy-bypass",
+  "bank": "production",
+  "language": "Python",
+  "class": "powershell-file-missing-execution-policy-bypass",
+  "category": "api-contract",
+  "trigger": "Invoking powershell.exe with -File on an unsigned script on Windows",
+  "guard_missing": "Passing -ExecutionPolicy Bypass before -File in the command arguments",
+  "root_cause": "Invoking powershell.exe with -File on an unsigned script fails under Windows default Restricted policy.",
+  "example": "subprocess.run([\"powershell.exe\", \"-NoProfile\", \"-File\", script_path])",
+  "fix_example": "Pass -ExecutionPolicy Bypass before -File when invoking powershell.exe on the staged script.",
+  "trap": "Safe when the script is authenticode-signed by a trusted publisher on the machine.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 861,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/861#discussion_r4916296009 at cmd/portal-tunnel/installer/install_from_relay.py:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

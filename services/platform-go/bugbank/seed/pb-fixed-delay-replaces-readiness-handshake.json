@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-delay-replaces-readiness-handshake",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fixed-delay-replaces-readiness-handshake",
+  "category": "concurrency",
+  "trigger": "Startup code waits a fixed timeout before sending messages instead of awaiting readiness",
+  "guard_missing": "Await an explicit listener-ready signal and queue messages until initialization completes",
+  "root_cause": "Waiting a fixed timeout instead of a readiness signal drops initial IPC events when loading is slow.",
+  "example": "Slow resource loading exceeds the 2.5-second delay so initial IPC events are dropped.",
+  "fix_example": "Await an explicit listener-ready handshake signal and queue outgoing messages until ready.",
+  "trap": "Not a bug when the target is guaranteed ready before the timer or messages are retried.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "manga-download/haruneko",
+    "pr_number": 1855,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Unlicense); verbatim comment not stored. Source: https://github.com/manga-download/haruneko/pull/1855#discussion_r4372773216 at web/src/engine/platform/nw/RemoteProcedureCallManager.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

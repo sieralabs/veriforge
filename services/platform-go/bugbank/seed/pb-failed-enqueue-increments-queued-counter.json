@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-enqueue-increments-queued-counter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "failed-enqueue-increments-queued-counter",
+  "category": "data-integrity",
+  "trigger": "Incoming data fails to enqueue because the receiver was dropped, yet increments the queued counter",
+  "guard_missing": "Missing check that enqueue succeeded before incrementing the queued byte counter",
+  "root_cause": "Failed channel send after receiver drop still increments the queued counter, falsely triggering resource exhaustion.",
+  "example": "Handler drops receiver early; arriving DATA frames fail to send but still add to queued",
+  "fix_example": "Skip accounting when the receiver is closed and undo the increment if enqueue fails.",
+  "trap": "Not a bug if the queued counter is only incremented when enqueue succeeds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/ttrpc-rust",
+    "pr_number": 341,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Tim-Zhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/ttrpc-rust/pull/341#discussion_r4836979279 at src/asynchronous/server.rs:626.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

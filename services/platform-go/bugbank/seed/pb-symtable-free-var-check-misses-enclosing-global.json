@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symtable-free-var-check-misses-enclosing-global",
+  "bank": "production",
+  "language": "Python",
+  "class": "symtable-free-var-check-misses-enclosing-global",
+  "category": "api-contract",
+  "trigger": "A nested-read check inspects only free variables from the symbol table.",
+  "guard_missing": "Checking referenced globals when the enclosing scope declares that variable global.",
+  "root_cause": "Inspecting only symtable free variables misses nested reads of variables declared global in the enclosing scope.",
+  "example": "A loop variable declared global and read by a nested function is flagged unused.",
+  "fix_example": "Include referenced globals from nested functions when the enclosing symtable marks that name global.",
+  "trap": "The enclosing scope does not declare the variable as global.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/600#discussion_r4278422734 at bugbear.py:1465.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

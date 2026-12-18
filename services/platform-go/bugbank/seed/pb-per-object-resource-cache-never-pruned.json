@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-object-resource-cache-never-pruned",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-object-resource-cache-never-pruned",
+  "category": "resource-lifecycle",
+  "trigger": "Per-object GPU resource cache keyed by unique IDs is only cleared on destroy",
+  "guard_missing": "Eviction hook when individual render items are disposed or rebuilt",
+  "root_cause": "Per-object GPU caches keyed by unique IDs are only cleared on destroy, leaking disposed items.",
+  "example": "Removed representations keep kernels and buffers allocated until renderer destruction",
+  "fix_example": "Destroy kernels and buffers and delete cache entries when individual renderables are disposed.",
+  "trap": "Cache keys are bounded and reused across object lifecycles.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "molstar/molstar",
+    "pr_number": 2061,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by corredD (MIT); verbatim comment not stored. Source: https://github.com/molstar/molstar/pull/2061#discussion_r4437278557 at packages/graphics/src/gl/compute/sphere-raster.ts:311.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

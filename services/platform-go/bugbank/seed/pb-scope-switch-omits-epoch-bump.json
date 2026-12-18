@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scope-switch-omits-epoch-bump",
+  "bank": "production",
+  "language": "Go",
+  "class": "scope-switch-omits-epoch-bump",
+  "category": "concurrency",
+  "trigger": "Switching active scope clears caches without incrementing epoch counters checked by in-flight responses.",
+  "guard_missing": "Increment all request epoch counters and clear pending keys when switching scope.",
+  "root_cause": "Switching projects clears caches without bumping epochs, letting stale responses corrupt new state.",
+  "example": "User switches project while fetch is in flight; stale response passes unchanged epoch check.",
+  "fix_example": "Increment all request epoch counters and reset pending keys whenever switching active scope.",
+  "trap": "Not a bug when switching scope cancels all in-flight requests synchronously.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "textfuel/lazyjira",
+    "pr_number": 68,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by textfuel (MIT); verbatim comment not stored. Source: https://github.com/textfuel/lazyjira/pull/68#discussion_r3180657069 at pkg/tui/app.go:645.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

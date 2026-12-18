@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-record-never-never-accepts-arbitrary-props",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "record-never-never-accepts-arbitrary-props",
+  "category": "api-contract",
+  "trigger": "TypeScript generic constraint uses Record<never, never>, reducing to empty object.",
+  "guard_missing": "Empty-props type does not use strict shape with known optional properties.",
+  "root_cause": "Defaulting generic props to Record<never, never> reduces to {}, allowing arbitrary props.",
+  "example": "Wrapped({ foo: 1 }) type-checks because Record<never, never> accepts any non-nullish object.",
+  "fix_example": "Use a strict empty-props shape like React `Attributes` instead of `Record<never, never>`.",
+  "trap": "Callers only pass props through JSX where excess property checks apply.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/suspensive",
+    "pr_number": 1981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/suspensive/pull/1981#discussion_r3955489607 at packages/react/src/Suspense.tsx:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

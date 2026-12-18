@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-before-fallback-misses-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "validation-before-fallback-misses-default",
+  "category": "api-contract",
+  "trigger": "Input validation inspects raw per-item options before fallback defaults are merged.",
+  "guard_missing": "Run validation on resolved options after fallback defaults have been applied.",
+  "root_cause": "Validation checks raw per-item options before fallback defaults merge, missing disallowed inherited options.",
+  "example": "Checking topicMap[topic].nl before merging shared opts misses undefined entries inheriting nl: true.",
+  "fix_example": "Run validation on resolved options after fallback defaults have been applied.",
+  "trap": "Safe when raw items are rejected if missing or cannot inherit disallowed defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2144,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2144#discussion_r4736126681 at src/lib/client.ts:1626.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wal-recovery-applies-current-schema",
+  "bank": "production",
+  "language": "Python",
+  "class": "wal-recovery-applies-current-schema",
+  "category": "data-integrity",
+  "trigger": "Recovering historical SQLite WAL commits using only the current database rootpage and column layout",
+  "guard_missing": "Resolve table rootpage and column order from each historical commit schema",
+  "root_cause": "Applying the current table rootpage and column layout to historical WAL commits corrupts migrated records.",
+  "example": "A WAL recovery tool decodes pre-migration frames with the post-migration table root and columns.",
+  "fix_example": "Resolve each historical commit schema before decoding WAL pages and skip states with unknown layouts.",
+  "trap": "The database schema has never been migrated or rebuilt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "abrignoni/ALEAPP",
+    "pr_number": 2556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abrignoni (MIT); verbatim comment not stored. Source: https://github.com/abrignoni/ALEAPP/pull/2556#discussion_r4958510006 at scripts/artifacts/paytm.py:591.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

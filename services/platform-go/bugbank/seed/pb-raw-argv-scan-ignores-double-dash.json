@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-argv-scan-ignores-double-dash",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-argv-scan-ignores-double-dash",
+  "category": "api-contract",
+  "trigger": "Scanning raw CLI arguments for a flag before parsing ignores the double-dash terminator",
+  "guard_missing": "Parse flags with the standard parser or stop scanning at double-dash",
+  "root_cause": "Raw argv loop scans for --tui flag without stopping at the -- operand terminator.",
+  "example": "Running \"tool -y -- --tui\" triggers TUI mode instead of reading file \"--tui\"",
+  "fix_example": "Stop scanning at '--' or parse flags with the standard flag parser.",
+  "trap": "Scanned flag is processed only after normal flag parsing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yaml/go-yaml",
+    "pr_number": 529,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/yaml/go-yaml/pull/529#discussion_r4723676192 at cmd/go-yaml/main.go:399.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

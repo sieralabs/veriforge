@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cow-flush-before-cancelling-sibling-readers",
+  "bank": "production",
+  "language": "Python",
+  "class": "cow-flush-before-cancelling-sibling-readers",
+  "category": "concurrency",
+  "trigger": "Flushing winning copy-on-write overlay before cancelling losing tasks leaks writes to readers.",
+  "guard_missing": "No cancellation and awaiting of losing tasks before flushing changes to parent.",
+  "root_cause": "Flushing winning copy-on-write overlay before cancelling and awaiting losers exposes winner writes to readers.",
+  "example": "winner_overlay.flush_to(parent) runs before losers cancel, so in-flight losers read winner bytes.",
+  "fix_example": "Cancel and await all losing tasks to quiescence before calling winner_overlay.flush_to(parent).",
+  "trap": "Loser tasks are already stopped before the winner overlay is flushed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324816936 at pydantic_deep/toolsets/forking/coordinator.py:949.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

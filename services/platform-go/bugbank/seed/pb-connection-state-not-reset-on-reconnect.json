@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-connection-state-not-reset-on-reconnect",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "connection-state-not-reset-on-reconnect",
+  "category": "data-integrity",
+  "trigger": "Connection-scoped state flag is initialized in constructor and reused across reconnects.",
+  "guard_missing": "Reset all per-connection state fields at the start of every connect call.",
+  "root_cause": "Per-connection reauth flags are initialized in constructor only, leaving stale state across reconnects.",
+  "example": "A pending-auth boolean stays true after abnormal disconnect, blocking subsequent re-authentication attempts.",
+  "fix_example": "Reset all per-connection reauth state fields at the start of every connect call.",
+  "trap": "State is intentionally persisted across reconnects or reset in every teardown path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2057#discussion_r4024642107 at src/lib/client.ts:2231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

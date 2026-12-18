@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-filename-collides-with-existing-file",
+  "bank": "production",
+  "language": "Go",
+  "class": "derived-filename-collides-with-existing-file",
+  "category": "data-integrity",
+  "trigger": "Derived filename combines prefix and index matching an existing file.",
+  "guard_missing": "Missing uniqueness check or per-op directory isolation before choosing paths.",
+  "root_cause": "Restore builds filenames from prefix and FileID without uniqueness, colliding with existing files.",
+  "example": "Restore creates prefix_1.mdf which collides with an existing database file.",
+  "fix_example": "Add a unique per-restore component to paths, or check for existing files before selecting.",
+  "trap": "Target directory is isolated per operation or checked for existing names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/go-sqlcmd",
+    "pr_number": 839,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/go-sqlcmd/pull/839#discussion_r4659658307 at cmd/modern/root/install/mssql-base.go:615.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

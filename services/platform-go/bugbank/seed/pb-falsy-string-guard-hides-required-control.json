@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-falsy-string-guard-hides-required-control",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "falsy-string-guard-hides-required-control",
+  "category": "ui-state",
+  "trigger": "Gating UI rendering on truthiness of a required string prop",
+  "guard_missing": "Checking only the discriminant prop instead of string truthiness",
+  "root_cause": "Gating rendering on string truthiness hides the control when a required string prop is empty.",
+  "example": "Checking href && title hides the navigation link when title is empty string",
+  "fix_example": "Gate rendering on the discriminant prop alone instead of checking truthiness of required string props.",
+  "trap": "Not a bug when an empty string is intentionally treated as absent to hide the control.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "saleor/saleor-dashboard",
+    "pr_number": 6802,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/saleor/saleor-dashboard/pull/6802#discussion_r3704022350 at src/components/AppLayout/TopNav/Root.tsx:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

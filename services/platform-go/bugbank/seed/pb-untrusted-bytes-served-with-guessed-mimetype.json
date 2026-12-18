@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untrusted-bytes-served-with-guessed-mimetype",
+  "bank": "production",
+  "language": "Python",
+  "class": "untrusted-bytes-served-with-guessed-mimetype",
+  "category": "security",
+  "trigger": "Serving untrusted raw bytes with Content-Type guessed from filename extension.",
+  "guard_missing": "Set nosniff and Content-Disposition attachment, or serve as safe JSON.",
+  "root_cause": "Serving user bytes with extension-guessed Content-Type enables stored XSS on app origin.",
+  "example": "An uploaded .html or .svg file served inline triggers stored XSS.",
+  "fix_example": "Return binary payloads as base64 JSON or set nosniff and attachment headers.",
+  "trap": "Files are served from a sandboxed origin with nosniff and attachment disposition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentic-community/mcp-gateway-registry",
+    "pr_number": 1960,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by omrishiv (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentic-community/mcp-gateway-registry/pull/1960#discussion_r4415913686 at registry/api/skill_routes.py:733.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-load-function-migrates-stale-legacy-file",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "load-function-migrates-stale-legacy-file",
+  "category": "data-integrity",
+  "trigger": "A read-only load function falls back to migrating or deleting legacy files",
+  "guard_missing": "Keep load read-only and defer migration or cleanup to explicit write paths",
+  "root_cause": "`loadLockfile` mutates and migrates legacy files on read, resurrecting stale pins when active lockfile is deleted.",
+  "example": "Deleting the active lockfile causes loadLockfile to resurrect stale pins from an old root lockfile",
+  "fix_example": "Keep `loadLockfile` read-only and perform legacy migration or cleanup only in write paths.",
+  "trap": "Not a bug when legacy migration is explicitly requested or runs only during write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infragate/capa",
+    "pr_number": 383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Minitour (MIT); verbatim comment not stored. Source: https://github.com/infragate/capa/pull/383#discussion_r4596213617 at src/shared/lockfile.ts:412.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

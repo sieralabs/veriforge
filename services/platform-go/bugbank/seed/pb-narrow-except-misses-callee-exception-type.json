@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-except-misses-callee-exception-type",
+  "bank": "production",
+  "language": "Python",
+  "class": "narrow-except-misses-callee-exception-type",
+  "category": "error-handling",
+  "trigger": "A wrapper catches only ValueError while the callee raises RuntimeError or other operational exceptions.",
+  "guard_missing": "Catch all expected exception types raised by the callee or handle them uniformly.",
+  "root_cause": "Wrapper catches only ValueError while callee raises RuntimeError or branch exceptions, aborting the run.",
+  "example": "Catching only ValueError around a coordinator call lets RuntimeError escape and abort the agent run.",
+  "fix_example": "Catch all expected exception types raised by the callee and return a structured error.",
+  "trap": "The callee only raises ValueError for all error paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324816916 at pydantic_deep/toolsets/forking/__init__.py:313.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

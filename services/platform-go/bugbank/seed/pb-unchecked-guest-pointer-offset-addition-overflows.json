@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-guest-pointer-offset-addition-overflows",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-guest-pointer-offset-addition-overflows",
+  "category": "security",
+  "trigger": "A host adds a guest-supplied u32 pointer and offset using unchecked +.",
+  "guard_missing": "Checked arithmetic is not used to reject u32 overflow from untrusted guest offsets.",
+  "root_cause": "Unchecked `+` on guest-supplied `u32` pointer and offset overflows, panicking in debug or wrapping in release.",
+  "example": "Passing -1 (0xFFFFFFFF) as an offset panics in debug builds or wraps in release.",
+  "fix_example": "Use a `checked_add` helper returning `Option<u32>` for all guest pointer and offset sums.",
+  "trap": "Not a bug when both pointer and offset are already validated against memory bounds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harfbuzz/harfrust",
+    "pr_number": 654,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by behdad (MIT); verbatim comment not stored. Source: https://github.com/harfbuzz/harfrust/pull/654#discussion_r4686614478 at harfrust/src/wasm.rs:795.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

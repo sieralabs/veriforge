@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-copy-omits-written-length-update",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-copy-omits-written-length-update",
+  "category": "api-contract",
+  "trigger": "An FFI copy helper writes data into a caller buffer without updating the length field.",
+  "guard_missing": "The output struct length remains set to the input capacity instead of bytes written.",
+  "root_cause": "FFI copy helper writes bytes into caller buffer without updating `contents.length` from capacity to written count.",
+  "example": "A WASM host function copies fewer bytes than capacity, leaving contents.length at capacity.",
+  "fix_example": "Write the actual number of copied bytes back to the output struct's length field.",
+  "trap": "Not a bug when the caller reads the written count from the return value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harfbuzz/harfrust",
+    "pr_number": 654,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by behdad (MIT); verbatim comment not stored. Source: https://github.com/harfbuzz/harfrust/pull/654#discussion_r4686614517 at harfrust/src/wasm/mod.rs:670.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

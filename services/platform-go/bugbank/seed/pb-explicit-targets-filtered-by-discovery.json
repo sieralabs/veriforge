@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-explicit-targets-filtered-by-discovery",
+  "bank": "production",
+  "language": "Go",
+  "class": "explicit-targets-filtered-by-discovery",
+  "category": "api-contract",
+  "trigger": "Explicitly configured targets are filtered against auto-discovered targets instead of used directly.",
+  "guard_missing": "No bypass of discovery filtering for explicit user-configured targets.",
+  "root_cause": "Filtering explicit user-configured targets against auto-discovered targets drops valid targets omitted by discovery.",
+  "example": "Running scanDevices first and filtering by explicit flags drops devices scanDevices omits.",
+  "fix_example": "Use explicit user-configured targets directly instead of filtering them through auto-discovery.",
+  "trap": "Not a bug when discovery is intentionally used as an allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus-community/smartctl_exporter",
+    "pr_number": 205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robbat2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus-community/smartctl_exporter/pull/205#discussion_r1513877713 at main.go:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

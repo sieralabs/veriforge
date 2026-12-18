@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validated-result-discarded-uses-raw-input",
+  "bank": "production",
+  "language": "Python",
+  "class": "validated-result-discarded-uses-raw-input",
+  "category": "api-contract",
+  "trigger": "Code validates or normalizes an input object but discards the result and reads raw input",
+  "guard_missing": "Assign and use the validated model or normalized dictionary for subsequent lookups",
+  "root_cause": "Validating input without assigning the normalized result leaves subsequent lookups reading raw unaliased keys.",
+  "example": "Calling validate(query) without saving its return value causes alias key lookup to raise KeyError",
+  "fix_example": "wire_query = Query.model_validate(wire_query).model_dump(by_alias=True)",
+  "trap": "Validation only checks invariants without transforming keys or defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wandb/weave",
+    "pr_number": 8058,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewtruong (Apache-2.0); verbatim comment not stored. Source: https://github.com/wandb/weave/pull/8058#discussion_r4332406445 at weave/trace/weave_client.py:369.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

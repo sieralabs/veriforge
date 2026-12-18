@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mapping-copied-with-dict-only-method",
+  "bank": "production",
+  "language": "Python",
+  "class": "mapping-copied-with-dict-only-method",
+  "category": "api-contract",
+  "trigger": "Code calls .copy() on a parameter typed or accepted as a generic Mapping.",
+  "guard_missing": "Convert the Mapping with dict(headers) or a multi-value header container instead of calling .copy().",
+  "root_cause": "Calling .copy() on a generic Mapping header parameter raises AttributeError for non-dict Mapping callers.",
+  "example": "Calling headers.copy() on a custom Mapping without .copy() raises AttributeError before sending the request.",
+  "fix_example": "Convert the Mapping into a mutable multi-value header collection instead of calling .copy() directly.",
+  "trap": "The parameter is guaranteed to be a concrete dict or subclass.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-python-contrib",
+    "pr_number": 5320,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rads-1996 (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-python-contrib/pull/5320#discussion_r4844640982 at instrumentation/opentelemetry-instrumentation-urllib3/src/opentelemetry/instrumentation/urllib3/__init__.py:445.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

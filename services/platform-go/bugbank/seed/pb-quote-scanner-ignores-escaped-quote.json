@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quote-scanner-ignores-escaped-quote",
+  "bank": "production",
+  "language": "Rust",
+  "class": "quote-scanner-ignores-escaped-quote",
+  "category": "api-contract",
+  "trigger": "Tracking open/close quotes character-by-character without checking preceding backslash escape.",
+  "guard_missing": "Skip quote state toggling when quote character is escaped by backslash.",
+  "root_cause": "Quote scanner toggles quote state on every quote character without checking preceding backslash escape.",
+  "example": "Wrapping CLI arguments splits inside `--flag \"a \\\" b\"` because escaped quote prematurely closes string.",
+  "fix_example": "Track backslash escapes in scanner and skip toggling quote state on escaped quote characters.",
+  "trap": "Not a bug in formats where backslash does not escape quotes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dsx-ai-factory/infra-controller",
+    "pr_number": 10458,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by polarweasel (Apache-2.0); verbatim comment not stored. Source: https://github.com/dsx-ai-factory/infra-controller/pull/10458#discussion_r4971120759 at crates/admin-cli/src/generate_docs/cmd.rs:614.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-buffer-length-rejects-larger-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "exact-buffer-length-rejects-larger-slice",
+  "category": "api-contract",
+  "trigger": "Serializer checks len(dst) != N instead of len(dst) < N for fixed-size output",
+  "guard_missing": "Minimum-length check (len(dst) < N) allowing caller buffers larger than N bytes",
+  "root_cause": "Checking exact buffer length instead of minimum length rejects valid caller-allocated buffers larger than required.",
+  "example": "MarshalTo(dst []byte) returns ErrBadBufferLength when len(dst) != 32, rejecting valid 64-byte buffers",
+  "fix_example": "Check len(dst) < N instead of len(dst) != N before writing fixed-size output.",
+  "trap": "Not a bug when the API contract strictly requires an exact-sized slice.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "holiman/uint256",
+    "pr_number": 126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by holiman (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/holiman/uint256/pull/126#discussion_r1116912045 at conversion.go:473.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

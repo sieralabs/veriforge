@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-close-in-wasm-js-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocking-close-in-wasm-js-callback",
+  "category": "concurrency",
+  "trigger": "A Go/WASM callback registered via js.FuncOf synchronously calls a blocking Close on the JS thread.",
+  "guard_missing": "The close operation is not dispatched to a goroutine outside the JS event loop.",
+  "root_cause": "Synchronous `Close()` inside `js.FuncOf` blocks the JS event loop needed for WASM timers and I/O.",
+  "example": "Closing a TLS stream with a full send window inside js.FuncOf stalls the JS event loop.",
+  "fix_example": "Update state synchronously, then run `conn.Close()` in a goroutine or return a Promise.",
+  "trap": "Not a bug when Close is guaranteed non-blocking and performs no network I/O.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/866#discussion_r4916294508 at cmd/portal-tunnel/wasm/main.go:465.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

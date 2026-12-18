@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-interpolation-invokes-coercion-hook",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-interpolation-invokes-coercion-hook",
+  "category": "security",
+  "trigger": "Untrusted or rejected value is interpolated into an error template literal.",
+  "guard_missing": "Use safe type-specific formatting instead of direct string interpolation.",
+  "root_cause": "Interpolating a rejected function invokes its custom toString or Symbol.toPrimitive hook.",
+  "example": "Throwing `TypeError(\\`invalid (${val})\\`)` invokes `val.toString` or `Symbol.toPrimitive`.",
+  "fix_example": "Format functions with `Function.prototype.toString.call(val)` instead of template interpolation.",
+  "trap": "The interpolated value is already validated as a primitive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stellar/js-stellar-sdk",
+    "pr_number": 1834,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stellar/js-stellar-sdk/pull/1834#discussion_r4329859906 at src/contract/spec.ts:714.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

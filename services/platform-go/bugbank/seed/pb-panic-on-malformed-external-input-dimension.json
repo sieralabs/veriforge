@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-panic-on-malformed-external-input-dimension",
+  "bank": "production",
+  "language": "Rust",
+  "class": "panic-on-malformed-external-input-dimension",
+  "category": "error-handling",
+  "trigger": "A library trait method panics when parsed external input has fewer elements than expected.",
+  "guard_missing": "Return a fallback variant or error instead of panicking on invalid external data.",
+  "root_cause": "Trait method panics on coordinate arrays shorter than two elements instead of handling invalid input.",
+  "example": "A geometry trait implementation panics in release builds on an empty JSON coordinate array.",
+  "fix_example": "Return a fallback `Dimensions` variant or `Option`/`Result` instead of panicking on short arrays.",
+  "trap": "Safe when the type invariant guarantees minimum length at construction time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "georust/geojson",
+    "pr_number": 245,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by michaelkirk (Apache-2.0); verbatim comment not stored. Source: https://github.com/georust/geojson/pull/245#discussion_r1890939960 at src/geo_traits_impl/coord.rs:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

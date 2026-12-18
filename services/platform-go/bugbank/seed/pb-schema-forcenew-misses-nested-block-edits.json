@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-forcenew-misses-nested-block-edits",
+  "bank": "production",
+  "language": "Go",
+  "class": "schema-forcenew-misses-nested-block-edits",
+  "category": "api-contract",
+  "trigger": "ForceNew is set on a TypeList block whose nested attributes are not ForceNew or updated.",
+  "guard_missing": "Propagate ForceNew to nested block attributes or handle in-place updates.",
+  "root_cause": "ForceNew on a list block only triggers on count changes, leaving nested attribute edits ignored.",
+  "example": "Editing idle_timeout inside an existing auto_pause block produces an in-place diff that Update ignores.",
+  "fix_example": "Set ForceNew on nested attributes or handle nested changes in Update and CustomizeDiff.",
+  "trap": "When Update explicitly applies all nested attribute changes in place.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/terraform-provider-digitalocean",
+    "pr_number": 1578,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DO-rrao (MPL-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/terraform-provider-digitalocean/pull/1578#discussion_r3673765733 at digitalocean/microdroplet/microdroplet.go:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

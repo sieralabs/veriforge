@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-import-newer-runtime-api",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "static-import-newer-runtime-api",
+  "category": "api-contract",
+  "trigger": "Module statically imports a named API added in a newer runtime version.",
+  "guard_missing": "No dynamic loading and existence check before calling the optional API.",
+  "root_cause": "Static named import of a newer Node API crashes older supported runtimes at module load.",
+  "example": "Static import of setDefaultCACertificates from node:tls crashes older Node runtimes with SyntaxError.",
+  "fix_example": "Load the module dynamically or via namespace and check typeof api === 'function' before calling.",
+  "trap": "Not a bug when package engine constraint requires the minimum runtime version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opentv",
+    "pr_number": 425,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opentv/pull/425#discussion_r4955986599 at server/desktop-extra-ca.ts:2.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

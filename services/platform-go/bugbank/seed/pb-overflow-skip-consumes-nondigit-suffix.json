@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overflow-skip-consumes-nondigit-suffix",
+  "bank": "production",
+  "language": "Go",
+  "class": "overflow-skip-consumes-nondigit-suffix",
+  "category": "api-contract",
+  "trigger": "Natural-sort comparison jumps index to string end on overflow instead of digit-run end.",
+  "guard_missing": "Advance the index only past consecutive digit characters on numeric overflow.",
+  "root_cause": "Setting index to len(s) on int64 overflow consumes trailing non-digits, creating non-transitive comparison cycles.",
+  "example": "Setting index to len(s) on overflow includes trailing letters, creating non-transitive comparison cycles.",
+  "fix_example": "Advance index only past consecutive digit characters when int64 overflow occurs.",
+  "trap": "Inputs are guaranteed to be pure digit strings without trailing characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yaml/go-yaml",
+    "pr_number": 562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/yaml/go-yaml/pull/562#discussion_r4938158332 at internal/libyaml/representer.go:555.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

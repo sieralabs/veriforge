@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lossy-string-key-fastpath-accepts-custom-types",
+  "bank": "production",
+  "language": "Go",
+  "class": "lossy-string-key-fastpath-accepts-custom-types",
+  "category": "api-contract",
+  "trigger": "Type guard defaults to allowing custom types to use lossy `String()` for equality.",
+  "guard_missing": "Allowlist concrete built-in types or require an opt-in canonical key contract.",
+  "root_cause": "Type switch defaults to `true` for custom types, allowing lossy `String()` keys for equality.",
+  "example": "Custom string type includes metadata in `String()`, causing equal values to compare unequal.",
+  "fix_example": "Allowlist concrete built-in types or require an opt-in canonical key interface; default to `false`.",
+  "trap": "Safe when `String()` is contractually canonical and injective for all allowed types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform-plugin-framework",
+    "pr_number": 1323,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/terraform-plugin-framework/pull/1323#discussion_r4733333206 at types/basetypes/set_key.go:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

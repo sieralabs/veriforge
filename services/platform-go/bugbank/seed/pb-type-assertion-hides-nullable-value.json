@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-assertion-hides-nullable-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "type-assertion-hides-nullable-value",
+  "category": "api-contract",
+  "trigger": "A nullable return value is cast with as string and passed to a string function.",
+  "guard_missing": "Nullish fallback or explicit null check before passing the value to the string helper.",
+  "root_cause": "Casting a nullable parser result with as string suppresses type checking and passes null at runtime.",
+  "example": "Casting a nullable parser result as string passes null into a case-conversion helper at runtime.",
+  "fix_example": "Provide a non-null fallback or explicit null check before passing the value to the string helper.",
+  "trap": "Not a bug when the preceding branch guarantees the expression is non-null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "readmeio/api",
+    "pr_number": 898,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by erunion (MIT); verbatim comment not stored. Source: https://github.com/readmeio/api/pull/898#discussion_r1655680331 at packages/httpsnippet-client-api/src/index.ts:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

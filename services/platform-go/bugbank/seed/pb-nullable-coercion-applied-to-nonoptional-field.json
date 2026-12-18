@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-coercion-applied-to-nonoptional-field",
+  "bank": "production",
+  "language": "Python",
+  "class": "nullable-coercion-applied-to-nonoptional-field",
+  "category": "api-contract",
+  "trigger": "A string-to-typed coercion helper converts null-like strings to None for all fields in a type group.",
+  "guard_missing": "Restrict null-like string coercion to fields explicitly declared as optional.",
+  "root_cause": "Coercing null-like strings to None for all float fields sets a non-optional float field to None.",
+  "example": "Coercing \"none\" to None for every float config field causes TypeError when comparing a non-optional threshold.",
+  "fix_example": "Restrict null-like string coercion to an explicit set of optional fields.",
+  "trap": "All fields in the coerced group are genuinely optional and handle None downstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324816939 at apps/cli/config.py:346.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

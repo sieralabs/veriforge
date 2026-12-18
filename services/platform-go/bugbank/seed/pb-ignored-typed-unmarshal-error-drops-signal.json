@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-typed-unmarshal-error-drops-signal",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-typed-unmarshal-error-drops-signal",
+  "category": "error-handling",
+  "trigger": "A typed JSON unmarshal error is discarded after untyped map unmarshaling succeeds.",
+  "guard_missing": "No error check on the typed unmarshal call before returning the parsed struct.",
+  "root_cause": "Discarding the typed unmarshal error after untyped map decoding drops the ParseError flag and raw line.",
+  "example": "Unmarshal into map[string]any, ignore typed struct unmarshal error, return empty struct.",
+  "fix_example": "Check the typed JSON unmarshal error and return a ParseError entry preserving the raw line.",
+  "trap": "Typed fields are all optional and callers ignore any parse-error flag.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alexandre-daubois/ember",
+    "pr_number": 69,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexandre-daubois (MIT); verbatim comment not stored. Source: https://github.com/alexandre-daubois/ember/pull/69#discussion_r3764525368 at internal/fetcher/logentry.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

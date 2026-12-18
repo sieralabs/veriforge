@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-shot-deferred-poisons-reconfiguration",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-shot-deferred-poisons-reconfiguration",
+  "category": "concurrency",
+  "trigger": "A single-shot Deferred fails on initial setup and is never recreated on reconfiguration.",
+  "guard_missing": "Reset or replace the failed Deferred before re-initializing with updated configuration.",
+  "root_cause": "A single-shot Deferred fails on bad initial config and stays rejected after reconfiguration.",
+  "example": "An LSP server fails its ready Deferred on bad init options, breaking later requests.",
+  "fix_example": "Recreate or replace the failed Deferred during reconfiguration before re-running initialization.",
+  "trap": "Safe when initialization failure is fatal and the process restarts on new config.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8702,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by madhur310 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8702#discussion_r4860198036 at packages/salesforcedx-aura-language-server/src/auraServer.ts:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

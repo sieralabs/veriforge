@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-token-from-query-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "auth-token-from-query-fallback",
+  "category": "security",
+  "trigger": "Falling back to form or query params when Authorization header is empty.",
+  "guard_missing": "No restriction blocking sensitive bearer tokens from URL query strings.",
+  "root_cause": "FormValue reads URL query params, exposing bearer tokens in logs, history, and Referer.",
+  "example": "FormValue(\"Authorization\") lets clients pass tokens in query strings logged by proxies.",
+  "fix_example": "Read fallback tokens only from POST/multipart body, or restrict fallback to specific upload endpoints.",
+  "trap": "Short-lived, single-use signed tokens explicitly designed for URLs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mynaparrot/plugNmeet",
+    "pr_number": 879,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by an unknown bot account (MIT); verbatim comment not stored. Source: https://github.com/mynaparrot/plugNmeet/pull/879#discussion_r3497745205 at pkg/controllers/auth.go:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

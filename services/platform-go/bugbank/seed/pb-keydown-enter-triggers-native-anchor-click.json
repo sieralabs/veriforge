@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keydown-enter-triggers-native-anchor-click",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "keydown-enter-triggers-native-anchor-click",
+  "category": "ui-state",
+  "trigger": "Moving focus to a native anchor inside a custom keydown-handled item.",
+  "guard_missing": "Preventing default on Enter keydown or suppressing duplicate native click activation.",
+  "root_cause": "Focusing a native anchor inside a custom keydown-handled item fires both keydown and native click on Enter.",
+  "example": "A menu item handles Enter in onKeyDown and focuses an anchor, firing click twice.",
+  "fix_example": "Suppress legacy keydown activation on native anchors or call preventDefault to avoid double activation.",
+  "trap": "Not a bug when the keydown handler calls preventDefault or skips native interactive elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react-component/menu",
+    "pr_number": 898,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nrps9909 (MIT); verbatim comment not stored. Source: https://github.com/react-component/menu/pull/898#discussion_r4204598760 at src/Menu.tsx:410.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

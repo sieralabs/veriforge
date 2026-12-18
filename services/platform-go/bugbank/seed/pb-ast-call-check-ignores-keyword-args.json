@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-call-check-ignores-keyword-args",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-call-check-ignores-keyword-args",
+  "category": "api-contract",
+  "trigger": "An AST call analyzer requires len(node.args) == 2 and ignores keyword arguments.",
+  "guard_missing": "Lookup of target argument in node.keywords when positional args are fewer.",
+  "root_cause": "Requiring two positional arguments misses mutable default values passed via the value keyword argument.",
+  "example": "Checking len(node.args) == 2 on OrderedDict.fromkeys(keys, value=[]) misses keyword mutable default.",
+  "fix_example": "When only one positional argument exists, look up the target parameter in node.keywords before returning early.",
+  "trap": "Not a bug when the target function only accepts positional-only parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/588#discussion_r4207557270 at bugbear.py:2615.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-json-parse-spread-into-object",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-json-parse-spread-into-object",
+  "category": "api-contract",
+  "trigger": "Spreading an unvalidated JSON.parse result into an object accepts strings, arrays, or null.",
+  "guard_missing": "Missing runtime check that parsed JSON is a non-null plain object with expected values.",
+  "root_cause": "Spreading unvalidated JSON.parse into an object accepts strings, arrays, or null, creating numeric keys.",
+  "example": "Spreading parsed JSON string or array into headers produces numeric keys like 0 and 1.",
+  "fix_example": "Validate that parsed JSON is a non-null non-array object with string values before spreading.",
+  "trap": "JSON.parse output is validated by a schema before spreading.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stellar/js-stellar-sdk",
+    "pr_number": 1897,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by quietbits (Apache-2.0); verbatim comment not stored. Source: https://github.com/stellar/js-stellar-sdk/pull/1897#discussion_r4564419463 at src/cli/util.ts:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

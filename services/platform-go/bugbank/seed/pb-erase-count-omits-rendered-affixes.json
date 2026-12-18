@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-erase-count-omits-rendered-affixes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "erase-count-omits-rendered-affixes",
+  "category": "ui-state",
+  "trigger": "Terminal line-erase calculation measures raw message instead of rendered string with affixes.",
+  "guard_missing": "Compute wrapped line counts from exact string written to terminal.",
+  "root_cause": "Line-erase calculation measures raw message without affixes, undercounting wrapped rows and leaving stale output.",
+  "example": "Spinner prepends frame and appends dots, causing near-width lines to wrap and leave stale text.",
+  "fix_example": "Compute wrapped line counts from exact rendered string including all prefixes and suffixes.",
+  "trap": "Terminal output is truncated or hard-wrapped before affixes are added.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bombshell-dev/clack",
+    "pr_number": 584,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dreyfus92 (NOASSERTION); verbatim comment not stored. Source: https://github.com/bombshell-dev/clack/pull/584#discussion_r3571985818 at packages/prompts/src/spinner.ts:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

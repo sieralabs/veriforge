@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsorted-edits-break-apply-edits",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsorted-edits-break-apply-edits",
+  "category": "api-contract",
+  "trigger": "Passing out-of-order text edits to an offset-based applier.",
+  "guard_missing": "No sorting of edits by ascending offset before calling applyEdits.",
+  "root_cause": "Appending property deletion before lower-offset comma deletion makes applyEdits throw Overlapping edit.",
+  "example": "Trailing property removal appends higher-offset edit before comma edit, throwing Overlapping edit.",
+  "fix_example": "Sort text edits by ascending offset before applyEdits, or push edits in ascending order.",
+  "trap": "Edit applier sorts or normalizes edit ranges internally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opentv",
+    "pr_number": 398,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opentv/pull/398#discussion_r4949240571 at server/mcp/hosts.ts:1257.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-server-listen-omits-error-listener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "http-server-listen-omits-error-listener",
+  "category": "error-handling",
+  "trigger": "Calling `createServer(...).listen(port)` without attaching an `'error'` listener on the server.",
+  "guard_missing": "Attach an `'error'` listener to handle `EADDRINUSE` or bind failures.",
+  "root_cause": "Calling `listen` without an `'error'` listener turns `EADDRINUSE` into an uncaught process-crashing exception.",
+  "example": "A second editor window binds the same fixed port, throwing unhandled `EADDRINUSE`.",
+  "fix_example": "Attach `server.on('error', ...)` before `server.listen(port)` to handle bind failures.",
+  "trap": "Safe when an `'error'` listener is attached or an ephemeral port is used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-langium/langium",
+    "pr_number": 2216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by emilkrebs (MIT); verbatim comment not stored. Source: https://github.com/eclipse-langium/langium/pull/2216#discussion_r4839125221 at packages/langium-vscode/src/language-server/main.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
