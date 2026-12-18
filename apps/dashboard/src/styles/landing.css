@@ -328,7 +328,7 @@
   line-height: 1.06;
   letter-spacing: -0.042em;
   color: var(--text-primary);
-  max-width: 18ch;
+  max-width: min(100%, 28ch);
 }
 
 .vf-hero-h1-accent {
@@ -340,8 +340,15 @@
 }
 
 .vf-hero-h1-line2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+.vf-hero-h1-row {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
   justify-content: center;
   column-gap: 0.24em;
@@ -352,11 +359,62 @@
 .vf-hero-h1-suffix {
   display: inline-block;
   color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.vf-hero-h1-slot {
+  display: inline-grid;
+  vertical-align: baseline;
+  justify-items: start;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.vf-hero-h1-slot::before,
+.vf-hero-h1-slot::after {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.vf-hero-h1-slot::before {
+  content: attr(data-sizer-a);
+}
+
+.vf-hero-h1-slot::after {
+  content: attr(data-sizer-b);
 }
 
 .vf-hero-h1-rotator {
+  grid-area: 1 / 1;
+  justify-self: start;
   display: inline-block;
+  white-space: nowrap;
   will-change: transform, opacity, filter;
+}
+
+@media (max-width: 720px) {
+  .vf-hero-h1-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    row-gap: 0.04em;
+  }
+
+  .vf-hero-h1-prefix {
+    white-space: normal;
+  }
+
+  .vf-hero-h1-slot {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .vf-hero-h1-rotator {
+    justify-self: center;
+  }
 }
 
 .vf-hero-badge-text {
