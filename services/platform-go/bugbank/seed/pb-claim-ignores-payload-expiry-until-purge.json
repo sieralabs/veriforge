@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-claim-ignores-payload-expiry-until-purge",
+  "bank": "production",
+  "language": "Rust",
+  "class": "claim-ignores-payload-expiry-until-purge",
+  "category": "security",
+  "trigger": "Recovery claim checks ciphertext presence, never payload_expires_at",
+  "guard_missing": "Compare payload_expires_at against now before releasing payload",
+  "root_cause": "Expiry is enforced only by background purge, so expired payloads stay claimable between runs.",
+  "example": "GET receipt and POST claim check payload_ciphertext.is_some() only",
+  "fix_example": "if payload_expires_at <= Utc::now() { return Gone } before claim",
+  "trap": "Expiry is advisory, or purge runs synchronously before every claim check",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-dc367c160a5402734744c263: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

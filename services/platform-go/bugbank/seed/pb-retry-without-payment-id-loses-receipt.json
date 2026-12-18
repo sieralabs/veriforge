@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-retry-without-payment-id-loses-receipt",
+  "bank": "production",
+  "language": "Rust",
+  "class": "retry-without-payment-id-loses-receipt",
+  "category": "error-handling",
+  "trigger": "Retry without X-Payment-Id mints new UUID each request",
+  "guard_missing": "Return original payment_id on duplicate authorization, or require stable id",
+  "root_cause": "Server-generated per-request IDs break idempotent retry after a dropped response.",
+  "example": "duplicate_authorization returned without original payment_id, payload unrecoverable",
+  "fix_example": "on duplicate authorization, respond with existing receipt payment_id and status",
+  "trap": "Client always sends stable payment id, enforced before any settlement begins",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-00c103a5424f2c7e1c764a06: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

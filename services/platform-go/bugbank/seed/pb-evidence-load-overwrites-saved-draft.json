@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-evidence-load-overwrites-saved-draft",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "evidence-load-overwrites-saved-draft",
+  "category": "ui-state",
+  "trigger": "Snippet load guards current editor, then mode switch restores saved draft",
+  "guard_missing": "Check destination draft after mode switch before inserting evidence",
+  "root_cause": "Guard reads the empty diff editor while the non-empty code draft is restored afterwards.",
+  "example": "drawer-load-snippet checks textarea empty, setMode restores drafts.code, assignment overwrites",
+  "fix_example": "setMode('code'); if drafts.code non-empty confirm before overwriting",
+  "trap": "Destination draft empty, or overwrite explicitly confirmed by the user",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-c372883407988d6f349a42ed: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "typescript"
+    ],
+    "pr_number": 4
+  }
+}

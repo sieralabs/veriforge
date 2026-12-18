@@ -624,19 +624,19 @@ export function mountEvalPage(
   bankCard.dataset.reveal = ''
   bankCard.style.setProperty('--stagger-index', '1')
   const bank = data.dataset_counts.production_bug_bank
-  const embeddedMarkdownSeed = bank.embedded_seed - bank.promoted_public_pr_review
+  const embeddedAdjudicatedSeed = bank.embedded_seed - bank.promoted_public_pr_review
   bankCard.append(
     el('span', 'PRODUCTION BUG BANK (CURRENT)', 'vf-eval-stat-kicker'),
     el('h3', `${formatCount(bank.indexed_entries)} curated patterns`),
     el(
       'p',
-      `Current production bank counts: ${formatCount(bank.embedded_seed)} embedded seed entries (${formatCount(embeddedMarkdownSeed)} adjudicated Markdown + ${formatCount(bank.promoted_public_pr_review)} promoted public PR-review patterns) plus ${formatCount(bank.adjudicated_pr92_misses)} adjudicated PR #${data.pr92_first_catch.pr_number} misses = ${formatCount(bank.indexed_entries)} indexed. Audit runs above remain the dated ${data.snapshot.audit_date_label} bug-bank-OFF snapshot. Capped at ${bank.max_hints_injected_per_review} compressed hints injected per review.`,
+      `Current production bank counts: ${formatCount(bank.embedded_seed)} embedded seed entries (${formatCount(embeddedAdjudicatedSeed)} adjudicated Markdown and bug-report patterns + ${formatCount(bank.promoted_public_pr_review)} promoted public PR-review patterns) plus ${formatCount(bank.adjudicated_pr92_misses)} adjudicated PR #${data.pr92_first_catch.pr_number} misses = ${formatCount(bank.indexed_entries)} indexed. Audit runs above remain the dated ${data.snapshot.audit_date_label} bug-bank-OFF snapshot. Capped at ${bank.max_hints_injected_per_review} compressed hints injected per review.`,
     ),
   )
   const bankKv = el('ul', undefined, 'vf-eval-kv-list')
   const bankRows: readonly (readonly [string, string])[] = [
     ['Indexed entries', formatCount(bank.indexed_entries)],
-    ['Embedded seed entries', `${formatCount(bank.embedded_seed)} (${formatCount(embeddedMarkdownSeed)} Markdown + ${formatCount(bank.promoted_public_pr_review)} promoted)`],
+    ['Embedded seed entries', `${formatCount(bank.embedded_seed)} (${formatCount(embeddedAdjudicatedSeed)} adjudicated Markdown/bug-report + ${formatCount(bank.promoted_public_pr_review)} promoted)`],
     ['Promoted public PR-review patterns', formatCount(bank.promoted_public_pr_review)],
     [`Adjudicated PR #${data.pr92_first_catch.pr_number} misses`, formatCount(bank.adjudicated_pr92_misses)],
     ['Max hints injected per review', `At most ${bank.max_hints_injected_per_review} compressed hints`],

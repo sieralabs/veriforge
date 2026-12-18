@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-async-scan-reads-mutable-repo-filter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-scan-reads-mutable-repo-filter",
+  "category": "ui-state",
+  "trigger": "Scan completion reads mutable repo filter instead of scan-start repo",
+  "guard_missing": "Capture repository at scan start, store it on the view",
+  "root_cause": "Changing the dropdown mid-flight reassigns findings to the wrong repository.",
+  "example": "completion handlers read secureRepoFilter after async scan finishes",
+  "fix_example": "const scanRepository = secureRepoFilter at start; use it on completion",
+  "trap": "Filter disabled during scan, or findings keyed by server-returned repository",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-ad8d94cf9458b72ffe816c3f: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "typescript"
+    ],
+    "pr_number": 4
+  }
+}

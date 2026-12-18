@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-regression-claim-hash-not-cross-checked",
+  "bank": "production",
+  "language": "Rust",
+  "class": "regression-claim-hash-not-cross-checked",
+  "category": "data-integrity",
+  "trigger": "Regression claims compared to each other, never to receipt settled hash",
+  "guard_missing": "Assert claim hashes equal receipt settled_tx_hash from server",
+  "root_cause": "Self-consistent wrong hashes pass because the authoritative receipt is never checked.",
+  "example": "claim2_tx == claim1_tx asserted; receipt settled_tx_hash never compared",
+  "fix_example": "assert_eq!(claim1_tx, receipt.settled_tx_hash); assert_eq!(claim2_tx, receipt.settled_tx_hash)",
+  "trap": "Receipt hash unavailable by design and claims verified against chain directly",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-42b10286c6a77ff734e557d1: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

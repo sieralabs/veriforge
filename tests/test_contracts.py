@@ -163,7 +163,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["bank"]["const"], "production")
         self.assertEqual(
             schema["properties"]["language"]["enum"],
-            ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS", "TOML"],
+            ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML"],
         )
         self.assertEqual(schema["properties"]["class"]["minLength"], 1)
         self.assertEqual(schema["properties"]["class"]["maxLength"], 120)
@@ -195,7 +195,7 @@ class ContractTests(unittest.TestCase):
         jsonschema.validate({**minimal, "language": "CSS"}, schema)
         seed_dir = ROOT / "services" / "platform-go" / "bugbank" / "seed"
         seed_files = sorted(seed_dir.glob("*.json"))
-        self.assertEqual(len(seed_files), 3359)
+        self.assertEqual(len(seed_files), 3375)
         for seed_path in seed_files:
             with self.subTest(seed=seed_path.name):
                 with seed_path.open("r", encoding="utf-8-sig") as handle:
