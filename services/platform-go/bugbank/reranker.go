@@ -275,11 +275,9 @@ func (r *HTTPReranker) Rerank(ctx context.Context, query string, docs []RerankDo
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil, fmt.Errorf("rerank endpoint returned disallowed redirect HTTP %d", resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil, fmt.Errorf("rerank endpoint returned HTTP %d", resp.StatusCode)
 	}
 
@@ -339,7 +337,7 @@ func (r *HTTPReranker) Rerank(ctx context.Context, query string, docs []RerankDo
 		}
 		scores = append(scores, RerankScore{
 			ID:    docs[item.idx].ID,
-			Score: roundSimilarity(norm),
+			Score: norm,
 		})
 	}
 
