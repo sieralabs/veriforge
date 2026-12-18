@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-timeout-clears-scroll-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fixed-timeout-clears-scroll-guard",
+  "category": "ui-state",
+  "trigger": "Programmatic smooth scroll takes longer than the fixed timeout clearing the suppression flag",
+  "guard_missing": "Track target scroll position or scrollend event instead of a fixed timer",
+  "root_cause": "A fixed timer clears the programmatic-scroll flag before long smooth scrolls finish, causing intermediate tab flicker.",
+  "example": "Setting a 400ms timer to clear isProgrammaticScroll fails when smooth scrolling takes 600ms",
+  "fix_example": "Track the target scroll position and ignore scroll events until reaching it or receiving scrollend.",
+  "trap": "Not a bug when scrolling is instant without smooth animation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "UI5/webcomponents",
+    "pr_number": 14253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dobrinyonkov (Apache-2.0); verbatim comment not stored. Source: https://github.com/UI5/webcomponents/pull/14253#discussion_r4931125810 at packages/website/docs/_samples/fiori/DynamicPage/WithTabs/main.js:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

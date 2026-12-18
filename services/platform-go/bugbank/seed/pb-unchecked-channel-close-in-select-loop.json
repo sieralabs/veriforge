@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-channel-close-in-select-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-channel-close-in-select-loop",
+  "category": "concurrency",
+  "trigger": "Select loop receives from closed channel without checking ok or setting channel nil",
+  "guard_missing": "Check ok on channel receive and set closed channel variable to nil",
+  "root_cause": "Selecting on channels without checking ok causes closed channels to yield zero values in a busy loop.",
+  "example": "Closed stdout channel in select loop immediately yields empty strings in a busy loop",
+  "fix_example": "Check ok on channel receives and set closed channel variables to nil so select skips them.",
+  "trap": "Not a bug if the loop exits immediately when another channel closes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ullaakut/nmap",
+    "pr_number": 145,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Ullaakut/nmap/pull/145#discussion_r2732249160 at examples/async_scan/main.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

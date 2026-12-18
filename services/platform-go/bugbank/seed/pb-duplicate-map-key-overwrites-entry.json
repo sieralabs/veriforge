@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-map-key-overwrites-entry",
+  "bank": "production",
+  "language": "Python",
+  "class": "duplicate-map-key-overwrites-entry",
+  "category": "data-integrity",
+  "trigger": "A dictionary or map literal defines the same key twice with different values.",
+  "guard_missing": "No uniqueness check or distinct key names prevent the later entry from overwriting.",
+  "root_cause": "Duplicate keys in a map literal cause later entries to silently overwrite earlier register mappings.",
+  "example": "A register alias dictionary maps 't5' to 17 and later maps 't5' to 28, silently dropping 17.",
+  "fix_example": "Use distinct ABI alias keys in the map literal so each register name maps uniquely.",
+  "trap": "Not a bug when the later entry is intentionally overriding a default in the same literal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Gallopsled/pwntools",
+    "pr_number": 2716,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Gallopsled/pwntools/pull/2716#discussion_r3103911832 at pwnlib/shellcraft/registers.py:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

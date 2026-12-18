@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-usize-loop-bound-underestimates-u64-read",
+  "bank": "production",
+  "language": "Rust",
+  "class": "usize-loop-bound-underestimates-u64-read",
+  "category": "api-contract",
+  "trigger": "A loop runs on a 32-bit target and reads a 64-bit chunk near buffer end",
+  "guard_missing": "Loop bound uses size_of::<usize>() instead of the 8-byte read width",
+  "root_cause": "Hash function now reads 8 bytes on all targets, but 32-bit dictionary initialization only bounds-checks 4-byte usize reads.",
+  "example": "Looping while i + size_of::<usize>() <= len then calling get_u64 panics or reads OOB",
+  "fix_example": "Bound dictionary initialization loops by the hash implementation's required byte width instead of size_of::<usize>().",
+  "trap": "The target architecture is 64-bit or the hash function only reads usize bytes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PSeitz/lz4_flex",
+    "pr_number": 238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PSeitz/lz4_flex/pull/238#discussion_r4179218767 at src/block/hashtable.rs:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

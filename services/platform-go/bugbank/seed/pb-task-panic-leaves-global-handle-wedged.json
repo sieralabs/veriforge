@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-task-panic-leaves-global-handle-wedged",
+  "bank": "production",
+  "language": "Rust",
+  "class": "task-panic-leaves-global-handle-wedged",
+  "category": "error-handling",
+  "trigger": "A background task panics via unwrap on a fallible operation and exits without cleanup",
+  "guard_missing": "Explicit error handling and cleanup of the global task handle on task exit",
+  "root_cause": "Calling .unwrap() on codec.encode in a background task panics on error, leaving the global handle wedged.",
+  "example": "A background dump task calls codec.encode(...).unwrap(), panics, and leaves the global sender channel set.",
+  "fix_example": "Handle Err from codec.encode by logging and continuing or breaking and clearing the global handle.",
+  "trap": "Not a bug if a supervisor restarts the task or clears the global handle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "osrg/rustybgp",
+    "pr_number": 286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/osrg/rustybgp/pull/286#discussion_r2904474644 at daemon/src/event.rs:2087.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-array-alternative-schema-drops-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "array-alternative-schema-drops-items",
+  "category": "api-contract",
+  "trigger": "Splitting a schema into type alternatives omits existing array items",
+  "guard_missing": "Preserve existing items schema on array alternatives before element validation",
+  "root_cause": "Type-alternative splitting creates fresh subschemas without items, dropping element validation",
+  "example": "Array/null union with enum creates an array alternative without items",
+  "fix_example": "Copy existing items onto array alternative subschemas before applying type keywords",
+  "trap": "Non-array alternatives or schemas without element constraints need no items",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "invopop/jsonschema",
+    "pr_number": 205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/invopop/jsonschema/pull/205#discussion_r4948967731 at reflect.go:715.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

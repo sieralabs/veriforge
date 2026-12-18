@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-assigned-buffer-ignored-returns-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "assigned-buffer-ignored-returns-input",
+  "category": "data-integrity",
+  "trigger": "Function decodes or transforms input into a local buffer but returns the original input.",
+  "guard_missing": "Return statement returns the input slice instead of the newly populated output buffer.",
+  "root_cause": "`AppendUnescape` writes decoded bytes into `b` but returns the unmodified input slice `s`.",
+  "example": "Unescape helper writes decoded bytes into buffer b, then returns the raw input slice s.",
+  "fix_example": "Return the populated output buffer `b` instead of the input slice `s`.",
+  "trap": "Not a bug if the function is intentionally a no-op passthrough.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "segmentio/encoding",
+    "pr_number": 62,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by achille-roussel (MIT); verbatim comment not stored. Source: https://github.com/segmentio/encoding/pull/62#discussion_r577940664 at json/json.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

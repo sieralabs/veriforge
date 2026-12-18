@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pandas-temporal-conversion-rejects-numpy-units",
+  "bank": "production",
+  "language": "Python",
+  "class": "pandas-temporal-conversion-rejects-numpy-units",
+  "category": "api-contract",
+  "trigger": "Serializer passes NumPy datetime64 or timedelta64 with calendar units to pandas",
+  "guard_missing": "ValueError fallback to NumPy string formatting when pandas rejects unit",
+  "root_cause": "Passing NumPy temporal scalars with multiplier or calendar units raises ValueError",
+  "example": "pd.Timedelta(np.timedelta64(1, 'M')) raises ValueError instead of serializing",
+  "fix_example": "Catch ValueError from pandas conversion and fall back to NumPy string formatting",
+  "trap": "Inputs only use standard nanosecond-compatible NumPy temporal units",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/responsible-ai-toolbox",
+    "pr_number": 2694,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/responsible-ai-toolbox/pull/2694#discussion_r4675935035 at raiutils/raiutils/data_processing/data_processing_utils.py:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

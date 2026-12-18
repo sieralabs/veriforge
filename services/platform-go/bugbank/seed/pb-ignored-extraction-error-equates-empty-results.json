@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-extraction-error-equates-empty-results",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-extraction-error-equates-empty-results",
+  "category": "error-handling",
+  "trigger": "Feature extraction errors are discarded, leaving empty feature sets for both inputs",
+  "guard_missing": "Check extraction errors and return zero similarity before computing set similarity",
+  "root_cause": "Discarding feature extraction errors leaves both slices empty, causing Jaccard similarity to return `1.0`.",
+  "example": "Jaccard similarity receives two empty slices from failed extractions and returns 1.0 instead of 0.0",
+  "fix_example": "Check `if err1 != nil || err2 != nil { return 0.0 }` before computing similarity.",
+  "trap": "Not a bug when empty feature sets are impossible or intentionally treated as identical.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ludo-technologies/pyscn",
+    "pr_number": 333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DaisukeYoda (MIT); verbatim comment not stored. Source: https://github.com/ludo-technologies/pyscn/pull/333#discussion_r2791860580 at internal/analyzer/syntactic_similarity.go:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-skips-directory-symlinks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "glob-skips-directory-symlinks",
+  "category": "api-contract",
+  "trigger": "Recursive fs.globSync runs on a directory tree with symlinked subdirectories",
+  "guard_missing": "Follow directory symlinks during traversal or expand symlinked paths explicitly",
+  "root_cause": "fs.globSync skips directory symlinks during recursive globbing, dropping linked files",
+  "example": "Recursive fs.globSync silently omits files inside symlinked subdirectories",
+  "fix_example": "Expand symlinked directories explicitly or use a glob option following symlinks",
+  "trap": "Symlinked directories are excluded to prevent cycles or out-of-tree traversal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vega/ts-json-schema-generator",
+    "pr_number": 2599,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vega/ts-json-schema-generator/pull/2599#discussion_r4961510484 at factory/program.ts:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

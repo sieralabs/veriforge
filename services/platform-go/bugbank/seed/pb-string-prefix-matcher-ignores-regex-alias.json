@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-prefix-matcher-ignores-regex-alias",
+  "bank": "production",
+  "language": "Rust",
+  "class": "string-prefix-matcher-ignores-regex-alias",
+  "category": "api-contract",
+  "trigger": "Import alias configuration uses a regex pattern instead of a plain string prefix.",
+  "guard_missing": "Alias matching helper only checks string prefixes and ignores regex-form aliases.",
+  "root_cause": "Alias matcher only checks string prefixes, so regex-form aliases never match and stay unresolved.",
+  "example": "strip_prefix fails on regex alias /^~\\//, causing diagnostics to miss the import location.",
+  "fix_example": "Use the resolver alias matcher supporting both string-prefix and regex-form alias patterns.",
+  "trap": "Not a bug when alias configuration strictly forbids regex patterns at validation time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lovablelabs/oj",
+    "pr_number": 865,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphamorim (MIT); verbatim comment not stored. Source: https://github.com/lovablelabs/oj/pull/865#discussion_r4909094867 at crates/oj_server/src/import_protection/report.rs:250.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

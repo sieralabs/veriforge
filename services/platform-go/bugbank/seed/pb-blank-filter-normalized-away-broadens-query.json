@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blank-filter-normalized-away-broadens-query",
+  "bank": "production",
+  "language": "Rust",
+  "class": "blank-filter-normalized-away-broadens-query",
+  "category": "api-contract",
+  "trigger": "Whitespace-only filter fields normalize to None and are silently omitted from AND queries.",
+  "guard_missing": "Reject explicitly supplied blank filter strings instead of dropping them.",
+  "root_cause": "Normalizing whitespace-only filter strings to None silently drops AND constraints instead of rejecting them.",
+  "example": "Passing subject_id=\"   \" with another filter drops the subject constraint and broadens results.",
+  "fix_example": "Validate explicitly supplied filter strings are non-empty and return a validation error if blank.",
+  "trap": "Not a bug when the API contract explicitly treats blank strings as unset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/memoria",
+    "pr_number": 228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aptend (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/memoria/pull/228#discussion_r3780588363 at memoria/crates/memoria-api/src/models.rs:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

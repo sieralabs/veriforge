@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metric-recorded-only-after-completion",
+  "bank": "production",
+  "language": "Rust",
+  "class": "metric-recorded-only-after-completion",
+  "category": "data-integrity",
+  "trigger": "Incrementing a resume counter only after a fallible call returns Ok.",
+  "guard_missing": "Counter is not recorded when the operation starts or resumes.",
+  "root_cause": "Incrementing resume counter only after Ok omits resumed downloads on failures.",
+  "example": "Resumed download increments resumed_file_count after Ok, reporting zero on failures.",
+  "fix_example": "Increment the resume counter when opening resume metadata with a nonzero offset.",
+  "trap": "Not a bug when metric counts only completed operations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/xet-core",
+    "pr_number": 1109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rajatarya (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/xet-core/pull/1109#discussion_r4948250989 at xet_data/src/processing/file_download_session.rs:447.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

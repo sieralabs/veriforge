@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sentinel-error-masks-all-parse-failures",
+  "bank": "production",
+  "language": "Go",
+  "class": "sentinel-error-masks-all-parse-failures",
+  "category": "error-handling",
+  "trigger": "Matching a sentinel error that a parser returns for every failure mode",
+  "guard_missing": "Distinguishing expected unsupported inputs from malformed or empty inputs",
+  "root_cause": "Switching on a sentinel error returned for every parse failure makes the fallback error log unreachable.",
+  "example": "Switching on ErrUnsupportedIP silences all parse failures and makes the fallback error log unreachable",
+  "fix_example": "Match the specific expected input format (e.g., .onion suffix) instead of a catch-all sentinel error.",
+  "trap": "The parser actually returns distinct error types for other failure modes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lightninglabs/neutrino",
+    "pr_number": 391,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by saubyk (MIT); verbatim comment not stored. Source: https://github.com/lightninglabs/neutrino/pull/391#discussion_r4095425817 at neutrino.go:1152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

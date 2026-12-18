@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constructor-name-identity-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "constructor-name-identity-check",
+  "category": "api-contract",
+  "trigger": "Code identifies a class or instance by comparing constructor.name to a string literal.",
+  "guard_missing": "Runtime class reference or instanceof check is not used instead of constructor.name.",
+  "root_cause": "Checking constructor.name breaks under minification, misses subclasses, and false-positives on unrelated classes.",
+  "example": "pipe.constructor.name === 'ParseIntPipe' breaks on subclasses, name collisions, and minified builds.",
+  "fix_example": "Check identity using runtime class references or instanceof instead of constructor.name.",
+  "trap": "Not a bug when inspecting display names purely for logging or debugging.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/swagger",
+    "pr_number": 4125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by micalevisk (MIT); verbatim comment not stored. Source: https://github.com/nestjs/swagger/pull/4125#discussion_r4038291576 at lib/services/parameter-metadata-accessor.ts:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

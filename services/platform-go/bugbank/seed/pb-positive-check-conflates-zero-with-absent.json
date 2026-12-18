@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positive-check-conflates-zero-with-absent",
+  "bank": "production",
+  "language": "Go",
+  "class": "positive-check-conflates-zero-with-absent",
+  "category": "api-contract",
+  "trigger": "Caller explicitly reports all-zero numeric metrics alongside non-empty payload data",
+  "guard_missing": "Field presence or pointer nilness is not checked before falling back to estimation",
+  "root_cause": "Checking whether token counts are positive treats explicit all-zero reports as missing and triggers estimation.",
+  "example": "Checking total > 0 || count > 0 treats an explicit zero report as missing",
+  "fix_example": "Check explicit field presence or pointer nilness instead of positive values before falling back to estimation.",
+  "trap": "Zero is an invalid sentinel and never a legitimate reported metric value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenCSGs/csghub-server",
+    "pr_number": 1655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CementZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenCSGs/csghub-server/pull/1655#discussion_r4766400657 at aigateway/handler/response_writer_wrapper_audio.go:314.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

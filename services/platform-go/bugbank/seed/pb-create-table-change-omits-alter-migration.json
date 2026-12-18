@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-table-change-omits-alter-migration",
+  "bank": "production",
+  "language": "Rust",
+  "class": "create-table-change-omits-alter-migration",
+  "category": "data-integrity",
+  "trigger": "Column constraint is widened only in CREATE TABLE IF NOT EXISTS without ALTER migration.",
+  "guard_missing": "Bump schema version and run an idempotent ALTER TABLE migration for existing tables.",
+  "root_cause": "Widening a column only in CREATE TABLE IF NOT EXISTS leaves existing tables with old width.",
+  "example": "Widening VARCHAR(20) to VARCHAR(64) in bootstrap DDL leaves upgraded databases rejecting 27-char values.",
+  "fix_example": "Bump schema version and run an idempotent ALTER TABLE migration for existing tables.",
+  "trap": "Not a bug when the app recreates tables or only runs on fresh databases.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/memoria",
+    "pr_number": 79,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aptend (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/memoria/pull/79#discussion_r4219336126 at memoria/crates/memoria-storage/src/store.rs:1129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

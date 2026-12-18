@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unfiltered-delta-corrupts-retained-item",
+  "bank": "production",
+  "language": "Go",
+  "class": "unfiltered-delta-corrupts-retained-item",
+  "category": "data-integrity",
+  "trigger": "Stream filter drops extra items but delta handler still appends their chunks",
+  "guard_missing": "Check verifying whether the incoming item ID is actively tracked",
+  "root_cause": "Stream filter drops extra tool calls, but the delta handler still appends their arguments to index zero.",
+  "example": "Dropping a second tool call while still recording its argument deltas under index zero",
+  "fix_example": "Check whether an item ID is actively tracked before appending its argument deltas to the recorder.",
+  "trap": "When upstream guarantees at most one item per stream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenCSGs/csghub-server",
+    "pr_number": 1661,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CementZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenCSGs/csghub-server/pull/1661#discussion_r4796145805 at aigateway/handler/anthropic/to_responses_adapter.go:430.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

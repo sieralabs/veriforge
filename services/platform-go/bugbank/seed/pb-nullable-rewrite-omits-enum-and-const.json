@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-rewrite-omits-enum-and-const",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullable-rewrite-omits-enum-and-const",
+  "category": "api-contract",
+  "trigger": "Schema rewriter converts nullable: true to a 'null' type array without updating enum/const.",
+  "guard_missing": "Append null to enum or convert const into an enum allowing null.",
+  "root_cause": "Rewriting nullable: true updates type to include 'null' without adding null to enum/const.",
+  "example": "Rewriting { type: 'string', enum: ['a'], nullable: true } produces ['string', 'null'] rejecting null.",
+  "fix_example": "Append null to enum if present, or convert const to enum: [val, null] and delete const.",
+  "trap": "Not a bug if enum/const schemas are never marked nullable in source specs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/swagger",
+    "pr_number": 4064,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by simonboeuf-kpler (MIT); verbatim comment not stored. Source: https://github.com/nestjs/swagger/pull/4064#discussion_r3819406019 at lib/utils/rewrite-nullable-for-oas31.util.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

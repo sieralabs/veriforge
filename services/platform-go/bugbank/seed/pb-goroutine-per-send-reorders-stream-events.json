@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-goroutine-per-send-reorders-stream-events",
+  "bank": "production",
+  "language": "Go",
+  "class": "goroutine-per-send-reorders-stream-events",
+  "category": "concurrency",
+  "trigger": "Ordered stream events are sent to a channel by spawning a goroutine per event.",
+  "guard_missing": "Missing bounded queue or direct ordered send instead of per-event goroutine.",
+  "root_cause": "Spawning a goroutine per stream event send lets the scheduler reorder packets whenever the receiver channel blocks.",
+  "example": "Spawning a goroutine for each packet send lets Go schedule later packets before earlier ones.",
+  "fix_example": "Buffer the channel or enqueue events into an ordered queue instead of spawning per-event goroutines.",
+  "trap": "Not a bug when downstream consumers do not depend on event ordering.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/go-libvirt",
+    "pr_number": 98,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by YorikSar (Apache-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/go-libvirt/pull/98#discussion_r393225927 at rpc.go:262.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

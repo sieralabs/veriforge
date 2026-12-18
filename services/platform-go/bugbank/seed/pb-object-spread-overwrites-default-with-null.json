@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-spread-overwrites-default-with-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "object-spread-overwrites-default-with-null",
+  "category": "ui-state",
+  "trigger": "Spreading raw API response over default object when backend returns null for unset fields",
+  "guard_missing": "Coerce null or non-string fields to default values after spreading",
+  "root_cause": "Spreading raw backend data over defaults overwrites string and numeric defaults with null values.",
+  "example": "return { ...DEFAULTS, ...(data || {}) } passes null into controlled input value props",
+  "fix_example": "Coerce nullish or invalid fields explicitly using fallback helpers instead of raw object spread.",
+  "trap": "When downstream consumers explicitly handle null values or expect null to mean unset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhd3197/ServerKit",
+    "pr_number": 120,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jhd3197/ServerKit/pull/120#discussion_r3885974152 at frontend/src/components/apps/autoScalePolicy.js:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

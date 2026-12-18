@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-path-join-allows-traversal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-path-join-allows-traversal",
+  "category": "security",
+  "trigger": "Joining a caller-supplied relative path onto a base directory without verifying containment.",
+  "guard_missing": "Resolve the path and verify its prefix remains inside the base directory.",
+  "root_cause": "Caller-supplied relative path is joined onto base directory without resolving and verifying containment.",
+  "example": "MCP tool joins user filename with path.join, allowing dot-dot segments to read arbitrary files.",
+  "fix_example": "const full = resolve(base, input); if (full !== base && !full.startsWith(base + sep)) throw new Error();",
+  "trap": "Not a bug when the path input is hardcoded or allowlist-validated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mex-memory/mex",
+    "pr_number": 84,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by theDakshJaitly (MIT); verbatim comment not stored. Source: https://github.com/mex-memory/mex/pull/84#discussion_r3524948458 at packages/mex-mcp/src/tools/read-file.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

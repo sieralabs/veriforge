@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-unmarshal-retains-reused-destination",
+  "bank": "production",
+  "language": "Go",
+  "class": "null-unmarshal-retains-reused-destination",
+  "category": "data-integrity",
+  "trigger": "Custom unmarshaler returns early on empty or NULL input without clearing the destination.",
+  "guard_missing": "Zero or reset the destination value when unmarshaling NULL or empty data.",
+  "root_cause": "Returning early on empty or NULL input without zeroing destination retains stale data across rows.",
+  "example": "Reusing a struct destination across rows leaks previous fields when nested NULL is skipped.",
+  "fix_example": "if len(data) == 0 { *dst = zeroValue; return nil } before returning early in custom unmarshalers.",
+  "trap": "Freshly allocated destinations per row or decoders that already zero-initialize on NULL.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "scylladb/gocqlx",
+    "pr_number": 259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dkropachev (Apache-2.0); verbatim comment not stored. Source: https://github.com/scylladb/gocqlx/pull/259#discussion_r4408828022 at udt.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

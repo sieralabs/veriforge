@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-once-listener-removed-on-early-return",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "once-listener-removed-on-early-return",
+  "category": "concurrency",
+  "trigger": "Event listener registered with `{ once: true }` returns early on non-matching events.",
+  "guard_missing": "Omit {once: true} or remove the listener only after matching the target event.",
+  "root_cause": "Listener with { once: true } returns early on non-matching events, removing itself prematurely.",
+  "example": "addEventListener(type, fn, { once: true }) where fn returns early for other instances, dropping it.",
+  "fix_example": "Omit { once: true } and call removeEventListener only after matching the target event.",
+  "trap": "Event is only dispatched for the target instance and cannot fire for others.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thomasloven/hass-browser_mod",
+    "pr_number": 1278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thomasloven/hass-browser_mod/pull/1278#discussion_r3216281549 at js/plugin/popups.ts:75. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thomasloven/hass-browser_mod/pull/1418#discussion_r4570987660 at js/plugin/popup-dialog.ts:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

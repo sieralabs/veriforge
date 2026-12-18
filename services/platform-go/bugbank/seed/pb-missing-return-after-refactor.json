@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-return-after-refactor",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-return-after-refactor",
+  "category": "api-contract",
+  "trigger": "Refactoring a value-returning function to build a result in a local variable without returning it.",
+  "guard_missing": "Return the computed result at the end of the function.",
+  "root_cause": "Refactoring string concatenation into a list join dropped the `return` statement, returning `None`.",
+  "example": "Rewriting string concatenation into list join removes the return statement, causing the function to return None.",
+  "fix_example": "Add `return ', '.join(parts) + \")\"` at the end of the function.",
+  "trap": "When the function is intentionally void and mutates state in place.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperopt/hyperopt",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marctorsoc (NOASSERTION); verbatim comment not stored. Source: https://github.com/hyperopt/hyperopt/pull/713#discussion_r467587472 at docs/autogen.py:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

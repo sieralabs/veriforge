@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unresolved-symlink-passed-to-dir-watcher",
+  "bank": "production",
+  "language": "Go",
+  "class": "unresolved-symlink-passed-to-dir-watcher",
+  "category": "resource-lifecycle",
+  "trigger": "Forwarding all unresolved symlink-tree entries into directory watch callbacks.",
+  "guard_missing": "Filtering unresolved entries to tracked or directory paths before invoking watch callbacks.",
+  "root_cause": "Unresolved symlink-tree entries, including non-directories, are passed directly to directory watch callbacks.",
+  "example": "Passing a dangling file symlink to a directory watcher corrupts watch refcounts.",
+  "fix_example": "Filter unresolved paths to tracked or directory entries before calling the directory watch callback.",
+  "trap": "Not a bug when the watch callback itself filters non-directory or untracked paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/mo",
+    "pr_number": 280,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/mo/pull/280#discussion_r3946537932 at internal/server/server.go:977.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-capture-group-returns-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-capture-group-returns-undefined",
+  "category": "api-contract",
+  "trigger": "Regex makes the entire capture group optional with a trailing question mark",
+  "guard_missing": "Require the capture group or fallback to empty string when group is undefined",
+  "root_cause": "Trailing `?` makes the entire capture group optional, so `matchGo[1]` is `undefined` on versionless `go `.",
+  "example": "Matching /^go (\\d+...)?/ against bare \"go \" succeeds with match[1] as undefined",
+  "fix_example": "Remove the outer `?` or move it inside the optional suffix group so `matchGo[1]` is always a string.",
+  "trap": "Caller explicitly handles undefined capture groups or requires a non-empty match",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "actions/setup-go",
+    "pr_number": 701,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/actions/setup-go/pull/701#discussion_r2628933752 at src/installer.ts:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-elem-codec-inherits-parent-canaddr",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-elem-codec-inherits-parent-canaddr",
+  "category": "api-contract",
+  "trigger": "Building a pointer element codec passes the parent's addressability flag.",
+  "guard_missing": "Pass true for addressability when building a dereferenced pointer element codec.",
+  "root_cause": "Pointer element codec inherits parent's canAddr instead of true, skipping pointer-receiver marshalers.",
+  "example": "Marshaling a struct by value skips pointer-receiver MarshalJSON on a pointer field's element.",
+  "fix_example": "if t.Kind() == reflect.Ptr { elemEncode := buildCodec(t.Elem(), seen, true) }",
+  "trap": "Element type lacks pointer-receiver methods or parent is always passed by pointer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "segmentio/encoding",
+    "pr_number": 182,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/segmentio/encoding/pull/182#discussion_r4676072043 at json/codec.go:259.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

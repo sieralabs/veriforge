@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-os-path-dirname-on-uri-path",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "os-path-dirname-on-uri-path",
+  "category": "api-contract",
+  "trigger": "OS-dependent `path.dirname` is called on a URI path containing backslashes on Windows.",
+  "guard_missing": "Use `path.posix.dirname` when manipulating forward-slash URI paths.",
+  "root_cause": "OS-dependent path.dirname treats backslashes as separators on Windows, misparsing forward-slash URI paths.",
+  "example": "On Windows, `path.dirname('/workspace/a\\b.txt')` splits on backslash and returns `/workspace/a` instead of `/workspace`.",
+  "fix_example": "Use path.posix.dirname(uri.path) to preserve forward-slash URI path semantics across platforms.",
+  "trap": "Not a bug when the path is a native filesystem path rather than a URI path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-languageserver-node",
+    "pr_number": 1825,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1825#discussion_r4334969546 at testbed/client/src/extension.ts:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

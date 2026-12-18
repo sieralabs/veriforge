@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-cancel-triggers-signal-shutdown-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "deferred-cancel-triggers-signal-shutdown-goroutine",
+  "category": "concurrency",
+  "trigger": "Deferring signal.NotifyContext cancel while a goroutine awaits ctx.Done to call Stop",
+  "guard_missing": "Distinguishing OS signal cancellation from normal function return",
+  "root_cause": "defer cancel() closes ctx.Done() on normal return, causing the signal goroutine to call Stop() unexpectedly.",
+  "example": "Normal exit runs defer cancel, closing ctx.Done and triggering Stop on an uninitialized instance",
+  "fix_example": "Select on ctx.Done() and a done channel closed on normal return before calling Stop().",
+  "trap": "Stop is idempotent and intended to run unconditionally on every exit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/node-feature-discovery",
+    "pr_number": 2547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ArangoGutierrez (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/node-feature-discovery/pull/2547#discussion_r4271689335 at cmd/nfd-master/main.go:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

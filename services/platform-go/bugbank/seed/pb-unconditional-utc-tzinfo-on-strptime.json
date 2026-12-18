@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-utc-tzinfo-on-strptime",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-utc-tzinfo-on-strptime",
+  "category": "api-contract",
+  "trigger": "Attaching UTC tzinfo unconditionally to strptime output regardless of format or input",
+  "guard_missing": "Checking whether parsed datetime or format already specifies a timezone",
+  "root_cause": "Attaching timezone.utc unconditionally to strptime output mislabels naive local times and breaks naive arithmetic.",
+  "example": "Calling datetime.strptime(s, fmt).replace(tzinfo=timezone.utc) mislabels local timestamps and breaks naive arithmetic",
+  "fix_example": "Only attach tzinfo when the parsed datetime or format explicitly specifies a timezone.",
+  "trap": "Input timestamps are guaranteed to be UTC without an offset",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kapicorp/kapitan",
+    "pr_number": 1461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kapicorp/kapitan/pull/1461#discussion_r3241465519 at kapitan/jinja2_filters.py:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

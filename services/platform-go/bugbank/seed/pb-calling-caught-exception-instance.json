@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-calling-caught-exception-instance",
+  "bank": "production",
+  "language": "Python",
+  "class": "calling-caught-exception-instance",
+  "category": "error-handling",
+  "trigger": "Except block invokes the caught exception instance as a callable with a message.",
+  "guard_missing": "Caught exception instances are not callable and raise TypeError when invoked.",
+  "root_cause": "Invoking a caught exception instance as a function raises TypeError because instances are not callable.",
+  "example": "Calling e(error_string) inside except instead of type(e)(error_string) raises TypeError.",
+  "fix_example": "Yield or raise the exception instance directly, or wrap it in a new exception.",
+  "trap": "Not a bug if the caught exception subclass implements __call__.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperopt/hyperopt",
+    "pr_number": 695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liangz1 (NOASSERTION); verbatim comment not stored. Source: https://github.com/hyperopt/hyperopt/pull/695#discussion_r447514871 at hyperopt/spark.py:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

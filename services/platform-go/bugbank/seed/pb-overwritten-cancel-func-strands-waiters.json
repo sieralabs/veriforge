@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overwritten-cancel-func-strands-waiters",
+  "bank": "production",
+  "language": "Go",
+  "class": "overwritten-cancel-func-strands-waiters",
+  "category": "concurrency",
+  "trigger": "Reassigning a context and cancel function without invoking the previous cancel function",
+  "guard_missing": "Call the existing cancel function before overwriting it with a new context",
+  "root_cause": "Overwriting a stored context.WithCancel pair without canceling the previous context strands waiting goroutines.",
+  "example": "Replacing context.WithCancel on reset leaves goroutines awaiting the old context hung until timeout",
+  "fix_example": "if lb.cancel != nil { lb.cancel() } before assigning the new context.WithCancel pair.",
+  "trap": "The previous context is already canceled or completed before reassignment",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/kamal-proxy",
+    "pr_number": 228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/kamal-proxy/pull/228#discussion_r3619883757 at internal/server/load_balancer.go:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

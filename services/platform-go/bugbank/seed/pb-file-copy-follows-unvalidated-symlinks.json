@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-copy-follows-unvalidated-symlinks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "file-copy-follows-unvalidated-symlinks",
+  "category": "security",
+  "trigger": "Copying a file to a destination whose parent directory or target is a symlink.",
+  "guard_missing": "Check with lstat or O_NOFOLLOW that destination and parent directories are not symlinks.",
+  "root_cause": "Copying scaffold files without symlink checks lets a symlinked destination or parent redirect writes outside.",
+  "example": "Setup helper calls mkdirSync and copyFileSync on a symlinked directory, writing outside.",
+  "fix_example": "Verify with lstat that neither the destination nor its parent directories are symlinks before copying.",
+  "trap": "Not a bug when the destination root cannot contain untrusted symlinks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mex-memory/mex",
+    "pr_number": 166,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mex-memory/mex/pull/166#discussion_r3914990080 at src/setup/index.ts:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

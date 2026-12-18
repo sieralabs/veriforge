@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-pruner-skips-footnote-bodies",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ast-pruner-skips-footnote-bodies",
+  "category": "data-integrity",
+  "trigger": "Markdown comment pruner only traverses child node arrays",
+  "guard_missing": "Parse and prune footnote definition bodies in reference map",
+  "root_cause": "AST pruner only traverses child node arrays, leaving raw Markdown in footnote reference targets unpruned.",
+  "example": "An HTML comment inside a footnote definition survives AST pruning and leaks to the client.",
+  "fix_example": "Parse footnote reference targets with the document's reference context and prune comments from them too.",
+  "trap": "Not a bug when footnote definitions are already parsed into the main child node array.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mldangelo/personal-site",
+    "pr_number": 1129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mldangelo/personal-site/pull/1129#discussion_r4586980028 at src/lib/published-markdown.mjs:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

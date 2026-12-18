@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-db-limit-truncates-before-cap-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "db-limit-truncates-before-cap-check",
+  "category": "data-integrity",
+  "trigger": "A database query applies a hard LIMIT before the caller checks for result overflow.",
+  "guard_missing": "Fetch cap plus one rows or signal truncation so callers detect overflow.",
+  "root_cause": "A hard DB `LIMIT` truncates rows before the caller's cap check, hiding overflow without warning.",
+  "example": "Querying with LIMIT 2500 returns partial results, bypassing the caller warning that checks len > 2000.",
+  "fix_example": "Fetch `limit + 1` rows or return a truncation flag so callers can detect overflow.",
+  "trap": "The query fetches limit+1 rows or returns a truncation flag to the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mininglamp-OSS/octo-server",
+    "pr_number": 553,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by OctoBoooot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Mininglamp-OSS/octo-server/pull/553#discussion_r3543588137 at modules/thread/db.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

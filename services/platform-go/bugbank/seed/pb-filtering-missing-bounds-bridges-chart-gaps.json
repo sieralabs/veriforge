@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtering-missing-bounds-bridges-chart-gaps",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "filtering-missing-bounds-bridges-chart-gaps",
+  "category": "ui-state",
+  "trigger": "Filtering out rows with missing interval bounds causes range area charts to bridge gaps",
+  "guard_missing": "Preserve rows with null bounds and configure break handling",
+  "root_cause": "Filtering out rows with missing interval bounds causes the range area mark to bridge across gaps.",
+  "example": "fit.filter(row => row.lower !== undefined) connects x=1 to x=3 across missing x=2",
+  "fix_example": "Preserve rows with `null` bounds and configure `invalidType: 'break'` so missing intervals render as gaps.",
+  "trap": "When continuous interpolation across missing interval points is desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "VisActor/VChart",
+    "pr_number": 4705,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by skie1997 (MIT); verbatim comment not stored. Source: https://github.com/VisActor/VChart/pull/4705#discussion_r4256884700 at packages/vchart-statplots/src/plots/scatter/compile.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

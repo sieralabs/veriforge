@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-token-index-misses-optional-prefix",
+  "bank": "production",
+  "language": "Python",
+  "class": "fixed-token-index-misses-optional-prefix",
+  "category": "api-contract",
+  "trigger": "Splitting a structured line by whitespace and comparing a fixed token index",
+  "guard_missing": "Locate the key-type token first instead of assuming a fixed column index",
+  "root_cause": "Indexing a whitespace-split line at a fixed position fails when optional leading tokens shift fields.",
+  "example": "existing_parts[1] == parts[1] misses duplicate SSH keys when options precede the key type",
+  "fix_example": "Locate the key-type token first and compare the immediately following key-data token.",
+  "trap": "When the input format guarantees no optional leading tokens can ever appear.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhd3197/ServerKit",
+    "pr_number": 119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jhd3197/ServerKit/pull/119#discussion_r3876805055 at backend/app/services/security_service.py:1153.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

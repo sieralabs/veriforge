@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-special-case-branch-bypasses-rounding",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "special-case-branch-bypasses-rounding",
+  "category": "data-integrity",
+  "trigger": "A special-case branch computes a result directly instead of delegating to the rounded path.",
+  "guard_missing": "Apply shared rounding or delegate to the main converter in the special-case branch.",
+  "root_cause": "The w + b >= 100 gray branch computes channels directly, bypassing hsvaToRgba rounding.",
+  "example": "Computing gray directly when w + b >= 100 skips hsvaToRgba rounding, yielding 25.49999.",
+  "fix_example": "Delegate the gray special-case branch to the main rounded converter with zero saturation.",
+  "trap": "Not a bug when the special-case branch applies identical rounding and precision handling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omgovich/colord",
+    "pr_number": 188,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by omgovich (MIT); verbatim comment not stored. Source: https://github.com/omgovich/colord/pull/188#discussion_r4588681999 at tests/plugins.test.ts:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

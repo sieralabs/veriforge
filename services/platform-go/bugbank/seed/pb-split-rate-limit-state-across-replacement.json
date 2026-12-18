@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-rate-limit-state-across-replacement",
+  "bank": "production",
+  "language": "Go",
+  "class": "split-rate-limit-state-across-replacement",
+  "category": "concurrency",
+  "trigger": "Concurrent readers retain a retired cache entry and charge its bucket after replacement.",
+  "guard_missing": "Rate-limit state is not shared across generations or retired entries aren't rejected.",
+  "root_cause": "Concurrent readers retaining a retired entry charge its old bucket after replacement, bypassing limits.",
+  "example": "Reader paused before checking limit charges old bucket after final fold, allowing extra tokens.",
+  "fix_example": "Share one atomic rate-limit state across entry replacements or reject charges on retired entries.",
+  "trap": "Not a bug when replacement atomically transfers a single shared atomic limiter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "semihalev/sdns",
+    "pr_number": 716,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by semihalev (MIT); verbatim comment not stored. Source: https://github.com/semihalev/sdns/pull/716#discussion_r4349407946 at middleware/cache/answer_limit.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

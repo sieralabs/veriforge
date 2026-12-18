@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-soft-deleted-row-blocks-unique-insert",
+  "bank": "production",
+  "language": "Go",
+  "class": "soft-deleted-row-blocks-unique-insert",
+  "category": "data-integrity",
+  "trigger": "Inserting a new record when a revoked or expired row still holds the unique key",
+  "guard_missing": "Delete expired or revoked rows or use an upsert guarded by expiry before inserting",
+  "root_cause": "Inserting a new row fails with a unique constraint violation because revoked or expired rows remain.",
+  "example": "Re-enrolling a client with the same public key fails with a unique constraint violation after revocation",
+  "fix_example": "Delete expired or revoked rows, or upsert guarded by expiry, before inserting the new record.",
+  "trap": "Soft-deleted rows are excluded via a partial unique index on active records",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/clawpatrol",
+    "pr_number": 753,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by magurotuna (MIT); verbatim comment not stored. Source: https://github.com/denoland/clawpatrol/pull/753#discussion_r3533778519 at cmd/clawpatrol/oidc_ephemeral_lease.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

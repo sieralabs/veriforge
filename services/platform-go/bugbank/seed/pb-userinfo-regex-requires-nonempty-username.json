@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-userinfo-regex-requires-nonempty-username",
+  "bank": "production",
+  "language": "Rust",
+  "class": "userinfo-regex-requires-nonempty-username",
+  "category": "security",
+  "trigger": "A secret-detection regex requires a non-empty username before the colon in URL userinfo.",
+  "guard_missing": "Allow an empty username before the colon when matching password-bearing URLs.",
+  "root_cause": "DSN secret regex requires a non-empty username before the colon, missing password-only credentials like redis://:secret@host.",
+  "example": "A DSN scanner requiring [^:@]+:[^@]+@ misses redis://:secret@host/0 password-only credentials.",
+  "fix_example": "Allow an empty username before the colon in userinfo while still requiring a non-empty password.",
+  "trap": "Not a bug for schemes that strictly forbid empty usernames in userinfo.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/memoria",
+    "pr_number": 457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by loveRhythm1990 (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/memoria/pull/457#discussion_r4571119772 at memoria/crates/memoria-core/src/sensitivity.rs:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

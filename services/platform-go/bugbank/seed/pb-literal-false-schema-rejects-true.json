@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-literal-false-schema-rejects-true",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "literal-false-schema-rejects-true",
+  "category": "api-contract",
+  "trigger": "A package sets an opt-out boolean configuration field to true instead of omitting it.",
+  "guard_missing": "Schema uses literal(false) instead of boolean(), rejecting explicit true values.",
+  "root_cause": "Schema uses literal(false) instead of boolean(), causing validation to throw when a package explicitly sets true.",
+  "example": "Validating \"featureEnabled\": true against z.literal(false).optional() throws a schema validation error.",
+  "fix_example": "Use z.boolean().optional() in the schema while keeping explicit === false checks.",
+  "trap": "When the field is strictly a sentinel where true is genuinely invalid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "margelo/nitro-ui",
+    "pr_number": 1332,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hannojg (MIT); verbatim comment not stored. Source: https://github.com/margelo/nitro-ui/pull/1332#discussion_r4960206402 at packages/nitro-ui-cli/src/widgets.ts:185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

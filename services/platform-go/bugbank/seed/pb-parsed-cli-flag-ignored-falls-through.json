@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parsed-cli-flag-ignored-falls-through",
+  "bank": "production",
+  "language": "Go",
+  "class": "parsed-cli-flag-ignored-falls-through",
+  "category": "api-contract",
+  "trigger": "A CLI command parses new flags without branching on them in its execution path.",
+  "guard_missing": "Execution logic does not check the parsed flag or reject unimplemented flags.",
+  "root_cause": "New CLI flags are parsed and discarded without branching, causing invocations to silently fall through to interactive mode.",
+  "example": "A command defines --ephemeral and --token-file flags, ignores them, and hangs in interactive mode.",
+  "fix_example": "Branch execution on the parsed flags or reject unimplemented flags with an explicit error.",
+  "trap": "Flags are intentionally accepted as deprecated no-ops with an explicit warning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/clawpatrol",
+    "pr_number": 753,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by magurotuna (MIT); verbatim comment not stored. Source: https://github.com/denoland/clawpatrol/pull/753#discussion_r3533778522 at cmd/clawpatrol/setup.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

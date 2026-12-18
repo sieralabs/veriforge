@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-update-reads-prior-state-over-plan",
+  "bank": "production",
+  "language": "Go",
+  "class": "update-reads-prior-state-over-plan",
+  "category": "data-integrity",
+  "trigger": "Update handler passes a field from prior state instead of the planned configuration.",
+  "guard_missing": "Update operations must read changed settings from the plan rather than stale prior state.",
+  "root_cause": "Reading a modified attribute from prior state instead of plan uses stale configuration during update.",
+  "example": "Passing state.PlainHTTP instead of plan.PlainHTTP to registry login uses the old transport during updates.",
+  "fix_example": "Read the updated attribute from plan rather than prior state during the update operation.",
+  "trap": "Not a bug when the field is computed or immutable and only exists in prior state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform-provider-helm",
+    "pr_number": 1811,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/terraform-provider-helm/pull/1811#discussion_r4741630221 at helm/resource_helm_release.go:1114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

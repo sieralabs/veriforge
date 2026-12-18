@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-terminal-profile-runs-shell-specific-syntax",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-terminal-profile-runs-shell-specific-syntax",
+  "category": "api-contract",
+  "trigger": "A user's default integrated terminal profile is not the shell expected by the command",
+  "guard_missing": "Terminal creation omits an explicit shellPath matching the command syntax",
+  "root_cause": "Calling createTerminal without shellPath uses the user's default profile, which may not support PowerShell syntax.",
+  "example": "Calling createTerminal(name).sendText(psCmd) fails when the default profile is cmd or bash",
+  "fix_example": "Pass an explicit PowerShell shellPath to createTerminal or invoke PowerShell explicitly in the command.",
+  "trap": "The command syntax is valid across all supported default terminal shells",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PowerShell/vscode-powershell",
+    "pr_number": 5558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PowerShell/vscode-powershell/pull/5558#discussion_r4276786198 at src/features/UpdatePowerShell.ts:340.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

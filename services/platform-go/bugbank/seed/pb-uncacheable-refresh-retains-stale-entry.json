@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncacheable-refresh-retains-stale-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "uncacheable-refresh-retains-stale-entry",
+  "category": "data-integrity",
+  "trigger": "Cache refresh succeeds with an uncacheable response while a stale entry is retained.",
+  "guard_missing": "CAS write-back does not retire the stale entry when the fresh response is uncacheable.",
+  "root_cause": "Successful uncacheable refresh responses leave expired entries in place, serving stale data indefinitely.",
+  "example": "DNS cache refreshes an expired record, receives NXDOMAIN with zero TTL, and serves old record.",
+  "fix_example": "Invalidate the claimed stale entry via CAS when a refresh succeeds with an uncacheable response.",
+  "trap": "Not a bug if stale entry is only kept for fallback on failed refreshes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "semihalev/sdns",
+    "pr_number": 675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by semihalev (MIT); verbatim comment not stored. Source: https://github.com/semihalev/sdns/pull/675#discussion_r4121200064 at middleware/cache/serve_stale.go:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

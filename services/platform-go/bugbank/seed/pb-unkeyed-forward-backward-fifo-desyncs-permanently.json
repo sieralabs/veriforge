@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unkeyed-forward-backward-fifo-desyncs-permanently",
+  "bank": "production",
+  "language": "Python",
+  "class": "unkeyed-forward-backward-fifo-desyncs-permanently",
+  "category": "data-integrity",
+  "trigger": "An unkeyed FIFO pairs forward and recompute passes and desyncs after any orphaned forward",
+  "guard_missing": "Overwrite a single slot or key entries by step",
+  "root_cause": "An unkeyed FIFO pairing forward and recompute passes never recovers after an orphaned forward, misaligning all later steps.",
+  "example": "A forward without backward leaves a stale entry in the queue for all future steps",
+  "fix_example": "Overwrite a single slot or key entries by step so orphaned forwards cannot shift subsequent recomputes.",
+  "trap": "When every forward is strictly guaranteed to execute its matching backward.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allenai/Olmo-core",
+    "pr_number": 984,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CalebOuellette (Apache-2.0); verbatim comment not stored. Source: https://github.com/allenai/Olmo-core/pull/984#discussion_r4803901141 at src/olmo_core/nn/moe/v2/router.py:928.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

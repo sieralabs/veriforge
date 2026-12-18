@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-parsed-before-whitespace-normalization",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-parsed-before-whitespace-normalization",
+  "category": "api-contract",
+  "trigger": "A URL constructor is called on raw input before trimming leading non-ASCII whitespace or BOM.",
+  "guard_missing": "Normalize and trim the input string before passing it to `new URL()`.",
+  "root_cause": "new URL() is called on raw input before trimming leading non-ASCII whitespace and BOM characters.",
+  "example": "Calling `new URL(uri)` before stripping U+00A0 or U+FEFF rejects valid URIs with leading characters.",
+  "fix_example": "const normalized = trimWhitespaceAndBom(uri); const parsed = new URL(normalized);",
+  "trap": "Not a bug when input is guaranteed trimmed or non-ASCII whitespace should be rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-languageserver-node",
+    "pr_number": 1926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1926#discussion_r4476863693 at server/src/node/files.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

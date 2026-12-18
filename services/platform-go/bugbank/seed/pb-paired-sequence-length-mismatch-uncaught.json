@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-paired-sequence-length-mismatch-uncaught",
+  "bank": "production",
+  "language": "Python",
+  "class": "paired-sequence-length-mismatch-uncaught",
+  "category": "api-contract",
+  "trigger": "Number of media placeholders differs from the number of attached feature items",
+  "guard_missing": "No length-equality check validates matching counts before indexing",
+  "root_cause": "Missing length-equality check between placeholders and features causes IndexError or AssertionError instead of ValueError.",
+  "example": "Two placeholders with one feature item raise IndexError instead of ValueError",
+  "fix_example": "Check len(features) != num_placeholders before indexing and raise ValueError on mismatch.",
+  "trap": "Upstream tokenization guarantees a one-to-one correspondence between placeholders and features",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/TensorRT-LLM",
+    "pr_number": 23346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pranav-nvidia (NOASSERTION); verbatim comment not stored. Source: https://github.com/NVIDIA/TensorRT-LLM/pull/23346#discussion_r4969891632 at tensorrt_llm/_torch/models/modeling_llava_next.py:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

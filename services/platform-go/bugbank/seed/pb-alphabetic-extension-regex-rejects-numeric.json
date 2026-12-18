@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-alphabetic-extension-regex-rejects-numeric",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "alphabetic-extension-regex-rejects-numeric",
+  "category": "api-contract",
+  "trigger": "Extension regex requires letters to separate filenames from version strings",
+  "guard_missing": "Check path structure or context instead of rejecting numeric extensions",
+  "root_cause": "Requiring letters in extensions silently drops valid files with numeric extensions",
+  "example": "Regex requiring letters treats manpage manuals/foo.1 as a version string",
+  "fix_example": "Separate versions from filenames using path structure instead of rejecting numeric extensions",
+  "trap": "Not a bug when all valid domain extensions are strictly alphabetic",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mex-memory/mex",
+    "pr_number": 210,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by theDakshJaitly (MIT); verbatim comment not stored. Source: https://github.com/mex-memory/mex/pull/210#discussion_r4064792791 at src/drift/checkers/path.ts:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

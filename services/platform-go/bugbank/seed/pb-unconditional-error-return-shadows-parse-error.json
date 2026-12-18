@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-error-return-shadows-parse-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-error-return-shadows-parse-error",
+  "category": "error-handling",
+  "trigger": "Error mapper returns non-nil for any input error before checking secondary parse error",
+  "guard_missing": "Only return early for fatal context errors before inspecting parse error",
+  "root_cause": "Returning mappedErr whenever mapRunError is non-nil makes parseErr handling unreachable on non-zero exits.",
+  "example": "mapRunError returns original error by default, making subsequent parseErr handling unreachable",
+  "fix_example": "Return early only for fatal context errors; otherwise prefer parseErr when present, falling back to runErr.",
+  "trap": "Not a bug if mapRunError returns nil for non-fatal exit codes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ullaakut/nmap",
+    "pr_number": 145,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Ullaakut/nmap/pull/145#discussion_r2732249220 at helpers.go:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
