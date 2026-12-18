@@ -129,6 +129,11 @@ type Retriever struct {
 	zeroGIndex    *EmbeddingIndex
 	zeroGMinSim   float64
 	zeroGTopK     int
+
+	// Optional cross-encoder reranker stage (flag-gated, fail-open to recall order).
+	reranker            Reranker
+	rerankMaxCandidates int
+	rerankMinScore      float64
 }
 
 // NewRetriever constructs an immutable Retriever from entries. Any invalid,
@@ -241,6 +246,31 @@ func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingInde
 	r.zeroGIndex = index
 	r.zeroGMinSim = minSimilarity
 	r.zeroGTopK = topK
+}
+
+// SetReranker attaches an optional cross-encoder reranker (local llama.cpp
+// Qwen3-Reranker-0.6B or future hosted API behind the same Reranker interface).
+// Passing nil disables reranking. Must be called during initialization before
+// concurrent use.
+func (r *Retriever) SetReranker(reranker Reranker, maxCandidates int, minScore float64) {
+	if r == nil {
+		return
+	}
+	if reranker == nil {
+		r.reranker = nil
+		r.rerankMaxCandidates = 0
+		r.rerankMinScore = 0
+		return
+	}
+	if maxCandidates < 1 || maxCandidates > 100 {
+		maxCandidates = DefaultRerankMaxCandidates
+	}
+	if minScore < 0 || minScore > 1 || math.IsNaN(minScore) {
+		minScore = DefaultRerankMinScore
+	}
+	r.reranker = reranker
+	r.rerankMaxCandidates = maxCandidates
+	r.rerankMinScore = minScore
 }
 
 // EntryByID returns the validated production entry and prompt hint for id, or
@@ -433,17 +463,21 @@ func (r *Retriever) RecallCandidatesWithContext(ctx context.Context, items []Que
 	return r.recallLocalCandidates(items, topK), SourceLocal, ""
 }
 
-// RetrieveWithContext runs the context-aware retrieval path (0G embedding when
-// flag-enabled with automatic fail-open to local retrieval) and enforces the
-// hard maxEntries / maxTokens prompt injection budget.
+// RetrieveWithContext runs the context-aware retrieval path (optional 0G
+// embedding recall + optional local cross-encoder reranking, each with hard
+// timeouts and automatic fail-open) and enforces the hard maxEntries /
+// maxTokens prompt injection budget.
 func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) RetrievalResult {
 	if r == nil || r.totalEntries == 0 || len(items) == 0 {
 		return RetrievalResult{}
 	}
-	if r.zeroGEmbedder == nil || r.zeroGIndex == nil {
+	if (r.zeroGEmbedder == nil || r.zeroGIndex == nil) && r.reranker == nil {
 		return r.Retrieve(items)
 	}
 	topK := r.zeroGTopK
+	if r.reranker != nil && r.rerankMaxCandidates > topK {
+		topK = r.rerankMaxCandidates
+	}
 	if topK < r.maxEntries {
 		topK = r.maxEntries
 	}
@@ -451,8 +485,20 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	if fallbackReason != "" {
 		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%s)", fallbackReason)
 	}
-	// When neural recall already failed open to local, use local Retrieve()
-	// directly so class deduplication occurs after the token budget check.
+	if r.reranker != nil && len(candidates) > 0 {
+		reranked, rerankSource, rerankFallback := r.rerankCandidates(ctx, items, candidates, source)
+		if rerankFallback != "" {
+			log.Printf("veriforge bugbank: reranker fallback to %s order (%s)", source, rerankFallback)
+			if fallbackReason != "" {
+				fallbackReason = fallbackReason + "; " + rerankFallback
+			} else {
+				fallbackReason = rerankFallback
+			}
+		} else if len(reranked) > 0 {
+			candidates = reranked
+			source = rerankSource
+		}
+	}
 	if source == SourceLocal {
 		res := r.Retrieve(items)
 		res.FallbackReason = fallbackReason
@@ -460,13 +506,64 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	}
 	res := r.SelectBounded(candidates, source, fallbackReason)
 	if len(res.Entries) == 0 {
-		// If every neural candidate exceeded maxTokens, fall back cleanly to
-		// local retrieval so eligible local hints are not dropped.
 		localRes := r.Retrieve(items)
-		localRes.FallbackReason = "0G neural candidates exceeded prompt token budget"
+		localRes.FallbackReason = "retrieval candidates exceeded prompt token budget"
 		return localRes
 	}
 	return res
+}
+
+func (r *Retriever) rerankCandidates(
+	ctx context.Context,
+	items []QueryItem,
+	candidates []RetrievedEntry,
+	upstreamSource string,
+) ([]RetrievedEntry, string, string) {
+	query := MinimizeDiffForEmbedding(items)
+	if query == "" {
+		return nil, upstreamSource, "rerank skipped: empty minimized query"
+	}
+	pool := candidates
+	if r.rerankMaxCandidates > 0 && len(pool) > r.rerankMaxCandidates {
+		pool = pool[:r.rerankMaxCandidates]
+	}
+	docs := make([]RerankDocument, len(pool))
+	byID := make(map[string]RetrievedEntry, len(pool))
+	for i, cand := range pool {
+		docs[i] = RerankDocument{
+			ID:   cand.ID,
+			Text: FormatRerankDocument(cand),
+		}
+		byID[cand.ID] = cand
+	}
+
+	scores, err := r.reranker.Rerank(ctx, query, docs, len(docs))
+	if err != nil {
+		return nil, upstreamSource, err.Error()
+	}
+
+	rerankSource := SourceLocalRerank
+	if upstreamSource == SourceZeroGEmbed {
+		rerankSource = SourceZeroGEmbedRerank
+	}
+
+	out := make([]RetrievedEntry, 0, len(scores))
+	for _, sc := range scores {
+		if sc.Score < r.rerankMinScore {
+			continue
+		}
+		cand, ok := byID[sc.ID]
+		if !ok {
+			continue
+		}
+		cand.Similarity = roundSimilarity(sc.Score)
+		cand.Source = rerankSource
+		out = append(out, cand)
+	}
+	if len(out) == 0 {
+		return nil, upstreamSource, "rerank produced zero candidates above min score"
+	}
+	return out, rerankSource, ""
 }
 
 // SelectBounded applies class deduplication and the hard maxEntries / maxTokens

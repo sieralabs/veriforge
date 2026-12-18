@@ -49,3 +49,12 @@ veriforge-platform build-embed-index \
 ```
 
 By default `--incremental=true` reuses vectors for unchanged pattern hashes so subsequent bank waves only embed newly added or edited patterns.
+
+## Local Cross-Encoder Reranker (Lane 2)
+
+`Qwen3-Reranker-0.6B` (Apache-2.0, Q8_0 GGUF ~610 MB) runs locally via `ghcr.io/ggml-org/llama.cpp:server` on the internal `platform_net` Docker network (no host port exposure, no internet egress). It sits behind the `bugbank.Reranker` Go interface so a hosted 0G reranker API can swap in later without redesign.
+
+- **Default OFF:** Controlled by `VERIFORGE_BUGBANK_RERANK_ENABLED=false` and Compose profile `--profile reranker`.
+- **Pipeline:** Recalls up to `VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES` (default `50`) from the upstream embedder, scores them locally against the minimized diff query, filters below `VERIFORGE_BUGBANK_RERANK_MIN_SCORE` (`0.05`), and selects the top-5 bounded hints labelled `0g-embed+rerank` or `local+rerank`.
+- **Fail-open:** Any timeout (`VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS`, default `30000`), HTTP error, redirect, or empty score list falls back immediately to the upstream embedding recall order.
+
