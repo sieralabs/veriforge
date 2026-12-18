@@ -127,11 +127,14 @@ type Retriever struct {
 	maxTokens     int
 
 	// Optional neural embedding recall layer (flag-gated, fail-open to local).
-	zeroGEmbedder       QueryEmbedder
-	zeroGIndex          *EmbeddingIndex
-	zeroGMinSim         float64
-	zeroGTopK           int
-	hybridRerankEnabled bool
+	zeroGEmbedder        QueryEmbedder
+	zeroGIndex           *EmbeddingIndex
+	zeroGMinSim          float64
+	zeroGTopK            int
+	zeroGCoveredCount    int
+	zeroGUncoveredIDs    map[string]bool
+	zeroGUncoveredByLang map[string][]indexedEntry
+	hybridRerankEnabled  bool
 
 	// Optional cross-encoder reranker stage (flag-gated, fail-open to recall order).
 	reranker            Reranker
@@ -240,7 +243,10 @@ func (r *Retriever) SetHybridRerankEnabled(enabled bool) {
 
 // SetZeroGEmbedding attaches an optional pre-computed 0G embedding index and
 // query embedder. Passing nil disables the neural layer and keeps local
-// retrieval active. Must be called during initialization before concurrent use.
+// retrieval active. Any production entry missing from the index (or whose
+// language or content hash drifted) is tracked so RecallCandidatesWithContext
+// supplements it via local recall until the index is rebuilt. Must be called
+// during initialization before concurrent use.
 func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingIndex, minSimilarity float64, topK int) bool {
 	if r == nil {
 		return false
@@ -248,6 +254,9 @@ func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingInde
 	if client == nil || index == nil || index.Count() == 0 {
 		r.zeroGEmbedder = nil
 		r.zeroGIndex = nil
+		r.zeroGCoveredCount = 0
+		r.zeroGUncoveredIDs = nil
+		r.zeroGUncoveredByLang = nil
 		return false
 	}
 	if !strings.EqualFold(strings.TrimSpace(client.Model()), strings.TrimSpace(index.Model())) {
@@ -255,6 +264,9 @@ func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingInde
 			client.Model(), index.Model())
 		r.zeroGEmbedder = nil
 		r.zeroGIndex = nil
+		r.zeroGCoveredCount = 0
+		r.zeroGUncoveredIDs = nil
+		r.zeroGUncoveredByLang = nil
 		return false
 	}
 	if minSimilarity <= 0 || minSimilarity > 1 || math.IsNaN(minSimilarity) {
@@ -267,7 +279,54 @@ func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingInde
 	r.zeroGIndex = index
 	r.zeroGMinSim = minSimilarity
 	r.zeroGTopK = topK
+
+	indexMetaByID := make(map[string]EmbedIndexEntryMeta, len(index.entries))
+	for _, meta := range index.entries {
+		indexMetaByID[meta.ID] = meta
+	}
+	covered := 0
+	var uncoveredIDs map[string]bool
+	var uncoveredByLang map[string][]indexedEntry
+	for lang, entries := range r.byLanguage {
+		for _, ie := range entries {
+			meta, ok := indexMetaByID[ie.entry.ID]
+			if ok &&
+				meta.Language == ie.entry.Language &&
+				(meta.ContentHash == "" || ie.contentHash == "" || meta.ContentHash == ie.contentHash) {
+				covered++
+				continue
+			}
+			if uncoveredIDs == nil {
+				uncoveredIDs = make(map[string]bool)
+				uncoveredByLang = make(map[string][]indexedEntry)
+			}
+			uncoveredIDs[ie.entry.ID] = true
+			uncoveredByLang[lang] = append(uncoveredByLang[lang], ie)
+		}
+	}
+	r.zeroGCoveredCount = covered
+	r.zeroGUncoveredIDs = uncoveredIDs
+	r.zeroGUncoveredByLang = uncoveredByLang
+
+	if len(uncoveredIDs) > 0 {
+		log.Printf("veriforge bugbank: 0G embedding index covers %d/%d production entries (%d uncovered); supplementing uncovered entries via local recall until build-embed-index --incremental=true runs",
+			covered, r.totalEntries, len(uncoveredIDs))
+	}
 	return true
+}
+
+// ZeroGCoverage reports how many validated production entries are covered by
+// the currently attached 0G embedding index (matching language and content
+// hash) out of the total production entries. Returns (0, total) when no 0G
+// embedding index is attached.
+func (r *Retriever) ZeroGCoverage() (covered, total int) {
+	if r == nil {
+		return 0, 0
+	}
+	if r.zeroGIndex == nil {
+		return 0, r.totalEntries
+	}
+	return r.zeroGCoveredCount, r.totalEntries
 }
 
 // SetReranker attaches an optional cross-encoder reranker (local llama.cpp
@@ -501,6 +560,9 @@ func (r *Retriever) RecallCandidatesWithContext(ctx context.Context, items []Que
 	if r.zeroGEmbedder != nil && r.zeroGIndex != nil {
 		candidates, fallbackReason := r.recallZeroGCandidates(ctx, items, topK)
 		if len(candidates) > 0 {
+			if len(r.zeroGUncoveredIDs) > 0 {
+				candidates = r.supplementUncoveredLocalCandidates(items, candidates, topK)
+			}
 			return candidates, SourceZeroGEmbed, ""
 		}
 		// Fail-open to local retrieval whenever 0G fails, times out, or returns zero hits.
@@ -534,8 +596,26 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%q)", sanitizeReasonForLog(fallbackReason))
 	}
 	if r.hybridRerankEnabled && source == SourceZeroGEmbed && len(candidates) > 1 {
+		var localSupplementIDs map[string]bool
+		if len(r.zeroGUncoveredIDs) > 0 {
+			for _, c := range candidates {
+				if c.Source == SourceLocal {
+					if localSupplementIDs == nil {
+						localSupplementIDs = make(map[string]bool)
+					}
+					localSupplementIDs[c.ID] = true
+				}
+			}
+		}
 		reranked := r.hybridRerankCandidates(items, candidates)
 		if len(reranked) > 0 && reranked[0].Source == SourceZeroGEmbedHybrid {
+			if len(localSupplementIDs) > 0 {
+				for i := range reranked {
+					if localSupplementIDs[reranked[i].ID] {
+						reranked[i].Source = SourceLocal
+					}
+				}
+			}
 			candidates = reranked
 			source = SourceZeroGEmbedHybrid
 		}
@@ -738,7 +818,7 @@ func (r *Retriever) rerankCandidates(
 	candidates []RetrievedEntry,
 	upstreamSource string,
 ) ([]RetrievedEntry, string, string) {
-	query := MinimizeDiffForEmbedding(items)
+	query := strings.TrimSpace(truncateRunes(MinimizeDiffForEmbedding(items), MaxRerankQueryRunes))
 	if query == "" {
 		return nil, upstreamSource, "rerank skipped: empty minimized query"
 	}
@@ -762,7 +842,7 @@ func (r *Retriever) rerankCandidates(
 	}
 
 	rerankSource := SourceLocalRerank
-	if upstreamSource == SourceZeroGEmbed {
+	if upstreamSource == SourceZeroGEmbed || upstreamSource == SourceZeroGEmbedHybrid {
 		rerankSource = SourceZeroGEmbedRerank
 	}
 
@@ -776,13 +856,36 @@ func (r *Retriever) rerankCandidates(
 			continue
 		}
 		cand.Similarity = roundSimilarity(sc.Score)
-		cand.Source = rerankSource
+		if cand.Source == SourceLocal {
+			cand.Source = SourceLocalRerank
+		} else {
+			cand.Source = rerankSource
+		}
 		out = append(out, cand)
 	}
 	if len(out) == 0 {
 		return nil, upstreamSource, "rerank produced zero candidates above min score"
 	}
 	return out, rerankSource, ""
+}
+
+// truncateRunes returns s capped to at most maxRunes Unicode code points
+// without splitting multi-byte UTF-8 sequences.
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 || s == "" {
+		return ""
+	}
+	if len(s) <= maxRunes {
+		return s
+	}
+	count := 0
+	for i := range s {
+		if count == maxRunes {
+			return s[:i]
+		}
+		count++
+	}
+	return s
 }
 
 // SelectBounded applies class deduplication and the hard maxEntries / maxTokens
@@ -880,7 +983,97 @@ func (r *Retriever) recallZeroGCandidates(ctx context.Context, items []QueryItem
 	return out, ""
 }
 
+func (r *Retriever) supplementUncoveredLocalCandidates(items []QueryItem, neuralCandidates []RetrievedEntry, topK int) []RetrievedEntry {
+	if len(r.zeroGUncoveredByLang) == 0 || topK <= 0 {
+		return neuralCandidates
+	}
+	supplementLimit := r.maxEntries
+	if supplementLimit <= 0 {
+		supplementLimit = MaxInjectedEntries
+	}
+	if topK < supplementLimit {
+		supplementLimit = topK
+	}
+	localHits := r.recallLocalCandidatesFromMap(items, r.zeroGUncoveredByLang, supplementLimit)
+	if len(localHits) == 0 {
+		return neuralCandidates
+	}
+
+	base := make([]RetrievedEntry, len(neuralCandidates))
+	copy(base, neuralCandidates)
+	seenID := make(map[string]bool, len(base))
+	classIdx := make(map[string]int, len(base))
+	for i, c := range base {
+		seenID[c.ID] = true
+		classKey := strings.ToLower(c.Hint.Class)
+		if _, exists := classIdx[classKey]; !exists {
+			classIdx[classKey] = i
+		}
+	}
+
+	replaced := false
+	distinctLocal := make([]RetrievedEntry, 0, len(localHits))
+	for _, c := range localHits {
+		if seenID[c.ID] {
+			continue
+		}
+		seenID[c.ID] = true
+		classKey := strings.ToLower(c.Hint.Class)
+		if idx, exists := classIdx[classKey]; exists {
+			if c.Similarity > base[idx].Similarity || (c.Similarity == base[idx].Similarity && c.ID < base[idx].ID) {
+				base[idx] = c
+				replaced = true
+			}
+			continue
+		}
+		distinctLocal = append(distinctLocal, c)
+	}
+	if !replaced && len(distinctLocal) == 0 {
+		return neuralCandidates
+	}
+
+	if replaced {
+		sort.Slice(base, func(i, j int) bool {
+			if base[i].Similarity != base[j].Similarity {
+				return base[i].Similarity > base[j].Similarity
+			}
+			return base[i].ID < base[j].ID
+		})
+	}
+
+	if len(base)+len(distinctLocal) > topK {
+		keepNeural := topK - len(distinctLocal)
+		if keepNeural < r.maxEntries {
+			keepNeural = r.maxEntries
+		}
+		if keepNeural < len(base) {
+			base = base[:keepNeural]
+		}
+	}
+
+	merged := make([]RetrievedEntry, 0, len(base)+len(distinctLocal))
+	merged = append(merged, base...)
+	merged = append(merged, distinctLocal...)
+	sort.Slice(merged, func(i, j int) bool {
+		if merged[i].Similarity != merged[j].Similarity {
+			return merged[i].Similarity > merged[j].Similarity
+		}
+		return merged[i].ID < merged[j].ID
+	})
+	if len(merged) > topK {
+		merged = merged[:topK]
+	}
+	return merged
+}
+
 func (r *Retriever) recallLocalCandidates(items []QueryItem, topK int) []RetrievedEntry {
+	return r.recallLocalCandidatesFromMap(items, r.byLanguage, topK)
+}
+
+func (r *Retriever) recallLocalCandidatesFromMap(items []QueryItem, byLang map[string][]indexedEntry, topK int) []RetrievedEntry {
+	if len(byLang) == 0 || topK <= 0 {
+		return nil
+	}
 	type candidate struct {
 		idx        indexedEntry
 		similarity float64
@@ -891,7 +1084,7 @@ func (r *Retriever) recallLocalCandidates(items []QueryItem, topK int) []Retriev
 		if !ok {
 			continue
 		}
-		langEntries := r.byLanguage[lang]
+		langEntries := byLang[lang]
 		if len(langEntries) == 0 {
 			continue
 		}
