@@ -801,7 +801,7 @@ export function mountAutomationsPage(
     )
     box.dataset.feedbackSlot = slotName
     box.setAttribute('role', feedback?.tone === 'error' ? 'alert' : 'status')
-    box.setAttribute('aria-live', 'polite')
+    box.setAttribute('aria-live', feedback?.tone === 'error' ? 'assertive' : 'polite')
     box.hidden = !feedback
     return box
   }
@@ -1073,19 +1073,20 @@ export function mountAutomationsPage(
     }
   }
 
-  function buildRuleRow(rule: AutomationRule, rSignal: AbortSignal): HTMLElement {
+  function buildRuleRow(rule: AutomationRule, rSignal: AbortSignal): HTMLTableRowElement {
     const isEditing = formOpen && editingRuleId === rule.id
     const row = el(
-      'article',
+      'tr',
       undefined,
       `vf-auto-rule-row ${rule.enabled ? 'is-enabled' : 'is-paused'}${isEditing ? ' is-editing' : ''}`,
-    )
+    ) as HTMLTableRowElement
     const rowFocusKey = `rule-card-${rule.id}`
     row.dataset.ruleId = rule.id
     markFocusContainer(row, rowFocusKey)
     row.dataset.focusFallback = 'rules-section'
 
-    const bodyLine = el('div', undefined, 'vf-auto-rule-line')
+    // Col 1: Rule name, state, and optional inline dry-run test result
+    const ruleCell = el('td', undefined, 'vf-auto-cell-rule')
     const mainCol = el('div', undefined, 'vf-auto-rule-main')
 
     const heading = el('div', undefined, 'vf-auto-rule-heading')
@@ -1098,16 +1099,43 @@ export function mountAutomationsPage(
       ),
     )
 
+    const lastTest = latestTestByRuleId.get(rule.id)
+    const testResultBox = el(
+      'div',
+      undefined,
+      lastTest ? testResultBoxClass(lastTest.status) : 'vf-auto-test-result',
+    )
+    testResultBox.dataset.testResultRule = rule.id
+    testResultBox.setAttribute('role', 'status')
+    testResultBox.hidden = !lastTest
+    if (lastTest) {
+      const summaryText = lastTest.summary.trim() || 'Dry-run test completed.'
+      testResultBox.append(
+        el(
+          'span',
+          `${RUN_STATUS_LABELS[lastTest.status]} · ${lastTest.matched_count} matched — ${summaryText}`,
+        ),
+        el('span', formatDate(lastTest.executed_at), 'vf-auto-run-time'),
+      )
+    }
+
+    mainCol.append(heading, testResultBox)
+    ruleCell.append(mainCol)
+
+    // Col 2: Trigger -> Action pipeline
+    const pipelineCell = el('td', undefined, 'vf-auto-cell-pipeline')
+    pipelineCell.append(buildPipelineText(rule.trigger, rule.action))
+
+    // Col 3: Repo, min severity, run stats
     const makeSep = (): HTMLElement => {
       const sep = el('span', '·', 'vf-auto-meta-sep')
       sep.setAttribute('aria-hidden', 'true')
       return sep
     }
 
+    const scopeCell = el('td', undefined, 'vf-auto-cell-scope')
     const meta = el('div', undefined, 'vf-auto-rule-meta')
     meta.append(
-      buildPipelineText(rule.trigger, rule.action),
-      makeSep(),
       el('span', `Repo: ${rule.repo_pattern}`, 'vf-auto-meta-mono'),
       makeSep(),
       el('span', `Min: ${rule.severity_min}`, `vf-auto-severity is-${rule.severity_min}`),
@@ -1116,9 +1144,10 @@ export function mountAutomationsPage(
       makeSep(),
       el('span', `Last run: ${formatDate(rule.last_run_at)}`, 'vf-auto-meta-muted'),
     )
+    scopeCell.append(meta)
 
-    mainCol.append(heading, meta)
-
+    // Col 4: Row actions
+    const actionsCell = el('td', undefined, 'vf-auto-cell-actions')
     const actions = el('div', undefined, 'vf-auto-rule-actions')
     const isToggling = togglingRuleIds.has(rule.id)
     const isTesting = testingRuleIds.has(rule.id)
@@ -1199,29 +1228,9 @@ export function mountAutomationsPage(
     deleteBtn.addEventListener('click', () => void handleDeleteRule(rule), { signal: rSignal })
 
     actions.append(toggleBtn, testBtn, editBtn, deleteBtn)
-    bodyLine.append(mainCol, actions)
+    actionsCell.append(actions)
 
-    const lastTest = latestTestByRuleId.get(rule.id)
-    const testResultBox = el(
-      'div',
-      undefined,
-      lastTest ? testResultBoxClass(lastTest.status) : 'vf-auto-test-result',
-    )
-    testResultBox.dataset.testResultRule = rule.id
-    testResultBox.setAttribute('role', 'status')
-    testResultBox.hidden = !lastTest
-    if (lastTest) {
-      const summaryText = lastTest.summary.trim() || 'Dry-run test completed.'
-      testResultBox.append(
-        el(
-          'span',
-          `${RUN_STATUS_LABELS[lastTest.status]} · ${lastTest.matched_count} matched — ${summaryText}`,
-        ),
-        el('span', formatDate(lastTest.executed_at), 'vf-auto-run-time'),
-      )
-    }
-
-    row.append(bodyLine, testResultBox)
+    row.append(ruleCell, pipelineCell, scopeCell, actionsCell)
     return row
   }
 
@@ -1301,8 +1310,8 @@ export function mountAutomationsPage(
 
     header.append(headerCopy, headerActions)
 
-    // 2. Single Hairline-Divided Horizontal KPI Strip (zero nested boxes)
-    const kpis = el('section', undefined, 'vf-auto-kpis')
+    // 2. Single Hairline-Divided Horizontal KPI Strip inside .vf-ds-card
+    const kpis = el('section', undefined, 'vf-ds-card vf-auto-kpis')
     kpis.setAttribute('aria-label', 'Automation metrics')
     const kpiDefs = [
       {
@@ -1350,7 +1359,7 @@ export function mountAutomationsPage(
     )
     templatesHead.append(templatesHeadCopy)
 
-    const templatesStrip = el('div', undefined, 'vf-auto-templates-strip')
+    const templatesStrip = el('div', undefined, 'vf-ds-card vf-auto-templates-strip')
     for (const tpl of AUTOMATION_STARTER_TEMPLATES) {
       const item = el('article', undefined, 'vf-auto-template-item')
       item.dataset.templateCard = tpl.id
@@ -1440,7 +1449,7 @@ export function mountAutomationsPage(
     const isEditing = editingRuleId !== null
     const editingBusy = editingRuleId ? isRuleBusy(editingRuleId) : false
 
-    const createPanel = el('section', undefined, 'vf-auto-form-panel')
+    const createPanel = el('section', undefined, 'vf-ds-card vf-auto-form-panel')
     createPanel.setAttribute('aria-label', isEditing ? 'Edit automation rule' : 'Create automation rule')
     createPanel.dataset.automationsFormPanel = 'true'
     createPanel.hidden = !formOpen
@@ -1654,7 +1663,7 @@ export function mountAutomationsPage(
         if (savingForm) return
 
         const name = nameInput.value.trim()
-        const rawPattern = repoInput.value.trim() || '*'
+        const rawPattern = repoInput.value.trim()
         const trigger = triggerSelect.value
         const action = actionSelect.value
         const severityMin = severitySelect.value
@@ -1735,28 +1744,38 @@ export function mountAutomationsPage(
       el('span', `${rules.length} ${rules.length === 1 ? 'rule' : 'rules'}`, 'vf-auto-count-meta'),
     )
 
-    const rulesList = el('div', undefined, 'vf-auto-rules-list')
+    let rulesContent: HTMLElement
     if (rules.length === 0) {
-      rulesList.append(
-        el(
-          'div',
-          'No automation rules configured yet. Activate a starter template above or click "+ New Automation" to begin.',
-          'vf-auto-empty',
-        ),
+      rulesContent = el(
+        'div',
+        'No automation rules configured yet. Activate a starter template above or click "+ New Automation" to begin.',
+        'vf-ds-card vf-auto-empty',
       )
     } else {
-      for (const rule of rules) {
-        rulesList.append(buildRuleRow(rule, rSignal))
+      const tableWrap = el('div', undefined, 'vf-ds-table-wrap vf-auto-table-wrap')
+      const table = el('table', undefined, 'vf-ds-table vf-auto-table')
+      const thead = el('thead')
+      const headRow = el('tr')
+      for (const col of ['Rule', 'Pipeline', 'Scope & Stats', 'Actions']) {
+        headRow.append(el('th', col))
       }
+      thead.append(headRow)
+      const tbody = el('tbody', undefined, 'vf-auto-rules-list')
+      for (const rule of rules) {
+        tbody.append(buildRuleRow(rule, rSignal))
+      }
+      table.append(thead, tbody)
+      tableWrap.append(table)
+      rulesContent = tableWrap
     }
 
     rulesSection.append(
       rulesHead,
       buildFeedbackBanner(rulesFeedback, 'rules'),
-      rulesList,
+      rulesContent,
     )
 
-    // 6. Recent Dry-Run / Execution History Flat Hairline Row List
+    // 6. Recent Dry-Run / Execution History Bordered Flat Table
     const historySection = el('section', undefined, 'vf-auto-section')
     historySection.setAttribute('aria-label', 'Execution history log')
     const historyHead = el('div', undefined, 'vf-auto-section-head')
@@ -1776,43 +1795,50 @@ export function mountAutomationsPage(
         el(
           'div',
           'No executions recorded yet. Click "Test" on any rule to verify its matching logic immediately.',
-          'vf-auto-empty',
+          'vf-ds-card vf-auto-empty',
         ),
       )
     } else {
-      const runsList = el('div', undefined, 'vf-auto-runs-list')
-      runsList.setAttribute('role', 'list')
-      runsList.setAttribute('aria-label', 'Automation execution history')
+      const runsTableWrap = el('div', undefined, 'vf-ds-table-wrap vf-auto-runs-wrap')
+      const runsTable = el('table', undefined, 'vf-ds-table vf-auto-runs-table')
+      runsTable.setAttribute('aria-label', 'Automation execution history')
 
+      const runsThead = el('thead')
+      const runsHeadRow = el('tr')
+      for (const col of ['Status', 'Rule & Trigger', 'Summary', 'Matched', 'Executed']) {
+        runsHeadRow.append(el('th', col))
+      }
+      runsThead.append(runsHeadRow)
+
+      const runsTbody = el('tbody', undefined, 'vf-auto-runs-list')
       for (const run of runs) {
-        const runRow = el('div', undefined, 'vf-auto-run-row')
-        runRow.setAttribute('role', 'listitem')
+        const runRow = el('tr', undefined, 'vf-auto-run-row')
         runRow.dataset.runId = run.id
 
-        const runMain = el('div', undefined, 'vf-auto-run-main')
-        const runTitleLine = el('div', undefined, 'vf-auto-run-title-line')
-        const runSep = el('span', '·', 'vf-auto-meta-sep')
-        runSep.setAttribute('aria-hidden', 'true')
-        runTitleLine.append(
-          el('span', RUN_STATUS_LABELS[run.status], runStatusClass(run.status)),
+        const statusCell = el('td')
+        statusCell.append(el('span', RUN_STATUS_LABELS[run.status], runStatusClass(run.status)))
+
+        const ruleCell = el('td')
+        const ruleCellWrap = el('div', undefined, 'vf-auto-run-title-line')
+        ruleCellWrap.append(
           el('strong', run.rule_name, 'vf-auto-run-rule'),
-          runSep,
           el('span', TRIGGER_LABELS[run.trigger], 'vf-auto-run-trigger'),
         )
-        const runSummary = el('p', run.summary || '—', 'vf-auto-run-summary')
-        runMain.append(runTitleLine, runSummary)
+        ruleCell.append(ruleCellWrap)
 
-        const runAside = el('div', undefined, 'vf-auto-run-aside')
-        runAside.append(
-          el('span', `${run.matched_count} matched`, 'vf-auto-run-matched'),
-          el('span', formatDate(run.executed_at), 'vf-auto-run-time'),
-        )
+        const summaryCell = el('td')
+        summaryCell.append(el('p', run.summary || '—', 'vf-auto-run-summary'))
 
-        runRow.append(runMain, runAside)
-        runsList.append(runRow)
+        const matchedCell = el('td', `${run.matched_count} matched`, 'vf-auto-run-matched')
+        const timeCell = el('td', formatDate(run.executed_at), 'vf-auto-run-time')
+
+        runRow.append(statusCell, ruleCell, summaryCell, matchedCell, timeCell)
+        runsTbody.append(runRow)
       }
 
-      historySection.append(historyHead, runsList)
+      runsTable.append(runsThead, runsTbody)
+      runsTableWrap.append(runsTable)
+      historySection.append(historyHead, runsTableWrap)
     }
 
     root.append(header, kpis, templatesSection, createPanel, rulesSection, historySection)

@@ -938,7 +938,14 @@ describe('mountAnalyticsPage', () => {
     })
     await flushMicrotasks()
 
-    // 1. Focus an SVG chart hit rect, trigger a re-render via Refresh (while focus is on hit rect), verify focus restores to that hit rect
+    // 1. Switch to Velocity tab, focus an SVG chart hit rect, trigger Refresh, verify focus restores to that hit rect
+    const velocityTabBtn = findAll(
+      dom.container,
+      (el) => el.dataset.analyticsTab === 'velocity',
+    )[0]
+    expect(velocityTabBtn).toBeDefined()
+    velocityTabBtn?.dispatch('click')
+
     const hitRect = findAll(
       dom.container,
       (el) => el.getAttribute('data-focus-key') === 'chart-day-2026-11-21',
@@ -979,17 +986,67 @@ describe('mountAnalyticsPage', () => {
     cleanup()
   })
 
-  it('enforces [hidden] display:none !important, :focus-visible outlines, and clean CSS syntax in analytics.css', () => {
-    expect(analyticsCss).toMatch(/\.vf-an-header h1:focus-visible,[\s\S]*?outline:\s*2px solid #34d399;/m)
+  it('switches left vertical sub-nav focused panes (Summary, Velocity, Severity & Issues, Repositories) and preserves focus', async () => {
+    const dom = installStubDom()
+    activeRestore = dom.restore
+
+    const cleanup = mountAnalyticsPage(dom.container as unknown as HTMLElement, {
+      fetchImpl: async () => jsonResponse(samplePayload()),
+    })
+    await flushMicrotasks()
+
+    const split = findAll(dom.container, (el) => el.className.includes('vf-ds-split'))[0]
+    expect(split).toBeDefined()
+    const subnavBtns = findAll(dom.container, (el) => Boolean(el.dataset.analyticsTab))
+    expect(subnavBtns.map((b) => b.dataset.analyticsTab)).toEqual([
+      'summary',
+      'velocity',
+      'severity',
+      'repositories',
+    ])
+    expect(subnavBtns.map((b) => b.textContent)).toEqual([
+      'Summary',
+      'Velocity',
+      'Severity & Issues',
+      'Repositories',
+    ])
+
+    const getPaneHidden = (id: string): boolean =>
+      Boolean(findAll(dom.container, (el) => el.dataset.analyticsPane === id)[0]?.hidden)
+
+    expect(getPaneHidden('summary')).toBe(false)
+    expect(getPaneHidden('velocity')).toBe(true)
+    expect(getPaneHidden('severity')).toBe(true)
+    expect(getPaneHidden('repositories')).toBe(true)
+
+    for (const tabId of ['velocity', 'severity', 'repositories', 'summary'] as const) {
+      const btn = findAll(dom.container, (el) => el.dataset.analyticsTab === tabId)[0]!
+      btn.focus()
+      btn.dispatch('click')
+      expect(dom.getActiveElement()?.dataset.focusKey).toBe(`analytics-tab-${tabId}`)
+      expect(getPaneHidden(tabId)).toBe(false)
+      for (const otherId of ['summary', 'velocity', 'severity', 'repositories'] as const) {
+        if (otherId !== tabId) {
+          expect(getPaneHidden(otherId)).toBe(true)
+        }
+      }
+    }
+
+    cleanup()
+  })
+
+  it('enforces [hidden] display:none !important, :focus-visible outlines, and Light/Dark semantic tokens in analytics.css', () => {
+    expect(analyticsCss).toMatch(/\.vf-an-header h1:focus-visible,[\s\S]*?outline:\s*2px solid var\(--accent-bright\);/m)
     expect(analyticsCss).not.toMatch(/\.vf-an-header h1:focus-visible,\s*\.vf-an-export-group/)
     expect(analyticsCss).toMatch(/(?:^|\n)\[hidden\]\s*\{\s*display:\s*none\s*!important;/m)
     expect(analyticsCss).toContain('.vf-analytics-root [hidden]')
     expect(analyticsCss).toContain('display: none !important;')
     expect(analyticsCss).toContain(':focus-visible')
-    expect(analyticsCss).toContain('#09090b')
-    expect(analyticsCss).toContain('#34d399')
-    expect(analyticsCss).toContain('#f59e0b')
-    expect(analyticsCss).toContain('#f87171')
+    expect(analyticsCss).toContain('var(--bg-surface)')
+    expect(analyticsCss).toContain('var(--border-subtle)')
+    expect(analyticsCss).toContain('var(--text-primary)')
+    expect(analyticsCss).not.toContain('color-scheme: dark')
+    expect(analyticsCss).not.toMatch(/#09090b|#0d0d10|#111114|#f4f4f5|#a1a1aa|rgba\(255,\s*255,\s*255/i)
     expect(analyticsCss).not.toContain('outline: none')
     expect(analyticsCss).not.toMatch(/content:\s*;/)
   })

@@ -739,7 +739,7 @@ export function mountSlackPage(
     resetRenderListeners()
     previewHost = null
     const root = el('div', undefined, 'vf-slack-root')
-    const card = el('section', undefined, 'vf-slack-card')
+    const card = el('section', undefined, 'vf-ds-card vf-slack-card')
     const head = el('div', undefined, 'vf-slack-card-head')
     const copy = el('div', undefined, 'vf-slack-card-head-copy')
     copy.append(
@@ -759,7 +759,7 @@ export function mountSlackPage(
     previewHost = null
 
     const root = el('div', undefined, 'vf-slack-root')
-    const card = el('section', undefined, 'vf-slack-card')
+    const card = el('section', undefined, 'vf-ds-card vf-slack-card')
     const head = el('div', undefined, 'vf-slack-card-head')
     const copy = el('div', undefined, 'vf-slack-card-head-copy')
     const message =
@@ -871,7 +871,7 @@ export function mountSlackPage(
     const grid = el('div', undefined, 'vf-slack-grid')
 
     // 2a. Webhook Configuration Section
-    const configCard = el('section', undefined, 'vf-slack-card vf-slack-config-col')
+    const configCard = el('section', undefined, 'vf-ds-card vf-slack-card vf-slack-config-col')
     const configHead = el('div', undefined, 'vf-slack-card-head')
     const configHeadCopy = el('div', undefined, 'vf-slack-card-head-copy')
     configHeadCopy.append(
@@ -1130,7 +1130,7 @@ export function mountSlackPage(
     configCard.append(configHead, form)
 
     // 2b. Live Slack Block Kit Preview Section
-    const previewCard = el('section', undefined, 'vf-slack-card vf-slack-preview-col')
+    const previewCard = el('section', undefined, 'vf-ds-card vf-slack-card vf-slack-preview-col')
     const previewHead = el('div', undefined, 'vf-slack-card-head')
     const previewHeadCopy = el('div', undefined, 'vf-slack-card-head-copy')
     previewHeadCopy.append(
@@ -1147,7 +1147,7 @@ export function mountSlackPage(
     grid.append(configCard, previewCard)
 
     // 3. Recent Delivery History Section
-    const historyCard = el('section', undefined, 'vf-slack-card vf-slack-history-section')
+    const historyCard = el('section', undefined, 'vf-ds-card vf-slack-card vf-slack-history-section')
     const historyHead = el('div', undefined, 'vf-slack-card-head')
     const historyHeadCopy = el('div', undefined, 'vf-slack-card-head-copy')
     historyHeadCopy.append(

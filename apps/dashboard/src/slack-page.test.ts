@@ -796,7 +796,7 @@ describe('slack-page interactive integration UI', () => {
     })
   })
 
-  it('enforces explicit [hidden] display:none !important, :focus-visible outlines, and valid CSS in slack.css', () => {
+  it('enforces explicit [hidden] display:none !important, Light/Dark semantic tokens, :focus-visible outlines, and valid CSS in slack.css', () => {
     expect(slackCss).toMatch(/(?:^|\n)\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/)
     expect(slackCss).toContain('.vf-slack-root [hidden]')
     expect(slackCss).toContain('display: none !important;')
@@ -805,12 +805,19 @@ describe('slack-page interactive integration UI', () => {
     expect(slackCss).toContain('.vf-slack-input:focus-visible')
     expect(slackCss).toContain('.vf-slack-select:focus-visible')
     expect(slackCss).toContain('.vf-slack-event-checkbox:focus-visible')
+    expect(slackCss).toContain('color-scheme: inherit;')
+    expect(slackCss).toContain('var(--bg-surface)')
+    expect(slackCss).toContain('var(--border-subtle)')
+    expect(slackCss).toContain('var(--text-primary)')
+    expect(slackCss).not.toContain('color-scheme: dark')
+    expect(slackCss).not.toMatch(/#09090b|#0d0d10|#111114|#f4f4f5|#a1a1aa|rgba\(255,\s*255,\s*255/i)
     expect(slackCss).not.toContain('outline: none')
     expect(slackCss).not.toMatch(/content\s*:\s*;/)
     // File path field values must never truncate mid-word with nowrap/ellipsis
     const fieldValBlock = slackCss.match(/\.vf-slack-bk-field-value\s*\{[^}]*\}/)?.[0] ?? ''
     expect(fieldValBlock).not.toContain('text-overflow: ellipsis')
     expect(fieldValBlock).not.toContain('white-space: nowrap')
+    expect(slackPageSource).toContain('vf-ds-card')
   })
 })
 

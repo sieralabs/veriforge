@@ -8,7 +8,15 @@ import {
 } from './auth-client'
 
 export type BillingPlan = 'free' | 'pro' | 'team'
+export type BillingTabId = 'plans' | 'spend-alerts' | 'api-keys' | 'invoices'
 export type DodoCheckoutPlan = 'pro' | 'team'
+
+const BILLING_TABS: readonly Readonly<{ id: BillingTabId; label: string }>[] = [
+  { id: 'plans', label: 'Plans & Usage' },
+  { id: 'spend-alerts', label: 'Spend Alerts' },
+  { id: 'api-keys', label: 'API Keys' },
+  { id: 'invoices', label: 'Invoices' },
+] as const
 export type BillingProvider = 'dodo' | 'manual'
 export type BillingCheckoutMode = 'test' | 'live' | ''
 export type BillingSubscriptionStatus = 'none' | 'active' | 'past_due' | 'cancelled' | 'expired'
@@ -1105,6 +1113,15 @@ export function mountBillingPage(
   let checkoutPollEpoch = 0
   let upgradeFocusApplied = false
 
+  const tabParam = initialParams.get('tab')?.trim().toLowerCase() ?? ''
+  const initialTab: BillingTabId =
+    highlightedUpgradePlan !== null || checkoutParam === 'success'
+      ? 'plans'
+      : tabParam === 'spend-alerts' || tabParam === 'api-keys' || tabParam === 'invoices'
+        ? tabParam
+        : 'plans'
+  let activeTab: BillingTabId = initialTab
+
   let renderController: AbortController | null = null
   let mountedRoot: HTMLElement | null = null
 
@@ -1378,7 +1395,7 @@ export function mountBillingPage(
     current: BillingPayload,
     renderSignal: AbortSignal,
   ): HTMLElement {
-    const section = el('section', undefined, 'vf-billing-section vf-billing-usage-section')
+    const section = el('section', undefined, 'vf-ds-card vf-billing-section vf-billing-usage-section')
     section.dataset.billingSection = 'usage'
 
     // Subscription Status & Dodo Payments Portal Row
@@ -1554,7 +1571,7 @@ export function mountBillingPage(
   }
 
   function buildPlansSection(current: BillingPayload, renderSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-section')
+    const panel = el('section', undefined, 'vf-ds-card vf-billing-section')
     panel.dataset.billingSection = 'plans'
 
     const head = el('div', undefined, 'vf-billing-panel-head')
@@ -1699,7 +1716,7 @@ export function mountBillingPage(
   }
 
   function buildSpendAlertsSection(renderSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-section vf-billing-settings-row')
+    const panel = el('section', undefined, 'vf-ds-card vf-billing-section vf-billing-settings-row')
     panel.dataset.billingSection = 'spend-alerts'
 
     const labelCol = el('div', undefined, 'vf-billing-row-label')
@@ -1878,7 +1895,7 @@ export function mountBillingPage(
   }
 
   function buildApiKeysSection(renderSignal: AbortSignal): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-section')
+    const panel = el('section', undefined, 'vf-ds-card vf-billing-section')
     panel.dataset.billingSection = 'api-keys'
 
     const head = el('div', undefined, 'vf-billing-panel-head')
@@ -2050,8 +2067,8 @@ export function mountBillingPage(
     )
     createForm.append(nameWrap, scopesGroup, createBtn)
 
-    // Active Keys Full-Width Flat Hairline Table
-    const listWrap = el('div', undefined, 'vf-billing-table-wrap')
+    // Active Keys Bordered Flat Table
+    const listWrap = el('div', undefined, 'vf-ds-table-wrap vf-billing-table-wrap')
     listWrap.dataset.apiKeysList = 'true'
 
     if (apiKeys.length === 0) {
@@ -2063,7 +2080,7 @@ export function mountBillingPage(
         ),
       )
     } else {
-      const table = el('table', undefined, 'vf-billing-table')
+      const table = el('table', undefined, 'vf-ds-table vf-billing-table')
       const thead = el('thead')
       const headRow = el('tr')
       for (const col of ['Name', 'Prefix', 'Scopes', 'Created', 'Last Used', 'Action']) {
@@ -2173,7 +2190,7 @@ export function mountBillingPage(
   }
 
   function buildInvoicesSection(invoices: readonly BillingInvoice[]): HTMLElement {
-    const panel = el('section', undefined, 'vf-billing-section vf-billing-section-last')
+    const panel = el('section', undefined, 'vf-ds-card vf-billing-section vf-billing-section-last')
     panel.dataset.billingSection = 'invoices'
 
     const head = el('div', undefined, 'vf-billing-panel-head')
@@ -2200,8 +2217,8 @@ export function mountBillingPage(
       return panel
     }
 
-    const tableWrap = el('div', undefined, 'vf-billing-invoice-table-wrap')
-    const table = el('table', undefined, 'vf-billing-invoice-table')
+    const tableWrap = el('div', undefined, 'vf-ds-table-wrap vf-billing-invoice-table-wrap')
+    const table = el('table', undefined, 'vf-ds-table vf-billing-invoice-table')
     table.dataset.invoicesTable = 'true'
 
     const thead = el('thead')
@@ -2236,6 +2253,39 @@ export function mountBillingPage(
     return panel
   }
 
+  function buildSubNav(renderSignal: AbortSignal): HTMLElement {
+    const nav = el('nav', undefined, 'vf-ds-subnav vf-billing-subnav')
+    nav.setAttribute('aria-label', 'Billing sections')
+
+    for (const tab of BILLING_TABS) {
+      const isActive = activeTab === tab.id
+      const btn = el(
+        'button',
+        tab.label,
+        isActive ? 'vf-ds-subnav-btn is-active' : 'vf-ds-subnav-btn',
+      ) as HTMLButtonElement
+      btn.type = 'button'
+      btn.dataset.billingTab = tab.id
+      btn.dataset.focusKey = `billing-tab-${tab.id}`
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false')
+      if (isActive) {
+        btn.setAttribute('aria-current', 'page')
+      }
+      btn.addEventListener(
+        'click',
+        () => {
+          if (activeTab === tab.id) return
+          activeTab = tab.id
+          renderPage()
+        },
+        { signal: renderSignal },
+      )
+      nav.append(btn)
+    }
+
+    return nav
+  }
+
   function renderPage(): void {
     if (signal.aborted || !billing) return
     const focusSnapshot = captureActiveFocus(container)
@@ -2243,6 +2293,7 @@ export function mountBillingPage(
 
     const root = el('div', undefined, 'vf-billing-root')
     root.dataset.page = 'billing'
+    root.dataset.activeBillingTab = activeTab
 
     // Clean, calm header (no floating Refresh button or loud badge)
     const header = el('header', undefined, 'vf-billing-header')
@@ -2264,27 +2315,37 @@ export function mountBillingPage(
     const apiKeysSection = buildApiKeysSection(renderSignal)
     const invoicesSection = buildInvoicesSection(billing.invoices)
 
+    const split = el('div', undefined, 'vf-ds-split vf-billing-split')
+    const subNav = buildSubNav(renderSignal)
+    const pane = el('div', undefined, 'vf-billing-pane')
+
+    const plansPane = el('div', undefined, 'vf-billing-tab-pane')
+    plansPane.dataset.billingPane = 'plans'
+    plansPane.hidden = activeTab !== 'plans'
+    plansPane.append(usageSection, plansSection)
+
+    const spendPane = el('div', undefined, 'vf-billing-tab-pane')
+    spendPane.dataset.billingPane = 'spend-alerts'
+    spendPane.hidden = activeTab !== 'spend-alerts'
+    spendPane.append(spendAlertsSection)
+
+    const keysPane = el('div', undefined, 'vf-billing-tab-pane')
+    keysPane.dataset.billingPane = 'api-keys'
+    keysPane.hidden = activeTab !== 'api-keys'
+    keysPane.append(apiKeysSection)
+
+    const invoicesPane = el('div', undefined, 'vf-billing-tab-pane')
+    invoicesPane.dataset.billingPane = 'invoices'
+    invoicesPane.hidden = activeTab !== 'invoices'
+    invoicesPane.append(invoicesSection)
+
+    pane.append(plansPane, spendPane, keysPane, invoicesPane)
+    split.append(subNav, pane)
+
     if (checkoutConfirmation) {
-      root.append(
-        header,
-        checkoutConfirmation,
-        globalBanner,
-        usageSection,
-        plansSection,
-        spendAlertsSection,
-        apiKeysSection,
-        invoicesSection,
-      )
+      root.append(header, checkoutConfirmation, globalBanner, split)
     } else {
-      root.append(
-        header,
-        globalBanner,
-        usageSection,
-        plansSection,
-        spendAlertsSection,
-        apiKeysSection,
-        invoicesSection,
-      )
+      root.append(header, globalBanner, split)
     }
     commitRoot(root, focusSnapshot)
   }

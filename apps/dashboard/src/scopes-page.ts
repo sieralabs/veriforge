@@ -970,54 +970,28 @@ export function mountScopesPage(
     }
   }
 
-  function buildScopeRow(scope: WorkspaceScope, rSignal: AbortSignal): HTMLElement {
+  function buildScopeRow(scope: WorkspaceScope, rSignal: AbortSignal): HTMLTableRowElement {
     const busy = isScopeBusy(scope.id)
     const toggling = togglingScopeIds.has(scope.id)
     const deleting = deletingScopeIds.has(scope.id)
     const isEditing = formOpen && editingScopeId === scope.id
 
     const row = el(
-      'article',
+      'tr',
       undefined,
       `vf-scopes-row${scope.enabled ? '' : ' is-disabled'}${isEditing ? ' is-editing' : ''}`,
-    )
+    ) as HTMLTableRowElement
     row.dataset.scopeId = scope.id
 
+    // Col 1: Rule name, description, paths & custom instructions excerpt
+    const ruleCell = el('td', undefined, 'vf-scopes-cell-rule')
     const mainCol = el('div', undefined, 'vf-scopes-row-main')
-
-    const titleLine = el('div', undefined, 'vf-scopes-row-title-line')
     const title = el('h3', scope.name, 'vf-scopes-row-title')
-    const repoText = el('span', scope.repo_pattern, 'vf-scopes-row-repo')
-    repoText.dataset.scopeRepoPattern = scope.repo_pattern
-
-    const profileTag = el(
-      'span',
-      REVIEW_PROFILE_LABELS[scope.review_profile],
-      profilePillClass(scope.review_profile),
-    )
-    profileTag.dataset.scopeProfile = scope.review_profile
-
-    titleLine.append(title, repoText, profileTag)
-    mainCol.append(titleLine)
+    mainCol.append(title)
 
     if (scope.description.trim()) {
       mainCol.append(el('p', scope.description.trim(), 'vf-scopes-row-desc'))
     }
-
-    const metaLine = el('div', undefined, 'vf-scopes-row-meta')
-
-    const langsSpan = el('span', undefined, 'vf-scopes-meta-group')
-    if (scope.language_presets.length > 0) {
-      scope.language_presets.forEach((preset, idx) => {
-        if (idx > 0) langsSpan.append(', ')
-        const langItem = el('span', LANGUAGE_PRESET_LABELS[preset], 'vf-scopes-meta-lang')
-        langItem.dataset.langChip = preset
-        langsSpan.append(langItem)
-      })
-    } else {
-      langsSpan.append(el('span', 'All languages', 'vf-scopes-meta-muted'))
-    }
-    metaLine.append(langsSpan)
 
     const makeSep = (): HTMLElement => {
       const sep = el('span', '·', 'vf-scopes-meta-sep')
@@ -1025,23 +999,23 @@ export function mountScopesPage(
       return sep
     }
 
-    if (scope.include_paths.length > 0) {
-      metaLine.append(
-        makeSep(),
-        el('span', `Include: ${scope.include_paths.join(', ')}`, 'vf-scopes-meta-path is-include'),
-      )
+    if (scope.include_paths.length > 0 || scope.exclude_paths.length > 0) {
+      const pathsMeta = el('div', undefined, 'vf-scopes-row-meta')
+      if (scope.include_paths.length > 0) {
+        pathsMeta.append(
+          el('span', `Include: ${scope.include_paths.join(', ')}`, 'vf-scopes-meta-path is-include'),
+        )
+      }
+      if (scope.include_paths.length > 0 && scope.exclude_paths.length > 0) {
+        pathsMeta.append(makeSep())
+      }
+      if (scope.exclude_paths.length > 0) {
+        pathsMeta.append(
+          el('span', `Exclude: ${scope.exclude_paths.join(', ')}`, 'vf-scopes-meta-path is-exclude'),
+        )
+      }
+      mainCol.append(pathsMeta)
     }
-    if (scope.exclude_paths.length > 0) {
-      metaLine.append(
-        makeSep(),
-        el('span', `Exclude: ${scope.exclude_paths.join(', ')}`, 'vf-scopes-meta-path is-exclude'),
-      )
-    }
-    metaLine.append(
-      makeSep(),
-      el('span', `Updated ${formatDate(scope.updated_at)}`, 'vf-scopes-meta-updated'),
-    )
-    mainCol.append(metaLine)
 
     if (scope.custom_instructions.trim()) {
       const excerptBox = el('p', undefined, 'vf-scopes-row-excerpt')
@@ -1054,7 +1028,46 @@ export function mountScopesPage(
       excerptBox.append(excerptLabel, excerptBody)
       mainCol.append(excerptBox)
     }
+    ruleCell.append(mainCol)
 
+    // Col 2: Repository pattern
+    const repoCell = el('td', undefined, 'vf-scopes-cell-repo')
+    const repoText = el('span', scope.repo_pattern, 'vf-scopes-row-repo')
+    repoText.dataset.scopeRepoPattern = scope.repo_pattern
+    repoCell.append(repoText)
+
+    // Col 3: Review profile
+    const profileCell = el('td', undefined, 'vf-scopes-cell-profile')
+    const profileTag = el(
+      'span',
+      REVIEW_PROFILE_LABELS[scope.review_profile],
+      profilePillClass(scope.review_profile),
+    )
+    profileTag.dataset.scopeProfile = scope.review_profile
+    profileCell.append(profileTag)
+
+    // Col 4: Languages & updated timestamp
+    const langsCell = el('td', undefined, 'vf-scopes-cell-langs')
+    const langsMeta = el('div', undefined, 'vf-scopes-langs-col')
+    const langsSpan = el('span', undefined, 'vf-scopes-meta-group')
+    if (scope.language_presets.length > 0) {
+      scope.language_presets.forEach((preset, idx) => {
+        if (idx > 0) langsSpan.append(', ')
+        const langItem = el('span', LANGUAGE_PRESET_LABELS[preset], 'vf-scopes-meta-lang')
+        langItem.dataset.langChip = preset
+        langsSpan.append(langItem)
+      })
+    } else {
+      langsSpan.append(el('span', 'All languages', 'vf-scopes-meta-muted'))
+    }
+    langsMeta.append(
+      langsSpan,
+      el('span', `Updated ${formatDate(scope.updated_at)}`, 'vf-scopes-meta-updated'),
+    )
+    langsCell.append(langsMeta)
+
+    // Col 5: Actions
+    const actionsCell = el('td', undefined, 'vf-scopes-cell-actions')
     const actions = el('div', undefined, 'vf-scopes-row-actions')
 
     const toggleLabel = toggling ? 'Updating…' : scope.enabled ? 'Enabled' : 'Disabled'
@@ -1128,7 +1141,8 @@ export function mountScopesPage(
     )
 
     actions.append(toggleBtn, editBtn, deleteBtn)
-    row.append(mainCol, actions)
+    actionsCell.append(actions)
+    row.append(ruleCell, repoCell, profileCell, langsCell, actionsCell)
 
     return row
   }
@@ -1137,7 +1151,7 @@ export function mountScopesPage(
     const isEditing = editingScopeId !== null
     const editingBusy = editingScopeId ? isScopeBusy(editingScopeId) : false
 
-    const panel = el('section', undefined, 'vf-scopes-form-panel')
+    const panel = el('section', undefined, 'vf-ds-card vf-scopes-form-panel')
     panel.dataset.scopesFormPanel = 'true'
     panel.hidden = !formOpen
 
@@ -1514,7 +1528,7 @@ export function mountScopesPage(
   }
 
   function buildYamlPreviewPanel(): HTMLElement {
-    const panel = el('section', undefined, 'vf-scopes-panel vf-scopes-yaml-panel')
+    const panel = el('section', undefined, 'vf-ds-card vf-scopes-panel vf-scopes-yaml-panel')
     panel.dataset.scopesYamlPanel = 'true'
     panel.hidden = viewMode !== 'yaml'
 
@@ -1702,15 +1716,25 @@ export function mountScopesPage(
       const empty = el(
         'div',
         'No review rules yet. Click "+ New Rule" above to target repos with language presets, path filters, and custom instructions.',
-        'vf-scopes-empty',
+        'vf-ds-card vf-scopes-empty',
       )
       listSection.append(empty)
     } else {
-      const rowsWrap = el('div', undefined, 'vf-scopes-rows')
-      for (const scope of scopes) {
-        rowsWrap.append(buildScopeRow(scope, rSignal))
+      const tableWrap = el('div', undefined, 'vf-ds-table-wrap vf-scopes-table-wrap')
+      const table = el('table', undefined, 'vf-ds-table vf-scopes-table')
+      const thead = el('thead')
+      const headRow = el('tr')
+      for (const col of ['Rule', 'Repository', 'Profile', 'Languages', 'Actions']) {
+        headRow.append(el('th', col))
       }
-      listSection.append(rowsWrap)
+      thead.append(headRow)
+      const tbody = el('tbody', undefined, 'vf-scopes-rows')
+      for (const scope of scopes) {
+        tbody.append(buildScopeRow(scope, rSignal))
+      }
+      table.append(thead, tbody)
+      tableWrap.append(table)
+      listSection.append(tableWrap)
     }
 
     visualStack.append(formPanel, listSection)

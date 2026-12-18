@@ -931,10 +931,11 @@ describe('mountScopesPage', () => {
     expect(scopesSource).not.toMatch(/import\s+['"][^'"]*\.css['"]/)
   })
 
-  it('enforces dark color-scheme, flat full-width layout, WCAG AA placeholder contrast (#9ca3af), top-level [hidden], and :focus-visible outlines in scopes.css', () => {
-    expect(scopesCss).toContain('color-scheme: dark;')
-    expect(scopesCss).toContain('var(--bg-canvas, #09090b)')
-    expect(scopesCss).toContain('color: #9ca3af;')
+  it('enforces Light/Dark semantic tokens, bordered flat table layout, top-level [hidden], and :focus-visible outlines in scopes.css', () => {
+    expect(scopesCss).toContain('color-scheme: inherit;')
+    expect(scopesCss).toContain('var(--bg-surface)')
+    expect(scopesCss).toContain('var(--border-subtle)')
+    expect(scopesCss).toContain('var(--text-primary)')
     expect(scopesCss).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));')
     expect(scopesCss).toContain('overflow-wrap: break-word;')
     expect(scopesCss).toContain('flex-wrap: wrap;')
@@ -942,7 +943,11 @@ describe('mountScopesPage', () => {
     expect(scopesCss).toContain('.vf-scopes-root [hidden]')
     expect(scopesCss).toContain('display: none !important;')
     expect(scopesCss).toContain(':focus-visible')
-    expect(scopesCss).toContain('outline: 2px solid #34d399;')
+    expect(scopesCss).toContain('outline: 2px solid var(--accent-bright);')
+    expect(scopesCss).not.toContain('color-scheme: dark')
+    expect(scopesCss).not.toMatch(/#09090b|#0d0d10|#111114|#f4f4f5|#a1a1aa|rgba\(255,\s*255,\s*255/i)
     expect(scopesCss).not.toContain('outline: none')
+    expect(scopesSource).toContain('vf-ds-table-wrap')
+    expect(scopesSource).toContain('vf-ds-table')
   })
 })

@@ -42,6 +42,19 @@ const DEFAULT_PREFERENCES: UserPreferences = {
 
 const MAX_DISPLAY_NAME_RUNES = 64
 
+type SettingsTabId = 'identity' | 'preferences' | 'password' | 'danger'
+
+const SETTINGS_TABS: readonly Readonly<{
+  id: SettingsTabId
+  label: string
+  requiresAuth: boolean
+}>[] = [
+  { id: 'identity', label: 'Identity & GitHub', requiresAuth: false },
+  { id: 'preferences', label: 'Preferences', requiresAuth: true },
+  { id: 'password', label: 'Password', requiresAuth: true },
+  { id: 'danger', label: 'Export & Danger Zone', requiresAuth: true },
+] as const
+
 function normalizeUserPreferences(
   raw: Partial<UserPreferences> | null | undefined,
 ): UserPreferences {
@@ -266,7 +279,7 @@ export function mountSettingsPage(
   const accountSection = el('div', undefined, 'vf-settings-account-section')
 
   // Row 1: Identity & Connected Accounts
-  const identityRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  const identityRow = el('section', undefined, 'vf-ds-card vf-settings-row vf-settings-card')
   identityRow.dataset.settingsSection = 'identity'
   const identityLabelCol = el('div', undefined, 'vf-settings-row-label')
   const identityHead = el('div', undefined, 'vf-settings-card-head')
@@ -301,7 +314,7 @@ export function mountSettingsPage(
   identityRow.append(identityLabelCol, identityControlCol)
 
   // Row 2: Workspace Preferences
-  const prefsRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  const prefsRow = el('section', undefined, 'vf-ds-card vf-settings-row vf-settings-card')
   prefsRow.dataset.settingsSection = 'preferences'
   const prefsLabelCol = el('div', undefined, 'vf-settings-row-label')
   const prefsHead = el('div', undefined, 'vf-settings-card-head')
@@ -435,7 +448,7 @@ export function mountSettingsPage(
   prefsRow.append(prefsLabelCol, prefsControlCol)
 
   // Row 3: Password Security
-  const passwordRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  const passwordRow = el('section', undefined, 'vf-ds-card vf-settings-row vf-settings-card')
   passwordRow.dataset.settingsSection = 'password'
   const passwordLabelCol = el('div', undefined, 'vf-settings-row-label')
   const passwordHead = el('div', undefined, 'vf-settings-card-head')
@@ -500,7 +513,7 @@ export function mountSettingsPage(
   passwordRow.append(passwordLabelCol, passwordControlCol)
 
   // Row 4: Workspace Export
-  const exportRow = el('section', undefined, 'vf-settings-row vf-settings-card')
+  const exportRow = el('section', undefined, 'vf-ds-card vf-settings-row vf-settings-card')
   exportRow.dataset.settingsSection = 'export'
   const exportLabelCol = el('div', undefined, 'vf-settings-row-label')
   const exportHead = el('div', undefined, 'vf-settings-card-head')
@@ -533,9 +546,9 @@ export function mountSettingsPage(
   exportControlCol.append(exportMeta, exportFeedback, exportActions)
   exportRow.append(exportLabelCol, exportControlCol)
 
-  // Danger Zone — Delete Account (calm flat hairline section at bottom)
+  // Danger Zone — Delete Account (calm focused card)
   const dangerSection = el('div', undefined, 'vf-settings-danger-section')
-  const dangerRow = el('section', undefined, 'vf-settings-row vf-settings-card vf-settings-danger-card')
+  const dangerRow = el('section', undefined, 'vf-ds-card vf-settings-row vf-settings-card vf-settings-danger-card')
   dangerRow.dataset.settingsSection = 'danger-zone'
   const dangerLabelCol = el('div', undefined, 'vf-settings-row-label')
   const dangerHead = el('div', undefined, 'vf-settings-card-head')
@@ -625,9 +638,49 @@ export function mountSettingsPage(
     deleteBtn.textContent = deletingAccount ? 'Deleting account…' : 'Delete Account'
   }
 
-  function syncAccountUi(): void {
+  let activeTab: SettingsTabId = 'identity'
+  const subnavButtons = new Map<SettingsTabId, HTMLButtonElement>()
+  let workspaceRowsRef: HTMLElement | null = null
+  let integrationsRowRef: HTMLElement | null = null
+
+  function syncActiveTabUi(): void {
+    if (!currentUser && activeTab !== 'identity') {
+      activeTab = 'identity'
+    }
+    for (const def of SETTINGS_TABS) {
+      const btn = subnavButtons.get(def.id)
+      if (!btn) continue
+      const isHidden = def.requiresAuth && !currentUser
+      const isActive = !isHidden && activeTab === def.id
+      btn.hidden = isHidden
+      btn.className = isActive ? 'vf-ds-subnav-btn is-active' : 'vf-ds-subnav-btn'
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false')
+      if (isActive) {
+        btn.setAttribute('aria-current', 'page')
+      } else {
+        btn.removeAttribute('aria-current')
+      }
+    }
+
+    const showIdentity = activeTab === 'identity'
+    const showPrefs = activeTab === 'preferences'
+    const showPassword = activeTab === 'password'
+    const showDanger = activeTab === 'danger'
+
     accountSection.hidden = !currentUser
-    dangerSection.hidden = !currentUser
+    identityRow.hidden = !showIdentity
+    prefsRow.hidden = !showPrefs
+    passwordRow.hidden = !showPassword
+    exportRow.hidden = !showDanger
+    if (workspaceRowsRef) workspaceRowsRef.hidden = !showIdentity
+    if (integrationsRowRef) integrationsRowRef.hidden = !showIdentity
+    dangerSection.hidden = !currentUser || !showDanger
+    dangerRow.hidden = !showDanger
+    wrapper.dataset.activeSettingsTab = activeTab
+  }
+
+  function syncAccountUi(): void {
+    syncActiveTabUi()
     if (!currentUser) return
 
     const safeGitHub = sanitizeGitHubLogin(currentUser.github_login)
@@ -1174,9 +1227,11 @@ export function mountSettingsPage(
 
   // --- GitHub App Integration & CLI/MCP ---
   const workspaceRows = el('div', undefined, 'vf-settings-rows')
+  workspaceRowsRef = workspaceRows
 
-  const integrationsRow = el('section', undefined, 'vf-settings-row vf-settings-card vf-settings-integrations-row')
+  const integrationsRow = el('section', undefined, 'vf-ds-card vf-settings-row vf-settings-card vf-settings-integrations-row')
   integrationsRow.dataset.settingsSection = 'integrations'
+  integrationsRowRef = integrationsRow
   const integrationsLabelCol = el('div', undefined, 'vf-settings-row-label')
   const ghTop = el('div', undefined, 'vf-settings-card-head')
   ghTop.append(el('h2', 'GitHub App integration'))
@@ -1217,7 +1272,34 @@ export function mountSettingsPage(
   integrationsRow.append(integrationsLabelCol, integrationsControlCol)
 
   workspaceRows.append(integrationsRow)
-  wrapper.append(header, accountSection, workspaceRows, dangerSection)
+
+  // Left vertical sub-nav + right focused pane (max-width: 720px)
+  const split = el('div', undefined, 'vf-ds-split vf-settings-split')
+  const subNav = el('nav', undefined, 'vf-ds-subnav vf-settings-subnav')
+  subNav.setAttribute('aria-label', 'Settings sections')
+  for (const def of SETTINGS_TABS) {
+    const btn = el('button', def.label, 'vf-ds-subnav-btn') as HTMLButtonElement
+    btn.type = 'button'
+    btn.dataset.settingsTab = def.id
+    btn.addEventListener(
+      'click',
+      () => {
+        if (def.requiresAuth && !currentUser) return
+        if (activeTab === def.id) return
+        activeTab = def.id
+        syncActiveTabUi()
+      },
+      { signal },
+    )
+    subnavButtons.set(def.id, btn)
+    subNav.append(btn)
+  }
+
+  const focusedPane = el('div', undefined, 'vf-settings-pane')
+  focusedPane.append(accountSection, workspaceRows, dangerSection)
+  split.append(subNav, focusedPane)
+
+  wrapper.append(header, split)
   syncAccountUi()
   root.replaceChildren(wrapper)
 
