@@ -220,21 +220,21 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 // SetZeroGEmbedding attaches an optional pre-computed 0G embedding index and
 // query embedder. Passing nil disables the neural layer and keeps local
 // retrieval active. Must be called during initialization before concurrent use.
-func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingIndex, minSimilarity float64, topK int) {
+func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingIndex, minSimilarity float64, topK int) bool {
 	if r == nil {
-		return
+		return false
 	}
 	if client == nil || index == nil || index.Count() == 0 {
 		r.zeroGEmbedder = nil
 		r.zeroGIndex = nil
-		return
+		return false
 	}
 	if !strings.EqualFold(strings.TrimSpace(client.Model()), strings.TrimSpace(index.Model())) {
 		log.Printf("veriforge bugbank: refusing 0G embedding index model mismatch (client=%q index=%q); keeping local retrieval",
 			client.Model(), index.Model())
 		r.zeroGEmbedder = nil
 		r.zeroGIndex = nil
-		return
+		return false
 	}
 	if minSimilarity <= 0 || minSimilarity > 1 || math.IsNaN(minSimilarity) {
 		minSimilarity = DefaultZeroGEmbedMinSim
@@ -246,6 +246,7 @@ func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingInde
 	r.zeroGIndex = index
 	r.zeroGMinSim = minSimilarity
 	r.zeroGTopK = topK
+	return true
 }
 
 // SetReranker attaches an optional cross-encoder reranker (local llama.cpp
@@ -483,12 +484,12 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	}
 	candidates, source, fallbackReason := r.RecallCandidatesWithContext(ctx, items, topK)
 	if fallbackReason != "" {
-		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%s)", fallbackReason)
+		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%q)", sanitizeReasonForLog(fallbackReason))
 	}
 	if r.reranker != nil && len(candidates) > 0 {
 		reranked, rerankSource, rerankFallback := r.rerankCandidates(ctx, items, candidates, source)
 		if rerankFallback != "" {
-			log.Printf("veriforge bugbank: reranker fallback to %s order (%s)", source, rerankFallback)
+			log.Printf("veriforge bugbank: reranker fallback to %s order (%q)", source, sanitizeReasonForLog(rerankFallback))
 			if fallbackReason != "" {
 				fallbackReason = fallbackReason + "; " + rerankFallback
 			} else {
@@ -511,6 +512,15 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 		return localRes
 	}
 	return res
+}
+
+func sanitizeReasonForLog(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
 }
 
 func (r *Retriever) rerankCandidates(
@@ -549,7 +559,7 @@ func (r *Retriever) rerankCandidates(
 
 	out := make([]RetrievedEntry, 0, len(scores))
 	for _, sc := range scores {
-		if sc.Score < r.rerankMinScore {
+		if math.IsNaN(sc.Score) || math.IsInf(sc.Score, 0) || sc.Score < r.rerankMinScore {
 			continue
 		}
 		cand, ok := byID[sc.ID]

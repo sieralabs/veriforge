@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -28,6 +29,21 @@ func TestHTTPRerankerValidationAndRedirectBlock(t *testing.T) {
 		t.Fatal("expected credentialed http:// reranker to be rejected")
 	}
 
+	// Embedded URL credentials must be rejected even on internal HTTP hosts.
+	if _, err := NewHTTPReranker(RerankConfig{
+		Enabled:     true,
+		EndpointURL: "http://user:pass@reranker:8092/v1/rerank",
+	}, nil); err == nil {
+		t.Fatal("expected embedded URL credentials to be rejected")
+	}
+
+	// Numeric/hex IPv4 encodings must be rejected over unencrypted HTTP.
+	for _, bad := range []string{"http://2130706433:8092/v1/rerank", "http://0x7f000001:8092/v1/rerank"} {
+		if _, err := NewHTTPReranker(RerankConfig{Enabled: true, EndpointURL: bad}, nil); err == nil {
+			t.Fatalf("expected numeric IP encoding %q to be rejected", bad)
+		}
+	}
+
 	// Single-label internal Compose service without credentials is allowed.
 	if _, err := NewHTTPReranker(RerankConfig{
 		Enabled:     true,
@@ -42,9 +58,10 @@ func TestRetrieverRerankOrderAndFailOpenFallback(t *testing.T) {
 	e2 := sampleProdEntry("pb-go-auth-02", "Go", "auth_bypass", "skip signature digest verification check")
 	entries := []Entry{e1, e2}
 
-	mode := "ok"
+	var mode atomic.Value
+	mode.Store("ok")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch mode {
+		switch mode.Load().(string) {
 		case "redirect":
 			http.Redirect(w, r, "http://127.0.0.1/other", http.StatusTemporaryRedirect)
 			return
@@ -107,7 +124,7 @@ func TestRetrieverRerankOrderAndFailOpenFallback(t *testing.T) {
 	}
 
 	// 2. Reranker HTTP 503 fails open cleanly to upstream embedding order.
-	mode = "error"
+	mode.Store("error")
 	resErr := retriever.RetrieveWithContext(context.Background(), query)
 	if resErr.Source != SourceLocal || !strings.Contains(resErr.FallbackReason, "rerank") {
 		t.Fatalf("expected fail-open to local on HTTP 503, got source=%q fallback=%q", resErr.Source, resErr.FallbackReason)
@@ -117,14 +134,14 @@ func TestRetrieverRerankOrderAndFailOpenFallback(t *testing.T) {
 	}
 
 	// 3. Reranker timeout fails open cleanly to upstream embedding order.
-	mode = "slow"
+	mode.Store("slow")
 	resSlow := retriever.RetrieveWithContext(context.Background(), query)
 	if resSlow.Source != SourceLocal || !strings.Contains(resSlow.FallbackReason, "rerank") {
 		t.Fatalf("expected fail-open to local on timeout, got source=%q fallback=%q", resSlow.Source, resSlow.FallbackReason)
 	}
 
 	// 4. Disallowed redirect fails open cleanly without following.
-	mode = "redirect"
+	mode.Store("redirect")
 	resRedir := retriever.RetrieveWithContext(context.Background(), query)
 	if resRedir.Source != SourceLocal || !strings.Contains(resRedir.FallbackReason, "redirect") {
 		t.Fatalf("expected redirect fail-open, got source=%q fallback=%q", resRedir.Source, resRedir.FallbackReason)

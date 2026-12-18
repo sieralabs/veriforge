@@ -268,7 +268,7 @@ services:
       options: {max-size: "10m", max-file: "3"}
 
   reranker:
-    image: ghcr.io/ggml-org/llama.cpp:server
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b5197d09c3a2c93bd2b8348b4e9c1080975213ed101f3af1b96276f27ab9a30b
     profiles: ["reranker"]
     command:
       - -m
@@ -281,11 +281,11 @@ services:
       - --pooling
       - rank
       - --ctx-size
-      - "1024"
+      - "2048"
       - --batch-size
-      - "1024"
+      - "2048"
       - --ubatch-size
-      - "1024"
+      - "2048"
       - -np
       - "1"
       - -t

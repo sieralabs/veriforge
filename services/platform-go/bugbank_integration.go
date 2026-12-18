@@ -313,8 +313,7 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 			if client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, nil); err != nil {
 				log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
 					sanitizeForLog(err.Error()))
-			} else {
-				retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK)
+			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
 				_, _, monthlyCap := costGuard.Snapshot()
 				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, monthly_cap=$%.2f)",
 					sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, monthlyCap)

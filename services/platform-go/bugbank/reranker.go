@@ -22,6 +22,7 @@ const (
 	DefaultRerankTimeoutMs     = 30000
 	DefaultRerankMaxCandidates = 50
 	DefaultRerankMinScore      = 0.05
+	MaxRerankQueryRunes        = 1600 // ~400 tokens; keeps query+doc well inside --ctx-size 2048
 	maxRerankResponseBytes     = 4 * 1024 * 1024
 )
 
@@ -119,6 +120,9 @@ func NewHTTPReranker(cfg RerankConfig, httpClient *http.Client) (*HTTPReranker, 
 	if err != nil || strings.TrimSpace(parsed.Host) == "" {
 		return nil, errors.New("reranker URL is invalid")
 	}
+	if parsed.User != nil {
+		return nil, errors.New("reranker URL must not embed credentials in userinfo")
+	}
 
 	var apiKey string
 	if strings.TrimSpace(cfg.APIKeyFile) != "" || strings.TrimSpace(cfg.APIKey) != "" {
@@ -180,8 +184,19 @@ func isLocalOrInternalHost(host string) bool {
 	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
 		return true
 	}
-	// Single-label Compose service DNS names on internal platform_net (e.g. "reranker").
-	return !strings.Contains(host, ".") && !strings.Contains(host, ":")
+	// Single-label Compose service DNS names on internal platform_net (e.g.
+	// "reranker"). Require a leading ASCII letter so numeric/hex IPv4 encodings
+	// like 2130706433 or 0x7f000001 cannot slip through.
+	if host[0] < 'a' || host[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(host); i++ {
+		c := host[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+			return false
+		}
+	}
+	return host[len(host)-1] != '-'
 }
 
 // Name returns the reranker model identifier.
@@ -214,6 +229,9 @@ func (r *HTTPReranker) Rerank(ctx context.Context, query string, docs []RerankDo
 	}
 	if strings.TrimSpace(query) == "" {
 		return nil, errors.New("rerank query is empty")
+	}
+	if runes := []rune(query); len(runes) > MaxRerankQueryRunes {
+		query = string(runes[:MaxRerankQueryRunes])
 	}
 	if len(docs) == 0 {
 		return nil, nil
