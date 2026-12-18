@@ -3,6 +3,32 @@ import type { CliSummary, OpenReviewResult, ReviewFinding, Severity } from "./ty
 
 export const FAIL_ON_VALUES: readonly string[] = ["critical", "high", "medium", "low", "info", "never"];
 
+const FAIL_ON_ALIASES: Record<string, string> = Object.assign(Object.create(null), {
+  major: "high",
+  minor: "medium",
+  trivial: "low",
+  nitpick: "info",
+});
+
+export function normalizeFailOnValue(raw: string): string {
+  const lower = raw.trim().toLowerCase();
+  return FAIL_ON_ALIASES[lower] ?? lower;
+}
+
+const DISPLAY_SEVERITY_LABELS: Record<string, string> = Object.assign(Object.create(null), {
+  critical: "Critical",
+  high: "Major",
+  medium: "Minor",
+  low: "Trivial",
+  info: "Nitpick",
+});
+
+export function formatSeverityLabel(raw: string): string {
+  const cleaned = sanitizeLine(raw);
+  const mapped = DISPLAY_SEVERITY_LABELS[cleaned.trim().toLowerCase()];
+  return mapped ?? cleaned;
+}
+
 const MAX_SANITIZE_INPUT_CHARS = 65_536;
 
 /**
@@ -140,7 +166,7 @@ export function describeFinding(finding: ReviewFinding): string {
   const line = typeof finding.line === "number" ? finding.line : undefined;
   const location = file !== undefined && file.length > 0 ? `${file}${line !== undefined ? `:${line}` : ""}` : "<no file>";
   const title = sanitizeLine(String(finding.title ?? ""));
-  const severity = sanitizeLine(String(finding.severity ?? ""));
+  const severity = formatSeverityLabel(String(finding.severity ?? ""));
   return `${location}  [${severity}]  ${title}`;
 }
 
@@ -176,15 +202,27 @@ export function buildCliSummary(
   };
 }
 
+const DISPLAY_SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"] as const;
+
+function displaySeverityRank(finding: ReviewFinding): number {
+  if (!finding || typeof finding !== "object" || typeof finding.severity !== "string") {
+    return DISPLAY_SEVERITY_ORDER.length;
+  }
+  const normalized = finding.severity.trim().toLowerCase();
+  const idx = (DISPLAY_SEVERITY_ORDER as readonly string[]).indexOf(normalized);
+  return idx === -1 ? DISPLAY_SEVERITY_ORDER.length : idx;
+}
+
 export function formatHumanReport(result: OpenReviewResult): string {
   const lines: string[] = [];
   const findings = Array.isArray(result.findings) ? result.findings : [];
+  const orderedFindings = [...findings].sort((a, b) => displaySeverityRank(a) - displaySeverityRank(b));
 
-  if (findings.length === 0) {
+  if (orderedFindings.length === 0) {
     lines.push("No findings.");
   } else {
     lines.push("Findings:");
-    for (const finding of findings) {
+    for (const finding of orderedFindings) {
       if (!finding || typeof finding !== "object") {
         lines.push("  <malformed finding>");
         continue;
@@ -203,7 +241,7 @@ export function formatHumanReport(result: OpenReviewResult): string {
   const counts = severityCounts(findings);
   const countText = Object.entries(counts)
     .filter(([, count]) => count > 0)
-    .map(([severity, count]) => `${count} ${sanitizeLine(severity)}`)
+    .map(([severity, count]) => `${count} ${formatSeverityLabel(severity)}`)
     .join(", ");
   lines.push(
     findings.length === 0 ? "Summary: no findings" : `Summary: ${findings.length} finding(s)${countText ? ` (${countText})` : ""}`,

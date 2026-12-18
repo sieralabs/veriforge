@@ -331,21 +331,24 @@ describe('app-shell navigation model', () => {
     expect(GITHUB_APP_INSTALL_URL).toBe('https://github.com/apps/veriforge-code-review')
   })
 
-  it('exposes the streamlined 6-item primary sidebar + Settings utility group with 100% live routes', () => {
+  it('exposes the 8-item primary sidebar + Scopes & Organization settings bottom group with 100% live routes', () => {
     const primaryGroup = SHELL_NAV_GROUPS.find((group) => group.section === 'primary')
     const secondaryGroup = SHELL_NAV_GROUPS.find((group) => group.section === 'secondary')
 
     expect(primaryGroup?.items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
-      { id: 'dashboard', label: 'Overview', href: '/dashboard' },
-      { id: 'review', label: 'PR Reviews', href: '/review' },
-      { id: 'triage', label: 'Issues', href: '/triage' },
-      { id: 'secure', label: 'Security', href: '/secure' },
+      { id: 'triage', label: 'Triage', href: '/triage' },
+      { id: 'review', label: 'Review', href: '/review' },
+      { id: 'verify', label: 'Verify', href: '/verify' },
+      { id: 'secure', label: 'Secure', href: '/secure' },
       { id: 'workspace', label: 'Coding Agent', href: '/workspace' },
+      { id: 'automations', label: 'Automations', href: '/automations' },
+      { id: 'slack', label: 'Slack Bot', href: '/slack' },
       { id: 'analytics', label: 'Analytics', href: '/analytics' },
     ])
 
     expect(secondaryGroup?.items.map((item) => ({ id: item.id, label: item.label, href: item.href }))).toEqual([
-      { id: 'settings', label: 'Settings', href: '/settings' },
+      { id: 'scopes', label: 'Scopes', href: '/scopes' },
+      { id: 'settings', label: 'Organization settings', href: '/settings' },
     ])
   })
 
@@ -367,57 +370,52 @@ describe('app-shell navigation model', () => {
   })
 
   it('maps all live routes, sub-routes, and landing routes to expected parent active nav ids', () => {
-    expect(resolveActiveNavId({ page: 'dashboard' })).toBe('dashboard')
+    expect(resolveActiveNavId({ page: 'triage' })).toBe('triage')
     expect(resolveActiveNavId({ page: 'review' })).toBe('review')
     expect(resolveActiveNavId({ page: 'missed-findings' })).toBe('review')
-    expect(resolveActiveNavId({ page: 'triage' })).toBe('triage')
+    expect(resolveActiveNavId({ page: 'verify' })).toBe('verify')
+    expect(resolveActiveNavId({ page: 'dashboard' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'secure' })).toBe('secure')
-    expect(resolveActiveNavId({ page: 'verify' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'secure-attack-surface' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'secure-supply-chain' })).toBe('secure')
     expect(resolveActiveNavId({ page: 'workspace' })).toBe('workspace')
+    expect(resolveActiveNavId({ page: 'automations' })).toBe('automations')
+    expect(resolveActiveNavId({ page: 'slack' })).toBe('slack')
     expect(resolveActiveNavId({ page: 'analytics' })).toBe('analytics')
+    expect(resolveActiveNavId({ page: 'scopes' })).toBe('scopes')
     expect(resolveActiveNavId({ page: 'settings' })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'scopes' })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'automations' })).toBe('settings')
-    expect(resolveActiveNavId({ page: 'slack' })).toBe('settings')
     expect(resolveActiveNavId({ page: 'settings-billing' })).toBe('settings')
     expect(resolveActiveNavId({ page: 'login' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'signup' })).toBeUndefined()
     expect(resolveActiveNavId({ page: 'landing', notFound: false, pathname: '/' })).toBeUndefined()
   })
 
-  it('provides unified 4-tab Security subbar and 5-tab Settings subbar across all hub routes', () => {
-    const expectedSecurityTabs = [
+  it('provides unified 5-tab Secure subbar and 2-tab Organization settings subbar across hub routes', () => {
+    const expectedSecureTabs = [
+      { label: 'Repositories', href: '/dashboard' },
+      { label: 'Attack surface', href: '/secure/attack-surface' },
       { label: 'Deep Scan Findings', href: '/secure' },
-      { label: 'Verify Code', href: '/verify' },
-      { label: 'Attack Surface', href: '/secure/attack-surface' },
-      { label: 'Supply Chain', href: '/secure/supply-chain' },
+      { label: 'Supply Chain Protection', href: '/secure/supply-chain' },
+      { label: 'PR security reviews', href: '/review' },
     ]
-    const securityRoutes = [
-      { page: 'secure' as const, activeHref: '/secure' },
-      { page: 'verify' as const, activeHref: '/verify' },
+    const secureRoutes = [
+      { page: 'dashboard' as const, activeHref: '/dashboard' },
       { page: 'secure-attack-surface' as const, activeHref: '/secure/attack-surface' },
+      { page: 'secure' as const, activeHref: '/secure' },
       { page: 'secure-supply-chain' as const, activeHref: '/secure/supply-chain' },
     ]
-    for (const { page, activeHref } of securityRoutes) {
+    for (const { page, activeHref } of secureRoutes) {
       const tabs = resolveSubTabs({ page })
-      expect(tabs.map((t) => ({ label: t.label, href: t.href }))).toEqual(expectedSecurityTabs)
+      expect(tabs.map((t) => ({ label: t.label, href: t.href }))).toEqual(expectedSecureTabs)
       expect(tabs.filter((t) => t.isActive).map((t) => t.href)).toEqual([activeHref])
     }
 
     const expectedSettingsTabs = [
       { label: 'General', href: '/settings' },
-      { label: 'Review Rules', href: '/scopes' },
-      { label: 'Automations', href: '/automations' },
-      { label: 'Slack Bot', href: '/slack' },
       { label: 'Billing & API Keys', href: '/settings/billing' },
     ]
     const settingsRoutes = [
       { page: 'settings' as const, activeHref: '/settings' },
-      { page: 'scopes' as const, activeHref: '/scopes' },
-      { page: 'automations' as const, activeHref: '/automations' },
-      { page: 'slack' as const, activeHref: '/slack' },
       { page: 'settings-billing' as const, activeHref: '/settings/billing' },
     ]
     for (const { page, activeHref } of settingsRoutes) {
@@ -426,21 +424,24 @@ describe('app-shell navigation model', () => {
       expect(tabs.filter((t) => t.isActive).map((t) => t.href)).toEqual([activeHref])
     }
 
-    expect(resolveSubTabs({ page: 'dashboard' })).toEqual([])
+    expect(resolveSubTabs({ page: 'triage' })).toEqual([])
     expect(resolveSubTabs({ page: 'review' })).toEqual([])
     expect(resolveSubTabs({ page: 'missed-findings' })).toEqual([])
-    expect(resolveSubTabs({ page: 'triage' })).toEqual([])
+    expect(resolveSubTabs({ page: 'verify' })).toEqual([])
     expect(resolveSubTabs({ page: 'workspace' })).toEqual([])
+    expect(resolveSubTabs({ page: 'automations' })).toEqual([])
+    expect(resolveSubTabs({ page: 'slack' })).toEqual([])
     expect(resolveSubTabs({ page: 'analytics' })).toEqual([])
+    expect(resolveSubTabs({ page: 'scopes' })).toEqual([])
   })
 
-  it('mounts 6 main sidebar items + 2 utility items with active parent highlighting and hub sub-tabs', () => {
+  it('mounts 8 primary sidebar items + 3 bottom items with active parent highlighting and hub sub-tabs', () => {
     withInteractiveFakeDom(({ root }) => {
       const navigated: string[] = []
 
-      // 1. Security hub child route (/verify) highlights Security parent & renders 4 Security sub-tabs
-      const disposeVerify = mountAppShell(root as unknown as HTMLElement, {
-        route: { page: 'verify' },
+      // 1. Secure route (/secure) highlights Secure parent & renders 5 Secure sub-tabs
+      const disposeSecure = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'secure' },
         onNavigate: (path) => navigated.push(path),
         mountContent: () => {},
       })
@@ -450,15 +451,17 @@ describe('app-shell navigation model', () => {
       const primaryItems = groups[0]!.findAll((el) => el.classList.contains('vf-nav-item'))
       const utilityItems = groups[1]!.findAll((el) => el.classList.contains('vf-nav-item'))
       expect(primaryItems.map((el) => el.textContent)).toEqual([
-        'Overview',
-        'PR Reviews',
-        'Issues',
-        'Security',
+        'Triage',
+        'Review',
+        'Verify',
+        'Secure',
         'Coding Agent',
+        'Automations',
+        'Slack Bot',
         'Analytics',
       ])
       expect(groups[1]!.classList.contains('is-secondary')).toBe(true)
-      expect(utilityItems.map((el) => el.textContent)).toEqual(['Settings', 'Quick Docs'])
+      expect(utilityItems.map((el) => el.textContent)).toEqual(['Scopes', 'Organization settings', 'Quick Docs'])
 
       const activeNav = root.findAll((el) => el.classList.contains('vf-nav-item') && el.classList.contains('is-active'))
       expect(activeNav).toHaveLength(1)
@@ -467,21 +470,22 @@ describe('app-shell navigation model', () => {
 
       const secSubTabs = root.findAll((el) => el.classList.contains('vf-subtab'))
       expect(secSubTabs.map((el) => el.textContent)).toEqual([
+        'Repositories',
+        'Attack surface',
         'Deep Scan Findings',
-        'Verify Code',
-        'Attack Surface',
-        'Supply Chain',
+        'Supply Chain Protection',
+        'PR security reviews',
       ])
       expect(secSubTabs.filter((el) => el.classList.contains('is-active')).map((el) => el.textContent)).toEqual([
-        'Verify Code',
+        'Deep Scan Findings',
       ])
-      secSubTabs[2]!.dispatchEvent(makeEvent('click'))
+      secSubTabs[1]!.dispatchEvent(makeEvent('click'))
       expect(navigated).toEqual(['/secure/attack-surface'])
-      disposeVerify()
+      disposeSecure()
 
-      // 2. Settings hub child route (/scopes) highlights Settings parent & renders 5 Settings sub-tabs
-      const disposeScopes = mountAppShell(root as unknown as HTMLElement, {
-        route: { page: 'scopes' },
+      // 2. Organization settings billing route (/settings/billing) highlights Organization settings & renders 2 sub-tabs
+      const disposeBilling = mountAppShell(root as unknown as HTMLElement, {
+        route: { page: 'settings-billing' },
         onNavigate: (path) => navigated.push(path),
         mountContent: () => {},
       })
@@ -493,21 +497,15 @@ describe('app-shell navigation model', () => {
       expect(settingsActiveNav[0]!.dataset.navId).toBe('settings')
 
       const settingsSubTabs = root.findAll((el) => el.classList.contains('vf-subtab'))
-      expect(settingsSubTabs.map((el) => el.textContent)).toEqual([
-        'General',
-        'Review Rules',
-        'Automations',
-        'Slack Bot',
+      expect(settingsSubTabs.map((el) => el.textContent)).toEqual(['General', 'Billing & API Keys'])
+      expect(settingsSubTabs.filter((el) => el.classList.contains('is-active')).map((el) => el.textContent)).toEqual([
         'Billing & API Keys',
       ])
-      expect(settingsSubTabs.filter((el) => el.classList.contains('is-active')).map((el) => el.textContent)).toEqual([
-        'Review Rules',
-      ])
-      settingsSubTabs[3]!.dispatchEvent(makeEvent('click'))
-      expect(navigated).toEqual(['/secure/attack-surface', '/slack'])
-      disposeScopes()
+      settingsSubTabs[0]!.dispatchEvent(makeEvent('click'))
+      expect(navigated).toEqual(['/secure/attack-surface', '/settings'])
+      disposeBilling()
 
-      // 3. Missed Findings highlights PR Reviews parent cleanly without sub-tabs
+      // 3. Missed Findings highlights Review parent cleanly without sub-tabs
       const disposeMissed = mountAppShell(root as unknown as HTMLElement, {
         route: { page: 'missed-findings' },
         onNavigate: (path) => navigated.push(path),
@@ -551,25 +549,26 @@ describe('app-shell navigation model', () => {
       expect(meta).not.toHaveProperty('ctaHref')
     }
 
-    expect(pageMetaForRoute({ page: 'secure' })).toMatchObject({ eyebrow: 'Security', title: 'Deep Scan Findings' })
-    expect(pageMetaForRoute({ page: 'verify' })).toMatchObject({ eyebrow: 'Security', title: 'Verify Code' })
+    expect(pageMetaForRoute({ page: 'dashboard' })).toMatchObject({ eyebrow: 'Secure', title: 'Repositories' })
+    expect(pageMetaForRoute({ page: 'secure' })).toMatchObject({ eyebrow: 'Secure', title: 'Deep Scan Findings' })
+    expect(pageMetaForRoute({ page: 'verify' })).toMatchObject({ eyebrow: 'Workspace', title: 'Verify' })
     expect(pageMetaForRoute({ page: 'secure-attack-surface' })).toMatchObject({
-      eyebrow: 'Security',
-      title: 'Attack Surface',
+      eyebrow: 'Secure',
+      title: 'Attack surface',
     })
     expect(pageMetaForRoute({ page: 'secure-supply-chain' })).toMatchObject({
-      eyebrow: 'Security',
-      title: 'Supply Chain',
+      eyebrow: 'Secure',
+      title: 'Supply Chain Protection',
     })
     expect(pageMetaForRoute({ page: 'settings' })).toMatchObject({
-      eyebrow: 'Settings',
+      eyebrow: 'Organization settings',
       title: 'General',
     })
-    expect(pageMetaForRoute({ page: 'scopes' })).toMatchObject({ eyebrow: 'Settings', title: 'Review Rules' })
-    expect(pageMetaForRoute({ page: 'automations' })).toMatchObject({ eyebrow: 'Settings', title: 'Automations' })
-    expect(pageMetaForRoute({ page: 'slack' })).toMatchObject({ eyebrow: 'Settings', title: 'Slack Bot' })
+    expect(pageMetaForRoute({ page: 'scopes' })).toMatchObject({ eyebrow: 'Organization', title: 'Scopes' })
+    expect(pageMetaForRoute({ page: 'automations' })).toMatchObject({ eyebrow: 'Workspace', title: 'Automations' })
+    expect(pageMetaForRoute({ page: 'slack' })).toMatchObject({ eyebrow: 'Workspace', title: 'Slack Bot' })
     expect(pageMetaForRoute({ page: 'settings-billing' })).toMatchObject({
-      eyebrow: 'Settings',
+      eyebrow: 'Organization settings',
       title: 'Billing & API Keys',
     })
   })

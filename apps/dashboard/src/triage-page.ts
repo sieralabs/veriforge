@@ -110,9 +110,9 @@ const STATUS_LABELS = new Map<TriageStatus, string>([
 
 const SEVERITY_LABELS = new Map<TriageSeverity, string>([
   ['critical', 'Critical'],
-  ['high', 'High'],
-  ['medium', 'Medium'],
-  ['low', 'Low'],
+  ['high', 'Major'],
+  ['medium', 'Minor'],
+  ['low', 'Trivial'],
 ])
 
 const PRIORITY_LABELS = new Map<TriagePriority, string>([

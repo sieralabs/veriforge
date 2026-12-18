@@ -390,10 +390,10 @@ test("findings are printed with location, severity, title, and indented evidence
   });
 
   assert.equal(code, 1);
-  assert.match(stdout, /src\/app\.py:42  \[high\]  Hardcoded credential/);
+  assert.match(stdout, /src\/app\.py:42  \[Major\]  Hardcoded credential/);
   assert.match(stdout, /^ {6}password = 'hunter2'$/m);
-  assert.match(stdout, /src\/app\.py:7  \[low\]  Style nit/);
-  assert.match(stdout, /Summary: 2 finding\(s\) \(1 high, 1 low\)/);
+  assert.match(stdout, /src\/app\.py:7  \[Trivial\]  Style nit/);
+  assert.match(stdout, /Summary: 2 finding\(s\) \(1 Major, 1 Trivial\)/);
   assert.match(stdout, /Files reviewed: 2/);
   assert.match(stdout, /Model: muse-ember-1\.1 \(reviewed\)/);
   assert.match(stdout, /Job: open-0123456789abcdef01234567/);
@@ -647,7 +647,7 @@ test("null evidence does not crash the human report", async (t) => {
     fetchImpl: async () => new Response(JSON.stringify(completedResult(findings)), { status: 200, headers: { "content-type": "application/json" } }),
   });
   assert.equal(code, 0);
-  assert.match(stdout, /src\/app\.py  \[low\]  Nit/);
+  assert.match(stdout, /src\/app\.py  \[Trivial\]  Nit/);
 });
 
 test("ANSI escapes in server-derived text are stripped from human output", async (t) => {
@@ -1403,4 +1403,48 @@ test("report-bug returns exit 2 on HTTP errors and malformed responses", async (
   );
   assert.equal(malformed.code, 2);
   assert.match(malformed.stderr, /missing id or status/);
+});
+
+test("human review output renders findings strictly ordered critical -> high -> medium -> low -> info", async (t) => {
+  const dir = await makeRepo(t, { "app.ts": "export const x = 1;\n" });
+  await writeFile(path.join(dir, "app.ts"), "export const x = 2;\n");
+
+  const { code, stdout, stderr } = await runCliCaptured(["review", "--no-context", "--fail-on", "never"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify(
+          completedResult([
+            { severity: "low", file: "a.css", line: 1, title: "CSS hidden override" },
+            { severity: "medium", file: "b.go", line: 2, title: "Medium warning" },
+            { severity: "critical", file: "z.go", line: 3, title: "Proof digest defaults true" },
+            { severity: "high", file: "y.go", line: 4, title: "Blocking mutex on /healthz" },
+            { severity: "info", file: "c.md", line: 5, title: "Info note" },
+          ]),
+        ),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  });
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  const critIdx = stdout.indexOf("[Critical]");
+  const majorIdx = stdout.indexOf("[Major]");
+  const minorIdx = stdout.indexOf("[Minor]");
+  const trivialIdx = stdout.indexOf("[Trivial]");
+  const nitpickIdx = stdout.indexOf("[Nitpick]");
+  assert.ok(
+    critIdx !== -1 && critIdx < majorIdx && majorIdx < minorIdx && minorIdx < trivialIdx && trivialIdx < nitpickIdx,
+    `expected severity-first order, got:\n${stdout}`,
+  );
+  assert.match(stdout, /Summary: 5 finding\(s\) \(1 Critical, 1 Major, 1 Minor, 1 Trivial, 1 Nitpick\)/);
+
+  // --fail-on accepts head-to-head aliases (major -> high)
+  const majorFail = await runCliCaptured(["review", "--no-context", "--fail-on", "major"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify(completedResult([{ severity: "high", file: "y.go", line: 4, title: "Blocking mutex on /healthz" }])),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  });
+  assert.equal(majorFail.code, 1);
 });

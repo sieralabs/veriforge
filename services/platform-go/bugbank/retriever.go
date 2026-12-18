@@ -82,12 +82,14 @@ type QueryItem struct {
 // RetrievedEntry is one selected production bug-bank entry ready for prompt
 // injection and review result tracing.
 type RetrievedEntry struct {
-	ID         string
-	Class      string
-	Language   string
-	Similarity float64
-	Tokens     int
-	Hint       PromptHint
+	ID           string
+	Class        string
+	Language     string
+	Similarity   float64
+	Tokens       int
+	Hint         PromptHint
+	BaseSeverity string
+	ElevateOn    []string
 }
 
 // RetrievalResult holds the bounded, deduplicated, compressed entries selected
@@ -166,6 +168,12 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 		stored := entry
 		stored.Provenance = nil
 		stored.Embedding = nil
+		if len(entry.ElevateOn) > 0 {
+			stored.ElevateOn = make([]string, len(entry.ElevateOn))
+			for i, kw := range entry.ElevateOn {
+				stored.ElevateOn[i] = strings.ToLower(collapseWhitespace(kw))
+			}
+		}
 
 		byLang[stored.Language] = append(byLang[stored.Language], indexedEntry{
 			entry:  stored,
@@ -292,13 +300,19 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 		}
 		seenClass[classKey] = true
 		totalTokens += c.idx.tokens
+		var elevateOn []string
+		if len(c.idx.entry.ElevateOn) > 0 {
+			elevateOn = append([]string(nil), c.idx.entry.ElevateOn...)
+		}
 		selected = append(selected, RetrievedEntry{
-			ID:         c.idx.entry.ID,
-			Class:      c.idx.hint.Class,
-			Language:   c.idx.entry.Language,
-			Similarity: roundSimilarity(c.similarity),
-			Tokens:     c.idx.tokens,
-			Hint:       c.idx.hint,
+			ID:           c.idx.entry.ID,
+			Class:        c.idx.hint.Class,
+			Language:     c.idx.entry.Language,
+			Similarity:   roundSimilarity(c.similarity),
+			Tokens:       c.idx.tokens,
+			Hint:         c.idx.hint,
+			BaseSeverity: c.idx.entry.BaseSeverity,
+			ElevateOn:    elevateOn,
 		})
 	}
 
