@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -291,17 +292,17 @@ func newRetrievalCostGuardFromEnv(getenv func(string) string) *bugbank.CostGuard
 // (default OFF) onto retriever, reusing the worker-scoped costGuard across
 // production-bank reloads so in-flight reservations stay synchronized.
 func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard) {
+	configureRetrievalExtensionsWithClient(retriever, getenv, costGuard, nil)
+}
+
+func configureRetrievalExtensionsWithClient(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard, httpClient *http.Client) {
 	if retriever == nil || getenv == nil {
 		return
 	}
 	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(getenv)
 	if zeroGCfg.Enabled {
 		datasetDir := eval.DatasetDirFromEnv(getenv)
-		indexPath := strings.TrimSpace(zeroGCfg.IndexPath)
-		if indexPath == "" && datasetDir != "" {
-			safeModel := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(zeroGCfg.Model)
-			indexPath = filepath.Join(datasetDir, "bugbank-index", safeModel+".vfidx")
-		}
+		indexPath := bugbank.ResolveZeroGIndexPath(zeroGCfg, datasetDir)
 		if indexPath == "" {
 			log.Printf("veriforge platform: 0G embedding enabled but index path is empty; failing open to local retrieval")
 		} else if index, err := bugbank.LoadEmbeddingIndex(indexPath); err != nil {
@@ -311,7 +312,7 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 			if costGuard == nil {
 				costGuard = newRetrievalCostGuardFromEnv(getenv)
 			}
-			if client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, nil); err != nil {
+			if client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, httpClient); err != nil {
 				log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
 					sanitizeForLog(err.Error()))
 			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
@@ -386,6 +387,9 @@ func (w *reviewWorker) initBugBankFromEnv() {
 		w.bugBankCfg = bugbank.Config{}
 		w.bugBankDirSig = ""
 		w.bugBankDirSigKnown = false
+		w.bugBankIndexPath = ""
+		w.bugBankIndexSig = ""
+		w.bugBankIndexSigKnown = false
 		return
 	}
 	w.bugBankCfg = cfg
@@ -400,14 +404,27 @@ func (w *reviewWorker) initBugBankFromEnv() {
 	if w.retrievalCostGuard == nil {
 		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
 	}
-	configureRetrievalExtensions(res.retriever, os.Getenv, w.retrievalCostGuard)
+	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(os.Getenv)
+	indexPath := bugbank.ResolveZeroGIndexPath(zeroGCfg, eval.DatasetDirFromEnv(os.Getenv))
+	configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
 	if sigErr == nil {
 		w.bugBankDirSig = sig
 		w.bugBankDirSigKnown = true
 	}
+	w.bugBankIndexPath = indexPath
+	if zeroGCfg.Enabled && indexPath != "" {
+		if idxSig, idxErr := bugBankFileSignature(indexPath); idxErr == nil {
+			w.bugBankIndexSig = idxSig
+			w.bugBankIndexSigKnown = true
+		}
+	} else {
+		w.bugBankIndexSig = ""
+		w.bugBankIndexSigKnown = false
+	}
 	if res.retriever != nil {
 		log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
 			res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+		w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, os.Getenv)
 	}
 }
 
@@ -428,7 +445,28 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 		log.Printf("veriforge platform: bug-bank refresh signature error, keeping previous retriever (%s): %s", sanitizeForLog(w.bugBankCfg.ProductionDir), sanitizeForLog(sigErr.Error()))
 		return w.bugBank
 	}
+	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(os.Getenv)
+	indexPath := ""
+	if zeroGCfg.Enabled {
+		indexPath = bugbank.ResolveZeroGIndexPath(zeroGCfg, eval.DatasetDirFromEnv(os.Getenv))
+	}
 	if w.bugBankDirSigKnown && sig == w.bugBankDirSig {
+		if zeroGCfg.Enabled && indexPath != "" && w.bugBank != nil {
+			if idxSig, idxErr := bugBankFileSignature(indexPath); idxErr == nil {
+				if indexPath != w.bugBankIndexPath || !w.bugBankIndexSigKnown || idxSig != w.bugBankIndexSig {
+					if idxSig == "" {
+						w.bugBankIndexPath = indexPath
+						w.bugBankIndexSig = ""
+						w.bugBankIndexSigKnown = true
+					} else if w.reloadZeroGIndexLocked(zeroGCfg, indexPath, os.Getenv) {
+						w.bugBankIndexPath = indexPath
+						w.bugBankIndexSig = idxSig
+						w.bugBankIndexSigKnown = true
+					}
+				}
+			}
+			w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, os.Getenv)
+		}
 		return w.bugBank
 	}
 	res, err := loadBugBankRetrieverFromDir(w.bugBankCfg, bugbank.SeedEntries)
@@ -440,13 +478,24 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 	if w.retrievalCostGuard == nil {
 		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
 	}
-	configureRetrievalExtensions(res.retriever, os.Getenv, w.retrievalCostGuard)
+	configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
 	w.bugBankDirSig = sig
 	w.bugBankDirSigKnown = true
+	w.bugBankIndexPath = indexPath
+	if zeroGCfg.Enabled && indexPath != "" {
+		if idxSig, idxErr := bugBankFileSignature(indexPath); idxErr == nil {
+			w.bugBankIndexSig = idxSig
+			w.bugBankIndexSigKnown = true
+		}
+	} else {
+		w.bugBankIndexSig = ""
+		w.bugBankIndexSigKnown = false
+	}
 	w.bugBankReloadCount++
 	if res.retriever != nil {
 		log.Printf("veriforge platform: bug-bank retriever refreshed (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
 			res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), w.bugBankCfg.MinSimilarity, w.bugBankCfg.MaxEntries, w.bugBankCfg.MaxTokens)
+		w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, os.Getenv)
 	}
 	return w.bugBank
 }

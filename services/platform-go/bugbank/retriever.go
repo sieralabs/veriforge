@@ -231,6 +231,18 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 	}
 }
 
+// Clone returns a shallow copy of r sharing the immutable local index
+// structures (byLanguage, byID, idf, embedder) so optional retrieval
+// extensions such as a freshly built 0G embedding index can be attached on the
+// copy and swapped in atomically without mutating an active Retriever.
+func (r *Retriever) Clone() *Retriever {
+	if r == nil {
+		return nil
+	}
+	copied := *r
+	return &copied
+}
+
 // SetHybridRerankEnabled toggles zero-cost deterministic IDF-BM25 + RRF
 // code-symbol fusion over 0G embedding recall candidates. Must be called
 // during initialization before concurrent use.

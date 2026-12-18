@@ -1,6 +1,7 @@
 package bugbank
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -437,29 +438,252 @@ func (idx *EmbeddingIndex) SearchTopK(queryVec []float32, languages map[string]b
 	return hits
 }
 
-func validateAndNormalizeVector(vec []float32) ([]float32, error) {
-	if len(vec) == 0 {
-		return nil, errors.New("empty vector")
+// BatchEmbedder embeds a batch of production pattern texts into unit vectors
+// and returns the provider-reported token count.
+type BatchEmbedder interface {
+	EmbedBatch(ctx context.Context, texts []string) ([][]float32, int, error)
+}
+
+// IncrementalBuildResult reports the built index and reuse/embedding counts
+// from BuildEmbeddingIndexIncremental.
+type IncrementalBuildResult struct {
+	Index       *EmbeddingIndex
+	Reused      int
+	Embedded    int
+	Tokens      int
+	ListCostUSD float64
+	Changed     bool
+}
+
+// BuildEmbeddingIndexIncremental builds a production EmbeddingIndex for
+// entries, reusing unchanged entry vectors directly from existing when model,
+// language, and content hash match, and embedding only missing or modified
+// entries via embedder in batches of batchSize. Measurement and held-out
+// entries are strictly rejected before any network call.
+//
+// Unlike extracting a full copy of existing via VectorMap, reused vectors are
+// copied directly from existing's packed float32 buffer into the new packed
+// buffer to avoid doubling peak memory in bounded containers.
+func BuildEmbeddingIndexIncremental(
+	ctx context.Context,
+	model string,
+	existing *EmbeddingIndex,
+	entries []Entry,
+	embedder BatchEmbedder,
+	batchSize int,
+) (*IncrementalBuildResult, error) {
+	model = strings.TrimSpace(model)
+	if model == "" {
+		return nil, errors.New("embedding index model is required")
+	}
+	if batchSize <= 0 {
+		batchSize = DefaultZeroGEmbedBatchSize
+	}
+	if batchSize > 256 {
+		return nil, fmt.Errorf("embedding batch size %d out of range [1, 256]", batchSize)
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	sorted := append([]Entry(nil), entries...)
+	sort.Slice(sorted, func(i, j int) bool {
+		return sorted[i].ID < sorted[j].ID
+	})
+
+	// Strict production-only & held-out isolation check before any network call.
+	validEntries := make([]Entry, 0, len(sorted))
+	contentHashes := make([]string, 0, len(sorted))
+	seen := make(map[string]bool, len(sorted))
+	for _, entry := range sorted {
+		if entry.IsMeasurementOrHeldOut() {
+			return nil, fmt.Errorf("refusing to embed measurement or held-out entry %q into production index", entry.ID)
+		}
+		if err := entry.Validate(); err != nil {
+			return nil, fmt.Errorf("invalid production entry %q: %w", entry.ID, err)
+		}
+		if seen[entry.ID] {
+			return nil, fmt.Errorf("duplicate production entry id %q in embedding index", entry.ID)
+		}
+		seen[entry.ID] = true
+		validEntries = append(validEntries, entry)
+		contentHashes = append(contentHashes, EntryContentHash(entry))
+	}
+	if len(validEntries) == 0 {
+		return nil, errors.New("no production entries to embed")
+	}
+	if len(validEntries) > maxEmbedIndexEntries {
+		return nil, fmt.Errorf("embedding index entries %d exceeds max %d", len(validEntries), maxEmbedIndexEntries)
+	}
+
+	var existingRowByID map[string]int
+	var cachedDim int
+	canReuse := existing != nil && existing.model == model && existing.dim > 0 && existing.dim <= maxEmbedIndexDim &&
+		len(existing.vectors) == len(existing.entries)*existing.dim
+	if canReuse {
+		cachedDim = existing.dim
+		existingRowByID = make(map[string]int, len(existing.entries))
+		for row, meta := range existing.entries {
+			existingRowByID[meta.ID] = row
+		}
+	}
+
+	reusedRows := make([]int, len(validEntries))
+	for i := range reusedRows {
+		reusedRows[i] = -1
+	}
+	var toEmbedIdx []int
+	var toEmbedTexts []string
+	reused := 0
+	for i, entry := range validEntries {
+		if existingRowByID != nil {
+			if row, ok := existingRowByID[entry.ID]; ok {
+				meta := existing.entries[row]
+				if meta.Language == entry.Language && meta.ContentHash == contentHashes[i] {
+					reusedRows[i] = row
+					reused++
+					continue
+				}
+			}
+		}
+		toEmbedIdx = append(toEmbedIdx, i)
+		toEmbedTexts = append(toEmbedTexts, entry.EmbeddingText())
+	}
+
+	if len(toEmbedIdx) == 0 && canReuse && existing.Count() == len(validEntries) {
+		return &IncrementalBuildResult{
+			Index:   existing,
+			Reused:  reused,
+			Changed: false,
+		}, nil
+	}
+
+	dim := cachedDim
+	if reused == 0 {
+		dim = 0
+	}
+	totalTokens := 0
+	newVecs := make(map[int][]float32, len(toEmbedIdx))
+
+	if len(toEmbedIdx) > 0 {
+		if embedder == nil {
+			return nil, errors.New("embedding client is required for uncovered entries")
+		}
+		for start := 0; start < len(toEmbedIdx); start += batchSize {
+			if err := ctx.Err(); err != nil {
+				return nil, fmt.Errorf("embedding cancelled before batch %d: %w", start, err)
+			}
+			end := start + batchSize
+			if end > len(toEmbedIdx) {
+				end = len(toEmbedIdx)
+			}
+			batchVecs, tokens, batchErr := embedder.EmbedBatch(ctx, toEmbedTexts[start:end])
+			if batchErr != nil {
+				return nil, fmt.Errorf("embed batch %d..%d failed: %w", start, end, batchErr)
+			}
+			if len(batchVecs) != end-start {
+				return nil, fmt.Errorf("embed batch %d..%d returned %d vectors for %d inputs", start, end, len(batchVecs), end-start)
+			}
+			totalTokens += tokens
+			for offset, vec := range batchVecs {
+				if dim == 0 {
+					dim = len(vec)
+				}
+				if dim < 1 || dim > maxEmbedIndexDim {
+					return nil, fmt.Errorf("embedding index dim %d out of range [1, %d]", dim, maxEmbedIndexDim)
+				}
+				if len(vec) != dim {
+					return nil, fmt.Errorf("inconsistent embedding dim %d != %d", len(vec), dim)
+				}
+				newVecs[toEmbedIdx[start+offset]] = vec
+			}
+		}
+	}
+
+	if dim < 1 || dim > maxEmbedIndexDim {
+		return nil, fmt.Errorf("embedding index dim %d out of range [1, %d]", dim, maxEmbedIndexDim)
+	}
+	vectorBytes := int64(len(validEntries)) * int64(dim) * 4
+	if vectorBytes < 0 || vectorBytes > maxEmbedIndexVectorBytes {
+		return nil, fmt.Errorf("embedding index payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
+	}
+
+	metas := make([]EmbedIndexEntryMeta, len(validEntries))
+	packed := make([]float32, len(validEntries)*dim)
+	byLang := make(map[string][]int)
+
+	for i, entry := range validEntries {
+		var src []float32
+		if row := reusedRows[i]; row >= 0 {
+			offset := row * dim
+			src = existing.vectors[offset : offset+dim]
+		} else {
+			src = newVecs[i]
+		}
+		if len(src) != dim {
+			return nil, fmt.Errorf("entry %q vector dim %d != expected %d", entry.ID, len(src), dim)
+		}
+		dstOffset := i * dim
+		if err := copyNormalizedInto(packed[dstOffset:dstOffset+dim], src); err != nil {
+			return nil, fmt.Errorf("entry %q vector invalid: %w", entry.ID, err)
+		}
+		metas[i] = EmbedIndexEntryMeta{
+			ID:          entry.ID,
+			Language:    entry.Language,
+			ContentHash: contentHashes[i],
+		}
+		byLang[entry.Language] = append(byLang[entry.Language], i)
+	}
+
+	return &IncrementalBuildResult{
+		Index: &EmbeddingIndex{
+			model:      model,
+			dim:        dim,
+			entries:    metas,
+			vectors:    packed,
+			byLanguage: byLang,
+		},
+		Reused:      reused,
+		Embedded:    len(toEmbedIdx),
+		Tokens:      totalTokens,
+		ListCostUSD: EstimateEmbeddingCostUSD(model, totalTokens),
+		Changed:     true,
+	}, nil
+}
+
+func copyNormalizedInto(dst, src []float32) error {
+	if len(src) == 0 || len(dst) != len(src) {
+		return errors.New("empty or mismatched vector")
 	}
 	var normSq float64
-	for _, v := range vec {
+	for _, v := range src {
 		f := float64(v)
 		if math.IsNaN(f) || math.IsInf(f, 0) {
-			return nil, errors.New("non-finite component")
+			return errors.New("non-finite component")
 		}
 		normSq += f * f
 	}
 	norm := math.Sqrt(normSq)
 	if norm == 0 || math.IsNaN(norm) || math.IsInf(norm, 0) {
-		return nil, errors.New("zero or non-finite vector norm")
+		return errors.New("zero or non-finite vector norm")
 	}
-	out := make([]float32, len(vec))
-	for i, v := range vec {
+	for i, v := range src {
 		scaled := float32(float64(v) / norm)
 		if math.IsNaN(float64(scaled)) || math.IsInf(float64(scaled), 0) {
-			return nil, errors.New("normalized vector overflow")
+			return errors.New("normalized vector overflow")
 		}
-		out[i] = scaled
+		dst[i] = scaled
+	}
+	return nil
+}
+
+func validateAndNormalizeVector(vec []float32) ([]float32, error) {
+	if len(vec) == 0 {
+		return nil, errors.New("empty vector")
+	}
+	out := make([]float32, len(vec))
+	if err := copyNormalizedInto(out, vec); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
