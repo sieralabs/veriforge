@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-elementwise-clone-breaks-shared-aliases",
+  "bank": "production",
+  "language": "Python",
+  "class": "elementwise-clone-breaks-shared-aliases",
+  "category": "data-integrity",
+  "trigger": "Recursive clone helper copies each tensor occurrence independently without a memo dictionary.",
+  "guard_missing": "Track cloned objects in a memo map to preserve aliasing.",
+  "root_cause": "Cloning tensors elementwise without a memo map creates distinct copies, breaking shared mutation visibility.",
+  "example": "Cloning [t, t] elementwise produces two distinct tensors, breaking in-place mutation visibility.",
+  "fix_example": "Pass a memo dict keyed by object id to reuse cloned tensors for repeated references.",
+  "trap": "Not a bug when inputs are immutable or aliasing is never observed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "onnx/turnkeyml",
+    "pr_number": 359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/onnx/turnkeyml/pull/359#discussion_r4770249668 at src/turnkeyml/tools/export.py:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

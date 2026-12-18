@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-field-compared-without-none-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "nullable-field-compared-without-none-check",
+  "category": "error-handling",
+  "trigger": "Code compares an integer against a nullable database field that can be None",
+  "guard_missing": "Comparison does not check whether the nullable field is None first",
+  "root_cause": "Comparing an integer against a nullable database field without a None check raises TypeError when the value is NULL.",
+  "example": "Evaluating current_members >= max_members raises TypeError when max_members is NULL",
+  "fix_example": "Check that the nullable field is not None before comparing, or apply a default limit.",
+  "trap": "The field is guaranteed non-null by a prior check or database constraint.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "loLollipop/team-manage-refresh",
+    "pr_number": 151,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/loLollipop/team-manage-refresh/pull/151#discussion_r3083594896 at app/services/team.py:2386. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/loLollipop/team-manage-refresh/pull/156#discussion_r3091654587 at app/routes/admin.py:330. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/loLollipop/team-manage-refresh/pull/150#discussion_r3080494617 at app/services/team.py:399.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

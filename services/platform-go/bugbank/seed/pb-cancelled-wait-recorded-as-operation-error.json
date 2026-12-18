@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancelled-wait-recorded-as-operation-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancelled-wait-recorded-as-operation-error",
+  "category": "error-handling",
+  "trigger": "Semaphore or queue wait fails from context cancellation and is recorded as error.",
+  "guard_missing": "Check errors.Is(err, context.Canceled) before incrementing failure metrics or error counters.",
+  "root_cause": "Semaphore wait failure from context.Canceled is counted as result=error, conflating caller cancellation with cache failure.",
+  "example": "Cancelling a worker while waiting on a semaphore increments cache write error metrics.",
+  "fix_example": "if errors.Is(err, context.Canceled) { metrics.Inc(resultCanceled); return }",
+  "trap": "Caller cancellation is intentionally tracked as an operation failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/synthetic-monitoring-agent",
+    "pr_number": 2113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mem (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/synthetic-monitoring-agent/pull/2113#discussion_r4746934274 at internal/scraper/state.go:261.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

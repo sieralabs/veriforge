@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-error-guard-crashes-downstream-decode",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-error-guard-crashes-downstream-decode",
+  "category": "error-handling",
+  "trigger": "Async computation stops catching errors while downstream consumers assume success payloads.",
+  "guard_missing": "Catch errors into sentinel or guard downstream decoding against non-buffer values.",
+  "root_cause": "Removing try-catch and Error guard lets rejected async results crash TextDecoder.decode.",
+  "example": "Derived store calls TextDecoder.decode on async result after try-catch was removed.",
+  "fix_example": "Convert async errors into sentinel values and return null when decoding non-buffer error values.",
+  "trap": "Async framework guarantees transform callback only runs on resolved values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raviqqe/stak",
+    "pr_number": 3639,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/raviqqe/stak/pull/3639#discussion_r3144024577 at doc/src/stores/interpreter.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

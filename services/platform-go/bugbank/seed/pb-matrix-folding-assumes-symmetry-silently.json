@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-matrix-folding-assumes-symmetry-silently",
+  "bank": "production",
+  "language": "Python",
+  "class": "matrix-folding-assumes-symmetry-silently",
+  "category": "data-integrity",
+  "trigger": "Constant folding multiplies as row vector while runtime applies matrix to columns.",
+  "guard_missing": "Assert matrix symmetry before folding or transpose matrix for runtime multiplication.",
+  "root_cause": "Constant folding assumes symmetric MDS matrix without asserting, emitting wrong tables for non-symmetric ones.",
+  "example": "Non-symmetric MDS matrix silently produces invalid round constants without error.",
+  "fix_example": "Assert parsed MDS matrix equals its transpose before deriving tables and document symmetry.",
+  "trap": "Not a bug when matrix is guaranteed symmetric by construction and asserted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dusk-network/Poseidon252",
+    "pr_number": 282,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by moCello (MPL-2.0); verbatim comment not stored. Source: https://github.com/dusk-network/Poseidon252/pull/282#discussion_r3784382183 at assets/derive_optimized_constants.py:108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

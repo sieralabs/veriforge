@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-queue-timeout-caches-failure",
+  "bank": "production",
+  "language": "Rust",
+  "class": "local-queue-timeout-caches-failure",
+  "category": "data-integrity",
+  "trigger": "A request times out waiting for a local concurrency permit before contacting upstream.",
+  "guard_missing": "Only record negative cache or failure backoff when an upstream attempt fails.",
+  "root_cause": "Timeout includes local semaphore wait, recording negative failure cache even when no upstream request occurred.",
+  "example": "Semaphore wait expires before any HTTP call, yet negative caching suppresses lookups for one minute.",
+  "fix_example": "Return promptly on local queue timeout and only record failure backoff after an upstream attempt fails.",
+  "trap": "When local queue expiry is intentionally used to shed load per key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "txpipe/dolos",
+    "pr_number": 1674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hlolli (Apache-2.0); verbatim comment not stored. Source: https://github.com/txpipe/dolos/pull/1674#discussion_r4695621972 at crates/minibf/src/token_registry.rs:314.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-process-counter-desyncs-persisted-schedule",
+  "bank": "production",
+  "language": "Python",
+  "class": "in-process-counter-desyncs-persisted-schedule",
+  "category": "data-integrity",
+  "trigger": "Periodic task uses an in-process loop counter while total iterations persist across restarts.",
+  "guard_missing": "Derive the periodic schedule modulo from the persisted iteration count.",
+  "root_cause": "In-process iteration counter resets to zero on restart, desynchronizing periodic triggers from persisted history.",
+  "example": "Checking iteration % every_n_rounds == 0 with a local counter shifts the schedule after resuming.",
+  "fix_example": "Derive the periodic trigger count from the persisted state counter instead of a local counter.",
+  "trap": "The periodic cadence is intentionally scoped to each process invocation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Protocol-zero-0/evolution-kernel",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Protocol-zero-0/evolution-kernel/pull/13#discussion_r3236261553 at evolution_kernel/cli.py:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

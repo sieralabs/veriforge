@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-yaml-alias-causes-recursion-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "recursive-yaml-alias-causes-recursion-error",
+  "category": "error-handling",
+  "trigger": "A recursive YAML anchor or alias is traversed without cycle detection.",
+  "guard_missing": "Tracking visited nodes or catching RecursionError to report a structured config error.",
+  "root_cause": "Traversing YAML alias nodes without cycle detection raises an uncaught RecursionError on self-referential aliases.",
+  "example": "Traversing YAML like &loop [*loop] raises an uncaught RecursionError instead of a diagnostic.",
+  "fix_example": "Track visited node identities to detect cycles or convert RecursionError into ConfigError.",
+  "trap": "When the parser disables aliases or tracks visited node identities.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ros-tooling/generate_parameter_library",
+    "pr_number": 413,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ros-tooling/generate_parameter_library/pull/413#discussion_r4580225356 at generate_parameter_library_py/generate_parameter_library_py/validate_config.py:794.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

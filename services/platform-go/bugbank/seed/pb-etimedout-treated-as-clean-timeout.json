@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-etimedout-treated-as-clean-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "etimedout-treated-as-clean-timeout",
+  "category": "error-handling",
+  "trigger": "Error handler keeps any socket where net.Error.Timeout() is true.",
+  "guard_missing": "Distinguish ETIMEDOUT dead-peer errors from EAGAIN/EWOULDBLOCK transient timeouts.",
+  "root_cause": "net.Error.Timeout() treats kernel ETIMEDOUT as transient, pooling dead sockets.",
+  "example": "Read returns ETIMEDOUT after keepalive fails; Timeout() true keeps dead socket.",
+  "fix_example": "Check errors.Is(err, os.ErrDeadlineExceeded) instead of net.Error.Timeout() before pooling.",
+  "trap": "Caller always reconnects next attempt, treating ETIMEDOUT like EAGAIN.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grid-x/modbus",
+    "pr_number": 133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexjoedt (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/grid-x/modbus/pull/133#discussion_r3931222465 at tcpclient.go:307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

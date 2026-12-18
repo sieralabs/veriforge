@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-deletes-artifact-without-reverting-reference",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-deletes-artifact-without-reverting-reference",
+  "category": "data-integrity",
+  "trigger": "Remote push fails after local persistence, and error cleanup deletes generated key.",
+  "guard_missing": "Revert or avoid deleting local key when persisted manifest already references it.",
+  "root_cause": "Error cleanup deletes generated key seed after failed push without reverting local manifest reference.",
+  "example": "Command writes signing key into account manifest, fails pushing, and deletes the seed.",
+  "fix_example": "Only delete the generated seed if local manifest was not written or was rolled back.",
+  "trap": "Local manifest write is rolled back atomically before or alongside deleting generated artifact.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nsc",
+    "pr_number": 868,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jarema (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nsc/pull/868#discussion_r4935777163 at cmd/editscopedsk.go:440.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-lookup-error-triggers-unsafe-delete",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-lookup-error-triggers-unsafe-delete",
+  "category": "error-handling",
+  "trigger": "Ownership check ignores lookup error, defaulting to deleting a shared resource.",
+  "guard_missing": "Fail closed by skipping deletion and logging when ownership lookup fails.",
+  "root_cause": "Ignoring GetTask errors leaves externalSA false, deleting shared ServiceAccounts on transient DB failures.",
+  "example": "Transient DB error in GetTask leaves externalSA false, deleting shared ServiceAccount.",
+  "fix_example": "Check GetTask error, log it, and default externalSA true so failures skip deleting ServiceAccounts.",
+  "trap": "Not a bug if caller exclusively owns the resource.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "calypr/funnel",
+    "pr_number": 1392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/calypr/funnel/pull/1392#discussion_r3097650606 at compute/kubernetes/backend.go:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

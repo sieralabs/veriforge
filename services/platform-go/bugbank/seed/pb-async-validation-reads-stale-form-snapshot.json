@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-validation-reads-stale-form-snapshot",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-validation-reads-stale-form-snapshot",
+  "category": "ui-state",
+  "trigger": "Form inputs remain editable while an async pre-submit check runs on earlier snapshot.",
+  "guard_missing": "Inputs are not locked during request and state is not rechecked before submission.",
+  "root_cause": "Editable inputs during async pre-submit check cause confirmation hints and submission to use different snapshots.",
+  "example": "Confirmation dialog displays stale hints while final submit sends newly edited form values.",
+  "fix_example": "Disable form inputs while the async check runs, or discard stale results if inputs change.",
+  "trap": "Safe if form inputs are disabled while the async check is in flight.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-mssql",
+    "pr_number": 23316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/vscode-mssql/pull/23316#discussion_r4606635807 at extensions/mssql/src/webviews/pages/UserSurvey/userSurveyPage.tsx:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

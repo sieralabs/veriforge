@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-streaming-generator-leaks-unawaited-tasks",
+  "bank": "production",
+  "language": "Python",
+  "class": "streaming-generator-leaks-unawaited-tasks",
+  "category": "resource-lifecycle",
+  "trigger": "Async streaming generator spawns background tasks and exits early on client disconnect.",
+  "guard_missing": "Pending tasks are not cancelled and awaited in a finally block on exit.",
+  "root_cause": "Async streaming generator spawns background tasks without cancelling and awaiting them in finally on exit.",
+  "example": "Yielding progress from asyncio.create_task without try/finally leaves tasks running after disconnect.",
+  "fix_example": "Wrap task creation in try/finally to cancel pending tasks and await them before exiting.",
+  "trap": "Tasks are intentionally fire-and-forget or managed by an external task group.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "loLollipop/team-manage-refresh",
+    "pr_number": 162,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/loLollipop/team-manage-refresh/pull/162#discussion_r3121361856 at app/routes/admin.py:1353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

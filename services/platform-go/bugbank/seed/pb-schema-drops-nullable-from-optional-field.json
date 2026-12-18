@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-drops-nullable-from-optional-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "schema-drops-nullable-from-optional-field",
+  "category": "api-contract",
+  "trigger": "An optional schema field omits null from its type union when external payloads send null.",
+  "guard_missing": "Allow null alongside the base type on optional fields that receive JSON null.",
+  "root_cause": "Optional schema field omits null from its union, failing validation when upstream payloads send JSON null.",
+  "example": "Changing a Zod field from string-or-null to string rejects valid API responses containing null.",
+  "fix_example": "Include z.null() in the optional field union alongside z.string().",
+  "trap": "Not a bug when upstream guarantees the field is omitted rather than set to null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alumnium-hq/alumnium",
+    "pr_number": 435,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by p0deje (MIT); verbatim comment not stored. Source: https://github.com/alumnium-hq/alumnium/pull/435#discussion_r3854702937 at packages/typescript/src/llm/LchainSchema.ts:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

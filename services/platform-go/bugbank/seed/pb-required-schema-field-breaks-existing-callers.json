@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-required-schema-field-breaks-existing-callers",
+  "bank": "production",
+  "language": "Python",
+  "class": "required-schema-field-breaks-existing-callers",
+  "category": "api-contract",
+  "trigger": "Adding a required field without a default to a shared model breaks existing callers.",
+  "guard_missing": "Make the new field optional with a fallback default when unset.",
+  "root_cause": "Adding dc_precharge_target_current as a required Pydantic field breaks callers constructing DCEVChargeParams without it.",
+  "example": "Downstream implementations constructing the Pydantic model fail validation after a required field is added.",
+  "fix_example": "Make the new field Optional with None default and fall back to dc_target_current when unset.",
+  "trap": "Not a bug when all callers are updated in the same breaking release.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ecog-io/iso15118",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ikaratass (Apache-2.0); verbatim comment not stored. Source: https://github.com/ecog-io/iso15118/pull/233#discussion_r4250765592 at iso15118/shared/messages/datatypes.py:547.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

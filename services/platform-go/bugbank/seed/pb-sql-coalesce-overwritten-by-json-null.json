@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-coalesce-overwritten-by-json-null",
+  "bank": "production",
+  "language": "Go",
+  "class": "sql-coalesce-overwritten-by-json-null",
+  "category": "data-integrity",
+  "trigger": "SQL COALESCE only guards against SQL NULL, so JSONB literal null overwrites existing column data",
+  "guard_missing": "Convert JSON literal null bytes to SQL NULL before passing to COALESCE",
+  "root_cause": "SQL COALESCE only guards against SQL NULL, so JSONB literal null bytes overwrite existing data.",
+  "example": "Worker sends output null, passing non-empty bytes to COALESCE and blanking prior output",
+  "fix_example": "Convert JSON literal null bytes to SQL NULL before passing the parameter to COALESCE.",
+  "trap": "Upstream validation guarantees JSON payloads are never literal null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Duragraph/duragraph",
+    "pr_number": 243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Duragraph/duragraph/pull/243#discussion_r3951864489 at controlplane/endpoints/workers.go:320.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

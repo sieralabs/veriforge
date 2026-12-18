@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unused-cached-state-causes-drift",
+  "bank": "production",
+  "language": "Go",
+  "class": "unused-cached-state-causes-drift",
+  "category": "data-integrity",
+  "trigger": "Reconcile caches discovery results in a field that downstream code ignores and re-queries.",
+  "guard_missing": "Pass cached discovery result to downstream steps instead of re-querying live state.",
+  "root_cause": "Reconcile caches discovery results in a field downstream metrics ignore, re-querying live state instead.",
+  "example": "Reconcile sets `acceleratorOperators`, but metrics calls `IsOperatorSupported` again, risking intra-cycle drift.",
+  "fix_example": "Pass cached discovery result to downstream steps instead of re-querying live state.",
+  "trap": "Downstream step intentionally requires fresh state after a mutation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neutree-ai/neutree",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Yuyz0112 (Apache-2.0); verbatim comment not stored. Source: https://github.com/neutree-ai/neutree/pull/758#discussion_r4535368752 at internal/cluster/reconcile.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

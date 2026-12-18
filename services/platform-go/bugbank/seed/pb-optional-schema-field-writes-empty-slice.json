@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-schema-field-writes-empty-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-schema-field-writes-empty-slice",
+  "category": "api-contract",
+  "trigger": "An optional non-computed field is omitted by user but populated as empty list on read.",
+  "guard_missing": "Computed: true on the schema field or omitting empty slice on read.",
+  "root_cause": "An optional non-computed list field writes an empty slice on create and read, causing plan drift.",
+  "example": "Schema marks a list Optional without Computed, but Create and Read write [], causing plan drift.",
+  "fix_example": "Mark the schema field Computed: true or omit setting empty slices during read.",
+  "trap": "The field is marked Computed: true or left unset on read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vmware/terraform-provider-nsxt",
+    "pr_number": 2389,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yuanyouyao (MPL-2.0); verbatim comment not stored. Source: https://github.com/vmware/terraform-provider-nsxt/pull/2389#discussion_r4384516110 at nsxt/resource_nsxt_vpc_lb_service.go:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

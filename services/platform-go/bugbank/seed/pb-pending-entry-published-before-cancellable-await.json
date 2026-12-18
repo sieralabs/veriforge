@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pending-entry-published-before-cancellable-await",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pending-entry-published-before-cancellable-await",
+  "category": "concurrency",
+  "trigger": "A shared pending-operation entry is registered before a cancellable await",
+  "guard_missing": "Use a drop guard to clear the pending entry if the future is cancelled",
+  "root_cause": "Publishing pending entry before cancellable await leaves it stuck if the future is dropped.",
+  "example": "Dropping a request while waiting on a full channel leaves the pending entry stuck forever.",
+  "fix_example": "Use a Drop guard to clear the pending entry if the future is cancelled.",
+  "trap": "Registration happens after the fallible or cancellable enqueue succeeds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "believer-oss/ethos",
+    "pr_number": 645,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by itscoho (MIT); verbatim comment not stored. Source: https://github.com/believer-oss/ethos/pull/645#discussion_r4553478892 at friendshipper/src-tauri/src/repo/operations/status.rs:1055.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

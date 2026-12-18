@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-markdown-href-omits-quote-escape-xss",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "markdown-href-omits-quote-escape-xss",
+  "category": "security",
+  "trigger": "Markdown link URLs are interpolated into double-quoted href attributes without escaping quotes.",
+  "guard_missing": "Escape double quotes in attributes and reject dangerous URL schemes like javascript.",
+  "root_cause": "Interpolating markdown URLs into double-quoted href without escaping quotes or filtering schemes enables XSS.",
+  "example": "A crafted link URL containing a double quote breaks out of href to inject handlers.",
+  "fix_example": "Escape double quotes in href attributes and reject dangerous URL schemes like javascript.",
+  "trap": "Not a bug when rendered HTML is sanitized by DOMPurify or equivalent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/468#discussion_r4042103689 at forge-ui/static/app.js:2557.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

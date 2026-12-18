@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-replace-targets-first-closing-tag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "string-replace-targets-first-closing-tag",
+  "category": "ui-state",
+  "trigger": "Using single-match string replace on a closing tag injects content into nested elements.",
+  "guard_missing": "Target the last closing tag via lastIndexOf or append to a structured container.",
+  "root_cause": "Single-match string replace targets the first closing div, inserting content inside nested elements.",
+  "example": "Calling html.replace(\"</div>\", snippet) inserts content inside the first nested div instead of the outer wrapper.",
+  "fix_example": "Insert before the last closing div using lastIndexOf instead of replace.",
+  "trap": "Template is guaranteed to contain only one closing div tag.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alienx5499/SortVision",
+    "pr_number": 828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alienx5499/SortVision/pull/828#discussion_r3077568036 at SortVision/src/components/chatbot/assistantEngine/resolvers/localResponse.js:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-error-middleware-catches-unmatched-subpaths",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prefix-error-middleware-catches-unmatched-subpaths",
+  "category": "api-contract",
+  "trigger": "A client sends a request to an unmatched subpath under a prefix-mounted error handler",
+  "guard_missing": "Mount body parsing and error mapping per route instead of using prefix middleware",
+  "root_cause": "Prefix-mounted error middleware catches 413 errors from unmatched subpaths and reports the wrong size limit.",
+  "example": "Prefix middleware catches a 413 from an unhandled subpath and reports the wrong size limit",
+  "fix_example": "Wrap the route's own body parser to map size and parse errors directly.",
+  "trap": "Not a bug when the prefix middleware intentionally governs all subpaths with identical limits",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "piotr-agier/google-drive-mcp",
+    "pr_number": 235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotr-agier (MIT); verbatim comment not stored. Source: https://github.com/piotr-agier/google-drive-mcp/pull/235#discussion_r4237361419 at src/index.ts:1667.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

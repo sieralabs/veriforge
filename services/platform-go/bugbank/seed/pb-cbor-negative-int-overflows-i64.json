@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cbor-negative-int-overflows-i64",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cbor-negative-int-overflows-i64",
+  "category": "api-contract",
+  "trigger": "A CBOR integer type uses i64 for negative values below i64::MIN",
+  "guard_missing": "Use i128 or a wider signed type covering CBOR's full negative range",
+  "root_cause": "Epoch::Int uses i64, which cannot represent CBOR negative integers below i64::MIN.",
+  "example": "Decoding CBOR major type 1 with payload 2^63 overflows i64 and fails or loses precision.",
+  "fix_example": "Use i128 or a wider signed type covering CBOR's full negative integer range.",
+  "trap": "Protocol schema restricts integers to signed 64-bit bounds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anweiss/cddl",
+    "pr_number": 1001,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/anweiss/cddl/pull/1001#discussion_r4949454124 at src/codegen.rs:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-package-global-singleton-clobbers-multiple-instances",
+  "bank": "production",
+  "language": "Go",
+  "class": "package-global-singleton-clobbers-multiple-instances",
+  "category": "data-integrity",
+  "trigger": "Provider configuration stores client in a package-level global variable.",
+  "guard_missing": "Pass client instance through provider metadata instead of storing it globally.",
+  "root_cause": "Storing the OIDC client in a package-level singleton overwrites earlier instances across multiple provider aliases.",
+  "example": "Multiple provider aliases overwrite the shared global client, routing requests to the wrong server.",
+  "fix_example": "Return a provider meta struct with both clients from providerConfigure and pass it to resources.",
+  "trap": "Not a bug when only a single global instance can ever exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datadrivers/terraform-provider-nexus",
+    "pr_number": 587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/datadrivers/terraform-provider-nexus/pull/587#discussion_r3654979784 at internal/provider/main.go:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

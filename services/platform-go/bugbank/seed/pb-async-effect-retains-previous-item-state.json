@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-effect-retains-previous-item-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-effect-retains-previous-item-state",
+  "category": "ui-state",
+  "trigger": "An effect fetches data for a changing prop without resetting previous state",
+  "guard_missing": "State is not cleared at the start of the effect when the key changes",
+  "root_cause": "useEffect fetches new item data without clearing previous state, leaving stale data visible during navigation.",
+  "example": "A React hook fetches details for a selected item without resetting state, briefly showing stale data.",
+  "fix_example": "useEffect(() => { setData(null); fetchItem(id).then(setData); }, [id]);",
+  "trap": "Keeping previous data visible while loading is intentional with a loading indicator.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flatcar/nebraska",
+    "pr_number": 1712,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flatcar/nebraska/pull/1712#discussion_r4671694995 at frontend/src/utils/helpers.ts:280.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

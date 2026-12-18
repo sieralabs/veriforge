@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-string-includes-coerces-cast-nonstring-needle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "string-includes-coerces-cast-nonstring-needle",
+  "category": "api-contract",
+  "trigger": "String.prototype.includes is called with a non-string value cast as string.",
+  "guard_missing": "Check typeof needle === 'string' before calling haystack.includes(needle).",
+  "root_cause": "String.prototype.includes coerces a non-string needle cast as string, matching substrings of stringified values.",
+  "example": "Calling 'a123'.includes(123 as string) coerces 123 to '123' and returns true.",
+  "fix_example": "Check typeof needle === 'string' before calling haystack.includes(needle).",
+  "trap": "When the needle is already validated or narrowed to a string type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-powertools/powertools-lambda-typescript",
+    "pr_number": 5866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by svozza (MIT-0); verbatim comment not stored. Source: https://github.com/aws-powertools/powertools-lambda-typescript/pull/5866#discussion_r4423265511 at packages/jmespath/src/Functions.ts:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

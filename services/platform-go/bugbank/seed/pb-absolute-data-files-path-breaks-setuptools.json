@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-absolute-data-files-path-breaks-setuptools",
+  "bank": "production",
+  "language": "Python",
+  "class": "absolute-data-files-path-breaks-setuptools",
+  "category": "api-contract",
+  "trigger": "A setup script registers absolute source paths in setuptools data_files.",
+  "guard_missing": "Converting staged source paths to relative paths before passing them to data_files.",
+  "root_cause": "Registering absolute staging paths in setuptools data_files causes manifest validation to reject the build.",
+  "example": "Passing an absolute staging path to data_files makes egg_info and build_py reject the manifest.",
+  "fix_example": "Convert staged paths to relative paths for data_files while keeping absolute paths for file operations.",
+  "trap": "When paths are relative to the package root or setup.py directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ros-tooling/generate_parameter_library",
+    "pr_number": 419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ros-tooling/generate_parameter_library/pull/419#discussion_r4580373198 at generate_parameter_library_py/generate_parameter_library_py/setup_helper.py:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

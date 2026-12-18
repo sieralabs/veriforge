@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-domain-validator-accepts-empty-labels",
+  "bank": "production",
+  "language": "Go",
+  "class": "domain-validator-accepts-empty-labels",
+  "category": "api-contract",
+  "trigger": "Domain string contains consecutive dots or backslashes between otherwise valid labels.",
+  "guard_missing": "Reject empty labels and backslashes during domain validation.",
+  "root_cause": "Domain suffix validator accepts consecutive dots and backslashes, letting invalid DNS patterns pass startup checks.",
+  "example": "*cdn*.storage..example.com passes startup checks because only leading and trailing dots are rejected.",
+  "fix_example": "Reject empty domain labels and backslashes when validating redirect target domain suffixes.",
+  "trap": "A full RFC-compliant hostname parser already validates the domain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dependabot/proxy",
+    "pr_number": 385,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/dependabot/proxy/pull/385#discussion_r4757485455 at internal/handlers/egress_allowlist_defaults.go:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

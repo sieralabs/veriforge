@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-cleanup-before-input-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "path-cleanup-before-input-validation",
+  "category": "security",
+  "trigger": "Path normalization resolves dot-dot segments before validating the raw input string",
+  "guard_missing": "Validate the original uncleaned path or URL before calling filepath.Abs",
+  "root_cause": "Calling `filepath.Abs` resolves dot-dot segments before validation, stripping invalid segments and bypassing URL escape checks.",
+  "example": "filepath.Abs turns invalid%zz/../schema.json into schema.json, bypassing URL escape validation",
+  "fix_example": "Validate the raw uncleaned input string before calling `filepath.Abs` or path normalization.",
+  "trap": "Input is validated before any path cleaning or normalization runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pb33f/libopenapi-validator",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daveshanley (MIT); verbatim comment not stored. Source: https://github.com/pb33f/libopenapi-validator/pull/365#discussion_r4890575608 at helpers/schema_compiler.go:470.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

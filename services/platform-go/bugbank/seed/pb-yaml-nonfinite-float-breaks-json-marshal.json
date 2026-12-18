@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-nonfinite-float-breaks-json-marshal",
+  "bank": "production",
+  "language": "Go",
+  "class": "yaml-nonfinite-float-breaks-json-marshal",
+  "category": "api-contract",
+  "trigger": "YAML-decoded value containing +Inf or NaN is passed directly to json.Marshal",
+  "guard_missing": "Sanitize or reject non-finite floats before marshaling YAML data to JSON",
+  "root_cause": "Passing YAML-decoded `+Inf` or `NaN` floats directly to `json.Marshal` fails with an unsupported value error.",
+  "example": "Schema with maximum: .inf fails json.Marshal with unsupported value +Inf",
+  "fix_example": "Sanitize, drop, or explicitly reject non-finite floats before marshaling YAML-decoded values to JSON.",
+  "trap": "YAML decoder rejects non-finite floats or marshaler handles them.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pb33f/libopenapi-validator",
+    "pr_number": 343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daveshanley (MIT); verbatim comment not stored. Source: https://github.com/pb33f/libopenapi-validator/pull/343#discussion_r4588310531 at schema_validation/example_schema.go:169.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

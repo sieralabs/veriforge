@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-parse-error-skips-item",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-parse-error-skips-item",
+  "category": "error-handling",
+  "trigger": "Guarding item append with err == nil without handling the parse error",
+  "guard_missing": "Returning or propagating the parse error when parsing non-empty input fails",
+  "root_cause": "Guarding append with err == nil silently drops parse errors, leaving the cloned VM without keys.",
+  "example": "if err := key.Parse(input); err == nil { items = append(items, key) } silently drops invalid keys.",
+  "fix_example": "if err := key.Parse(raw); err != nil { return err }; publicKeys = append(publicKeys, key)",
+  "trap": "When malformed optional entries are intentionally skipped and logged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/packer-plugin-proxmox",
+    "pr_number": 354,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/packer-plugin-proxmox/pull/354#discussion_r3576586870 at builder/proxmox/clone/builder.go:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

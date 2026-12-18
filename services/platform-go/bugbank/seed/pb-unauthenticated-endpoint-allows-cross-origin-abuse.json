@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unauthenticated-endpoint-allows-cross-origin-abuse",
+  "bank": "production",
+  "language": "Go",
+  "class": "unauthenticated-endpoint-allows-cross-origin-abuse",
+  "category": "security",
+  "trigger": "Unauthenticated local endpoint uses wildcard CORS without origin or Sec-Fetch-Site checks.",
+  "guard_missing": "Enforce same-origin or Sec-Fetch-Site checks before state-changing or costly requests.",
+  "root_cause": "Unauthenticated local endpoint uses wildcard CORS, letting any webpage spend LLM credits.",
+  "example": "POST /chat with wildcard CORS lets any visited webpage spend LLM credits.",
+  "fix_example": "Enforce same-origin or Sec-Fetch-Site validation before executing state-changing or cost-incurring requests.",
+  "trap": "Endpoint is intentionally public, idempotent, and incurs no user-credential cost.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/468#discussion_r4042103693 at forge-ui/server.go:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "cors"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-cache-compute-races-concurrent-miss",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-cache-compute-races-concurrent-miss",
+  "category": "concurrency",
+  "trigger": "A mutex is released during cache miss computation and re-acquired only to store the result.",
+  "guard_missing": "Hold the lock across computation or use per-key single-flight deduplication.",
+  "root_cause": "Releasing a mutex during cache-miss computation lets concurrent misses compute and return divergent values.",
+  "example": "Two concurrent first requests both miss, compute different results, and return divergent values.",
+  "fix_example": "Hold the lock across computation or use per-key single-flight deduplication.",
+  "trap": "Not a bug when computation is pure, idempotent, and divergence is harmless.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 466,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/466#discussion_r4022634018 at forge-core/optimizer/memory_recall.go:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-accept-header",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-omits-accept-header",
+  "category": "data-integrity",
+  "trigger": "A proxy cache key omits the Accept header while forwarding it upstream",
+  "guard_missing": "Include the Accept header in the cache key or normalize it before caching",
+  "root_cause": "Omitting the Accept header from the proxy cache key serves one client's representation to clients expecting another.",
+  "example": "Two clients with different Accept headers share a cached response from the first request",
+  "fix_example": "Include the normalized Accept header in the cache key unless upstream responses are canonicalized.",
+  "trap": "Not a bug when upstream ignores Accept or responses are normalized to one representation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TechSquidTV/Cliparr",
+    "pr_number": 216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TechSquidTV/Cliparr/pull/216#discussion_r4171221670 at apps/server/src/providers/shared/mediaProxy.ts:1004.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

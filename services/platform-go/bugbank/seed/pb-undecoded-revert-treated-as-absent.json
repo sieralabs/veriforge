@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undecoded-revert-treated-as-absent",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undecoded-revert-treated-as-absent",
+  "category": "error-handling",
+  "trigger": "A contract call fails with an undecoded revert or transport error.",
+  "guard_missing": "Only rethrow when errorName is decoded instead of failing closed on unknown reverts.",
+  "root_cause": "Catch block only rethrows decoded reverts, treating undecoded reverts and transport errors as absent records.",
+  "example": "Catch block checks decoded errorName, treating undecoded reverts as missing records and returning stale fallback.",
+  "fix_example": "Remove catch fallback so any contract revert or transport error throws instead of falling back.",
+  "trap": "When the protocol guarantees undecoded reverts exclusively represent absent records.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snapshot-labs/snapshot.js",
+    "pr_number": 1230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wa0x6e (MIT); verbatim comment not stored. Source: https://github.com/snapshot-labs/snapshot.js/pull/1230#discussion_r3801163982 at src/utils/ens.ts:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

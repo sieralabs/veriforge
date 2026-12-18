@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-union-variant-mismatch",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-union-variant-mismatch",
+  "category": "api-contract",
+  "trigger": "Function accepts union-typed target and dispatches on input type without validating target variant.",
+  "guard_missing": "Check optional target parameter matches dispatched variant of primary input.",
+  "root_cause": "Indexing an optional union-typed target as a mapping without checking runtime variant raises `TypeError`.",
+  "example": "Function branches on list element type and indexes optional target as dict when target is object.",
+  "fix_example": "`if base_module is not None: if not isinstance(base_module, Mapping): raise TypeError(...)`",
+  "trap": "When caller contract guarantees both arguments share the same union variant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tanganke/fusion_bench",
+    "pr_number": 202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tanganke/fusion_bench/pull/202#discussion_r2768598990 at fusion_bench/method/simple_average.py:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

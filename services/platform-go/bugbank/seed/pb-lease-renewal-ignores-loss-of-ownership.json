@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lease-renewal-ignores-loss-of-ownership",
+  "bank": "production",
+  "language": "Python",
+  "class": "lease-renewal-ignores-loss-of-ownership",
+  "category": "concurrency",
+  "trigger": "Lease renewal swallows errors and ignores zero-row conditional update results.",
+  "guard_missing": "Check renewal errors and affected rows; revoke lease on zero.",
+  "root_cause": "Swallowing errors and zero-row results lets writer continue after losing lease.",
+  "example": "Another writer steals expired lease; original ignores zero rows, keeps writing.",
+  "fix_example": "Check renewal errors and returned rows, revoking local lease on zero.",
+  "trap": "Storage operation is idempotent without relying on exclusive lease ownership.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hydra-db/selfgraph",
+    "pr_number": 1740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by adityamishra-hydradb (Apache-2.0); verbatim comment not stored. Source: https://github.com/hydra-db/selfgraph/pull/1740#discussion_r4953314987 at src/selfgraph/stores/hydradb_cloud.py:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

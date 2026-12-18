@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numpy-array-truthiness-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "numpy-array-truthiness-check",
+  "category": "api-contract",
+  "trigger": "An array or array-backed object is evaluated directly in a boolean context.",
+  "guard_missing": "Use len(arr) == 0 or arr.size == 0 instead of bare truthiness.",
+  "root_cause": "Truthiness checks on NumPy-backed arrays raise ValueError in NumPy 2.2+ instead of returning False when empty.",
+  "example": "Checking if q: on an empty NumPy-backed quantity raises ValueError in NumPy 2.2+.",
+  "fix_example": "Check len(arr) == 0 or arr.size == 0 explicitly instead of using truthiness.",
+  "trap": "Not a bug when the variable is guaranteed to be a plain Python list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NeuralEnsemble/elephant",
+    "pr_number": 645,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kohlerca (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/NeuralEnsemble/elephant/pull/645#discussion_r2847568030 at elephant/statistics.py:344.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

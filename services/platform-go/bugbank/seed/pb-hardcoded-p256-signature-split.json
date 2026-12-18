@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-p256-signature-split",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-p256-signature-split",
+  "category": "api-contract",
+  "trigger": "Signature verification receives a larger curve like P-521 or EdDSA like Ed448",
+  "guard_missing": "No curve-size calculation for r/s split or raw pass-through for EdDSA",
+  "root_cause": "Splitting raw signatures at 32 bytes and DER-encoding assumes P-256, breaking larger curves and raw EdDSA.",
+  "example": "Verifier splits raw signature at 32 bytes and DER-encodes before checking curve or algorithm",
+  "fix_example": "size = (pub_key.curve.key_size + 7) // 8; r, s = sig[:size], sig[size:]; raw_sig if EdDSA else encode_dss_signature(r, s)",
+  "trap": "Codepath only accepts P-256 ECDSA signatures and rejects other algorithms upstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ecog-io/iso15118",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ikaratass (Apache-2.0); verbatim comment not stored. Source: https://github.com/ecog-io/iso15118/pull/233#discussion_r4250765516 at iso15118/shared/security.py:995.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

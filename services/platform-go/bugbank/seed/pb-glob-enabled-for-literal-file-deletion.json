@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-enabled-for-literal-file-deletion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "glob-enabled-for-literal-file-deletion",
+  "category": "api-contract",
+  "trigger": "Passing literal paths to glob-enabled delete expands metacharacters.",
+  "guard_missing": "Disable globbing for literal paths; enable only for explicit wildcards.",
+  "root_cause": "Enabling glob on literal paths expands metacharacters, matching unintended files.",
+  "example": "Deleting literal [a].js with glob enabled removes excluded a.js instead.",
+  "fix_example": "Disable globbing for literal-path deletions and enable it only for explicit wildcards.",
+  "trap": "All inputs are intentional glob patterns and never literal paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevExpress/DevExtreme",
+    "pr_number": 36872,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DevExpress/DevExtreme/pull/36872#discussion_r4826334845 at packages/nx-infra-plugin/src/executors/clean/clean.impl.ts:11.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

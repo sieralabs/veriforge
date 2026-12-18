@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deepcopy-fails-on-nonleaf-tensor",
+  "bank": "production",
+  "language": "Python",
+  "class": "deepcopy-fails-on-nonleaf-tensor",
+  "category": "api-contract",
+  "trigger": "copy.deepcopy is called on a PyTorch tensor with grad_fn (non-leaf tensor).",
+  "guard_missing": "Detach tensors before cloning or use a tensor-aware copy that preserves aliases.",
+  "root_cause": "Calling copy.deepcopy on non-leaf PyTorch tensors with grad_fn raises RuntimeError because PyTorch forbids deep-copying them.",
+  "example": "Running copy.deepcopy(inputs) on a layer gradient-tracked output raises RuntimeError.",
+  "fix_example": "Use a memoized tensor-aware clone that detaches tensors before cloning while preserving shared aliases.",
+  "trap": "Not a bug when inputs are guaranteed to be detached leaf tensors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "onnx/turnkeyml",
+    "pr_number": 359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/onnx/turnkeyml/pull/359#discussion_r4771036053 at src/turnkeyml/tools/discovery/discover.py:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

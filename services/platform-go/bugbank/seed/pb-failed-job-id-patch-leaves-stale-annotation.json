@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-job-id-patch-leaves-stale-annotation",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-job-id-patch-leaves-stale-annotation",
+  "category": "data-integrity",
+  "trigger": "Retry starts a new job, but failing to persist its ID leaves the old failed ID.",
+  "guard_missing": "Retry the metadata patch or clear stale job IDs when state transitions.",
+  "root_cause": "Failing to patch the new job ID leaves the old failed ID, causing premature node removal.",
+  "example": "A retry starts a new decommission job, patch fails, and downstream checks read the old finished job.",
+  "fix_example": "Retry the metadata patch on failure, or clear stale job IDs when not LEFT.",
+  "trap": "The new job ID is persisted atomically or stale annotations are ignored by state checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k8ssandra/cass-operator",
+    "pr_number": 1030,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rzvoncek (Apache-2.0); verbatim comment not stored. Source: https://github.com/k8ssandra/cass-operator/pull/1030#discussion_r4611480878 at pkg/reconciliation/decommission_node.go:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

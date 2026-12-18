@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deterministic-unmarshal-error-naks-message",
+  "bank": "production",
+  "language": "Go",
+  "class": "deterministic-unmarshal-error-naks-message",
+  "category": "error-handling",
+  "trigger": "Returning a transport error on deterministic JSON unmarshal failure causes redelivery.",
+  "guard_missing": "Acknowledge and permanently fail the job on deterministic decoding errors.",
+  "root_cause": "Returning acked=false on deterministic json.Unmarshal failure triggers infinite message redelivery.",
+  "example": "Invalid command JSON fails json.Unmarshal, returning an error that triggers endless NAKs.",
+  "fix_example": "Fail the run permanently and acknowledge the message on deterministic decoding failure.",
+  "trap": "Payload errors are transient or the broker dead-letters after one failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Duragraph/duragraph",
+    "pr_number": 236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Duragraph/duragraph/pull/236#discussion_r3889563642 at controlplane/worker/runner.go:384. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Duragraph/duragraph/pull/234#discussion_r3889520529 at controlplane/worker/runner.go:371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

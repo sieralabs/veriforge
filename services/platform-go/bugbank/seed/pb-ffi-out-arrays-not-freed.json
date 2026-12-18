@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-out-arrays-not-freed",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-out-arrays-not-freed",
+  "category": "resource-lifecycle",
+  "trigger": "An FFI call allocates out-pointer arrays that the caller never frees",
+  "guard_missing": "Free caller-owned C out-pointer arrays with the library's free function",
+  "root_cause": "FFI call allocates out-pointer arrays for the caller that are never freed after scanning.",
+  "example": "Calling a C introspection function that allocates name and flag arrays leaks both on every invocation.",
+  "fix_example": "Free both caller-owned out-pointer arrays with g_free after reading them.",
+  "trap": "C function returns pointers into static or object-owned memory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/once-campfire-rust",
+    "pr_number": 21,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/once-campfire-rust/pull/21#discussion_r4139092184 at crates/storage/src/vips.rs:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

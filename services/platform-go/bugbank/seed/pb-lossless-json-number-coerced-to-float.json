@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lossless-json-number-coerced-to-float",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lossless-json-number-coerced-to-float",
+  "category": "data-integrity",
+  "trigger": "Recursive normalizer converts arbitrary-precision lossless JSON numbers into IEEE-754 floats",
+  "guard_missing": "Preserve lossless number wrappers in opaque JSON fields instead of coercing",
+  "root_cause": "Recursively coercing LosslessNumber values to IEEE-754 floats rounds arbitrary-precision numbers in opaque JSON fields.",
+  "example": "Converting a 30-digit decimal string in an opaque config field rounds it on save",
+  "fix_example": "Preserve LosslessNumber wrappers in opaque JSON fields and coerce only typed numeric fields.",
+  "trap": "Fields where IEEE-754 float precision is explicitly required by the schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wanaku-ai/wanaku",
+    "pr_number": 2399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orpiske (Apache-2.0); verbatim comment not stored. Source: https://github.com/wanaku-ai/wanaku/pull/2399#discussion_r4929850770 at ui/admin/src/hooks/api/use-evaluators.ts:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

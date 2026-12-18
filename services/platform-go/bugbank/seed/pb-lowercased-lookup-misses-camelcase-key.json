@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lowercased-lookup-misses-camelcase-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lowercased-lookup-misses-camelcase-key",
+  "category": "api-contract",
+  "trigger": "Lookup lowercases and strips spaces from display name to index camelCase object keys",
+  "guard_missing": "Canonicalize both lookup key and target keys or store canonical keys directly",
+  "root_cause": "Lookup lowercases and strips spaces from a display name to index camelCase keys, returning undefined.",
+  "example": "Indexing DATA[name.toLowerCase().replace(/\\s+/g, \"\")] returns undefined when DATA uses camelCase keys like mergeSort",
+  "fix_example": "Canonicalize both lookup and target keys when matching, or store canonical keys directly.",
+  "trap": "Not a bug if all dictionary keys are already lowercase without separators.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alienx5499/SortVision",
+    "pr_number": 828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alienx5499/SortVision/pull/828#discussion_r3077568176 at SortVision/src/components/chatbot/assistantEngine/contextResponses.js:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

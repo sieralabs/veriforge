@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-depth-first-dom-next-escapes-subtree",
+  "bank": "production",
+  "language": "Go",
+  "class": "depth-first-dom-next-escapes-subtree",
+  "category": "api-contract",
+  "trigger": "A subtree traversal uses a document-wide Next helper instead of NextSibling.",
+  "guard_missing": "Iterate FirstChild and NextSibling to stay bounded within the target container element.",
+  "root_cause": "Subtree loop advances with document-wide htmlnode.Next, escaping head and traversing into body.",
+  "example": "Using htmlnode.Next from HeadNode continues past head into body and mutates unrelated elements.",
+  "fix_example": "Iterate FirstChild and NextSibling to stay bounded within the head element.",
+  "trap": "Not a bug when the traversal intentionally walks the entire remaining document.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ampproject/amppackager",
+    "pr_number": 451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jridgewell (Apache-2.0); verbatim comment not stored. Source: https://github.com/ampproject/amppackager/pull/451#discussion_r469658501 at transformer/transformers/ampruntimejs.go:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

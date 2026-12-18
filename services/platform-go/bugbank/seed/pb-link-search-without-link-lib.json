@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-link-search-without-link-lib",
+  "bank": "production",
+  "language": "Rust",
+  "class": "link-search-without-link-lib",
+  "category": "api-contract",
+  "trigger": "Build script emits rustc-link-search path without emitting rustc-link-lib for the library",
+  "guard_missing": "Emit rustc-link-lib directive alongside rustc-link-search for each required dependency",
+  "root_cause": "Emitting `rustc-link-search` without `rustc-link-lib` adds the search path but never links the library.",
+  "example": "Windows probe adds library search directory but omits rustc-link-lib, causing undefined symbols",
+  "fix_example": "Emit `rustc-link-lib` alongside `rustc-link-search` for each required dependency library.",
+  "trap": "Library is linked elsewhere via pkg-config or another crate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "parallaxsecond/rust-tss-esapi",
+    "pr_number": 651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/parallaxsecond/rust-tss-esapi/pull/651#discussion_r3327387415 at tss-esapi-sys/build.rs:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

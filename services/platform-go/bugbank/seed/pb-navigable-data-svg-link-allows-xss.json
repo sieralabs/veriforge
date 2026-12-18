@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-navigable-data-svg-link-allows-xss",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "navigable-data-svg-link-allows-xss",
+  "category": "security",
+  "trigger": "An unvalidated image/svg+xml attachment is rendered inside a clickable data URI anchor",
+  "guard_missing": "Allowlisting safe raster MIME types before wrapping media in navigable links",
+  "root_cause": "Wrapping unvalidated image/svg+xml media in a navigable data URI anchor executes embedded scripts on top-level navigation.",
+  "example": "Clicking a data:image/svg+xml link opens a top-level document that executes embedded scripts",
+  "fix_example": "Allowlist safe raster MIME types for inline links and route SVG attachments to a download link.",
+  "trap": "The MIME type is strictly validated to raster formats before rendering",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 538,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/538#discussion_r4151038269 at forge-ui/static/app.js:1241.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

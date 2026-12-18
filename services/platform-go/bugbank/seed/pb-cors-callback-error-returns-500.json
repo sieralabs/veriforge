@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-cors-callback-error-returns-500",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cors-callback-error-returns-500",
+  "category": "api-contract",
+  "trigger": "Passing an Error to a CORS origin callback without custom error middleware",
+  "guard_missing": "Return callback(null, false) or handle CORS errors as 403 responses",
+  "root_cause": "Passing an Error to the CORS origin callback causes Express to return HTTP 500 instead of 403.",
+  "example": "Disallowed origins trigger an unhandled Express error and return HTTP 500",
+  "fix_example": "Return callback(null, false) for disallowed origins or add error middleware mapping CORS errors to 403.",
+  "trap": "Not a bug when dedicated Express error middleware maps CORS errors to 403.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alienx5499/SortVision",
+    "pr_number": 828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alienx5499/SortVision/pull/828#discussion_r3077832037 at SortVision/server/index.js:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "cors"
+    ]
+  }
+}

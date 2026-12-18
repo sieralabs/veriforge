@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signature-verify-hardcodes-hash-and-split",
+  "bank": "production",
+  "language": "Python",
+  "class": "signature-verify-hardcodes-hash-and-split",
+  "category": "api-contract",
+  "trigger": "XML signature verification hardcodes SHA-256 digests and 32-byte signature splitting.",
+  "guard_missing": "Select digest and signature decoding format from signed algorithm URIs.",
+  "root_cause": "Hardcoding SHA-256 and 32-byte splits breaks P-521, Ed448, SHA-512, and SHAKE256 verification.",
+  "example": "Valid P-521 or Ed448 signatures fail because raw bytes are split at 32.",
+  "fix_example": "Select digest and signature algorithms from SignatureMethod and DigestMethod URIs in SignedInfo.",
+  "trap": "Not a bug when profile restricts signatures to ECDSA P-256 with SHA-256.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ecog-io/iso15118",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ikaratass (Apache-2.0); verbatim comment not stored. Source: https://github.com/ecog-io/iso15118/pull/233#discussion_r4250821496 at iso15118/shared/security.py:1012.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

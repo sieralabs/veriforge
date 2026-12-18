@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-activeelement-null-dereference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-activeelement-null-dereference",
+  "category": "error-handling",
+  "trigger": "Code accesses `.shadowRoot` on `getActiveElement()` without checking for a null return.",
+  "guard_missing": "Use optional chaining or a null check before accessing properties on `getActiveElement()`.",
+  "root_cause": "Code accesses shadowRoot on getActiveElement() without a null check, throwing a TypeError when null.",
+  "example": "`activeElement.shadowRoot?.activeElement` throws a TypeError when `getActiveElement()` returns null.",
+  "fix_example": "Use optional chaining `activeElement?.shadowRoot?.activeElement` before dereferencing properties.",
+  "trap": "The helper guarantees a non-null fallback element such as document.body.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevExpress/DevExtreme",
+    "pr_number": 37056,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pharret31 (NOASSERTION); verbatim comment not stored. Source: https://github.com/DevExpress/DevExtreme/pull/37056#discussion_r4943820513 at packages/devextreme/js/__internal/core/utils/dom.ts:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

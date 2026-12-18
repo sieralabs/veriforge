@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lambda-callback-invoked-multiple-times",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lambda-callback-invoked-multiple-times",
+  "category": "api-contract",
+  "trigger": "Lambda handler invokes callback in async callback without return and synchronously.",
+  "guard_missing": "Invoke callback once on completion or error, returning early.",
+  "root_cause": "Handler invokes callback synchronously and inside async callback without returning on error.",
+  "example": "Handler calls callback(err) without return, then callback(null, res) and sync callback.",
+  "fix_example": "Return early after `callback(error)` and remove synchronous `callback` outside async handler.",
+  "trap": "Runtime ignores extra callbacks and no async work races response.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pact-foundation/pact-js",
+    "pr_number": 1769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pact-foundation/pact-js/pull/1769#discussion_r3186207239 at regression/v2/serverless/provider/index.js:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

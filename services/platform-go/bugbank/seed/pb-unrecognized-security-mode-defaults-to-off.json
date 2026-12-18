@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unrecognized-security-mode-defaults-to-off",
+  "bank": "production",
+  "language": "Go",
+  "class": "unrecognized-security-mode-defaults-to-off",
+  "category": "security",
+  "trigger": "A typo or invalid value is configured for a security or authorization mode.",
+  "guard_missing": "Reject unrecognized mode values at startup instead of falling through to default off.",
+  "root_cause": "Switch default branch silently maps unrecognized security mode strings to off, disabling authorization checks.",
+  "example": "Switch statement normalizes known enforcement modes and uses a default branch returning disabled.",
+  "fix_example": "Accept empty or explicit off values, and return an error for unrecognized mode strings.",
+  "trap": "When mode is a non-security display preference where unknown values safely use default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/blob-csi-driver",
+    "pr_number": 2727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/blob-csi-driver/pull/2727#discussion_r4420011375 at pkg/blob/blob.go:1360.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

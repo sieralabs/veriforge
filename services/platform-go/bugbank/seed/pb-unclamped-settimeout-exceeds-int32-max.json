@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclamped-settimeout-exceeds-int32-max",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unclamped-settimeout-exceeds-int32-max",
+  "category": "api-contract",
+  "trigger": "A caller passes a finite timeout exceeding 2147483647 milliseconds to setTimeout",
+  "guard_missing": "Clamp timeout values to the 32-bit signed integer maximum before scheduling timers",
+  "root_cause": "Finite timeouts above 2^31-1 overflow setTimeout's 32-bit signed integer delay and clamp to ~1ms.",
+  "example": "Passing a 3e9 ms timeout overflows setTimeout and aborts the request on the next tick",
+  "fix_example": "Math.min(timeout, 2_147_483_647) before passing timeout to setTimeout.",
+  "trap": "Not a bug when timeouts are bounded to smaller durations by schema validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snapshot-labs/snapshot.js",
+    "pr_number": 1225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wa0x6e (MIT); verbatim comment not stored. Source: https://github.com/snapshot-labs/snapshot.js/pull/1225#discussion_r3747958801 at src/utils/provider.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

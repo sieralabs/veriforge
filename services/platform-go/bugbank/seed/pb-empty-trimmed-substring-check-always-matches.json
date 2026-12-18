@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-trimmed-substring-check-always-matches",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-trimmed-substring-check-always-matches",
+  "category": "api-contract",
+  "trigger": "Substring check passes a trimmed string that can become empty after replacing delimiters.",
+  "guard_missing": "No non-empty check on the trimmed needle before calling includes.",
+  "root_cause": "Replacing delimiters and trimming can produce an empty needle, making `includes` always return true.",
+  "example": "Checking if a path includes its slash-stripped trimmed version returns true for slashes.",
+  "fix_example": "Strip leading and trailing slashes, then check `diff !== \"\" && !diff.includes(\"/\")`.",
+  "trap": "Not a bug if the trimmed needle is verified non-empty before calling includes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inrupt/solid-client-js",
+    "pr_number": 2059,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeswr (MIT); verbatim comment not stored. Source: https://github.com/inrupt/solid-client-js/pull/2059#discussion_r1250700299 at src/resource/solidDataset.ts:842.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

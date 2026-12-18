@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negation-constraint-skips-target-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "negation-constraint-skips-target-validation",
+  "category": "api-contract",
+  "trigger": "A constrained negation operator only checks that the controller fails",
+  "guard_missing": "Validate the target type independently before negating the controller",
+  "root_cause": "Negation validator only checks that the controller fails, skipping validation of the target type.",
+  "example": "Validating against `int .ne 1` only checks `!= 1` and accepts a string.",
+  "fix_example": "Validate the target type independently before negating the controller match.",
+  "trap": "Target type is already guaranteed by a prior validation pass.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anweiss/cddl",
+    "pr_number": 1000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/anweiss/cddl/pull/1000#discussion_r4949022212 at src/validator/json.rs:2553.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

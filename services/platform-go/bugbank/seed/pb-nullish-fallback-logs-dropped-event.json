@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullish-fallback-logs-dropped-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullish-fallback-logs-dropped-event",
+  "category": "error-handling",
+  "trigger": "A pipeline returns undefined for dropped items, and the caller falls back with nullish coalescing.",
+  "guard_missing": "Check for undefined before logging saved status instead of falling back to the raw input.",
+  "root_cause": "Nullish fallback treats undefined from dropped events as valid, logging dropped items as saved with incomplete metadata.",
+  "example": "const out = await process(ev); logSaved(out ?? ev); logs dropped events as saved.",
+  "fix_example": "if (out === undefined) { logDropped(input); return; } logSaved(out);",
+  "trap": "When the pipeline only returns undefined on no-op and logging the input is intentional.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "segmentio/analytics-react-native",
+    "pr_number": 1326,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by didiergarcia (MIT); verbatim comment not stored. Source: https://github.com/segmentio/analytics-react-native/pull/1326#discussion_r3959462142 at packages/core/src/analytics.ts:735.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

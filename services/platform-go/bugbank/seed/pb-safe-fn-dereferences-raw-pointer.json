@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-safe-fn-dereferences-raw-pointer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "safe-fn-dereferences-raw-pointer",
+  "category": "api-contract",
+  "trigger": "A safe function accepts a raw pointer and dereferences it inside an unsafe block.",
+  "guard_missing": "Marking the function unsafe or accepting a validated NonNull wrapper.",
+  "root_cause": "Safe function accepts an arbitrary raw pointer and passes it to FFI without unsafe contract.",
+  "example": "A helper takes *mut T without unsafe fn, letting safe callers pass dangling pointers.",
+  "fix_example": "Mark the function unsafe fn with documented pointer validity preconditions, or accept NonNull.",
+  "trap": "Function is marked unsafe with documented pointer validity invariants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RDMA-Rust/sideway",
+    "pr_number": 101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/RDMA-Rust/sideway/pull/101#discussion_r3005609393 at src/ibverbs/queue_pair.rs:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

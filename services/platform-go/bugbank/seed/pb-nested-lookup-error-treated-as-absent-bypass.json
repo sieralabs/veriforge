@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-lookup-error-treated-as-absent-bypass",
+  "bank": "production",
+  "language": "Go",
+  "class": "nested-lookup-error-treated-as-absent-bypass",
+  "category": "api-contract",
+  "trigger": "A parent path is a scalar instead of a map, causing nested lookup to error",
+  "guard_missing": "Propagating or rejecting type-mismatch errors from nested map lookups instead of ignoring them",
+  "root_cause": "Checking err == nil && found ignores type-mismatch errors from nested lookups, letting scalar parents bypass.",
+  "example": "Checking err == nil && found lets a scalar parent overwrite a protected nested map",
+  "fix_example": "Return an error when nested field lookup returns a non-nil error before checking found.",
+  "trap": "When schema validation has already verified all intermediate parent nodes are maps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neutree-ai/neutree",
+    "pr_number": 767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/neutree-ai/neutree/pull/767#discussion_r4561509967 at internal/cluster/validation/virtualization.go:175.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

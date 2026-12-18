@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unterminated-prefix-substring-matches-superstring",
+  "bank": "production",
+  "language": "Go",
+  "class": "unterminated-prefix-substring-matches-superstring",
+  "category": "api-contract",
+  "trigger": "A mention check searches for a prefix substring without a closing delimiter",
+  "guard_missing": "Using an exact token parser or including the closing delimiter",
+  "root_cause": "Searching for an unterminated mention prefix with substring containment falsely matches longer user IDs that share that prefix.",
+  "example": "Checking for <@UBOT with Contains falsely matches <@UBOTX> in message text",
+  "fix_example": "Parse exact mention tokens with a token extractor and check membership instead of substring containment.",
+  "trap": "Identifiers are fixed-length or guaranteed to have no shared prefixes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 552,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/552#discussion_r4430745690 at forge-plugins/channels/slack/slack.go:913.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

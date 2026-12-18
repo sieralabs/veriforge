@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-token-cleanup-gated-on-server-logout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "token-cleanup-gated-on-server-logout",
+  "category": "security",
+  "trigger": "Persisted token removal is inside the remote-logout branch, skipping local logout cleanup.",
+  "guard_missing": "Always clearing persisted tokens and credentials regardless of server logout.",
+  "root_cause": "Placing `removeToken()` inside `if (serverLogout)` skips clearing persisted tokens during local logout.",
+  "example": "Local logout skips server notification, leaving the old token in `localStorage` to auto-reconnect.",
+  "fix_example": "Move `removeToken()` outside `if (serverLogout)` so it runs on every logout.",
+  "trap": "Local logout is explicitly intended to preserve persisted session credentials.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agnesoft/agdb",
+    "pr_number": 2018,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/agnesoft/agdb/pull/2018#discussion_r4370781794 at agdb_studio/libs/core/auth/src/auth.ts:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

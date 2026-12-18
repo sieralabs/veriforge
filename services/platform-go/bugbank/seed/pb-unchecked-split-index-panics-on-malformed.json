@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-split-index-panics-on-malformed",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-split-index-panics-on-malformed",
+  "category": "error-handling",
+  "trigger": "Input lacks the expected delimiter and code indexes the split result directly",
+  "guard_missing": "Validating the split slice length before indexing into it",
+  "root_cause": "Indexing the second element of strings.Split directly panics with out-of-bounds if the input lacks the delimiter.",
+  "example": "Calling strings.Split(target, \"/\")[1] panics when target has no slash",
+  "fix_example": "Check the split slice length or use strings.Cut and return an error when the delimiter is missing.",
+  "trap": "The input format is guaranteed by prior schema validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keikoproj/instance-manager",
+    "pr_number": 366,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nvandanapu (Apache-2.0); verbatim comment not stored. Source: https://github.com/keikoproj/instance-manager/pull/366#discussion_r861310422 at controllers/verticalscalingpolicy_controller.go:362.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

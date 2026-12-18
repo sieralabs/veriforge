@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-reply-repopulates-cleared-peer-counter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-reply-repopulates-cleared-peer-counter",
+  "category": "concurrency",
+  "trigger": "In-flight response from before peer reconnect arrives after reconnect clears peer counter state.",
+  "guard_missing": "No connection epoch or generation token to reject pre-reconnect responses.",
+  "root_cause": "An in-flight response from before peer reconnect arrives afterward and repopulates the cleared peer counter.",
+  "example": "A delayed RPC reply sets the peer last-seen counter back to 1000 after reconnect.",
+  "fix_example": "Attach a connection epoch token to requests and discard responses from prior epochs.",
+  "trap": "Not a bug if responses carry a connection epoch and stale replies are discarded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/subduction",
+    "pr_number": 299,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexjg (Apache-2.0); verbatim comment not stored. Source: https://github.com/inkandswitch/subduction/pull/299#discussion_r4777319649 at subduction_core/src/handler/sync.rs:320.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

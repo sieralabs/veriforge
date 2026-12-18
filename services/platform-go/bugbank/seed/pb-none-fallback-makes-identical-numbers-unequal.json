@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-none-fallback-makes-identical-numbers-unequal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "none-fallback-makes-identical-numbers-unequal",
+  "category": "data-integrity",
+  "trigger": "Two identical out-of-range numbers both convert to None before equality.",
+  "guard_missing": "Add equality fallback for unrepresentable numbers or reject upfront.",
+  "root_cause": "Identical out-of-range numbers map to None, making equality return false.",
+  "example": "Mapping JSON numbers to Option<f64> with is_some_and(==) fails on huge numbers.",
+  "fix_example": "Add equality fallback for out-of-range numbers or reject unsupported numbers upfront.",
+  "trap": "Numbers are already validated to fit f64 or i64/u64.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wanaku-ai/wanaku",
+    "pr_number": 2399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orpiske (Apache-2.0); verbatim comment not stored. Source: https://github.com/wanaku-ai/wanaku/pull/2399#discussion_r4872489867 at features/action-policy/src/predicate.rs:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

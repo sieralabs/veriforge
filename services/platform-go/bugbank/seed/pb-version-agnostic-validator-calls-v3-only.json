@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-version-agnostic-validator-calls-v3-only",
+  "bank": "production",
+  "language": "Go",
+  "class": "version-agnostic-validator-calls-v3-only",
+  "category": "api-contract",
+  "trigger": "Multi-version validation entrypoint unconditionally calls a v3-only model builder",
+  "guard_missing": "Dispatch to version-appropriate builder or skip v3-only check for v2 documents",
+  "root_cause": "A multi-version validation entrypoint unconditionally calls `BuildV3Model`, causing valid OpenAPI 2.0 documents to fail.",
+  "example": "ValidateOpenAPIDocument calls BuildV3Model on Swagger 2.0 specs, failing valid documents",
+  "fix_example": "Dispatch to `BuildV2Model` for OpenAPI 2.0 documents or skip the v3-only check.",
+  "trap": "Entrypoint only accepts v3 documents or checks document version first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pb33f/libopenapi-validator",
+    "pr_number": 329,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daveshanley (MIT); verbatim comment not stored. Source: https://github.com/pb33f/libopenapi-validator/pull/329#discussion_r4631080512 at schema_validation/validate_document.go:440.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

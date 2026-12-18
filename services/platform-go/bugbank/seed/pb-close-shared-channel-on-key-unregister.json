@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-shared-channel-on-key-unregister",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-shared-channel-on-key-unregister",
+  "category": "resource-lifecycle",
+  "trigger": "Caller registers one channel under multiple keys and unregisters more than one key.",
+  "guard_missing": "Track per-channel registration count or let the caller own closing the channel.",
+  "root_cause": "Unregistering a key closes the shared channel directly, panicking if unregistered under another key.",
+  "example": "`Unregister` removes a callback channel from a key slice and calls `close(ch)`, panicking on the second key.",
+  "fix_example": "Track per-channel registration counts before closing, or let the caller own closing the channel.",
+  "trap": "Each channel is guaranteed to be registered under at most one key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dubbogo/gost",
+    "pr_number": 79,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma642 (Apache-2.0); verbatim comment not stored. Source: https://github.com/dubbogo/gost/pull/79#discussion_r767438674 at database/kv/zk/client.go:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
