@@ -170,8 +170,13 @@ func runSyncZeroGMMemory(args []string) int {
 				state.MemoryID = res.MemoryID
 				summary.MemoryID = res.MemoryID
 			}
-			for _, e := range batch.Entries {
-				state.SyncedEntryHashes[e.ID] = bugbank.EntryContentHash(e)
+			// Mark entries as persisted ONLY when 0GM-2.0 confirmed auto_compact
+			// archival (newly_archived_messages > 0); small un-compacted calls
+			// do not persist memory.
+			if res.Compacted {
+				for _, e := range batch.Entries {
+					state.SyncedEntryHashes[e.ID] = bugbank.EntryContentHash(e)
+				}
 			}
 			now := time.Now().UTC()
 			state.Model = client.Model()

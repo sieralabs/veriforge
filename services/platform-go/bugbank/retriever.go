@@ -323,7 +323,11 @@ func (r *Retriever) ProductionEntries() []Entry {
 	sort.Strings(ids)
 	out := make([]Entry, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, r.byID[id].entry)
+		e := r.byID[id].entry
+		if len(e.ElevateOn) > 0 {
+			e.ElevateOn = append([]string(nil), e.ElevateOn...)
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -472,6 +476,9 @@ func (r *Retriever) RecallCandidatesWithContext(ctx context.Context, items []Que
 	}
 	if topK <= 0 {
 		topK = r.maxEntries
+	}
+	if topK > 200 {
+		topK = 200
 	}
 
 	if r.zeroGEmbedder != nil && r.zeroGIndex != nil {

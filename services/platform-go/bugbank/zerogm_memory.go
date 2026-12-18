@@ -23,12 +23,12 @@ const (
 	DefaultZeroGMModel             = "0gm-2.0"
 	DefaultZeroGMTimeoutMs         = 12000
 	DefaultZeroGMMaxHints          = 2
-	DefaultZeroGMFlushTargetTokens = 70000 // Must exceed 0GM-2.0's 65,536-token auto_compact threshold
+	DefaultZeroGMFlushTargetTokens = 92000 // ~74K actual Qwen tokens; safely clears 0GM-2.0's 65,536 active-token auto_compact threshold
 	ZeroGMCompactionThreshold      = 65536
 	ZeroGMRetentionDays            = 30
 	maxZeroGMResponseBytes         = 4 * 1024 * 1024
-	maxZeroGMOutputTokensRecall    = 512
-	maxZeroGMOutputTokensFlush     = 128
+	maxZeroGMOutputTokensRecall    = 1536
+	maxZeroGMOutputTokensFlush     = 256
 )
 
 // ZeroGMConfig configures the optional 0GM-2.0 memory recall/write layer.
@@ -105,7 +105,9 @@ type MemoryRecaller interface {
 type ZeroGMFlushResult struct {
 	MemoryID              string  `json:"memory_id"`
 	CompactStatus         string  `json:"compact_status"`
+	ActivePromptTokens    int     `json:"active_prompt_tokens"`
 	NewlyArchivedMessages int     `json:"newly_archived_messages"`
+	Compacted             bool    `json:"compacted"`
 	PatternsFlushed       int     `json:"patterns_flushed"`
 	PromptTokens          int     `json:"prompt_tokens"`
 	CompletionTokens      int     `json:"completion_tokens"`
@@ -136,6 +138,7 @@ func LoadZeroGMSyncState(path string) (*ZeroGMSyncState, error) {
 		return nil, err
 	}
 	var st ZeroGMSyncState
+	raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
 	if err := json.Unmarshal(raw, &st); err != nil {
 		return nil, err
 	}
@@ -265,7 +268,17 @@ func BatchPatternsForZeroGMFlush(entries []Entry, targetTokens int) ([]ZeroGMFlu
 		cur.EstimatedTokens += tok
 	}
 	if len(cur.Entries) > 0 {
-		batches = append(batches, cur)
+		// Merge a small tail batch (< 80% of targetTokens) into the preceding
+		// batch when safe (< 180K estimated tokens) so the tail is not lost
+		// below 0GM-2.0's 65,536-token auto_compact threshold.
+		if len(batches) > 0 && cur.EstimatedTokens < (targetTokens*4)/5 && batches[len(batches)-1].EstimatedTokens+cur.EstimatedTokens <= 180000 {
+			last := &batches[len(batches)-1]
+			last.Entries = append(last.Entries, cur.Entries...)
+			last.Lines = append(last.Lines, cur.Lines...)
+			last.EstimatedTokens += cur.EstimatedTokens
+		} else {
+			batches = append(batches, cur)
+		}
 	}
 	return batches, nil
 }
@@ -679,13 +692,18 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	memWriteTok := 0
 	memID := ""
 	compactStatus := ""
+	activePromptTok := 0
 	newlyArchived := 0
 	if parsed.MSA != nil && parsed.MSA.AutoCompact != nil {
 		memID = parsed.MSA.AutoCompact.MemoryID
 		compactStatus = parsed.MSA.AutoCompact.Status
+		activePromptTok = parsed.MSA.AutoCompact.ActivePromptTokens
 		newlyArchived = parsed.MSA.AutoCompact.NewlyArchivedMessages
 		if newlyArchived > 0 {
-			memWriteTok = inTok
+			// Post-compaction usage.prompt_tokens reflects only active turns,
+			// so charge memory write tokens at max(inTok, batch.EstimatedTokens)
+			// to avoid under-counting compacted memory writes.
+			memWriteTok = max(inTok, batch.EstimatedTokens)
 		}
 	}
 	actualCost := EstimateZeroGMQueryCostUSD(inTok, outTok) + EstimateZeroGMMemoryWriteCostUSD(memWriteTok)
@@ -694,7 +712,9 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	return ZeroGMFlushResult{
 		MemoryID:              memID,
 		CompactStatus:         compactStatus,
+		ActivePromptTokens:    activePromptTok,
 		NewlyArchivedMessages: newlyArchived,
+		Compacted:             newlyArchived > 0,
 		PatternsFlushed:       len(batch.Entries),
 		PromptTokens:          inTok,
 		CompletionTokens:      outTok,
