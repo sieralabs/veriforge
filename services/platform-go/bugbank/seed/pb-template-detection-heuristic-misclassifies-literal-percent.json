@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-template-detection-heuristic-misclassifies-literal-percent",
+  "bank": "production",
+  "language": "Go",
+  "class": "template-detection-heuristic-misclassifies-literal-percent",
+  "category": "api-contract",
+  "trigger": "Guard checks for a percent sign to detect unexpanded templates in resolved values.",
+  "guard_missing": "No explicit expansion-context tracking instead of scanning for literal percent characters.",
+  "root_cause": "Scanning resolved `Hostname` for `%` misclassifies literal percents as unexpanded, falling back to `Host`.",
+  "example": "An IPv6 zone ID containing a literal percent triggers fallback to the raw host.",
+  "fix_example": "Track expansion context explicitly so only `%h` in `Hostname` uses `Host`, not literal `%`.",
+  "trap": "Not a bug if resolved values can never legitimately contain percent characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/rig",
+    "pr_number": 505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/k0sproject/rig/pull/505#discussion_r4411465492 at sshconfig/set.go:1158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tuple-dimension-collapsed-to-first-element",
+  "bank": "production",
+  "language": "Python",
+  "class": "tuple-dimension-collapsed-to-first-element",
+  "category": "api-contract",
+  "trigger": "Code extracts only the first element of a [height, width] tuple for both dimensions",
+  "guard_missing": "Missing independent handling of height and width elements in rectangular configs",
+  "root_cause": "Extracting only the first element of a height-width sequence collapses rectangular dimensions into a square.",
+  "example": "size = raw_size[0] when isinstance(raw_size, list) turns rectangular [H, W] into square [H, H]",
+  "fix_example": "Handle two-element sequences by capping height and width independently: `[min(int(h), max_s), min(int(w), max_s)]`.",
+  "trap": "When the domain guarantees all dimensions are strictly square.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PaddlePaddle/GraphNet",
+    "pr_number": 704,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PaddlePaddle/GraphNet/pull/704#discussion_r3238948522 at graph_net/agent/metadata_analyzer/config_metadata_analyzer.py:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

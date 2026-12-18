@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-arg-validator-ignores-extra-args",
+  "bank": "production",
+  "language": "Go",
+  "class": "cli-arg-validator-ignores-extra-args",
+  "category": "api-contract",
+  "trigger": "A CLI command validator checks for missing arguments but fails to reject extra positional arguments.",
+  "guard_missing": "Validate the upper bound on argument count and return a usage error for extras.",
+  "root_cause": "Checking only for zero arguments lets extra positional arguments pass validation and be silently ignored.",
+  "example": "Passing two URLs to a single-URL command silently drops the second argument.",
+  "fix_example": "Reject argument counts exceeding the expected maximum and return a usage error.",
+  "trap": "Not a bug when the command intentionally accepts and processes variadic positional arguments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microcks/microcks-cli",
+    "pr_number": 560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Vaishnav88sk (Apache-2.0); verbatim comment not stored. Source: https://github.com/microcks/microcks-cli/pull/560#discussion_r4282803645 at cmd/importURL.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-error-check-shadows-specific-branch",
+  "bank": "production",
+  "language": "Go",
+  "class": "broad-error-check-shadows-specific-branch",
+  "category": "error-handling",
+  "trigger": "An if-else chain checks err != nil before a specific sentinel like io.ErrUnexpectedEOF.",
+  "guard_missing": "Check specific error sentinels before the general err != nil fallback branch.",
+  "root_cause": "General non-nil error check precedes specific sentinel branch, making the specific handler unreachable.",
+  "example": "Checking if err != nil before else if err == io.ErrUnexpectedEOF makes partial-read handling unreachable.",
+  "fix_example": "Check specific error sentinels like io.ErrUnexpectedEOF before the general err != nil fallback branch.",
+  "trap": "Not a bug when specific branch is intentionally removed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SiaFoundation/core",
+    "pr_number": 370,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SiaFoundation/core/pull/370#discussion_r2522756548 at rhp/v2/merkle.go:232.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

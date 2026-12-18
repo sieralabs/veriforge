@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-artifact-deleted-before-post-build-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "artifact-deleted-before-post-build-validation",
+  "category": "resource-lifecycle",
+  "trigger": "A build step succeeds, but later smoke tests or publication steps fail.",
+  "guard_missing": "Cached build inputs are deleted before post-build validation and publication complete.",
+  "root_cause": "Cached build input is deleted right after build step, before post-build smoke tests and publication succeed.",
+  "example": "Deleting the ISO right after Packer finishes forces a full re-download on retry.",
+  "fix_example": "Defer deleting the cached build input until after post-build validation and publication succeed.",
+  "trap": "Not a bug when the artifact is never needed for retries of later stages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mutex-solutions/proxcloud",
+    "pr_number": 676,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Minh141120 (Apache-2.0); verbatim comment not stored. Source: https://github.com/mutex-solutions/proxcloud/pull/676#discussion_r4808089610 at images/build.py:432.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

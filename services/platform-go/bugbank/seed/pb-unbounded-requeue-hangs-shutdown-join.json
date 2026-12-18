@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-requeue-hangs-shutdown-join",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-requeue-hangs-shutdown-join",
+  "category": "concurrency",
+  "trigger": "Background worker requeues failed items indefinitely while shutdown waits on thread join",
+  "guard_missing": "Bounded retry expiry or shutdown check before requeuing failed items",
+  "root_cause": "Worker requeues failed items indefinitely while shutdown calls join() without a timeout, hanging during outages.",
+  "example": "During an outage, replay-safe items are requeued forever, causing stop() to block indefinitely on join().",
+  "fix_example": "Bound retry expiry or check shutdown state before requeuing, and pass a timeout to join().",
+  "trap": "Shutdown signals the worker to drop pending items or join uses a timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DataDog/datadogpy",
+    "pr_number": 986,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DataDog/datadogpy/pull/986#discussion_r3991105297 at datadog/dogstatsd/base.py:2254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

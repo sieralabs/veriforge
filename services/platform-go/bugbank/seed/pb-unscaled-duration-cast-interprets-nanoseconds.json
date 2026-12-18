@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscaled-duration-cast-interprets-nanoseconds",
+  "bank": "production",
+  "language": "Go",
+  "class": "unscaled-duration-cast-interprets-nanoseconds",
+  "category": "api-contract",
+  "trigger": "An integer configuration field representing seconds is cast directly to time.Duration without scaling.",
+  "guard_missing": "Multiply the integer seconds value by time.Second when converting to time.Duration.",
+  "root_cause": "Integer seconds configuration field is cast directly to time.Duration without multiplying by time.Second.",
+  "example": "Passing time.Duration(cfg.TimeoutSeconds) to a waiter interprets a 600-second timeout as 600 nanoseconds.",
+  "fix_example": "time.Duration(cfg.MaxTimeout) * time.Second",
+  "trap": "Not a bug if the integer field is already stored in nanoseconds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/packer-plugin-amazon",
+    "pr_number": 665,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/packer-plugin-amazon/pull/665#discussion_r3265851163 at builder/common/step_stop_ebs_instance.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

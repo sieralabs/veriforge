@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-redirect-promise-ignores-browser-close",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "redirect-promise-ignores-browser-close",
+  "category": "concurrency",
+  "trigger": "Sign-out promise awaits deep-link redirect event without listening for browser dismissal.",
+  "guard_missing": "Attach a browser-finished listener to settle the promise and remove redirect listener.",
+  "root_cause": "Sign-out promise only awaits deep-link redirect, hanging forever if user closes browser first.",
+  "example": "Listening only for appUrlOpen with postLogoutRedirectUri hangs if user closes browser.",
+  "fix_example": "Attach browser-finished listener to settle promise and remove listeners when user closes browser.",
+  "trap": "Not a bug if platform guarantees redirect always fires before close.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logto-io/js",
+    "pr_number": 1105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/logto-io/js/pull/1105#discussion_r3217183820 at packages/capacitor/src/index.ts:269.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

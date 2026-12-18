@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-gaugevec-mutable-label-retains-stale-series",
+  "bank": "production",
+  "language": "Go",
+  "class": "gaugevec-mutable-label-retains-stale-series",
+  "category": "data-integrity",
+  "trigger": "A GaugeVec metric includes a label whose value changes on state transition.",
+  "guard_missing": "Exclude mutable state labels from the metric or delete stale label-set series.",
+  "root_cause": "Including a mutable state label in a GaugeVec creates a new series on recovery, leaving the old error series stale.",
+  "example": "Including result_type_str in an outcome GaugeVec leaves the error series at 2 after recovery.",
+  "fix_example": "Exclude the mutable state label from the outcome metric or delete the previous label-set series on transition.",
+  "trap": "Not a bug when stale series are explicitly deleted on state transition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kentik/ktranslate",
+    "pr_number": 961,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kentik/ktranslate/pull/961#discussion_r4910614471 at pkg/formats/prom/prom.go:347.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-omits-fields-wiped-by-put",
+  "bank": "production",
+  "language": "Go",
+  "class": "read-omits-fields-wiped-by-put",
+  "category": "data-integrity",
+  "trigger": "Update reads a resource via a client omitting fields, then sends a full PUT.",
+  "guard_missing": "Preserve omitted fields or use partial PATCH instead of full PUT.",
+  "root_cause": "Account-level `readWithSdkGo` omits `Groups`, `Entitlements`, and `Schemas`, causing subsequent `Update` PUTs to wipe group memberships.",
+  "example": "Migrating `Read` to a client that drops groups causes `Update` PUTs to clear all memberships.",
+  "fix_example": "Keep account-level or pre-PUT `Read` calls on the classic client that populates all PUT fields.",
+  "trap": "Server ignores omitted fields on PUT or endpoint uses PATCH semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "databricks/terraform-provider-databricks",
+    "pr_number": 6185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by simonfaltum (NOASSERTION); verbatim comment not stored. Source: https://github.com/databricks/terraform-provider-databricks/pull/6185#discussion_r4673747322 at scim/resource_service_principal_sdkgo.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

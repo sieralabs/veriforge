@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-source-resets-only-one-side",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-source-resets-only-one-side",
+  "category": "data-integrity",
+  "trigger": "Missing data resets cached stats for one feed while leaving a sibling feed stale.",
+  "guard_missing": "Reset cached summary fields for all sibling feeds whenever their respective sources are empty.",
+  "root_cause": "Empty source resets cached stats for one feed while leaving sibling feed stats stale.",
+  "example": "Empty import rates zero import min and max while empty export rates retain old values.",
+  "fix_example": "Reset cached summary fields for all sibling feeds whenever their respective sources are empty.",
+  "trap": "Not a bug if the sibling feed is guaranteed non-empty or unused downstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "springfall2008/batpred",
+    "pr_number": 6814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by springfall2008 (NOASSERTION); verbatim comment not stored. Source: https://github.com/springfall2008/batpred/pull/6814#discussion_r4944863705 at apps/predbat/fetch.py:1941.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

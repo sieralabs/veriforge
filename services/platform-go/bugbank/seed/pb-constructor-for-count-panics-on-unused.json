@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constructor-for-count-panics-on-unused",
+  "bank": "production",
+  "language": "Rust",
+  "class": "constructor-for-count-panics-on-unused",
+  "category": "error-handling",
+  "trigger": "Constructing a validated domain object solely to query a constant count using unvalidated config.",
+  "guard_missing": "Read the static count directly without invoking the validating constructor.",
+  "root_cause": "Validating domain constructor is called solely to read a constant count, panicking on unused config.",
+  "example": "Building a three-axis assembly just for num_mtqs panics when an unused moment limit is negative.",
+  "fix_example": "Use the static count directly instead of invoking the validating constructor when unused.",
+  "trap": "Not a bug when the constructor must validate configuration before use.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sksat/orts",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sksat/orts/pull/609#discussion_r4207622848 at cli/src/sim/telemetry.rs:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-content-conflated-with-deleted-file",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-content-conflated-with-deleted-file",
+  "category": "ui-state",
+  "trigger": "An existing file is empty or truncated to zero bytes.",
+  "guard_missing": "Deletion detection checks empty string content instead of filesystem absence.",
+  "root_cause": "Deletion check conflates empty file content with missing file on disk, misclassifying zero-byte files as deleted.",
+  "example": "Checking current content equals empty string marks an existing empty file as deleted.",
+  "fix_example": "Determine file deletion from filesystem existence rather than checking whether the current content string is empty.",
+  "trap": "Not a bug when empty string is only passed for deleted files by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "molon/hunkwise",
+    "pr_number": 11,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/molon/hunkwise/pull/11#discussion_r3017241469 at src/fileWatcher.ts:433.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

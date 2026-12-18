@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-key-shares-starve-global-pool",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-key-shares-starve-global-pool",
+  "category": "concurrency",
+  "trigger": "A shared concurrency semaphore allows one key to acquire unlimited concurrent shares.",
+  "guard_missing": "No per-key cap limits how many global slots one key can hold.",
+  "root_cause": "A shared concurrency semaphore lets one key acquire all global slots, starving other keys.",
+  "example": "One busy escrow with a silent host takes all 64 global timeout vote slots.",
+  "fix_example": "Enforce a per-key concurrency cap before acquiring slots from the global semaphore.",
+  "trap": "Not a bug if each key can only have one operation in flight.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gonka-ai/gonka",
+    "pr_number": 2485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kaileido (NOASSERTION); verbatim comment not stored. Source: https://github.com/gonka-ai/gonka/pull/2485#discussion_r4969095997 at devshard/cmd/gateway/registry/session.go:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

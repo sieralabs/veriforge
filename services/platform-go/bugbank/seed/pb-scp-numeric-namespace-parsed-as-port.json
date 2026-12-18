@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scp-numeric-namespace-parsed-as-port",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scp-numeric-namespace-parsed-as-port",
+  "category": "api-contract",
+  "trigger": "Git URL regex strips optional :digits/ ports without requiring an explicit scheme.",
+  "guard_missing": "Restrict port matching to scheme-prefixed URLs and preserve SCP-style colon paths.",
+  "root_cause": "Git URL regex strips `:digits/` without a scheme, misparsing SCP-style numeric namespaces as ports.",
+  "example": "Matching git@gitlab.com:123/subgroup/project.git treats 123 as port and drops namespace.",
+  "fix_example": "Require an explicit URL scheme before matching `:digits/` ports to preserve SCP-style paths.",
+  "trap": "Not a bug when SCP-style git URLs are rejected or normalized beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-vsce",
+    "pr_number": 1362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/vscode-vsce/pull/1362#discussion_r4733044213 at src/package.ts:982.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

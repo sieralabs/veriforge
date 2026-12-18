@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-parent-metadata-skips-fresh-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "cached-parent-metadata-skips-fresh-check",
+  "category": "data-integrity",
+  "trigger": "Creating a child under a mounted root uses cached parent metadata instead of fresh state.",
+  "guard_missing": "Freshness check is skipped when subpath is non-empty, missing external parent trashing.",
+  "root_cause": "Non-empty subpath skips fresh parent metadata checks, allowing writes under trashed parents.",
+  "example": "mkdir(\"mount/sub\") sets fresh=not bool(base), reading stale metadata and writing under trashed parents.",
+  "fix_example": "Always fetch fresh parent metadata before directory writes regardless of subpath presence.",
+  "trap": "Not a bug when the mount is immutable or writes validate parent state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iterative/PyDrive2",
+    "pr_number": 520,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shcheklein (NOASSERTION); verbatim comment not stored. Source: https://github.com/iterative/PyDrive2/pull/520#discussion_r4901260371 at pydrive2/fs/spec.py:1742.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

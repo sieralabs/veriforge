@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uri-path-used-for-fspath-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uri-path-used-for-fspath-lookup",
+  "category": "api-contract",
+  "trigger": "Code uses uri.path instead of uri.fsPath to look up keys stored from fsPath",
+  "guard_missing": "Use uri.fsPath consistently for both map insertion and lookup",
+  "root_cause": "Using uri.path instead of uri.fsPath mismatches backslash-separated fsPath map keys on Windows.",
+  "example": "On Windows, uri.path has forward slashes and leading slash while fsPath uses backslashes",
+  "fix_example": "Use uri.fsPath consistently for both map insertion and lookup.",
+  "trap": "Not a bug when keys are normalized POSIX-style URI paths on both sides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "molon/hunkwise",
+    "pr_number": 11,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/molon/hunkwise/pull/11#discussion_r3017194074 at src/extension.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

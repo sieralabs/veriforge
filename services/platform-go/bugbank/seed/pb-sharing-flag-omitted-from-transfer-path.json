@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sharing-flag-omitted-from-transfer-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "sharing-flag-omitted-from-transfer-path",
+  "category": "data-integrity",
+  "trigger": "Disabling KV sharing updates capacity while transfer worker infers from layout.",
+  "guard_missing": "Propagate explicit sharing flag to transfer worker instead of inferring layout.",
+  "root_cause": "Capacity accounting uses sharing flag, while transfer workers infer sharing from layout.",
+  "example": "False `share_kv` leaves transfer worker using shared sharding when `layout_is_mla` is true.",
+  "fix_example": "Propagate explicit sharing flag to transfer workers instead of inferring from layout.",
+  "trap": "Not a bug if physical layout always implies logical sharing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taco-project/FlexKV",
+    "pr_number": 245,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by XingLiu1 (NOASSERTION); verbatim comment not stored. Source: https://github.com/taco-project/FlexKV/pull/245#discussion_r3681021500 at flexkv/integration/config.py:429.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

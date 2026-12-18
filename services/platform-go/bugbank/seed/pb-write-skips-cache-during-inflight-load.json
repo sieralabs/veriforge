@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-skips-cache-during-inflight-load",
+  "bank": "production",
+  "language": "Rust",
+  "class": "write-skips-cache-during-inflight-load",
+  "category": "concurrency",
+  "trigger": "Write skips cache update on miss while a concurrent cold load is in flight.",
+  "guard_missing": "Await or invalidate in-flight cold loads before returning from a write.",
+  "root_cause": "Write skips cache sync when uncached, so subsequent reads join an in-flight load that read stale state.",
+  "example": "Writer skips cache sync when uncached, so subsequent read joins stale in-flight load.",
+  "fix_example": "Await in-flight cold loads (`join_load().await`) before checking cache handle and returning from write.",
+  "trap": "Writes do not promise read-your-own-writes consistency or cold loads serialize with writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fluree/db",
+    "pr_number": 2627,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aaj3f (NOASSERTION); verbatim comment not stored. Source: https://github.com/fluree/db/pull/2627#discussion_r4951086050 at fluree-db-api/src/lib.rs:6026.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

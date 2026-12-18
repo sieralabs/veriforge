@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-switch-default-asserts-concrete-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "type-switch-default-asserts-concrete-type",
+  "category": "error-handling",
+  "trigger": "The default branch of a type switch type-asserts the interface to a concrete type.",
+  "guard_missing": "Format the unexpected value with %T or %v instead of asserting a concrete type.",
+  "root_cause": "The default branch of a type switch asserts a concrete type, panicking on any other unexpected type.",
+  "example": "default: panic(fmt.Sprintf(\"Unknown type: %v\", v.(int32))) panics with a type assertion error.",
+  "fix_example": "Format the unexpected value using %T or %v without a concrete type assertion.",
+  "trap": "Not a bug when the default branch is unreachable due to an exhaustive sealed interface.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kentik/ktranslate",
+    "pr_number": 924,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kentik/ktranslate/pull/924#discussion_r3685995466 at pkg/formats/util/util.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

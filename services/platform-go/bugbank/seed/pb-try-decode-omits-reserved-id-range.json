@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-try-decode-omits-reserved-id-range",
+  "bank": "production",
+  "language": "Rust",
+  "class": "try-decode-omits-reserved-id-range",
+  "category": "api-contract",
+  "trigger": "A safe ID decoder checks the input tag and slot bounds but not the reserved range.",
+  "guard_missing": "The decoder does not reject input buckets that map into the reserved non-data ID range.",
+  "root_cause": "Safe decoder checks tag and slot bounds but omits the reserved non-data ID range check.",
+  "example": "Decoding a metadata key in an unused bucket returns a reserved ID, causing a downstream panic.",
+  "fix_example": "Return `None` when the reconstructed ID falls below the minimum valid data ID threshold.",
+  "trap": "Not a bug when the caller guarantees only valid data-bucket keys reach the decoder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "megaeth-labs/salt",
+    "pr_number": 174,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Troublor (Apache-2.0); verbatim comment not stored. Source: https://github.com/megaeth-labs/salt/pull/174#discussion_r4940096331 at salt/src/types.rs:736.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

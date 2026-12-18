@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-callback-invoked-without-nil-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-callback-invoked-without-nil-default",
+  "category": "api-contract",
+  "trigger": "A struct is constructed without calling an optional handler setter.",
+  "guard_missing": "No default no-op callback or nil check guards the handler invocation.",
+  "root_cause": "Optional callback field is invoked directly without a nil check or default no-op handler, panicking when unset.",
+  "example": "Calling r.pauseHandler(ctx, obj) panics with nil pointer dereference when unset.",
+  "fix_example": "Initialize the optional callback field to a no-op default or check for nil before invoking it.",
+  "trap": "Not a bug when the constructor always initializes the callback field to a non-nil default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "operator-framework/helm-operator-plugins",
+    "pr_number": 426,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joelanford (Apache-2.0); verbatim comment not stored. Source: https://github.com/operator-framework/helm-operator-plugins/pull/426#discussion_r1977866502 at pkg/reconciler/reconciler.go:624.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

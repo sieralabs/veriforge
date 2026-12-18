@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uri-validation-before-scheme-defaulting-typescript",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uri-validation-before-scheme-defaulting",
+  "category": "api-contract",
+  "trigger": "Validating proxy settings as URIs during config load rejects scheme-less host:port values.",
+  "guard_missing": "Normalize scheme-less proxy values with a default scheme before strict URI validation.",
+  "root_cause": "Validating proxy settings as URIs during config load rejects scheme-less values before defaulting.",
+  "example": "Marking http_proxy as type uri causes WinHttpCrackUrl to reject host:port before _parse_proxy.",
+  "fix_example": "Normalize scheme-less proxy values with a default scheme before running strict URI validation.",
+  "trap": "All proxy configuration values must include an explicit URL scheme.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/typed-rest-client",
+    "pr_number": 389,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/typed-rest-client/pull/389#discussion_r2971741263 at lib/HttpClient.ts:618.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

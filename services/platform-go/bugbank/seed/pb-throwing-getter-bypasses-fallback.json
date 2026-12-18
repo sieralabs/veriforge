@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-throwing-getter-bypasses-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "throwing-getter-bypasses-fallback",
+  "category": "error-handling",
+  "trigger": "Calling a throwing config getter for an optional environment before reaching its fallback.",
+  "guard_missing": "Inspect the root config map directly instead of calling the throwing getter.",
+  "root_cause": "Calling a throwing environment getter throws when the environment is absent, bypassing the root fallback.",
+  "example": "Calling `getNormalizedConfig({ environment: \"web\" })` throws when `web` is excluded, bypassing the root fallback.",
+  "fix_example": "Read the root config once and inspect `root.environments.web` directly before applying the root fallback.",
+  "trap": "Target environment is guaranteed to exist in all configurations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rstackjs/rsbuild-plugin-react-router",
+    "pr_number": 131,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ScriptedAlchemy (MIT); verbatim comment not stored. Source: https://github.com/rstackjs/rsbuild-plugin-react-router/pull/131#discussion_r3974925683 at src/index.ts:231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

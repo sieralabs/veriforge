@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-insensitive-table-match-collides",
+  "bank": "production",
+  "language": "Python",
+  "class": "case-insensitive-table-match-collides",
+  "category": "data-integrity",
+  "trigger": "Comparing cascaded table names case-insensitively on a case-sensitive database matches unrelated tables.",
+  "guard_missing": "No case-sensitive matching or exact catalog identifiers for cascaded tables.",
+  "root_cause": "Case-insensitive matching on cascaded table names collides with unrelated tables on case-sensitive databases.",
+  "example": "Flushing a table referencing lowercase foo also reseeds unrelated table Foo on case-sensitive databases.",
+  "fix_example": "Select sequences from original seeds and append exact catalog-discovered identity tables.",
+  "trap": "Not a bug when the database collation is case-insensitive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/641#discussion_r4834260743 at mssql/operations.py:597.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

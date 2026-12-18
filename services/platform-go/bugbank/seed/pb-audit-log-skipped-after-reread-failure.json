@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-audit-log-skipped-after-reread-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "audit-log-skipped-after-reread-failure",
+  "category": "data-integrity",
+  "trigger": "A database write succeeds, but the subsequent re-read fails or returns not found.",
+  "guard_missing": "Audit logging runs after the re-read instead of immediately after the write.",
+  "root_cause": "Audit logging runs after post-write re-read, so a re-read failure skips logging an already committed mutation.",
+  "example": "Returning 404 on a failed post-update re-read skips audit logging for the committed change.",
+  "fix_example": "Record the audit log immediately after the write succeeds, before attempting the post-write re-read.",
+  "trap": "Not a bug when the write and re-read execute inside a rolled-back transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mutex-solutions/proxcloud",
+    "pr_number": 896,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hiento09 (Apache-2.0); verbatim comment not stored. Source: https://github.com/mutex-solutions/proxcloud/pull/896#discussion_r4882935990 at internal/platform/adminapi/billingprofiles.go:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

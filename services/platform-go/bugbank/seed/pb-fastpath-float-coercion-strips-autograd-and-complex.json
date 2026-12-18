@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fastpath-float-coercion-strips-autograd-and-complex",
+  "bank": "production",
+  "language": "Python",
+  "class": "fastpath-float-coercion-strips-autograd-and-complex",
+  "category": "data-integrity",
+  "trigger": "Vectorized fast path coerces values with np.fromiter(..., dtype=float) unlike generic fallback.",
+  "guard_missing": "Keep weighted sum generic or restrict fast path to plain real numbers.",
+  "root_cause": "Vectorized fast path coerces values to float, detaching autograd tensors and breaking complex numbers.",
+  "example": "np.fromiter(..., dtype=float) detaches PyTorch gradients and fails on JAX tracers.",
+  "fix_example": "Vectorize only the sign computation and keep the weighted sum generic over value types.",
+  "trap": "Not a bug when inputs are guaranteed to be plain real Python floats.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorcircuit/tensorcircuit-ng",
+    "pr_number": 232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by refraction-ray (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorcircuit/tensorcircuit-ng/pull/232#discussion_r4397609969 at tensorcircuit/results/counts.py:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

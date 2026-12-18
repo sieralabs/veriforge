@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-html-escape-allows-inline-markdown",
+  "bank": "production",
+  "language": "Python",
+  "class": "html-escape-allows-inline-markdown",
+  "category": "api-contract",
+  "trigger": "HTML-escaped user or external text is emitted as an inline HTML tag inside Markdown.",
+  "guard_missing": "Output is not wrapped in a block-level HTML element or escaped for Markdown metacharacters.",
+  "root_cause": "Emitting an inline HTML anchor in Markdown lets the parser interpret Markdown metacharacters inside the escaped title.",
+  "example": "Emitting <a href=\"...\">ZA *tile*</a> in Markdown causes *tile* to be parsed as emphasis.",
+  "fix_example": "Wrap the anchor in a block-level HTML tag like `<p>` so Markdown leaves the title literal.",
+  "trap": "Not a bug when the downstream renderer disables inline Markdown inside HTML tags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arm/mcp",
+    "pr_number": 299,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arm/mcp/pull/299#discussion_r4670237229 at embedding-generation/learn_repository.py:415.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

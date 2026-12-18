@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-url-throws-on-relative-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "new-url-throws-on-relative-input",
+  "category": "api-contract",
+  "trigger": "Replacing forgiving url.parse with strict new URL() without catching invalid or relative inputs.",
+  "guard_missing": "No try-catch or base URL fallback when parsing potentially relative URLs.",
+  "root_cause": "Replacing forgiving url.parse with strict new URL() throws TypeError on relative or invalid URL inputs.",
+  "example": "Calling new URL(requestUrl) in a protocol helper throws TypeError on relative paths.",
+  "fix_example": "Wrap new URL() in try-catch or supply a base URL when relative inputs are allowed.",
+  "trap": "Not a bug if callers are guaranteed to pass valid absolute URLs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/typed-rest-client",
+    "pr_number": 399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nemanjarogic (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/typed-rest-client/pull/399#discussion_r3256962213 at lib/HttpClient.ts:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

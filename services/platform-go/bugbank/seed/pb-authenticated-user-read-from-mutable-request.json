@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-authenticated-user-read-from-mutable-request",
+  "bank": "production",
+  "language": "Python",
+  "class": "authenticated-user-read-from-mutable-request",
+  "category": "security",
+  "trigger": "Code reads authenticated user identity from the mutable HTTP request object.",
+  "guard_missing": "Retrieve user identity from the framework's trusted security manager context.",
+  "root_cause": "Reading `AUTHENTICATED_USER` from `HTTPRequest` trusts mutable request data that a client can manipulate.",
+  "example": "`request.get(\"AUTHENTICATED_USER\")` lets request parameters spoof the user instead of using `getSecurityManager()`.",
+  "fix_example": "Retrieve the user from `getSecurityManager().getUser()` instead of `request.get(\"AUTHENTICATED_USER\")`.",
+  "trap": "Request framework guarantees that key is overwritten and immutable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zopefoundation/Zope",
+    "pr_number": 1204,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dataflake (NOASSERTION); verbatim comment not stored. Source: https://github.com/zopefoundation/Zope/pull/1204#discussion_r1562682067 at src/zmi/styles/subscriber.py:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

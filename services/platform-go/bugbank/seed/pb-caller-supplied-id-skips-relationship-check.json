@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-caller-supplied-id-skips-relationship-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "caller-supplied-id-skips-relationship-check",
+  "category": "api-contract",
+  "trigger": "Lookup short-circuits when caller supplies both IDs without verifying their relationship.",
+  "guard_missing": "Verify secondary ID exists and belongs to primary resource before skipping lookup.",
+  "root_cause": "Lookup short-circuits when caller supplies both IDs without verifying model owns that revision.",
+  "example": "Resolver returns caller-provided modelId and revisionId without checking model owns revision.",
+  "fix_example": "Verify secondary ID belongs to primary resource or pass already-resolved IDs through directly.",
+  "trap": "Not a bug when caller is trusted and ID pair was just resolved.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cognitedata/reveal",
+    "pr_number": 5874,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pramod-cog (Apache-2.0); verbatim comment not stored. Source: https://github.com/cognitedata/reveal/pull/5874#discussion_r4698693189 at viewer/packages/api/src/utilities/utils.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

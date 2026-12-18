@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-sentinel-exits-before-feeder-unblocked",
+  "bank": "production",
+  "language": "Python",
+  "class": "error-sentinel-exits-before-feeder-unblocked",
+  "category": "concurrency",
+  "trigger": "Worker enqueues error sentinel and exits control loop while feeder blocks on pipe.",
+  "guard_missing": "Drain or unblock the feeder thread before exiting the control loop on error.",
+  "root_cause": "Worker exits control loop after enqueueing error sentinel while feeder blocks, deadlocking checkpoint.",
+  "example": "Worker puts ErrorSentinel into queue and joins blocked feeder while trainer awaits checkpoint.",
+  "fix_example": "Keep servicing checkpoint and shutdown requests after enqueueing error sentinel until feeder unblocks.",
+  "trap": "Feeder writes are non-blocking or cancelled before worker exits control loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datologyai/zephon",
+    "pr_number": 195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jwills (Apache-2.0); verbatim comment not stored. Source: https://github.com/datologyai/zephon/pull/195#discussion_r4893495637 at zephon/_internal/mtp.py:471.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

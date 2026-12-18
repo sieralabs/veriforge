@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rewrite-replaces-registered-lookup-subclass",
+  "bank": "production",
+  "language": "Python",
+  "class": "rewrite-replaces-registered-lookup-subclass",
+  "category": "api-contract",
+  "trigger": "Subquery rewrite replaces a resolved lookup subclass with the base lookup class",
+  "guard_missing": "Copy the resolved lookup instance and update its LHS",
+  "root_cause": "Subquery rewrite instantiates the base lookup class instead of preserving the registered subclass",
+  "example": "Window-filter rewrite wraps KeyTransformExact subclasses into KeyTransformExact(lhs, None), dropping custom SQL",
+  "fix_example": "Copy the resolved lookup instance and update its LHS instead of instantiating the base class",
+  "trap": "Safe if the rewrite only handles the exact base class",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/576#discussion_r4869439809 at mssql/compiler.py:285. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/576#discussion_r4884370802 at mssql/compiler.py:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

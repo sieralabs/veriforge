@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inline-logical-axis-mapped-to-block",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inline-logical-axis-mapped-to-block",
+  "category": "ui-state",
+  "trigger": "CSS logical inline-start/inline-end values map to top/bottom instead of left/right.",
+  "guard_missing": "Separate axis mapping for inline-start/inline-end to left/right.",
+  "root_cause": "Logical `inline-start` and `inline-end` values map to `top` and `bottom` instead of `left` and `right`.",
+  "example": "Mapping `inline-start` alongside `block-start` to `top` places inline-axis popovers on the block axis.",
+  "fix_example": "Map `inline-start`/`inline-end` to `left`/`right`, keeping `block-start`/`block-end` mapped to `top`/`bottom`.",
+  "trap": "Consumer only uses the raw CSS string and ignores normalized sides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vuetifyjs/0",
+    "pr_number": 846,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by johnleider (NOASSERTION); verbatim comment not stored. Source: https://github.com/vuetifyjs/0/pull/846#discussion_r3773522958 at packages/0/src/composables/usePopover/adapters/placement.ts:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

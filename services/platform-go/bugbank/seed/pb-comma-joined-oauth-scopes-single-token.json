@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-comma-joined-oauth-scopes-single-token",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "comma-joined-oauth-scopes-single-token",
+  "category": "api-contract",
+  "trigger": "Missing OAuth scopes are comma-joined into one parameter during recovery.",
+  "guard_missing": "Pass scopes as an array or space-delimited list, not comma-joined.",
+  "root_cause": "Comma-joining missing OAuth scopes sends one invalid combined scope string.",
+  "example": "Passing missing.join(',') requests one invalid scope like 'a:write,b:write'.",
+  "fix_example": "Pass an array of scope strings or space-delimited scopes instead of comma-joining.",
+  "trap": "Valid when the OAuth provider requires comma-delimited scopes in one parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "truffle-ai/dexto",
+    "pr_number": 1208,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rahulkarajgikar (NOASSERTION); verbatim comment not stored. Source: https://github.com/truffle-ai/dexto/pull/1208#discussion_r4555782257 at packages/cli/src/cli/cloud/commands/workspace.ts:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

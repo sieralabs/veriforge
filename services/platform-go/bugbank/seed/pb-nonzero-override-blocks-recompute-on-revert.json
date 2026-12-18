@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonzero-override-blocks-recompute-on-revert",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonzero-override-blocks-recompute-on-revert",
+  "category": "data-integrity",
+  "trigger": "Mode B sets a persisted count to 1 while Mode A only recomputes when zero",
+  "guard_missing": "Detect transitions back to Mode A and recompute the estimate unconditionally",
+  "root_cause": "Persisting a fallback count of one prevents a zero-guarded estimator from recomputing after reverting modes.",
+  "example": "Switching a pool from GPU to CPU and back leaves TargetNodeCount stuck at 1",
+  "fix_example": "Detect transitions back to the original mode and recompute the target count unconditionally.",
+  "trap": "Not a bug if a count of one is always valid after switching back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kaito-project/kaito",
+    "pr_number": 2431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/kaito-project/kaito/pull/2431#discussion_r4420130662 at pkg/workspace/controllers/workspace_controller.go:1833.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
