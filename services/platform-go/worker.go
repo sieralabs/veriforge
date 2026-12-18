@@ -95,13 +95,22 @@ type reviewWorker struct {
 	// false (the safe default). Workers constructed from env also retain
 	// bugBankCfg and the last loaded directory signature under bugBankMu
 	// so newly promoted production entries are picked up without restart.
-	bugBankMu          sync.Mutex
-	bugBank            *bugbank.Retriever
-	bugBankCfg         bugbank.Config
-	bugBankDirSig      string
-	bugBankDirSigKnown bool
-	bugBankReloadCount int
-	retrievalCostGuard *bugbank.CostGuard
+	bugBankMu            sync.Mutex
+	bugBank              *bugbank.Retriever
+	bugBankCfg           bugbank.Config
+	bugBankDirSig        string
+	bugBankDirSigKnown   bool
+	bugBankIndexPath     string
+	bugBankIndexSig      string
+	bugBankIndexSigKnown bool
+	bugBankReloadCount   int
+	retrievalCostGuard   *bugbank.CostGuard
+	autoIndexRunning     bool
+	autoIndexLastAttempt time.Time
+	autoIndexLastKey     string
+	autoIndexCooldown    time.Duration
+	autoIndexHTTPClient  *http.Client
+	autoIndexDoneCh      chan struct{}
 }
 
 // pendingFinish is a finished outcome (completed findings or a failure

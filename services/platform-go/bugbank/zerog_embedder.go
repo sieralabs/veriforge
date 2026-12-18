@@ -10,54 +10,66 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 )
 
 const (
-	DefaultZeroGBaseURL        = "https://router-api.0g.ai/v1"
-	DefaultZeroGEmbedModel     = "qwen3-embedding-8b"
-	DefaultZeroGEmbedTimeoutMs = 6000
-	DefaultZeroGEmbedMinSim    = 0.45
-	DefaultZeroGEmbedTopK      = 50
-	maxZeroGEmbedResponseBytes = 32 * 1024 * 1024
-	DefaultZeroGEmbedBatchSize = 64
-	SourceLocal                = "local"
-	SourceZeroGEmbed           = "0g-embed"
-	SourceLocalRerank          = "local+rerank"
-	SourceZeroGEmbedRerank     = "0g-embed+rerank"
-	SourceZeroGM               = "0gm-2.0"
+	DefaultZeroGBaseURL                 = "https://router-api.0g.ai/v1"
+	DefaultZeroGEmbedModel              = "qwen3-embedding-8b"
+	DefaultZeroGEmbedTimeoutMs          = 6000
+	DefaultZeroGEmbedMinSim             = 0.45
+	DefaultZeroGEmbedTopK               = 50
+	DefaultZeroGAutoIndexTimeoutMs      = 300000
+	DefaultZeroGAutoIndexBatchTimeoutMs = 30000
+	maxZeroGEmbedResponseBytes          = 32 * 1024 * 1024
+	DefaultZeroGEmbedBatchSize          = 64
+	SourceLocal                         = "local"
+	SourceZeroGEmbed                    = "0g-embed"
+	SourceLocalRerank                   = "local+rerank"
+	SourceZeroGEmbedRerank              = "0g-embed+rerank"
+	SourceZeroGM                        = "0gm-2.0"
 )
 
 // ZeroGEmbedConfig configures the optional 0G neural embedding retrieval layer.
 // Enabled defaults to false; when disabled or unconfigured, retrieval uses the
 // deterministic local 384-dim embedder with zero network calls.
 type ZeroGEmbedConfig struct {
-	Enabled       bool
-	BaseURL       string
-	Model         string
-	APIKeyFile    string
-	APIKey        string
-	IndexPath     string
-	Timeout       time.Duration
-	MinSimilarity float64
-	TopK          int
+	Enabled               bool
+	BaseURL               string
+	Model                 string
+	APIKeyFile            string
+	APIKey                string
+	IndexPath             string
+	Timeout               time.Duration
+	MinSimilarity         float64
+	TopK                  int
+	AutoIndex             bool
+	AutoIndexTimeout      time.Duration
+	AutoIndexBatchTimeout time.Duration
 }
 
 // ZeroGEmbedConfigFromEnv parses 0G embedding settings from env.
 // Feature flag VERIFORGE_BUGBANK_0G_EMBED_ENABLED defaults to false.
+// VERIFORGE_BUGBANK_0G_AUTO_INDEX defaults to true when unset so any wave
+// deploy with 0G enabled automatically runs incremental indexing in the
+// background when the coverage guard detects uncovered production entries.
 func ZeroGEmbedConfigFromEnv(getenv func(string) string) ZeroGEmbedConfig {
 	cfg := ZeroGEmbedConfig{
-		Enabled:       parseBoolFlag(getenv("VERIFORGE_BUGBANK_0G_EMBED_ENABLED")),
-		BaseURL:       strings.TrimRight(strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_BASE_URL")), "/"),
-		Model:         strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_EMBED_MODEL")),
-		APIKeyFile:    strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY_FILE")),
-		APIKey:        strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY")),
-		IndexPath:     strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH")),
-		Timeout:       DefaultZeroGEmbedTimeoutMs * time.Millisecond,
-		MinSimilarity: DefaultZeroGEmbedMinSim,
-		TopK:          DefaultZeroGEmbedTopK,
+		Enabled:               parseBoolFlag(getenv("VERIFORGE_BUGBANK_0G_EMBED_ENABLED")),
+		BaseURL:               strings.TrimRight(strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_BASE_URL")), "/"),
+		Model:                 strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_EMBED_MODEL")),
+		APIKeyFile:            strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY_FILE")),
+		APIKey:                strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY")),
+		IndexPath:             strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH")),
+		Timeout:               DefaultZeroGEmbedTimeoutMs * time.Millisecond,
+		MinSimilarity:         DefaultZeroGEmbedMinSim,
+		TopK:                  DefaultZeroGEmbedTopK,
+		AutoIndex:             true,
+		AutoIndexTimeout:      DefaultZeroGAutoIndexTimeoutMs * time.Millisecond,
+		AutoIndexBatchTimeout: DefaultZeroGAutoIndexBatchTimeoutMs * time.Millisecond,
 	}
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = DefaultZeroGBaseURL
@@ -80,7 +92,38 @@ func ZeroGEmbedConfigFromEnv(getenv func(string) string) ZeroGEmbedConfig {
 			cfg.TopK = k
 		}
 	}
+	if raw := strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_AUTO_INDEX")); raw != "" {
+		cfg.AutoIndex = parseBoolFlag(raw)
+	}
+	if raw := strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_AUTO_INDEX_TIMEOUT_MS")); raw != "" {
+		if ms, err := strconv.Atoi(raw); err == nil && ms >= 5000 && ms <= 1800000 {
+			cfg.AutoIndexTimeout = time.Duration(ms) * time.Millisecond
+		}
+	}
+	if raw := strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_AUTO_INDEX_BATCH_TIMEOUT_MS")); raw != "" {
+		if ms, err := strconv.Atoi(raw); err == nil && ms >= 1000 && ms <= 180000 {
+			cfg.AutoIndexBatchTimeout = time.Duration(ms) * time.Millisecond
+		}
+	}
 	return cfg
+}
+
+// ResolveZeroGIndexPath returns the configured .vfidx path or derives the
+// default path under <datasetDir>/bugbank-index/<safeModel>.vfidx.
+func ResolveZeroGIndexPath(cfg ZeroGEmbedConfig, datasetDir string) string {
+	if p := strings.TrimSpace(cfg.IndexPath); p != "" {
+		return p
+	}
+	datasetDir = strings.TrimSpace(datasetDir)
+	if datasetDir == "" {
+		return ""
+	}
+	model := strings.TrimSpace(cfg.Model)
+	if model == "" {
+		model = DefaultZeroGEmbedModel
+	}
+	safeModel := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(model)
+	return filepath.Join(datasetDir, "bugbank-index", safeModel+".vfidx")
 }
 
 // ResolveAPIKey loads the API key from APIKeyFile (preferred mode-600 file on

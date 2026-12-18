@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -26,6 +25,25 @@ type buildEmbedIndexSummary struct {
 	ListCostUSD  float64 `json:"list_cost_usd"`
 	ElapsedMs    int64   `json:"elapsed_ms"`
 	OutputPath   string  `json:"output_path"`
+}
+
+// lazyBatchEmbedder defers API key / client construction until at least one
+// uncovered entry actually needs embedding, so a 100%-reused incremental run
+// succeeds without touching credentials or the network.
+type lazyBatchEmbedder struct {
+	initFn func() (bugbank.BatchEmbedder, error)
+	client bugbank.BatchEmbedder
+}
+
+func (l *lazyBatchEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]float32, int, error) {
+	if l.client == nil {
+		c, err := l.initFn()
+		if err != nil {
+			return nil, 0, err
+		}
+		l.client = c
+	}
+	return l.client.EmbedBatch(ctx, texts)
 }
 
 // runBuildEmbedIndex implements `build-embed-index`: embeds the curated
@@ -63,11 +81,10 @@ func runBuildEmbedIndex(args []string) int {
 	if resolvedModel == "" {
 		resolvedModel = bugbank.DefaultZeroGEmbedModel
 	}
-	outFile := strings.TrimSpace(*outputPath)
-	if outFile == "" && datasetDir != "" {
-		safeModel := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(resolvedModel)
-		outFile = filepath.Join(datasetDir, "bugbank-index", safeModel+".vfidx")
-	}
+	outFile := bugbank.ResolveZeroGIndexPath(bugbank.ZeroGEmbedConfig{
+		Model:     resolvedModel,
+		IndexPath: *outputPath,
+	}, datasetDir)
 	if outFile == "" {
 		fmt.Fprintln(os.Stderr, "build-embed-index: --output is required")
 		return 2
@@ -95,129 +112,88 @@ func runBuildEmbedIndex(args []string) int {
 		return 1
 	}
 	merged := bugbank.MergeEntries(dirEntries, seedEntries)
-	sort.Slice(merged, func(i, j int) bool {
-		return merged[i].ID < merged[j].ID
-	})
 
-	// Strict production-only & held-out isolation check before any network call.
-	validEntries := make([]bugbank.Entry, 0, len(merged))
-	for _, entry := range merged {
-		if entry.IsMeasurementOrHeldOut() {
-			fmt.Fprintf(os.Stderr, "build-embed-index: refusing measurement/held-out entry %q\n", entry.ID)
-			return 1
-		}
-		if err := entry.Validate(); err != nil {
-			fmt.Fprintf(os.Stderr, "build-embed-index: invalid production entry %q: %v\n", entry.ID, err)
-			return 1
-		}
-		validEntries = append(validEntries, entry)
-	}
-	if len(validEntries) == 0 {
-		fmt.Fprintln(os.Stderr, "build-embed-index: no production entries to embed")
+	ctx := context.Background()
+	unlock, lockErr := bugbank.AcquireFileLock(ctx, outFile, 30*time.Second)
+	if lockErr != nil {
+		fmt.Fprintf(os.Stderr, "build-embed-index: acquire index lock: %v\n", lockErr)
 		return 1
 	}
+	defer unlock()
 
-	var cached map[string]struct {
-		ContentHash string
-		Vector      []float32
-	}
-	var cachedDim int
+	var existing *bugbank.EmbeddingIndex
 	if *incremental {
-		if existing, loadErr := bugbank.LoadEmbeddingIndex(outFile); loadErr == nil && existing.Model() == resolvedModel {
-			cached = existing.VectorMap()
-			cachedDim = existing.Dim()
+		if loaded, loadErr := bugbank.LoadEmbeddingIndex(outFile); loadErr == nil && loaded.Model() == resolvedModel {
+			existing = loaded
 		}
 	}
 
-	vectors := make([][]float32, len(validEntries))
-	var toEmbedIdx []int
-	var toEmbedTexts []string
-	reused := 0
-
-	for i, entry := range validEntries {
-		if cached != nil {
-			if prev, ok := cached[entry.ID]; ok && prev.ContentHash == bugbank.EntryContentHash(entry) && len(prev.Vector) == cachedDim {
-				vectors[i] = prev.Vector
-				reused++
-				continue
+	var costGuard *bugbank.CostGuard
+	embedder := &lazyBatchEmbedder{
+		initFn: func() (bugbank.BatchEmbedder, error) {
+			resolvedLedger := strings.TrimSpace(*ledgerPath)
+			if resolvedLedger == "" && datasetDir != "" {
+				resolvedLedger = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
 			}
-		}
-		toEmbedIdx = append(toEmbedIdx, i)
-		toEmbedTexts = append(toEmbedTexts, entry.EmbeddingText())
+			costGuard = bugbank.NewCostGuard(bugbank.CostGuardConfig{
+				MonthlyBudgetUSD: *budgetUSD,
+				AlertRatio:       defaultCost.AlertRatio,
+				LedgerPath:       resolvedLedger,
+			})
+			return bugbank.NewZeroGEmbeddingClient(bugbank.ZeroGEmbedConfig{
+				Enabled:    true,
+				BaseURL:    *baseURL,
+				Model:      resolvedModel,
+				APIKeyFile: strings.TrimSpace(*apiKeyFile),
+				APIKey:     os.Getenv("VERIFORGE_BUGBANK_0G_API_KEY"),
+				Timeout:    time.Duration(*timeoutMs) * time.Millisecond,
+			}, costGuard, nil)
+		},
 	}
 
 	started := time.Now()
-	totalTokens := 0
-	dim := cachedDim
-
-	if len(toEmbedIdx) > 0 {
-		resolvedKeyFile := strings.TrimSpace(*apiKeyFile)
-		resolvedKeyEnv := os.Getenv("VERIFORGE_BUGBANK_0G_API_KEY")
-		resolvedLedger := strings.TrimSpace(*ledgerPath)
-		if resolvedLedger == "" && datasetDir != "" {
-			resolvedLedger = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
+	res, err := bugbank.BuildEmbeddingIndexIncremental(ctx, resolvedModel, existing, merged, embedder, *batchSize)
+	if costGuard != nil {
+		flushCtx, flushCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if flushErr := costGuard.FlushPending(flushCtx); flushErr != nil {
+			fmt.Fprintf(os.Stderr, "build-embed-index: warning: cost ledger flush failed: %v\n", flushErr)
 		}
-		costGuard := bugbank.NewCostGuard(bugbank.CostGuardConfig{
-			MonthlyBudgetUSD: *budgetUSD,
-			AlertRatio:       defaultCost.AlertRatio,
-			LedgerPath:       resolvedLedger,
-		})
-		client, err := bugbank.NewZeroGEmbeddingClient(bugbank.ZeroGEmbedConfig{
-			Enabled:    true,
-			BaseURL:    *baseURL,
-			Model:      resolvedModel,
-			APIKeyFile: resolvedKeyFile,
-			APIKey:     resolvedKeyEnv,
-			Timeout:    time.Duration(*timeoutMs) * time.Millisecond,
-		}, costGuard, nil)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "build-embed-index: init 0G client: %v\n", err)
+		flushCancel()
+	}
+	if err != nil {
+		if res != nil && res.Partial && res.Index != nil {
+			if saveErr := res.Index.Save(outFile); saveErr != nil {
+				fmt.Fprintf(os.Stderr, "build-embed-index: warning: partial checkpoint save failed: %v\n", saveErr)
+			} else {
+				fmt.Fprintf(os.Stderr, "build-embed-index: checkpointed partial progress (reused=%d embedded=%d indexed=%d) before error\n",
+					res.Reused, res.Embedded, res.Index.Count())
+			}
+		}
+		fmt.Fprintf(os.Stderr, "build-embed-index: %v\n", err)
+		return 1
+	}
+
+	needsSave := res.Changed || !*incremental
+	if !needsSave {
+		if stat, statErr := os.Stat(outFile); statErr != nil || stat.Mode().Perm() != 0o600 {
+			needsSave = true
+		}
+	}
+	if needsSave {
+		if err := res.Index.Save(outFile); err != nil {
+			fmt.Fprintf(os.Stderr, "build-embed-index: save index: %v\n", err)
 			return 1
 		}
-
-		ctx := context.Background()
-		for start := 0; start < len(toEmbedIdx); start += *batchSize {
-			end := start + *batchSize
-			if end > len(toEmbedIdx) {
-				end = len(toEmbedIdx)
-			}
-			batchVecs, tokens, batchErr := client.EmbedBatch(ctx, toEmbedTexts[start:end])
-			if batchErr != nil {
-				fmt.Fprintf(os.Stderr, "build-embed-index: batch %d..%d failed: %v\n", start, end, batchErr)
-				return 1
-			}
-			totalTokens += tokens
-			for offset, vec := range batchVecs {
-				if dim == 0 {
-					dim = len(vec)
-				}
-				if len(vec) != dim {
-					fmt.Fprintf(os.Stderr, "build-embed-index: inconsistent embedding dim %d != %d\n", len(vec), dim)
-					return 1
-				}
-				vectors[toEmbedIdx[start+offset]] = vec
-			}
-		}
-	}
-
-	index, err := bugbank.BuildEmbeddingIndex(resolvedModel, dim, validEntries, vectors)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "build-embed-index: build index: %v\n", err)
-		return 1
-	}
-	if err := index.Save(outFile); err != nil {
-		fmt.Fprintf(os.Stderr, "build-embed-index: save index: %v\n", err)
-		return 1
 	}
 
 	summary := buildEmbedIndexSummary{
 		Model:        resolvedModel,
-		Dim:          dim,
-		TotalEntries: index.Count(),
-		Reused:       reused,
-		Embedded:     len(toEmbedIdx),
-		Tokens:       totalTokens,
-		ListCostUSD:  bugbank.EstimateEmbeddingCostUSD(resolvedModel, totalTokens),
+		Dim:          res.Index.Dim(),
+		TotalEntries: res.Index.Count(),
+		Reused:       res.Reused,
+		Embedded:     res.Embedded,
+		Tokens:       res.Tokens,
+		ListCostUSD:  res.ListCostUSD,
 		ElapsedMs:    time.Since(started).Milliseconds(),
 		OutputPath:   outFile,
 	}

@@ -33,6 +33,9 @@ Configuration environment variables:
 | `VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS` | `6000` | Per-query hard timeout in milliseconds |
 | `VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY` | `0.45` | Cosine similarity floor for 0G recall |
 | `VERIFORGE_BUGBANK_0G_EMBED_TOPK` | `50` | Candidate pool size recalled before rerank/cap |
+| `VERIFORGE_BUGBANK_0G_AUTO_INDEX` | `true` | Automatically run fail-open background incremental indexing when the coverage guard detects uncovered production entries |
+| `VERIFORGE_BUGBANK_0G_AUTO_INDEX_TIMEOUT_MS` | `300000` | Overall timeout in milliseconds for one background auto-index run |
+| `VERIFORGE_BUGBANK_0G_AUTO_INDEX_BATCH_TIMEOUT_MS` | `30000` | Per-batch HTTP timeout in milliseconds for background auto-indexing |
 | `VERIFORGE_BUGBANK_0G_API_KEY_FILE` | *(empty)* | Preferred mode-600 key file path (never logged) |
 | `VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD` | `5.00` | Hard monthly list-price cap (`0` = kill switch) |
 | `VERIFORGE_RETRIEVAL_ALERT_RATIO` | `0.80` | Emit alert log once spend reaches 80% of cap |
@@ -49,6 +52,8 @@ veriforge-platform build-embed-index \
 ```
 
 By default `--incremental=true` reuses vectors for unchanged pattern hashes so subsequent bank waves only embed newly added or edited patterns.
+
+When `VERIFORGE_BUGBANK_0G_EMBED_ENABLED=true` and `VERIFORGE_BUGBANK_0G_AUTO_INDEX=true` (default), the platform also triggers a single-flight, file-locked background incremental indexing job whenever startup or a production-bank refresh detects uncovered entries (`covered < total`), atomically updates the `.vfidx` file under the shared monthly `CostGuard`, and hot-swaps the active retriever to full coverage. Any indexing error, lock contention, timeout, or budget cap hit fails open so reviews continue uninterrupted via the coverage guard and local recall. Manual `.vfidx` rebuilds on disk are likewise hot-reloaded without restarting the platform container.
 
 ## Local Cross-Encoder & Hybrid Reranking (Lane 2)
 
