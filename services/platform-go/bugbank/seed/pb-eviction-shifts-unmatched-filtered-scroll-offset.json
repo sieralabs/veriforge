@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eviction-shifts-unmatched-filtered-scroll-offset",
+  "bank": "production",
+  "language": "Go",
+  "class": "eviction-shifts-unmatched-filtered-scroll-offset",
+  "category": "ui-state",
+  "trigger": "Evicting an item from a ring buffer decrements a filtered view scroll offset unconditionally.",
+  "guard_missing": "Decrement the filtered scroll offset only when the evicted item matches the filter.",
+  "root_cause": "Evicting an item from a ring buffer decrements a filtered view scroll offset even for unmatched items.",
+  "example": "Evicting a stdout line decrements the stderr pane scroll offset, drifting the error view upward.",
+  "fix_example": "Decrement the filtered scroll offset only by the count of evicted items that match the filter.",
+  "trap": "Not a bug when the scroll offset indexes the unfiltered buffer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sfc-gh-eraigosa/dotfiles",
+    "pr_number": 310,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfc-gh-eraigosa (Apache-2.0); verbatim comment not stored. Source: https://github.com/sfc-gh-eraigosa/dotfiles/pull/310#discussion_r3953933002 at sdk/fleet/cmd/tui_model.go:786.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parseip-accepts-ipv4-when-ipv6-required",
+  "bank": "production",
+  "language": "Go",
+  "class": "parseip-accepts-ipv4-when-ipv6-required",
+  "category": "api-contract",
+  "trigger": "Generic IP parser is used to validate an IPv6 address without checking address family.",
+  "guard_missing": "Verify the parsed IP is not IPv4 using To4() == nil.",
+  "root_cause": "Generic IP parser accepts both IPv4 and IPv6 without checking the address family.",
+  "example": "IPv6 input validator calls net.ParseIP and accepts any non-nil result including IPv4.",
+  "fix_example": "if ip := net.ParseIP(addr); ip == nil || ip.To4() != nil { return err }",
+  "trap": "The field intentionally accepts both IPv4 and IPv6 addresses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harvester/harvester-installer",
+    "pr_number": 1219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/harvester/harvester-installer/pull/1219#discussion_r2688836662 at pkg/console/install_panels.go:3039.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

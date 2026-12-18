@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chain-inequality-triggers-on-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chain-inequality-triggers-on-undefined",
+  "category": "api-contract",
+  "trigger": "Optional-chained property is compared with strict inequality when base object is undefined.",
+  "guard_missing": "Check base object is defined before comparing its property with strict inequality.",
+  "root_cause": "Optional-chained property evaluates to undefined when base is missing, making strict inequality true.",
+  "example": "Evaluating obj?.kind !== EXPECTED returns true when obj is undefined.",
+  "fix_example": "Guard that the base object is defined before comparing its property with strict inequality.",
+  "trap": "Not a bug when undefined is intended to fail equality check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oracle/netsuite-suitecloud-sdk",
+    "pr_number": 1179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by davidecorreu (UPL-1.0); verbatim comment not stored. Source: https://github.com/oracle/netsuite-suitecloud-sdk/pull/1179#discussion_r4324041952 at packages/sdk-core/src/services/project/ProjectControlService.ts:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

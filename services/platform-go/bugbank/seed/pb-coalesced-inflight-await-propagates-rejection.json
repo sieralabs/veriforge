@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-coalesced-inflight-await-propagates-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "coalesced-inflight-await-propagates-rejection",
+  "category": "concurrency",
+  "trigger": "A coalesced caller awaits a shared in-flight promise that rejects with a transient error.",
+  "guard_missing": "No try-catch around the shared promise await lets the caller fall back to retrying.",
+  "root_cause": "Awaiting a shared in-flight promise without catching rejections aborts all coalesced callers on a single transient failure.",
+  "example": "Concurrent callers await a shared cache-populating promise, so one failure aborts all callers.",
+  "fix_example": "Wrap the shared promise await in try/catch so callers can fall back to retrying.",
+  "trap": "Not a bug if all coalesced callers should fail fast when the leader fails.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logto-io/js",
+    "pr_number": 1113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/logto-io/js/pull/1113#discussion_r3309186530 at packages/client/src/adapter/index.ts:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-default-missing-skip-serializing",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-default-missing-skip-serializing",
+  "category": "api-contract",
+  "trigger": "Rust struct field uses serde(default) without skip_serializing_if when generating TypeScript bindings.",
+  "guard_missing": "Add skip_serializing_if to mark the defaulted field optional in TypeScript types.",
+  "root_cause": "Using serde(default) without skip_serializing_if generates required TypeScript properties, breaking callers.",
+  "example": "Adding a defaulted enum field causes ts-rs to emit a required property, breaking clients.",
+  "fix_example": "Add skip_serializing_if for the default variant alongside serde(default) on optional fields.",
+  "trap": "Not a bug when the field is intentionally required in TypeScript.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KittyCAD/modeling-api",
+    "pr_number": 1523,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jtran (MIT); verbatim comment not stored. Source: https://github.com/KittyCAD/modeling-api/pull/1523#discussion_r4801554684 at modeling-cmds/src/shared.rs:734.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

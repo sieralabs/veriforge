@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicated-predicate-bypasses-parameter-spill-limit",
+  "bank": "production",
+  "language": "Python",
+  "class": "duplicated-predicate-bypasses-parameter-spill-limit",
+  "category": "api-contract",
+  "trigger": "Duplicating a predicate expression doubles bound parameters without updating spill-limit checks.",
+  "guard_missing": "No spill-threshold check accounting for the expression duplication factor.",
+  "root_cause": "Duplicating a predicate doubles bound parameters without adjusting the parameter-limit spill threshold.",
+  "example": "Wrapping a large IN-list predicate in a two-branch CASE expression doubles parameters past limit.",
+  "fix_example": "Account for expression duplication in the spill threshold or evaluate the predicate once.",
+  "trap": "Not a bug when bound parameters are deduplicated or evaluated once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 634,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/634#discussion_r4861069409 at mssql/functions.py:447.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

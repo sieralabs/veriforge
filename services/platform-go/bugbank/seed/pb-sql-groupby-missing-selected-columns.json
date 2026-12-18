@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-groupby-missing-selected-columns",
+  "bank": "production",
+  "language": "Python",
+  "class": "sql-groupby-missing-selected-columns",
+  "category": "data-integrity",
+  "trigger": "A SQL SELECT lists non-aggregated columns omitted from the GROUP BY clause.",
+  "guard_missing": "Include all non-aggregated selected columns in GROUP BY or wrap them in aggregates.",
+  "root_cause": "Selecting non-aggregated columns omitted from GROUP BY causes non-deterministic results or fails under ONLY_FULL_GROUP_BY.",
+  "example": "SELECT a, b, c FROM t GROUP BY a, b fails under ONLY_FULL_GROUP_BY.",
+  "fix_example": "Include all non-aggregated selected columns in GROUP BY or wrap them in aggregate functions.",
+  "trap": "Not a bug if omitted columns are functionally dependent on grouped primary keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kodlyft/xpos",
+    "pr_number": 25,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kodlyft/xpos/pull/25#discussion_r3024229416 at xpos/x_pos/report/branch_set_summary/branch_set_summary.py:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

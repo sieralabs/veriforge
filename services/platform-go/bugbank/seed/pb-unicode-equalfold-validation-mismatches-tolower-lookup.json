@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unicode-equalfold-validation-mismatches-tolower-lookup",
+  "bank": "production",
+  "language": "Go",
+  "class": "unicode-equalfold-validation-mismatches-tolower-lookup",
+  "category": "api-contract",
+  "trigger": "Validation deduplicates keys with `strings.EqualFold` while runtime lookup uses `strings.ToLower`.",
+  "guard_missing": "Share a consistent Unicode normalization function between validation and runtime lookup.",
+  "root_cause": "Validation uses `EqualFold` while lookup uses `ToLower`, disagreeing on Unicode runes like `\\u0130`.",
+  "example": "Inputs differing by dotted capital I pass `EqualFold` validation yet collide under `ToLower`.",
+  "fix_example": "Use the same `strings.ToLower` normalization in validation as in runtime map lookup.",
+  "trap": "Not a bug when keys are restricted to ASCII characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cubbit/dittofs",
+    "pr_number": 8499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by llucian-iws (MIT); verbatim comment not stored. Source: https://github.com/cubbit/dittofs/pull/8499#discussion_r4979772584 at pkg/adapter/settings/settings.go:282.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-otel-overflow-point-lacks-resource-labels",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "otel-overflow-point-lacks-resource-labels",
+  "category": "api-contract",
+  "trigger": "Metric exporter forwards OTel cardinality-overflow synthetic points lacking required resource labels.",
+  "guard_missing": "Skip synthetic otel.metric.overflow points or points missing required resource labels.",
+  "root_cause": "Exporter forwards synthetic overflow points lacking required resource labels, causing backend export errors.",
+  "example": "Hitting 2000 series emits otel.metric.overflow with empty resourceLabels, causing export errors.",
+  "fix_example": "Skip synthetic overflow points or points missing required resource labels before exporting.",
+  "trap": "Backend accepts metric points without resource labels.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/cloud-sql-nodejs-connector",
+    "pr_number": 690,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kgala2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/cloud-sql-nodejs-connector/pull/690#discussion_r4970965527 at src/telemetry.ts:1041.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

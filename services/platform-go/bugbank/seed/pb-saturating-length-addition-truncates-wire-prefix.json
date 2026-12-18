@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-saturating-length-addition-truncates-wire-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "saturating-length-addition-truncates-wire-prefix",
+  "category": "api-contract",
+  "trigger": "Wire length calculation uses saturating addition, silently writing a shorter length prefix.",
+  "guard_missing": "Return an error or panic on overflow instead of saturating to usize::MAX.",
+  "root_cause": "Saturating addition in wire length calculation silently writes a truncated length prefix on overflow.",
+  "example": "saturating_add caps a large serialized length at usize::MAX, writing a truncated prefix.",
+  "fix_example": "Use checked_add and return an error or panic on overflow instead of saturating_add.",
+  "trap": "Not a bug if an explicit bounds check rejects values exceeding wire maximum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RustCrypto/formats",
+    "pr_number": 2365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wysiwys (unknown); verbatim comment not stored. Source: https://github.com/RustCrypto/formats/pull/2365#discussion_r3520119193 at tls_codec/derive/src/lib.rs:773.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

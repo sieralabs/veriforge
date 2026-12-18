@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-synthetic-history-item-absorbs-user-edit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "synthetic-history-item-absorbs-user-edit",
+  "category": "ui-state",
+  "trigger": "A user edit occurs within the undo capture window after a synthetic history item.",
+  "guard_missing": "The undo manager merges new edits into the synthetic item instead of separating them.",
+  "root_cause": "User edits within the capture window merge into a synthetic history item, preventing future undo.",
+  "example": "A user redoes a synthetic step and immediately types, making the new text impossible to undo.",
+  "fix_example": "Stop undo capture after stepping a synthetic history item so subsequent user edits form separate undo steps.",
+  "trap": "Not a bug when synthetic items are intentionally excluded from user-facing undo history.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eigenpal/docx-editor",
+    "pr_number": 1148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimurKr (NOASSERTION); verbatim comment not stored. Source: https://github.com/eigenpal/docx-editor/pull/1148#discussion_r4217329042 at packages/pro/src/collaboration/document/history-undone.ts:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-go-main-version-conflates-local-build",
+  "bank": "production",
+  "language": "Go",
+  "class": "go-main-version-conflates-local-build",
+  "category": "api-contract",
+  "trigger": "Code checks Main.Version != \"(devel)\" to distinguish installed module releases from local builds",
+  "guard_missing": "The check does not account for Go 1.24+ populating Main.Version on local VCS builds",
+  "root_cause": "Checking Main.Version != \"(devel)\" misclassifies Go 1.24+ local VCS builds as versioned module releases.",
+  "example": "A local go build emits a VCS pseudo-version instead of the required full SHA",
+  "fix_example": "Distinguish VCS-derived local builds from genuine versioned module installations before returning Main.Version.",
+  "trap": "Not a bug if VCS-derived versions are acceptable for local development binaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/go-spdx",
+    "pr_number": 176,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/go-spdx/pull/176#discussion_r4541393423 at cmd/license-categories/main.go:263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

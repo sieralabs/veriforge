@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-error-logs-false-success",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "swallowed-error-logs-false-success",
+  "category": "error-handling",
+  "trigger": "Helper catches and logs errors without rethrowing, while the caller logs completion.",
+  "guard_missing": "Propagate errors or return a status boolean so the caller skips success logging.",
+  "root_cause": "Helper catches and swallows errors without rethrowing, causing caller to log a false success message.",
+  "example": "An async sync helper catches exceptions internally, so the caller always logs that syncing succeeded.",
+  "fix_example": "Rethrow the caught error or return a boolean status so the caller skips success logging on failure.",
+  "trap": "Not a bug if the caller message only marks completion rather than asserting success.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seriouslag/actual-auto-sync",
+    "pr_number": 69,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/seriouslag/actual-auto-sync/pull/69#discussion_r2818871720 at src/utils.ts:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

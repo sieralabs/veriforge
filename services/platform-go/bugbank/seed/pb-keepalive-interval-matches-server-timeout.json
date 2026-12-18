@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keepalive-interval-matches-server-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "keepalive-interval-matches-server-timeout",
+  "category": "concurrency",
+  "trigger": "Client keepalive ticker interval equals server idle connection timeout.",
+  "guard_missing": "Missing safety margin so keepalive pings arrive before server idle deadline.",
+  "root_cause": "Client keepalive ticker matches server idle timeout, so scheduling or network jitter lets server close first.",
+  "example": "WebSocket client schedules pings every 60 seconds against 60-second server idle timeout.",
+  "fix_example": "Set keepalive interval well below server idle timeout, such as half deadline, and test with short timeout.",
+  "trap": "When server idle timeout is significantly longer than client keepalive interval.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepgram/deepgram-go-sdk",
+    "pr_number": 351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GregHolmes (MIT); verbatim comment not stored. Source: https://github.com/deepgram/deepgram-go-sdk/pull/351#discussion_r3913783074 at pkg/client/speak/v2/websocket/constants.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

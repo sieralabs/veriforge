@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fstring-reuses-outer-quote-pre-312",
+  "bank": "production",
+  "language": "Python",
+  "class": "fstring-reuses-outer-quote-pre-312",
+  "category": "api-contract",
+  "trigger": "Python f-string expression reuses outer quote character in a pre-3.12 package.",
+  "guard_missing": "Use distinct inner quotes inside f-string expressions for Python 3.11 or earlier.",
+  "root_cause": "Reusing outer double quotes inside an f-string requires Python 3.12+, causing SyntaxError on Python 3.10/3.11.",
+  "example": "Writing `f\"{\"a\"}\"` instead of `f\"{'a'}\"` raises SyntaxError at import on Python 3.10/3.11.",
+  "fix_example": "Use single quotes inside f-strings, e.g. `f\"{title}\\n{'=' * width}\"`, for pre-3.12 compatibility.",
+  "trap": "Not a bug if the package requires Python 3.12 or newer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taco-project/FlexKV",
+    "pr_number": 285,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by XingLiu1 (NOASSERTION); verbatim comment not stored. Source: https://github.com/taco-project/FlexKV/pull/285#discussion_r3910492723 at flexkv/cli/commands/base.py:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

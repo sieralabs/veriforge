@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-capture-group-index-shift",
+  "bank": "production",
+  "language": "Go",
+  "class": "regex-capture-group-index-shift",
+  "category": "api-contract",
+  "trigger": "Regex pattern adds new capture groups while callers index matches by hardcoded positions.",
+  "guard_missing": "No update to positional match indices or switch to named capture groups.",
+  "root_cause": "Adding capture groups shifts subsequent match indices while callers still index hardcoded positions.",
+  "example": "Adding an optional prefix group shifts subsequent account and region match indices by one.",
+  "fix_example": "Update positional match indices after modifying the regex or use named capture groups.",
+  "trap": "Not a bug when new groups are non-capturing or after all indexed groups.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mesosphere/mindthegap",
+    "pr_number": 962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mesosphere/mindthegap/pull/962#discussion_r2476416765 at docker/ecr/registry.go:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

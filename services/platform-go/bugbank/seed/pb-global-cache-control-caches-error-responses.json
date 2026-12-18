@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-cache-control-caches-error-responses",
+  "bank": "production",
+  "language": "Go",
+  "class": "global-cache-control-caches-error-responses",
+  "category": "api-contract",
+  "trigger": "Middleware applies a long-lived Cache-Control max-age header to every route on a mux",
+  "guard_missing": "Scoping cache headers to static assets or 2xx status codes only",
+  "root_cause": "Wrapping the entire HTTP mux with max-age=86400 applies long-lived caching to 404 and 5xx errors.",
+  "example": "Wrapping an entire HTTP mux with max-age=86400 causes CDNs to cache 404 and 5xx errors.",
+  "fix_example": "Scope Cache-Control to cacheable 2xx routes or set no-store on responses with status >= 400.",
+  "trap": "Not a bug when an upstream proxy strips cache headers on non-2xx responses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typisttech/wpsecadv",
+    "pr_number": 27,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/typisttech/wpsecadv/pull/27#discussion_r2970619087 at internal/server/server.go:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

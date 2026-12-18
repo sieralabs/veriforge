@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexical-path-clean-diverges-from-symlink",
+  "bank": "production",
+  "language": "Go",
+  "class": "lexical-path-clean-diverges-from-symlink",
+  "category": "api-contract",
+  "trigger": "Pre-exec validation cleans dot-dot segments lexically before OS symlink resolution.",
+  "guard_missing": "Preserve uncleaned path components or use OS-level resolution matching exec.",
+  "root_cause": "Lexical path cleaning removes dot-dot segments before OS symlink resolution, diverging from exec.",
+  "example": "filepath.Join collapses ./link/../tool to ./tool, diverging from symlink traversal during exec.",
+  "fix_example": "Preserve uncleaned path components or resolve symlinks with OS semantics so validation matches exec.",
+  "trap": "Lexical cleaning matches exec when no intermediate components are symlinks or missing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seznam/jailoc",
+    "pr_number": 547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/seznam/jailoc/pull/547#discussion_r4839949718 at internal/guest/init_linux.go:1034.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

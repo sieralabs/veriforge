@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-timeout-discards-last-backend-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-timeout-discards-last-backend-error",
+  "category": "error-handling",
+  "trigger": "Retry context expires during in-flight call and error check returns DeadlineExceeded.",
+  "guard_missing": "Return prior backend error when context cancellation interrupts a retry.",
+  "root_cause": "Retry context expiration during in-flight call returns DeadlineExceeded, discarding previously recorded backend error.",
+  "example": "In-flight request fails with context.DeadlineExceeded, bypassing retryable-error branch and hiding lastErr.",
+  "fix_example": "Return lastErr when retryCtx expires during an in-flight attempt if lastErr is non-nil.",
+  "trap": "First attempt timed out before any backend error was recorded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sysdiglabs/terraform-provider-sysdig",
+    "pr_number": 763,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/sysdiglabs/terraform-provider-sysdig/pull/763#discussion_r4788608690 at sysdig/resource_sysdig_group_mapping.go:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

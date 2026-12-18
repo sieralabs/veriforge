@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-shell-masks-decode-failure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-shell-masks-decode-failure",
+  "category": "data-integrity",
+  "trigger": "Decoding parent element fails and falls back to default empty shell.",
+  "guard_missing": "Validation checks only child count and ignores whether parent shell failed decoding.",
+  "root_cause": "Validation checks only child count, so failed parent shell falling back to defaults hides attribute loss.",
+  "example": "Oversized attribute causes run-properties decoding to fail, but matching child count hides the loss.",
+  "fix_example": "Verify parent shell decoding succeeded alongside child count before accepting decoded attributes.",
+  "trap": "Not a bug when parent shell has no required attributes and fallback is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eigenpal/docx-editor",
+    "pr_number": 1148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimurKr (NOASSERTION); verbatim comment not stored. Source: https://github.com/eigenpal/docx-editor/pull/1148#discussion_r4218480349 at packages/pro/src/collaboration/document/paragraph-text.ts:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

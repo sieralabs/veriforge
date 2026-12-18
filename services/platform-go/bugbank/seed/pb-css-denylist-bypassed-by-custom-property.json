@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-css-denylist-bypassed-by-custom-property",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "css-denylist-bypassed-by-custom-property",
+  "category": "security",
+  "trigger": "CSS sanitization checks literal values against a denylist, missing custom-property values.",
+  "guard_missing": "Reject var() references or resolve custom properties before checking forbidden CSS values.",
+  "root_cause": "Literal denylist checks miss forbidden CSS property values supplied via custom property var() references.",
+  "example": "Setting `--p:fixed` and `position:var(--p)` bypasses literal checks and renders a fixed overlay.",
+  "fix_example": "Reject values containing var() alongside literal denylist matches for restricted CSS properties.",
+  "trap": "CSS custom properties are stripped or disallowed by the sanitizer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FlowCrypt/flowcrypt-browser",
+    "pr_number": 6286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sosnovsky (NOASSERTION); verbatim comment not stored. Source: https://github.com/FlowCrypt/flowcrypt-browser/pull/6286#discussion_r3904621132 at extension/js/common/platform/xss.ts:421.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

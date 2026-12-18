@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-default-schema-misses-qualified-table",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-default-schema-misses-qualified-table",
+  "category": "api-contract",
+  "trigger": "Introspecting constraints with a hardcoded current schema misses tables in non-default schemas",
+  "guard_missing": "Parsing schema and table components from the table name before querying catalog constraints",
+  "root_cause": "Introspecting constraints with a hardcoded current schema misses tables in non-default schemas.",
+  "example": "Passing schema-qualified tenant.child to a lookup hardcoding SCHEMA_NAME() returns no constraints",
+  "fix_example": "Parse schema and table components from the table name before querying catalog constraints.",
+  "trap": "Not a bug when all tables reside in the default schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 627,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/627#discussion_r4186152547 at mssql/schema.py:1546.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

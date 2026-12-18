@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unrenderable-fallback-bypasses-size-limit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unrenderable-fallback-bypasses-size-limit",
+  "category": "security",
+  "trigger": "An oversized resource is marked unrenderable due to a resource-limit refusal.",
+  "guard_missing": "The fallback path copies raw bytes without checking the refusal reason or byte limit.",
+  "root_cause": "Fallback copies raw bytes for any unrenderable resource, bypassing size-limit refusals.",
+  "example": "An image exceeding the 32 MiB limit is rejected, yet the metafile fallback replays all bytes.",
+  "fix_example": "Restrict fallback to eligible format refusals and enforce the byte limit before copying bytes.",
+  "trap": "Not a bug when the fallback path enforces its own independent size limit before copying.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eigenpal/docx-editor",
+    "pr_number": 1491,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimurKr (NOASSERTION); verbatim comment not stored. Source: https://github.com/eigenpal/docx-editor/pull/1491#discussion_r4371151919 at packages/core/src/export/export-session.ts:739.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

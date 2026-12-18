@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-bypasses-trailing-cleanup",
+  "bank": "production",
+  "language": "Python",
+  "class": "early-return-bypasses-trailing-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "An exception handler returns early instead of falling through to trailing cleanup logic.",
+  "guard_missing": "Use try-finally or run cleanup before returning from the exception handler.",
+  "root_cause": "Returning `False` inside `except socket.timeout` exits early, skipping trailing `SOCK_STREAM` cleanup below.",
+  "example": "Returning False inside except socket.timeout skips socket stream cleanup code below.",
+  "fix_example": "Move cleanup into a `finally` block or run it before returning from the exception handler.",
+  "trap": "The function has no cleanup logic after the try-except block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DataDog/datadogpy",
+    "pr_number": 979,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rayz (NOASSERTION); verbatim comment not stored. Source: https://github.com/DataDog/datadogpy/pull/979#discussion_r3806995692 at datadog/dogstatsd/base.py:1728. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/eth-easl/OpenTela/pull/54#discussion_r3057804040 at contrib/fleet_manager/src/fleet_manager/apply.py:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

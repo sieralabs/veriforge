@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sdkv2-default-timeout-ignored-on-destroy",
+  "bank": "production",
+  "language": "Go",
+  "class": "sdkv2-default-timeout-ignored-on-destroy",
+  "category": "api-contract",
+  "trigger": "Raising `DefaultTimeout` for `Delete` in Terraform SDK v2 does not affect existing state resources.",
+  "guard_missing": "Compute or override the destroy wait budget in the delete handler for existing state.",
+  "root_cause": "Terraform SDK v2 stores timeouts in private state at creation, ignoring updated `DefaultTimeout` on destroy.",
+  "example": "Existing resources reuse private state timeout from creation time and time out on destroy.",
+  "fix_example": "Compute or override the destroy wait budget in the delete handler using `DeleteWithoutTimeout`.",
+  "trap": "Newly created resources or providers using the newer Plugin Framework.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sysdiglabs/terraform-provider-sysdig",
+    "pr_number": 754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tembleking (MPL-2.0); verbatim comment not stored. Source: https://github.com/sysdiglabs/terraform-provider-sysdig/pull/754#discussion_r4092922692 at sysdig/resource_sysdig_secure_organization.go:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

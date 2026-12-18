@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-write-omits-remote-anchor-pin",
+  "bank": "production",
+  "language": "Python",
+  "class": "deferred-write-omits-remote-anchor-pin",
+  "category": "concurrency",
+  "trigger": "Deferred async write pins local cache anchors but omits the remote storage tier anchor.",
+  "guard_missing": "Pin the existing remote prefix anchor until the deferred write commits or aborts.",
+  "root_cause": "Deferred write pins local cache anchors but omits the remote anchor, allowing concurrent eviction.",
+  "example": "Concurrent allocation evicts remote prefix before commit, causing commit to discard the written suffix.",
+  "fix_example": "Add the existing remote anchor to the deferred plan's lock and unlock ownership, including abort cleanup.",
+  "trap": "Not a bug if remote tier is read-only or cannot evict during writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taco-project/FlexKV",
+    "pr_number": 266,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by XingLiu1 (NOASSERTION); verbatim comment not stored. Source: https://github.com/taco-project/FlexKV/pull/266#discussion_r3985408598 at flexkv/cache/cache_engine.py:2466.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

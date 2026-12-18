@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-warning-ignores-selected-method",
+  "bank": "production",
+  "language": "Go",
+  "class": "auth-warning-ignores-selected-method",
+  "category": "security",
+  "trigger": "Security warning checks password presence even when certificate authentication is selected.",
+  "guard_missing": "No check for the selected authentication method before emitting the warning.",
+  "root_cause": "Checking only `Password != \"\"` emits password-exposure warnings during certificate authentication.",
+  "example": "TLS client-cert connections emit false password-exposure warnings when a password field is set.",
+  "fix_example": "Gate the password-exposure warning on password authentication being selected, not `Password` non-empty.",
+  "trap": "Not a bug if the password is always sent regardless of other credentials.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/rig",
+    "pr_number": 516,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/k0sproject/rig/pull/516#discussion_r4511232275 at protocol/winrm/config.go:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

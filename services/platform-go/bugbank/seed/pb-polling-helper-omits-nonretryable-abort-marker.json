@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-polling-helper-omits-nonretryable-abort-marker",
+  "bank": "production",
+  "language": "Go",
+  "class": "polling-helper-omits-nonretryable-abort-marker",
+  "category": "error-handling",
+  "trigger": "Polling helper returns permanent transport errors without wrapping them as non-retryable abort errors.",
+  "guard_missing": "Translate non-retryable transport errors into the retry loop abort sentinel.",
+  "root_cause": "Polling helper wraps all command errors without translating non-retryable errors into the abort sentinel.",
+  "example": "Polling node status on permanent auth failure retries until timeout instead of aborting.",
+  "fix_example": "Check for non-retryable transport errors and wrap them with the retry abort sentinel.",
+  "trap": "Not a bug when the underlying error is transient and safe to retry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/k0sctl",
+    "pr_number": 1284,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/k0sproject/k0sctl/pull/1284#discussion_r4679879688 at pkg/node/statusfunc.go:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

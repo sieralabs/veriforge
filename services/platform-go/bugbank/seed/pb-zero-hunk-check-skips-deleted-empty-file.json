@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-hunk-check-skips-deleted-empty-file",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "zero-hunk-check-skips-deleted-empty-file",
+  "category": "ui-state",
+  "trigger": "Diffing an empty baseline against missing file content yields zero hunks and returns early",
+  "guard_missing": "Check file existence or deletion state before skipping zero-hunk entries",
+  "root_cause": "Returning early when hunks.length === 0 and baseline !== null skips deleted empty files.",
+  "example": "Deleting an empty file produces zero line hunks, so an early return ignores the deletion",
+  "fix_example": "Allow zero-hunk entries to enter reviewing when current === '' and baseline !== null.",
+  "trap": "Not a bug when empty-file deletions are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "molon/hunkwise",
+    "pr_number": 11,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/molon/hunkwise/pull/11#discussion_r3017048233 at src/fileWatcher.ts:436. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/molon/hunkwise/pull/11#discussion_r3016932698 at src/reviewPanel.ts:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

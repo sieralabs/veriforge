@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-parse-error-widens-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "ignored-parse-error-widens-validation",
+  "category": "error-handling",
+  "trigger": "Parsing a versioned validator config catches ValueError and passes, leaving version unset.",
+  "guard_missing": "Raise an error on invalid version token instead of silently falling back to unversioned.",
+  "root_cause": "Catching ValueError with pass on version parsing silently falls back to unversioned validation.",
+  "example": "A schema field configured with \"uuid:bad\" silently accepts any UUID version instead of failing.",
+  "fix_example": "Raise a ValueError on invalid version tokens instead of silently ignoring parse errors.",
+  "trap": "Not a bug when unversioned fallback is the documented behavior for unrecognized suffixes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "im-anishraj/arnio",
+    "pr_number": 2118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/im-anishraj/arnio/pull/2118#discussion_r3328714896 at arnio/schema.py:2441.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

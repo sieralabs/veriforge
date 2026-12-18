@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-slice-to-array-panics",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-slice-to-array-panics",
+  "category": "error-handling",
+  "trigger": "A function returns a nil slice on error and callers convert it to a fixed array.",
+  "guard_missing": "Returning an explicit error or zero-initialized slice of the required array length.",
+  "root_cause": "Function returns nil slice on error, causing a runtime panic when caller converts it to fixed-size array.",
+  "example": "Returning nil on VRF failure panics when the caller casts the slice to [N]byte.",
+  "fix_example": "Return a zero-initialized slice of the target array length or propagate an explicit error to callers.",
+  "trap": "The caller checks slice length before converting to the fixed-size array type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "New-JAMneration/JAM-Protocol",
+    "pr_number": 1011,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by YCC3741 (Apache-2.0); verbatim comment not stored. Source: https://github.com/New-JAMneration/JAM-Protocol/pull/1011#discussion_r3487910391 at internal/safrole/sealing.go:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

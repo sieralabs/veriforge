@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-api-auth-redirect-returns-ok-html",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "api-auth-redirect-returns-ok-html",
+  "category": "api-contract",
+  "trigger": "An API handler redirects unauthenticated requests to a login page instead of returning 401.",
+  "guard_missing": "No 401 status is returned for API clients that follow redirects with fetch.",
+  "root_cause": "Redirecting unauthenticated API requests lets `fetch()` follow the redirect to a 200 HTML page.",
+  "example": "A service worker checks response.ok on an API call, which follows a redirect to 200 HTML.",
+  "fix_example": "Return a 401 JSON response for unauthenticated API requests instead of redirecting.",
+  "trap": "Not a bug for browser page navigations where redirecting to login is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dannycahyo/duit-log",
+    "pr_number": 14,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/dannycahyo/duit-log/pull/14#discussion_r2914495360 at app/routes/api.sync.tsx:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

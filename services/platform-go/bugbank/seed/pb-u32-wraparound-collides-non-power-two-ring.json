@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-u32-wraparound-collides-non-power-two-ring",
+  "bank": "production",
+  "language": "Rust",
+  "class": "u32-wraparound-collides-non-power-two-ring",
+  "category": "data-integrity",
+  "trigger": "Modulo indexing a wrapping u32 counter into a ring buffer whose length is non-power-of-two",
+  "guard_missing": "Power-of-two capacity check or wider monotonic index type before modulo ring indexing",
+  "root_cause": "Modulo indexing a wrapping `u32` into a non-power-of-two ring collides slots at `u32::MAX` wraparound.",
+  "example": "A wrapping 32-bit position modulo a 3-slot ring maps both max u32 and zero to slot zero.",
+  "fix_example": "Use a `u64` in-memory position or advance a `ring_head` index modulo `chain.len()`.",
+  "trap": "Not a bug when ring capacity is a power of two dividing `2^32`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "carverauto/longshore",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mfreeman451 (Apache-2.0); verbatim comment not stored. Source: https://github.com/carverauto/longshore/pull/83#discussion_r4831946540 at crates/longshore_wal/src/state/chain.rs:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

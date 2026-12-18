@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transpose-t-breaks-batched-tensors",
+  "bank": "production",
+  "language": "Python",
+  "class": "transpose-t-breaks-batched-tensors",
+  "category": "api-contract",
+  "trigger": "Calling .T on a tensor with leading batch dimensions",
+  "guard_missing": "Using swapaxes(-1, -2) instead of full-axis .T transpose",
+  "root_cause": "Calling `.T` reverses all tensor axes instead of only the last two, breaking batched 3D+ inputs.",
+  "example": "Computing matrix adjoint via v.T reverses all axes, breaking batched 3D+ inputs.",
+  "fix_example": "Replace `v.T` with `swapaxes(v, -1, -2)` so leading batch dimensions are preserved.",
+  "trap": "Not a bug when inputs are strictly 1D or 2D.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorcircuit/tensorcircuit-ng",
+    "pr_number": 149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by refraction-ray (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorcircuit/tensorcircuit-ng/pull/149#discussion_r4114757631 at tensorcircuit/backends/jax_backend.py:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

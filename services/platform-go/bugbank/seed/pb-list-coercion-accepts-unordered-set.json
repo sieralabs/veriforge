@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-list-coercion-accepts-unordered-set",
+  "bank": "production",
+  "language": "Python",
+  "class": "list-coercion-accepts-unordered-set",
+  "category": "api-contract",
+  "trigger": "A function expecting an ordered sequence converts its input with list() without type validation",
+  "guard_missing": "Missing isinstance(x, Sequence) check before converting the input with list()",
+  "root_cause": "Coercing input with list() accepts unordered sets instead of enforcing an ordered Sequence.",
+  "example": "Calling list(columns) on a set silently accepts unordered elements instead of raising TypeError",
+  "fix_example": "if not isinstance(columns, Sequence): raise TypeError(...)",
+  "trap": "When any iterable including sets or generators is intentionally accepted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "im-anishraj/arnio",
+    "pr_number": 1366,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/im-anishraj/arnio/pull/1366#discussion_r3297337185 at arnio/frame.py:394.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

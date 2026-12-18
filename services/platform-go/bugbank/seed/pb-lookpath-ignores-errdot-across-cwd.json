@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookpath-ignores-errdot-across-cwd",
+  "bank": "production",
+  "language": "Go",
+  "class": "lookpath-ignores-errdot-across-cwd",
+  "category": "error-handling",
+  "trigger": "Validating a command with LookPath in caller directory before executing elsewhere.",
+  "guard_missing": "Handle ErrDot or resolve PATH relative to the target working directory.",
+  "root_cause": "Command lookup ignores `ErrDot`, accepting relative-PATH binaries missing in target working directory.",
+  "example": "LookPath ignores ErrDot for relative PATH in caller cwd, then Exec fails.",
+  "fix_example": "Resolve PATH entries relative to target working directory instead of ignoring `ErrDot`.",
+  "trap": "Not a bug when command executes in same working directory as lookup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seznam/jailoc",
+    "pr_number": 547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/seznam/jailoc/pull/547#discussion_r4841990497 at internal/guest/init_linux.go:1039. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/seznam/jailoc/pull/547#discussion_r4840968211 at internal/guest/init_linux.go:1036.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ssh-controlpath-collides-across-proxyjump",
+  "bank": "production",
+  "language": "Go",
+  "class": "ssh-controlpath-collides-across-proxyjump",
+  "category": "resource-lifecycle",
+  "trigger": "SSH multiplexing uses ControlPath %C with ProxyJump while a stale direct master exists.",
+  "guard_missing": "Include the jump host in ControlPath or isolate relayed sockets from direct sockets.",
+  "root_cause": "SSH ControlPath `%C` omits the ProxyJump peer, causing relayed and direct connections to collide.",
+  "example": "Relayed SSH reuses a hung direct ControlPersist master because %C omits the jump peer.",
+  "fix_example": "Include the jump host in `ControlPath` or isolate relayed sockets from direct `ControlMaster` sockets.",
+  "trap": "Not a bug when ControlMaster is disabled or targets never overlap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sfc-gh-eraigosa/dotfiles",
+    "pr_number": 256,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfc-gh-eraigosa (Apache-2.0); verbatim comment not stored. Source: https://github.com/sfc-gh-eraigosa/dotfiles/pull/256#discussion_r3905232107 at sdk/fleet/internal/runner/runner.go:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

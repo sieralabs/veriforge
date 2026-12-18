@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readerfrom-error-omits-partial-bytes",
+  "bank": "production",
+  "language": "Go",
+  "class": "readerfrom-error-omits-partial-bytes",
+  "category": "api-contract",
+  "trigger": "An io.ReaderFrom implementation returns early on error without adding bytes already consumed in the failing iteration",
+  "guard_missing": "Add bytes consumed from the LimitedReader before returning the error",
+  "root_cause": "Returning early on error omits bytes already consumed from `LimitedReader` in the failing iteration.",
+  "example": "Loop reads via LimitedReader, returns total on error without adding maxSize minus lr.N",
+  "fix_example": "Add `maxSize - lr.N` to `total` before returning the error from `ReadFrom`.",
+  "trap": "Not a bug if the reader resets or callers ignore byte counts on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SiaFoundation/core",
+    "pr_number": 399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SiaFoundation/core/pull/399#discussion_r3155244533 at rhp/v2/merkle.go:400.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

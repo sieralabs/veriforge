@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mkdirall-on-file-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "mkdirall-on-file-path",
+  "category": "resource-lifecycle",
+  "trigger": "Creating missing directories using the full target file path instead of its parent",
+  "guard_missing": "Missing filepath.Dir or dirname extraction before calling recursive directory creation",
+  "root_cause": "Recursive directory creation is called on the full target file path instead of its parent directory.",
+  "example": "Calling MkdirAll on dbPath creates a directory at the file path so Open fails",
+  "fix_example": "Call `os.MkdirAll(filepath.Dir(filePath), perm)` on the parent directory before opening or creating the file.",
+  "trap": "Not a bug when the target path is genuinely intended to be a directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tendermint/tm-db",
+    "pr_number": 246,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by creachadair (Apache-2.0); verbatim comment not stored. Source: https://github.com/tendermint/tm-db/pull/246#discussion_r867059615 at boltdb.go:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

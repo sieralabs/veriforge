@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreachable-node-conflated-with-absent-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "unreachable-node-conflated-with-absent-resource",
+  "category": "error-handling",
+  "trigger": "Lookup returns nil when a host or node is down, indistinguishable from resource absence.",
+  "guard_missing": "Returning a transient busy or unreachable error when node status is down.",
+  "root_cause": "Returning nil when a node is down conflates an unreachable host with an absent server, triggering duplicate creation.",
+  "example": "Resumed-resource lookup skips a VM on a down node and returns nil, triggering duplicate creation.",
+  "fix_example": "Return a transient busy error such as ErrBuildBusy when r.NodeDown is true.",
+  "trap": "Not a bug if down nodes are permanently decommissioned and cannot hold live resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mutex-solutions/proxcloud",
+    "pr_number": 642,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Minh141120 (Apache-2.0); verbatim comment not stored. Source: https://github.com/mutex-solutions/proxcloud/pull/642#discussion_r4808221561 at internal/cloud/pve/write.go:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-memoize-key-includes-force-refresh-option",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "memoize-key-includes-force-refresh-option",
+  "category": "concurrency",
+  "trigger": "Memoized async fetch includes a force-refresh flag in its deduplication cache key.",
+  "guard_missing": "Coalesce in-flight requests by resource key independently of cache-bypass flags.",
+  "root_cause": "Including force-refresh flag in memoization key prevents coalescing, causing duplicate token-rotation calls.",
+  "example": "Forced refresh and normal read use different memoize keys, issuing duplicate token-rotation requests.",
+  "fix_example": "Key the in-flight promise cache by resource identity alone, independent of cache-bypass flags.",
+  "trap": "Not a bug if the operation is idempotent and doesn't rotate credentials.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logto-io/js",
+    "pr_number": 1139,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by charIeszhao (MIT); verbatim comment not stored. Source: https://github.com/logto-io/js/pull/1139#discussion_r3878468398 at packages/client/src/client.ts:577.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

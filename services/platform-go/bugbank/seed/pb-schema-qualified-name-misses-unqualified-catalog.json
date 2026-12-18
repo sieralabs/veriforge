@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-qualified-name-misses-unqualified-catalog",
+  "bank": "production",
+  "language": "Python",
+  "class": "schema-qualified-name-misses-unqualified-catalog",
+  "category": "data-integrity",
+  "trigger": "Comparing schema-qualified table names against unqualified catalog keys fails to match",
+  "guard_missing": "Normalizing both seed names and catalog entries to the same schema-qualified identity",
+  "root_cause": "Storing default-schema catalog keys unqualified prevents matching against schema-qualified seed table names.",
+  "example": "A schema-qualified seed like dbo.Parent misses its foreign-key child stored under unqualified Parent",
+  "fix_example": "Normalize both seed names and catalog entries to the same schema-qualified identity.",
+  "trap": "Not a bug when both sides consistently use unqualified or qualified names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/641#discussion_r4833917485 at mssql/operations.py:535.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

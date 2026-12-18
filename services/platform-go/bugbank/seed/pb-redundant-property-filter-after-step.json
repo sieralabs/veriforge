@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-redundant-property-filter-after-step",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "redundant-property-filter-after-step",
+  "category": "api-contract",
+  "trigger": "JSONPath filter checks parent property name after already stepping into that child key",
+  "guard_missing": "Attach the property-name predicate at the parent level instead of after stepping into the key",
+  "root_cause": "JSONPath filter checks @property === 'message' after stepping into .message, matching a nested child instead.",
+  "example": "Path $.a.b[?(@property === 'b')] matches a nested field named b inside b instead of b itself",
+  "fix_example": "Remove the redundant .message step or move the @property predicate to the parent level.",
+  "trap": "Not a bug when the schema genuinely defines a child property with the same name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asyncapi/parser-js",
+    "pr_number": 1247,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by princerajpoot20 (Apache-2.0); verbatim comment not stored. Source: https://github.com/asyncapi/parser-js/pull/1247#discussion_r4078863835 at packages/parser/src/ruleset/v2/functions/messageExamples-spectral-rule-v2.ts:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

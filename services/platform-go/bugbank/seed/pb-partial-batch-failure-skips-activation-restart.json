@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-batch-failure-skips-activation-restart",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-batch-failure-skips-activation-restart",
+  "category": "data-integrity",
+  "trigger": "Parallel config update fails on one host and returns before restarting updated hosts.",
+  "guard_missing": "No tracking to restart already-updated hosts before returning the aggregate error.",
+  "root_cause": "Returning early on partial failure skips restarting updated hosts, leaving new config unactivated.",
+  "example": "Controllers receive new config on disk, skip restart on error, and skip future runs.",
+  "fix_example": "Record hosts whose config succeeded and restart them before returning the aggregate error.",
+  "trap": "Not a bug if config updates are atomic across hosts or rolled back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/k0sctl",
+    "pr_number": 1148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/k0sproject/k0sctl/pull/1148#discussion_r3850679853 at phase/configure_k0s.go:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

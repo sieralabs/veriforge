@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-width-natural-sort-breaks-boundary",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-width-natural-sort-breaks-boundary",
+  "category": "api-contract",
+  "trigger": "A digit run in a natural sort key exceeds the fixed zero-padding width.",
+  "guard_missing": "Encode numeric magnitude or length prefix instead of leaving over-width runs unpadded.",
+  "root_cause": "Fixed-width zero-padding leaves over-width digit runs unpadded, breaking lexicographic numeric ordering.",
+  "example": "Zero-padding to 20 digits leaves a 21-digit number unpadded, sorting before 20-digit 99.",
+  "fix_example": "Encode digit-run length or magnitude prefix instead of leaving over-width runs unpadded.",
+  "trap": "Not a bug when input numbers never exceed the fixed padding width.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/steve",
+    "pr_number": 1469,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/steve/pull/1469#discussion_r4454391678 at pkg/sqlcache/db/client.go:675.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

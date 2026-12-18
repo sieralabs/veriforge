@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-response-unmarshaled-without-status-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-response-unmarshaled-without-status-check",
+  "category": "error-handling",
+  "trigger": "An HTTP client reads and unmarshals the response body without checking the status code",
+  "guard_missing": "Checking that resp.StatusCode is 2xx before unmarshaling the response body",
+  "root_cause": "HTTP client unmarshals response body without checking status code, silently decoding error payloads or failing parse.",
+  "example": "A 404 or 500 JSON error body unmarshals into an empty struct or parse failure",
+  "fix_example": "Check `resp.StatusCode` against expected 2xx status before reading and unmarshaling the response body.",
+  "trap": "Not a bug when the caller checks status or decodes a shared error envelope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microcks/microcks-cli",
+    "pr_number": 488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Vaishnav88sk (Apache-2.0); verbatim comment not stored. Source: https://github.com/microcks/microcks-cli/pull/488#discussion_r3766015667 at pkg/connectors/microcks_client.go:538.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-get-shortcircuits-inner-cache-headers",
+  "bank": "production",
+  "language": "Go",
+  "class": "conditional-get-shortcircuits-inner-cache-headers",
+  "category": "api-contract",
+  "trigger": "Cache-Control middleware wrapped inside conditional-GET middleware that short-circuits 304s",
+  "guard_missing": "Apply Cache-Control middleware outside the conditional-GET wrapper",
+  "root_cause": "Inner Cache-Control is skipped when conditional-GET short-circuits 304 Not Modified responses.",
+  "example": "A 304 returns early without the inner handler, inheriting default max-age.",
+  "fix_example": "Wrap conditional-GET inside Cache-Control middleware so 304 responses get the intended TTL.",
+  "trap": "Conditional-GET middleware delegates header generation or sets Cache-Control itself.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typisttech/wpsecadv",
+    "pr_number": 27,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/typisttech/wpsecadv/pull/27#discussion_r2970601397 at internal/server/routes.go:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

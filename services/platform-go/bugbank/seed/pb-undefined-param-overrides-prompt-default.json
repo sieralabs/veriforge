@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-undefined-param-overrides-prompt-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-param-overrides-prompt-default",
+  "category": "api-contract",
+  "trigger": "Passing undefined optional text to prompt handler overwrites dialog default with empty string.",
+  "guard_missing": "Omit text field when undefined or supply the prompt default value.",
+  "root_cause": "Passing undefined userText to BiDi handleUserPrompt overwrites prefilled prompt default with empty string.",
+  "example": "Calling handleUserPrompt with userText=undefined clears a prefilled browser prompt default value.",
+  "fix_example": "Omit userText when promptText is undefined, or pass defaultValue from userPromptOpened.",
+  "trap": "Not a bug if protocol treats undefined text as keeping default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mozilla/firefox-mcp",
+    "pr_number": 234,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juliandescottes (NOASSERTION); verbatim comment not stored. Source: https://github.com/mozilla/firefox-mcp/pull/234#discussion_r4461092240 at src/firefox/pages.ts:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "protocol-spec"
+    ]
+  }
+}

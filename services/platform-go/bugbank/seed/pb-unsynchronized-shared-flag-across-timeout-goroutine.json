@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-shared-flag-across-timeout-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-shared-flag-across-timeout-goroutine",
+  "category": "concurrency",
+  "trigger": "Background retry goroutine writes a shared boolean read after context timeout.",
+  "guard_missing": "Synchronize access or return a typed error instead of mutating a shared variable.",
+  "root_cause": "Background retry goroutine writes shared fatal boolean unsynchronized while caller reads it after timeout.",
+  "example": "WaitForStateContext returns on ctx.Done() while an in-flight probe writes a shared fatal boolean.",
+  "fix_example": "Return a typed non-retryable error from retry callback and inspect with errors.As.",
+  "trap": "Not a bug when wait helper blocks until all goroutines exit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sysdiglabs/terraform-provider-sysdig",
+    "pr_number": 754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tembleking (MPL-2.0); verbatim comment not stored. Source: https://github.com/sysdiglabs/terraform-provider-sysdig/pull/754#discussion_r4095006285 at sysdig/resource_sysdig_secure_organization.go:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

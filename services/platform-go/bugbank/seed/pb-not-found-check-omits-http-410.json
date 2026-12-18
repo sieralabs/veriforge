@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-not-found-check-omits-http-410",
+  "bank": "production",
+  "language": "Go",
+  "class": "not-found-check-omits-http-410",
+  "category": "api-contract",
+  "trigger": "REST resource read or delete checks only for HTTP 404 when detecting gone resources",
+  "guard_missing": "Treat HTTP 410 Gone identically to HTTP 404 Not Found in resource existence checks",
+  "root_cause": "Checking only for HTTP 404 in read and delete leaves stale state or errors when the server returns 410.",
+  "example": "Checking only for 404 in Read leaves stale state and errors Delete when server returns 410",
+  "fix_example": "Treat HTTP 410 Gone identically to HTTP 404 Not Found in resource existence checks.",
+  "trap": "Not a bug if the API contract guarantees 404 exclusively for deleted resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sysdiglabs/terraform-provider-sysdig",
+    "pr_number": 754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tembleking (MPL-2.0); verbatim comment not stored. Source: https://github.com/sysdiglabs/terraform-provider-sysdig/pull/754#discussion_r4072587631 at sysdig/resource_sysdig_secure_organization.go:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

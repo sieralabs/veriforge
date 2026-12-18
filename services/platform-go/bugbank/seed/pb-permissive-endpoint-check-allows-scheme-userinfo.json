@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-permissive-endpoint-check-allows-scheme-userinfo",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "permissive-endpoint-check-allows-scheme-userinfo",
+  "category": "security",
+  "trigger": "Endpoint allowlist accepts non-HTTPS schemes, userinfo, backslashes, or non-443 ports",
+  "guard_missing": "Require strict HTTPS, host, and port 443 without userinfo or backslashes",
+  "root_cause": "Allowlist accepts non-HTTPS, userinfo, backslashes, non-443 ports, and skips custom sqlDataEndpoint",
+  "example": "Endpoint check accepts https://allowed.com\\@evil.com or http://allowed.com as a default endpoint",
+  "fix_example": "Validate strict HTTPS URLs on port 443 without userinfo or backslashes, including sqlDataEndpoint",
+  "trap": "Safe if non-HTTPS schemes or custom ports are intended for local dev",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/cloud-sql-nodejs-connector",
+    "pr_number": 690,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kgala2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/cloud-sql-nodejs-connector/pull/690#discussion_r4970965505 at src/telemetry.ts:244.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

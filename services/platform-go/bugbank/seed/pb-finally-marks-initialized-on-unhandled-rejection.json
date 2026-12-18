@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-marks-initialized-on-unhandled-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "finally-marks-initialized-on-unhandled-rejection",
+  "category": "error-handling",
+  "trigger": "Async initialization read rejects inside a try-finally block that sets initialized.",
+  "guard_missing": "No catch handler records the error or updates loading state before marking complete.",
+  "root_cause": "Setting initialized true in finally without catching rejections treats failed reads as valid.",
+  "example": "Provider reads auth state in try-finally, setting initialized=true on rejection without setting error.",
+  "fix_example": "Catch rejections to record the error and update loading state before marking initialization complete.",
+  "trap": "Not a bug if an outer boundary catches the rejection and sets error state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logto-io/js",
+    "pr_number": 1199,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wangsijie (MIT); verbatim comment not stored. Source: https://github.com/logto-io/js/pull/1199#discussion_r4176517714 at packages/react/src/provider.tsx:63. Merged near-duplicate pattern: Generalized pattern from public PR review comment by wangsijie (MIT); verbatim comment not stored. Source: https://github.com/logto-io/js/pull/1201#discussion_r4219240278 at packages/react/src/provider.tsx:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
