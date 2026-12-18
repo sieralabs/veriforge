@@ -34,7 +34,19 @@ const (
 	// LegacyMaxEntryPromptTokens caps uncurated entries (no category/
 	// root_cause/fix_example) at the pre-curation compact budget.
 	LegacyMaxEntryPromptTokens = 110
+	// Deterministic post-citation severity calibration bounds.
+	MaxElevateOnKeywords     = 24
+	MaxElevateOnKeywordChars = 48
 )
+
+// ValidBaseSeverities is the fixed set of severity labels accepted for Entry.BaseSeverity.
+var ValidBaseSeverities = map[string]bool{
+	"critical": true,
+	"high":     true,
+	"medium":   true,
+	"low":      true,
+	"info":     true,
+}
 
 // Categories is the fixed curation taxonomy. Every curated entry carries
 // exactly one of these labels; free-text categories are rejected so
@@ -112,7 +124,11 @@ type Entry struct {
 	RootCause    string      `json:"root_cause,omitempty"`
 	Example      string      `json:"example"`
 	FixExample   string      `json:"fix_example,omitempty"`
-	Trap         string      `json:"trap"`
+	Trap string `json:"trap"`
+	// Optional deterministic post-citation calibration metadata (never sent
+	// to the reviewer model prompt; evaluated in <1ms on the platform side).
+	BaseSeverity string      `json:"base_severity,omitempty"`
+	ElevateOn    []string    `json:"elevate_on,omitempty"`
 	Provenance   *Provenance `json:"provenance,omitempty"`
 	// Embedding optionally caches a precomputed 384-dim L2-normalized vector.
 	// When omitted, the retriever computes it deterministically via Embedder.
@@ -291,6 +307,9 @@ func (e Entry) Validate() error {
 	if err := e.validateCuration(); err != nil {
 		return err
 	}
+	if err := e.validateCalibration(); err != nil {
+		return err
+	}
 	if tokens := EstimateTokens(e.ToPromptHint().FormatCompressed()); tokens > MaxEntryPromptTokens {
 		return fmt.Errorf("compressed entry %q uses %d estimated tokens (max %d)", e.ID, tokens, MaxEntryPromptTokens)
 	}
@@ -334,6 +353,25 @@ func (e Entry) validateCuration() error {
 		return err
 	}
 	return validateCompressedField("fix_example", e.FixExample, MaxHintFieldChars)
+}
+
+func (e Entry) validateCalibration() error {
+	if e.BaseSeverity != "" && !ValidBaseSeverities[e.BaseSeverity] {
+		return fmt.Errorf("bug-bank entry base_severity %q is invalid", e.BaseSeverity)
+	}
+	if len(e.ElevateOn) > MaxElevateOnKeywords {
+		return fmt.Errorf("bug-bank entry elevate_on has %d keywords (max %d)", len(e.ElevateOn), MaxElevateOnKeywords)
+	}
+	for i, raw := range e.ElevateOn {
+		cleaned := collapseWhitespace(raw)
+		if cleaned == "" {
+			return fmt.Errorf("bug-bank entry elevate_on[%d] is empty", i)
+		}
+		if utf8.RuneCountInString(cleaned) > MaxElevateOnKeywordChars {
+			return fmt.Errorf("bug-bank entry elevate_on[%d] exceeds %d characters", i, MaxElevateOnKeywordChars)
+		}
+	}
+	return nil
 }
 
 func validateCompressedField(name, value string, maxChars int) error {

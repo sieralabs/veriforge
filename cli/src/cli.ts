@@ -6,7 +6,7 @@ import {
   submitBugReport,
   VeriforgeRequestError,
 } from "./client.js";
-import { buildCliSummary, FAIL_ON_VALUES, formatHumanReport, reviewWarnings, sanitizeLine } from "./format.js";
+import { buildCliSummary, FAIL_ON_VALUES, formatHumanReport, normalizeFailOnValue, reviewWarnings, sanitizeLine } from "./format.js";
 import { collectDiff, collectRepoContext, GitError, MAX_UNTRACKED_BYTES, MAX_UNTRACKED_TOTAL_BYTES } from "./git.js";
 import type { RepoContextFile } from "./git.js";
 import { VERSION } from "./version.js";
@@ -29,7 +29,7 @@ Review options:
   --json                   Print the machine-readable review result to stdout (progress and warnings go to stderr)
   --base-url <url>         Veriforge base URL (default https://veriforge.sieralabs.com, env VERIFORGE_BASE_URL; flag wins)
   --fail-on <severity>     Exit 1 when any finding is at or above this severity:
-                           critical|high|medium|low|info|never (default high)
+                           critical|major|minor|trivial|nitpick|high|medium|low|info|never (default high/major)
   --mode <mode>            Review mode passed to the server: review|security|qa (default review)
   --no-context             Send only the unified diff without full modified files or related repo context
   -h, --help               Show this help
@@ -287,8 +287,9 @@ function validateParsed(parsed: ParsedArgs): void {
   if (Number(parsed.staged) + Number(parsed.committed) + (parsed.base !== undefined ? 1 : 0) > 1) {
     throw new UsageError("--staged, --committed, and --base are mutually exclusive; choose one diff source");
   }
+  parsed.failOn = normalizeFailOnValue(parsed.failOn);
   if (!FAIL_ON_VALUES.includes(parsed.failOn)) {
-    throw new UsageError(`invalid --fail-on value "${parsed.failOn}": expected critical|high|medium|low|info|never`);
+    throw new UsageError(`invalid --fail-on value "${parsed.failOn}": expected critical|major|minor|trivial|nitpick|high|medium|low|info|never`);
   }
   if (parsed.mode !== undefined && parsed.mode !== "review" && parsed.mode !== "security" && parsed.mode !== "qa") {
     throw new UsageError(`invalid --mode value "${parsed.mode}": expected review|security|qa`);

@@ -1482,13 +1482,13 @@ func severityRank(severity string) int {
 	switch strings.ToLower(strings.TrimSpace(severity)) {
 	case "critical":
 		return 0
-	case "high":
+	case "high", "major":
 		return 1
-	case "medium":
+	case "medium", "minor":
 		return 2
-	case "low":
+	case "low", "trivial":
 		return 3
-	case "info":
+	case "info", "nitpick":
 		return 4
 	default:
 		return 5

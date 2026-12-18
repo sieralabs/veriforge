@@ -89,6 +89,27 @@
       "minLength": 1,
       "maxLength": 240
     },
+    "base_severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ],
+      "description": "Optional default severity for this defect pattern in regular code, used by the deterministic post-citation severity calibrator (never injected into model prompts)."
+    },
+    "elevate_on": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 48
+      },
+      "description": "Optional high-risk domain context keywords (matched against file path and nearby symbols around the cited diff line) that auto-elevate severity without extra LLM calls."
+    },
     "provenance": {
       "type": "object",
       "description": "Audit provenance stored on disk for human review and governance only. This object is NEVER injected into model prompts.",

@@ -1500,16 +1500,16 @@ func normalizeGitHubFindingSeverity(raw string) string {
 	switch strings.ToLower(sanitizeGitHubInlineText(raw)) {
 	case "critical":
 		return "CRITICAL"
-	case "high":
-		return "HIGH"
-	case "medium":
-		return "MEDIUM"
-	case "low":
-		return "LOW"
-	case "info":
-		return "INFO"
+	case "high", "major":
+		return "MAJOR"
+	case "medium", "minor":
+		return "MINOR"
+	case "low", "trivial":
+		return "TRIVIAL"
+	case "info", "nitpick":
+		return "NITPICK"
 	default:
-		return "INFO"
+		return "NITPICK"
 	}
 }
 
