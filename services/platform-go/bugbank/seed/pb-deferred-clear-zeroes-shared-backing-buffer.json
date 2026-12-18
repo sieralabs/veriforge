@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-clear-zeroes-shared-backing-buffer",
+  "bank": "production",
+  "language": "Go",
+  "class": "deferred-clear-zeroes-shared-backing-buffer",
+  "category": "data-integrity",
+  "trigger": "A failed operation zeroes a marshaled slice in defer when Marshal aliases its backing buffer",
+  "guard_missing": "Marshaling once before retries or copying before clearing on failure",
+  "root_cause": "Deferred clear zeroes a slice returned by Marshal that aliases its backing buffer, corrupting subsequent retry saves.",
+  "example": "An update step zeroes a secret backing slice via defer, causing fallback save to store zeros",
+  "fix_example": "Marshal once before retries, reuse that payload, and clear it only after the operation finishes.",
+  "trap": "Not a bug when Marshal always allocates a fresh independent byte slice.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Benehiko (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/687#discussion_r4231342685 at store/keychain/keychain_darwin.go:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

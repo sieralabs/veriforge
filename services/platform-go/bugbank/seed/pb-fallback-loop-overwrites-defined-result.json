@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-loop-overwrites-defined-result",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fallback-loop-overwrites-defined-result",
+  "category": "error-handling",
+  "trigger": "A fallback loop overwrites the saved response with undefined when a later candidate throws",
+  "guard_missing": "Assignment to the outer result variable lacks a check that the attempt is defined",
+  "root_cause": "Assigning an undefined failed attempt over a prior defined response erases earlier diagnostic status.",
+  "example": "First URL returns 404 and second throws network error, erasing the 404 response for reporting",
+  "fix_example": "Only update the saved result when the candidate attempt is defined.",
+  "trap": "Not a bug when only the final attempt outcome is ever needed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinilana/invokta",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780445931 at packages/mcp/src/client.ts:2271.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

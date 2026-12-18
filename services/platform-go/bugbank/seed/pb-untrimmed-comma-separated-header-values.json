@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-untrimmed-comma-separated-header-values",
+  "bank": "production",
+  "language": "Go",
+  "class": "untrimmed-comma-separated-header-values",
+  "category": "api-contract",
+  "trigger": "HTTP header with comma-separated values contains optional whitespace around commas",
+  "guard_missing": "Trim whitespace from each split header element before comparison",
+  "root_cause": "Splitting comma-separated HTTP header values without trimming whitespace causes valid values with spaces to fail matching.",
+  "example": "Splitting X-Forwarded-Proto by comma without trimming causes \"https \" to fail HTTPS check",
+  "fix_example": "for _, v := range strings.Split(header, \",\") { if strings.TrimSpace(v) == \"https\" { return true } }",
+  "trap": "Not a bug when the header parser already trims each split token",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudfoundry/cloud-service-broker",
+    "pr_number": 1002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zucchinidev (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudfoundry/cloud-service-broker/pull/1002#discussion_r1559529626 at internal/httpsmiddleware/ensurehttps.go:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "http-header-trust"
+    ]
+  }
+}

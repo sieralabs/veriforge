@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-named-child-zero-returns-comment",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ast-named-child-zero-returns-comment",
+  "category": "api-contract",
+  "trigger": "AST helper unwraps parenthesized expressions using named_child(0), which can be a leading comment.",
+  "guard_missing": "Find the first non-comment named child or use the grammar expression field.",
+  "root_cause": "unparen uses named_child(0), which returns a leading comment node instead of the inner expression.",
+  "example": "unparen returns the comment node in (/* overwrite */ target), causing write tracking to no-op.",
+  "fix_example": "Select the first non-comment named child or use the grammar's expression field.",
+  "trap": "Not a bug when the parser grammar excludes comments from named children of parenthesized expressions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 442,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/442#discussion_r4285494194 at native/src/module_syntax.rs:1138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

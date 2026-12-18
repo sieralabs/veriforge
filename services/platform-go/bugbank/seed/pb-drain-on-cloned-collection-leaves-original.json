@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-on-cloned-collection-leaves-original",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drain-on-cloned-collection-leaves-original",
+  "category": "data-integrity",
+  "trigger": "A draining helper is called on a cloned collection instead of the original",
+  "guard_missing": "The helper takes ownership instead of a mutable reference to the original",
+  "root_cause": "Passing a cloned collection to a draining function leaves the original collection populated.",
+  "example": "Passing map.clone() to a draining function leaves the caller map populated",
+  "fix_example": "Change the helper to accept &mut map instead of taking ownership of map.clone().",
+  "trap": "Not a bug when the caller intentionally preserves the original collection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dburgener/cascade",
+    "pr_number": 192,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dburgener (MIT); verbatim comment not stored. Source: https://github.com/dburgener/cascade/pull/192#discussion_r1176591386 at src/lib.rs:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

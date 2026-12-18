@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-opaque-url-bypasses-path-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "opaque-url-bypasses-path-validation",
+  "category": "security",
+  "trigger": "A parsed URL with an opaque component has empty EscapedPath, bypassing path traversal checks.",
+  "guard_missing": "Reject URLs where u.Opaque is non-empty before validating u.EscapedPath.",
+  "root_cause": "Opaque URLs have empty EscapedPath, bypassing path validation while forwarding the Opaque target upstream.",
+  "example": "url.ParseRequestURI(\"http:http://origin/a/../b\") yields empty EscapedPath, passing ValidatePath while forwarding Opaque.",
+  "fix_example": "Reject URLs where u.Opaque is non-empty before calling ValidatePath on u.EscapedPath().",
+  "trap": "Not a bug when non-HTTP schemes like mailto or urn are intentionally opaque.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coupergateway/couper",
+    "pr_number": 1059,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/coupergateway/couper/pull/1059#discussion_r4329500276 at handler/producer/url.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

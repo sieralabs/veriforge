@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-load-init-requires-env",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "module-load-init-requires-env",
+  "category": "resource-lifecycle",
+  "trigger": "Service client instantiated at module load time reads required env vars on import",
+  "guard_missing": "Lazily initialize client inside function or handler when needed",
+  "root_cause": "Instantiating a service client at module load time forces required environment variables during any import.",
+  "example": "Instantiating an LLM client at top level breaks imports and tests when API key env vars are unset.",
+  "fix_example": "let client: Client | undefined; function getClient() { return client ??= new Client(); }",
+  "trap": "Module is only imported in environments where required env vars are guaranteed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "indexnetwork/index",
+    "pr_number": 935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/indexnetwork/index/pull/935#discussion_r3391931938 at packages/protocol/src/network/network.tools.ts:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-send-on-caller-channel",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocking-send-on-caller-channel",
+  "category": "concurrency",
+  "trigger": "Shutdown drain logic performs a blocking send on a caller-supplied error channel",
+  "guard_missing": "Use a non-blocking select with default or allocate a buffered channel internally",
+  "root_cause": "Blocking send on caller-supplied ErrorChan during drain deadlocks shutdown if no receiver reads it.",
+  "example": "A client drain loop executes message.ErrorChan <- err, deadlocking shutdown if no receiver reads it",
+  "fix_example": "Use a non-blocking select with default when sending to ErrorChan during shutdown drain.",
+  "trap": "Channel is allocated internally with guaranteed buffer capacity and never exposed to callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/364#discussion_r2910137991 at ws/client/conn.go:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

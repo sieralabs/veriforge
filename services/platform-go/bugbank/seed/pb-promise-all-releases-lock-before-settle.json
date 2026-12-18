@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-all-releases-lock-before-settle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-all-releases-lock-before-settle",
+  "category": "concurrency",
+  "trigger": "Promise.all rejects on first failure and releases lock before sibling async tasks finish",
+  "guard_missing": "Await Promise.allSettled before releasing lock or propagating error",
+  "root_cause": "Promise.all rejects on the first failure and releases the lock while sibling async tasks still run.",
+  "example": "Parallel cleanup tasks under a mutex reject early on one failure, allowing new callers to race.",
+  "fix_example": "Await Promise.allSettled before releasing the lock or rethrowing so all concurrent tasks finish.",
+  "trap": "Not a bug when no shared lock or mutable state is accessed after rejection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashintel/hash",
+    "pr_number": 10855,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lunelson (NOASSERTION); verbatim comment not stored. Source: https://github.com/hashintel/hash/pull/10855#discussion_r4977453734 at apps/hash-api/src/integrations/customer-io/connection.ts:434.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-slice-unmarshal-drops-valid-entries",
+  "bank": "production",
+  "language": "Go",
+  "class": "strict-slice-unmarshal-drops-valid-entries",
+  "category": "api-contract",
+  "trigger": "Unmarshaling a heterogeneous JSON array into a typed struct slice fails on one entry.",
+  "guard_missing": "Missing per-element fallback or raw-message decoding to skip malformed entries.",
+  "root_cause": "Unmarshaling heterogeneous JSON array into a typed struct slice fails and discards all valid entries.",
+  "example": "Decoding properties into []struct{ Value string } fails the whole slice on one number.",
+  "fix_example": "Decode element values as json.RawMessage or any and skip entries with non-string values.",
+  "trap": "Safe when strict schema validation requires rejecting the entire payload on any bad entry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seebom-labs/BOMHort",
+    "pr_number": 741,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by koksay (Apache-2.0); verbatim comment not stored. Source: https://github.com/seebom-labs/BOMHort/pull/741#discussion_r4857057016 at backend/internal/provenance/extract.go:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

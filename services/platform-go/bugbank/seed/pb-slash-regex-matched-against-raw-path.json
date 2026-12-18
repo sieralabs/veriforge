@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slash-regex-matched-against-raw-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "slash-regex-matched-against-raw-path",
+  "category": "api-contract",
+  "trigger": "Matching a forward-slash regex against a raw OS file path on Windows",
+  "guard_missing": "Normalize path separators with filepath.ToSlash before matching forward-slash patterns",
+  "root_cause": "Matching a forward-slash regex against raw OS paths fails on Windows where separators are backslashes.",
+  "example": "Router tests a forward-slash regex against raw filepath strings, misrouting backslash paths on Windows.",
+  "fix_example": "Normalize the path with `filepath.ToSlash(filepath.Clean(path))` before matching against the forward-slash pattern.",
+  "trap": "The code only runs on POSIX systems or normalizes paths earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algorandfoundation/ARCs",
+    "pr_number": 387,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (CC0-1.0); verbatim comment not stored. Source: https://github.com/algorandfoundation/ARCs/pull/387#discussion_r3092121692 at arckit/internal/cli/fmt.go:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

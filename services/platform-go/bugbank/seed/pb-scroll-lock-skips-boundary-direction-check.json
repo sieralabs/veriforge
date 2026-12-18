@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scroll-lock-skips-boundary-direction-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scroll-lock-skips-boundary-direction-check",
+  "category": "ui-state",
+  "trigger": "A scroll-lock handler skips preventDefault whenever the inner container is scrollable",
+  "guard_missing": "Check scroll direction against top and bottom boundaries before allowing inner scroll",
+  "root_cause": "Skipping preventDefault whenever the inner container overflows lets edge scroll events bubble to the outer page.",
+  "example": "Wheel events at the bottom of an overflowing dropdown bubble up and scroll the outer page",
+  "fix_example": "Prevent default when scroll direction hits the container's top or bottom boundary.",
+  "trap": "Not a bug when overscroll-behavior: contain is supported by all target browsers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bbc/simorgh",
+    "pr_number": 14853,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/bbc/simorgh/pull/14853#discussion_r4960513556 at src/app/components/Navigation/index.canonical.tsx:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

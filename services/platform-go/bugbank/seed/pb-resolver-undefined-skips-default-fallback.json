@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resolver-undefined-skips-default-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "resolver-undefined-skips-default-fallback",
+  "category": "api-contract",
+  "trigger": "Custom conflict resolver returns undefined to abstain, but ternary skips default rule.",
+  "guard_missing": "Fall back to the default rule when the custom resolver returns undefined.",
+  "root_cause": "Ternary checks resolver presence instead of return value, treating undefined abstention as drag suppression.",
+  "example": "resolve ? resolve(items) : defaultRule() treats undefined as suppression instead of abstention.",
+  "fix_example": "const chosen = selected !== undefined ? find(selected) : undefined; return chosen ?? defaultRule(active).",
+  "trap": "Not a bug when returning undefined is intended to suppress all candidates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gravity-ui/graph",
+    "pr_number": 471,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by draedful (MIT); verbatim comment not stored. Source: https://github.com/gravity-ui/graph/pull/471#discussion_r4826023644 at packages/graph/src/services/input/PressSession.ts:147.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

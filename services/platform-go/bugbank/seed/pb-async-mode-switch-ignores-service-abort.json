@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-mode-switch-ignores-service-abort",
+  "bank": "production",
+  "language": "Go",
+  "class": "async-mode-switch-ignores-service-abort",
+  "category": "concurrency",
+  "trigger": "Goroutine checks only parent context after locking, ignoring sibling service cancellation.",
+  "guard_missing": "Re-check the target service context before committing a dependent mode switch.",
+  "root_cause": "Goroutine checks only parent node context after locking, committing a mode switch after catchup aborted.",
+  "example": "Goroutine waits on mutex, checks only node context, and suspends services after catchup aborted.",
+  "fix_example": "Re-check the target service context after acquiring the mutex before committing the mode switch.",
+  "trap": "Not a bug if the mode switch restarts or ignores the service.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algorand/go-algorand",
+    "pr_number": 6879,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by giuliop (NOASSERTION); verbatim comment not stored. Source: https://github.com/algorand/go-algorand/pull/6879#discussion_r4946830168 at node/node.go:1300.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

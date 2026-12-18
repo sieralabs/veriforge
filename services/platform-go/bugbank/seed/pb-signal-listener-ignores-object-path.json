@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-listener-ignores-object-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "signal-listener-ignores-object-path",
+  "category": "concurrency",
+  "trigger": "Shared connection listener matches completion signals by event name, ignoring object path.",
+  "guard_missing": "Verify incoming signal object path matches the active operation before completing.",
+  "root_cause": "Matching completion signals only by event name lets a cancelled prompt complete a later operation.",
+  "example": "A cancelled prompt's late signal is consumed by a subsequent delete, reporting premature success.",
+  "fix_example": "if signal.Name == expected && signal.Path == activePrompt { complete() }",
+  "trap": "Not a bug when each operation uses an isolated connection or serialized signals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 775,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JacobGabrielson (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/775#discussion_r4828222620 at store/keychain/keychain_linux.go:451.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

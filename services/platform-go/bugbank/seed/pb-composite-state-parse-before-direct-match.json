@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-composite-state-parse-before-direct-match",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "composite-state-parse-before-direct-match",
+  "category": "api-contract",
+  "trigger": "Callback state parser extracts prefix before checking exact equality with a bare nonce",
+  "guard_missing": "Check direct equality against expected nonce before parsing composite state delimiters",
+  "root_cause": "Parsing event.data[\"state\"] as composite before direct equality rejects bare nonces containing delimiters.",
+  "example": "Parsing ab_cd_ef as composite prefix ab_cd rejects valid bare nonce ab_cd_ef",
+  "fix_example": "Check rawState === state for direct equality before calling getNonceFromState(rawState).",
+  "trap": "Not a bug when all issued nonces are guaranteed to use composite format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openops-cloud/openops",
+    "pr_number": 2577,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/openops-cloud/openops/pull/2577#discussion_r4194086703 at packages/react-ui/src/app/lib/oauth2-utils.ts:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonreentrant-mutex-locked-in-called-helper",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonreentrant-mutex-locked-in-called-helper",
+  "category": "concurrency",
+  "trigger": "A helper acquires a non-reentrant mutex that its caller already holds.",
+  "guard_missing": "Require the caller to hold the lock or split into locked and unlocked helpers.",
+  "root_cause": "A helper acquires a non-reentrant mutex that its caller already holds, causing an immediate deadlock.",
+  "example": "StatusHandler locks PodStatuses.mu and calls checkIfCached, which locks PodStatuses.mu again and deadlocks.",
+  "fix_example": "Remove the nested Lock/Unlock from the helper and require callers to hold the mutex.",
+  "trap": "The mutex is reentrant or the caller releases it first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interlink-hq/interLink",
+    "pr_number": 586,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/interlink-hq/interLink/pull/586#discussion_r4358465596 at pkg/interlink/api/func.go:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

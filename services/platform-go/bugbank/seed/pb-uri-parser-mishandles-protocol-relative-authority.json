@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uri-parser-mishandles-protocol-relative-authority",
+  "bank": "production",
+  "language": "Rust",
+  "class": "uri-parser-mishandles-protocol-relative-authority",
+  "category": "api-contract",
+  "trigger": "URI parser strips authority only after scheme, treating protocol-relative host as path.",
+  "guard_missing": "Handle leading double-slash references as having authority before parsing path.",
+  "root_cause": "Stripping authority only after \"://\" treats protocol-relative \"//host\" hostname as a path.",
+  "example": "Splitting on scheme separator makes a protocol-relative URI return hostname as path.",
+  "fix_example": "Strip leading \"//\" authority before extracting path segments, or use a standard URI parser.",
+  "trap": "Inputs are validated to always include an explicit URI scheme.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tempoxyz/mpp-rs",
+    "pr_number": 887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tempoxyz/mpp-rs/pull/887#discussion_r4954885411 at src/error.rs:249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-redirect-userinfo-bypasses-initial-url-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "redirect-userinfo-bypasses-initial-url-check",
+  "category": "security",
+  "trigger": "Validating no userinfo on the initial URL without checking HTTP redirect targets",
+  "guard_missing": "Reject URLs containing userinfo in the HTTP transport or redirect policy",
+  "root_cause": "Checking userinfo only on the initial URL misses HTTP redirects to URLs containing credentials.",
+  "example": "Anonymous probe checks initial URL has no userinfo, but server redirects to user:pass@host",
+  "fix_example": "Reject URLs with userinfo in CheckRedirect or the HTTP transport for every outgoing request.",
+  "trap": "Safe when redirects are disabled or transport strips userinfo on every hop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "traceforce/mcp-xray",
+    "pr_number": 64,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/traceforce/mcp-xray/pull/64#discussion_r4444728760 at internal/libmcp/session.go:157. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/traceforce/mcp-xray/pull/64#discussion_r4399000569 at internal/libmcp/session.go:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "redirect-credential-leak"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscoped-member-key-overwrites-shared-registry",
+  "bank": "production",
+  "language": "Go",
+  "class": "unscoped-member-key-overwrites-shared-registry",
+  "category": "data-integrity",
+  "trigger": "Scalar member types are registered in a global shape map under bare field names.",
+  "guard_missing": "No namespace prefix or collision check prevents overwriting existing shapes in registry.",
+  "root_cause": "Scalar string members are registered in the global shape map under bare field names, overwriting shapes.",
+  "example": "Registering a string field named Bucket overwrites the top-level Bucket shape in the map.",
+  "fix_example": "Scope member shape names by parent shape or reject collisions with existing global shapes.",
+  "trap": "When member names are scoped by parent shape or collisions are explicitly rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-controllers-k8s/code-generator",
+    "pr_number": 769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sapphirew (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-controllers-k8s/code-generator/pull/769#discussion_r4723252325 at pkg/sdk/custom_shapes.go:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

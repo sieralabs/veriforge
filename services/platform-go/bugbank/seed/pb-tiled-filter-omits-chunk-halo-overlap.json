@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tiled-filter-omits-chunk-halo-overlap",
+  "bank": "production",
+  "language": "Python",
+  "class": "tiled-filter-omits-chunk-halo-overlap",
+  "category": "data-integrity",
+  "trigger": "Neighborhood filter runs via `map_blocks` on independent chunks without halo overlap.",
+  "guard_missing": "Use `map_overlap` with halo depth derived from filter radius and trim boundaries.",
+  "root_cause": "Running a neighborhood filter with map_blocks on independent chunks drops cross-boundary pixels and creates tile seams.",
+  "example": "Gaussian blur with `dask.array.map_blocks` drops cross-boundary pixels, creating tile seams.",
+  "fix_example": "Use map_overlap with halo depth derived from filter radius and trim overlap boundaries.",
+  "trap": "Not a bug for strictly elementwise operations that do not read neighboring pixels.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CellProfiler/CellProfiler",
+    "pr_number": 5218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sylvesterkaczmarek (NOASSERTION); verbatim comment not stored. Source: https://github.com/CellProfiler/CellProfiler/pull/5218#discussion_r4506176696 at src/frontend/cellprofiler/modules/gaussianfilter.py:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

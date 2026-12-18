@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-affinity-probe-omits-oserror-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "affinity-probe-omits-oserror-fallback",
+  "category": "error-handling",
+  "trigger": "CPU helper calls sched_getaffinity and only catches AttributeError and NotImplementedError.",
+  "guard_missing": "Include OSError in except clause to fall back when syscalls are denied.",
+  "root_cause": "Catching only AttributeError and NotImplementedError crashes when sandboxes raise OSError.",
+  "example": "In seccomp sandbox, os.sched_getaffinity(0) raises OSError instead of falling back.",
+  "fix_example": "Include OSError in except tuple so denied syscalls fall back to os.cpu_count().",
+  "trap": "Not a bug when runtime never restricts sched_getaffinity or expects failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datalad/datalad",
+    "pr_number": 7871,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yarikoptic-gitmate (NOASSERTION); verbatim comment not stored. Source: https://github.com/datalad/datalad/pull/7871#discussion_r4445667886 at datalad/utils.py:2885.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

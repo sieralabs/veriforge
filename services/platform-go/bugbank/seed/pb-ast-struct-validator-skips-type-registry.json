@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-struct-validator-skips-type-registry",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ast-struct-validator-skips-type-registry",
+  "category": "api-contract",
+  "trigger": "An AST validator walks struct field expressions without checking the struct type name.",
+  "guard_missing": "Check the struct type name against known registered types during load-time validation.",
+  "root_cause": "AST struct validation walks field entries without checking whether the struct type name is registered.",
+  "example": "Validating Foo{a: 1} only checks field values and lets unknown struct Foo fail at runtime.",
+  "fix_example": "Validate struct type names against the registered type registry during load-time AST validation.",
+  "trap": "The language allows arbitrary unregistered struct literals at runtime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kuadrant/limitador",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eguzki (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kuadrant/limitador/pull/580#discussion_r4950987068 at limitador/src/limit/cel/validate.rs:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

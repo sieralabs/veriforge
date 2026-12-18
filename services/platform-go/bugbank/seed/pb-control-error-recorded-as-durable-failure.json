@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-control-error-recorded-as-durable-failure",
+  "bank": "production",
+  "language": "Rust",
+  "class": "control-error-recorded-as-durable-failure",
+  "category": "data-integrity",
+  "trigger": "Workflow records a transient recovery-limit or control error into durable step log.",
+  "guard_missing": "Filter control and recovery-limit errors before persisting step outcomes.",
+  "root_cause": "Recording transient recovery-limit errors in durable logs makes resumed workflows replay failure forever.",
+  "example": "Awaiting a parked child logs MaxRecoveryAttemptsExceeded, replaying failure on resume.",
+  "fix_example": "Filter out transient control and recovery-limit errors before persisting step outcomes.",
+  "trap": "Recorded error is a permanent, non-recoverable application failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbos-inc/dbos-transact-rust",
+    "pr_number": 197,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by devhawk (MIT); verbatim comment not stored. Source: https://github.com/dbos-inc/dbos-transact-rust/pull/197#discussion_r4848394490 at crates/dbos/src/handle.rs:479.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

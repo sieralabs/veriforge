@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-feature-flag-overrides-selected-route-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "feature-flag-overrides-selected-route-check",
+  "category": "ui-state",
+  "trigger": "Availability check passes global feature flag instead of user-selected execution mode.",
+  "guard_missing": "Check whether user-selected route or mode is supported before rendering.",
+  "root_cause": "Availability check uses global flag instead of selected route, enabling unsupported paths.",
+  "example": "Checkout button checks global credits flag, allowing clicks on unsupported direct route.",
+  "fix_example": "Pass user-selected route flag to support check so only supported routes render.",
+  "trap": "Not a bug when routes share requirements or flag forces route.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "decentraland/marketplace",
+    "pr_number": 2714,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by decentraland-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/decentraland/marketplace/pull/2714#discussion_r4065712532 at webapp/src/components/AssetPage/SaleActionBox/BuyNFTButtons/BuyNFTButtons.tsx:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

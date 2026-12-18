@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-reducer-resets-undefined-to-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "state-reducer-resets-undefined-to-default",
+  "category": "data-integrity",
+  "trigger": "State reducer uses next ?? [] which resets field when partial update omits it",
+  "guard_missing": "Use (curr, next) => next ?? curr to preserve existing state",
+  "root_cause": "State reducer uses next ?? [] so any partial update omitting the field resets existing state to empty.",
+  "example": "A node returning an unrelated update emits undefined for activeSocialIds, wiping prior values.",
+  "fix_example": "reducer: (curr, next) => next ?? curr",
+  "trap": "Field is intentionally reset to empty whenever any node omits it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "indexnetwork/index",
+    "pr_number": 934,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/indexnetwork/index/pull/934#discussion_r3391854561 at packages/protocol/src/profile/profile.state.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-loopback-check-omits-localhost",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loopback-check-omits-localhost",
+  "category": "api-contract",
+  "trigger": "Client loopback URL validator accepts only IP literals while server advertises localhost.",
+  "guard_missing": "Use a shared loopback predicate handling localhost alongside 127.0.0.1 and ::1.",
+  "root_cause": "Server treats localhost as loopback while client isLoopbackHttpUrl only accepts 127.0.0.1 and [::1].",
+  "example": "isLoopbackHttpUrl rejects http://localhost:9000 as PROTOCOL_ERROR even though server allows localhost.",
+  "fix_example": "Use a shared loopback predicate that consistently handles localhost alongside 127.0.0.1 and ::1.",
+  "trap": "Not a bug when both client and server restrict loopback to literal IPs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinilana/invokta",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780463303 at packages/mcp/src/client.ts:415. Merged near-duplicate pattern: Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780445606 at packages/mcp/src/client.ts:414.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

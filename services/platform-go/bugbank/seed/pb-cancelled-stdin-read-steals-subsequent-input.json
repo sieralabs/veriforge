@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancelled-stdin-read-steals-subsequent-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancelled-stdin-read-steals-subsequent-input",
+  "category": "concurrency",
+  "trigger": "Blocking stdin read goroutine races cancellation and stays blocked after caller returns.",
+  "guard_missing": "Interrupt and wait for the pending read handle when the prompt is cancelled.",
+  "root_cause": "Context cancellation returns early while the blocking stdin goroutine stays alive and steals subsequent input.",
+  "example": "Cancelling prompt A leaves its ReadString goroutine consuming input meant for prompt B.",
+  "fix_example": "Use a cancellable read on a prompt-owned handle; on cancellation, interrupt and wait.",
+  "trap": "Not a bug when the process exits immediately or stdin is unused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lanwen (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/748#discussion_r4861120322 at plugins/pass/commands/install.go:249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

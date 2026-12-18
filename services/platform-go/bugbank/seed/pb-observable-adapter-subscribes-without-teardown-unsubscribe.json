@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-observable-adapter-subscribes-without-teardown-unsubscribe",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "observable-adapter-subscribes-without-teardown-unsubscribe",
+  "category": "resource-lifecycle",
+  "trigger": "Helper subscribes to source inside switchMap without returning an unsubscribe teardown",
+  "guard_missing": "No teardown function returned to RxJS Observable",
+  "root_cause": "Subscribing to a source inside an adapter without returning an unsubscribe teardown leaks active subscriptions.",
+  "example": "Each upstream emission leaks another active subscription and duplicates downstream updates",
+  "fix_example": "Return a new Observable whose subscribe callback returns the inner val.subscribe unsubscribe function.",
+  "trap": "Source observable completes immediately and releases all listeners.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streamich/json-joy",
+    "pr_number": 1020,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/streamich/json-joy/pull/1020#discussion_r3103930030 at packages/json-crdt-explorer/src/state/index.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

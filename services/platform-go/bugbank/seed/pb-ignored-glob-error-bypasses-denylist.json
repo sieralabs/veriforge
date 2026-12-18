@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-glob-error-bypasses-denylist",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-glob-error-bypasses-denylist",
+  "category": "error-handling",
+  "trigger": "Ignoring path.Match errors in a denylist treats malformed patterns as non-matching, failing open.",
+  "guard_missing": "Validate glob patterns at startup or fail closed on path.Match error.",
+  "root_cause": "Ignoring path.Match errors in the denylist treats malformed patterns as non-matching, silently failing open.",
+  "example": "Malformed pattern \"[invalid\" returns ErrBadPattern; ignoring it allows blocked items.",
+  "fix_example": "Validate glob patterns at startup or fail closed when path.Match returns an error.",
+  "trap": "Not a bug if patterns are pre-validated before reaching the filter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coupergateway/couper",
+    "pr_number": 935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/coupergateway/couper/pull/935#discussion_r2942420887 at handler/mcp/tool_filter.go:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-cancelled-inflight-request-leaks-pending-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cancelled-inflight-request-leaks-pending-map",
+  "category": "resource-lifecycle",
+  "trigger": "Cancelling an in-flight request removes it only from the unsent queue.",
+  "guard_missing": "Retire cancelled in-flight entries from pending when responses are suppressed.",
+  "root_cause": "Cancellation removes requests only from the unsent queue, leaving in-flight entries in pending forever.",
+  "example": "Cancelled RPC requests stay in pending forever when responses are suppressed, causing overload errors.",
+  "fix_example": "Retire cancelled in-flight entries from pending when the protocol suppresses cancelled responses.",
+  "trap": "Not a bug when the transport guarantees a response or error frame.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/346#discussion_r3989348577 at src/adapters/mcp/idle-supervisor.ts:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "protocol-spec"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-untimed-lock-ignores-subsequent-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cached-untimed-lock-ignores-subsequent-timeout",
+  "category": "concurrency",
+  "trigger": "A non-blocking tryAcquire caches an untimed mutex that later timed acquire calls reuse.",
+  "guard_missing": "Apply the caller timeout per acquisition instead of baking it into the cached lock.",
+  "root_cause": "tryAcquire caches an untimed mutex per key, causing later timed acquire calls to ignore timeouts.",
+  "example": "Calling tryAcquire(key) first caches an untimed mutex, making acquire(key, 1000) block forever.",
+  "fix_example": "Store a shared raw mutex per key and apply the caller timeout per acquisition.",
+  "trap": "Not a bug if timed and untimed locks are never mixed for the same key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openops-cloud/openops",
+    "pr_number": 2707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/openops-cloud/openops/pull/2707#discussion_r4766540636 at packages/server/shared/src/lib/memory-lock.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-config-string-method-throws",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-config-string-method-throws",
+  "category": "api-contract",
+  "trigger": "A persisted config value is assumed to be a string and `.trim()` is called.",
+  "guard_missing": "No `typeof val === \"string\"` check before invoking string methods on external config.",
+  "root_cause": "Calling .trim() on an unvalidated config value throws a TypeError when the persisted value is non-string.",
+  "example": "A hand-edited `config.json` has `defaultLocale: null`, causing `.trim()` to throw on every request.",
+  "fix_example": "Read the config value as unknown and verify typeof val === 'string' before calling .trim().",
+  "trap": "Not a bug when schema validation already guarantees the field is a string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bulwarkmail/webmail",
+    "pr_number": 1080,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/bulwarkmail/webmail/pull/1080#discussion_r4063921771 at lib/admin/default-locale.ts:11.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

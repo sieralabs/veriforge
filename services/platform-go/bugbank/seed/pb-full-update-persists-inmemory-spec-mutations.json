@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-full-update-persists-inmemory-spec-mutations",
+  "bank": "production",
+  "language": "Go",
+  "class": "full-update-persists-inmemory-spec-mutations",
+  "category": "data-integrity",
+  "trigger": "Controller calls full Update after mutating the object Spec in memory for rendering.",
+  "guard_missing": "Use a metadata-only merge patch when adding or removing finalizers on a mutated object.",
+  "root_cause": "Calling full Update after mutating Spec in memory persists defaulted fields back into the user's CR.",
+  "example": "Calling client.Update to add a finalizer persists defaulted ingress fields back into the user CR.",
+  "fix_example": "Use a metadata-only merge patch on a deep copy when adding or removing finalizers.",
+  "trap": "Not a bug when the object is deep-copied or never mutated before Update.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bank-vaults/vault-operator",
+    "pr_number": 1177,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csatib02 (Apache-2.0); verbatim comment not stored. Source: https://github.com/bank-vaults/vault-operator/pull/1177#discussion_r4280789114 at pkg/controller/vault/vault_controller.go:887.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

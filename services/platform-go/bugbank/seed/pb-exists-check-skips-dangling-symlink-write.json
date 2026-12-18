@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exists-check-skips-dangling-symlink-write",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exists-check-skips-dangling-symlink-write",
+  "category": "security",
+  "trigger": "Writing to a dangling symlink whose target is outside the allowed root",
+  "guard_missing": "lstat is not used to detect and reject dangling symlinks before writing",
+  "root_cause": "`existsSync` returns false for dangling symlinks, skipping realpath checks while `writeFile` follows the link.",
+  "example": "existsSync returns false for a dangling symlink, skipping realpath check while writeFile follows it",
+  "fix_example": "Check target paths with `lstat` and reject symlinks pointing outside the allowed root before writing.",
+  "trap": "Target path is checked with lstat and symlinks are rejected before write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenOnyx/OpenOnyx",
+    "pr_number": 134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rishi-jat (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenOnyx/OpenOnyx/pull/134#discussion_r4149093654 at electron/fileSystem.ts:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

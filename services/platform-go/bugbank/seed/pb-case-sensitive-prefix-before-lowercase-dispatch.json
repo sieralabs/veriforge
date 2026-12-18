@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-prefix-before-lowercase-dispatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "case-sensitive-prefix-before-lowercase-dispatch",
+  "category": "api-contract",
+  "trigger": "Case-sensitive prefix check runs before lowercasing, failing on uppercase tags.",
+  "guard_missing": "Match prefix case-insensitively while preserving the remaining suffix's original case.",
+  "root_cause": "Checking prefix case-sensitively before lowercasing causes uppercase tags to fall through and fail.",
+  "example": "Parser calls strip_prefix before to_lowercase, so uppercase tags fall through and error.",
+  "fix_example": "if let Some((tag, rest)) = s.split_once(':') && tag.eq_ignore_ascii_case(\"prefix\") { return load(rest); }",
+  "trap": "Prefix tag is intentionally required to be lowercase.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "surrealdb/crud-bench",
+    "pr_number": 332,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by emmanuel-keller (Apache-2.0); verbatim comment not stored. Source: https://github.com/surrealdb/crud-bench/pull/332#discussion_r4551795425 at src/valueprovider.rs:520.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

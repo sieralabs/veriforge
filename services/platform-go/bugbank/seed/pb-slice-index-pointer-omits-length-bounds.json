@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slice-index-pointer-omits-length-bounds",
+  "bank": "production",
+  "language": "Go",
+  "class": "slice-index-pointer-omits-length-bounds",
+  "category": "security",
+  "trigger": "Taking a slice element pointer and passing a caller length to unsafe memmove",
+  "guard_missing": "Bounds check validating non-negative index and index plus length within slice length",
+  "root_cause": "Taking &data[index] only bounds-checks index, allowing memmove to write past len(data) when index+length overflows.",
+  "example": "memmove(&buf[idx], src, uintptr(n)) checks idx bounds but writes past len(buf) when idx+n overflows",
+  "fix_example": "Validate index >= 0, length >= 0, and length <= len(data)-index before copying.",
+  "trap": "Not a bug when the caller guarantees non-negative bounds with index+length within len(data).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/365#discussion_r2973436358 at common/stmt/mem.go:11.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

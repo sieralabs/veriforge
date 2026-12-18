@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-type-guard-omits-required-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-type-guard-omits-required-field",
+  "category": "api-contract",
+  "trigger": "Type guard only checks one property while downstream code reads unchecked properties",
+  "guard_missing": "Validation of every property type assumed by downstream consumers",
+  "root_cause": "Type guard predicate only validates code while downstream consumers assume wait.time is a finite number.",
+  "example": "Filter checks typeof obj.code === string but downstream compares obj.time <= 91",
+  "fix_example": "Validate typeof w.time === 'number' && Number.isFinite(w.time) and !Array.isArray(w) in the type guard.",
+  "trap": "Downstream code safely handles missing or non-numeric values on the unchecked field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ThemeParks/parksapi",
+    "pr_number": 187,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ThemeParks/parksapi/pull/187#discussion_r3272640501 at src/parks/europapark/europapark.ts:615.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

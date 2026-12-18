@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-fallback-returns-undefined-as-t",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-fallback-returns-undefined-as-t",
+  "category": "api-contract",
+  "trigger": "A generic helper accepts an optional fallback parameter but declares a non-nullable return type T.",
+  "guard_missing": "Require the fallback parameter, return T | undefined, or throw when fallback is omitted.",
+  "root_cause": "Making fallback optional while declaring return type `T` lets `undefined` escape as `T`.",
+  "example": "useSelector<T>(fn, fallback?: T): T returns undefined when fallback is omitted and selector throws.",
+  "fix_example": "Require the fallback parameter, return `T | undefined`, or throw when fallback is omitted.",
+  "trap": "Callers always pass fallback or the return type includes undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mastermindzh/tidal-hifi",
+    "pr_number": 876,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Mastermindzh/tidal-hifi/pull/876#discussion_r2930322868 at src/TidalControllers/ReduxController/ReduxController.ts:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

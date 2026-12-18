@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-addition-overflows-before-saturation",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-addition-overflows-before-saturation",
+  "category": "data-integrity",
+  "trigger": "Summing integer cost fields with unchecked addition before downstream saturation.",
+  "guard_missing": "Use saturating or overflow-checked addition when accumulating bounded integer metrics.",
+  "root_cause": "Unchecked signed integer addition wraps negative before downstream saturation.",
+  "example": "Cost.Add sums signed ints directly, overflowing negative before downstream clamp.",
+  "fix_example": "Use saturating addition when accumulating bounded cost fields so sums clamp instead.",
+  "trap": "Inputs are statically bounded so sums cannot exceed integer limits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algorand/go-algorand",
+    "pr_number": 6839,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cusma (NOASSERTION); verbatim comment not stored. Source: https://github.com/algorand/go-algorand/pull/6839#discussion_r4965507252 at data/transactions/sig_scheme.go:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

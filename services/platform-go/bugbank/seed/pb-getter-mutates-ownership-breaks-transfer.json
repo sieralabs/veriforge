@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-getter-mutates-ownership-breaks-transfer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "getter-mutates-ownership-breaks-transfer",
+  "category": "concurrency",
+  "trigger": "Reading a shared object from a getter mutates its thread ownership.",
+  "guard_missing": "Restrict ownership transfer to assignments and leave ownership unchanged on read.",
+  "root_cause": "Calling setOwner in Node.get() mutates thread ownership on read, breaking transfer invariants.",
+  "example": "A getter calls setOwner on a transferred node, reverting its owner on read.",
+  "fix_example": "Remove setOwner from the getter; propagate ownership only on creation or assignment.",
+  "trap": "Not a bug if reads should claim exclusive ownership of unowned objects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lvcabral/brs-engine",
+    "pr_number": 883,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/lvcabral/brs-engine/pull/883#discussion_r2813746225 at src/extensions/scenegraph/nodes/Node.ts:316.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

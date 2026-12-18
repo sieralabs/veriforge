@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-set-in-terraform-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-set-in-terraform-state",
+  "category": "data-integrity",
+  "trigger": "An omitted optional string attribute is written to Terraform state as an empty string.",
+  "guard_missing": "Pass nil instead of an empty string to ResourceData.Set when the attribute is absent.",
+  "root_cause": "Setting an omitted optional attribute to an empty string instead of nil causes perpetual state diffs.",
+  "example": "Calling d.Set(\"domain\", \"\") when omitted causes a perpetual diff against null in config.",
+  "fix_example": "d.Set(\"domain\", nil)",
+  "trap": "Not a bug if the schema defines the attribute as required or defaults to empty string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sacloud/terraform-provider-sakuracloud",
+    "pr_number": 1383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/sacloud/terraform-provider-sakuracloud/pull/1383#discussion_r3400752177 at sakuracloud/resource_sakuracloud_webaccel.go:469.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-second-stop-signal-aborts-graceful-drain",
+  "bank": "production",
+  "language": "Rust",
+  "class": "second-stop-signal-aborts-graceful-drain",
+  "category": "concurrency",
+  "trigger": "Treating any second stop signal during shutdown as an immediate drain abort.",
+  "guard_missing": "Ignore distinct follow-up signals like SIGTERM after SIGINT, or require repeated identical signals.",
+  "root_cause": "Any second stop signal aborts graceful drain, so SIGINT followed by SIGTERM skips draining.",
+  "example": "Process-group wrapper forwards SIGINT then sends SIGTERM, causing server to abort draining immediately.",
+  "fix_example": "Ignore distinct follow-up stop signals during drain, or require repeated identical signals to force-stop.",
+  "trap": "Safe when only one signal is delivered or immediate termination is desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pubky/pubky-homeserver",
+    "pr_number": 921,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 86667 (MIT); verbatim comment not stored. Source: https://github.com/pubky/pubky-homeserver/pull/921#discussion_r4841418220 at pubky-homeserver/src/main.rs:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

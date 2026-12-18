@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mixed-equality-or-clause-always-matches",
+  "bank": "production",
+  "language": "Python",
+  "class": "mixed-equality-or-clause-always-matches",
+  "category": "api-contract",
+  "trigger": "Condition combines != and == with or, making the second clause redundant.",
+  "guard_missing": "Membership check like kind not in ('i', 'u').",
+  "root_cause": "Combining != and == with or makes the second clause redundant, so unsigned integers always match.",
+  "example": "Checking kind != 'i' or kind == 'u' evaluates true for 'u', always casting unsigned indices.",
+  "fix_example": "Use membership check: `if idx_dtype.kind not in (\"i\", \"u\")`.",
+  "trap": "Second clause is intended to be true rather than excluded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inducer/pyopencl",
+    "pr_number": 896,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/inducer/pyopencl/pull/896#discussion_r2836255537 at contrib/fortran-to-opencl/translate.py:486.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

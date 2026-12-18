@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-evaluates-send-expr-before-cancel",
+  "bank": "production",
+  "language": "Go",
+  "class": "select-evaluates-send-expr-before-cancel",
+  "category": "concurrency",
+  "trigger": "A select statement puts an expensive call directly in a send case alongside ctx.Done().",
+  "guard_missing": "Check ctx.Done() before calling the function, or pass ctx into it.",
+  "root_cause": "Go select evaluates send expressions before choosing a case, running scans despite cancellation.",
+  "example": "Worker runs a full search scan before select observes that ctx is already canceled.",
+  "fix_example": "Check ctx.Done() before computing the value or pass ctx into the scan.",
+  "trap": "The send expression is a cheap precomputed value rather than expensive work.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "walles/moor",
+    "pr_number": 410,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/walles/moor/pull/410#discussion_r3212777408 at internal/search-linescanner.go:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

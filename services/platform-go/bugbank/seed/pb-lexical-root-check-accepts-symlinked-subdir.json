@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexical-root-check-accepts-symlinked-subdir",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lexical-root-check-accepts-symlinked-subdir",
+  "category": "security",
+  "trigger": "A subdirectory inside the root is a symlink to an external directory",
+  "guard_missing": "Resolved subdirectory realpath is not verified against the root realpath before use",
+  "root_cause": "Lexical root check accepts a symlinked subdirectory pointing outside the root, enabling external file access.",
+  "example": "resolveRoot(root, \".data\") passes lexically, then target checks against resolved baseDir allow external writes",
+  "fix_example": "Resolve the subdirectory's realpath and verify it is inside the root realpath before use.",
+  "trap": "Subdirectory is a real directory or its realpath is verified inside root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenOnyx/OpenOnyx",
+    "pr_number": 134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by varshithm7x (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenOnyx/OpenOnyx/pull/134#discussion_r4242153496 at electron/fileSystem.ts:562.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

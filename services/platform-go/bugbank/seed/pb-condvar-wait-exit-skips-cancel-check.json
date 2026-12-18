@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-condvar-wait-exit-skips-cancel-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "condvar-wait-exit-skips-cancel-check",
+  "category": "concurrency",
+  "trigger": "Waiter is canceled and resource frees up before mutex reacquisition, exiting the wait loop",
+  "guard_missing": "Context cancellation is not rechecked under the lock after the wait loop exits",
+  "root_cause": "Loop condition exits when resources become available without rechecking context cancellation after Wait() reacquires the mutex.",
+  "example": "After sigNewMem.Wait() returns with available memory, loop exits and allocates for canceled ctx",
+  "fix_example": "Check ctx.Err() under the lock after the wait loop exits before allocating resources.",
+  "trap": "Not a bug if the waiter is expected to succeed once resources are available.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SiaFoundation/renterd",
+    "pr_number": 2118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SiaFoundation/renterd/pull/2118#discussion_r4910231858 at internal/memory/memory.go:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

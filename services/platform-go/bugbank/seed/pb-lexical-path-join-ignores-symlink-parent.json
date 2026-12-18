@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexical-path-join-ignores-symlink-parent",
+  "bank": "production",
+  "language": "Go",
+  "class": "lexical-path-join-ignores-symlink-parent",
+  "category": "data-integrity",
+  "trigger": "Symlinked file uses .. segments inside a parent directory that is a symlink.",
+  "guard_missing": "Resolve the parent directory with EvalSymlinks before joining the relative target.",
+  "root_cause": "Lexical filepath.Join strips .. segments instead of traversing from the real symlinked parent directory.",
+  "example": "Joining dir/../shared/file lexically drops dir instead of traversing from the real symlinked parent.",
+  "fix_example": "dir = evalSymlinks(filepath.Dir(target)); next = filepath.Join(dir, rel) before resolving relative targets.",
+  "trap": "Not a bug when the parent directory is a real directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-enclave/enclave",
+    "pr_number": 250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fismif (MIT); verbatim comment not stored. Source: https://github.com/eclipse-enclave/enclave/pull/250#discussion_r4854097411 at internal/auth/envfile.go:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

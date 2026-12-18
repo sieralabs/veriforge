@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-reference-check-misses-handoff",
+  "bank": "production",
+  "language": "Rust",
+  "class": "split-reference-check-misses-handoff",
+  "category": "concurrency",
+  "trigger": "Deletion checks two reference stores sequentially while an active consumer transfers between them.",
+  "guard_missing": "Read both reference stores under one atomic snapshot or lock before deleting.",
+  "root_cause": "Checking two reference stores sequentially lets an active consumer handoff slip between both lookups.",
+  "example": "A service queries holds, then environments separately; a transitioning job is missed by both.",
+  "fix_example": "Read both reference stores under one atomic snapshot or shared lock before permitting deletion.",
+  "trap": "Not a bug when handoff holds a lock or both stores query atomically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openJiuwen-ai/agent-dx",
+    "pr_number": 650,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hky1999 (Apache-2.0); verbatim comment not stored. Source: https://github.com/openJiuwen-ai/agent-dx/pull/650#discussion_r4972806844 at platform/coordinator/src/storage/artifacts.rs:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

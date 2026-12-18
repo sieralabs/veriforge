@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-coalesce-overwrites-existing-on-upsert",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-coalesce-overwrites-existing-on-upsert",
+  "category": "data-integrity",
+  "trigger": "Upsert sets optional column to arg ?? null, wiping existing DB value when omitted",
+  "guard_missing": "Omit optional column from insert and update when argument is undefined",
+  "root_cause": "Upsert maps undefined optional arguments to null, overwriting existing database column values when omitted.",
+  "example": "Calling an upsert helper without optional metadata overwrites stored JSON metadata with NULL.",
+  "fix_example": "if (metadata !== undefined) { values.metadata = metadata; }",
+  "trap": "Omitted argument is intended to clear the stored column.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "indexnetwork/index",
+    "pr_number": 932,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/indexnetwork/index/pull/932#discussion_r3390180255 at backend/src/adapters/database.adapter.ts:5807.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readfrom-calls-iocopy-infinite-recursion",
+  "bank": "production",
+  "language": "Go",
+  "class": "readfrom-calls-iocopy-infinite-recursion",
+  "category": "api-contract",
+  "trigger": "ReadFrom delegates to io.Copy(c, r) where c itself implements io.ReaderFrom",
+  "guard_missing": "Direct copy loop or wrapper struct hiding the io.ReaderFrom method on destination",
+  "root_cause": "ReadFrom calls io.Copy(c, r), which dispatches back to c.ReadFrom and causes infinite recursion.",
+  "example": "io.Copy detects ReaderFrom on dst and calls c.ReadFrom again, causing stack overflow",
+  "fix_example": "Implement a direct read-write copy loop or wrap dst to hide io.ReaderFrom from io.Copy.",
+  "trap": "Calling io.Copy is safe when dst does not implement io.ReaderFrom.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pion/transport",
+    "pr_number": 390,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pion/transport/pull/390#discussion_r3582033900 at vnet/tcp_conn.go:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-computed-method-name-in-inner-scope",
+  "bank": "production",
+  "language": "Rust",
+  "class": "computed-method-name-in-inner-scope",
+  "category": "api-contract",
+  "trigger": "AST visitor enters a method's inner scope before visiting its computed property name.",
+  "guard_missing": "Visit the computed property name in the enclosing scope before creating inner scope.",
+  "root_cause": "AST visitor enters the method's inner arguments scope before visiting its computed property name.",
+  "example": "Entering implicit arguments scope first attributes computed-key assignments to inner scope instead of outer.",
+  "fix_example": "Visit the computed property name in the enclosing scope before entering inner scope.",
+  "trap": "Not a bug when the method name is a static identifier or literal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 442,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/442#discussion_r4285494183 at native/src/module_syntax.rs:608.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "js-runtime-spec"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-parse-only-catches-syntaxerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-parse-only-catches-syntaxerror",
+  "category": "error-handling",
+  "trigger": "ast.parse is called on untrusted input while only catching SyntaxError",
+  "guard_missing": "Catching ValueError for null bytes and RecursionError for deeply nested input",
+  "root_cause": "Catching only SyntaxError around ast.parse lets ValueError on null bytes and RecursionError crash the handler.",
+  "example": "Wrapping ast.parse(user_expr) in except SyntaxError, which crashes with ValueError on null bytes",
+  "fix_example": "`except (SyntaxError, ValueError, RecursionError):` around `ast.parse(expr)` to handle malformed or deeply nested input.",
+  "trap": "Input is already sanitized for null bytes and bounded in nesting depth.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "adithya-s-k/FineEnvs",
+    "pr_number": 75,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sergiopaniego (Apache-2.0); verbatim comment not stored. Source: https://github.com/adithya-s-k/FineEnvs/pull/75#discussion_r4536345803 at 08-math-environments/scott-wu-math/envs/scott_wu_math/game/expr.py:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-stale-entry-pruning",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-stale-entry-pruning",
+  "category": "data-integrity",
+  "trigger": "Early return for an explicit mode bypasses stale-entry pruning that runs unconditionally below.",
+  "guard_missing": "Prune stale entries before taking the early return for the explicit mode.",
+  "root_cause": "Early return when anonymous mode is selected bypasses the stale-token pruning loop below.",
+  "example": "Returning early in anonymous mode skips session-storage token pruning, leaving deleted tokens persisted.",
+  "fix_example": "Prune stale persisted entries before taking the early return for anonymous mode.",
+  "trap": "Not a bug when stale entries are already pruned before the early return.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinilana/invokta",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780445868 at packages/devtools/src/ui/principals.ts:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

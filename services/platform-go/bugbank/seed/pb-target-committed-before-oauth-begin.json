@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-target-committed-before-oauth-begin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "target-committed-before-oauth-begin",
+  "category": "data-integrity",
+  "trigger": "Handler commits a new external target and disconnects prior OAuth before authorization begins.",
+  "guard_missing": "Missing rollback or deferred commit until authorization initialization succeeds.",
+  "root_cause": "Committing the target and disconnecting OAuth before begin succeeds leaves state pointing at an unauthorized target.",
+  "example": "Updating active endpoint config before starting OAuth leaves server pointing at unauthorized host on failure.",
+  "fix_example": "Defer committing the new target or roll back to the previous target if OAuth begin fails.",
+  "trap": "Not a bug when target change is atomic or rolled back on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinilana/invokta",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780463275 at packages/devtools/src/server.ts:580.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

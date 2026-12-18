@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-context-bitmask-overwrites-existing-flags",
+  "bank": "production",
+  "language": "Go",
+  "class": "context-bitmask-overwrites-existing-flags",
+  "category": "data-integrity",
+  "trigger": "Middleware sets a bitmask option in request context without merging existing flags.",
+  "guard_missing": "Missing lookup and bitwise OR with any prior bitmask value in the context.",
+  "root_cause": "Setting a context bitmask key unconditionally overwrites any prior flags stored on the incoming context.",
+  "example": "Function sets BufferOptions to Response|JSONParseResponse, overwriting earlier Request buffering flags.",
+  "fix_example": "Read any existing bitmask from the context and bitwise-OR the new flags before storing.",
+  "trap": "Not a bug when no prior flags can exist on that context key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coupergateway/couper",
+    "pr_number": 927,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/coupergateway/couper/pull/927#discussion_r2836585671 at oauth2/oidc_client.go:286.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

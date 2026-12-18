@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-array-response-coerced-to-empty",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-array-response-coerced-to-empty",
+  "category": "api-contract",
+  "trigger": "An HTTP 200 response containing an error object or wrapper is coerced to an empty array",
+  "guard_missing": "Validate that the parsed response is an array and throw on unexpected shapes",
+  "root_cause": "Coercing any non-array HTTP 200 response to [] masks error objects or wrapped payloads as valid empty results.",
+  "example": "Checking Array.isArray(res) ? res : [] turns a 200 error payload into valid empty results",
+  "fix_example": "Validate Array.isArray(response) and throw an error on unexpected non-array shapes instead of returning [].",
+  "trap": "Not a bug when the API contract explicitly returns null or non-array for empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openops-cloud/openops",
+    "pr_number": 2649,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dariusz-openops (NOASSERTION); verbatim comment not stored. Source: https://github.com/openops-cloud/openops/pull/2649#discussion_r4534910301 at packages/blocks/anodot/src/lib/common/umbrella-accounts.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

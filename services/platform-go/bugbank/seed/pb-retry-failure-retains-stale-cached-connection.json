@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-failure-retains-stale-cached-connection",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-failure-retains-stale-cached-connection",
+  "category": "resource-lifecycle",
+  "trigger": "Retry path returns stale-connection error without evicting newly cached connection.",
+  "guard_missing": "Close and clear cached connection whenever returning a stale-connection error.",
+  "root_cause": "Returning stale error after redial without clearing cache lets callers reuse it.",
+  "example": "After a second stale error on redial, broken connection stays cached.",
+  "fix_example": "Close and clear cached connection on isStale(err) before returning any stale-connection error.",
+  "trap": "Not a bug when error is transient and connection stays healthy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 775,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/775#discussion_r4827975786 at store/keychain/keychain_linux.go:412.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

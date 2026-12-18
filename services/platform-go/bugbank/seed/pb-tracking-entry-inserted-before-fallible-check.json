@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tracking-entry-inserted-before-fallible-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "tracking-entry-inserted-before-fallible-check",
+  "category": "resource-lifecycle",
+  "trigger": "Function inserts a tracking entry into a map before validating limits or persisting state.",
+  "guard_missing": "Cleanup on error, or deferring map insertion until after fallible checks.",
+  "root_cause": "Inserting into voucher_advances before fallible validation leaks entries on failed issuance.",
+  "example": "Provider inserts challenge ID into voucher_advances before checking max_deposit, leaking on failure.",
+  "fix_example": "Defer inserting the tracking entry until all fallible checks and persistence succeed.",
+  "trap": "All error paths remove the entry or use an RAII guard.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tempoxyz/mpp-rs",
+    "pr_number": 899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tempoxyz/mpp-rs/pull/899#discussion_r4974371149 at src/client/tempo/session/mod.rs:4910.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

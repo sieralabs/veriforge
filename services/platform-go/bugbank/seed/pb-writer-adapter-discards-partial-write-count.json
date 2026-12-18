@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-writer-adapter-discards-partial-write-count",
+  "bank": "production",
+  "language": "Go",
+  "class": "writer-adapter-discards-partial-write-count",
+  "category": "api-contract",
+  "trigger": "A WriterAt adapter returns zero bytes written when a partial write or seek fails.",
+  "guard_missing": "The error return discards the byte count from the underlying Write call.",
+  "root_cause": "WriterAt adapter returns zero bytes on partial Write or trailing Seek errors, violating io.WriterAt contract.",
+  "example": "Returning 0 after partial Write or failed Seek causes callers to retry already-written bytes.",
+  "fix_example": "Return the underlying write byte count n on both partial Write and trailing Seek errors.",
+  "trap": "When the underlying writer guarantees atomic all-or-nothing writes with zero bytes on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "at-wat/ebml-go",
+    "pr_number": 217,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/at-wat/ebml-go/pull/217#discussion_r3763367772 at mkvcore/writerat.go:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

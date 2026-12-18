@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-message-ack",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-message-ack",
+  "category": "api-contract",
+  "trigger": "Message handler returns early on ignored payload type without acknowledging it",
+  "guard_missing": "Message acknowledgment before returning from an intentional ignore branch",
+  "root_cause": "Handler returns early on ignored TYPE_2 payload without acknowledging it, leaving the message unacked indefinitely.",
+  "example": "Returning early on unsupported payload type leaves message unacked in pending queue",
+  "fix_example": "Acknowledge the message and log only non-sensitive context before returning from the ignore branch.",
+  "trap": "Unacknowledged messages are intentionally retried by another handler.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WalletConnect/walletconnect-monorepo",
+    "pr_number": 7255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/WalletConnect/walletconnect-monorepo/pull/7255#discussion_r3354125015 at packages/core/src/controllers/pairing.ts:339. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/WalletConnect/walletconnect-monorepo/pull/7255#discussion_r3354124970 at packages/sign-client/src/controllers/engine.ts:1957.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
