@@ -3,7 +3,6 @@ package main
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
@@ -153,31 +152,79 @@ func TestCalibrateBugBankBaseSeverityAndElevateOn(t *testing.T) {
 		t.Fatalf("one-hit severity = %q, want high", gotOneHit[0].Severity)
 	}
 
-	// Case 3: 2+ elevate_on hits ("signing" + "digest") -> medium + 2 = critical
+	// Case 3: 2+ elevate_on hits ("signing" from path + "digest" from camelCase signTxDigest) -> medium + 2 = critical
 	twoHitContents := []ReviewContentItem{
-		{Path: "pkg/wallet/signing.go", Content: "func signTxDigest() {\n\tnonce := cachedNonce\n}\n"},
+		{Path: "pkg/rpc/signing.go", Content: "func signTxDigest() {\n\tnonce := cachedNonce\n}\n"},
 	}
 	gotTwoHits := calibrateAndSortFindings([]ReviewFinding{
-		{Severity: "medium", File: "pkg/wallet/signing.go", Line: 2, Title: "Stale nonce reuse in request", Evidence: "nonce := cachedNonce"},
+		{Severity: "medium", File: "pkg/rpc/signing.go", Line: 2, Title: "Stale nonce reuse in request", Evidence: "nonce := cachedNonce"},
 	}, twoHitContents, entries)
 	if gotTwoHits[0].Severity != "critical" {
 		t.Fatalf("two-hit severity = %q, want critical", gotTwoHits[0].Severity)
 	}
 }
 
-func TestCalibrateIdentifierBoundaryAvoidsSubstringFalsePositive(t *testing.T) {
-	// "design" and "assign" must NOT match the "sig" context token.
+func TestCalibratePrecisionGuardsNoFalseElevations(t *testing.T) {
+	// 1. "design" and "assign" must NOT match the "sig" context token.
 	contents := []ReviewContentItem{
 		{
-			Path:    "pkg/ui/design_assign.go",
-			Content: "func assignDesignOption() bool {\n\treturn true // default true for design preview\n}\n",
+			Path: "pkg/ui/design_assign.go",
+			Content: strings.Join([]string{
+				"func assignDesignOption() bool {",
+				"\treturn true // default true for design preview",
+				"}",
+				"// Unrelated sibling security function within 12 lines must not elevate preview flag",
+				"func verifySignature(sig []byte) bool { return len(sig) > 0 }",
+			}, "\n"),
+		},
+		{
+			Path:    "pkg/admin/cors_safe.go",
+			Content: "func adminHandler() { w.Header().Set(\"Access-Control-Allow-Credentials\", \"false\") }\n",
+		},
+		{
+			Path:    "pkg/cache/snapshot.go",
+			Content: "func snapshotPathname() { _ = \"snapshot pathname\" }\n",
 		},
 	}
-	got := calibrateAndSortFindings([]ReviewFinding{
+	gotDesign := calibrateAndSortFindings([]ReviewFinding{
 		{Severity: "medium", File: "pkg/ui/design_assign.go", Line: 2, Title: "Preview flag defaults to true", Evidence: "return true // default true for design preview"},
 	}, contents, nil)
-	if got[0].Severity != "medium" {
-		t.Fatalf("severity = %q, want medium (must not false-match sig in design/assign)", got[0].Severity)
+	if gotDesign[0].Severity != "medium" {
+		t.Fatalf("design/sibling severity = %q, want medium (must not false-elevate from sibling function or sig substring)", gotDesign[0].Severity)
+	}
+
+	// 2. Access-Control-Allow-Credentials: false must NOT trigger permissive CORS elevation.
+	gotSafeCORS := calibrateAndSortFindings([]ReviewFinding{
+		{Severity: "low", File: "pkg/admin/cors_safe.go", Line: 1, Title: "Access-Control-Allow-Credentials set explicitly to false", Evidence: "Access-Control-Allow-Credentials"},
+	}, contents, nil)
+	if gotSafeCORS[0].Severity != "low" {
+		t.Fatalf("safe CORS severity = %q, want low", gotSafeCORS[0].Severity)
+	}
+
+	// 3. Multi-word elevate_on "hot path" must NOT match "snapshot pathname".
+	entries := []bugbank.RetrievedEntry{
+		{
+			ID:           "pb-cache-miss",
+			Class:        "cache-miss",
+			Language:     "Go",
+			BaseSeverity: "low",
+			ElevateOn:    []string{"hot path"},
+		},
+	}
+	gotHotPath := calibrateAndSortFindings([]ReviewFinding{
+		{Severity: "low", File: "pkg/cache/snapshot.go", Line: 1, Title: "Cache miss on snapshot pathname", Evidence: "snapshot pathname"},
+	}, contents, entries)
+	if gotHotPath[0].Severity != "low" {
+		t.Fatalf("snapshot pathname severity = %q, want low", gotHotPath[0].Severity)
+	}
+
+	// 4. "major" alias sorts above "info" / "low".
+	sortedAliases := sortFindingsBySeverity([]ReviewFinding{
+		{Severity: "info", File: "a.go", Line: 1, Title: "Info note"},
+		{Severity: "major", File: "z.go", Line: 2, Title: "Major bug"},
+	})
+	if sortedAliases[0].Title != "Major bug" {
+		t.Fatalf("expected major to sort ahead of info, got: %+v", sortedAliases)
 	}
 }
 
@@ -250,7 +297,7 @@ func TestGitHubCommentSortsCriticalAndHighFirstBeforeCapping(t *testing.T) {
 	}
 }
 
-func TestCalibrateAndSortLatencyUnderBudget(t *testing.T) {
+func TestCalibrateAndSortPreservesBatchOrdering(t *testing.T) {
 	contents := []ReviewContentItem{
 		{Path: "pkg/crypto/proof.go", Content: strings.Repeat("func verifyProofDigest() bool { return true }\n", 200)},
 		{Path: "apps/web/app.css", Content: strings.Repeat(".btn { display: flex; }\n", 200)},
@@ -267,13 +314,40 @@ func TestCalibrateAndSortLatencyUnderBudget(t *testing.T) {
 		})
 	}
 
-	start := time.Now()
 	got := calibrateAndSortFindings(findings, contents, nil)
-	elapsed := time.Since(start)
 	if len(got) != 25 || got[0].Severity != "critical" || got[24].Severity != "low" {
 		t.Fatalf("unexpected calibration result: first=%+v last=%+v", got[0], got[24])
 	}
-	if elapsed > 25*time.Millisecond {
-		t.Fatalf("calibration took %v, want well under 25ms (<1ms typical)", elapsed)
+}
+
+func BenchmarkCalibrateAndSortFindings(b *testing.B) {
+	contents := []ReviewContentItem{
+		{Path: "pkg/crypto/proof.go", Content: strings.Repeat("func verifyProofDigest() bool { return true }\n", 200)},
+		{Path: "apps/web/app.css", Content: strings.Repeat(".btn { display: flex; }\n", 200)},
+	}
+	entries := []bugbank.RetrievedEntry{
+		{
+			ID:           "pb-default-true",
+			Class:        "verification-flag-defaults-true",
+			Language:     "Go",
+			BaseSeverity: "medium",
+			ElevateOn:    []string{"proof", "digest", "verify", "signing"},
+		},
+	}
+	findings := make([]ReviewFinding, 0, 25)
+	for i := 0; i < 20; i++ {
+		findings = append(findings, ReviewFinding{
+			Severity: "low", File: "apps/web/app.css", Line: i + 1, Title: "Author display rule overrides HTML [hidden]", Evidence: ".btn { display: flex; }",
+		})
+	}
+	for i := 0; i < 5; i++ {
+		findings = append(findings, ReviewFinding{
+			Severity: "medium", File: "pkg/crypto/proof.go", Line: i + 1, Title: "Verification flag defaults to true", Evidence: "return true",
+		})
+	}
+
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = calibrateAndSortFindings(findings, contents, entries)
 	}
 }

@@ -80,13 +80,13 @@ func normalizeCanonicalSeverity(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "critical":
 		return "critical"
-	case "high":
+	case "high", "major":
 		return "high"
-	case "medium":
+	case "medium", "minor":
 		return "medium"
-	case "low":
+	case "low", "trivial":
 		return "low"
-	case "info":
+	case "info", "nitpick":
 		return "info"
 	default:
 		return strings.ToLower(strings.TrimSpace(raw))
@@ -155,6 +155,8 @@ func calibrateOneFindingSeverity(
 	rawContextText := buildFindingContextText(finding, linesByPath)
 	contextText := strings.ToLower(rawContextText)
 	contextTokens := extractIdentifierTokens(rawContextText)
+	rawDirectText := buildFindingDirectScopeText(finding, linesByPath)
+	directTokens := mergeTokenSets(extractIdentifierTokens(rawDirectText), findingTokens)
 	combinedTokens := mergeTokenSets(contextTokens, findingTokens)
 	combinedText := contextText + " " + findingText
 
@@ -166,9 +168,71 @@ func calibrateOneFindingSeverity(
 	}
 
 	// Layer 2: Built-in deterministic domain context rules.
-	calibrated = applyBuiltinSeverityRules(calibrated, finding.File, findingText, findingTokens, combinedText, combinedTokens)
+	calibrated = applyBuiltinSeverityRules(calibrated, finding.File, findingText, findingTokens, directTokens, combinedText, combinedTokens)
 
 	return calibrated
+}
+
+// buildFindingDirectScopeText returns only the cited file path, the nearest
+// enclosing function/route declaration, and the exact cited line (excluding
+// unrelated sibling functions +/-12 lines away) so fail-open default-true
+// rules require a direct link to the security decision.
+func buildFindingDirectScopeText(finding ReviewFinding, linesByPath map[string][]string) string {
+	var b strings.Builder
+	b.WriteString(finding.File)
+	lines := lookupContextLines(finding.File, linesByPath)
+	if len(lines) == 0 {
+		return b.String()
+	}
+	idx := finding.Line - 1
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(lines) {
+		idx = len(lines) - 1
+	}
+	scanStart := idx - severityEnclosingScanLines
+	if scanStart < 0 {
+		scanStart = 0
+	}
+	for row := idx; row >= scanStart; row-- {
+		trimmed := strings.TrimSpace(lines[row])
+		if isEnclosingSymbolLine(trimmed) {
+			b.WriteByte(' ')
+			b.WriteString(trimmed)
+			break
+		}
+	}
+	if cited := strings.TrimSpace(lines[idx]); cited != "" {
+		b.WriteByte(' ')
+		b.WriteString(cited)
+	}
+	return b.String()
+}
+
+func lookupContextLines(filePath string, linesByPath map[string][]string) []string {
+	if lines := linesByPath[filePath]; len(lines) > 0 {
+		return lines
+	}
+	if filePath == "" {
+		return nil
+	}
+	base := path.Base(filePath)
+	var matched []string
+	matches := 0
+	for p, l := range linesByPath {
+		if path.Base(p) == base {
+			matches++
+			if matches > 1 {
+				return nil
+			}
+			matched = l
+		}
+	}
+	if matches == 1 {
+		return matched
+	}
+	return nil
 }
 
 // buildFindingContextText gathers the file path, nearest enclosing symbol/route
@@ -177,17 +241,7 @@ func buildFindingContextText(finding ReviewFinding, linesByPath map[string][]str
 	var b strings.Builder
 	b.WriteString(finding.File)
 
-	lines := linesByPath[finding.File]
-	if len(lines) == 0 && finding.File != "" {
-		// Fall back to basename match if chunk/alias paths differed.
-		base := path.Base(finding.File)
-		for p, l := range linesByPath {
-			if path.Base(p) == base {
-				lines = l
-				break
-			}
-		}
-	}
+	lines := lookupContextLines(finding.File, linesByPath)
 	if len(lines) == 0 {
 		return b.String()
 	}
@@ -277,7 +331,7 @@ func isEnclosingSymbolLine(trimmed string) bool {
 // defects (such as [hidden] display overrides) that do not involve script/XSS
 // injection or credential leakage.
 func isRegularStylingFinding(filePath, findingText string, findingTokens map[string]struct{}) bool {
-	if hasAnyToken(findingTokens, "xss", "injection", "script", "exfiltrat", "credential", "secret", "token") {
+	if hasAnyToken(findingTokens, "xss", "injection", "script", "exfiltrate", "exfiltration", "exfiltrates", "exfiltrating", "credential", "secret", "token") {
 		return false
 	}
 	lowPath := strings.ToLower(strings.TrimSpace(filePath))
@@ -368,7 +422,7 @@ func findingMatchesBugBankEntry(findingText string, findingTokens map[string]str
 			}
 		}
 	}
-	return strings.Contains(findingText, strings.ToLower(strings.ReplaceAll(entry.Class, "-", " ")))
+	return false
 }
 
 func applyBuiltinSeverityRules(
@@ -376,6 +430,7 @@ func applyBuiltinSeverityRules(
 	filePath string,
 	findingText string,
 	findingTokens map[string]struct{},
+	directTokens map[string]struct{},
 	combinedText string,
 	combinedTokens map[string]struct{},
 ) string {
@@ -383,8 +438,11 @@ func applyBuiltinSeverityRules(
 
 	// Rule 1: default_true_flag / fail-open / verification bypass touching
 	// proof, digest, verify, auth, signature, or access-control boundaries.
+	// Uses directTokens (finding + enclosing function + cited line + file path)
+	// so an unrelated sibling verify function 10 lines away cannot false-elevate
+	// a benign UI/preview default flag.
 	if matchesDefaultTrueOrFailOpen(findingText, findingTokens) &&
-		hasAnyToken(combinedTokens,
+		hasAnyToken(directTokens,
 			"proof", "digest", "verify", "verifier", "verification", "verified",
 			"auth", "authn", "authz", "authorize", "authorization", "authenticate",
 			"sig", "signature", "signing", "signer", "hmac", "jwt", "token",
@@ -403,9 +461,8 @@ func applyBuiltinSeverityRules(
 			"payments", "checkout", "transfer", "withdraw", "payout", "credential",
 			"credentials",
 		) {
-		if hasAnyToken(combinedTokens, "signing", "signer", "wallet", "kms", "vault", "key", "keys", "secret", "credentials") ||
-			strings.Contains(combinedText, "allow-credentials") ||
-			strings.Contains(combinedText, "allow_credentials") {
+		if hasAnyToken(combinedTokens, "signing", "signer", "wallet", "kms", "vault", "key", "keys", "secret") ||
+			hasEnabledCORSCredentials(combinedText) {
 			best = maxSeverity(best, "critical")
 		} else {
 			best = maxSeverity(best, "high")
@@ -481,12 +538,28 @@ func matchesDefaultTrueOrFailOpen(text string, tokens map[string]struct{}) bool 
 			hasAnyToken(tokens, "proof", "digest", "verify", "signature", "sig", "auth"))
 }
 
+func hasEnabledCORSCredentials(text string) bool {
+	return hasAnyPhrase(text,
+		"allow-credentials: true",
+		"allow-credentials\", \"true",
+		"allow-credentials', 'true",
+		"allow_credentials(true)",
+		"allow_credentials: true",
+		"allowcredentials: true",
+		"credentials: true",
+		"credentials are enabled",
+		"with credentials",
+	)
+}
+
 func matchesPermissiveCORS(text string, tokens map[string]struct{}) bool {
 	if hasAnyPhrase(text,
 		"permissive cors",
 		"permissive origin",
-		"access-control-allow-origin",
-		"allow-origin",
+		"access-control-allow-origin: *",
+		"access-control-allow-origin\", \"*",
+		"access-control-allow-origin', '*",
+		"allow_origin(any)",
 		"allow_any_origin",
 		"wildcard origin",
 		"cors wildcard",
@@ -495,12 +568,13 @@ func matchesPermissiveCORS(text string, tokens map[string]struct{}) bool {
 		"unrestricted cors",
 		"missing origin validation",
 		"without origin validation",
-		"allow-credentials",
+		"reflects request origin",
+		"echoes request origin",
 	) {
 		return true
 	}
 	return hasAnyToken(tokens, "cors") &&
-		hasAnyToken(tokens, "wildcard", "permissive", "any", "origin", "credentials", "unrestricted", "reflect", "echo")
+		hasAnyToken(tokens, "wildcard", "permissive", "any", "unrestricted", "reflect", "reflects", "echo", "echoes")
 }
 
 func matchesBlockingMutex(text string, tokens map[string]struct{}) bool {
@@ -604,22 +678,18 @@ func keywordMatchesContext(kw, combinedText string, combinedTokens map[string]st
 		return true
 	}
 	// Multi-token keywords (e.g., "hot path", "allow-credentials", "proof_digest")
-	// match if either the normalized phrase appears or all constituent sub-tokens
-	// appear in the context.
+	// match only when every constituent whole token is present in the context
+	// (preventing substring collisions like "hot path" inside "snapshot pathname").
 	subTokens := extractIdentifierTokens(trimmed)
 	if len(subTokens) > 1 {
-		allPresent := true
 		for tok := range subTokens {
 			if _, ok := combinedTokens[tok]; !ok {
-				allPresent = false
-				break
+				return false
 			}
 		}
-		if allPresent {
-			return true
-		}
+		return true
 	}
-	return strings.Contains(kw, " ") && strings.Contains(combinedText, kw)
+	return false
 }
 
 func hasAnyToken(tokens map[string]struct{}, candidates ...string) bool {
