@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import evalResultsRaw from './eval-results.json?raw'
 import {
   buildEvalHeadlineStats,
+  buildFullN58TableRows,
   buildRetrievalUpgradeTableRows,
   buildRound4TableRows,
   computeStrictPrecision,
@@ -161,11 +162,11 @@ describe('eval-results.json verified snapshot and invariants', () => {
       { language: 'Python', count: 10 },
     ])
 
-    expect(bank.indexed_entries).toBe(4722)
-    expect(bank.embedded_seed).toBe(4722)
+    expect(bank.indexed_entries).toBe(4730)
+    expect(bank.embedded_seed).toBe(4730)
     expect(bank.promoted_public_pr_review).toBe(4669)
     expect(bank.adjudicated_pr92_misses).toBe(0)
-    expect(bank.embedded_seed - bank.promoted_public_pr_review).toBe(53)
+    expect(bank.embedded_seed - bank.promoted_public_pr_review).toBe(61)
     expect(bank.embedded_seed + bank.adjudicated_pr92_misses).toBe(bank.indexed_entries)
     expect(bank.max_hints_injected_per_review).toBe(5)
   })
@@ -185,7 +186,7 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(stats[3]?.value).toBe('58')
   })
 
-  it('includes an honest Python scope row in Round 4 table and comma-formats 4,722 without +', () => {
+  it('includes an honest Python scope row in Round 4 table and comma-formats 4,730 without +', () => {
     const rows = buildRound4TableRows(EVAL_RESULTS)
     expect(rows).toHaveLength(4)
     expect(rows.map((r) => r.cells[0])).toEqual(['TypeScript', 'Go', 'Rust', 'Python'])
@@ -198,7 +199,7 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(pythonRow.cells[3]).toContain('held-out replay')
     expect(pythonRow.cells[3]).toContain('3 Python entries')
 
-    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('4,722')
+    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('4,730')
     expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.promoted_public_pr_review)).toBe('4,669')
   })
 
@@ -238,26 +239,70 @@ describe('/eval routing and public chrome wiring', () => {
   })
 })
 
-describe('retrieval upgrade 4-config benchmark (A/B/C/D)', () => {
-  it('publishes all 4 honest configs with only winning Config B turned ON', () => {
+describe('retrieval upgrade benchmark (A/B/B+Hybrid/C/D)', () => {
+  it('publishes honest A/B/B+Hybrid/C/D configs with Config B and B+Hybrid turned ON', () => {
     const rb = EVAL_RESULTS.retrieval_upgrade_benchmark
     expect(rb).toBeDefined()
     expect(rb!.held_out_isolated).toBe(true)
     expect(rb!.held_out_bugs).toBe(12)
     expect(rb!.clean_traps).toBe(4)
-    expect(rb!.configs.map((c) => c.id)).toEqual(['A', 'B', 'C', 'D'])
+    expect(rb!.configs.map((c) => c.id)).toEqual(['A', 'B', 'B+Hybrid', 'C', 'D'])
+
+    const hybridCfg = rb!.configs.find((c) => c.id === 'B+Hybrid')
+    expect(hybridCfg).toBeDefined()
+    expect(hybridCfg!.recall_at_5_hits).toBe(6)
+    expect(hybridCfg!.recall_at_5_total).toBe(12)
+    expect(hybridCfg!.retrieval_p50_ms).toBe(3006)
+    expect(hybridCfg!.retrieval_p95_ms).toBe(5354)
+    expect(hybridCfg!.list_cost_per_review_usd).toBe(0.000005)
+    expect(hybridCfg!.production_flag).toBe('ON')
+    expect(hybridCfg!.flag_name).toBe('VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED')
 
     const rows = buildRetrievalUpgradeTableRows(rb!)
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(5)
     expect(rows[0]!.cells[1]).toBe('3/12 (25%)')
     expect(rows[1]!.cells[1]).toBe('7/12 (58.3%)')
     expect(rows[1]!.className).toBe('is-highlighted')
     expect(rows[1]!.cells[7]).toContain('ON')
-    expect(rows[2]!.cells[7]).toContain('OFF')
+    expect(rows[2]!.cells[1]).toBe('6/12 (50%)')
+    expect(rows[2]!.className).toBe('is-highlighted')
+    expect(rows[2]!.cells[3]).toBe('— (retrieval eval)')
+    expect(rows[2]!.cells[7]).toContain('ON')
+    expect(rows[2]!.cells[7]).toContain('0g-embed+hybrid')
     expect(rows[3]!.cells[7]).toContain('OFF')
+    expect(rows[4]!.cells[7]).toContain('OFF')
     expect(formatUsdPerReview(0.000005)).toBe('$0.000005')
     expect(formatUsdPerReview(0.145519)).toBe('$0.1455')
     expect(formatLatencyPairMs(3005, 5353)).toBe('3.0s / 5.4s')
+    expect(formatLatencyPairMs(3006, 5354)).toBe('3.0s / 5.4s')
+    expect(formatLatencyPairMs(2.4, 7.8)).toBe('2.4ms / 7.8ms')
+
+    const n58 = rb!.full_n58_retrieval_check
+    expect(n58).toBeDefined()
+    expect(n58!.held_out_isolated).toBe(true)
+    expect(n58!.indexed_bank).toBe(4730)
+    expect(n58!.sample_size).toBe(58)
+    expect(n58!.recall_at_25_upper_bound_hits).toBe(44)
+    expect(n58!.recall_at_25_upper_bound_total).toBe(58)
+    expect(n58!.per_language.reduce((sum, l) => sum + l.count, 0)).toBe(58)
+    expect(n58!.configs.map((c) => c.id)).toEqual(['A', 'B', 'B+Hybrid'])
+
+    const n58Rows = buildFullN58TableRows(n58!)
+    expect(n58Rows).toHaveLength(3)
+    expect(n58Rows[0]!.cells[1]).toBe('17/58 (29.3%)')
+    expect(n58Rows[0]!.cells[2]).toBe('48/58 (82.8%)')
+    expect(n58Rows[0]!.cells[4]).toBe('2.4ms / 7.8ms')
+    expect(n58Rows[1]!.cells[1]).toBe('26/58 (44.8%)')
+    expect(n58Rows[1]!.cells[2]).toBe('57/58 (98.3%)')
+    expect(n58Rows[2]!.className).toBe('is-highlighted')
+    expect(n58Rows[2]!.cells[1]).toContain('29/58 (50%)')
+    expect(n58Rows[2]!.cells[1]).toContain('+20.7 pts vs A')
+    expect(n58Rows[2]!.cells[1]).toContain('+5.2 pts vs B')
+    expect(n58Rows[2]!.cells[1]).toContain('0 regressions')
+    expect(n58Rows[2]!.cells[5]).toContain('Go 10/21')
+    expect(n58Rows[2]!.cells[5]).toContain('Python 6/8')
+    expect(n58Rows[2]!.cells[5]).toContain('Rust 2/10')
+    expect(n58Rows[2]!.cells[5]).toContain('TypeScript 11/19')
   })
 })
 

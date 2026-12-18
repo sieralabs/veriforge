@@ -302,6 +302,8 @@ describe('public-chrome navigation and SaaS footer data', () => {
     expect(hrefs).toContain('/docs')
     expect(hrefs).toContain('/docs#limitations')
     expect(hrefs).toContain('/pricing')
+    expect(hrefs).toContain('/privacy')
+    expect(hrefs).toContain('/support')
     expect(hrefs).toContain('/settings')
     expect(hrefs).toContain('/healthz')
     expect(hrefs).toContain(GITHUB_REPO_URL)
@@ -567,11 +569,12 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
     }
   })
 
-  it('uses exact comma-formatted 4,722 curated patterns in announcement bar without + or zero-signup contradictions', () => {
-    expect(ANNOUNCEMENT_BAR.body).toContain('4,722 curated patterns')
-    expect(ANNOUNCEMENT_BAR.fullText).toContain('4,722 curated patterns')
-    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4722')
-    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4,722+')
+  it('uses exact comma-formatted 4,730 curated patterns in announcement bar without + or zero-signup contradictions', () => {
+    expect(ANNOUNCEMENT_BAR.body).toContain('4,730 curated patterns')
+    expect(ANNOUNCEMENT_BAR.fullText).toContain('4,730 curated patterns')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4730')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4,730+')
+    expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4,722')
     expect(ANNOUNCEMENT_BAR.fullText.toLowerCase()).not.toContain('zero signup')
     expect(ANNOUNCEMENT_BAR.fullText.toLowerCase()).not.toContain('no account')
   })
