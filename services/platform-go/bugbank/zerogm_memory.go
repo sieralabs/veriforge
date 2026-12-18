@@ -3,6 +3,8 @@ package bugbank
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -66,10 +68,10 @@ func ZeroGMConfigFromEnv(getenv func(string) string) ZeroGMConfig {
 	if cfg.Model == "" {
 		cfg.Model = DefaultZeroGMModel
 	}
-	if cfg.APIKeyFile == "" {
+	// Treat dedicated 0GM credential settings as a unit; fall back to the
+	// shared 0G pair only when neither dedicated 0GM credential is set.
+	if cfg.APIKeyFile == "" && cfg.APIKey == "" {
 		cfg.APIKeyFile = strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY_FILE"))
-	}
-	if cfg.APIKey == "" {
 		cfg.APIKey = strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY"))
 	}
 	if raw := strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_TIMEOUT_MS")); raw != "" {
@@ -119,6 +121,7 @@ type ZeroGMFlushResult struct {
 // 0GM-2.0 memory and when the 30-day memory retention renewal is due.
 type ZeroGMSyncState struct {
 	Model             string            `json:"model"`
+	DestinationHash   string            `json:"destination_hash,omitempty"`
 	MemoryID          string            `json:"memory_id"`
 	SyncedEntryHashes map[string]string `json:"synced_entry_hashes"`
 	FlushesCompleted  int               `json:"flushes_completed"`
@@ -126,6 +129,17 @@ type ZeroGMSyncState struct {
 	TotalListCostUSD  float64           `json:"total_list_cost_usd"`
 	LastFlushedAt     string            `json:"last_flushed_at"`
 	RenewalDueAt      string            `json:"renewal_due_at"`
+}
+
+// DestinationFingerprint hashes the target 0GM endpoint, model, and API key
+// (without ever storing or logging the secret) so switching accounts or models
+// invalidates stale local sync checkpoints automatically.
+func (c *ZeroGMClient) DestinationFingerprint() string {
+	if c == nil {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(c.baseURL + "|" + c.model + "|" + c.apiKey))
+	return hex.EncodeToString(sum[:12])
 }
 
 // LoadZeroGMSyncState reads a persisted sync state file if present.
@@ -198,6 +212,11 @@ func FormatCompressedPatternForZeroGM(e Entry) (string, error) {
 		return "", fmt.Errorf("invalid production entry %q: %w", e.ID, err)
 	}
 	hint := e.ToPromptHint()
+	// Require adjudicated curation fields (root_cause + fix_example) before
+	// exporting to 0GM memory so uncurated legacy records are never archived.
+	if strings.TrimSpace(hint.RootCause) == "" || strings.TrimSpace(hint.FixExample) == "" {
+		return "", fmt.Errorf("refusing to export uncurated entry %q without root_cause and fix_example to 0GM memory", e.ID)
+	}
 	var b strings.Builder
 	b.WriteString("ID:")
 	b.WriteString(e.ID)
@@ -209,20 +228,10 @@ func FormatCompressedPatternForZeroGM(e Entry) (string, error) {
 		b.WriteString(" | CAT:")
 		b.WriteString(hint.Category)
 	}
-	if hint.RootCause != "" {
-		b.WriteString(" | CAUSE:")
-		b.WriteString(hint.RootCause)
-	} else if hint.Trigger != "" {
-		b.WriteString(" | CAUSE:")
-		b.WriteString(hint.Trigger)
-	}
-	if hint.FixExample != "" {
-		b.WriteString(" | FIX:")
-		b.WriteString(hint.FixExample)
-	} else if hint.GuardMissing != "" {
-		b.WriteString(" | FIX:")
-		b.WriteString(hint.GuardMissing)
-	}
+	b.WriteString(" | CAUSE:")
+	b.WriteString(hint.RootCause)
+	b.WriteString(" | FIX:")
+	b.WriteString(hint.FixExample)
 	if hint.Trap != "" {
 		b.WriteString(" | TRAP:")
 		b.WriteString(hint.Trap)
@@ -533,10 +542,13 @@ func (c *ZeroGMClient) RecallPatternIDs(
 		"If nothing in memory matches strongly, return {\"matches\":[]}."
 	userPrompt := "Recall the most relevant Veriforge production bug-bank pattern IDs for:\n" + signal
 
-	// Conservative upper bound for list-price admission: brief notes recall adds
-	// ~7-11K input tokens (due to memory context) plus maxZeroGMOutputTokensRecall.
+	// Conservative upper bound for list-price admission: inference input
+	// (~7-11K memory-backed tokens) + max output + prorated memory renewal
+	// allowance ($3/1M over active memory slice).
 	estInputTokens := max(EstimateTokens(sysPrompt)+EstimateTokens(userPrompt)+12000, 12000)
-	upperCost := EstimateZeroGMQueryCostUSD(estInputTokens, maxZeroGMOutputTokensRecall)
+	estRenewalTokens := 12000
+	upperCost := EstimateZeroGMQueryCostUSD(estInputTokens, maxZeroGMOutputTokensRecall) +
+		EstimateZeroGMMemoryWriteCostUSD(estRenewalTokens)
 
 	var reservation *BudgetReservation
 	if c.costGuard != nil {
@@ -560,7 +572,8 @@ func (c *ZeroGMClient) RecallPatternIDs(
 		if isNonBillableHTTPStatus(statusCode) {
 			reservation.Release()
 		} else {
-			reservation.Settle(EstimateZeroGMQueryCostUSD(EstimateTokens(userPrompt)+8000, 64))
+			reservation.Settle(EstimateZeroGMQueryCostUSD(EstimateTokens(userPrompt)+8000, 64) +
+				EstimateZeroGMMemoryWriteCostUSD(8000))
 		}
 		return nil, 0, 0, err
 	}
@@ -573,7 +586,13 @@ func (c *ZeroGMClient) RecallPatternIDs(
 	if outTok <= 0 {
 		outTok = 64
 	}
-	reservation.Settle(EstimateZeroGMQueryCostUSD(inTok, outTok))
+	renewalTok := 0
+	if parsed.MSA != nil && parsed.MSA.AutoCompact != nil && parsed.MSA.AutoCompact.MemoryID != "" {
+		// Account conservatively for prorated memory renewal whenever an active
+		// remote memory is reused during recall.
+		renewalTok = inTok
+	}
+	reservation.Settle(EstimateZeroGMQueryCostUSD(inTok, outTok) + EstimateZeroGMMemoryWriteCostUSD(renewalTok))
 
 	if len(parsed.Choices) == 0 {
 		return nil, inTok, outTok, errors.New("0GM recall returned zero choices")

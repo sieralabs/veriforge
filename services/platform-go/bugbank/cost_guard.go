@@ -230,6 +230,19 @@ func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservatio
 	if g.durableUnavailable || g.budgetUSD <= 0 {
 		return nil, false
 	}
+	if g.ledgerPath != "" {
+		unlock, err := acquireLedgerFileLock(g.ledgerPath)
+		if err != nil {
+			g.durableUnavailable = true
+			log.Printf("veriforge retrieval cost-guard: ledger lock failed, disabling paid retrieval: %v", err)
+			return nil, false
+		}
+		defer unlock()
+		g.loadLocked()
+		if g.durableUnavailable {
+			return nil, false
+		}
+	}
 	if g.spentUSD+g.reservedUSD+maxCostUSD > g.budgetUSD {
 		return nil, false
 	}
@@ -266,6 +279,19 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 	var month string
 	var spent, budget float64
 	if actualUSD > 0 && !math.IsNaN(actualUSD) && !math.IsInf(actualUSD, 0) {
+		unlock := func() {}
+		if g.ledgerPath != "" {
+			var lockErr error
+			unlock, lockErr = acquireLedgerFileLock(g.ledgerPath)
+			if lockErr != nil {
+				g.durableUnavailable = true
+				log.Printf("veriforge retrieval cost-guard: ledger lock failed on settle: %v", lockErr)
+			} else {
+				// Reload latest persisted spend from other processes before adding
+				// this settlement delta so concurrent CLI + worker never drop spend.
+				g.loadLocked()
+			}
+		}
 		g.spentUSD += actualUSD
 		if r.layer != "" {
 			g.byLayerUSD[r.layer] += actualUSD
@@ -281,6 +307,7 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 			g.durableUnavailable = true
 			log.Printf("veriforge retrieval cost-guard: ledger persist failed, disabling paid retrieval until restart: %v", err)
 		}
+		unlock()
 	}
 	g.mu.Unlock()
 	if shouldAlert && g.onAlert != nil {
@@ -320,6 +347,17 @@ func (g *CostGuard) Record(layer string, costUSD float64) {
 	}
 	g.mu.Lock()
 	g.rollMonthLocked()
+	unlock := func() {}
+	if g.ledgerPath != "" {
+		var lockErr error
+		unlock, lockErr = acquireLedgerFileLock(g.ledgerPath)
+		if lockErr != nil {
+			g.durableUnavailable = true
+			log.Printf("veriforge retrieval cost-guard: ledger lock failed on record: %v", lockErr)
+		} else {
+			g.loadLocked()
+		}
+	}
 	g.spentUSD += costUSD
 	if layer != "" {
 		g.byLayerUSD[layer] += costUSD
@@ -336,6 +374,7 @@ func (g *CostGuard) Record(layer string, costUSD float64) {
 		g.durableUnavailable = true
 		log.Printf("veriforge retrieval cost-guard: ledger persist failed, disabling paid retrieval until restart: %v", err)
 	}
+	unlock()
 	g.mu.Unlock()
 
 	if shouldAlert && g.onAlert != nil {

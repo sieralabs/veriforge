@@ -189,9 +189,35 @@ func TestZeroGMClientRecallMergeAndFailOpen(t *testing.T) {
 }
 
 func TestZeroGMFlushBatchCompactionMetadata(t *testing.T) {
-	entries := []Entry{
-		sampleProdEntry("pb-go-01", "Go", "auth_bypass", "skip verify"),
-		sampleProdEntry("pb-go-02", "Go", "sql_injection", "raw sql query"),
+	e1 := sampleProdEntry("pb-go-01", "Go", "auth_bypass", "skip verify")
+	e1.Category = "security"
+	e1.RootCause = "signature check skipped when flag defaults true"
+	e1.FixExample = "require explicit verification before returning true"
+	e2 := sampleProdEntry("pb-go-02", "Go", "sql_injection", "raw sql query")
+	e2.Category = "security"
+	e2.RootCause = "user input interpolated directly into SQL string"
+	e2.FixExample = "use parameterized placeholders $1"
+	entries := []Entry{e1, e2}
+
+	// Uncurated legacy entry lacking root_cause/fix_example must be rejected.
+	uncurated := sampleProdEntry("pb-go-legacy-03", "Go", "legacy_bug", "trigger only")
+	if _, err := FormatCompressedPatternForZeroGM(uncurated); err == nil {
+		t.Fatal("expected uncurated entry without root_cause/fix_example to be rejected")
+	}
+
+	// Dedicated 0GM API key must not inherit 0G key file.
+	cfg := ZeroGMConfigFromEnv(func(k string) string {
+		switch k {
+		case "VERIFORGE_BUGBANK_0GM_API_KEY":
+			return "dedicated-key"
+		case "VERIFORGE_BUGBANK_0G_API_KEY_FILE":
+			return "/nonexistent/shared-key"
+		default:
+			return ""
+		}
+	})
+	if cfg.APIKey != "dedicated-key" || cfg.APIKeyFile != "" {
+		t.Fatalf("expected dedicated 0GM key without inherited key file, got key=%q file=%q", cfg.APIKey, cfg.APIKeyFile)
 	}
 	batches, err := BatchPatternsForZeroGMFlush(entries, 70000)
 	if err != nil {

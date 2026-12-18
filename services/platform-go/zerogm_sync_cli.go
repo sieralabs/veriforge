@@ -100,6 +100,48 @@ func runSyncZeroGMMemory(args []string) int {
 		return 1
 	}
 
+	// Build client early when live so destination/account changes invalidate
+	// stale checkpoints before skipping any entries.
+	resolvedLedger := strings.TrimSpace(*ledgerPath)
+	if resolvedLedger == "" && datasetDir != "" {
+		resolvedLedger = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
+	}
+	var client *bugbank.ZeroGMClient
+	if !*dryRun {
+		costGuard := bugbank.NewCostGuard(bugbank.CostGuardConfig{
+			MonthlyBudgetUSD: *budgetUSD,
+			AlertRatio:       defaultCost.AlertRatio,
+			LedgerPath:       resolvedLedger,
+		})
+		client, err = bugbank.NewZeroGMClient(bugbank.ZeroGMConfig{
+			Enabled:    true,
+			BaseURL:    *baseURL,
+			Model:      strings.TrimSpace(*model),
+			APIKeyFile: strings.TrimSpace(*apiKeyFile),
+			APIKey:     defaultCfg.APIKey,
+			Timeout:    time.Duration(*timeoutMs) * time.Millisecond,
+		}, costGuard, nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: init 0GM client: %v\n", err)
+			return 1
+		}
+		fp := client.DestinationFingerprint()
+		if state.DestinationHash != "" && state.DestinationHash != fp {
+			state.SyncedEntryHashes = make(map[string]string)
+			state.MemoryID = ""
+			state.RenewalDueAt = ""
+		}
+		state.DestinationHash = fp
+	}
+
+	// Automatically re-sync all patterns once the 30-day remote retention expires.
+	expired := false
+	if state.RenewalDueAt != "" {
+		if due, parseErr := time.Parse(time.RFC3339, state.RenewalDueAt); parseErr == nil && !time.Now().UTC().Before(due) {
+			expired = true
+		}
+	}
+
 	var pending []bugbank.Entry
 	alreadySynced := 0
 	for _, entry := range merged {
@@ -112,7 +154,7 @@ func runSyncZeroGMMemory(args []string) int {
 			return 1
 		}
 		h := bugbank.EntryContentHash(entry)
-		if !*forceRenew && state.SyncedEntryHashes[entry.ID] == h {
+		if !*forceRenew && !expired && state.SyncedEntryHashes[entry.ID] == h {
 			alreadySynced++
 			continue
 		}
@@ -137,25 +179,8 @@ func runSyncZeroGMMemory(args []string) int {
 		StatePath:       outState,
 	}
 
+	uncompacted := 0
 	if !*dryRun && len(batches) > 0 {
-		costGuard := bugbank.NewCostGuard(bugbank.CostGuardConfig{
-			MonthlyBudgetUSD: *budgetUSD,
-			AlertRatio:       defaultCost.AlertRatio,
-			LedgerPath:       strings.TrimSpace(*ledgerPath),
-		})
-		client, err := bugbank.NewZeroGMClient(bugbank.ZeroGMConfig{
-			Enabled:    true,
-			BaseURL:    *baseURL,
-			Model:      strings.TrimSpace(*model),
-			APIKeyFile: strings.TrimSpace(*apiKeyFile),
-			APIKey:     os.Getenv("VERIFORGE_BUGBANK_0GM_API_KEY"),
-			Timeout:    time.Duration(*timeoutMs) * time.Millisecond,
-		}, costGuard, nil)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "sync-0gm-memory: init 0GM client: %v\n", err)
-			return 1
-		}
-
 		ctx := context.Background()
 		for i, batch := range batches {
 			res, flushErr := client.FlushBatch(ctx, batch)
@@ -170,25 +195,26 @@ func runSyncZeroGMMemory(args []string) int {
 				state.MemoryID = res.MemoryID
 				summary.MemoryID = res.MemoryID
 			}
-			// Mark entries as persisted ONLY when 0GM-2.0 confirmed auto_compact
-			// archival (newly_archived_messages > 0); small un-compacted calls
-			// do not persist memory.
+			// Mark entries as persisted and advance renewal ONLY when 0GM-2.0
+			// confirmed auto_compact archival (newly_archived_messages > 0).
 			if res.Compacted {
 				for _, e := range batch.Entries {
 					state.SyncedEntryHashes[e.ID] = bugbank.EntryContentHash(e)
 				}
-			}
-			now := time.Now().UTC()
-			state.Model = client.Model()
-			state.FlushesCompleted++
-			state.TotalTokensWrite += res.MemoryWriteTokens
-			state.TotalListCostUSD += res.ListCostUSD
-			state.LastFlushedAt = now.Format(time.RFC3339)
-			state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
-			summary.RenewalDueAt = state.RenewalDueAt
-			if err := state.Save(outState); err != nil {
-				fmt.Fprintf(os.Stderr, "sync-0gm-memory: save sync state: %v\n", err)
-				return 1
+				now := time.Now().UTC()
+				state.Model = client.Model()
+				state.FlushesCompleted++
+				state.TotalTokensWrite += res.MemoryWriteTokens
+				state.TotalListCostUSD += res.ListCostUSD
+				state.LastFlushedAt = now.Format(time.RFC3339)
+				state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
+				summary.RenewalDueAt = state.RenewalDueAt
+				if err := state.Save(outState); err != nil {
+					fmt.Fprintf(os.Stderr, "sync-0gm-memory: save sync state: %v\n", err)
+					return 1
+				}
+			} else {
+				uncompacted++
 			}
 		}
 	}
@@ -200,10 +226,18 @@ func runSyncZeroGMMemory(args []string) int {
 			fmt.Fprintf(os.Stderr, "sync-0gm-memory: encode summary json: %v\n", err)
 			return 1
 		}
+		if uncompacted > 0 {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: %d batch(es) did not trigger 0GM compaction (<65,536 tokens); re-run with --force-renew to compact full bank\n", uncompacted)
+			return 1
+		}
 		return 0
 	}
 	fmt.Printf("sync-0gm-memory: model=%s total=%d synced=%d pending=%d batches=%d executed=%d dry_run=%t list_cost=$%.6f memory_id=%s\n",
 		summary.Model, summary.TotalProduction, summary.AlreadySynced, summary.PendingEntries,
 		summary.BatchesPlanned, summary.FlushesExecuted, summary.DryRun, summary.TotalListCostUSD, summary.MemoryID)
+	if uncompacted > 0 {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: %d batch(es) did not trigger 0GM compaction (<65,536 tokens); re-run with --force-renew to compact full bank\n", uncompacted)
+		return 1
+	}
 	return 0
 }
