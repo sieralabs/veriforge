@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-isabs-misclassifies-colon-relative-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-isabs-misclassifies-colon-relative-path",
+  "category": "api-contract",
+  "trigger": "Checking IsAbs on a relative path containing a colon before any slash.",
+  "guard_missing": "Check for an explicit http or https scheme prefix instead of IsAbs.",
+  "root_cause": "url.Parse treats a colon before the first slash as a scheme, making IsAbs skip base URL concatenation.",
+  "example": "A relative path like items:batchGet parses with scheme items and skips base URL concatenation.",
+  "fix_example": "Check for an explicit case-insensitive http:// or https:// prefix instead of calling IsAbs().",
+  "trap": "Input paths are guaranteed to be full URLs with explicit schemes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana-infinity-datasource",
+    "pr_number": 1831,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fabrizio-grafana (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/grafana-infinity-datasource/pull/1831#discussion_r4586646157 at pkg/infinity/request.go:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

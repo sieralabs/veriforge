@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncaught-transport-exception-drops-http-response",
+  "bank": "production",
+  "language": "Python",
+  "class": "uncaught-transport-exception-drops-http-response",
+  "category": "error-handling",
+  "trigger": "HTTP request handler calls network operation without catching transport exceptions",
+  "guard_missing": "Wrap external calls in try-except and return structured error response",
+  "root_cause": "do_GET calls cloudCommand without catching transport exceptions, so network errors escape and drop the response.",
+  "example": "Calling cloudCommand(self.path) in do_GET without try-except lets DNS or connection errors drop the HTTP response.",
+  "fix_example": "try: payload = fetch_cloud(path) except TransportError as e: return error_json(e)",
+  "trap": "Valid when an outer server middleware catches and formats handler exceptions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jasonacox/tinytuya",
+    "pr_number": 783,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jasonacox/tinytuya/pull/783#discussion_r4942536286 at server/server.py:855.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

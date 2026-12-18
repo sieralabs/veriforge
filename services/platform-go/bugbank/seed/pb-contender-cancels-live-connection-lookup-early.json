@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-contender-cancels-live-connection-lookup-early",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "contender-cancels-live-connection-lookup-early",
+  "category": "concurrency",
+  "trigger": "Canceling active connection's lookup when an unpublished contender arrives and closes.",
+  "guard_missing": "Defer canceling published connection's lookup until replacement connection commits.",
+  "root_cause": "Closing an unpublished contender cancels the live connection's pending lookup prematurely.",
+  "example": "Second socket closes during startup after canceling first connection's PID lookup.",
+  "fix_example": "onClose(c => c === active ? activeLookup.cancel() : c.lookup.cancel());",
+  "trap": "Replacement connection commits before previous connection's async work cancels.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2014,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2014#discussion_r4741979993 at src/session.ts:4145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

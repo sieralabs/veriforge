@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cors-layer-without-origin-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cors-layer-without-origin-validation",
+  "category": "security",
+  "trigger": "Relying only on CORS middleware to block cross-origin requests to a mutating endpoint.",
+  "guard_missing": "Missing server-side Origin header validation inside the request handler.",
+  "root_cause": "CORS middleware only blocks reading responses, allowing simple cross-origin POST requests to execute mutating handlers.",
+  "example": "A malicious page sends a simple text/plain POST that executes before CORS blocks reading.",
+  "fix_example": "Validate the Origin header inside the handler and reject untrusted origins with 403 Forbidden.",
+  "trap": "Not a bug if the handler validates Origin or requires custom auth headers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "screenpipe/screenpipe",
+    "pr_number": 5309,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by louis030195 (NOASSERTION); verbatim comment not stored. Source: https://github.com/screenpipe/screenpipe/pull/5309#discussion_r3618301840 at crates/screenpipe-engine/src/routes/mcp/mod.rs:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

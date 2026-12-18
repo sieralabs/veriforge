@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-function-import-fails-without-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "new-function-import-fails-without-fallback",
+  "category": "error-handling",
+  "trigger": "Using new Function dynamic import in environments with code generation disabled",
+  "guard_missing": "Catch dynamic import failures and fall back to a safe alternative",
+  "root_cause": "Using new Function for dynamic import throws in restricted contexts and aborts page generation.",
+  "example": "Calling new Function to import an ESM parser crashes under --disallow-code-generation-from-strings",
+  "fix_example": "try { return await dynamicImport(); } catch { return legacyParser; }",
+  "trap": "Not a bug when code only runs in standard Node without code-generation restrictions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PaloAltoNetworks/docusaurus-openapi-docs",
+    "pr_number": 1607,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sserrata (MIT); verbatim comment not stored. Source: https://github.com/PaloAltoNetworks/docusaurus-openapi-docs/pull/1607#discussion_r4413690111 at packages/docusaurus-plugin-openapi-docs/src/markdown/utils.ts:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

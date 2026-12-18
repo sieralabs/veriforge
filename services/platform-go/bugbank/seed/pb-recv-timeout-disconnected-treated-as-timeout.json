@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recv-timeout-disconnected-treated-as-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "recv-timeout-disconnected-treated-as-timeout",
+  "category": "concurrency",
+  "trigger": "A channel recv_timeout loop continues on any error, including Disconnected after the sender is dropped.",
+  "guard_missing": "Break out of the loop when recv_timeout returns Disconnected instead of Timeout.",
+  "root_cause": "Loop continues on any recv_timeout error, spinning forever on Disconnected and hanging thread join.",
+  "example": "Dropping the progress sender causes recv_timeout to return Disconnected forever, hanging thread join.",
+  "fix_example": "Match recv_timeout: continue on Timeout, break on Disconnected.",
+  "trap": "When the channel is intentionally kept open and only timeout errors are expected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qarmin/czkawka",
+    "pr_number": 1948,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/qarmin/czkawka/pull/1948#discussion_r3343923418 at krokiet/src/connect_clean_cache.rs:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

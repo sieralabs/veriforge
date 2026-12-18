@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-discards-submitted-id-enabling-duplicate",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timeout-discards-submitted-id-enabling-duplicate",
+  "category": "data-integrity",
+  "trigger": "Polling timeout discards submitted operation ID and resets UI to allow duplicate submission",
+  "guard_missing": "Persist or attach the submitted operation ID on timeout and keep pending state",
+  "root_cause": "Polling timeout discards the submitted operation ID, resetting UI and allowing duplicate submissions.",
+  "example": "A 90-second wait timeout drops the batch ID and re-enables the submit button",
+  "fix_example": "Persist or attach the submitted operation ID on timeout and keep pending state.",
+  "trap": "When the backend guarantees timed-out operations are permanently cancelled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taikoxyz/taiko-mono",
+    "pr_number": 22507,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dantaik (NOASSERTION); verbatim comment not stored. Source: https://github.com/taikoxyz/taiko-mono/pull/22507#discussion_r4896724353 at packages/bridge-ui/src/libs/bridge/atomicSend.ts:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

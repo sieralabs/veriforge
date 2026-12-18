@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-init-overwrites-subclass-hook",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-init-overwrites-subclass-hook",
+  "category": "api-contract",
+  "trigger": "Base method unconditionally sets default handler, overwriting an earlier custom handler.",
+  "guard_missing": "Check if attribute still holds default type before assigning replacement.",
+  "root_cause": "Base method unconditionally assigns default handler, clobbering custom handler set earlier.",
+  "example": "start_session sets error_handler, clobbering custom handler installed in start_client.",
+  "fix_example": "Check if attribute still holds default type before assigning replacement.",
+  "trap": "No earlier lifecycle hook can customize the attribute before this runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/python-client",
+    "pr_number": 1475,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KazuCocoa (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/python-client/pull/1475#discussion_r4941463513 at appium/webdriver/webdriver.py:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

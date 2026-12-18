@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retained-identity-unchecked-after-topology-change",
+  "bank": "production",
+  "language": "Rust",
+  "class": "retained-identity-unchecked-after-topology-change",
+  "category": "ui-state",
+  "trigger": "Checking only is_some on a retained monitor identity keeps stale descriptors after topology changes.",
+  "guard_missing": "Validate the retained monitor identity against the current active monitor list.",
+  "root_cause": "Checking only is_some on a retained monitor identity keeps stale descriptors after display topology changes.",
+  "example": "Unplugging a display while the cursor is in a gap wedges focus tracking.",
+  "fix_example": "Retain the previous monitor identity only when it still matches an active monitor in current geometry.",
+  "trap": "Not a bug when display topology changes immediately clear retained state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "screenpipe/screenpipe",
+    "pr_number": 7941,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stedmanhalliday (NOASSERTION); verbatim comment not stored. Source: https://github.com/screenpipe/screenpipe/pull/7941#discussion_r4557751211 at crates/screenpipe-engine/src/focus_tracker/darwin.rs:347.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

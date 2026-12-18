@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleared-handle-snapshot-adopts-replacement",
+  "bank": "production",
+  "language": "Python",
+  "class": "cleared-handle-snapshot-adopts-replacement",
+  "category": "concurrency",
+  "trigger": "Cleared resource handle saved as None lets a later operation adopt a sibling replacement.",
+  "guard_missing": "No sentinel distinguishing a cleared handle from an uninitialized handle.",
+  "root_cause": "Saving a cleared socket as None matches uninitialized, letting a cancelled reader adopt a sibling socket.",
+  "example": "Saving None on shutdown lets a cancelled reader adopt a sibling thread's new socket.",
+  "fix_example": "Use a distinct sentinel or abort immediately when a non-persistent receive sees a cleared socket.",
+  "trap": "A caller intentionally requests lazy reconnection after an explicit reset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jasonacox/tinytuya",
+    "pr_number": 779,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jasonacox/tinytuya/pull/779#discussion_r4893990073 at tinytuya/core/XenonDevice.py:694.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

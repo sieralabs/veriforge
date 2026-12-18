@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untyped-literal-replaces-typed-index-variable",
+  "bank": "production",
+  "language": "Rust",
+  "class": "untyped-literal-replaces-typed-index-variable",
+  "category": "api-contract",
+  "trigger": "Lowering replaces an integer loop index with a float literal without casting.",
+  "guard_missing": "Wrap the replacement number literal in an explicit cast to the target integer type.",
+  "root_cause": "Loop lowering replaces an integer index with an uncast float literal, causing a type mismatch.",
+  "example": "Unrolling replaces an integer index with a float NumberLiteral, breaking const propagation.",
+  "fix_example": "Wrap the replacement number literal in an explicit cast expression to the target integer type.",
+  "trap": "Not a bug if downstream IR passes treat number literals as polymorphic or coerce them.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "slint-ui/slint",
+    "pr_number": 15174,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 0x6e (NOASSERTION); verbatim comment not stored. Source: https://github.com/slint-ui/slint/pull/15174#discussion_r4963591519 at internal/compiler/passes/lower_slot_collections.rs:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

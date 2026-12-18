@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-trailing-string-discards-prior-parse",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unclosed-trailing-string-discards-prior-parse",
+  "category": "api-contract",
+  "trigger": "An unclosed string later in a file invalidates an earlier complete statement.",
+  "guard_missing": "Preserve completed statement results before encountering an unclosed trailing string.",
+  "root_cause": "An unclosed trailing string invalidates the entire lexer result, discarding earlier completed statements.",
+  "example": "An unclosed quote at the bottom breaks selection expansion on earlier lines.",
+  "fix_example": "Preserve completed statement boundaries before the unclosed trailing string instead of failing the whole range.",
+  "trap": "Not a bug when the entire file must parse as one unit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2050#discussion_r4904588648 at src/lineCache.ts:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

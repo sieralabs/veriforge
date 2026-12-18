@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-alias-fallback-matches-alongside-exact-id",
+  "bank": "production",
+  "language": "Rust",
+  "class": "alias-fallback-matches-alongside-exact-id",
+  "category": "api-contract",
+  "trigger": "Per-item predicate accepts both exact ID and prefixed alias, causing ambiguous multi-target matches",
+  "guard_missing": "Prefer exact ID match across all candidates before falling back to alias matching",
+  "root_cause": "Per-item predicate accepts both exact ID and prefixed alias, causing ambiguous multi-target matches.",
+  "example": "Tabs named main and 0:main both match hint 0:main, routing input to wrong tab",
+  "fix_example": "Prefer exact ID matches across all candidates before falling back to alias matching.",
+  "trap": "IDs are guaranteed never to contain the alias separator character.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "am-will/limux",
+    "pr_number": 218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bvolpato (MIT); verbatim comment not stored. Source: https://github.com/am-will/limux/pull/218#discussion_r4255249106 at rust/limux-host-linux/src/pane.rs:939.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

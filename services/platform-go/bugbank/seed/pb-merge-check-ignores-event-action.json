@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-merge-check-ignores-event-action",
+  "bank": "production",
+  "language": "Go",
+  "class": "merge-check-ignores-event-action",
+  "category": "api-contract",
+  "trigger": "Webhook handler classifies a merge solely from merged=true without checking action.",
+  "guard_missing": "Require action == \"closed\" alongside merged == true when detecting pull request merges.",
+  "root_cause": "Merge detection checks only merged=true without action==\"closed\", misclassifying edits on already-merged PRs as merges.",
+  "example": "Editing an already-merged PR sends merged=true, misclassifying the edit as a new merge event.",
+  "fix_example": "Require action == \"closed\" alongside merged == true when detecting pull request merges.",
+  "trap": "Not a bug if the provider only sets merged=true on the merge-close event.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mogenius/renovate-operator",
+    "pr_number": 863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukashankeln (MIT); verbatim comment not stored. Source: https://github.com/mogenius/renovate-operator/pull/863#discussion_r4784936028 at src/webhook/github.go:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substep-state-not-merged-on-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "substep-state-not-merged-on-success",
+  "category": "data-integrity",
+  "trigger": "A runner executes sequential sub-steps and only merges shared state on error or exit.",
+  "guard_missing": "Merge sub-step state into the shared store after each success and seed subsequent steps.",
+  "root_cause": "Sub-step cookies are only merged on error, so successful sub-steps lose state for later steps and parent.",
+  "example": "Cookies set by an earlier included runbook are missing from later runbooks and the parent.",
+  "fix_example": "Seed each sub-step from the shared store and merge its cookies back after every successful run.",
+  "trap": "Sub-steps are intentionally isolated and must not share mutable state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/runn",
+    "pr_number": 1450,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/runn/pull/1450#discussion_r3069398824 at include.go:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

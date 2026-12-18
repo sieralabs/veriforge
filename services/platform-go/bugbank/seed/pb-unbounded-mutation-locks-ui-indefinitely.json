@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-mutation-locks-ui-indefinitely",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-mutation-locks-ui-indefinitely",
+  "category": "ui-state",
+  "trigger": "A UI mutation awaits an unbounded IPC request and post-success query refetch.",
+  "guard_missing": "Enforce a finite timeout on the mutation and decouple the list refresh.",
+  "root_cause": "UI mutation awaits an unbounded IPC request and refetch, leaving the editor locked indefinitely.",
+  "example": "A stalled backend connection leaves isSaving true forever, locking the schedule editor.",
+  "fix_example": "Enforce a finite timeout on the mutation and decouple the list refresh.",
+  "trap": "The underlying transport guarantees a bounded request timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/464#discussion_r4504447497 at src/features/automations/ui/LocalScheduleCronEditor.tsx:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

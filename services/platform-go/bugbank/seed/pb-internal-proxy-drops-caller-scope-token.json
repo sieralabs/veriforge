@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-internal-proxy-drops-caller-scope-token",
+  "bank": "production",
+  "language": "Rust",
+  "class": "internal-proxy-drops-caller-scope-token",
+  "category": "security",
+  "trigger": "An internal bridge authenticates with a privileged key and drops the caller scope token.",
+  "guard_missing": "Missing propagation of the caller scoped token on internal proxy requests.",
+  "root_cause": "An internal bridge authenticates with a privileged key and omits the caller's scoped permission token.",
+  "example": "A restricted pipe calls the local MCP bridge and bypasses permission middleware.",
+  "fix_example": "Propagate the caller's scoped token or enforce its permission boundaries on internal proxy requests.",
+  "trap": "Not a bug if the bridge forwards the caller token or enforces its restrictions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "screenpipe/screenpipe",
+    "pr_number": 5309,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by louis030195 (NOASSERTION); verbatim comment not stored. Source: https://github.com/screenpipe/screenpipe/pull/5309#discussion_r3618301835 at crates/screenpipe-engine/src/server.rs:1089.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

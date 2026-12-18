@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wildcard-glob-overmatches-file-extension",
+  "bank": "production",
+  "language": "Go",
+  "class": "wildcard-glob-overmatches-file-extension",
+  "category": "api-contract",
+  "trigger": "A wildcard glob pattern is used to match multiple file extension variants.",
+  "guard_missing": "Check the normalized file extension explicitly instead of using an interior wildcard.",
+  "root_cause": "Using an interior wildcard glob `*.y*ml` matches unintended extensions beyond `.yml` and `.yaml`.",
+  "example": "Using filepath.Glob(\"*.y*ml\") for YAML files also matches unrelated extensions like .yxml or .y_ml.",
+  "fix_example": "ext := strings.ToLower(filepath.Ext(name)); if ext != \".yaml\" && ext != \".yml\" { continue }",
+  "trap": "Not a bug when the directory is guaranteed to contain only expected file types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cybertec-postgresql/pgwatch",
+    "pr_number": 1382,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by serdardalgic (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/cybertec-postgresql/pgwatch/pull/1382#discussion_r3167681018 at internal/metrics/yaml.go:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

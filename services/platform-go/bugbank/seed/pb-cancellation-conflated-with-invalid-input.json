@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancellation-conflated-with-invalid-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancellation-conflated-with-invalid-input",
+  "category": "error-handling",
+  "trigger": "A helper returns false with nil error on both cancellation and invalid input.",
+  "guard_missing": "No ctx.Err() check distinguishes context cancellation from an authentication or validation failure.",
+  "root_cause": "Returning false with nil error on cancellation makes callers report late attempts as invalid input.",
+  "example": "A cancelled prompt returns (false, nil), causing the caller to report an incorrect passphrase.",
+  "fix_example": "Check ctx.Err() before reporting an invalid-input error so cancelled attempts exit cleanly.",
+  "trap": "Not a bug when cancellation is impossible or callers handle both identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anatol/booster",
+    "pr_number": 413,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pilotstew (MIT); verbatim comment not stored. Source: https://github.com/anatol/booster/pull/413#discussion_r4026782164 at init/main.go:1443.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-storage-restore-spreads-unvalidated-object",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "storage-restore-spreads-unvalidated-object",
+  "category": "security",
+  "trigger": "Corrupt or tampered browser storage state is restored into session metadata.",
+  "guard_missing": "Restore logic spreads the parsed object without key allowlisting or invariant checks.",
+  "root_cause": "Restoring session spreads untrusted storage JSON without key allowlisting, type checks, or verdict invariants.",
+  "example": "restoreSession uses { ...verdict } without checking keyU32 or pending emptiness.",
+  "fix_example": "Allowlist known fields, validate types, verify keyU32, and enforce verdict invariants on restore.",
+  "trap": "Not a bug when storage is cryptographically signed or schema-validated on read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/faro-web-sdk",
+    "pr_number": 2368,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eskirk (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/faro-web-sdk/pull/2368#discussion_r4968871143 at packages/sampling/src/rules.ts:703.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-promise-executor-swallows-throw",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-promise-executor-swallows-throw",
+  "category": "error-handling",
+  "trigger": "An async function passed to new Promise throws synchronously or asynchronously without rejecting.",
+  "guard_missing": "Missing synchronous executor or try-catch forwarding errors to reject.",
+  "root_cause": "Passing an async executor to new Promise prevents thrown errors from rejecting the outer promise.",
+  "example": "A Promise constructor with an async executor leaves the outer promise unsettled when a step throws.",
+  "fix_example": "Use a synchronous executor or wrap the async body in try-catch calling reject.",
+  "trap": "Not a bug when the executor catches all errors and calls reject explicitly.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reaviz/reagraph",
+    "pr_number": 396,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ebassity (Apache-2.0); verbatim comment not stored. Source: https://github.com/reaviz/reagraph/pull/396#discussion_r2658665918 at src/layout/layoutUtils.ts:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-generation-fallback-reads-empty-cache",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-generation-fallback-reads-empty-cache",
+  "category": "concurrency",
+  "trigger": "Superseded load discards valid result and reads empty cache while newer load runs",
+  "guard_missing": "Return the valid completed result or await newer load when cache is empty",
+  "root_cause": "Discarding a superseded load's valid result and reading an empty cache returns unavailable while newer loads run.",
+  "example": "finish_load drops an older valid config read and returns empty cache as unavailable",
+  "fix_example": "Return the completed load's valid result without caching it when cached.current is still empty.",
+  "trap": "Not a bug when cached.current is guaranteed populated before overlapping loads start.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 389,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/389#discussion_r4309852970 at src-tauri/src/commands/runtime_config.rs:540.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

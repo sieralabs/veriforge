@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-error-fallback-corrupts-primitives",
+  "bank": "production",
+  "language": "Rust",
+  "class": "deferred-error-fallback-corrupts-primitives",
+  "category": "api-contract",
+  "trigger": "Deferred error flag forces primitives through an object-only stringification fallback.",
+  "guard_missing": "Check type to format primitives normally instead of object placeholder.",
+  "root_cause": "Deferred-error fallback routes primitives through object placeholder instead of normal conversion.",
+  "example": "After prior attribute throws, subsequent numbers and strings serialize as [object Object].",
+  "fix_example": "Convert primitives normally and apply fallback placeholder only to script-callable object methods.",
+  "trap": "Not a bug if fallback only runs on non-primitive object values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ruffle-rs/ruffle",
+    "pr_number": 25275,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SuchAFuriousDeath (NOASSERTION); verbatim comment not stored. Source: https://github.com/ruffle-rs/ruffle/pull/25275#discussion_r4918278359 at core/src/avm1/xml/tree.rs:547.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

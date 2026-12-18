@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-then-handler-runs-after-event-failure",
+  "bank": "production",
+  "language": "Python",
+  "class": "then-handler-runs-after-event-failure",
+  "category": "ui-state",
+  "trigger": "Chaining a follow-up handler with .then() on an event that can fail",
+  "guard_missing": "Using .success() instead of .then() so the follow-up skips failed events",
+  "root_cause": "Chaining .then() on a Gradio event runs the follow-up even after failure, racing with failure recovery.",
+  "example": "Chained .then(refresh) runs alongside .failure(clear), repopulating stale state after a failed picker",
+  "fix_example": "Use .success() instead of .then() so the follow-up handler only runs when the event succeeds.",
+  "trap": "Not a bug when the chained handler is meant to run regardless of failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "birdnet-team/BirdNET-Analyzer",
+    "pr_number": 1035,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/birdnet-team/BirdNET-Analyzer/pull/1035#discussion_r4437936564 at birdnet_analyzer/gui/evaluation.py:1143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

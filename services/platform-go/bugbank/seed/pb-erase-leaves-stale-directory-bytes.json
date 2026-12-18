@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-erase-leaves-stale-directory-bytes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "erase-leaves-stale-directory-bytes",
+  "category": "security",
+  "trigger": "An in-place editor erases an entry and writes a smaller index without wiping old bytes.",
+  "guard_missing": "Zero or overwrite the stale index region between the new and old end offsets.",
+  "root_cause": "Erasing an entry in append mode relocates a smaller directory without wiping old bytes in slack space.",
+  "example": "Erasing a file in append mode relocates a smaller directory, leaving deleted filenames readable.",
+  "fix_example": "Zero or overwrite the stale directory region between new and old end offsets before finishing.",
+  "trap": "Not a bug when the file is truncated to the new end offset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zip-rs/zip2",
+    "pr_number": 1343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ByGh00st (MIT); verbatim comment not stored. Source: https://github.com/zip-rs/zip2/pull/1343#discussion_r4646573668 at src/write.rs:457.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

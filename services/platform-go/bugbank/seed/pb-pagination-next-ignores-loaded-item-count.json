@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-next-ignores-loaded-item-count",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagination-next-ignores-loaded-item-count",
+  "category": "ui-state",
+  "trigger": "Next-page availability checks only nextToken when items are already loaded in memory",
+  "guard_missing": "Missing check comparing currentPage * pageSize against total loaded items.length",
+  "root_cause": "Checking only nextToken disables pagination when all items are already loaded in memory.",
+  "example": "In-memory search returns all matches with undefined nextToken, permanently disabling Next button",
+  "fix_example": "Compute hasNextPage as Boolean(nextToken) || currentPage * pageSize < items.length.",
+  "trap": "Not a bug if the backend always paginates and never returns extra items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-ui",
+    "pr_number": 7218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by osama-rizk (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-ui/pull/7218#discussion_r4707452192 at packages/react-storage/src/components/StorageBrowser/views/LocationDetailView/useLocationDetailView.ts:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

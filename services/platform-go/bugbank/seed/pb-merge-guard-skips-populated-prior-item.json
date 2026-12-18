@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-merge-guard-skips-populated-prior-item",
+  "bank": "production",
+  "language": "Go",
+  "class": "merge-guard-skips-populated-prior-item",
+  "category": "api-contract",
+  "trigger": "Coalescing consecutive items only when a field is nil leaves later items unmerged.",
+  "guard_missing": "Merge subsequent items into the preceding group even when its target field is populated.",
+  "root_cause": "Guarding coalescence with Content == nil skips merging trailing text when preceding text populated Content.",
+  "example": "Assistant text before and after a tool call leaves a separate assistant message.",
+  "fix_example": "Merge subsequent assistant content into the preceding tool-call message even when Content is populated.",
+  "trap": "When items with an already-populated field intentionally start a new distinct group.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/model-runner",
+    "pr_number": 1129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/model-runner/pull/1129#discussion_r4846958336 at pkg/responses/transform.go:360.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

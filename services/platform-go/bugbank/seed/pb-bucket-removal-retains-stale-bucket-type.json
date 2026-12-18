@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bucket-removal-retains-stale-bucket-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "bucket-removal-retains-stale-bucket-type",
+  "category": "data-integrity",
+  "trigger": "Removing an entry's last bucket reference leaves its bucket type set to old.",
+  "guard_missing": "Reset the entry's bucket type to new when its bucket reference count hits zero.",
+  "root_cause": "Removing an entry's last bucket reference leaves BucketType as old, so addToNewBucket rejects reinstating it.",
+  "example": "Evicted old-bucket address is rejected by addToNewBucket because BucketType remains old.",
+  "fix_example": "Reset ka.BucketType = bucketTypeNew when the bucket reference count reaches zero in removeFromBucket.",
+  "trap": "Not a bug if the entry is permanently discarded rather than demoted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cometbft/cometbft",
+    "pr_number": 6110,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevenstank (Apache-2.0); verbatim comment not stored. Source: https://github.com/cometbft/cometbft/pull/6110#discussion_r4844326355 at p2p/pex/addrbook.go:629.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

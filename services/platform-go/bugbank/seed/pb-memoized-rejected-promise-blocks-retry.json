@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-memoized-rejected-promise-blocks-retry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "memoized-rejected-promise-blocks-retry",
+  "category": "error-handling",
+  "trigger": "Lazy initialization caches a promise via ??= without clearing it on rejection.",
+  "guard_missing": "No .catch() handler resets the cached promise variable when the async import fails.",
+  "root_cause": "Memoizing a promise with ??= caches rejected promises, causing all subsequent mounts to fail permanently.",
+  "example": "A transient network error rejects import(), and every subsequent mount receives the cached rejection.",
+  "fix_example": "Attach a .catch handler that clears the cached promise variable before rethrowing the error.",
+  "trap": "Not a bug when failure is permanent and retrying would always fail.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-ui",
+    "pr_number": 7159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bobbor (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-ui/pull/7159#discussion_r4248154768 at packages/react-geo/src/components/utils.ts:12. Merged near-duplicate pattern: Generalized pattern from public PR review comment by sserrata (MIT); verbatim comment not stored. Source: https://github.com/PaloAltoNetworks/docusaurus-openapi-docs/pull/1607#discussion_r4413690122 at packages/docusaurus-plugin-openapi-docs/src/markdown/utils.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

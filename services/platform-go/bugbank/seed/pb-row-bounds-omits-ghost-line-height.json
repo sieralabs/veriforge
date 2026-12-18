@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-row-bounds-omits-ghost-line-height",
+  "bank": "production",
+  "language": "Rust",
+  "class": "row-bounds-omits-ghost-line-height",
+  "category": "ui-state",
+  "trigger": "Row bounds sum only real buffer lines while rendering inserts inline ghost lines.",
+  "guard_missing": "Add the ghost-line height offset for rows following the cursor.",
+  "root_cause": "Row bounds sum only real buffer line heights, omitting multiline inline-completion ghost lines rendered after the cursor.",
+  "example": "Hit-testing rows below a multiline inline completion returns shifted y-coordinates.",
+  "fix_example": "Add the ghost-line height offset to row_bounds for all rows following the active cursor row.",
+  "trap": "Not a bug when inline completions are single-line or overlayed without displacement.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "longbridge/gpui-kit",
+    "pr_number": 3359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by huacnlee (NOASSERTION); verbatim comment not stored. Source: https://github.com/longbridge/gpui-kit/pull/3359#discussion_r4176094251 at crates/base/src/input/base/state.rs:3660.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

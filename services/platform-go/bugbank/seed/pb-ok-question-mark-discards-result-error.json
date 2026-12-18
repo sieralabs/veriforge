@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ok-question-mark-discards-result-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ok-question-mark-discards-result-error",
+  "category": "error-handling",
+  "trigger": "Closure returning Option uses .ok()? on Result, converting Err into None.",
+  "guard_missing": "Propagate Result::Err directly with ? in Result-returning closure instead of .ok()?.",
+  "root_cause": "Calling .ok()? on Result inside Option-returning closure silently discards underlying error context.",
+  "example": "Calling decrypt(idx).ok()? inside Option<Result<T>> closure silently skips failed items instead of returning errors.",
+  "fix_example": "let res = (|| -> Result<Item, Err> { let f = archive.by_index_decrypt(idx, pw)?; ... })()",
+  "trap": "When None is intentionally used to skip items whose errors are genuinely irrelevant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ouch-org/ouch",
+    "pr_number": 646,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marcospb19 (NOASSERTION); verbatim comment not stored. Source: https://github.com/ouch-org/ouch/pull/646#discussion_r1747218696 at src/archive/zip.rs:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

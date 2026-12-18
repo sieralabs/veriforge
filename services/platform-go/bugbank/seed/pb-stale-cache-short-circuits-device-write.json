@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cache-short-circuits-device-write",
+  "bank": "production",
+  "language": "Python",
+  "class": "stale-cache-short-circuits-device-write",
+  "category": "data-integrity",
+  "trigger": "Caller skips sending a device command because the requested value matches a local cache",
+  "guard_missing": "Always send the write or invalidate the cache when state can drift externally",
+  "root_cause": "Skipping a device write when the requested value matches a stale local cache prevents updating drifted device state.",
+  "example": "Missing or stale cached bitmask suppresses turning off a feature enabled on device",
+  "fix_example": "Always send the device write or invalidate the cache when device state can drift externally.",
+  "trap": "Not a bug when the local cache is guaranteed synchronized with the device.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zha-device-handlers",
+    "pr_number": 5891,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zigpy-review-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zigpy/zha-device-handlers/pull/5891#discussion_r4884059652 at zhaquirks/sonoff/zbm5.py:277.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

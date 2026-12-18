@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-cleanup-bypasses-dry-run",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-cleanup-bypasses-dry-run",
+  "category": "data-integrity",
+  "trigger": "An error-recovery path deletes a real file on disk even when running in dry-run mode.",
+  "guard_missing": "Gate destructive cleanup calls on dry-run mode and handle any removal error.",
+  "root_cause": "Error cleanup unconditionally deletes the version file on disk, breaking dry-run mode and ignoring removal errors.",
+  "example": "Template execution fails during dry-run and unconditionally calls os.Remove on the version file.",
+  "fix_example": "Skip file deletion in dry-run mode and check or propagate any removal error.",
+  "trap": "Not a bug if the cleanup targets only an in-memory buffer or temporary directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "miniscruff/changie",
+    "pr_number": 715,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by miniscruff (MIT); verbatim comment not stored. Source: https://github.com/miniscruff/changie/pull/715#discussion_r1751171876 at cmd/batch.go:364.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

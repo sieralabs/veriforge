@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-post-mutation-verification-read",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-post-mutation-verification-read",
+  "category": "error-handling",
+  "trigger": "A mutation succeeds, then an unguarded verification read throws and masks mutation success.",
+  "guard_missing": "No try/catch around the post-mutation read to report an unknown or unverified state.",
+  "root_cause": "Post-mutation verification GET lacks try/catch, so network errors mask mutation success as full failure.",
+  "example": "After a PATCH clears a field, a failing GET throws and hides write success.",
+  "fix_example": "Wrap the verification read in try/catch and return an unknown-state response on error.",
+  "trap": "Not a bug when mutation and read are atomic or callers expect failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb-js/mongodb-mcp-server",
+    "pr_number": 1772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb-js/mongodb-mcp-server/pull/1772#discussion_r4931610071 at packages/tools-atlas/src/tools/streams/manage.ts:669.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

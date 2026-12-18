@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-wait-before-signal-handler-registration",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-wait-before-signal-handler-registration",
+  "category": "resource-lifecycle",
+  "trigger": "Unbounded waitgroup wait runs during startup before registering OS signal handlers.",
+  "guard_missing": "Register signal handlers before waiting on readiness and bound the wait with a timeout.",
+  "root_cause": "Calling unbounded wg.Wait() before signal.Notify hangs on failed binds and skips SIGTERM cleanup.",
+  "example": "Calling wg.Wait() before signal.Notify causes SIGTERM to kill the process without running cleanup.",
+  "fix_example": "Register signal.Notify before waiting on readiness, and bound wg.Wait() with a timeout.",
+  "trap": "Signal handlers are registered before waiting, and readiness waits are bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "folbricht/routedns",
+    "pr_number": 652,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by folbricht (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/folbricht/routedns/pull/652#discussion_r3992923474 at cmd/routedns/main.go:561.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

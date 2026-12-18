@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-key-presence-skips-default-for-nil",
+  "bank": "production",
+  "language": "Go",
+  "class": "key-presence-skips-default-for-nil",
+  "category": "api-contract",
+  "trigger": "A map key presence check skips applying a default even when the value is nil.",
+  "guard_missing": "No type or non-empty validation checks the map value before skipping the default.",
+  "root_cause": "Checking only map key presence skips the default value even when the provided value is nil.",
+  "example": "Passing {\"window-size\": nil} skips the default WindowSize, leaving no window size set.",
+  "fix_example": "Validate that the map value is a non-empty supported type before skipping the default.",
+  "trap": "Not a bug when nil or empty values intentionally disable the default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/runn",
+    "pr_number": 1434,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/runn/pull/1434#discussion_r3020167672 at cdp.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

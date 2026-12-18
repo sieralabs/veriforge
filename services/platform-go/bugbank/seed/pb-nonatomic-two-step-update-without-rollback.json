@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonatomic-two-step-update-without-rollback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "nonatomic-two-step-update-without-rollback",
+  "category": "data-integrity",
+  "trigger": "A two-step update commits the first target before a revision-checked second target can fail.",
+  "guard_missing": "Apply both updates in one atomic transaction or roll back the first on failure.",
+  "root_cause": "Two-step update commits the first target before a revision-checked second target fails, leaving state half-updated.",
+  "example": "Updating shared rate commits agents first, then fails on Spokesperson, leaving state half-updated.",
+  "fix_example": "Apply both updates in one atomic transaction or roll back the first on failure.",
+  "trap": "Both targets are updated atomically in a single request or rolled back on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/397#discussion_r4327968025 at src-tauri/crates/berd-call/src/host_session.rs:697.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

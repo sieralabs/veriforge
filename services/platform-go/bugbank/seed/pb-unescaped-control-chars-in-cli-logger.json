@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-control-chars-in-cli-logger",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-control-chars-in-cli-logger",
+  "category": "security",
+  "trigger": "A CLI logger prints raw server or external error text directly to stderr without escaping.",
+  "guard_missing": "Escape control characters and ANSI sequences in log messages before writing to the terminal.",
+  "root_cause": "CLI logger prints raw external error text to stderr without escaping ANSI control characters.",
+  "example": "A gRPC server returns an error containing ANSI escape sequences and the CLI prints them raw.",
+  "fix_example": "Set FormatMessage to escape control characters before writing log messages to the terminal.",
+  "trap": "Log output is already structured JSON or written to a non-terminal sink.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "armadaproject/armada",
+    "pr_number": 5507,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dejanzele (Apache-2.0); verbatim comment not stored. Source: https://github.com/armadaproject/armada/pull/5507#discussion_r4800411761 at cmd/armadactl/main.go:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

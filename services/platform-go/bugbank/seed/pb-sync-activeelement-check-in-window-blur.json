@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-activeelement-check-in-window-blur",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sync-activeelement-check-in-window-blur",
+  "category": "ui-state",
+  "trigger": "Window blur handler synchronously reads document.activeElement before browser updates it to iframe.",
+  "guard_missing": "Defer the activeElement check with setTimeout(..., 0) and clear timer on cleanup.",
+  "root_cause": "Reading document.activeElement synchronously inside window.blur runs before the browser updates focus to iframe.",
+  "example": "Checking document.activeElement inside window blur listener sees body instead of focused iframe.",
+  "fix_example": "const timer = setTimeout(() => checkActiveElement(), 0); return () => clearTimeout(timer);",
+  "trap": "Not a bug when focus moves between same-document elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "VKCOM/VKUI",
+    "pr_number": 10528,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by d-suvorov-vk-team (MIT); verbatim comment not stored. Source: https://github.com/VKCOM/VKUI/pull/10528#discussion_r4511102073 at packages/vkui/src/lib/floating/useFloatingWithInteractions/useFloatingWithInteractions.ts:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

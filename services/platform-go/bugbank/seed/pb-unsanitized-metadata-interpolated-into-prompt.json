@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-metadata-interpolated-into-prompt",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsanitized-metadata-interpolated-into-prompt",
+  "category": "security",
+  "trigger": "User metadata with newlines is interpolated verbatim into an LLM prompt.",
+  "guard_missing": "Sanitize control chars, bound length, or quote metadata before interpolation.",
+  "root_cause": "Verbatim interpolation of unsanitized user metadata enables prompt injection.",
+  "example": "Raw entry.name in the agent system prompt enables prompt injection.",
+  "fix_example": "Strip control chars, bound length, and JSON.stringify metadata before interpolation.",
+  "trap": "Not a bug if metadata uses a strict alphanumeric allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bubblelabai/BubbleLab",
+    "pr_number": 328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bubblelabai/BubbleLab/pull/328#discussion_r2958653921 at packages/bubble-core/src/bubbles/service-bubble/capability-pipeline.ts:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parent-deletion-return-strands-child-finalizer",
+  "bank": "production",
+  "language": "Go",
+  "class": "parent-deletion-return-strands-child-finalizer",
+  "category": "resource-lifecycle",
+  "trigger": "Parent deletion returns early before reaching child finalization in same loop.",
+  "guard_missing": "Finalize child resources in separate controller or before parent returns.",
+  "root_cause": "Early return on parent deletion skips child finalization, stranding child finalizers.",
+  "example": "Deleting Cluster skips restore finalization, leaving EtcdRestore stuck with finalizer.",
+  "fix_example": "Finalize dependent child resources in a separate controller or before parent deletion returns.",
+  "trap": "Child resources have Kubernetes ownerReferences and are garbage-collected automatically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/k3k",
+    "pr_number": 1097,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/k3k/pull/1097#discussion_r4412116908 at pkg/controller/cluster/cluster.go:295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

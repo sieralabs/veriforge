@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-activity-reset-gated-on-recovery-success",
+  "bank": "production",
+  "language": "Rust",
+  "class": "activity-reset-gated-on-recovery-success",
+  "category": "ui-state",
+  "trigger": "Device recovery removes the old capture, then fails to open a replacement.",
+  "guard_missing": "Reset active input state whenever the old capture is invalidated, regardless of replacement.",
+  "root_cause": "Activity reset only runs when device recovery succeeds, leaving speaking indicators stuck true on failure.",
+  "example": "Microphone disappears and replacement open fails, leaving speaking indicators stuck true.",
+  "fix_example": "Reset active input state whenever the old capture is invalidated, regardless of replacement.",
+  "trap": "Another active source continues driving the activity state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/419#discussion_r4341076186 at src-tauri/crates/berd-call/src/host_session.rs:2258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

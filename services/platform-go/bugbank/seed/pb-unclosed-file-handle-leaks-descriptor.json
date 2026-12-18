@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-file-handle-leaks-descriptor",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclosed-file-handle-leaks-descriptor",
+  "category": "resource-lifecycle",
+  "trigger": "A function opens a file with os.Open and reads from it without closing the handle.",
+  "guard_missing": "Deferring Close on the opened file or using os.ReadFile is missing.",
+  "root_cause": "Opening a file with os.Open without closing it leaks the file descriptor.",
+  "example": "Calling os.Open(path) and fmt.Fscanf(f, ...) without defer f.Close() leaks a file descriptor per call.",
+  "fix_example": "data, err := os.ReadFile(path)",
+  "trap": "Not a bug when the function returns the open file handle to its caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anatol/booster",
+    "pr_number": 378,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pilotstew (MIT); verbatim comment not stored. Source: https://github.com/anatol/booster/pull/378#discussion_r3369832631 at generator/rootmountinfo.go:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

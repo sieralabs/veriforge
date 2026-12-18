@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-closing-paren-clears-if-body-continuation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "closing-paren-clears-if-body-continuation",
+  "category": "api-contract",
+  "trigger": "Clearing line continuation on every trailing closing parenthesis splits braceless if conditions.",
+  "guard_missing": "Keep continuation active when the closing parenthesis belongs to a control-flow header.",
+  "root_cause": "Clearing line continuation on every trailing closing parenthesis splits braceless control-flow headers from their body.",
+  "example": "A braceless if condition stops before its indented body on the next line.",
+  "fix_example": "Keep continuation active when the trailing closing parenthesis closes a control-flow condition.",
+  "trap": "Not a bug when the language requires braces around all control-flow bodies.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2050#discussion_r4933427301 at src/selection.ts:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

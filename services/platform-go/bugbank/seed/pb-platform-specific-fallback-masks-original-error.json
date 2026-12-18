@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-platform-specific-fallback-masks-original-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "platform-specific-fallback-masks-original-error",
+  "category": "error-handling",
+  "trigger": "Catch block invokes platform-specific fallback without checking active platform.",
+  "guard_missing": "Gate fallback on supported platform or re-raise original error on failure.",
+  "root_cause": "Unchecked platform fallback in catch block masks the original error.",
+  "example": "UnknownMethodException runs Android command on iOS, hiding the original error.",
+  "fix_example": "Gate fallback on supported platform or re-raise original exception on failure.",
+  "trap": "Fallback command works on every platform that raises the error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/python-client",
+    "pr_number": 1388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mykola-mokhnach (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/python-client/pull/1388#discussion_r4732536089 at appium/webdriver/extensions/location.py:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

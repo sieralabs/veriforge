@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-handler-error-mapped-to-unsupported",
+  "bank": "production",
+  "language": "Go",
+  "class": "handler-error-mapped-to-unsupported",
+  "category": "error-handling",
+  "trigger": "Error switch maps sentinel error from handler execution to method-not-found response",
+  "guard_missing": "Tag capability-guard errors with a private marker so handler errors keep internal status",
+  "root_cause": "Error switch maps a sentinel error returned by a handler to MethodNotFound instead of internal error.",
+  "example": "Enabled tool calls disabled notification returning ErrServerNotSupport, server responds with MethodNotFound",
+  "fix_example": "Tag capability-guard errors with a private marker and map only that marker to MethodNotFound.",
+  "trap": "Handler never returns the same sentinel error used by capability guards.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ThinkInAIXYZ/go-mcp",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jesse-engineer (MIT); verbatim comment not stored. Source: https://github.com/ThinkInAIXYZ/go-mcp/pull/223#discussion_r4905061247 at server/receive.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

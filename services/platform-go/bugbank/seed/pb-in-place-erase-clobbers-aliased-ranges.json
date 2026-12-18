@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-place-erase-clobbers-aliased-ranges",
+  "bank": "production",
+  "language": "Rust",
+  "class": "in-place-erase-clobbers-aliased-ranges",
+  "category": "data-integrity",
+  "trigger": "In-place erase zeroes byte range of an entry that shares storage with another",
+  "guard_missing": "Overlap check against remaining entries before overwriting the byte range",
+  "root_cause": "Removing the entry and seeking before validating offsets leaves writer state corrupted on error.",
+  "example": "Zeroing a shallow-copied archive entry overwrites the shared local header of its alias",
+  "fix_example": "Validate offsets and save cursor position before removing the entry or seeking the writer.",
+  "trap": "Every entry is guaranteed to own a disjoint byte range.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zip-rs/zip2",
+    "pr_number": 1343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ByGh00st (MIT); verbatim comment not stored. Source: https://github.com/zip-rs/zip2/pull/1343#discussion_r4646573650 at src/write.rs:487.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

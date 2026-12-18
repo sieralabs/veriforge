@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undeclared-transitive-dependency-import",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undeclared-transitive-dependency-import",
+  "category": "api-contract",
+  "trigger": "A package directly imports a transitive dependency not listed in its own package.json.",
+  "guard_missing": "No direct dependency declaration in package.json for the imported module.",
+  "root_cause": "Importing a transitive dependency not listed in package.json fails under strict package managers like Yarn PnP.",
+  "example": "A workspace package imports faro-core via faro-web-sdk, failing under Yarn PnP strict mode.",
+  "fix_example": "Declare the imported package in dependencies or re-export the needed helper through the direct dependency.",
+  "trap": "Not a bug when the import is only used in dev scripts under hoisted node_modules.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/faro-web-sdk",
+    "pr_number": 2388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by legander (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/faro-web-sdk/pull/2388#discussion_r4854238479 at packages/web-tracing/src/sampler.ts:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

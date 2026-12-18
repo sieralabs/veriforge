@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-status-and-hex-string-comparison",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exact-status-and-hex-string-comparison",
+  "category": "api-contract",
+  "trigger": "Hex IDs compared as strings and HTTP-like status codes matched against exact values",
+  "guard_missing": "Parse hex identifiers numerically and branch on status code ranges instead of exact literals",
+  "root_cause": "Hex IDs are compared as raw strings and status codes use exact literals.",
+  "example": "Comparing 0x1 against 0x01 fails, and a 401 status falls through as unconfirmed",
+  "fix_example": "Compare hex IDs numerically and branch on status code ranges instead of literals.",
+  "trap": "When the protocol forbids leading zeros and defines no sub-codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taikoxyz/taiko-mono",
+    "pr_number": 22507,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by davidtaikocha (NOASSERTION); verbatim comment not stored. Source: https://github.com/taikoxyz/taiko-mono/pull/22507#discussion_r4896818540 at packages/bridge-ui/src/libs/bridge/atomicSend.ts:113.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

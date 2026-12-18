@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-cache-map-data-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-cache-map-data-race",
+  "category": "concurrency",
+  "trigger": "Concurrent logger or helper reads and writes shared map without mutex synchronization",
+  "guard_missing": "Protect shared map reads and writes with a mutex or sync.RWMutex",
+  "root_cause": "Concurrent goroutines read and write the shared sentryHubs map without synchronization, causing a Go data race.",
+  "example": "Parallel goroutines calling logger helper read and populate shared map, causing Go data race",
+  "fix_example": "Protect reads and writes to the shared map with a sync.RWMutex or sync.Mutex.",
+  "trap": "Not a bug if map is read-only after initialization or externally synchronized",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tsaikd/gogstash",
+    "pr_number": 237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tsaikd (MIT); verbatim comment not stored. Source: https://github.com/tsaikd/gogstash/pull/237#discussion_r1647100165 at config/goglog/goglog.go:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

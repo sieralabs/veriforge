@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spy-installed-after-initial-lifecycle-pass",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "spy-installed-after-initial-lifecycle-pass",
+  "category": "api-contract",
+  "trigger": "Installing method spies only after the initial component render and lifecycle pass.",
+  "guard_missing": "Install spies on injected dependencies before triggering the first change detection pass.",
+  "root_cause": "Installing method spies after the initial detectChanges pass misses service calls made during ngOnInit or effects.",
+  "example": "Service calls made during ngOnInit hit the unspied original method and are missed.",
+  "fix_example": "Install auto-spies on injected services before triggering the first fixture.detectChanges() lifecycle pass.",
+  "trap": "Only post-initialization method calls need to be observed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "help-me-mom/ng-mocks",
+    "pr_number": 13310,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by satanTime (MIT); verbatim comment not stored. Source: https://github.com/help-me-mom/ng-mocks/pull/13310#discussion_r2937185000 at libs/ng-mocks/src/lib/mock-render/mock-render-factory.ts:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

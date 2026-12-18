@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-child-context-drops-incomplete-cycle-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "child-context-drops-incomplete-cycle-state",
+  "category": "data-integrity",
+  "trigger": "Child context inherits parent in-progress stack but records incomplete dependents locally without merging.",
+  "guard_missing": "Share cycle-recovery state with parent or merge child incomplete dependents before returning.",
+  "root_cause": "Child context inherits cycle stack but records incomplete dependents locally, dropping them on return.",
+  "example": "Child type checker detects cycle, records dependents locally, and drops them on return.",
+  "fix_example": "Share cycle-recovery state with parent or merge child incomplete dependents before returning.",
+  "trap": "When the child context never returns partial results to parent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tsz-org/tsz",
+    "pr_number": 12274,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mohsen1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/tsz-org/tsz/pull/12274#discussion_r3345363200 at crates/tsz-checker/src/context/constructors.rs:690.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

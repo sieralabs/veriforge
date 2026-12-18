@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-use-token-consumed-before-operation-commits",
+  "bank": "production",
+  "language": "Python",
+  "class": "single-use-token-consumed-before-operation-commits",
+  "category": "data-integrity",
+  "trigger": "One-time recovery code is marked used before downstream operation succeeds.",
+  "guard_missing": "Commit token consumption and resulting state or audit record atomically.",
+  "root_cause": "Consuming single-use code before operation commits strands users on failure.",
+  "example": "503 audit failure aborts login after last recovery code was spent.",
+  "fix_example": "Commit token consumption, proof creation, and audit logging inside one atomic transaction.",
+  "trap": "Not a bug when single-use consumption is permanent regardless of outcome.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roxy-wi/roxy-wi",
+    "pr_number": 459,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aidaho12 (Apache-2.0); verbatim comment not stored. Source: https://github.com/roxy-wi/roxy-wi/pull/459#discussion_r4966929153 at app/modules/authentication/routes.py:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quorum-snapshot-misclassifies-slower-items-silent",
+  "bank": "production",
+  "language": "Python",
+  "class": "quorum-snapshot-misclassifies-slower-items-silent",
+  "category": "concurrency",
+  "trigger": "Snapshotting notified items at partial quorum marks slower items as silent.",
+  "guard_missing": "No wait for full grace period or pending multi-part fetches before snapshotting.",
+  "root_cause": "Snapshotting at partial quorum marks slower items silent, and later notifications never prune them.",
+  "example": "Recording `notified` after 80% respond classifies slower multi-block resources as silent.",
+  "fix_example": "Discard items from fallback set when notifications arrive, or wait for full grace period.",
+  "trap": "When items missing at quorum time are genuinely unresponsive and never notify.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mbillow/localthings",
+    "pr_number": 391,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mbillow (MIT); verbatim comment not stored. Source: https://github.com/mbillow/localthings/pull/391#discussion_r3813237109 at custom_components/localthings/observe.py:283.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noop-string-replace-reuses-input-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "noop-string-replace-reuses-input-path",
+  "category": "api-contract",
+  "trigger": "Deriving a fallback path with str.replace() without checking if pattern matched",
+  "guard_missing": "Verifying the suffix exists before replacing it so unmatched paths are not reused",
+  "root_cause": "Calling str.replace without checking for the substring returns the original binary model path when labels are missing.",
+  "example": "path.replace(\"Model.tflite\", \"Labels.txt\") on \"Custom.tflite\" returns the binary model path",
+  "fix_example": "Check whether the legacy suffix exists before calling replace; otherwise return None when missing.",
+  "trap": "Not a bug when the caller guarantees the input path contains the substring.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "birdnet-team/BirdNET-Analyzer",
+    "pr_number": 955,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/birdnet-team/BirdNET-Analyzer/pull/955#discussion_r3594490293 at birdnet_analyzer/utils.py:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

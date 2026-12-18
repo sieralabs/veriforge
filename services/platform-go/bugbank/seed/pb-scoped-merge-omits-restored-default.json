@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scoped-merge-omits-restored-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scoped-merge-omits-restored-default",
+  "category": "data-integrity",
+  "trigger": "Multi-scope merge restores a lower-scope default without recording it.",
+  "guard_missing": "Record each restored default in the set before higher scopes.",
+  "root_cause": "Unrecorded lower-scope default is dropped when merging higher scopes.",
+  "example": "Folder default override drops workspace default not added to offered.",
+  "fix_example": "Record each scope's restored default in the accumulated set before higher scopes.",
+  "trap": "Not a bug if higher scopes replace rather than extend choices.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-cmake-tools",
+    "pr_number": 5232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-cmake-tools/pull/5232#discussion_r4968766550 at src/config.ts:318.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-completion-hijacks-active-input",
+  "bank": "production",
+  "language": "Rust",
+  "class": "async-completion-hijacks-active-input",
+  "category": "ui-state",
+  "trigger": "A background job finishes and unconditionally opens a modal picker while the user types.",
+  "guard_missing": "Check whether input state changed or the request was superseded before opening UI.",
+  "root_cause": "An async job completes and unconditionally installs a modal picker, hijacking active user input or pickers.",
+  "example": "An async directory scan completes and replaces the active text prompt, causing Enter to confirm.",
+  "fix_example": "Check that no picker is open and input is empty before installing the picker, otherwise notify.",
+  "trap": "The operation is synchronous or blocks user input until completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "janhq/jan",
+    "pr_number": 9625,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thinhlpg (NOASSERTION); verbatim comment not stored. Source: https://github.com/janhq/jan/pull/9625#discussion_r4509599524 at src-tauri/src/core/cli/tui.rs:23955.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

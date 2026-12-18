@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-synthesized-ast-item-drops-visibility-attrs",
+  "bank": "production",
+  "language": "Rust",
+  "class": "synthesized-ast-item-drops-visibility-attrs",
+  "category": "api-contract",
+  "trigger": "Code-rewriting pass constructs replacement AST item from scratch without copying original metadata.",
+  "guard_missing": "Preserve original visibility and attributes on every synthesized replacement item.",
+  "root_cause": "Constructing replacement AST items from a bare builder drops original visibility and cfg attributes.",
+  "example": "Splitting a `pub use` item via bare builder drops `pub` and `cfg` attributes.",
+  "fix_example": "Copy the original item's visibility and attributes onto every synthesized replacement AST item.",
+  "trap": "Not a bug when the replacement item is intentionally private or unattributed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "immunant/c2rust",
+    "pr_number": 1925,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thedataking (NOASSERTION); verbatim comment not stored. Source: https://github.com/immunant/c2rust/pull/1925#discussion_r4835930401 at c2rust-refactor/src/transform/reorganize_definitions.rs:1179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

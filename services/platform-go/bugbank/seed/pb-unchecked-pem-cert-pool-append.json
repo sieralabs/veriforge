@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-pem-cert-pool-append",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-pem-cert-pool-append",
+  "category": "error-handling",
+  "trigger": "Calling AppendCertsFromPEM without checking its boolean return value",
+  "guard_missing": "Check boolean return value and abort or error when no certificates parse",
+  "root_cause": "Ignoring AppendCertsFromPEM's boolean return silently leaves RootCAs empty when PEM certificate parsing fails.",
+  "example": "certPool.AppendCertsFromPEM(pem) ignores false return, leaving RootCAs empty on malformed PEM.",
+  "fix_example": "if !certPool.AppendCertsFromPEM(caCert) { return }",
+  "trap": "Valid when empty RootCAs is intentionally used to reject all certificates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/influxdb-client-go",
+    "pr_number": 446,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/influxdata/influxdb-client-go/pull/446#discussion_r4245175294 at internal/examples/tls/tls.go:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-eof-flag-not-propagated",
+  "bank": "production",
+  "language": "Rust",
+  "class": "local-eof-flag-not-propagated",
+  "category": "api-contract",
+  "trigger": "A local boolean tracks stream EOF during pre-loop replay without passing it to the main loop.",
+  "guard_missing": "Propagate the EOF state or wrap the stream so the main loop never re-polls after None.",
+  "root_cause": "Local EOF flag is not propagated out of replay, causing the main loop to re-poll after None.",
+  "example": "Replay sees transport EOF, sets a local flag, and the main loop polls unfold again and panics.",
+  "fix_example": "Propagate the EOF state or wrap the stream so None is sticky across loops.",
+  "trap": "Not a bug if the underlying stream is fused and safe to poll after returning None.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/rust-sdk",
+    "pr_number": 1647,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gocamille (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/rust-sdk/pull/1647#discussion_r4931251954 at crates/rmcp/src/service/server.rs:828.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

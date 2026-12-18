@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unparseable-response-overwrites-state-with-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "unparseable-response-overwrites-state-with-default",
+  "category": "data-integrity",
+  "trigger": "Missing or unparseable API response field falls back to default and overwrites persisted state",
+  "guard_missing": "Distinguish missing or unparseable fields from confirmed defaults before updating state",
+  "root_cause": "Missing or unparseable API response fields fall back to business defaults and overwrite persisted state.",
+  "example": "Substituting 00:00-23:59 when notify_rule is nil silently overwrites an existing 08:30-20:15 window",
+  "fix_example": "Return an error or skip setting fields when detail is nil or unparseable.",
+  "trap": "The API guarantees missing fields always mean the default value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aliyun/terraform-provider-alicloud",
+    "pr_number": 11440,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xuzhang3 (MPL-2.0); verbatim comment not stored. Source: https://github.com/aliyun/terraform-provider-alicloud/pull/11440#discussion_r4537955123 at alicloud/service/arms/resource_dispatch_rule.go:602.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

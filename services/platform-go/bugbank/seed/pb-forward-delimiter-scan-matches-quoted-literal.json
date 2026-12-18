@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-forward-delimiter-scan-matches-quoted-literal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "forward-delimiter-scan-matches-quoted-literal",
+  "category": "api-contract",
+  "trigger": "Forward byte scan for a closing tag delimiter hits the delimiter inside a string attribute.",
+  "guard_missing": "Scanner does not skip string literals or scan backward from the node end.",
+  "root_cause": "Forward byte scan for a closing delimiter stops at the first match inside a quoted string literal.",
+  "example": "Scanning forward for a closing tag delimiter in a JSX element with quoted delimiter text stops early.",
+  "fix_example": "Scan backward from the node end or skip string literals and comments during the forward scan.",
+  "trap": "Not a bug when the scanner tokenizes or skips string literals and comments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tsz-org/tsz",
+    "pr_number": 8311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tsz-org/tsz/pull/8311#discussion_r3258782118 at crates/tsz-emitter/src/emitter/jsx/emit.rs:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

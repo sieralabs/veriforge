@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-incomplete-error-list-bypasses-no-retry",
+  "bank": "production",
+  "language": "Python",
+  "class": "incomplete-error-list-bypasses-no-retry",
+  "category": "error-handling",
+  "trigger": "A failed reconnect returns an unlisted error code and retries despite zero limit.",
+  "guard_missing": "Include all local and reconnect failure codes in the no-resend error check.",
+  "root_cause": "The zero-retry guard omits `ERR_OFFLINE` and `ERR_KEY_OR_VER`, allowing retries after post-ACK reconnects.",
+  "example": "A write-once guard checks only connect and timeout errors, so offline errors still retry.",
+  "fix_example": "Include all reconnect and offline error codes in the non-retriable tuple when retry limit is zero.",
+  "trap": "Not a bug when unlisted error codes are guaranteed to occur before any write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jasonacox/tinytuya",
+    "pr_number": 754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jasonacox/tinytuya/pull/754#discussion_r4535442061 at tinytuya/core/Device.py:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

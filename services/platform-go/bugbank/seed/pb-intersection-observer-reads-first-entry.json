@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-intersection-observer-reads-first-entry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "intersection-observer-reads-first-entry",
+  "category": "ui-state",
+  "trigger": "An IntersectionObserver callback destructures only the first entry from the entries array.",
+  "guard_missing": "No indexing of the last entry in the chronological entries array.",
+  "root_cause": "Destructuring only the first IntersectionObserver entry reads stale visibility when fast scrolling batches transitions.",
+  "example": "Fast scrolling batches two visibility flips and the callback reads the stale first entry.",
+  "fix_example": "Read `entries[entries.length - 1]?.isIntersecting ?? false` to use the latest chronological observation.",
+  "trap": "Not a bug when the observer is disconnected immediately after the first intersection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/trackio",
+    "pr_number": 684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by znation (MIT); verbatim comment not stored. Source: https://github.com/gradio-app/trackio/pull/684#discussion_r3975755075 at trackio/frontend/src/lib/chartLifecycle.js:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-modify-write-ignores-partial-failure",
+  "bank": "production",
+  "language": "Python",
+  "class": "read-modify-write-ignores-partial-failure",
+  "category": "data-integrity",
+  "trigger": "Device read returns an error status in a failure dict instead of raising",
+  "guard_missing": "Check that the target attribute succeeded before modifying and writing back bitflags",
+  "root_cause": "Attribute read returns an error status in a failure dict without raising, falling back to zero and overwriting bitflags.",
+  "example": "Failed attribute read falls back to zero, so bitwise write clears unrelated device flags",
+  "fix_example": "Check that the target attribute succeeded before modifying and writing back bitflags, or raise on failure.",
+  "trap": "Not a bug if the read method raises an exception on any attribute error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zha-device-handlers",
+    "pr_number": 5664,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zigpy-review-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zigpy/zha-device-handlers/pull/5664#discussion_r4915509478 at zhaquirks/nodon/roller_shutter.py:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

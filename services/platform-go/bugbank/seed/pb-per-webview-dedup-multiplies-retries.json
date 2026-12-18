@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-webview-dedup-multiplies-retries",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-webview-dedup-multiplies-retries",
+  "category": "concurrency",
+  "trigger": "Deduplicating retries with module-level state in a multi-webview app.",
+  "guard_missing": "Missing process-wide single-flight coordination across all open webview instances.",
+  "root_cause": "Module-level deduplication state is isolated per webview, so each open window fires duplicate retry loops.",
+  "example": "Each open window mounts its own dedup set and fires parallel auth retries.",
+  "fix_example": "Move retry deduplication to a single process-wide coordinator shared across all webview instances.",
+  "trap": "Not a bug in a single-window application with only one renderer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "screenpipe/screenpipe",
+    "pr_number": 5800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by louis030195 (NOASSERTION); verbatim comment not stored. Source: https://github.com/screenpipe/screenpipe/pull/5800#discussion_r3724952775 at apps/screenpipe-app-tauri/components/deeplink-handler.tsx:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-path-in-glob-pattern",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-path-in-glob-pattern",
+  "category": "api-contract",
+  "trigger": "A configured file path is concatenated into a glob pattern without escaping metacharacters.",
+  "guard_missing": "Escape glob metacharacters in the path prefix or list the directory with literal matching.",
+  "root_cause": "Concatenating an unescaped path into `filepath.Glob` causes `ErrBadPattern` or wildcard deletion.",
+  "example": "A path containing brackets causes `ErrBadPattern`, or a wildcard deletes unrelated temp files.",
+  "fix_example": "Read the directory and match literal prefixes with `strings.HasPrefix`, or escape glob metacharacters.",
+  "trap": "Not a bug if the prefix is escaped or the caller intends a glob.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "folbricht/routedns",
+    "pr_number": 603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by folbricht (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/folbricht/routedns/pull/603#discussion_r3742981156 at atomicfile.go:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

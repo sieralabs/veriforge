@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-heuristic-swallows-cli-errors",
+  "bank": "production",
+  "language": "Rust",
+  "class": "path-heuristic-swallows-cli-errors",
+  "category": "error-handling",
+  "trigger": "Test detection checks executable path, matching production binaries in similar directories.",
+  "guard_missing": "Gate fallback on test-runner flag error instead of path substring.",
+  "root_cause": "Checking for deps path component swallows CLI parse errors in matching directories.",
+  "example": "Binary in deps directory matches test heuristic and swallows CLI errors.",
+  "fix_example": "Gate test fallback on specific test-runner argument error instead of path.",
+  "trap": "Fallback is gated by compile-time cfg(test) rather than runtime path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Yamato-Security/hayabusa",
+    "pr_number": 1797,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Yamato-Security/hayabusa/pull/1797#discussion_r3489446541 at src/detections/configs.rs:2072.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

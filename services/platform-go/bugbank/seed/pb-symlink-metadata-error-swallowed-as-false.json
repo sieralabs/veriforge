@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-metadata-error-swallowed-as-false",
+  "bank": "production",
+  "language": "Rust",
+  "class": "symlink-metadata-error-swallowed-as-false",
+  "category": "error-handling",
+  "trigger": "Symlink check calls unwrap_or(false), treating IO errors as non-symlinks.",
+  "guard_missing": "Only NotFound should fall through; other metadata errors must propagate.",
+  "root_cause": "Swallowing all symlink_metadata errors as false masks permission or IO failures.",
+  "example": "Permission denied returns false, letting mkdir proceed and mask the error.",
+  "fix_example": "Match metadata errors: continue only on NotFound and propagate all other IO errors.",
+  "trap": "Best-effort probes where any metadata failure is intentionally treated as absent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mario-eth/soldeer",
+    "pr_number": 376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mario-eth/soldeer/pull/376#discussion_r3800860959 at crates/core/src/install.rs:546.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

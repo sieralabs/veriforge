@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-worker-lease-wedges-wait-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-worker-lease-wedges-wait-loop",
+  "category": "concurrency",
+  "trigger": "A worker crashes after claiming a task that has no lease timeout or reclamation.",
+  "guard_missing": "No heartbeat expiry or stale-task reclamation before returning a wait command.",
+  "root_cause": "Claimed tasks without lease timeouts stay running forever after worker crashes, wedging all waiting agents.",
+  "example": "An agent is killed mid-trial, leaving the task running forever and wedging all other agents.",
+  "fix_example": "Reclaim assigned or running tasks whose updated_at exceeds a lease threshold, or bound consecutive waits.",
+  "trap": "Not a bug when an external supervisor guarantees task termination on worker exit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/trackio",
+    "pr_number": 669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by znation (MIT); verbatim comment not stored. Source: https://github.com/gradio-app/trackio/pull/669#discussion_r3827037869 at trackio/sqlite_storage.py:2414. Merged near-duplicate pattern: Generalized pattern from public PR review comment by abidlabs (MIT); verbatim comment not stored. Source: https://github.com/gradio-app/trackio/pull/669#discussion_r3816436429 at trackio/sqlite_storage.py:2417.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

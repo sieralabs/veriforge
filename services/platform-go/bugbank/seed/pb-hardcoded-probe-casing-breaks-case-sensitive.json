@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-probe-casing-breaks-case-sensitive",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hardcoded-probe-casing-breaks-case-sensitive",
+  "category": "api-contract",
+  "trigger": "Probing a directory with hardcoded lowercase on case-insensitive filesystems and emitting it.",
+  "guard_missing": "Read and emit the actual directory entry name from the filesystem.",
+  "root_cause": "Probing with lowercase matches capitalized folders on case-insensitive filesystems, then emits hardcoded lowercase for case-sensitive systems.",
+  "example": "Checking join(\"src\").is_dir() matches \"Src\" on APFS, then emits \"src/\" for case-sensitive Linux.",
+  "fix_example": "Read directory entries case-insensitively and emit the actual entry name from disk.",
+  "trap": "Not a bug when the target consumer is strictly case-insensitive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mario-eth/soldeer",
+    "pr_number": 406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by beeb (MIT); verbatim comment not stored. Source: https://github.com/mario-eth/soldeer/pull/406#discussion_r3996518724 at crates/core/src/remappings.rs:414.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

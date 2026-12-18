@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-goroutine-init-races-with-global-readers",
+  "bank": "production",
+  "language": "Go",
+  "class": "goroutine-init-races-with-global-readers",
+  "category": "concurrency",
+  "trigger": "Spawned goroutine initializes shared globals while concurrent goroutines already read them.",
+  "guard_missing": "Initialize shared globals synchronously before spawning concurrent worker goroutines.",
+  "root_cause": "Spawning handleMetrics before registerMetrics leaves global counters nil during concurrent reads.",
+  "example": "Background goroutine registers counters while incoming requests dereference nil globals.",
+  "fix_example": "Call registerMetrics() synchronously before go handleMetrics() so counters are ready.",
+  "trap": "Readers wait on a readiness channel or init-once barrier first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "decke/smtprelay",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JonathonReinhart (MIT); verbatim comment not stored. Source: https://github.com/decke/smtprelay/pull/13#discussion_r592883983 at main.go:325.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

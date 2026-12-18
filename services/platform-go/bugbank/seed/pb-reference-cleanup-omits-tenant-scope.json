@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reference-cleanup-omits-tenant-scope",
+  "bank": "production",
+  "language": "Python",
+  "class": "reference-cleanup-omits-tenant-scope",
+  "category": "data-integrity",
+  "trigger": "Deleting shared reference records by consumer ID without including the owning tenant or group.",
+  "guard_missing": "Missing tenant or group scope filter in the reference deletion query.",
+  "root_cause": "Deleting reference records by consumer ID without tenant scope removes another tenant's reference on ID collision.",
+  "example": "A cleanup query deletes by consumer_id alone, removing another group reference when IDs collide.",
+  "fix_example": "Include the owning tenant or group ID in the WHERE clause of every reference cleanup query.",
+  "trap": "Not a bug when consumer IDs are globally unique and enforced by schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roxy-wi/roxy-wi",
+    "pr_number": 457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aidaho12 (Apache-2.0); verbatim comment not stored. Source: https://github.com/roxy-wi/roxy-wi/pull/457#discussion_r4941164477 at app/modules/audit/destinations.py:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

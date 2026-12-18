@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncaught-diagnostic-annotation-aborts-build",
+  "bank": "production",
+  "language": "Python",
+  "class": "uncaught-diagnostic-annotation-aborts-build",
+  "category": "error-handling",
+  "trigger": "A best-effort CI annotation helper raises on failure, aborting the surrounding build step.",
+  "guard_missing": "Catch and log exceptions from the annotation call so the build continues.",
+  "root_cause": "Best-effort CI annotation helper raises on failure, aborting the surrounding build step.",
+  "example": "A failing buildkite annotation command crashes the cache startup helper instead of warning.",
+  "fix_example": "try: annotate(msg)\nexcept Exception as e: print(f'Failed to annotate: {e}')",
+  "trap": "Not a bug if annotation failure is intentionally treated as a fatal error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MaterializeInc/materialize",
+    "pr_number": 41495,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bosconi (NOASSERTION); verbatim comment not stored. Source: https://github.com/MaterializeInc/materialize/pull/41495#discussion_r4923738859 at misc/python/materialize/mzbuild.py:771.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
