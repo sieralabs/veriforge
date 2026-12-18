@@ -9,7 +9,7 @@
   "guard_missing": "Require archived count >= expected batch size before marking batch entries synced",
   "root_cause": "Checkpointing on partial compaction (archived > 0) permanently skips uncompacted items.",
   "example": "if resp.NewlyArchivedMessages > 0 { state.MarkBatchSynced(batch.Entries) }",
-  "fix_example": "Require resp.NewlyArchivedMessages >= len(batch.Entries) before checkpointing; error otherwise",
+  "fix_example": "Track archived IDs or cumulative archived count across retries; checkpoint only at len(batch.Entries)",
   "trap": "Checkpoint marks only verified archived IDs or requires full batch archived count",
   "base_severity": "high",
   "elevate_on": [

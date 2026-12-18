@@ -9,8 +9,8 @@
   "guard_missing": "Verify precomputed index covers every loaded corpus ID with matching dimension/model",
   "root_cause": "Attaching a stale partial index silently omits new entries or mixes vector spaces.",
   "example": "idx, err := LoadEmbedIndex(path); r.AttachIndex(idx) // no coverage check vs entries",
-  "fix_example": "Verify every corpus entry ID exists in idx with matching dim; fall back if incomplete",
-  "trap": "Index loader checks 100% corpus ID coverage and dimension match before attaching",
+  "fix_example": "Verify every corpus ID exists in idx with matching dim and model; fall back if incomplete",
+  "trap": "Index loader checks 100% corpus ID coverage, dimension, and model identity before attaching",
   "base_severity": "medium",
   "elevate_on": [
     "index",
