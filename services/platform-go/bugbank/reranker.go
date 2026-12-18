@@ -22,7 +22,8 @@ const (
 	DefaultRerankTimeoutMs     = 30000
 	DefaultRerankMaxCandidates = 50
 	DefaultRerankMinScore      = 0.05
-	MaxRerankQueryRunes        = 1600 // ~400 tokens; keeps query+doc well inside --ctx-size 2048
+	MaxRerankQueryRunes        = 700 // ~175 tokens; keeps 50-doc CPU rerank fast and well within --ctx-size 2048
+	MaxRerankDocRunes          = 240 // ~60 tokens per candidate pattern
 	maxRerankResponseBytes     = 4 * 1024 * 1024
 )
 
@@ -361,9 +362,9 @@ func FormatRerankDocument(e RetrievedEntry) string {
 		b.WriteString(" | cause: ")
 		b.WriteString(e.Hint.RootCause)
 	}
-	if e.Hint.Trap != "" {
-		b.WriteString(" | trap: ")
-		b.WriteString(e.Hint.Trap)
+	out := collapseWhitespace(b.String())
+	if runes := []rune(out); len(runes) > MaxRerankDocRunes {
+		return string(runes[:MaxRerankDocRunes])
 	}
-	return b.String()
+	return out
 }
