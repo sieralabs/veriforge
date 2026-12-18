@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest'
 import evalResultsRaw from './eval-results.json?raw'
 import {
   buildEvalHeadlineStats,
+  buildRetrievalUpgradeTableRows,
   buildRound4TableRows,
   computeStrictPrecision,
   EVAL_RESULTS,
   formatCount,
+  formatLatencyPairMs,
   formatPercent,
   formatRatio,
   formatRound4Note,
+  formatUsdPerReview,
 } from './eval-page'
 import { routeForPath } from './landing'
 import { isPublicNavActive, PUBLIC_FOOTER_COLUMNS, PUBLIC_NAV_ITEMS } from './public-chrome'
@@ -232,6 +235,29 @@ describe('/eval routing and public chrome wiring', () => {
       label: 'Evaluation Results',
       href: '/eval',
     })
+  })
+})
+
+describe('retrieval upgrade 4-config benchmark (A/B/C/D)', () => {
+  it('publishes all 4 honest configs with only winning Config B turned ON', () => {
+    const rb = EVAL_RESULTS.retrieval_upgrade_benchmark
+    expect(rb).toBeDefined()
+    expect(rb!.held_out_isolated).toBe(true)
+    expect(rb!.held_out_bugs).toBe(12)
+    expect(rb!.clean_traps).toBe(4)
+    expect(rb!.configs.map((c) => c.id)).toEqual(['A', 'B', 'C', 'D'])
+
+    const rows = buildRetrievalUpgradeTableRows(rb!)
+    expect(rows).toHaveLength(4)
+    expect(rows[0]!.cells[1]).toBe('3/12 (25%)')
+    expect(rows[1]!.cells[1]).toBe('7/12 (58.3%)')
+    expect(rows[1]!.className).toBe('is-highlighted')
+    expect(rows[1]!.cells[7]).toContain('ON')
+    expect(rows[2]!.cells[7]).toContain('OFF')
+    expect(rows[3]!.cells[7]).toContain('OFF')
+    expect(formatUsdPerReview(0.000005)).toBe('$0.000005')
+    expect(formatUsdPerReview(0.145519)).toBe('$0.1455')
+    expect(formatLatencyPairMs(3005, 5353)).toBe('3.0s / 5.4s')
   })
 })
 
