@@ -66,6 +66,18 @@ services:
       VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD: "${VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD:-5.00}"
       VERIFORGE_RETRIEVAL_ALERT_RATIO: "${VERIFORGE_RETRIEVAL_ALERT_RATIO:-0.80}"
       VERIFORGE_RETRIEVAL_COST_LEDGER_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json"
+      # Optional cross-encoder reranker stage (default OFF). The default URL
+      # keeps candidate scoring strictly local on internal platform_net; overriding
+      # VERIFORGE_BUGBANK_RERANK_URL to a remote HTTPS endpoint sends minimized
+      # excerpts to that host. Fails open to embedding recall order on error/timeout.
+      VERIFORGE_BUGBANK_RERANK_ENABLED: "${VERIFORGE_BUGBANK_RERANK_ENABLED:-false}"
+      VERIFORGE_BUGBANK_RERANK_URL: "${VERIFORGE_BUGBANK_RERANK_URL:-http://reranker:8092/v1/rerank}"
+      VERIFORGE_BUGBANK_RERANK_MODEL: "${VERIFORGE_BUGBANK_RERANK_MODEL:-qwen3-reranker-0.6b}"
+      VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS: "${VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS:-30000}"
+      VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES: "${VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES:-50}"
+      VERIFORGE_BUGBANK_RERANK_MIN_SCORE: "${VERIFORGE_BUGBANK_RERANK_MIN_SCORE:-0.05}"
+      VERIFORGE_BUGBANK_RERANK_API_KEY_FILE: "${VERIFORGE_BUGBANK_RERANK_API_KEY_FILE:-}"
+      VERIFORGE_BUGBANK_RERANK_API_KEY: "${VERIFORGE_BUGBANK_RERANK_API_KEY:-}"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded
@@ -254,6 +266,44 @@ services:
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     mem_limit: 256m
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+  reranker:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b5197d09c3a2c93bd2b8348b4e9c1080975213ed101f3af1b96276f27ab9a30b
+    profiles: ["reranker"]
+    command:
+      - -m
+      - /models/qwen3-reranker-0.6b-q8_0.gguf
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8092"
+      - --reranking
+      - --pooling
+      - rank
+      - --ctx-size
+      - "2048"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "2048"
+      - -np
+      - "1"
+      - -t
+      - "6"
+      - -fa
+      - "on"
+    volumes:
+      - "${VERIFORGE_MODELS_DIR:-/var/lib/veriforge/models}:/models:ro"
+    expose: ["8092"]
+    # Strictly internal: candidate scoring never leaves the droplet.
+    networks: [platform_net]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    cpus: 6.0
     logging:
       driver: local
       options: {max-size: "10m", max-file: "3"}

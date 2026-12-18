@@ -49,3 +49,12 @@ veriforge-platform build-embed-index \
 ```
 
 By default `--incremental=true` reuses vectors for unchanged pattern hashes so subsequent bank waves only embed newly added or edited patterns.
+
+## Local Cross-Encoder Reranker (Lane 2)
+
+`Qwen3-Reranker-0.6B` (Apache-2.0, Q8_0 GGUF ~610 MB) runs locally via `ghcr.io/ggml-org/llama.cpp:server` on the internal `platform_net` Docker network (no host port exposure, no internet egress). It sits behind the `bugbank.Reranker` Go interface so a hosted 0G reranker API can swap in later without redesign. Local reranking has zero per-call API cost and is therefore not metered by `CostGuard` (if a paid remote reranker endpoint is configured later via `VERIFORGE_BUGBANK_RERANK_URL`, meter it separately or disable via `VERIFORGE_BUGBANK_RERANK_ENABLED=false`).
+
+- **Default OFF & Model Provisioning:** Controlled by `VERIFORGE_BUGBANK_RERANK_ENABLED=false` and Compose profile `--profile reranker`. Before starting `--profile reranker` on a fresh host, place `qwen3-reranker-0.6b-q8_0.gguf` (from `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`, Apache-2.0) in `${VERIFORGE_MODELS_DIR:-/var/lib/veriforge/models}/qwen3-reranker-0.6b-q8_0.gguf`.
+- **Pipeline:** Recalls up to `VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES` (default `50`) from the upstream embedder, scores them locally against the minimized diff query, filters below `VERIFORGE_BUGBANK_RERANK_MIN_SCORE` (`0.05`), and selects the top-5 bounded hints labelled `0g-embed+rerank` or `local+rerank`.
+- **Fail-open:** Any timeout (`VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS`, default `30000`), HTTP error, redirect, or empty score list falls back immediately to the upstream embedding recall order.
+

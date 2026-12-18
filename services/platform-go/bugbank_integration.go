@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
@@ -294,37 +295,44 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 		return
 	}
 	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(getenv)
-	if !zeroGCfg.Enabled {
-		return
+	if zeroGCfg.Enabled {
+		datasetDir := eval.DatasetDirFromEnv(getenv)
+		indexPath := strings.TrimSpace(zeroGCfg.IndexPath)
+		if indexPath == "" && datasetDir != "" {
+			safeModel := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(zeroGCfg.Model)
+			indexPath = filepath.Join(datasetDir, "bugbank-index", safeModel+".vfidx")
+		}
+		if indexPath == "" {
+			log.Printf("veriforge platform: 0G embedding enabled but index path is empty; failing open to local retrieval")
+		} else if index, err := bugbank.LoadEmbeddingIndex(indexPath); err != nil {
+			log.Printf("veriforge platform: 0G embedding index load failed (%s), failing open to local retrieval: %s",
+				sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
+		} else {
+			if costGuard == nil {
+				costGuard = newRetrievalCostGuardFromEnv(getenv)
+			}
+			if client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, nil); err != nil {
+				log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
+					sanitizeForLog(err.Error()))
+			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
+				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, monthly_cap=$%.2f)",
+					sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, costGuard.BudgetUSD())
+			}
+		}
 	}
-	datasetDir := eval.DatasetDirFromEnv(getenv)
-	indexPath := strings.TrimSpace(zeroGCfg.IndexPath)
-	if indexPath == "" && datasetDir != "" {
-		safeModel := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(zeroGCfg.Model)
-		indexPath = filepath.Join(datasetDir, "bugbank-index", safeModel+".vfidx")
+
+	rerankCfg := bugbank.RerankConfigFromEnv(getenv)
+	if rerankCfg.Enabled {
+		reranker, err := bugbank.NewHTTPReranker(rerankCfg, nil)
+		if err != nil {
+			log.Printf("veriforge platform: local reranker init failed, failing open to recall order: %s",
+				sanitizeForLog(err.Error()))
+		} else {
+			retriever.SetReranker(reranker, rerankCfg.MaxCandidates, rerankCfg.MinScore)
+			log.Printf("veriforge platform: cross-encoder reranker enabled (model=%s, max_candidates=%d, min_score=%.2f, timeout=%s)",
+				sanitizeForLog(reranker.Name()), rerankCfg.MaxCandidates, rerankCfg.MinScore, rerankCfg.Timeout)
+		}
 	}
-	if indexPath == "" {
-		log.Printf("veriforge platform: 0G embedding enabled but index path is empty; failing open to local retrieval")
-		return
-	}
-	index, err := bugbank.LoadEmbeddingIndex(indexPath)
-	if err != nil {
-		log.Printf("veriforge platform: 0G embedding index load failed (%s), failing open to local retrieval: %s",
-			sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
-		return
-	}
-	if costGuard == nil {
-		costGuard = newRetrievalCostGuardFromEnv(getenv)
-	}
-	client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, nil)
-	if err != nil {
-		log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
-			sanitizeForLog(err.Error()))
-		return
-	}
-	retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK)
-	log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, monthly_cap=$%.2f)",
-		sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, costGuard.BudgetUSD())
 }
 
 func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.Entry, error)) *bugbank.Retriever {
@@ -446,6 +454,21 @@ func (w *reviewWorker) attachBugBankHintsWithEntries(ctx context.Context, job Re
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// Reserve the majority of the review context deadline for AI analysis:
+	// cap pre-model retrieval to at most 25% of remaining parent budget when
+	// the parent context has a deadline.
+	retrievalCtx := ctx
+	var cancelRetrieval context.CancelFunc
+	if dl, ok := ctx.Deadline(); ok {
+		if rem := time.Until(dl); rem > 0 {
+			budget := rem / 4
+			if budget < 200*time.Millisecond {
+				budget = rem / 2
+			}
+			retrievalCtx, cancelRetrieval = context.WithTimeout(ctx, budget)
+			defer cancelRetrieval()
+		}
+	}
 	items := make([]bugbank.QueryItem, len(job.Contents))
 	for i, item := range job.Contents {
 		path := item.Path
@@ -454,7 +477,7 @@ func (w *reviewWorker) attachBugBankHintsWithEntries(ctx context.Context, job Re
 		}
 		items[i] = bugbank.QueryItem{Path: path, Content: item.Content, Kind: job.contentKind}
 	}
-	res := retriever.RetrieveWithContext(ctx, items)
+	res := retriever.RetrieveWithContext(retrievalCtx, items)
 	if res.FallbackReason != "" {
 		log.Printf("veriforge platform: bug-bank retrieval fallback=%s effective_source=%s entries=%d",
 			sanitizeForLog(res.FallbackReason), sanitizeForLog(res.Source), len(res.Entries))
