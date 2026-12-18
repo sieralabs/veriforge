@@ -110,6 +110,7 @@ type indexedEntry struct {
 	tokens      int
 	vector      []float32
 	contentHash string
+	codeTokens  []string
 }
 
 // Retriever performs language-filtered cosine similarity retrieval over
@@ -119,16 +120,18 @@ type Retriever struct {
 	embedder      Embedder
 	byLanguage    map[string][]indexedEntry
 	byID          map[string]indexedEntry
+	idf           map[string]float64
 	totalEntries  int
 	minSimilarity float64
 	maxEntries    int
 	maxTokens     int
 
 	// Optional neural embedding recall layer (flag-gated, fail-open to local).
-	zeroGEmbedder QueryEmbedder
-	zeroGIndex    *EmbeddingIndex
-	zeroGMinSim   float64
-	zeroGTopK     int
+	zeroGEmbedder       QueryEmbedder
+	zeroGIndex          *EmbeddingIndex
+	zeroGMinSim         float64
+	zeroGTopK           int
+	hybridRerankEnabled bool
 
 	// Optional cross-encoder reranker stage (flag-gated, fail-open to recall order).
 	reranker            Reranker
@@ -159,6 +162,7 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 
 	byLang := make(map[string][]indexedEntry)
 	byID := make(map[string]indexedEntry, len(entries))
+	allIndexed := make([]indexedEntry, 0, len(entries))
 	seenIDs := make(map[string]bool)
 	total := 0
 
@@ -204,9 +208,11 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 			tokens:      tokens,
 			vector:      vec,
 			contentHash: EntryContentHash(stored),
+			codeTokens:  extractCodeSymbolTokens(hint.Class + " " + hint.Trigger + " " + hint.GuardMissing + " " + hint.RootCause),
 		}
 		byLang[stored.Language] = append(byLang[stored.Language], ie)
 		byID[stored.ID] = ie
+		allIndexed = append(allIndexed, ie)
 		total++
 	}
 
@@ -214,11 +220,22 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 		embedder:      embedder,
 		byLanguage:    byLang,
 		byID:          byID,
+		idf:           buildCorpusIDF(allIndexed),
 		totalEntries:  total,
 		minSimilarity: minSimilarity,
 		maxEntries:    maxEntries,
 		maxTokens:     maxTokens,
 	}
+}
+
+// SetHybridRerankEnabled toggles zero-cost deterministic IDF-BM25 + RRF
+// code-symbol fusion over 0G embedding recall candidates. Must be called
+// during initialization before concurrent use.
+func (r *Retriever) SetHybridRerankEnabled(enabled bool) {
+	if r == nil {
+		return
+	}
+	r.hybridRerankEnabled = enabled
 }
 
 // SetZeroGEmbedding attaches an optional pre-computed 0G embedding index and
@@ -515,6 +532,13 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	candidates, source, fallbackReason := r.RecallCandidatesWithContext(ctx, items, topK)
 	if fallbackReason != "" {
 		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%q)", sanitizeReasonForLog(fallbackReason))
+	}
+	if r.hybridRerankEnabled && source == SourceZeroGEmbed && len(candidates) > 1 {
+		reranked := r.hybridRerankCandidates(items, candidates)
+		if len(reranked) > 0 && reranked[0].Source == SourceZeroGEmbedHybrid {
+			candidates = reranked
+			source = SourceZeroGEmbedHybrid
+		}
 	}
 	upstreamCandidates := candidates
 	upstreamSource := source
