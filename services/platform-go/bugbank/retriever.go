@@ -636,6 +636,7 @@ func (r *Retriever) mergeZeroGMHints(
 	}
 
 	merged := append([]RetrievedEntry(nil), base.Entries...)
+	primaryLen := len(base.Entries)
 	totalTokens := base.TotalTokens
 	added := 0
 	var replacements []RetrievedEntry
@@ -656,14 +657,14 @@ func (r *Retriever) mergeZeroGMHints(
 			}
 			continue
 		}
-		// When primary already filled all maxEntries slots, allow up to
-		// min(zeroGMMaxHints, maxEntries-2) novel 0GM entries to replace the
-		// lowest-ranked primary tail slots while preserving strongest-first order.
-		maxReplace := min(r.zeroGMMaxHints, max(0, r.maxEntries-2))
+		// When all maxEntries slots are filled, replace ONLY trailing entries
+		// from the original primary span (never newly appended memory hits)
+		// while preserving strongest-first order.
+		maxReplace := min(r.zeroGMMaxHints-added+len(replacements), max(0, primaryLen-2))
 		if len(replacements) >= maxReplace {
 			break
 		}
-		replaceIdx := len(merged) - 1 - len(replacements)
+		replaceIdx := primaryLen - 1 - len(replacements)
 		if replaceIdx < 0 {
 			break
 		}
@@ -676,8 +677,10 @@ func (r *Retriever) mergeZeroGMHints(
 		}
 	}
 	if len(replacements) > 0 {
-		startIdx := len(merged) - len(replacements)
-		copy(merged[startIdx:], replacements)
+		startIdx := primaryLen - len(replacements)
+		// Preserve any memory hits that were appended after primaryLen by
+		// writing replacements into the tail of the primary span.
+		copy(merged[startIdx:primaryLen], replacements)
 	}
 	if added == 0 {
 		return base

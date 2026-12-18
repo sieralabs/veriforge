@@ -62,6 +62,10 @@ func runSyncZeroGMMemory(args []string) int {
 		}
 		return 2
 	}
+	explicitFlags := make(map[string]bool)
+	flags.Visit(func(f *flag.Flag) {
+		explicitFlags[f.Name] = true
+	})
 
 	outState := strings.TrimSpace(*statePath)
 	if outState == "" && datasetDir != "" {
@@ -74,6 +78,20 @@ func runSyncZeroGMMemory(args []string) int {
 	if *targetTokens < bugbank.ZeroGMCompactionThreshold {
 		fmt.Fprintf(os.Stderr, "sync-0gm-memory: --target-tokens must be >= %d to trigger 0GM compaction\n", bugbank.ZeroGMCompactionThreshold)
 		return 2
+	}
+	// Keep flush HTTP timeout strictly below CostGuard's 15-minute reservation lease.
+	if *timeoutMs < 500 || *timeoutMs > 600000 {
+		fmt.Fprintln(os.Stderr, "sync-0gm-memory: --timeout-ms must be between 500 and 600000")
+		return 2
+	}
+
+	if !*dryRun {
+		unlockSync, lockErr := bugbank.AcquireFileLock(context.Background(), outState, 5*time.Second)
+		if lockErr != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: another sync holds checkpoint lock for %q: %v\n", outState, lockErr)
+			return 1
+		}
+		defer unlockSync()
 	}
 
 	dirEntries, skips, err := bugbank.LoadProductionDir(*prodDir)
@@ -101,10 +119,13 @@ func runSyncZeroGMMemory(args []string) int {
 	}
 
 	// Re-resolve 0GM config against the FINAL --base-url / --api-key-file flags
-	// so shared 0G credentials are NEVER forwarded to a different --base-url.
+	// so shared 0G credentials are NEVER forwarded to a different --base-url,
+	// while honoring an explicitly passed --api-key-file even when its path
+	// matches the inherited default.
 	finalBaseURL := strings.TrimRight(strings.TrimSpace(*baseURL), "/")
 	finalModel := strings.TrimSpace(*model)
 	explicitKeyFile := strings.TrimSpace(*apiKeyFile)
+	hasExplicitKeyFile := explicitFlags["api-key-file"] && explicitKeyFile != ""
 	resolvedCfg := bugbank.ZeroGMConfigFromEnv(func(k string) string {
 		switch k {
 		case "VERIFORGE_BUGBANK_0GM_BASE_URL":
@@ -112,7 +133,7 @@ func runSyncZeroGMMemory(args []string) int {
 		case "VERIFORGE_BUGBANK_0GM_MODEL":
 			return finalModel
 		case "VERIFORGE_BUGBANK_0GM_API_KEY_FILE":
-			if explicitKeyFile != "" && explicitKeyFile != defaultCfg.APIKeyFile {
+			if hasExplicitKeyFile {
 				return explicitKeyFile
 			}
 			return os.Getenv(k)
@@ -120,7 +141,7 @@ func runSyncZeroGMMemory(args []string) int {
 			return os.Getenv(k)
 		}
 	})
-	if explicitKeyFile != "" && explicitKeyFile != defaultCfg.APIKeyFile {
+	if hasExplicitKeyFile {
 		resolvedCfg.APIKeyFile = explicitKeyFile
 		resolvedCfg.APIKey = ""
 	}
@@ -141,8 +162,9 @@ func runSyncZeroGMMemory(args []string) int {
 		resolvedLedger = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
 	}
 	var client *bugbank.ZeroGMClient
+	var costGuard *bugbank.CostGuard
 	if !*dryRun {
-		costGuard := bugbank.NewCostGuard(bugbank.CostGuardConfig{
+		costGuard = bugbank.NewCostGuard(bugbank.CostGuardConfig{
 			MonthlyBudgetUSD: *budgetUSD,
 			AlertRatio:       defaultCost.AlertRatio,
 			LedgerPath:       resolvedLedger,
@@ -223,11 +245,19 @@ func runSyncZeroGMMemory(args []string) int {
 	}
 
 	uncompacted := 0
-	if !*dryRun && len(batches) > 0 {
+	if !*dryRun {
+		// Refuse to bill a standalone batch below 0GM-2.0's 65,536-token
+		// compaction threshold before making any network call.
+		if len(batches) == 1 && batches[0].EstimatedTokens < bugbank.ZeroGMCompactionThreshold {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: single pending batch (%d est. tokens) is below 0GM-2.0 compaction threshold (%d); refusing to bill uncompactable flush (re-run with --force-renew to compact full bank)\n",
+				batches[0].EstimatedTokens, bugbank.ZeroGMCompactionThreshold)
+			return 1
+		}
 		ctx := context.Background()
 		for i, batch := range batches {
 			res, flushErr := client.FlushBatch(ctx, batch)
 			if flushErr != nil {
+				_ = costGuard.FlushPending(ctx)
 				fmt.Fprintf(os.Stderr, "sync-0gm-memory: flush %d/%d failed: %v\n", i+1, len(batches), flushErr)
 				return 1
 			}
@@ -238,7 +268,7 @@ func runSyncZeroGMMemory(args []string) int {
 				state.MemoryID = res.MemoryID
 				summary.MemoryID = res.MemoryID
 			}
-			// Mark entries as persisted ONLY when 0GM-2.0 confirmed auto_compact
+			// Mark entries as persisted ONLY when 0GM-2.0 confirmed full auto_compact
 			// archival. Keep RenewalDueAt unchanged until ALL planned batches
 			// complete so an interrupted renewal stays overdue on retry.
 			if res.Compacted {
@@ -261,6 +291,7 @@ func runSyncZeroGMMemory(args []string) int {
 				state.TotalListCostUSD += res.ListCostUSD
 				state.LastFlushedAt = now.Format(time.RFC3339)
 				if err := state.Save(outState); err != nil {
+					_ = costGuard.FlushPending(ctx)
 					fmt.Fprintf(os.Stderr, "sync-0gm-memory: save sync state: %v\n", err)
 					return 1
 				}
@@ -268,7 +299,15 @@ func runSyncZeroGMMemory(args []string) int {
 				uncompacted++
 			}
 		}
-		if uncompacted == 0 {
+		// Ensure all billed charges reach the durable ledger before exiting.
+		if flushErr := costGuard.FlushPending(ctx); flushErr != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: warning: failed to flush pending cost ledger: %v\n", flushErr)
+			return 1
+		}
+		// Finalize renewal when all batches succeeded — including retry runs
+		// where every entry was already recorded in RenewalInProgressHashes
+		// (len(batches) == 0) after an earlier final-save error.
+		if uncompacted == 0 && (len(batches) > 0 || (renewing && len(state.RenewalInProgressHashes) > 0)) {
 			if renewing {
 				state.SyncedEntryHashes = state.RenewalInProgressHashes
 				state.RenewalInProgressHashes = make(map[string]string)

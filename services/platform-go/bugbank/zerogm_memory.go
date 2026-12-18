@@ -581,8 +581,11 @@ func (c *ZeroGMClient) RecallPatternIDs(
 	var reservation *BudgetReservation
 	if c.costGuard != nil {
 		var ok bool
-		reservation, ok = c.costGuard.Reserve(SourceZeroGM, upperCost)
+		reservation, ok = c.costGuard.ReserveContext(ctx, SourceZeroGM, upperCost)
 		if !ok {
+			if err := ctx.Err(); err != nil {
+				return nil, 0, 0, fmt.Errorf("0GM recall canceled during budget admission: %w", err)
+			}
 			return nil, 0, 0, errors.New("0GM recall blocked by monthly cost guard cap")
 		}
 	}
@@ -719,8 +722,11 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	var reservation *BudgetReservation
 	if c.costGuard != nil {
 		var ok bool
-		reservation, ok = c.costGuard.Reserve(SourceZeroGM, upperCost)
+		reservation, ok = c.costGuard.ReserveContext(ctx, SourceZeroGM, upperCost)
 		if !ok {
+			if err := ctx.Err(); err != nil {
+				return ZeroGMFlushResult{}, fmt.Errorf("0GM batch flush canceled during budget admission: %w", err)
+			}
 			return ZeroGMFlushResult{}, errors.New("0GM batch flush blocked by monthly cost guard cap")
 		}
 	}
@@ -741,9 +747,10 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 		return ZeroGMFlushResult{}, err
 	}
 
+	canonicalEstimate := max(recomputedTokens, batch.EstimatedTokens)
 	inTok := parsed.Usage.PromptTokens
 	if inTok <= 0 {
-		inTok = batch.EstimatedTokens
+		inTok = canonicalEstimate
 	}
 	outTok := parsed.Usage.CompletionTokens
 	if outTok <= 0 {
@@ -759,11 +766,10 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 		compactStatus = parsed.MSA.AutoCompact.Status
 		activePromptTok = parsed.MSA.AutoCompact.ActivePromptTokens
 		newlyArchived = parsed.MSA.AutoCompact.NewlyArchivedMessages
-		if newlyArchived > 0 {
-			// Post-compaction usage.prompt_tokens reflects only active turns,
-			// so charge memory write tokens at max(reported, estimated) to
-			// avoid under-counting compacted memory writes.
-			memWriteTok = max(memWriteTok, max(inTok, batch.EstimatedTokens))
+		if newlyArchived > 0 && memWriteTok <= 0 {
+			// Fall back to estimated write tokens ONLY when the provider omits
+			// usage.memory_write_tokens on a compacted response.
+			memWriteTok = max(inTok, canonicalEstimate)
 		}
 	}
 	renewalTok := max(parsed.Usage.MemoryExtensionTokens, 0)
@@ -960,6 +966,10 @@ func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, err
 				}
 				return out, nil
 			}
+		} else if strings.Contains(trimmed[start:end+1], `"matches"`) {
+			// Malformed JSON envelope that attempted a "matches" payload must
+			// fail cleanly rather than resurrecting rejected IDs via prose regex.
+			return nil, errors.New("0GM recall returned malformed matches JSON")
 		}
 	}
 

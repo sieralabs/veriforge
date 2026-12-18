@@ -1,9 +1,11 @@
 package bugbank
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math"
@@ -128,6 +130,7 @@ type CostGuard struct {
 	reservedUSD        float64
 	byLayerUSD         map[string]float64
 	activeReservations map[string]persistedReservation
+	pendingReleases    map[string]struct{}
 	pendingByMonth     map[string]float64
 	pendingByMonthLay  map[string]map[string]float64
 	alertEmitted       bool
@@ -181,6 +184,7 @@ func newCostGuardWithClock(
 		month:              nowFn().UTC().Format("2006-01"),
 		byLayerUSD:         make(map[string]float64),
 		activeReservations: make(map[string]persistedReservation),
+		pendingReleases:    make(map[string]struct{}),
 		pendingByMonth:     make(map[string]float64),
 		pendingByMonthLay:  make(map[string]map[string]float64),
 		nowFn:              nowFn,
@@ -221,6 +225,12 @@ func (g *CostGuard) addPendingLocked(month, layer string, amountUSD float64) {
 			g.pendingByMonthLay[month] = make(map[string]float64)
 		}
 		g.pendingByMonthLay[month][layer] += amountUSD
+	}
+}
+
+func (g *CostGuard) applyPendingReleasesLocked() {
+	for id := range g.pendingReleases {
+		delete(g.activeReservations, id)
 	}
 }
 
@@ -284,8 +294,20 @@ func (g *CostGuard) Allow(estimatedUSD float64) bool {
 // billable request starts. Callers must call either Settle(actualUSD) or
 // Release() on the returned reservation.
 func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservation, bool) {
+	return g.ReserveContext(context.Background(), layer, maxCostUSD)
+}
+
+// ReserveContext atomically checks and reserves maxCostUSD while honoring ctx
+// deadlines during cross-process ledger lock acquisition.
+func (g *CostGuard) ReserveContext(ctx context.Context, layer string, maxCostUSD float64) (*BudgetReservation, bool) {
 	if g == nil {
 		return &BudgetReservation{}, true
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if ctx.Err() != nil {
+		return nil, false
 	}
 	if maxCostUSD < 0 || math.IsNaN(maxCostUSD) || math.IsInf(maxCostUSD, 0) {
 		return nil, false
@@ -296,11 +318,11 @@ func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservatio
 		return nil, false
 	}
 	if g.ledgerPath != "" {
-		unlock, err := acquireLedgerFileLock(g.ledgerPath)
+		unlock, err := acquireLedgerFileLockWithContext(ctx, g.ledgerPath, ledgerLockWaitLimit)
 		if err != nil {
-			// Treat lock contention as a transient rejection; do not permanently
-			// disable paid retrieval until restart.
-			log.Printf("veriforge retrieval cost-guard: ledger lock contention on reserve, rejecting call transiently: %v", err)
+			// Treat lock contention/cancellation as a transient rejection; do not
+			// permanently disable paid retrieval until restart.
+			log.Printf("veriforge retrieval cost-guard: ledger lock unavailable on reserve, rejecting call transiently: %v", err)
 			return nil, false
 		}
 		defer unlock()
@@ -308,6 +330,7 @@ func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservatio
 		if !g.loadLocked() || g.durableUnavailable {
 			return nil, false
 		}
+		g.applyPendingReleasesLocked()
 	} else {
 		g.rollMonthLocked()
 	}
@@ -330,6 +353,7 @@ func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservatio
 			log.Printf("veriforge retrieval cost-guard: ledger persist failed on reserve, disabling paid retrieval: %v", err)
 			return nil, false
 		}
+		clear(g.pendingReleases)
 	}
 	return &BudgetReservation{
 		id:          resID,
@@ -378,11 +402,12 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 			return
 		}
 
-		unlock, lockErr := acquireLedgerFileLock(g.ledgerPath)
+		unlock, lockErr := acquireLedgerFileLockWithContext(context.Background(), g.ledgerPath, settleLockWaitLimit)
 		if lockErr != nil {
 			// Retain unpersisted delta tagged by current accounting month and
-			// do NOT write unlocked or permanently sticky-disable on transient contention.
+			// queue reservation ID for deletion on the next locked ledger write.
 			curMonth := g.nowFn().UTC().Format("2006-01")
+			g.pendingReleases[r.id] = struct{}{}
 			delete(g.activeReservations, r.id)
 			g.pruneReservationsLocked()
 			if validActual {
@@ -396,6 +421,7 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 		g.rollMonthLocked()
 		if !g.loadLocked() {
 			// Reload failed: retain delta in memory and never overwrite ledger.
+			g.pendingReleases[r.id] = struct{}{}
 			delete(g.activeReservations, r.id)
 			g.pruneReservationsLocked()
 			if validActual {
@@ -403,6 +429,7 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 			}
 			return
 		}
+		g.applyPendingReleasesLocked()
 		delete(g.activeReservations, r.id)
 		g.pruneReservationsLocked()
 		prevSpent := g.spentUSD
@@ -440,6 +467,7 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 		}
 		delete(g.pendingByMonth, g.month)
 		delete(g.pendingByMonthLay, g.month)
+		clear(g.pendingReleases)
 		if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
 			g.alertEmitted = true
 			shouldAlert = true
@@ -473,8 +501,9 @@ func (r *BudgetReservation) Release() {
 		g.pruneReservationsLocked()
 		return
 	}
-	unlock, lockErr := acquireLedgerFileLock(g.ledgerPath)
+	unlock, lockErr := acquireLedgerFileLockWithContext(context.Background(), g.ledgerPath, ledgerLockWaitLimit)
 	if lockErr != nil {
+		g.pendingReleases[r.id] = struct{}{}
 		delete(g.activeReservations, r.id)
 		g.pruneReservationsLocked()
 		return
@@ -482,13 +511,63 @@ func (r *BudgetReservation) Release() {
 	defer unlock()
 	g.rollMonthLocked()
 	if !g.loadLocked() {
+		g.pendingReleases[r.id] = struct{}{}
 		delete(g.activeReservations, r.id)
 		g.pruneReservationsLocked()
 		return
 	}
+	g.applyPendingReleasesLocked()
 	delete(g.activeReservations, r.id)
 	g.pruneReservationsLocked()
-	_ = g.saveLocked()
+	if err := g.saveLocked(); err != nil {
+		g.pendingReleases[r.id] = struct{}{}
+		return
+	}
+	clear(g.pendingReleases)
+}
+
+// FlushPending attempts to persist any buffered spend deltas or pending
+// reservation releases to the durable ledger before a CLI command exits.
+func (g *CostGuard) FlushPending(ctx context.Context) error {
+	if g == nil || g.ledgerPath == "" {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.rollMonthLocked()
+	pendingUSD := g.pendingByMonth[g.month]
+	if pendingUSD <= 0 && len(g.pendingReleases) == 0 {
+		return nil
+	}
+	unlock, err := acquireLedgerFileLockWithContext(ctx, g.ledgerPath, settleLockWaitLimit)
+	if err != nil {
+		return fmt.Errorf("flush pending cost ledger lock: %w", err)
+	}
+	defer unlock()
+	if !g.loadLocked() {
+		return errors.New("flush pending cost ledger: durable ledger unreadable")
+	}
+	g.applyPendingReleasesLocked()
+	g.pruneReservationsLocked()
+	prevSpent := g.spentUSD
+	prevByLayer := make(map[string]float64, len(g.byLayerUSD))
+	for k, v := range g.byLayerUSD {
+		prevByLayer[k] = v
+	}
+	g.spentUSD += pendingUSD
+	for k, v := range g.pendingByMonthLay[g.month] {
+		g.byLayerUSD[k] += v
+	}
+	if err := g.saveLocked(); err != nil {
+		g.spentUSD = prevSpent
+		g.byLayerUSD = prevByLayer
+		g.durableUnavailable = true
+		return fmt.Errorf("flush pending cost ledger save: %w", err)
+	}
+	delete(g.pendingByMonth, g.month)
+	delete(g.pendingByMonthLay, g.month)
+	clear(g.pendingReleases)
+	return nil
 }
 
 // Record records actual (or estimated) list-price spend for layer, emits the
@@ -555,6 +634,7 @@ func (g *CostGuard) Record(layer string, costUSD float64) {
 		}
 		delete(g.pendingByMonth, g.month)
 		delete(g.pendingByMonthLay, g.month)
+		clear(g.pendingReleases)
 		if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
 			g.alertEmitted = true
 			shouldAlert = true
@@ -656,6 +736,11 @@ func (g *CostGuard) loadLocked() bool {
 
 func (g *CostGuard) probeWritableLocked() {
 	if g.ledgerPath == "" || g.durableUnavailable {
+		return
+	}
+	if !ledgerLockSupported {
+		g.durableUnavailable = true
+		log.Printf("veriforge retrieval cost-guard: cross-process ledger locking unsupported on this platform, disabling paid retrieval for ledger %q", g.ledgerPath)
 		return
 	}
 	dir := filepath.Dir(g.ledgerPath)
