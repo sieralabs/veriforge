@@ -972,6 +972,11 @@ func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, err
 			return nil, errors.New("0GM recall returned malformed matches JSON")
 		}
 	}
+	if strings.Contains(trimmed, `"matches"`) {
+		// Guard truncated JSON envelopes (e.g., missing closing brace) from
+		// leaking rejected/partial matches into the prose regex fallback.
+		return nil, errors.New("0GM recall returned truncated matches JSON")
+	}
 
 	// Fallback when 0GM-2.0 answers in prose citing exact archived pb-* IDs
 	// (every returned ID is still strictly verified against local r.byID).

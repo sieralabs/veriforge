@@ -338,6 +338,19 @@ func (g *CostGuard) ReserveContext(ctx context.Context, layer string, maxCostUSD
 	if g.spentUSD+g.currentPendingUSDLocked()+g.reservedUSD+maxCostUSD > g.budgetUSD {
 		return nil, false
 	}
+	prevSpent := g.spentUSD
+	prevByLayer := make(map[string]float64, len(g.byLayerUSD))
+	for k, v := range g.byLayerUSD {
+		prevByLayer[k] = v
+	}
+	if pending := g.pendingByMonth[g.month]; pending > 0 {
+		// Persist buffered spend in the same locked write as queued reservation
+		// removals so other processes never see a removed reservation without its charge.
+		g.spentUSD += pending
+		for k, v := range g.pendingByMonthLay[g.month] {
+			g.byLayerUSD[k] += v
+		}
+	}
 	resID := newReservationID()
 	g.activeReservations[resID] = persistedReservation{
 		Layer:     layer,
@@ -347,12 +360,16 @@ func (g *CostGuard) ReserveContext(ctx context.Context, layer string, maxCostUSD
 	g.pruneReservationsLocked()
 	if g.ledgerPath != "" {
 		if err := g.saveLocked(); err != nil {
+			g.spentUSD = prevSpent
+			g.byLayerUSD = prevByLayer
 			delete(g.activeReservations, resID)
 			g.pruneReservationsLocked()
 			g.durableUnavailable = true
 			log.Printf("veriforge retrieval cost-guard: ledger persist failed on reserve, disabling paid retrieval: %v", err)
 			return nil, false
 		}
+		delete(g.pendingByMonth, g.month)
+		delete(g.pendingByMonthLay, g.month)
 		clear(g.pendingReleases)
 	}
 	return &BudgetReservation{
@@ -519,10 +536,26 @@ func (r *BudgetReservation) Release() {
 	g.applyPendingReleasesLocked()
 	delete(g.activeReservations, r.id)
 	g.pruneReservationsLocked()
+	prevSpent := g.spentUSD
+	prevByLayer := make(map[string]float64, len(g.byLayerUSD))
+	for k, v := range g.byLayerUSD {
+		prevByLayer[k] = v
+	}
+	if pending := g.pendingByMonth[g.month]; pending > 0 {
+		// Flush buffered spend alongside queued reservation deletions.
+		g.spentUSD += pending
+		for k, v := range g.pendingByMonthLay[g.month] {
+			g.byLayerUSD[k] += v
+		}
+	}
 	if err := g.saveLocked(); err != nil {
+		g.spentUSD = prevSpent
+		g.byLayerUSD = prevByLayer
 		g.pendingReleases[r.id] = struct{}{}
 		return
 	}
+	delete(g.pendingByMonth, g.month)
+	delete(g.pendingByMonthLay, g.month)
 	clear(g.pendingReleases)
 }
 
@@ -534,9 +567,7 @@ func (g *CostGuard) FlushPending(ctx context.Context) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.rollMonthLocked()
-	pendingUSD := g.pendingByMonth[g.month]
-	if pendingUSD <= 0 && len(g.pendingReleases) == 0 {
+	if len(g.pendingByMonth) == 0 && len(g.pendingReleases) == 0 {
 		return nil
 	}
 	unlock, err := acquireLedgerFileLockWithContext(ctx, g.ledgerPath, settleLockWaitLimit)
@@ -544,6 +575,13 @@ func (g *CostGuard) FlushPending(ctx context.Context) error {
 		return fmt.Errorf("flush pending cost ledger lock: %w", err)
 	}
 	defer unlock()
+	// Select the accounting month strictly AFTER acquiring the file lock so a
+	// lock wait spanning UTC month rollover never overwrites the new month's ledger.
+	g.rollMonthLocked()
+	pendingUSD := g.pendingByMonth[g.month]
+	if pendingUSD <= 0 && len(g.pendingReleases) == 0 {
+		return nil
+	}
 	if !g.loadLocked() {
 		return errors.New("flush pending cost ledger: durable ledger unreadable")
 	}
@@ -610,6 +648,8 @@ func (g *CostGuard) Record(layer string, costUSD float64) {
 			g.addPendingLocked(g.month, layer, costUSD)
 			return
 		}
+		g.applyPendingReleasesLocked()
+		g.pruneReservationsLocked()
 		prevSpent := g.spentUSD
 		prevAlert := g.alertEmitted
 		prevByLayer := make(map[string]float64, len(g.byLayerUSD))

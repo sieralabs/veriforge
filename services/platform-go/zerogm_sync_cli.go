@@ -193,12 +193,22 @@ func runSyncZeroGMMemory(args []string) int {
 
 	// Automatically re-sync all patterns once the 30-day remote retention expires.
 	expired := false
+	nowUTC := time.Now().UTC()
 	if state.RenewalDueAt != "" {
-		if due, parseErr := time.Parse(time.RFC3339, state.RenewalDueAt); parseErr == nil && !time.Now().UTC().Before(due) {
+		if due, parseErr := time.Parse(time.RFC3339, state.RenewalDueAt); parseErr == nil && !nowUTC.Before(due) {
 			expired = true
 		}
 	}
 	renewing := *forceRenew || expired
+	// Validate any saved RenewalInProgressHashes against LastFlushedAt so stale
+	// partial progress older than the 30-day remote retention is discarded and
+	// re-uploaded rather than restarting retention with zero remote writes.
+	if renewing && len(state.RenewalInProgressHashes) > 0 {
+		lastFlushed, parseErr := time.Parse(time.RFC3339, state.LastFlushedAt)
+		if parseErr != nil || !nowUTC.Before(lastFlushed.AddDate(0, 0, bugbank.ZeroGMRetentionDays)) {
+			state.RenewalInProgressHashes = make(map[string]string)
+		}
+	}
 
 	var pending []bugbank.Entry
 	alreadySynced := 0
@@ -312,8 +322,15 @@ func runSyncZeroGMMemory(args []string) int {
 				state.SyncedEntryHashes = state.RenewalInProgressHashes
 				state.RenewalInProgressHashes = make(map[string]string)
 			}
-			now := time.Now().UTC()
-			state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
+			// Anchor renewal due date to LastFlushedAt on zero-batch retries so
+			// finalization never extends remote retention past the last confirmed flush.
+			anchor := time.Now().UTC()
+			if len(batches) == 0 {
+				if lastFlushed, parseErr := time.Parse(time.RFC3339, state.LastFlushedAt); parseErr == nil {
+					anchor = lastFlushed
+				}
+			}
+			state.RenewalDueAt = anchor.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
 			summary.RenewalDueAt = state.RenewalDueAt
 			if err := state.Save(outState); err != nil {
 				fmt.Fprintf(os.Stderr, "sync-0gm-memory: save final renewal state: %v\n", err)
