@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "pb-precomputed-vector-index-skips-corpus-coverage-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "precomputed-vector-index-skips-corpus-coverage-check",
+  "category": "data-integrity",
+  "trigger": "Retriever attaches precomputed vector index without verifying full active corpus ID coverage",
+  "guard_missing": "Verify precomputed index covers every loaded corpus ID with matching dimension/model",
+  "root_cause": "Attaching a stale partial index silently omits new entries or mixes vector spaces.",
+  "example": "idx, err := LoadEmbedIndex(path); r.AttachIndex(idx) // no coverage check vs entries",
+  "fix_example": "Verify every corpus entry ID exists in idx with matching dim; fall back if incomplete",
+  "trap": "Index loader checks 100% corpus ID coverage and dimension match before attaching",
+  "base_severity": "medium",
+  "elevate_on": [
+    "index",
+    "embedding",
+    "vector",
+    "corpus",
+    "retriever",
+    "coverage"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "commit_sha": "cf103a3",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-c388d40382202f69426cff4d: adjudicated valid missed-bug (precomputed vector index attached without corpus coverage check), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "data-integrity",
+      "go"
+    ]
+  }
+}

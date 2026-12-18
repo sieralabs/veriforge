@@ -38,6 +38,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from reasoning_layer import build_state_machine_rubric
 from review_pipeline import MAX_PROVIDER_TIMEOUT_SECONDS, ModelAdapterError, redact_sensitive
 
 LOGGER = logging.getLogger("veriforge.ai.model")
@@ -613,6 +614,12 @@ def _build_messages(
     ]
     if mode in _MODE_GUIDANCE:
         parts.append(_MODE_GUIDANCE[mode])
+    rubric_inputs = [item["content"] for item in contents]
+    if validated_diff_context:
+        rubric_inputs.append(validated_diff_context)
+    state_machine_rubric = build_state_machine_rubric(rubric_inputs)
+    if state_machine_rubric.active:
+        parts.append(state_machine_rubric.prompt_text)
     for item in contents:
         parts.append(
             f"--- file: {_sanitize_header_path(item['path'])} (lines are numbered) ---\n{_numbered(_redact_excerpt(item['content']))}"
