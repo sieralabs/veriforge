@@ -249,6 +249,34 @@ function mountCurrentRoute(): void {
     return
   }
 
+  if (route.page === 'privacy') {
+    void routeLoader.loadInto(token, {
+      container: root,
+      label: 'Privacy & Data Handling',
+      fullPage: true,
+      load: () =>
+        Promise.all([import('./styles/eval.css'), import('./privacy-page')]).then(
+          ([, mod]) => () => mod.mountPrivacyPage(root, { onNavigate: navigateTo }),
+        ),
+      onMounted: scrollToCurrentHash,
+    })
+    return
+  }
+
+  if (route.page === 'support') {
+    void routeLoader.loadInto(token, {
+      container: root,
+      label: 'Support & Troubleshooting',
+      fullPage: true,
+      load: () =>
+        Promise.all([import('./styles/eval.css'), import('./support-page')]).then(
+          ([, mod]) => () => mod.mountSupportPage(root, { onNavigate: navigateTo }),
+        ),
+      onMounted: scrollToCurrentHash,
+    })
+    return
+  }
+
   if (route.page === 'docs') {
     void routeLoader.loadInto(token, {
       container: root,

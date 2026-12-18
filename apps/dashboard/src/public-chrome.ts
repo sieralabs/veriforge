@@ -31,10 +31,10 @@ export const ANNOUNCEMENT_STORAGE_KEY = 'veriforge.announcement.bugbank108.dismi
 
 export const ANNOUNCEMENT_BAR = {
   prefix: 'New:',
-  body: '4,722 curated patterns in the Self-Learning Bug Bank + citation-verified PR reviews — ',
+  body: '4,730 curated patterns in the Self-Learning Bug Bank + citation-verified PR reviews — ',
   cta: 'Start reviewing free →',
   fullText:
-    'New: 4,722 curated patterns in the Self-Learning Bug Bank + citation-verified PR reviews — Start reviewing free →',
+    'New: 4,730 curated patterns in the Self-Learning Bug Bank + citation-verified PR reviews — Start reviewing free →',
   href: '/signup?next=/review',
 } as const
 
@@ -77,6 +77,8 @@ export const PUBLIC_FOOTER_COLUMNS: readonly FooterColumn[] = [
     heading: 'Company & Status',
     links: [
       { label: 'SIERA Labs', href: SIERA_LABS_URL, external: true },
+      { label: 'Privacy Policy', href: '/privacy' },
+      { label: 'Support', href: '/support' },
       { label: 'Settings & Capabilities', href: '/settings' },
       { label: 'Honest Limitations', href: '/docs#limitations' },
       { label: 'System Status', href: '/healthz', direct: true },

@@ -175,8 +175,8 @@
       ]
     },
     "production_bug_bank": {
-      "indexed_entries": 4722,
-      "embedded_seed": 4722,
+      "indexed_entries": 4730,
+      "embedded_seed": 4730,
       "promoted_public_pr_review": 4669,
       "adjudicated_pr92_misses": 0,
       "max_hints_injected_per_review": 5
@@ -236,6 +236,26 @@
         "verdict": "Enabled in production: +33.3 pts recall@5 (2.33x baseline), +16.7 pts held-out catch rate, 100% hint hit rate, 0 false positives, ~$0.000005/review at list price."
       },
       {
+        "id": "B+Hybrid",
+        "label": "B+Hybrid · + Zero-Cost IDF-BM25 RRF (4,730 bank)",
+        "recall_at_5_hits": 6,
+        "recall_at_5_total": 12,
+        "hint_hit_count": 12,
+        "hint_hit_total": 12,
+        "avg_top_similarity": null,
+        "caught": null,
+        "caught_total": null,
+        "traps_clean": null,
+        "traps_total": null,
+        "false_positives": null,
+        "retrieval_p50_ms": 3006,
+        "retrieval_p95_ms": 5354,
+        "list_cost_per_review_usd": 0.000005,
+        "production_flag": "ON",
+        "flag_name": "VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED",
+        "verdict": "Enabled in production (default ON with Config B): +8.3 pts recall@5 on the expanded 4,730-pattern bank (6/12 vs 5/12 raw 0G 8B on 4,730 bank), 0 regressions, <1ms in-process CPU rerank, $0 marginal cost (source=0g-embed+hybrid)."
+      },
+      {
         "id": "C",
         "label": "C · + Local Qwen3-Reranker-0.6B (CPU)",
         "recall_at_5_hits": 6,
@@ -275,6 +295,77 @@
         "flag_name": "VERIFORGE_BUGBANK_0GM_ENABLED",
         "verdict": "Deliberately left OFF: +0.0 pts recall@5 over Config B under strict zero-customer-code concept-tag queries, +6.8s p50 latency, and $0.1455/review list cost (~29,000x Config B; 1 held-out AI timeout)."
       }
-    ]
+    ],
+    "full_n58_retrieval_check": {
+      "audit_date": "2026-12-18",
+      "audit_date_label": "18 Dec 2026 (UTC)",
+      "indexed_bank": 4730,
+      "sample_size": 58,
+      "held_out_isolated": true,
+      "recall_at_25_upper_bound_hits": 44,
+      "recall_at_25_upper_bound_total": 58,
+      "per_language": [
+        { "language": "Go", "count": 21 },
+        { "language": "Python", "count": 8 },
+        { "language": "Rust", "count": 10 },
+        { "language": "TypeScript", "count": 19 }
+      ],
+      "configs": [
+        {
+          "id": "A",
+          "label": "A · Local 384-dim baseline",
+          "recall_at_5_hits": 17,
+          "recall_at_5_total": 58,
+          "hint_hit_count": 48,
+          "hint_hit_total": 58,
+          "avg_top_similarity": 0.293,
+          "retrieval_p50_ms": 2.4,
+          "retrieval_p95_ms": 7.8,
+          "per_language_recall": [
+            { "language": "Go", "hits": 8, "total": 21 },
+            { "language": "Python", "hits": 4, "total": 8 },
+            { "language": "Rust", "hits": 0, "total": 10 },
+            { "language": "TypeScript", "hits": 5, "total": 19 }
+          ]
+        },
+        {
+          "id": "B",
+          "label": "B · 0G qwen3-embedding-8b (4096-dim)",
+          "recall_at_5_hits": 26,
+          "recall_at_5_total": 58,
+          "hint_hit_count": 57,
+          "hint_hit_total": 58,
+          "avg_top_similarity": 0.589,
+          "retrieval_p50_ms": 1972,
+          "retrieval_p95_ms": 2195,
+          "per_language_recall": [
+            { "language": "Go", "hits": 9, "total": 21 },
+            { "language": "Python", "hits": 5, "total": 8 },
+            { "language": "Rust", "hits": 2, "total": 10 },
+            { "language": "TypeScript", "hits": 10, "total": 19 }
+          ]
+        },
+        {
+          "id": "B+Hybrid",
+          "label": "B+Hybrid · 0G 8B + IDF-BM25 RRF (<1ms, $0)",
+          "recall_at_5_hits": 29,
+          "recall_at_5_total": 58,
+          "hint_hit_count": 57,
+          "hint_hit_total": 58,
+          "avg_top_similarity": 0.589,
+          "retrieval_p50_ms": 1980,
+          "retrieval_p95_ms": 2265,
+          "per_language_recall": [
+            { "language": "Go", "hits": 10, "total": 21 },
+            { "language": "Python", "hits": 6, "total": 8 },
+            { "language": "Rust", "hits": 2, "total": 10 },
+            { "language": "TypeScript", "hits": 11, "total": 19 }
+          ],
+          "delta_vs_a_pts": 20.7,
+          "delta_vs_b_pts": 5.2,
+          "per_language_regressions": 0
+        }
+      ]
+    }
   }
 }

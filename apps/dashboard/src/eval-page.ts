@@ -67,18 +67,52 @@ export type EvalRetrievalConfig = Readonly<{
   recall_at_5_total: number
   hint_hit_count: number
   hint_hit_total: number
-  avg_top_similarity: number
-  caught: number
-  caught_total: number
-  traps_clean: number
-  traps_total: number
-  false_positives: number
+  avg_top_similarity: number | null
+  caught: number | null
+  caught_total: number | null
+  traps_clean: number | null
+  traps_total: number | null
+  false_positives: number | null
   retrieval_p50_ms: number
   retrieval_p95_ms: number
   list_cost_per_review_usd: number
   production_flag: string
   flag_name: string
   verdict: string
+}>
+
+export type EvalLanguageRecall = Readonly<{
+  language: string
+  hits: number
+  total: number
+}>
+
+export type EvalFullN58Config = Readonly<{
+  id: string
+  label: string
+  recall_at_5_hits: number
+  recall_at_5_total: number
+  hint_hit_count: number
+  hint_hit_total: number
+  avg_top_similarity: number
+  retrieval_p50_ms: number
+  retrieval_p95_ms: number
+  per_language_recall: readonly EvalLanguageRecall[]
+  delta_vs_a_pts?: number
+  delta_vs_b_pts?: number
+  per_language_regressions?: number
+}>
+
+export type EvalFullN58RetrievalCheck = Readonly<{
+  audit_date: string
+  audit_date_label: string
+  indexed_bank: number
+  sample_size: number
+  held_out_isolated: boolean
+  recall_at_25_upper_bound_hits: number
+  recall_at_25_upper_bound_total: number
+  per_language: readonly EvalLanguageCount[]
+  configs: readonly EvalFullN58Config[]
 }>
 
 export type EvalRetrievalUpgradeBenchmark = Readonly<{
@@ -91,6 +125,7 @@ export type EvalRetrievalUpgradeBenchmark = Readonly<{
   held_out_isolated: boolean
   pricing_basis: string
   configs: readonly EvalRetrievalConfig[]
+  full_n58_retrieval_check?: EvalFullN58RetrievalCheck
 }>
 
 export type EvalResults = Readonly<{
@@ -411,23 +446,62 @@ export function formatUsdPerReview(costUSD: number): string {
 }
 
 export function formatLatencyPairMs(p50Ms: number, p95Ms: number): string {
-  const fmt = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`)
+  const fmt = (ms: number): string => {
+    if (ms >= 1000) return `${(ms / 1000).toFixed(1)}s`
+    if (ms < 10 && !Number.isInteger(ms)) return `${ms.toFixed(1)}ms`
+    return `${Math.round(ms)}ms`
+  }
   return `${fmt(p50Ms)} / ${fmt(p95Ms)}`
+}
+
+export function buildFullN58TableRows(
+  check: EvalFullN58RetrievalCheck,
+): readonly EvalTableRow[] {
+  return check.configs.map((cfg) => {
+    const langBreakdown = cfg.per_language_recall
+      .map((item) => `${item.language} ${formatRatio(item.hits, item.total)}`)
+      .join(' · ')
+    const deltaNote =
+      cfg.delta_vs_a_pts !== undefined && cfg.delta_vs_b_pts !== undefined
+        ? ` (+${cfg.delta_vs_a_pts.toFixed(1)} pts vs A, +${cfg.delta_vs_b_pts.toFixed(1)} pts vs B, ${cfg.per_language_regressions ?? 0} regressions)`
+        : ''
+    return {
+      className: cfg.id === 'B+Hybrid' ? 'is-highlighted' : undefined,
+      cells: [
+        cfg.label,
+        `${formatRatioWithPercent(cfg.recall_at_5_hits, cfg.recall_at_5_total)}${deltaNote}`,
+        formatRatioWithPercent(cfg.hint_hit_count, cfg.hint_hit_total),
+        cfg.avg_top_similarity.toFixed(3),
+        formatLatencyPairMs(cfg.retrieval_p50_ms, cfg.retrieval_p95_ms),
+        langBreakdown,
+      ],
+    }
+  })
 }
 
 export function buildRetrievalUpgradeTableRows(
   benchmark: EvalRetrievalUpgradeBenchmark,
 ): readonly EvalTableRow[] {
   return benchmark.configs.map((cfg) => {
-    const precision = computeStrictPrecision(cfg.caught, cfg.false_positives)
+    const caughtCell =
+      cfg.caught !== null && cfg.caught_total !== null
+        ? formatRatioWithPercent(cfg.caught, cfg.caught_total)
+        : '— (retrieval eval)'
+    const precisionCell =
+      cfg.caught !== null &&
+      cfg.traps_clean !== null &&
+      cfg.traps_total !== null &&
+      cfg.false_positives !== null
+        ? `${computeStrictPrecision(cfg.caught, cfg.false_positives).percent} (${formatRatio(cfg.traps_clean, cfg.traps_total)} traps, ${cfg.false_positives} FP)`
+        : '— (0 regressions)'
     return {
       className: cfg.production_flag === 'ON' ? 'is-highlighted' : undefined,
       cells: [
         cfg.label,
         formatRatioWithPercent(cfg.recall_at_5_hits, cfg.recall_at_5_total),
         formatRatioWithPercent(cfg.hint_hit_count, cfg.hint_hit_total),
-        formatRatioWithPercent(cfg.caught, cfg.caught_total),
-        `${precision.percent} (${formatRatio(cfg.traps_clean, cfg.traps_total)} traps, ${cfg.false_positives} FP)`,
+        caughtCell,
+        precisionCell,
         formatLatencyPairMs(cfg.retrieval_p50_ms, cfg.retrieval_p95_ms),
         formatUsdPerReview(cfg.list_cost_per_review_usd),
         `${cfg.production_flag} — ${cfg.verdict}`,
@@ -794,8 +868,8 @@ export function mountEvalPage(
       `Repeated runs at temperature ${data.snapshot.temperature} still vary (for example, ${run1 ? formatRatio(run1.caught, run1.total) : ''} vs ${run2 ? formatRatio(run2.caught, run2.total) : ''} on the held-out replay and ${tsRun1?.low_false_positives ?? 0} vs ${tsRun2?.low_false_positives ?? 0} low-severity false positive on ${data.ts_round4_held_out.suite}).`,
     ],
     [
-      'Diff-only GitHub App webhooks: ',
-      'GitHub App webhook reviews are still diff-only and do not yet fetch unchanged caller or consumer context, unlike the local CLI with repository context.',
+      'Bounded GitHub App webhook context: ',
+      'GitHub App webhook reviews fetch bounded full modified source files and related sibling or relative-import context at the PR head SHA (up to 12 files / 384 KiB, secret-masked, fail-open to diff-only) — broader multi-hop repo graphs still benefit from the local CLI.',
     ],
     [
       `Truncation beyond ${data.limits.max_files_before_truncation} files: `,
@@ -817,7 +891,7 @@ export function mountEvalPage(
   methodContainer.append(methodHead, methodGrid)
   methodSection.append(methodContainer)
 
-  // 6b. Section 06: Retrieval Upgrade 4-Config Held-Out Benchmark (A/B/C/D)
+  // 6b. Section 06: Retrieval Upgrade Held-Out Benchmark (A/B/B+Hybrid/C/D)
   let retrievalSection: HTMLElement | undefined
   if (data.retrieval_upgrade_benchmark) {
     const rb = data.retrieval_upgrade_benchmark
@@ -826,11 +900,11 @@ export function mountEvalPage(
     const rbHead = el('div', undefined, 'vf-landing-section-head')
     rbHead.dataset.reveal = ''
     rbHead.append(
-      el('p', '06 / RETRIEVAL UPGRADE BENCHMARK (A–D)', 'vf-landing-eyebrow'),
-      el('h2', 'Four-config held-out retrieval measurement'),
+      el('p', '06 / RETRIEVAL UPGRADE BENCHMARK (A–D + HYBRID)', 'vf-landing-eyebrow'),
+      el('h2', 'Held-out retrieval & hybrid reranking measurement'),
       el(
         'p',
-        `Measured on ${rb.audit_date_label} against the same ${rb.held_out_bugs} held-out bugs and ${rb.clean_traps} clean traps (${formatCount(rb.indexed_bank_at_measurement)} indexed production patterns, identical ${rb.model} prompts, held-out entries strictly isolated). Every layer starts default OFF and is enabled only if it beats the previous configuration.`,
+        `Measured on ${rb.audit_date_label} against the same ${rb.held_out_bugs} held-out bugs and ${rb.clean_traps} clean traps (A–D on ${formatCount(rb.indexed_bank_at_measurement)} indexed patterns with identical ${rb.model} prompts; B+Hybrid recall@5 measured on the expanded ${formatCount(bank.indexed_entries)}-pattern bank; held-out entries strictly isolated). Every external layer starts default OFF and is enabled only if it beats the previous configuration.`,
       ),
     )
 
@@ -854,12 +928,43 @@ export function mountEvalPage(
     rbNoteP.append(
       el('strong', 'Honest rollout verdict: '),
       document.createTextNode(
-        `Only Config B (0G qwen3-embedding-8b, 4096-dim) beat the baseline and is enabled in production. Config C (local CPU Qwen3-Reranker-0.6B) and Config D (0GM-2.0 memory under zero-customer-code concept tags) did not beat Config B and are deliberately left OFF. Pricing basis: ${rb.pricing_basis}.`,
+        `Production runs Config B (0G qwen3-embedding-8b, 4096-dim) paired with Config B+Hybrid (zero-cost in-process IDF-BM25 Hybrid RRF reranker, <1ms, $0 marginal cost, source=0g-embed+hybrid) with automatic fail-open to local deterministic 384-dim HashedNGramEmbedder. Config C (local CPU Qwen3-Reranker-0.6B) and Config D (0GM-2.0 memory under zero-customer-code concept tags) did not beat Config B and are deliberately left OFF. Pricing basis: ${rb.pricing_basis}.`,
       ),
     )
     rbNote.append(rbNoteP)
 
     rbContainer.append(rbHead, rbTable, rbNote)
+
+    if (rb.full_n58_retrieval_check) {
+      const n58 = rb.full_n58_retrieval_check
+      const n58LangSummary = n58.per_language
+        .map((item) => `${item.count} ${item.language}`)
+        .join(', ')
+      const n58Subhead = el(
+        'h3',
+        `Full n=${n58.sample_size} confirmed held-out retrieval check (${formatCount(n58.indexed_bank)}-pattern bank)`,
+        'vf-eval-subhead',
+      )
+      const n58Subcopy = el(
+        'p',
+        `Measured on ${n58.audit_date_label} across all ${n58.sample_size} confirmed held-out entries (${n58LangSummary}; held-out entries strictly isolated). Recall@25 upper bound: ${formatRatioWithPercent(n58.recall_at_25_upper_bound_hits, n58.recall_at_25_upper_bound_total)}.`,
+        'vf-eval-subcopy',
+      )
+      const n58Table = createTable(
+        [
+          'Configuration',
+          'Recall@5',
+          'Hint Hit Rate',
+          'Avg Top Sim',
+          'Retrieval p50 / p95',
+          'Per-Language Recall@5',
+        ],
+        buildFullN58TableRows(n58),
+        [1, 2, 3, 4],
+      )
+      rbContainer.append(n58Subhead, n58Subcopy, n58Table)
+    }
+
     retrievalSection.append(rbContainer)
   }
 

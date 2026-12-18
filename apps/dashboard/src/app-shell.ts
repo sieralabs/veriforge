@@ -277,6 +277,8 @@ export function resolveActiveNavId(route: ShellRoute): ShellNavId | undefined {
     case 'pricing':
     case 'docs':
     case 'eval':
+    case 'privacy':
+    case 'support':
     case 'login':
     case 'signup':
     case 'forgot-password':
@@ -466,6 +468,20 @@ export function pageMetaForRoute(route: ShellRoute): PageMeta {
         title: 'Evaluation Results',
         subtitle: 'Dated snapshot measurements: first-catch recall, held-out replay, and round 4 fixture sets.',
         documentTitle: 'Evaluation Results — Veriforge',
+      }
+    case 'privacy':
+      return {
+        eyebrow: 'Privacy & Trust',
+        title: 'Privacy & Data Handling',
+        subtitle: 'Minimal GitHub App permissions, secret masking, zero customer code in shared memory, and data deletion.',
+        documentTitle: 'Privacy & Data Handling — Veriforge',
+      }
+    case 'support':
+      return {
+        eyebrow: 'Support',
+        title: 'Support & Troubleshooting',
+        subtitle: 'Quick-start guides, GitHub App & CLI diagnostics, missed-finding reporting, and direct contact.',
+        documentTitle: 'Support & Troubleshooting — Veriforge',
       }
     case 'docs':
       return {
@@ -2155,6 +2171,8 @@ export function resolveAppRoute(pathname: string): ShellRoute {
   if (pathname === '/') return { page: 'landing', notFound: false, pathname }
   if (pathname === '/pricing' || pathname === '/pricing/') return { page: 'pricing' }
   if (pathname === '/eval' || pathname === '/eval/') return { page: 'eval' }
+  if (pathname === '/privacy' || pathname === '/privacy/') return { page: 'privacy' }
+  if (pathname === '/support' || pathname === '/support/') return { page: 'support' }
   if (pathname === '/docs' || pathname === '/docs/') return { page: 'docs' }
   if (pathname.startsWith('/docs/')) {
     // Preserve exact parity with landing.ts routeForPath: empty trailing-slash slugs like "/docs//" return 404.
