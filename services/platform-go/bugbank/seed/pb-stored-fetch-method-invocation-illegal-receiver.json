@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "pb-stored-fetch-method-invocation-illegal-receiver",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stored-fetch-method-invocation-illegal-receiver",
+  "category": "api-contract",
+  "trigger": "Class stores globalThis.fetch on this.fetchImpl and calls this.fetchImpl(...)",
+  "guard_missing": "Invoke stored fetch via unbound local reference or bind to globalThis",
+  "root_cause": "this.fetchImpl(...) binds the class instance as this to browser window.fetch, throwing Illegal invocation.",
+  "example": "this.fetchImpl = opts.fetch ?? globalThis.fetch; return this.fetchImpl(url, init);",
+  "fix_example": "const fetchFn = this.fetchImpl; return fetchFn(url, init); // or globalThis.fetch.bind(globalThis)",
+  "trap": "fetchImpl is bound to globalThis on assignment or called through an unbound local variable",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-d030391625664f5e1198309d: adjudicated valid missed-bug (websec/js-runtime-spec), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "websec",
+      "js-runtime-spec",
+      "typescript"
+    ],
+    "commit_sha": "diff-b154e74bd9bcaa06"
+  }
+}

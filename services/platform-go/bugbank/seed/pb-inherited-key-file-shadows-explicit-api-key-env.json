@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-inherited-key-file-shadows-explicit-api-key-env",
+  "bank": "production",
+  "language": "Go",
+  "class": "inherited-key-file-shadows-explicit-api-key-env",
+  "category": "api-contract",
+  "trigger": "Config falls back APIKeyFile to parent *_KEY_FILE env even when dedicated *_API_KEY is set",
+  "guard_missing": "Inherit parent key file only when both dedicated *_KEY_FILE and dedicated *_API_KEY are empty",
+  "root_cause": "File-over-env secret precedence lets an inherited parent key file shadow an explicit dedicated key.",
+  "example": "if cfg.KeyFile == \"\" { cfg.KeyFile = getenv(\"PARENT_KEY_FILE\") } // ignores cfg.APIKey",
+  "fix_example": "if cfg.KeyFile == \"\" && cfg.APIKey == \"\" { cfg.KeyFile = getenv(\"PARENT_KEY_FILE\") }",
+  "trap": "Parent key file fallback runs only when both dedicated key file and inline API key are unset",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-7937aced4c9a93c265c35a2d: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 190,
+    "commit_sha": "diff-7fb606ee6b97c102"
+  }
+}

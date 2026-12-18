@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-line-window-token-scan-leaks-sibling-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "line-window-token-scan-leaks-sibling-context",
+  "category": "data-integrity",
+  "trigger": "Classifier scans +/-N surrounding lines for security tokens, matching unrelated sibling functions",
+  "guard_missing": "Scope tokens to finding text, cited line, file path, and enclosing function declaration",
+  "root_cause": "Wide +/-12 line window pulls tokens from neighboring functions into an unrelated benign flag.",
+  "example": "if hasToken(windowTokensPlusMinus12, \"verify\") { elevateToCritical() }",
+  "fix_example": "Use directTokens from finding, cited line, path, and enclosing function declaration only",
+  "trap": "Token scan is bounded strictly to the enclosing function AST or declaration scope",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-f3513000a1dc0ef0a58c1c79: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 186,
+    "commit_sha": "diff-9ea7105d5410c306"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-save-double-counts-pending-spend-on-recovery",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-save-double-counts-pending-spend-on-recovery",
+  "category": "data-integrity",
+  "trigger": "Failed save adds delta to spentUSD and pendingSpendUSD without resetting baseline on recovery",
+  "guard_missing": "Reload persisted month baseline (zero on missing/new month) before adding pendingSpendUSD",
+  "root_cause": "Adding pending onto an already-incremented total double-counts spend and drops rollover deltas.",
+  "example": "g.spent += d; if err := g.save(); err != nil { g.pending += d } // re-added on next save",
+  "fix_example": "Recompute from disk baseline (0 on rollover) + pending per month; clear pending only after write",
+  "trap": "Pending delta reconciles against reloaded persisted baseline per month and clears only on save",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-e74d34c38218e2631e6584fa: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 190
+  }
+}

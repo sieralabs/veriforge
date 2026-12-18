@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-hot-reload-rebuilds-cost-guard-losing-inflight-spend",
+  "bank": "production",
+  "language": "Go",
+  "class": "hot-reload-rebuilds-cost-guard-losing-inflight-spend",
+  "category": "concurrency",
+  "trigger": "Hot-reload constructs a fresh CostGuard from disk while prior requests are still in flight",
+  "guard_missing": "Retain one worker-scoped CostGuard across reloads instead of reconstructing from disk",
+  "root_cause": "In-flight requests settle against the discarded instance and overwrite disk ledger with stale totals.",
+  "example": "func reload() { retriever.SetGuard(NewCostGuard(path)) } // active requests hold old guard",
+  "fix_example": "Keep a single worker-scoped CostGuard across reloads and update only config fields under lock",
+  "trap": "Reload reuses the shared guard instance or drains all in-flight calls before swapping",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-16d5993cb4674026188e8fdf: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 187,
+    "commit_sha": "diff-d815a41bc9e5708f"
+  }
+}

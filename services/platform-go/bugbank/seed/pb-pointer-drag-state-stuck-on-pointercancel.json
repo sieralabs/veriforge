@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "pb-pointer-drag-state-stuck-on-pointercancel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pointer-drag-state-stuck-on-pointercancel",
+  "category": "ui-state",
+  "trigger": "Drag listener clears dragging only on pointerup and omits pointercancel and pointerId tracking",
+  "guard_missing": "Track active pointerId and clear drag state on both pointerup and pointercancel",
+  "root_cause": "Touch scroll takeover fires pointercancel instead of pointerup, leaving drag state stuck forever.",
+  "example": "el.on('pointerdown', () => drag = true); window.on('pointerup', () => drag = false);",
+  "fix_example": "Store active pointerId on pointerdown and clear drag for matching pointerId on pointerup and pointercancel",
+  "trap": "Listener tracks pointerId and resets drag state on both pointerup and pointercancel",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-f195e63076be458e3bc7d669: adjudicated valid missed-bug (websec/js-runtime-spec), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "websec",
+      "js-runtime-spec",
+      "typescript"
+    ],
+    "commit_sha": "diff-96977e0704f73c84"
+  }
+}

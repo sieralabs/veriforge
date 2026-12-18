@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-recall-cost-guard-omits-memory-renewal-spend",
+  "bank": "production",
+  "language": "Go",
+  "class": "recall-cost-guard-omits-memory-renewal-spend",
+  "category": "data-integrity",
+  "trigger": "Cost guard charges only inference tokens and omits prorated remote memory renewal spend",
+  "guard_missing": "Include prorated memory retention/renewal cost in both Reserve() and Settle() accounting",
+  "root_cause": "Omitting non-inference billable fees under-reports spend and allows exceeding the budget cap.",
+  "example": "cost := tokenCost(inTok, outTok); guard.Reserve(cost) // ignores active memory renewal",
+  "fix_example": "cost := tokenCost(inTok, outTok) + memoryRenewalCost(activeMem, elapsed); guard.Reserve(cost)",
+  "trap": "Endpoint bills inference tokens only, or cost guard includes both inference and renewal spend",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-d8a57a9dce2db6cfdb2c4a07: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 190,
+    "commit_sha": "diff-7fb606ee6b97c102"
+  }
+}

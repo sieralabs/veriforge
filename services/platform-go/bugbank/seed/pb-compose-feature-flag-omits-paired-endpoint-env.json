@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-compose-feature-flag-omits-paired-endpoint-env",
+  "bank": "production",
+  "language": "YAML",
+  "class": "compose-feature-flag-omits-paired-endpoint-env",
+  "category": "api-contract",
+  "trigger": "Docker Compose forwards a feature *_ENABLED flag while omitting its paired base URL and API key envs",
+  "guard_missing": "Pass paired *_BASE_URL, *_API_KEY, and *_API_KEY_FILE env vars alongside *_ENABLED in Compose",
+  "root_cause": "Enabling the feature activates container code that never receives its dedicated endpoint or secret.",
+  "example": "environment: VERIFORGE_BUGBANK_0GM_ENABLED: ${...} without 0GM_BASE_URL or 0GM_API_KEY",
+  "fix_example": "Forward VERIFORGE_BUGBANK_0GM_BASE_URL, _0GM_API_KEY, and _0GM_API_KEY_FILE in environment:",
+  "trap": "Service uses env_file forwarding all variables or passes every paired endpoint and key var",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-959c6ee679b1b44bba4e0700: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "yaml"
+    ],
+    "pr_number": 190,
+    "commit_sha": "diff-7fb606ee6b97c102"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-severity-rank-omits-normalized-aliases",
+  "bank": "production",
+  "language": "Go",
+  "class": "severity-rank-omits-normalized-aliases",
+  "category": "data-integrity",
+  "trigger": "severityRank switches only on canonical labels while parser accepts aliases like major/minor",
+  "guard_missing": "Canonicalize aliases (major/minor/trivial/nitpick) before ranking or map all aliases in switch",
+  "root_cause": "Unhandled aliases hit default rank 5 (> info=4), sorting 'major' findings below 'info'.",
+  "example": "switch sev { case \"high\": 1; case \"info\": 4; default: 5 } // major falls to 5",
+  "fix_example": "Normalize via normalizeSeverity(sev) first or handle case \"high\", \"major\": 1",
+  "trap": "Inputs are canonicalized before severityRank or every accepted alias maps to its canonical rank",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-4bacdcfbb8b584dd42ee02a1: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 186,
+    "commit_sha": "diff-9ea7105d5410c306"
+  }
+}

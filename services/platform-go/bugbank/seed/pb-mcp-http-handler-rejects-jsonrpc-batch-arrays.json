@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "pb-mcp-http-handler-rejects-jsonrpc-batch-arrays",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mcp-http-handler-rejects-jsonrpc-batch-arrays",
+  "category": "api-contract",
+  "trigger": "MCP Streamable HTTP handler rejects top-level JSON-RPC batch arrays with -32600",
+  "guard_missing": "Handle non-empty Value::Array batches and return response array (or 202 for notification batches)",
+  "root_cause": "MCP Streamable HTTP / JSON-RPC 2.0 require batch array support; rejecting Value::Array breaks compliant clients.",
+  "example": "if !body.is_object() { return jsonrpc_err(-32600); } in handle_mcp_rpc",
+  "fix_example": "Match Value::Object for single calls and non-empty Value::Array to dispatch each batch element",
+  "trap": "Rejecting empty array [] with -32600 per spec, or handler dispatches non-empty batch arrays",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-1c187fc04695ee090360aae8: adjudicated valid missed-bug (websec/protocol-spec), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "websec",
+      "protocol-spec",
+      "rust"
+    ],
+    "commit_sha": "diff-b154e74bd9bcaa06"
+  }
+}

@@ -945,7 +945,7 @@ func LanguageFromPath(path string) (string, bool) {
 		return "Go", true
 	case "rs":
 		return "Rust", true
-	case "ts", "tsx", "mts", "cts":
+	case "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs":
 		return "TypeScript", true
 	case "py":
 		return "Python", true
