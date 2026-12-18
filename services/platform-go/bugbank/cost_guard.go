@@ -1,6 +1,8 @@
 package bugbank
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -95,18 +97,27 @@ func EstimateZeroGMMemoryWriteCostUSD(memoryTokens int) float64 {
 	return (float64(memoryTokens) / 1_000_000.0) * ListPriceZeroGMMemoryPer1M
 }
 
+const reservationLeaseDuration = 5 * time.Minute
+
+type persistedReservation struct {
+	Layer     string  `json:"layer,omitempty"`
+	AmountUSD float64 `json:"amount_usd"`
+	ExpiresAt string  `json:"expires_at"`
+}
+
 type costLedgerDisk struct {
-	Month        string             `json:"month"`
-	SpentUSD     float64            `json:"spent_usd"`
-	ByLayerUSD   map[string]float64 `json:"by_layer_usd,omitempty"`
-	AlertEmitted bool               `json:"alert_emitted"`
-	UpdatedAt    string             `json:"updated_at"`
+	Month              string                          `json:"month"`
+	SpentUSD           float64                         `json:"spent_usd"`
+	ByLayerUSD         map[string]float64              `json:"by_layer_usd,omitempty"`
+	ActiveReservations map[string]persistedReservation `json:"active_reservations,omitempty"`
+	AlertEmitted       bool                            `json:"alert_emitted"`
+	UpdatedAt          string                          `json:"updated_at"`
 }
 
 // CostGuard enforces a hard monthly list-price budget with an 80% warning
-// alert, atomic pre-request reservations, durable ledger validation, and an
-// automatic fail-open kill switch when the monthly cap is reached or durable
-// accounting is unavailable.
+// alert, cross-process file-locked atomic reservations, durable ledger
+// validation, and an automatic fail-open kill switch when the monthly cap is
+// reached or durable accounting is unavailable.
 type CostGuard struct {
 	mu                 sync.Mutex
 	budgetUSD          float64
@@ -116,6 +127,9 @@ type CostGuard struct {
 	spentUSD           float64
 	reservedUSD        float64
 	byLayerUSD         map[string]float64
+	activeReservations map[string]persistedReservation
+	pendingSpendUSD    float64
+	pendingByLayerUSD  map[string]float64
 	alertEmitted       bool
 	durableUnavailable bool
 	nowFn              func() time.Time
@@ -126,6 +140,7 @@ type CostGuard struct {
 // settled once with actual spend or released if the call is confirmed
 // non-billable.
 type BudgetReservation struct {
+	id          string
 	guard       *CostGuard
 	layer       string
 	month       string
@@ -160,13 +175,15 @@ func newCostGuardWithClock(
 		}
 	}
 	g := &CostGuard{
-		budgetUSD:  cfg.MonthlyBudgetUSD,
-		alertRatio: cfg.AlertRatio,
-		ledgerPath: strings.TrimSpace(cfg.LedgerPath),
-		month:      nowFn().UTC().Format("2006-01"),
-		byLayerUSD: make(map[string]float64),
-		nowFn:      nowFn,
-		onAlert:    onAlert,
+		budgetUSD:          cfg.MonthlyBudgetUSD,
+		alertRatio:         cfg.AlertRatio,
+		ledgerPath:         strings.TrimSpace(cfg.LedgerPath),
+		month:              nowFn().UTC().Format("2006-01"),
+		byLayerUSD:         make(map[string]float64),
+		activeReservations: make(map[string]persistedReservation),
+		pendingByLayerUSD:  make(map[string]float64),
+		nowFn:              nowFn,
+		onAlert:            onAlert,
 	}
 	g.loadLocked()
 	g.probeWritableLocked()
@@ -180,8 +197,33 @@ func (g *CostGuard) rollMonthLocked() {
 		g.spentUSD = 0
 		g.reservedUSD = 0
 		g.byLayerUSD = make(map[string]float64)
+		g.activeReservations = make(map[string]persistedReservation)
+		g.pendingSpendUSD = 0
+		g.pendingByLayerUSD = make(map[string]float64)
 		g.alertEmitted = false
 	}
+}
+
+func (g *CostGuard) pruneReservationsLocked() {
+	now := g.nowFn().UTC()
+	var sum float64
+	for id, res := range g.activeReservations {
+		exp, err := time.Parse(time.RFC3339, res.ExpiresAt)
+		if err != nil || !now.Before(exp) || res.AmountUSD <= 0 || math.IsNaN(res.AmountUSD) || math.IsInf(res.AmountUSD, 0) {
+			delete(g.activeReservations, id)
+			continue
+		}
+		sum += res.AmountUSD
+	}
+	g.reservedUSD = sum
+}
+
+func newReservationID() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err == nil {
+		return hex.EncodeToString(b[:])
+	}
+	return strconv.FormatInt(time.Now().UnixNano(), 16)
 }
 
 // DurableUnavailable reports whether a configured ledger failed to load or
@@ -226,7 +268,6 @@ func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservatio
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.rollMonthLocked()
 	if g.durableUnavailable || g.budgetUSD <= 0 {
 		return nil, false
 	}
@@ -238,16 +279,36 @@ func (g *CostGuard) Reserve(layer string, maxCostUSD float64) (*BudgetReservatio
 			return nil, false
 		}
 		defer unlock()
+		g.rollMonthLocked()
 		g.loadLocked()
 		if g.durableUnavailable {
 			return nil, false
 		}
+	} else {
+		g.rollMonthLocked()
 	}
-	if g.spentUSD+g.reservedUSD+maxCostUSD > g.budgetUSD {
+	g.pruneReservationsLocked()
+	if g.spentUSD+g.pendingSpendUSD+g.reservedUSD+maxCostUSD > g.budgetUSD {
 		return nil, false
 	}
-	g.reservedUSD += maxCostUSD
+	resID := newReservationID()
+	g.activeReservations[resID] = persistedReservation{
+		Layer:     layer,
+		AmountUSD: maxCostUSD,
+		ExpiresAt: g.nowFn().UTC().Add(reservationLeaseDuration).Format(time.RFC3339),
+	}
+	g.pruneReservationsLocked()
+	if g.ledgerPath != "" {
+		if err := g.saveLocked(); err != nil {
+			delete(g.activeReservations, resID)
+			g.pruneReservationsLocked()
+			g.durableUnavailable = true
+			log.Printf("veriforge retrieval cost-guard: ledger persist failed on reserve, disabling paid retrieval: %v", err)
+			return nil, false
+		}
+	}
 	return &BudgetReservation{
+		id:          resID,
 		guard:       g,
 		layer:       layer,
 		month:       g.month,
@@ -262,54 +323,106 @@ func (r *BudgetReservation) Settle(actualUSD float64) {
 		return
 	}
 	g := r.guard
-	g.mu.Lock()
-	if r.closed {
-		g.mu.Unlock()
-		return
-	}
-	r.closed = true
-	g.rollMonthLocked()
-	if g.month == r.month {
-		g.reservedUSD -= r.reservedUSD
-		if g.reservedUSD < 0 {
-			g.reservedUSD = 0
-		}
-	}
-	shouldAlert := false
+	var shouldAlert bool
 	var month string
 	var spent, budget float64
-	if actualUSD > 0 && !math.IsNaN(actualUSD) && !math.IsInf(actualUSD, 0) {
-		unlock := func() {}
-		if g.ledgerPath != "" {
-			var lockErr error
-			unlock, lockErr = acquireLedgerFileLock(g.ledgerPath)
-			if lockErr != nil {
-				g.durableUnavailable = true
-				log.Printf("veriforge retrieval cost-guard: ledger lock failed on settle: %v", lockErr)
-			} else {
-				// Reload latest persisted spend from other processes before adding
-				// this settlement delta so concurrent CLI + worker never drop spend.
-				g.loadLocked()
+
+	func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if r.closed {
+			return
+		}
+		r.closed = true
+
+		validActual := actualUSD > 0 && !math.IsNaN(actualUSD) && !math.IsInf(actualUSD, 0)
+		if g.ledgerPath == "" {
+			g.rollMonthLocked()
+			delete(g.activeReservations, r.id)
+			g.pruneReservationsLocked()
+			if validActual {
+				g.spentUSD += actualUSD
+				if r.layer != "" {
+					g.byLayerUSD[r.layer] += actualUSD
+				}
+				if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
+					g.alertEmitted = true
+					shouldAlert = true
+					month, spent, budget = g.month, g.spentUSD, g.budgetUSD
+				}
+			}
+			return
+		}
+
+		unlock, lockErr := acquireLedgerFileLock(g.ledgerPath)
+		if lockErr != nil {
+			// Retain unpersisted delta in memory, disable further paid calls,
+			// and do NOT write unlocked or call nil unlock.
+			g.durableUnavailable = true
+			delete(g.activeReservations, r.id)
+			g.pruneReservationsLocked()
+			if validActual {
+				g.pendingSpendUSD += actualUSD
+				if r.layer != "" {
+					g.pendingByLayerUSD[r.layer] += actualUSD
+				}
+			}
+			log.Printf("veriforge retrieval cost-guard: ledger lock failed on settle, disabling paid retrieval: %v", lockErr)
+			return
+		}
+		defer unlock()
+
+		g.rollMonthLocked()
+		prevUnavailable := g.durableUnavailable
+		g.loadLocked()
+		if g.durableUnavailable && !prevUnavailable {
+			// Reload failed: retain delta in memory and never overwrite ledger.
+			delete(g.activeReservations, r.id)
+			g.pruneReservationsLocked()
+			if validActual {
+				g.pendingSpendUSD += actualUSD
+				if r.layer != "" {
+					g.pendingByLayerUSD[r.layer] += actualUSD
+				}
+			}
+			return
+		}
+		delete(g.activeReservations, r.id)
+		g.pruneReservationsLocked()
+		delta := g.pendingSpendUSD
+		if validActual {
+			delta += actualUSD
+		}
+		if delta > 0 {
+			g.spentUSD += delta
+			for k, v := range g.pendingByLayerUSD {
+				g.byLayerUSD[k] += v
+			}
+			if validActual && r.layer != "" {
+				g.byLayerUSD[r.layer] += actualUSD
+			}
+			if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
+				g.alertEmitted = true
+				shouldAlert = true
+				month, spent, budget = g.month, g.spentUSD, g.budgetUSD
 			}
 		}
-		g.spentUSD += actualUSD
-		if r.layer != "" {
-			g.byLayerUSD[r.layer] += actualUSD
-		}
-		if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
-			g.alertEmitted = true
-			shouldAlert = true
-		}
-		month = g.month
-		spent = g.spentUSD
-		budget = g.budgetUSD
 		if err := g.saveLocked(); err != nil {
+			// Preserve unsaved deltas so a later settlement never erases them.
 			g.durableUnavailable = true
-			log.Printf("veriforge retrieval cost-guard: ledger persist failed, disabling paid retrieval until restart: %v", err)
+			if validActual {
+				g.pendingSpendUSD += actualUSD
+				if r.layer != "" {
+					g.pendingByLayerUSD[r.layer] += actualUSD
+				}
+			}
+			log.Printf("veriforge retrieval cost-guard: ledger persist failed on settle, disabling paid retrieval: %v", err)
+			return
 		}
-		unlock()
-	}
-	g.mu.Unlock()
+		g.pendingSpendUSD = 0
+		g.pendingByLayerUSD = make(map[string]float64)
+	}()
+
 	if shouldAlert && g.onAlert != nil {
 		g.onAlert(month, spent, budget)
 	}
@@ -329,13 +442,30 @@ func (r *BudgetReservation) Release() {
 		return
 	}
 	r.closed = true
-	g.rollMonthLocked()
-	if g.month == r.month {
-		g.reservedUSD -= r.reservedUSD
-		if g.reservedUSD < 0 {
-			g.reservedUSD = 0
-		}
+	if g.ledgerPath == "" {
+		g.rollMonthLocked()
+		delete(g.activeReservations, r.id)
+		g.pruneReservationsLocked()
+		return
 	}
+	unlock, lockErr := acquireLedgerFileLock(g.ledgerPath)
+	if lockErr != nil {
+		delete(g.activeReservations, r.id)
+		g.pruneReservationsLocked()
+		return
+	}
+	defer unlock()
+	g.rollMonthLocked()
+	prevUnavailable := g.durableUnavailable
+	g.loadLocked()
+	if g.durableUnavailable && !prevUnavailable {
+		delete(g.activeReservations, r.id)
+		g.pruneReservationsLocked()
+		return
+	}
+	delete(g.activeReservations, r.id)
+	g.pruneReservationsLocked()
+	_ = g.saveLocked()
 }
 
 // Record records actual (or estimated) list-price spend for layer, emits the
@@ -345,37 +475,71 @@ func (g *CostGuard) Record(layer string, costUSD float64) {
 	if g == nil || costUSD <= 0 || math.IsNaN(costUSD) || math.IsInf(costUSD, 0) {
 		return
 	}
-	g.mu.Lock()
-	g.rollMonthLocked()
-	unlock := func() {}
-	if g.ledgerPath != "" {
-		var lockErr error
-		unlock, lockErr = acquireLedgerFileLock(g.ledgerPath)
+	var shouldAlert bool
+	var month string
+	var spent, budget float64
+
+	func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if g.ledgerPath == "" {
+			g.rollMonthLocked()
+			g.spentUSD += costUSD
+			if layer != "" {
+				g.byLayerUSD[layer] += costUSD
+			}
+			if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
+				g.alertEmitted = true
+				shouldAlert = true
+				month, spent, budget = g.month, g.spentUSD, g.budgetUSD
+			}
+			return
+		}
+		unlock, lockErr := acquireLedgerFileLock(g.ledgerPath)
 		if lockErr != nil {
 			g.durableUnavailable = true
-			log.Printf("veriforge retrieval cost-guard: ledger lock failed on record: %v", lockErr)
-		} else {
-			g.loadLocked()
+			g.pendingSpendUSD += costUSD
+			if layer != "" {
+				g.pendingByLayerUSD[layer] += costUSD
+			}
+			log.Printf("veriforge retrieval cost-guard: ledger lock failed on record, disabling paid retrieval: %v", lockErr)
+			return
 		}
-	}
-	g.spentUSD += costUSD
-	if layer != "" {
-		g.byLayerUSD[layer] += costUSD
-	}
-	shouldAlert := false
-	if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
-		g.alertEmitted = true
-		shouldAlert = true
-	}
-	month := g.month
-	spent := g.spentUSD
-	budget := g.budgetUSD
-	if err := g.saveLocked(); err != nil {
-		g.durableUnavailable = true
-		log.Printf("veriforge retrieval cost-guard: ledger persist failed, disabling paid retrieval until restart: %v", err)
-	}
-	unlock()
-	g.mu.Unlock()
+		defer unlock()
+		g.rollMonthLocked()
+		prevUnavailable := g.durableUnavailable
+		g.loadLocked()
+		if g.durableUnavailable && !prevUnavailable {
+			g.pendingSpendUSD += costUSD
+			if layer != "" {
+				g.pendingByLayerUSD[layer] += costUSD
+			}
+			return
+		}
+		g.spentUSD += g.pendingSpendUSD + costUSD
+		for k, v := range g.pendingByLayerUSD {
+			g.byLayerUSD[k] += v
+		}
+		if layer != "" {
+			g.byLayerUSD[layer] += costUSD
+		}
+		if !g.alertEmitted && g.budgetUSD > 0 && g.spentUSD >= g.budgetUSD*g.alertRatio {
+			g.alertEmitted = true
+			shouldAlert = true
+			month, spent, budget = g.month, g.spentUSD, g.budgetUSD
+		}
+		if err := g.saveLocked(); err != nil {
+			g.durableUnavailable = true
+			g.pendingSpendUSD += costUSD
+			if layer != "" {
+				g.pendingByLayerUSD[layer] += costUSD
+			}
+			log.Printf("veriforge retrieval cost-guard: ledger persist failed on record, disabling paid retrieval: %v", err)
+			return
+		}
+		g.pendingSpendUSD = 0
+		g.pendingByLayerUSD = make(map[string]float64)
+	}()
 
 	if shouldAlert && g.onAlert != nil {
 		g.onAlert(month, spent, budget)
@@ -443,9 +607,15 @@ func (g *CostGuard) loadLocked() {
 	}
 	g.spentUSD = disk.SpentUSD
 	g.alertEmitted = disk.AlertEmitted
+	g.byLayerUSD = make(map[string]float64, len(disk.ByLayerUSD))
 	for k, v := range disk.ByLayerUSD {
 		g.byLayerUSD[k] = v
 	}
+	g.activeReservations = make(map[string]persistedReservation, len(disk.ActiveReservations))
+	for id, res := range disk.ActiveReservations {
+		g.activeReservations[id] = res
+	}
+	g.pruneReservationsLocked()
 }
 
 func (g *CostGuard) probeWritableLocked() {
@@ -478,11 +648,12 @@ func (g *CostGuard) saveLocked() error {
 		return err
 	}
 	payload := costLedgerDisk{
-		Month:        g.month,
-		SpentUSD:     math.Round(g.spentUSD*1e8) / 1e8,
-		ByLayerUSD:   g.byLayerUSD,
-		AlertEmitted: g.alertEmitted,
-		UpdatedAt:    g.nowFn().UTC().Format(time.RFC3339),
+		Month:              g.month,
+		SpentUSD:           math.Round(g.spentUSD*1e8) / 1e8,
+		ByLayerUSD:         g.byLayerUSD,
+		ActiveReservations: g.activeReservations,
+		AlertEmitted:       g.alertEmitted,
+		UpdatedAt:          g.nowFn().UTC().Format(time.RFC3339),
 	}
 	data, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {

@@ -49,9 +49,14 @@ type ZeroGMConfig struct {
 // ZeroGMConfigFromEnv parses 0GM-2.0 settings from environment variables.
 // VERIFORGE_BUGBANK_0GM_ENABLED defaults to false.
 func ZeroGMConfigFromEnv(getenv func(string) string) ZeroGMConfig {
+	explicitBaseURL := strings.TrimRight(strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_BASE_URL")), "/")
+	sharedBaseURL := strings.TrimRight(strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_BASE_URL")), "/")
+	if sharedBaseURL == "" {
+		sharedBaseURL = DefaultZeroGBaseURL
+	}
 	cfg := ZeroGMConfig{
 		Enabled:       parseBoolFlag(getenv("VERIFORGE_BUGBANK_0GM_ENABLED")),
-		BaseURL:       strings.TrimRight(strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_BASE_URL")), "/"),
+		BaseURL:       explicitBaseURL,
 		Model:         strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_MODEL")),
 		APIKeyFile:    strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_API_KEY_FILE")),
 		APIKey:        strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_API_KEY")),
@@ -60,17 +65,15 @@ func ZeroGMConfigFromEnv(getenv func(string) string) ZeroGMConfig {
 		SyncStatePath: strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0GM_SYNC_STATE_PATH")),
 	}
 	if cfg.BaseURL == "" {
-		cfg.BaseURL = strings.TrimRight(strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_BASE_URL")), "/")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = DefaultZeroGBaseURL
+		cfg.BaseURL = sharedBaseURL
 	}
 	if cfg.Model == "" {
 		cfg.Model = DefaultZeroGMModel
 	}
-	// Treat dedicated 0GM credential settings as a unit; fall back to the
-	// shared 0G pair only when neither dedicated 0GM credential is set.
-	if cfg.APIKeyFile == "" && cfg.APIKey == "" {
+	// Treat dedicated 0GM credentials as a unit; inherit shared 0G credentials
+	// ONLY when neither dedicated setting is set AND 0GM targets the same
+	// origin as the shared 0G endpoint (never forward 0G keys to another host).
+	if cfg.APIKeyFile == "" && cfg.APIKey == "" && sameURLOrigin(cfg.BaseURL, sharedBaseURL) {
 		cfg.APIKeyFile = strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY_FILE"))
 		cfg.APIKey = strings.TrimSpace(getenv("VERIFORGE_BUGBANK_0G_API_KEY"))
 	}
@@ -550,6 +553,9 @@ func (c *ZeroGMClient) RecallPatternIDs(
 	upperCost := EstimateZeroGMQueryCostUSD(estInputTokens, maxZeroGMOutputTokensRecall) +
 		EstimateZeroGMMemoryWriteCostUSD(estRenewalTokens)
 
+	if err := ctx.Err(); err != nil {
+		return nil, 0, 0, fmt.Errorf("0GM recall canceled before dispatch: %w", err)
+	}
 	var reservation *BudgetReservation
 	if c.costGuard != nil {
 		var ok bool
@@ -676,6 +682,9 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 
 	estInput := batch.EstimatedTokens + 2000
 	upperCost := EstimateZeroGMQueryCostUSD(estInput, maxZeroGMOutputTokensFlush) + EstimateZeroGMMemoryWriteCostUSD(estInput)
+	if err := ctx.Err(); err != nil {
+		return ZeroGMFlushResult{}, fmt.Errorf("0GM batch flush canceled before dispatch: %w", err)
+	}
 	var reservation *BudgetReservation
 	if c.costGuard != nil {
 		var ok bool
@@ -786,6 +795,15 @@ func (c *ZeroGMClient) postChat(ctx context.Context, payload zeroGMChatRequest) 
 	return &parsed, resp.StatusCode, nil
 }
 
+func sameURLOrigin(a, b string) bool {
+	ua, errA := url.Parse(strings.TrimSpace(a))
+	ub, errB := url.Parse(strings.TrimSpace(b))
+	if errA != nil || errB != nil {
+		return false
+	}
+	return strings.EqualFold(ua.Scheme, ub.Scheme) && strings.EqualFold(ua.Host, ub.Host)
+}
+
 func isNonBillableHTTPStatus(code int) bool {
 	if code >= 300 && code < 400 {
 		return true
@@ -818,7 +836,10 @@ func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, err
 	}
 
 	var envelope struct {
-		Matches []ZeroGMRecallHit `json:"matches"`
+		Matches []struct {
+			ID         string   `json:"id"`
+			Confidence *float64 `json:"confidence"`
+		} `json:"matches"`
 	}
 	if err := json.Unmarshal([]byte(trimmed[start:end+1]), &envelope); err != nil {
 		return nil, fmt.Errorf("parse 0GM recall JSON: %w", err)
@@ -835,9 +856,14 @@ func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, err
 		if !productionEntryIDPattern.MatchString(id) || containsMeasurementMarker(id) || strings.HasPrefix(strings.ToLower(id), "vb-") {
 			continue
 		}
-		conf := m.Confidence
-		if math.IsNaN(conf) || math.IsInf(conf, 0) || conf <= 0 {
-			conf = 0.5
+		conf := 0.5
+		if m.Confidence != nil {
+			conf = *m.Confidence
+			if math.IsNaN(conf) || math.IsInf(conf, 0) || conf <= 0 {
+				// Discard explicit zero/negative/invalid confidence matches so
+				// they can never outrank positive-confidence matches.
+				continue
+			}
 		}
 		if conf > 1 {
 			conf = 1

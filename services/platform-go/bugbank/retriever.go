@@ -614,7 +614,6 @@ func (r *Retriever) mergeZeroGMHints(
 			continue
 		}
 		seenID[hit.ID] = true
-		seenClass[classKey] = true
 		novel = append(novel, retrievedFromIndexed(ie, hit.Confidence, SourceZeroGM))
 	}
 	if len(novel) == 0 {
@@ -625,10 +624,15 @@ func (r *Retriever) mergeZeroGMHints(
 	totalTokens := base.TotalTokens
 	added := 0
 	for _, cand := range novel {
+		classKey := strings.ToLower(cand.Hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
 		if len(merged) < r.maxEntries {
 			if totalTokens+cand.Tokens <= r.maxTokens {
 				merged = append(merged, cand)
 				totalTokens += cand.Tokens
+				seenClass[classKey] = true
 				added++
 			}
 			continue
@@ -648,6 +652,7 @@ func (r *Retriever) mergeZeroGMHints(
 		if candidateTokens <= r.maxTokens {
 			merged[replaceIdx] = cand
 			totalTokens = candidateTokens
+			seenClass[classKey] = true
 			added++
 		}
 	}

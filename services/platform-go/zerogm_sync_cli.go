@@ -195,8 +195,9 @@ func runSyncZeroGMMemory(args []string) int {
 				state.MemoryID = res.MemoryID
 				summary.MemoryID = res.MemoryID
 			}
-			// Mark entries as persisted and advance renewal ONLY when 0GM-2.0
-			// confirmed auto_compact archival (newly_archived_messages > 0).
+			// Mark entries as persisted ONLY when 0GM-2.0 confirmed auto_compact
+			// archival. Keep RenewalDueAt unchanged until ALL planned batches
+			// complete so an interrupted renewal stays overdue on retry.
 			if res.Compacted {
 				for _, e := range batch.Entries {
 					state.SyncedEntryHashes[e.ID] = bugbank.EntryContentHash(e)
@@ -207,14 +208,21 @@ func runSyncZeroGMMemory(args []string) int {
 				state.TotalTokensWrite += res.MemoryWriteTokens
 				state.TotalListCostUSD += res.ListCostUSD
 				state.LastFlushedAt = now.Format(time.RFC3339)
-				state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
-				summary.RenewalDueAt = state.RenewalDueAt
 				if err := state.Save(outState); err != nil {
 					fmt.Fprintf(os.Stderr, "sync-0gm-memory: save sync state: %v\n", err)
 					return 1
 				}
 			} else {
 				uncompacted++
+			}
+		}
+		if uncompacted == 0 {
+			now := time.Now().UTC()
+			state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
+			summary.RenewalDueAt = state.RenewalDueAt
+			if err := state.Save(outState); err != nil {
+				fmt.Fprintf(os.Stderr, "sync-0gm-memory: save final renewal state: %v\n", err)
+				return 1
 			}
 		}
 	}
