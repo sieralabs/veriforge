@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inclusive-shift-loop-hangs-on-zero",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inclusive-shift-loop-hangs-on-zero",
+  "category": "api-contract",
+  "trigger": "Inclusive comparison in a bit-shift scaling loop keeps matching when the base value is zero.",
+  "guard_missing": "Check for zero base value or use strict inequality before continuing the shift loop.",
+  "root_cause": "For zero-width integers, power is zero so checked_shl returns Some(0), matching p <= n forever.",
+  "example": "A power-of-two search loops `Some(p) if p <= n` on `0 << k`, hanging on zero-width integers.",
+  "fix_example": "if power == 0 { break } or use strict Some(p) if p < n in the shift loop.",
+  "trap": "Not a bug when the shifted value is guaranteed strictly positive before entering the loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/ruint",
+    "pr_number": 683,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (MIT); verbatim comment not stored. Source: https://github.com/alloy-rs/ruint/pull/683#discussion_r4346239172 at src/base_convert.rs:310.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

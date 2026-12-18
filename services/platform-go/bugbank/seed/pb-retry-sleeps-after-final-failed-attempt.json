@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-sleeps-after-final-failed-attempt",
+  "bank": "production",
+  "language": "Rust",
+  "class": "retry-sleeps-after-final-failed-attempt",
+  "category": "error-handling",
+  "trigger": "A retry loop sleeps for the backoff duration even after the final attempt fails.",
+  "guard_missing": "Gate backoff sleep on having remaining retry attempts before returning an error.",
+  "root_cause": "Retry loop sleeps for the backoff duration after the final attempt fails, wasting time before returning.",
+  "example": "On the last retry, the function sleeps 10 seconds and then immediately returns failure.",
+  "fix_example": "Guard backoff sleep on tries + 1 < MAX_OPEN_TRIES, returning the error immediately on the final attempt.",
+  "trap": "Not a bug if a cooldown delay is required before propagating the failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vacp2p/zerokit",
+    "pr_number": 463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by seemenkina (Apache-2.0); verbatim comment not stored. Source: https://github.com/vacp2p/zerokit/pull/463#discussion_r4975012546 at rln/src/pm_tree.rs:642.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-attribute-serialized-in-headers",
+  "bank": "production",
+  "language": "Python",
+  "class": "nullable-attribute-serialized-in-headers",
+  "category": "api-contract",
+  "trigger": "Optional user attributes that may be None are inserted into an HTTP headers dictionary.",
+  "guard_missing": "Filtering out None or empty attribute values before building the headers map.",
+  "root_cause": "Inserting optional user attributes into an HTTP headers dictionary serializes None as literal strings.",
+  "example": "Setting a header from `user.email` when `None` sends the literal string `None`.",
+  "fix_example": "Filter out `None` and empty values with a dict comprehension before building headers.",
+  "trap": "Upstream validation guarantees all included attributes are non-empty strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "owndev/Open-WebUI-Functions",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/owndev/Open-WebUI-Functions/pull/113#discussion_r2581131807 at pipelines/google/google_gemini.py:584.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

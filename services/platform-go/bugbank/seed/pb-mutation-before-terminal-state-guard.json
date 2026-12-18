@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutation-before-terminal-state-guard",
+  "bank": "production",
+  "language": "Python",
+  "class": "mutation-before-terminal-state-guard",
+  "category": "data-integrity",
+  "trigger": "Executing a mutating recovery step before checking a terminal state guard that rejects it",
+  "guard_missing": "Checking the terminal state guard before performing any state mutation",
+  "root_cause": "Mutating recovery runs before checking the terminal published-phase guard, altering live state even though the retry is rejected.",
+  "example": "A retry restores a backup table before checking that the manifest is already published.",
+  "fix_example": "if manifest.phase == PHASE_PUBLISHED: raise TerminalStateError(); self._restore_native(table)",
+  "trap": "When the recovery step is idempotent and required before validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "transferwise/pipelinewise",
+    "pr_number": 1395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/transferwise/pipelinewise/pull/1395#discussion_r4412676088 at pipelinewise/fastsync/commons/snowflake_iceberg_converter.py:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

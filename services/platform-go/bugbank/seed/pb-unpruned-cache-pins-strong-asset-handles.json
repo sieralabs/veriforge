@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpruned-cache-pins-strong-asset-handles",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unpruned-cache-pins-strong-asset-handles",
+  "category": "resource-lifecycle",
+  "trigger": "A persistent cache stores strong asset handles across scene loads without pruning.",
+  "guard_missing": "Missing cache clear on scene teardown or weak handle lookup with pruning.",
+  "root_cause": "Persistent cache stores strong asset handles keyed by per-scene IDs without clearing, pinning old textures forever.",
+  "example": "A resource maps material keys to strong handles while each scene allocates fresh image IDs.",
+  "fix_example": "Clear the cache on scene teardown or store weak asset IDs and prune unloaded entries.",
+  "trap": "When cached assets are intentionally global and reused across all scenes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kjk-engine/kjk",
+    "pr_number": 1078,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by oliverjohns (MIT); verbatim comment not stored. Source: https://github.com/kjk-engine/kjk/pull/1078#discussion_r4825828737 at crates/game/src/saber_capsule.rs:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

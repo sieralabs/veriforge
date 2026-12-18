@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proto3-empty-bytes-deserializes-as-nil",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "proto3-empty-bytes-deserializes-as-nil",
+  "category": "api-contract",
+  "trigger": "An empty proto3 bytes field is omitted on the wire and deserializes as nil.",
+  "guard_missing": "Normalize nil byte slices to empty slices when consumers distinguish null from empty.",
+  "root_cause": "Proto3 omits zero-length bytes fields on the wire, so Go deserializes empty header values as nil.",
+  "example": "A frontend sends an empty Uint8Array header that the Go backend forwards as nil.",
+  "fix_example": "Normalize nil byte slices to []byte{} when downstream consumers distinguish null from empty.",
+  "trap": "Not a bug when downstream consumers treat nil and empty slices identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/console",
+    "pr_number": 2726,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by malinskibeniamin (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/console/pull/2726#discussion_r4950399154 at frontend/src/components/pages/topics/topic-produce.tsx:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

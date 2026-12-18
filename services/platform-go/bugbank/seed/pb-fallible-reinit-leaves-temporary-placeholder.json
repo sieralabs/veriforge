@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallible-reinit-leaves-temporary-placeholder",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fallible-reinit-leaves-temporary-placeholder",
+  "category": "data-integrity",
+  "trigger": "A reset replaces a field with a temporary value before a fallible reopen.",
+  "guard_missing": "No rollback or poison state prevents using the temporary placeholder if reopening fails.",
+  "root_cause": "Reset replaces the database handle with a temporary tree before fallible reopen, leaving a dummy handle active on error.",
+  "example": "Swapping in a default handle before new()? leaves the dummy handle active on error.",
+  "fix_example": "Reset the database in place or poison the handle on reopen failure so subsequent writes are rejected.",
+  "trap": "Not a bug if the struct is dropped immediately on error and cannot be reused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vacp2p/zerokit",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 3esmit (Apache-2.0); verbatim comment not stored. Source: https://github.com/vacp2p/zerokit/pull/461#discussion_r4898361387 at rln/src/pm_tree.rs:489.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

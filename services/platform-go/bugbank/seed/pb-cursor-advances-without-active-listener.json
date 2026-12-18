@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cursor-advances-without-active-listener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cursor-advances-without-active-listener",
+  "category": "data-integrity",
+  "trigger": "Poller emits events and advances cursor after all listeners unsubscribe",
+  "guard_missing": "Only advance cursor when at least one listener receives the event",
+  "root_cause": "Poller emits events to zero listeners after unsubscribe or teardown, yet still persists the advanced cursor.",
+  "example": "Poller emits to zero listeners during teardown, then persists the updated cursor.",
+  "fix_example": "Check listener count or emit return value, and advance the cursor only when delivered.",
+  "trap": "Not a bug when unsubscribed events are intentionally dropped as fire-and-forget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Wizdave97 (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1500#discussion_r4924552376 at sdk/packages/simplex/src/data/escrow-redemptions.ts:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

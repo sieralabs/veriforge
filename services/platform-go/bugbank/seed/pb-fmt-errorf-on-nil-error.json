@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fmt-errorf-on-nil-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "fmt-errorf-on-nil-error",
+  "category": "error-handling",
+  "trigger": "Formatting and returning a nil error on the success path reports failure to callers.",
+  "guard_missing": "Return nil on success instead of formatting the nil error variable.",
+  "root_cause": "Formatting and returning a nil error variable after a successful operation reports a spurious failure to callers.",
+  "example": "After a successful create call, returning fmt.Errorf(\"create: %v\", err) returns a non-nil error.",
+  "fix_example": "Check if err != nil before wrapping and returning it, and continue or return nil on success.",
+  "trap": "An explicit non-nil error is returned or nil is returned before formatting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openkruise/kruise",
+    "pr_number": 2463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ABNER-1 (NOASSERTION); verbatim comment not stored. Source: https://github.com/openkruise/kruise/pull/2463#discussion_r3295732581 at pkg/controller/configmapset/configmapset_controller.go:321.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

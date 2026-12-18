@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-startup-validation-skips-mode-required-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "startup-validation-skips-mode-required-field",
+  "category": "error-handling",
+  "trigger": "Startup config validation checks a required field only in one auth branch.",
+  "guard_missing": "Validate required config fields across every auth mode that depends on them.",
+  "root_cause": "Startup validation skips SERVER check in external JWT mode, so server starts unconfigured and fails every session.",
+  "example": "Server starts with SERVER unset in external JWT mode and fails every session.",
+  "fix_example": "if (this.oauth.external) { invariant(server); validateServer(server); }",
+  "trap": "Not a bug when the mode derives that field dynamically per request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableau/tableau-mcp",
+    "pr_number": 1352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sf-ali-mahmoud (Apache-2.0); verbatim comment not stored. Source: https://github.com/tableau/tableau-mcp/pull/1352#discussion_r4937127146 at src/config.ts:502.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

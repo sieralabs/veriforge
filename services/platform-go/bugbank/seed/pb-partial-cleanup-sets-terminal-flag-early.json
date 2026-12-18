@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-cleanup-sets-terminal-flag-early",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-cleanup-sets-terminal-flag-early",
+  "category": "concurrency",
+  "trigger": "A partial cleanup helper sets the destructed flag without closing notification channels.",
+  "guard_missing": "Close all notification channels whenever the destructed flag is set.",
+  "root_cause": "Setting the destructed flag in partial cleanup without closing notification channels causes shutdown to skip closing them.",
+  "example": "Cleanup sets destructed without closing errors, causing shutdown to return early and hang RPCs.",
+  "fix_example": "Close all waiter and error notification channels whenever setting the terminal destructed flag.",
+  "trap": "Waiter channels are already closed or guaranteed to have no active listeners.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rabbitmq/amqp091-go",
+    "pr_number": 435,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukebakken (NOASSERTION); verbatim comment not stored. Source: https://github.com/rabbitmq/amqp091-go/pull/435#discussion_r4544925069 at channel.go:694.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

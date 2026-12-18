@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-buffer-error-channel-leaks-goroutines",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-buffer-error-channel-leaks-goroutines",
+  "category": "concurrency",
+  "trigger": "Multiple worker goroutines send errors to a capacity-one channel with one receiver.",
+  "guard_missing": "Size the error channel to the worker count or use a non-blocking send.",
+  "root_cause": "Multiple goroutines sending errors to a capacity-one channel with one receiver block and leak extra workers.",
+  "example": "Spawning N goroutines that send to make(chan error, 1) blocks extra workers forever.",
+  "fix_example": "Size the error channel to the worker count or use a non-blocking send.",
+  "trap": "When all senders select on a context cancellation or done channel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethereum/go-verkle",
+    "pr_number": 467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gballet (Unlicense); verbatim comment not stored. Source: https://github.com/ethereum/go-verkle/pull/467#discussion_r2655132150 at tree.go:840.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

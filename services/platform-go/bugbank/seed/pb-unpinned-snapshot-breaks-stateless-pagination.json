@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpinned-snapshot-breaks-stateless-pagination",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unpinned-snapshot-breaks-stateless-pagination",
+  "category": "data-integrity",
+  "trigger": "Replicas load mutable branch at startup and issue bare-offset cursors",
+  "guard_missing": "Pin a specific ref or include snapshot version in pagination cursors",
+  "root_cause": "Replicas fetch a mutable branch at startup and issue bare-offset cursors that mismatch across pods.",
+  "example": "Pods fetch main at startup, so a cursor from pod A misreads on pod B.",
+  "fix_example": "Pin a specific ref or include the snapshot version in pagination cursors to reject mismatches.",
+  "trap": "Not a bug in single-instance deployments or with sticky session routing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableau/tableau-mcp",
+    "pr_number": 1315,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sf-ali-mahmoud (Apache-2.0); verbatim comment not stored. Source: https://github.com/tableau/tableau-mcp/pull/1315#discussion_r4922643930 at src/skills/repository.ts:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

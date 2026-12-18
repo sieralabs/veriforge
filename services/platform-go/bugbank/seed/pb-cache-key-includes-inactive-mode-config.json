@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-includes-inactive-mode-config",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-includes-inactive-mode-config",
+  "category": "data-integrity",
+  "trigger": "A cache fingerprint includes configuration fields belonging to an inactive execution mode.",
+  "guard_missing": "Check the active mode to exclude irrelevant configuration fields from the fingerprint.",
+  "root_cause": "Including mode-specific configuration unconditionally in a cache fingerprint invalidates cached outputs when other modes are active.",
+  "example": "Including typstTheme in the PDF fingerprint invalidates cached outputs when using LaTeX.",
+  "fix_example": "...(mode === \"typst\" ? { theme } : {})",
+  "trap": "The configuration field affects all modes or is already normalized to null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DaKheera47/job-ops",
+    "pr_number": 509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DaKheera47/job-ops/pull/509#discussion_r3237860464 at orchestrator/src/server/services/pdf-fingerprint.ts:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-react-children-map-wraps-falsy-children",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "react-children-map-wraps-falsy-children",
+  "category": "ui-state",
+  "trigger": "Wrapping React children in a container element using Children.map without filtering falsy values",
+  "guard_missing": "Filtering children with Children.toArray before wrapping each child",
+  "root_cause": "Children.map invokes its callback for null and false children, rendering empty wrapper elements in the DOM.",
+  "example": "Children.map wraps null or false conditional children in empty div elements.",
+  "fix_example": "Children.toArray(children).map((child) => createPortal(<div {...props}>{child}</div>, container))",
+  "trap": "When empty wrapper elements are intentionally rendered for layout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yamada-ui/yamada-ui",
+    "pr_number": 8113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caspar-magi (MIT); verbatim comment not stored. Source: https://github.com/yamada-ui/yamada-ui/pull/8113#discussion_r4716782305 at packages/react/src/components/portal/portal.tsx:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

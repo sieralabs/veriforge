@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-suffix-exclusion-misses-signed-sidecars",
+  "bank": "production",
+  "language": "Go",
+  "class": "suffix-exclusion-misses-signed-sidecars",
+  "category": "api-contract",
+  "trigger": "Artifact exclusion uses HasSuffix on base extensions, missing signed sidecar files.",
+  "guard_missing": "Strip known signature suffixes or match extension substrings before exclusion.",
+  "root_cause": "HasSuffix matches exact .cyclonedx.json endings, missing .sig or .pem signed sidecars.",
+  "example": "Excluding .cyclonedx.json via HasSuffix lets app.cyclonedx.json.sig be selected as binary.",
+  "fix_example": "Strip .sig, .pem, .sigstore.json suffixes or match .cyclonedx. substring before checking exclusions.",
+  "trap": "Not a bug when signature sidecar suffixes are excluded separately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquaproj/aqua",
+    "pr_number": 5436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by suzuki-shunsuke (unknown); verbatim comment not stored. Source: https://github.com/aquaproj/aqua/pull/5436#discussion_r4248457777 at pkg/asset/exclude.go:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loading-flag-reset-only-in-catch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loading-flag-reset-only-in-catch",
+  "category": "ui-state",
+  "trigger": "Async mutation succeeds while the component stays mounted waiting for refetch or list update",
+  "guard_missing": "Loading state flag is reset in catch instead of a finally block",
+  "root_cause": "Resetting the loading flag only in catch leaves the button disabled after a successful mutation while awaiting refetch.",
+  "example": "A delete handler sets isDeleting to true, awaits the mutation, and only resets it in catch",
+  "fix_example": "setIsLoading(true); try { await mutate(); } finally { setIsLoading(false); }",
+  "trap": "When the component immediately unmounts on success without any pending refetch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Afilmory/afilmory",
+    "pr_number": 271,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Afilmory/afilmory/pull/271#discussion_r3869236806 at be/apps/dashboard/src/modules/comments/components/CommentItem.tsx:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

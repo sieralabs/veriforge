@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aggregate-totals-emitted-per-subitem-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "aggregate-totals-emitted-per-subitem-event",
+  "category": "data-integrity",
+  "trigger": "A loop emits one event per sub-item while attaching whole-order totals to each.",
+  "guard_missing": "Emit per-item values on each sub-item event or emit aggregate totals once per order.",
+  "root_cause": "Attaching whole-order volume and profit to every per-plan event causes summing consumers to double-count.",
+  "example": "Looping over order plans and attaching total order volume and profit to each bid event.",
+  "fix_example": "Emit each sub-item's own volume and profit per event, or emit aggregate totals once per order.",
+  "trap": "Not a bug if consumers deduplicate by order ID instead of summing payloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Wizdave97 (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1500#discussion_r4924552381 at sdk/packages/simplex/src/core/filler.ts:1799.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

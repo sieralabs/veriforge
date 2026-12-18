@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-copy-into-unallocated-slice-copies-zero",
+  "bank": "production",
+  "language": "Go",
+  "class": "copy-into-unallocated-slice-copies-zero",
+  "category": "data-integrity",
+  "trigger": "Calling `copy(dst, src)` when `dst` has not been allocated to `len(src)`",
+  "guard_missing": "Allocating `dst` with `make([]T, len(src))` before calling `copy`",
+  "root_cause": "Destination slice element is nil because inner slice was never allocated, so copy copies zero bytes.",
+  "example": "`copy(ret[i].Current[j], sd[i].Current[j])` copies zero bytes because `ret[i].Current[j]` is nil",
+  "fix_example": "dst[j] = make([]byte, len(src[j])); copy(dst[j], src[j])",
+  "trap": "`dst` is intentionally pre-allocated to a smaller fixed capacity",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethereum/go-verkle",
+    "pr_number": 441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jsign (Unlicense); verbatim comment not stored. Source: https://github.com/ethereum/go-verkle/pull/441#discussion_r1686968659 at proof_ipa.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

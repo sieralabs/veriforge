@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmarshal-error-conflated-with-null-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmarshal-error-conflated-with-null-check",
+  "category": "error-handling",
+  "trigger": "JSON unmarshal error and nil slice check share one branch returning a generic shape error",
+  "guard_missing": "Handle unmarshal syntax or type errors separately before checking for a nil slice",
+  "root_cause": "JSON unmarshal errors and nil slice checks share one branch, masking syntax and type failures.",
+  "example": "Returning \"expected an array\" when err != nil || slice == nil hides JSON syntax errors",
+  "fix_example": "Handle err != nil separately from slice == nil so unmarshal errors report their actual cause.",
+  "trap": "Not a bug when the caller intentionally hides all parse details behind one message.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/registry",
+    "pr_number": 1930,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/registry/pull/1930#discussion_r4722628873 at internal/api/handlers/v0/auth/oidc.go:219.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

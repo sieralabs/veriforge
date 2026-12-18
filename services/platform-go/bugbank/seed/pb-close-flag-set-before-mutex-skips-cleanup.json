@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-flag-set-before-mutex-skips-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-flag-set-before-mutex-skips-cleanup",
+  "category": "concurrency",
+  "trigger": "Teardown sets close flag before acquiring lock, racing with concurrent shutdown",
+  "guard_missing": "Set close flag while holding the same mutex that guards resource cleanup",
+  "root_cause": "Teardown sets the close flag before acquiring the mutex, racing with concurrent shutdown that clears channels.",
+  "example": "cleanup() sets closeInit before locking, so concurrent shutdown() clears channels and cleanup() leaks them.",
+  "fix_example": "Set the close flag only after acquiring the same mutex that guards resource cleanup.",
+  "trap": "Not a bug if concurrent shutdown performs full cleanup of all resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rabbitmq/amqp091-go",
+    "pr_number": 436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukebakken (NOASSERTION); verbatim comment not stored. Source: https://github.com/rabbitmq/amqp091-go/pull/436#discussion_r4544925279 at connection.go:1599.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

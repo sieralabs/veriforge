@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-newrequest-error-nil-deref",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-newrequest-error-nil-deref",
+  "category": "error-handling",
+  "trigger": "Discarding the error from http.NewRequest leaves req nil on invalid URLs, panicking on dereference.",
+  "guard_missing": "Missing err != nil check after http.NewRequest before accessing req.Header.",
+  "root_cause": "Discarding http.NewRequest error leaves req nil on invalid URLs, panicking when setting headers.",
+  "example": "req, _ := http.NewRequest(method, url, nil); req.Header.Set(...) panics on empty url.",
+  "fix_example": "req, err := http.NewRequest(method, url, nil); if err != nil { return err }",
+  "trap": "When the URL and method are compile-time constants known to be valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "koderover/zadig",
+    "pr_number": 5088,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lilianzhu (NOASSERTION); verbatim comment not stored. Source: https://github.com/koderover/zadig/pull/5088#discussion_r4623278294 at pkg/tool/aireviewsample/deploy_hook.go:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

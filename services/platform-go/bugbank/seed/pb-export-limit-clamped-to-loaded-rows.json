@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-export-limit-clamped-to-loaded-rows",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "export-limit-clamped-to-loaded-rows",
+  "category": "ui-state",
+  "trigger": "An export size estimator clamps the requested limit to currently loaded rows.",
+  "guard_missing": "Compare against the requested export limit or full dataset count rather than loaded rows.",
+  "root_cause": "Export estimator clamps custom limits to loaded rows, hiding truncation warnings on larger exports.",
+  "example": "With 500 loaded rows and a 50,000-row export request, the estimator assumes 500.",
+  "fix_example": "Compute export estimates from the requested custom limit rather than loaded rows.",
+  "trap": "Exports only ever download the rows already loaded in the client.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lightdash/lightdash",
+    "pr_number": 32781,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pimmey (NOASSERTION); verbatim comment not stored. Source: https://github.com/lightdash/lightdash/pull/32781#discussion_r4616228908 at packages/frontend/src/components/ExportResults/CellLimitNote.tsx:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

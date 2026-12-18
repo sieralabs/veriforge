@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-require-resolve-matches-ancestor-node-modules",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "require-resolve-matches-ancestor-node-modules",
+  "category": "api-contract",
+  "trigger": "Checking package install in target dir using require.resolve.",
+  "guard_missing": "Restrict resolution to target dir instead of walking ancestor node_modules.",
+  "root_cause": "require.resolve walks ancestor node_modules, matching unrelated parent packages.",
+  "example": "Calling require.resolve in cache dir finds unrelated package in parent folder.",
+  "fix_example": "Check path.join(dir, 'node_modules/@scope/pkg/package.json') with fs.existsSync and fs.realpathSync.",
+  "trap": "Safe when ancestor resolution is desired for workspace or hoisted lookup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "siriwatknp/mui-treasury",
+    "pr_number": 1267,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by siriwatknp (unknown); verbatim comment not stored. Source: https://github.com/siriwatknp/mui-treasury/pull/1267#discussion_r4765169382 at packages/mui-cli/src/lib/build.mjs:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

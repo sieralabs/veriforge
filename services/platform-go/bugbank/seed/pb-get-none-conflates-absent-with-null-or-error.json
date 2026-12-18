@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-get-none-conflates-absent-with-null-or-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "get-none-conflates-absent-with-null-or-error",
+  "category": "data-integrity",
+  "trigger": "Stored value decodes to null or read fails when checking existence before deletion",
+  "guard_missing": "Existence check relies on decoded value instead of raw key presence or error",
+  "root_cause": "Checking store.get() is None conflates missing keys with stored JSON null or read errors, preventing deletion of existing keys.",
+  "example": "A delete method calls store.get and treats None as not found, preventing deletion of null-valued keys",
+  "fix_example": "if not store.has_key(key): return DeleteResult.not_found()",
+  "trap": "When the store forbids null values and propagates read errors separately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zhangfengcdt/memoir",
+    "pr_number": 205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhangfengcdt (Apache-2.0); verbatim comment not stored. Source: https://github.com/zhangfengcdt/memoir/pull/205#discussion_r4789109838 at src/memoir/services/memory_service.py:568.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

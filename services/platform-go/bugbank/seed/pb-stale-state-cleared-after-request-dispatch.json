@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-state-cleared-after-request-dispatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-state-cleared-after-request-dispatch",
+  "category": "concurrency",
+  "trigger": "Spawned worker clears shared error state after caller dispatched the async request.",
+  "guard_missing": "Reset shared error state under lock before dispatching the request.",
+  "root_cause": "Clearing shared error state inside spawned worker after dispatch discards fast errors arriving before startup.",
+  "example": "drive_turn calls stream_error.take() after start_turn sends session/prompt, discarding fast quota errors.",
+  "fix_example": "Reset shared error state under lock before dispatching the async request rather than inside worker.",
+  "trap": "Safe when caller cannot dispatch or receive responses before worker initializes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "naxhq/NexQ",
+    "pr_number": 195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/naxhq/NexQ/pull/195#discussion_r4760028035 at src-tauri/src/llm/cli_agent/acp/session.rs:717.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

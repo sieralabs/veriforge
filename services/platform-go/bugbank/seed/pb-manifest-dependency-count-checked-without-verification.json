@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-manifest-dependency-count-checked-without-verification",
+  "bank": "production",
+  "language": "Rust",
+  "class": "manifest-dependency-count-checked-without-verification",
+  "category": "data-integrity",
+  "trigger": "Validating a manifest's dependency list by count accepts empty or mismatched sets.",
+  "guard_missing": "Verify manifest dependency digests match the referenced table's actual entries.",
+  "root_cause": "Checking only dependency count accepts manifests with empty or mismatched dependency digests.",
+  "example": "A manifest with an empty dependency list passes validation for a table referencing spills.",
+  "fix_example": "Derive or validate the manifest's dependency set against authenticated table entries before publishing.",
+  "trap": "The dependency set is derived directly from the table during construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2083,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2083#discussion_r4731867927 at crates/storage/src/checkpoint_block_manifest.rs:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-then-create-toctou-truncates",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-then-create-toctou-truncates",
+  "category": "concurrency",
+  "trigger": "Two concurrent callers check file existence with stat then call create.",
+  "guard_missing": "Use atomic exclusive file creation with O_EXCL instead of stat.",
+  "root_cause": "Separating existence check with Stat from file creation creates a TOCTOU race where concurrent create truncates.",
+  "example": "Two workers stat a migration path, both see missing, and second create truncates.",
+  "fix_example": "os.OpenFile(path, os.O_CREATE|os.O_EXCL, mode)",
+  "trap": "File creation is protected by an exclusive lock or intentionally overwrites files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pressly/goose",
+    "pr_number": 1104,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pressly/goose/pull/1104#discussion_r3728519677 at create.go:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

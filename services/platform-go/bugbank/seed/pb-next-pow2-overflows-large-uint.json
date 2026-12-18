@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-next-pow2-overflows-large-uint",
+  "bank": "production",
+  "language": "Rust",
+  "class": "next-pow2-overflows-large-uint",
+  "category": "api-contract",
+  "trigger": "next_power_of_two() is called on an unsigned integer larger than half its maximum value.",
+  "guard_missing": "No bit-width calculation via leading_zeros or early-return guard avoids overflow.",
+  "root_cause": "Calling next_power_of_two on an unsigned integer above half its maximum panics due to overflow.",
+  "example": "Calling next_power_of_two() on a 64-bit modulus above 2^63 panics even for small dividends.",
+  "fix_example": "Compute bit width with (BITS - x.saturating_sub(1).leading_zeros()) instead of next_power_of_two().ilog2().",
+  "trap": "When the input is statically bounded below half the integer type maximum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TaceoLabs/co-snarks",
+    "pr_number": 631,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by taceo-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/TaceoLabs/co-snarks/pull/631#discussion_r4800348221 at mpc-core/src/protocols/rep3/yao/circuits.rs:2928.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

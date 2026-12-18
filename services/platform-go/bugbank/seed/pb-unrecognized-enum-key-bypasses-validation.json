@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unrecognized-enum-key-bypasses-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "unrecognized-enum-key-bypasses-validation",
+  "category": "api-contract",
+  "trigger": "Validating a type field against a lookup map when the key is missing",
+  "guard_missing": "Map lookup absence is not rejected as an invalid enum value",
+  "root_cause": "Validating a type field via map lookup without rejecting missing keys lets unrecognized enum values pass.",
+  "example": "A validator looks up a storage type in a map and returns nil when absent.",
+  "fix_example": "member, ok := validTypes[typeVal]; if !ok { return ValidationError(\"invalid type\"); }",
+  "trap": "When unknown keys are intentionally ignored for forward compatibility.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stackshy/cloudemu",
+    "pr_number": 1675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thzgajendra (MIT); verbatim comment not stored. Source: https://github.com/stackshy/cloudemu/pull/1675#discussion_r4375814128 at providers/aws/bedrockagent/validation.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-closure-verify-skips-data-blocks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "closure-verify-skips-data-blocks",
+  "category": "data-integrity",
+  "trigger": "A closure verifier counts leaf entries without reading or authenticating referenced data blocks.",
+  "guard_missing": "Opening and verifying the digest of every referenced data block during closure verification.",
+  "root_cause": "Closure verification counts leaf entries without opening or authenticating referenced data block digests.",
+  "example": "Deleting or corrupting a data block still lets closure verification return success.",
+  "fix_example": "Open and verify the digest of every referenced data block during closure verification.",
+  "trap": "Caller only needs metadata validation and verifies data blocks lazily on read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2109#discussion_r4741902738 at crates/storage/src/checkpoint_block_publication.rs:494.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

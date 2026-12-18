@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reload-failure-masks-permanent-rejection",
+  "bank": "production",
+  "language": "Go",
+  "class": "reload-failure-masks-permanent-rejection",
+  "category": "error-handling",
+  "trigger": "Commit fails with a permanent error and its state-reload fallback also fails.",
+  "guard_missing": "Classify permanent errors like 404 or 403 on reload as rejections.",
+  "root_cause": "When commit and state reload both fail with 404 or 403, misclassification as ambiguous causes infinite retries.",
+  "example": "Dropped table causes 404 on commit and reload, triggering infinite ambiguous-state retries.",
+  "fix_example": "Classify permanent reload errors like ErrNoSuchTable or 403 as rejected rather than ambiguous unknown state.",
+  "trap": "Reload errors distinguish permanent rejections from transient network or storage failures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/connect",
+    "pr_number": 5413,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by squiidz (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/connect/pull/5413#discussion_r4948391235 at internal/impl/iceberg/committer.go:769.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

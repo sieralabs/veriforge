@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fastpath-discards-partial-valid-output",
+  "bank": "production",
+  "language": "Go",
+  "class": "fastpath-discards-partial-valid-output",
+  "category": "api-contract",
+  "trigger": "A whole-buffer decode fast path clears output on error, discarding earlier valid frames.",
+  "guard_missing": "Fall back to streaming decode on error or preserve preceding decoded frames.",
+  "root_cause": "Whole-buffer decode fast path clears output on error, discarding valid frames streaming decode would return.",
+  "example": "Decoding a buffer with a valid frame then a corrupt frame returns nothing.",
+  "fix_example": "Fall back to streaming decode when the fast path errors so valid preceding frames are preserved.",
+  "trap": "Not a bug if the format requires atomic all-or-nothing decoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "klauspost/compress",
+    "pr_number": 1368,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klauspost (NOASSERTION); verbatim comment not stored. Source: https://github.com/klauspost/compress/pull/1368#discussion_r4754687133 at zstd/decoder.go:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

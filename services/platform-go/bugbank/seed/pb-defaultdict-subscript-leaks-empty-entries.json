@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defaultdict-subscript-leaks-empty-entries",
+  "bank": "production",
+  "language": "Python",
+  "class": "defaultdict-subscript-leaks-empty-entries",
+  "category": "resource-lifecycle",
+  "trigger": "Unsubscribing from a key indexes a defaultdict without checking membership first.",
+  "guard_missing": "No membership check guards the defaultdict subscript before calling discard.",
+  "root_cause": "Subscripting a defaultdict on unsubscribe allocates an empty set for every nonexistent key, leaking memory.",
+  "example": "Clients unsubscribing from nonexistent keys allocate empty sets in defaultdict, leaking memory.",
+  "fix_example": "Check key membership in the defaultdict before subscripting and calling discard.",
+  "trap": "A regular dict with get() is used or empty entries are pruned.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ArchipelagoMW/Archipelago",
+    "pr_number": 6029,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Axertin (NOASSERTION); verbatim comment not stored. Source: https://github.com/ArchipelagoMW/Archipelago/pull/6029#discussion_r4508260036 at MultiServer.py:2211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-value-string-overwrites-omitted-update-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "value-string-overwrites-omitted-update-field",
+  "category": "data-integrity",
+  "trigger": "Partial update decodes optional string fields as values.",
+  "guard_missing": "Decode optional update fields as pointers so nil preserves values.",
+  "root_cause": "Value strings turn omitted JSON fields into empty strings, overwriting stored values.",
+  "example": "Updating only role sets credential to empty string, overwriting stored credential.",
+  "fix_example": "Decode optional fields as *string; preserve stored value when nil, update when non-nil.",
+  "trap": "Safe when empty string is an intentional full-replacement clear.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stackshy/cloudemu",
+    "pr_number": 1814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thzgajendra (MIT); verbatim comment not stored. Source: https://github.com/stackshy/cloudemu/pull/1814#discussion_r4908795529 at server/aws/ecr/pull_through.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

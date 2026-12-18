@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signed-area-misses-self-intersecting-polygon",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "signed-area-misses-self-intersecting-polygon",
+  "category": "data-integrity",
+  "trigger": "Validating moved polygon vertices using only signed area and winding sign",
+  "guard_missing": "Check for self-intersecting edges in addition to signed area thresholds",
+  "root_cause": "Signed polygon area cancels opposite-winding loops, miscomputing self-intersecting polygons.",
+  "example": "Moving a vertex creates a figure-eight polygon that keeps positive area above the threshold",
+  "fix_example": "Decompose self-intersecting polygons or sum absolute triangle areas instead of signed area.",
+  "trap": "Input polygons are guaranteed simple without self-intersections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azgaar/Fantasy-Map-Generator",
+    "pr_number": 1856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by barrulus (NOASSERTION); verbatim comment not stored. Source: https://github.com/Azgaar/Fantasy-Map-Generator/pull/1856#discussion_r3993235582 at src/controllers/vertex-brush.ts:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

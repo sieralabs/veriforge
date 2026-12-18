@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-prefix-check-breaks-os-paths",
+  "bank": "production",
+  "language": "Rust",
+  "class": "string-prefix-check-breaks-os-paths",
+  "category": "api-contract",
+  "trigger": "Home directory abbreviation uses string strip_prefix and checks for a leading forward slash",
+  "guard_missing": "Path::strip_prefix is not used for OS-agnostic component-boundary matching",
+  "root_cause": "Using string strip_prefix and checking for '/' breaks Windows backslashes and home paths with trailing separators.",
+  "example": "Windows backslash paths or home paths with trailing separators fail to abbreviate to tilde",
+  "fix_example": "Use path.strip_prefix(home) for OS-agnostic component-boundary matching before formatting with tilde.",
+  "trap": "When inputs are guaranteed to be normalized Unix paths without trailing slashes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aymanbagabas/drift",
+    "pr_number": 20,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/aymanbagabas/drift/pull/20#discussion_r3945839776 at src/tui.rs:3593.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

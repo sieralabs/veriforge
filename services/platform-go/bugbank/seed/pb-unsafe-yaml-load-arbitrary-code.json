@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsafe-yaml-load-arbitrary-code",
+  "bank": "production",
+  "language": "Python",
+  "class": "unsafe-yaml-load-arbitrary-code",
+  "category": "security",
+  "trigger": "Parsing untrusted YAML input with yaml.load instead of yaml.safe_load",
+  "guard_missing": "Using SafeLoader or yaml.safe_load to restrict YAML tag instantiation",
+  "root_cause": "Parsing untrusted YAML with yaml.load allows arbitrary Python object instantiation and code execution.",
+  "example": "A config loader parses a user-supplied YAML file with yaml.load, allowing arbitrary Python object instantiation",
+  "fix_example": "return yaml.safe_load(f)",
+  "trap": "Input is strictly trusted static data or yaml.load is passed SafeLoader explicitly.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ipython/traitlets",
+    "pr_number": 503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Carreau (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ipython/traitlets/pull/503#discussion_r226874101 at traitlets/config/loader.py:471.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-boot-invariant-not-enforced-on-mutation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "boot-invariant-not-enforced-on-mutation",
+  "category": "data-integrity",
+  "trigger": "Validating invariants only at startup lets runtime mutations persist invalid state.",
+  "guard_missing": "Enforce the same validation check in runtime mutation handlers.",
+  "root_cause": "Startup-only invariant checks allow runtime mutations to persist state that breaks restarts.",
+  "example": "Boot rejects mixed testnet and mainnet chains, but runtime add persists them.",
+  "fix_example": "Run the same invariant check in runtime mutation handlers before persisting changes.",
+  "trap": "Runtime mutations are disabled or the invariant is re-checked before persisting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Wizdave97 (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1500#discussion_r4924552361 at sdk/packages/simplex/src/core/boot.ts:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-slice-copy-aliases-backing-array",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-slice-copy-aliases-backing-array",
+  "category": "data-integrity",
+  "trigger": "A deep-copy method guards slice cloning with len(s) > 0, leaving zero-length slices aliased.",
+  "guard_missing": "Clone any non-nil slice regardless of length, or allocate a fresh slice.",
+  "root_cause": "Guarding slice cloning with len(s) > 0 leaves zero-length, non-zero-capacity slices sharing the original backing array.",
+  "example": "Copying a zero-length, non-zero-capacity Payload slice lets appends mutate shared storage.",
+  "fix_example": "if p.Payload != nil { cp.Payload = slices.Clone(p.Payload) }",
+  "trap": "Immutable or read-only views where the backing array is never appended or mutated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-paho/paho.mqtt.golang",
+    "pr_number": 708,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/708#discussion_r4081185757 at packets/publish.go:98. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/708#discussion_r4081185935 at packets/unsubscribe.go:83. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/708#discussion_r4081185885 at packets/subscribe.go:96. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/708#discussion_r4081185836 at packets/suback.go:84. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/708#discussion_r4081185687 at packets/connect.go:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

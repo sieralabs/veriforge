@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-assistant-tool-calls-omit-error-results",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "assistant-tool-calls-omit-error-results",
+  "category": "api-contract",
+  "trigger": "LLM loop emits tool errors while filtering them from tool_calls.",
+  "guard_missing": "Include all tool calls that have tool-role results in assistant message.",
+  "root_cause": "Assistant message omits invalid calls that tool-role error messages still reference.",
+  "example": "Filtering unknown calls from tool_calls while sending error results causes API mismatch.",
+  "fix_example": "Include all tool calls with corresponding tool-role result or error messages in tool_calls.",
+  "trap": "Invalid tool calls are dropped without emitting tool-role result messages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Nano-Collective/nanocoder",
+    "pr_number": 904,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Nano-Collective/nanocoder/pull/904#discussion_r3813100150 at source/plain/conversation.ts:414.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

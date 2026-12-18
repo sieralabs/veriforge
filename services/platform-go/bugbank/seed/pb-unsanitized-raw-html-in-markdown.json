@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-raw-html-in-markdown",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsanitized-raw-html-in-markdown",
+  "category": "security",
+  "trigger": "A markdown renderer enables raw HTML parsing on untrusted input without sanitization.",
+  "guard_missing": "Add an HTML sanitizer plugin or strict element allowlist before rendering.",
+  "root_cause": "Enabling raw HTML parsing in markdown without a sanitizer allows untrusted external input to inject executable HTML.",
+  "example": "Passing rehypeRaw to ReactMarkdown without rehype-sanitize lets external content execute scripts.",
+  "fix_example": "rehypePlugins={[rehypeRaw, rehypeSanitize]}",
+  "trap": "Input is strictly trusted static content or paired with a properly configured sanitizer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DaKheera47/job-ops",
+    "pr_number": 535,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DaKheera47/job-ops/pull/535#discussion_r3275738242 at orchestrator/src/client/components/JobDescriptionMarkdown.tsx:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

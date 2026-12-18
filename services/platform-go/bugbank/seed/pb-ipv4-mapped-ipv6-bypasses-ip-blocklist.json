@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ipv4-mapped-ipv6-bypasses-ip-blocklist",
+  "bank": "production",
+  "language": "Python",
+  "class": "ipv4-mapped-ipv6-bypasses-ip-blocklist",
+  "category": "security",
+  "trigger": "Blocklist checks IPv6 addresses against IPv4 CIDRs without unwrapping mapped IPv4.",
+  "guard_missing": "Extract embedded IPv4 via ipv4_mapped before checking blocked networks.",
+  "root_cause": "ip_address parses ::ffff:127.0.0.1 as IPv6Address, missing IPv4 CIDR blocklist entries.",
+  "example": "ip_address(\"::ffff:127.0.0.1\") returns IPv6Address and bypasses 127.0.0.0/8 blocklist checks.",
+  "fix_example": "Unwrap ip.ipv4_mapped to IPv4 before checking blocklist, or block ::ffff:0:0/96.",
+  "trap": "Blocklist includes ::ffff:0:0/96 or rejects all IPv6 addresses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SolaceProducts/solace-agent-mesh",
+    "pr_number": 1592,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SolaceProducts/solace-agent-mesh/pull/1592#discussion_r3439928981 at src/solace_agent_mesh/common/utils/ssrf.py:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

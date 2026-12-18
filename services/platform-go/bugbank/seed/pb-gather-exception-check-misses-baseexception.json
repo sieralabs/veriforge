@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-gather-exception-check-misses-baseexception",
+  "bank": "production",
+  "language": "Python",
+  "class": "gather-exception-check-misses-baseexception",
+  "category": "concurrency",
+  "trigger": "Async gather uses return_exceptions=True and filters only Exception.",
+  "guard_missing": "Check and propagate BaseException or cancellation failures.",
+  "root_cause": "Filtering only Exception treats BaseException cancellations as normal gather results.",
+  "example": "CancelledError inherits from BaseException, so isinstance(res, Exception) misses it.",
+  "fix_example": "Drop return_exceptions=True or check and re-raise BaseException before processing results.",
+  "trap": "When return_exceptions is false or BaseException is explicitly re-raised.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SolaceProducts/solace-agent-mesh",
+    "pr_number": 1590,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SolaceProducts/solace-agent-mesh/pull/1590#discussion_r3430513313 at src/solace_agent_mesh/agent/utils/artifact_helpers.py:1231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

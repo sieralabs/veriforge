@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preloaded-subtree-snapshot-duplicates-direct-selection",
+  "bank": "production",
+  "language": "Python",
+  "class": "preloaded-subtree-snapshot-duplicates-direct-selection",
+  "category": "data-integrity",
+  "trigger": "A child item is both directly selected and inside a selected parent folder.",
+  "guard_missing": "Exclude directly selected item IDs from the preloaded subtree snapshot.",
+  "root_cause": "Preloaded folder subtree snapshots include directly selected files, saving and counting them twice.",
+  "example": "Batch permission update snapshots folder subtrees before saving direct files, saving overlapping files twice.",
+  "fix_example": "exclude_ids = {x.pk for x in direct}; subtrees = {k: [x for x in v if x.pk not in exclude_ids]}",
+  "trap": "Direct selection and parent subtrees are disjoint or operations are idempotent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "django-cms/django-filer",
+    "pr_number": 1648,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fsbraun (NOASSERTION); verbatim comment not stored. Source: https://github.com/django-cms/django-filer/pull/1648#discussion_r4281659781 at filer/admin/folderadmin.py:750.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

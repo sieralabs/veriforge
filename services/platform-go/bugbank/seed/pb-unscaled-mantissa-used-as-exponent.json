@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscaled-mantissa-used-as-exponent",
+  "bank": "production",
+  "language": "Go",
+  "class": "unscaled-mantissa-used-as-exponent",
+  "category": "api-contract",
+  "trigger": "Computing fixed-point decimal power using the raw unscaled integer mantissa as exponent.",
+  "guard_missing": "Check exponent scale or handle fractional powers before integer exponentiation.",
+  "root_cause": "Passing unscaled mantissa d2.value to big.Int.Exp computes 115^315 instead of 1.15^3.15 when d2.exp != 0.",
+  "example": "Passing a decimal's unscaled mantissa to big-int Exp computes 115^315 instead of 1.15^3.15.",
+  "fix_example": "Check whether the exponent has zero scale or handle fractional exponents instead of passing raw mantissas.",
+  "trap": "Not a bug when the exponent decimal is verified to have zero scale.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shopspring/decimal",
+    "pr_number": 213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mwoss (NOASSERTION); verbatim comment not stored. Source: https://github.com/shopspring/decimal/pull/213#discussion_r571457244 at decimal.go:623.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-advisory-index-error-panics-operation",
+  "bank": "production",
+  "language": "Go",
+  "class": "advisory-index-error-panics-operation",
+  "category": "error-handling",
+  "trigger": "A store panics or aborts when updating an advisory index after primary mutation succeeds.",
+  "guard_missing": "Missing non-fatal warning handling for secondary advisory index write failures.",
+  "root_cause": "Calling chkerr on advisory index write failure panics after the primary file mutation already succeeded.",
+  "example": "Put or Del persists or removes a message, then panics because the sequence index write fails.",
+  "fix_example": "if err := store.writeSequenceIndex(); err != nil { store.logger.Warn('index write failed', err) }",
+  "trap": "The index is transactional and required for correctness rather than advisory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-paho/paho.mqtt.golang",
+    "pr_number": 805,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/805#discussion_r4878554555 at filestore.go:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

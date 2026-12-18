@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-field-hash-ord-collides-entries",
+  "bank": "production",
+  "language": "Rust",
+  "class": "partial-field-hash-ord-collides-entries",
+  "category": "data-integrity",
+  "trigger": "Custom Eq, Ord, or Hash implementation hashes or compares only a subset of fields",
+  "guard_missing": "Include all identity-defining fields in Eq, Ord, and Hash implementations",
+  "root_cause": "Ord and Hash only compare outpoint and omit amount, so distinct entries hash identically and collide in maps.",
+  "example": "Two structs with the same outpoint but different amounts hash identically and overwrite in a map.",
+  "fix_example": "Hash and compare all identity-defining fields (outpoint and amount) in Ord and Hash implementations.",
+  "trap": "Not a bug when omitted fields are purely cached metadata not part of logical identity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RGB-WG/rgb-node",
+    "pr_number": 119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dr-orlovsky (Apache-2.0); verbatim comment not stored. Source: https://github.com/RGB-WG/rgb-node/pull/119#discussion_r543285977 at src/contracts/fungible/data/outcoins.rs:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dragend-commits-drop-without-cancellation-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dragend-commits-drop-without-cancellation-check",
+  "category": "ui-state",
+  "trigger": "A dragend handler performs the drop using tracked coordinates without checking cancellation.",
+  "guard_missing": "Check dropEffect is not none or track whether drop fired before committing.",
+  "root_cause": "Committing a drop in dragend from tracked coordinates without checking cancellation triggers unintended drops on Escape.",
+  "example": "Pressing Escape during a drag fires dragend over a target and copies.",
+  "fix_example": "Clear drag state on Escape and verify dropEffect is not none before committing.",
+  "trap": "The dragend handler only resets UI state without committing any drop action.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rajivm1991/DroidDock",
+    "pr_number": 65,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rajivm1991 (MIT); verbatim comment not stored. Source: https://github.com/rajivm1991/DroidDock/pull/65#discussion_r4595838399 at src/hooks/transfer/usePaneDragDrop.ts:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shift-operand-narrowing-cast-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shift-operand-narrowing-cast-panics",
+  "category": "error-handling",
+  "trigger": "A shift helper panics with expect when the operand exceeds target integer width.",
+  "guard_missing": "No fallible range check before casting the shift operand to u32.",
+  "root_cause": "pow_2_public panics with expect when the shift operand exceeds u32::MAX instead of returning a fallible error.",
+  "example": "Passing a 64-bit shift value above u32::MAX to pow_2_public crashes the VM.",
+  "fix_example": "Validate u32::try_from(shift)? before calling pow_2_public, or return Result from pow_2_public.",
+  "trap": "Not a bug when the caller already bounds the shift operand to u32.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TaceoLabs/co-snarks",
+    "pr_number": 625,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dkales (Apache-2.0); verbatim comment not stored. Source: https://github.com/TaceoLabs/co-snarks/pull/625#discussion_r4799125127 at co-circom/circom-mpc-vm/src/mpc/rep3.rs:412.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

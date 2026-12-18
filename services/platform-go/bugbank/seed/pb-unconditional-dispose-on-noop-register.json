@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-dispose-on-noop-register",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-dispose-on-noop-register",
+  "category": "resource-lifecycle",
+  "trigger": "An async registration handler unconditionally disposes the previous registration even when returning undefined.",
+  "guard_missing": "Missing check that the new handle is defined before disposing the prior one.",
+  "root_cause": "Calling dispose before assigning the new handle clears active registration when callback returns undefined.",
+  "example": "Calling this.dispose() before _lastRegistration.disposable = d clears active state on no-op.",
+  "fix_example": "if (d) { this.dispose(); this.active = d; }",
+  "trap": "Returning undefined is intended to unregister the previously active feature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DetachHead/basedpyright",
+    "pr_number": 1816,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rchl (NOASSERTION); verbatim comment not stored. Source: https://github.com/DetachHead/basedpyright/pull/1816#discussion_r3357341808 at packages/pyright-internal/src/languageService/dynamicFeature.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

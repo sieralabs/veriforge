@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-break-exits-inner-loop-only",
+  "bank": "production",
+  "language": "Python",
+  "class": "break-exits-inner-loop-only",
+  "category": "api-contract",
+  "trigger": "Using break inside an inner loop after finding an exact match lets the outer loop continue.",
+  "guard_missing": "No early return or outer-loop break when an exact match is found inside the inner loop.",
+  "root_cause": "Using break on exact match only exits the inner loop, letting the outer loop append non-exact matches.",
+  "example": "After clearing prior non-exact matches, the outer loop resumes and appends subsequent non-exact matches.",
+  "fix_example": "Return [nextLine] immediately when an exact match is found instead of breaking.",
+  "trap": "Not a bug when the outer loop checks a flag or terminates after the inner loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oduwsdl/ipwb",
+    "pr_number": 631,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ibnesayeed (MIT); verbatim comment not stored. Source: https://github.com/oduwsdl/ipwb/pull/631#discussion_r386647299 at ipwb/replay.py:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

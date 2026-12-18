@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-typeerror-misses-buffer-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-typeerror-misses-buffer-error",
+  "category": "error-handling",
+  "trigger": "A C-extension buffer consumer receives a non-contiguous memoryview on a newer library version.",
+  "guard_missing": "Except clause catches only TypeError and omits BufferError raised for non-contiguous buffers.",
+  "root_cause": "Catching only TypeError misses BufferError raised by newer google-crc32c versions on non-contiguous memoryviews.",
+  "example": "try: crc.update(data) except TypeError: ... fails with BufferError on non-contiguous memoryview.",
+  "fix_example": "try: crc.update(data) except (TypeError, BufferError): fallback(data)",
+  "trap": "When the underlying library guarantees TypeError for all rejected buffer layouts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fsspec/gcsfs",
+    "pr_number": 1218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yuxin00j (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/fsspec/gcsfs/pull/1218#discussion_r4909322498 at gcsfs/checkers.py:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-handled-error-return-omits-span-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "handled-error-return-omits-span-error",
+  "category": "error-handling",
+  "trigger": "Returning a handled error result early before the finally block ends the tracing span",
+  "guard_missing": "Assigning spanError on handled error return paths",
+  "root_cause": "Early returns on handled error results leave spanError undefined, so finally ends the tracing span as a success.",
+  "example": "A tool handler returns an error result early, leaving spanError undefined in finally.",
+  "fix_example": "if (result.isErr()) { spanError = result.error; return errorResult; }",
+  "trap": "When handled errors are intentionally recorded as successful spans.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableau/tableau-mcp",
+    "pr_number": 867,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jarhun88 (Apache-2.0); verbatim comment not stored. Source: https://github.com/tableau/tableau-mcp/pull/867#discussion_r4939964432 at src/tools/web/tool.ts:358.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

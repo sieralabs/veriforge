@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-pagination-append-breaks-cursor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-pagination-append-breaks-cursor",
+  "category": "api-contract",
+  "trigger": "Handler appends unpaginated items after computing page slice and continuation token.",
+  "guard_missing": "Merge and sort all accessible items before applying pagination limit and offset.",
+  "root_cause": "Appending unpaginated items after slicing and cursor calculation breaks page size and continuation tokens.",
+  "example": "Endpoint appends org items after slicing personal items, exceeding limit and breaking cursor.",
+  "fix_example": "Merge and sort all items before applying pagination limit, slice, and continuation token.",
+  "trap": "Not a bug if appended items are excluded from pagination by API contract.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shuaiplus/nodewarden",
+    "pr_number": 322,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/shuaiplus/nodewarden/pull/322#discussion_r3611792718 at src/handlers/ciphers.ts:899.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

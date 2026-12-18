@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-false-check-bypasses-unknown-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-false-check-bypasses-unknown-null",
+  "category": "security",
+  "trigger": "An unprobed driver returns null for capability support instead of false.",
+  "guard_missing": "Guard checks strict equality against false instead of requiring explicit true.",
+  "root_cause": "Checking strict false treats an unknown null capability as supported, bypassing the approval gate.",
+  "example": "Gate checks support === false, allowing a null-capability driver to bypass approval.",
+  "fix_example": "if (approvalsSupported !== true) { block(); }",
+  "trap": "Not a bug when null intentionally means capability is enabled by default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JimLiu/baocut",
+    "pr_number": 118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JimLiu (NOASSERTION); verbatim comment not stored. Source: https://github.com/JimLiu/baocut/pull/118#discussion_r4432550108 at packages/harness/src/harness.ts:2207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

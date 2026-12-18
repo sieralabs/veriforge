@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keyset-cursor-skips-unordered-ids",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "keyset-cursor-skips-unordered-ids",
+  "category": "data-integrity",
+  "trigger": "Keyset pagination orders by coarse timestamp and non-monotonic ID across concurrent commits.",
+  "guard_missing": "Re-read the boundary timestamp with deduplication or use a strictly monotonic cursor.",
+  "root_cause": "Keyset cursor on (timestamp, id) skips earlier-ID records committed later within the same second.",
+  "example": "Poll saves (T, idN) before same-second idM < idN commits, permanently skipping idM.",
+  "fix_example": "Re-read the boundary timestamp with ID deduplication or use a strictly monotonic cursor.",
+  "trap": "Not a bug when same-timestamp records commit with strictly increasing IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dharjeezy (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1500#discussion_r4916521504 at sdk/packages/simplex/src/data/escrow-redemptions.ts:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

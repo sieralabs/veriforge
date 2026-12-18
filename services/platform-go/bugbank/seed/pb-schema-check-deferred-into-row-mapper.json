@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-check-deferred-into-row-mapper",
+  "bank": "production",
+  "language": "Go",
+  "class": "schema-check-deferred-into-row-mapper",
+  "category": "data-integrity",
+  "trigger": "Missing column metadata is checked inside the per-row mapper instead of before reading.",
+  "guard_missing": "Validate column metadata during scanner setup before any rows are read.",
+  "root_cause": "Checking column metadata inside the row mapper delivers earlier batches before failing, causing duplicates on restart.",
+  "example": "A snapshot reader delivers earlier batches before failing on a later non-null decimal row.",
+  "fix_example": "Validate required column metadata during scanner setup before reading rows, wrapping errors with table context.",
+  "trap": "Not a bug when the column is optional and missing metadata is tolerated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/connect",
+    "pr_number": 5421,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by squiidz (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/connect/pull/5421#discussion_r4962593503 at internal/impl/mysql/input_mysql_stream.go:806.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

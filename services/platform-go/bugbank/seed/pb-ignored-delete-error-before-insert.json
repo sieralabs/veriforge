@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-delete-error-before-insert",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-delete-error-before-insert",
+  "category": "error-handling",
+  "trigger": "Pre-insert delete error is discarded before inserting the replacement record.",
+  "guard_missing": "Check delete error for non-not-found failures before proceeding to insert.",
+  "root_cause": "Discarding the delete error lets non-not-found failures leave the old record present, causing duplicate-key errors on insert.",
+  "example": "Discarding delete errors lets transient database failures cause duplicate-key errors on subsequent insert.",
+  "fix_example": "err := store.Delete(key); if err != nil && !IsNotFound(err) { return err }",
+  "trap": "Not a bug when delete is best-effort and the subsequent write is an idempotent upsert.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goodrain/rainbond",
+    "pr_number": 2445,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/goodrain/rainbond/pull/2445#discussion_r2608962475 at builder/exector/groupapp_restore.go:882.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

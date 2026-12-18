@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-arc-get-mut-treats-weak-refs-as-pinned",
+  "bank": "production",
+  "language": "Rust",
+  "class": "arc-get-mut-treats-weak-refs-as-pinned",
+  "category": "resource-lifecycle",
+  "trigger": "Cache eviction checks exclusive ownership with Arc::get_mut while weak references exist",
+  "guard_missing": "Eviction check conflates weak references with active strong leases",
+  "root_cause": "Arc::get_mut returns None when Weak references exist, blocking eviction even without external strong owners.",
+  "example": "Background writers holding Weak pointers cause Arc::get_mut to return None, blocking cache eviction.",
+  "fix_example": "Check Arc::strong_count(&entry) == 1 or track explicit pin state instead of Arc::get_mut.",
+  "trap": "When weak references are intentionally meant to pin the cached entry",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 434,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GentleCold (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/434#discussion_r3793873818 at pegaflow-core/src/cache.rs:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-interface-cycle-bypasses-depth-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-interface-cycle-bypasses-depth-guard",
+  "category": "api-contract",
+  "trigger": "Reflection encoder unwraps pointer/interface chains without incrementing depth.",
+  "guard_missing": "Track visited pointer addresses or increment depth on dereference.",
+  "root_cause": "Unwrapping chains without depth or cycle tracking loops on self-references.",
+  "example": "Marshaling a self-referential interface pointer loops forever without advancing depth.",
+  "fix_example": "Track visited pointer addresses or increment depth during unwrapping; error on cycles.",
+  "trap": "Safe when dereferencing increments the depth counter or checks visited pointers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pelletier/go-toml",
+    "pr_number": 1137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kimjooyoon (NOASSERTION); verbatim comment not stored. Source: https://github.com/pelletier/go-toml/pull/1137#discussion_r4378443795 at marshaler.go:735.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

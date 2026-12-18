@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-pipe-overrides-file-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-pipe-overrides-file-flag",
+  "category": "api-contract",
+  "trigger": "Checking stdin pipe presence before an explicit file flag lets empty pipes override it.",
+  "guard_missing": "Prefer the explicit file flag or fall back when stdin yields zero bytes.",
+  "root_cause": "Checking pipe presence before an explicit file flag lets an empty stdin pipe silently override the file.",
+  "example": "Under CI or cron, stdin is an empty pipe, causing --from-file input to be silently ignored.",
+  "fix_example": "Read the explicit file flag first, or fall back to the file when piped stdin yields zero bytes.",
+  "trap": "The CLI intentionally prioritizes non-empty piped stdin over --from-file.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ovh/ovhcloud-cli",
+    "pr_number": 351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by amstuta (Apache-2.0); verbatim comment not stored. Source: https://github.com/ovh/ovhcloud-cli/pull/351#discussion_r4927348663 at internal/services/cloud/cloud_instance.go:635.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

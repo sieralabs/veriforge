@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unification-missing-occurs-check-cycles",
+  "bank": "production",
+  "language": "Go",
+  "class": "unification-missing-occurs-check-cycles",
+  "category": "data-integrity",
+  "trigger": "Unification binds a variable to a term containing itself without an occurs check",
+  "guard_missing": "Check whether the variable occurs in the target term before creating the binding",
+  "root_cause": "Unification binds a variable to a term containing itself without an occurs check, causing infinite recursion when printing.",
+  "example": "Unifying X with (f X) creates a cycle that causes recursive term printing to overflow",
+  "fix_example": "Perform an occurs check before binding variables and guard term traversal against cycles.",
+  "trap": "Rational-tree unification engines that explicitly support and cycle-guard cyclic terms.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dimetron/pi-go",
+    "pr_number": 487,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dimetron (MIT); verbatim comment not stored. Source: https://github.com/dimetron/pi-go/pull/487#discussion_r4654854194 at internal/palace/kg_elpi.go:355.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

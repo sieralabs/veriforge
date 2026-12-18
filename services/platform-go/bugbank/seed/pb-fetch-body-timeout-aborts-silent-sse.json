@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fetch-body-timeout-aborts-silent-sse",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fetch-body-timeout-aborts-silent-sse",
+  "category": "concurrency",
+  "trigger": "Consuming a long-running SSE stream via Node fetch without heartbeats",
+  "guard_missing": "Send periodic SSE heartbeats or disable Undici body timeout for long-lived streams",
+  "root_cause": "Node fetch enforces a 300s Undici body timeout, aborting silent tool calls before server completion.",
+  "example": "A silent 6-minute tool call triggers Undici 300s body timeout, aborting an active server run.",
+  "fix_example": "Send periodic SSE comment heartbeats during silent tool calls or disable Undici bodyTimeout on stream transport.",
+  "trap": "When streams always emit data within 300s or a custom dispatcher disables bodyTimeout",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datagallery-ai/dataagent",
+    "pr_number": 524,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by datagallerybot (Apache-2.0); verbatim comment not stored. Source: https://github.com/datagallery-ai/dataagent/pull/524#discussion_r4904643020 at ui/tui/src/connect.ts:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

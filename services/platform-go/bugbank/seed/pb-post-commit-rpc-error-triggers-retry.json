@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-commit-rpc-error-triggers-retry",
+  "bank": "production",
+  "language": "Rust",
+  "class": "post-commit-rpc-error-triggers-retry",
+  "category": "data-integrity",
+  "trigger": "Returning an error on post-inclusion RPC failure marks a committed transaction undelivered.",
+  "guard_missing": "Distinguish post-inclusion query failures from submission failures so committed items aren't retried.",
+  "root_cause": "Returning an error when a post-inclusion RPC fails marks a committed transaction as undelivered for retry.",
+  "example": "An extrinsic lands in a block, fetching events fails, and the caller retries.",
+  "fix_example": "Distinguish post-inclusion query failures from submission failures so committed transactions are not retried.",
+  "trap": "The transaction is idempotent or was never included in a block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1504,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Wizdave97 (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1504#discussion_r4927974767 at tesseract/messaging/substrate/src/extrinsic.rs:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

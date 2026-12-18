@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-transport-closed-on-retry-exit",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-transport-closed-on-retry-exit",
+  "category": "resource-lifecycle",
+  "trigger": "A single HTTP transport instance is shared across retry iterations that each close the client.",
+  "guard_missing": "No per-attempt transport instantiation or shared client lifecycle is used.",
+  "root_cause": "A single HTTP transport is shared across retry iterations that each close the client on exit.",
+  "example": "Reusing one transport across context-managed clients closes it on first exit and breaks retries.",
+  "fix_example": "Create a fresh transport per retry attempt or wrap the retry loop in one client.",
+  "trap": "When one client instance wraps the entire retry loop or transport is recreated per attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SolaceProducts/solace-agent-mesh",
+    "pr_number": 1592,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SolaceProducts/solace-agent-mesh/pull/1592#discussion_r3439897025 at src/solace_agent_mesh/agent/tools/web_tools.py:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

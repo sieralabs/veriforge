@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-required-flag-bypassed-by-null-allowlist",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "required-flag-bypassed-by-null-allowlist",
+  "category": "api-contract",
+  "trigger": "Enforcing a required-selection flag only when an allowlist is non-null lets null allowlists bypass it.",
+  "guard_missing": "Check the required-selection flag independently of whether the allowlist is null.",
+  "root_cause": "Gating required-selection validation on a non-null allowlist lets null allowlists bypass mandatory selection.",
+  "example": "`if (allowlist !== null && requiresSelection)` skips validation whenever `allowlist` is `null`.",
+  "fix_example": "Check requiresSelectedCountry independently of whether the allowlist is null.",
+  "trap": "Not a bug if allowlist === null semantically implies selection is never required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DaKheera47/job-ops",
+    "pr_number": 514,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DaKheera47/job-ops/pull/514#discussion_r3240801484 at shared/src/location-domain.ts:601.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

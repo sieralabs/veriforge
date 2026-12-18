@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-counter-incremented-only-at-cap",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-counter-incremented-only-at-cap",
+  "category": "error-handling",
+  "trigger": "A retry helper doubles backoff below the cap and increments retries only at the cap.",
+  "guard_missing": "Retry counter increment is placed in the cap branch instead of running on every retry.",
+  "root_cause": "Incrementing the retry counter only in the cap branch prevents counting early retries and exceeds MAX_NUMBER_OF_RETRIES.",
+  "example": "if backoff < limit { backoff *= 2 } else { backoff = limit; retries++ } never counts early retries.",
+  "fix_example": "backoff *= 2; if backoff > limit { backoff = limit }; retries++",
+  "trap": "When the retry limit is intentionally measured only after reaching maximum backoff.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gilbertchen/duplicacy",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tbain98 (NOASSERTION); verbatim comment not stored. Source: https://github.com/gilbertchen/duplicacy/pull/221#discussion_r142053577 at src/duplicacy_gcdstorage.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

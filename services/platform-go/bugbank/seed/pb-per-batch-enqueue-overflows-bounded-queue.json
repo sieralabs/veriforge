@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-batch-enqueue-overflows-bounded-queue",
+  "bank": "production",
+  "language": "Rust",
+  "class": "per-batch-enqueue-overflows-bounded-queue",
+  "category": "concurrency",
+  "trigger": "A loop splits one eviction into many sub-batches and enqueues a command per pass.",
+  "guard_missing": "Coalescing removal commands before sending them to a bounded consumer queue.",
+  "root_cause": "Splitting one eviction into sub-batches enqueues one command per pass, overflowing the bounded consumer queue.",
+  "example": "Evicting thousands of small blocks emits one unregister command per pass, overflowing the queue.",
+  "fix_example": "Coalesce removal commands across sub-batches before enqueueing to the bounded consumer queue.",
+  "trap": "Consumer queue is unbounded or caller blocks with backpressure until space opens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 484,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jimmy-evo (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/484#discussion_r4957800041 at pegaflow-core/src/storage/read_cache.rs:259.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
