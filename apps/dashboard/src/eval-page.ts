@@ -60,6 +60,39 @@ export type EvalLanguageCount = Readonly<{
   count: number
 }>
 
+export type EvalRetrievalConfig = Readonly<{
+  id: string
+  label: string
+  recall_at_5_hits: number
+  recall_at_5_total: number
+  hint_hit_count: number
+  hint_hit_total: number
+  avg_top_similarity: number
+  caught: number
+  caught_total: number
+  traps_clean: number
+  traps_total: number
+  false_positives: number
+  retrieval_p50_ms: number
+  retrieval_p95_ms: number
+  list_cost_per_review_usd: number
+  production_flag: string
+  flag_name: string
+  verdict: string
+}>
+
+export type EvalRetrievalUpgradeBenchmark = Readonly<{
+  audit_date: string
+  audit_date_label: string
+  model: string
+  indexed_bank_at_measurement: number
+  held_out_bugs: number
+  clean_traps: number
+  held_out_isolated: boolean
+  pricing_basis: string
+  configs: readonly EvalRetrievalConfig[]
+}>
+
 export type EvalResults = Readonly<{
   schema_version: number
   snapshot: EvalSnapshotMeta
@@ -111,6 +144,7 @@ export type EvalResults = Readonly<{
   limits: Readonly<{
     max_files_before_truncation: number
   }>
+  retrieval_upgrade_benchmark?: EvalRetrievalUpgradeBenchmark
 }>
 
 export const EVAL_RESULTS: EvalResults = evalResultsData
@@ -368,6 +402,38 @@ export function buildRound4TableRows(data: EvalResults): readonly EvalTableRow[]
   }
 
   return languageRows
+}
+
+export function formatUsdPerReview(costUSD: number): string {
+  if (costUSD <= 0) return '$0.000000'
+  if (costUSD < 0.001) return `$${costUSD.toFixed(6)}`
+  return `$${costUSD.toFixed(4)}`
+}
+
+export function formatLatencyPairMs(p50Ms: number, p95Ms: number): string {
+  const fmt = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`)
+  return `${fmt(p50Ms)} / ${fmt(p95Ms)}`
+}
+
+export function buildRetrievalUpgradeTableRows(
+  benchmark: EvalRetrievalUpgradeBenchmark,
+): readonly EvalTableRow[] {
+  return benchmark.configs.map((cfg) => {
+    const precision = computeStrictPrecision(cfg.caught, cfg.false_positives)
+    return {
+      className: cfg.production_flag === 'ON' ? 'is-highlighted' : undefined,
+      cells: [
+        cfg.label,
+        formatRatioWithPercent(cfg.recall_at_5_hits, cfg.recall_at_5_total),
+        formatRatioWithPercent(cfg.hint_hit_count, cfg.hint_hit_total),
+        formatRatioWithPercent(cfg.caught, cfg.caught_total),
+        `${precision.percent} (${formatRatio(cfg.traps_clean, cfg.traps_total)} traps, ${cfg.false_positives} FP)`,
+        formatLatencyPairMs(cfg.retrieval_p50_ms, cfg.retrieval_p95_ms),
+        formatUsdPerReview(cfg.list_cost_per_review_usd),
+        `${cfg.production_flag} — ${cfg.verdict}`,
+      ],
+    }
+  })
 }
 
 export type MountEvalOptions = Readonly<{
@@ -751,6 +817,52 @@ export function mountEvalPage(
   methodContainer.append(methodHead, methodGrid)
   methodSection.append(methodContainer)
 
+  // 6b. Section 06: Retrieval Upgrade 4-Config Held-Out Benchmark (A/B/C/D)
+  let retrievalSection: HTMLElement | undefined
+  if (data.retrieval_upgrade_benchmark) {
+    const rb = data.retrieval_upgrade_benchmark
+    retrievalSection = el('section', undefined, 'vf-pricing-section vf-pricing-section-border')
+    const rbContainer = el('div', undefined, 'vf-landing-container')
+    const rbHead = el('div', undefined, 'vf-landing-section-head')
+    rbHead.dataset.reveal = ''
+    rbHead.append(
+      el('p', '06 / RETRIEVAL UPGRADE BENCHMARK (A–D)', 'vf-landing-eyebrow'),
+      el('h2', 'Four-config held-out retrieval measurement'),
+      el(
+        'p',
+        `Measured on ${rb.audit_date_label} against the same ${rb.held_out_bugs} held-out bugs and ${rb.clean_traps} clean traps (${formatCount(rb.indexed_bank_at_measurement)} indexed production patterns, identical ${rb.model} prompts, held-out entries strictly isolated). Every layer starts default OFF and is enabled only if it beats the previous configuration.`,
+      ),
+    )
+
+    const rbTable = createTable(
+      [
+        'Configuration',
+        'Recall@5',
+        'Hint Hit Rate',
+        'Held-Out Caught',
+        'Precision / Traps',
+        'Retrieval p50 / p95',
+        'List Cost / Review',
+        'Production Flag Decision',
+      ],
+      buildRetrievalUpgradeTableRows(rb),
+      [1, 2, 3, 5, 6],
+    )
+
+    const rbNote = el('div', undefined, 'vf-eval-note vf-eval-note-strict')
+    const rbNoteP = el('p')
+    rbNoteP.append(
+      el('strong', 'Honest rollout verdict: '),
+      document.createTextNode(
+        `Only Config B (0G qwen3-embedding-8b, 4096-dim) beat the baseline and is enabled in production. Config C (local CPU Qwen3-Reranker-0.6B) and Config D (0GM-2.0 memory under zero-customer-code concept tags) did not beat Config B and are deliberately left OFF. Pricing basis: ${rb.pricing_basis}.`,
+      ),
+    )
+    rbNote.append(rbNoteP)
+
+    rbContainer.append(rbHead, rbTable, rbNote)
+    retrievalSection.append(rbContainer)
+  }
+
   // 7. CTA Band (reusing pricing CTA classes)
   const ctaSection = el('section', undefined, 'vf-pricing-section vf-pricing-section-border')
   const ctaContainer = el('div', undefined, 'vf-landing-container')
@@ -775,7 +887,12 @@ export function mountEvalPage(
   ctaContainer.append(ctaBand)
   ctaSection.append(ctaContainer)
 
-  main.append(hero, pr92Section, replaySection, round4Section, datasetSection, methodSection, ctaSection)
+  const sections: HTMLElement[] = [hero, pr92Section, replaySection, round4Section, datasetSection, methodSection]
+  if (retrievalSection) {
+    sections.push(retrievalSection)
+  }
+  sections.push(ctaSection)
+  main.append(...sections)
 
   const footer = createPublicFooter({
     signal,

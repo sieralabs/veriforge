@@ -98,22 +98,22 @@ var heldOutCleanTraps = []retrievalBenchTrap{
 }
 
 type retrievalBenchEntryResult struct {
-	ID              string   `json:"id"`
-	Language        string   `json:"language"`
-	DefectPattern   string   `json:"defect_pattern"`
-	Source          string   `json:"source"`
-	FallbackReason  string   `json:"fallback_reason,omitempty"`
-	HintIDs         []string `json:"hint_ids"`
-	HintClasses     []string `json:"hint_classes"`
-	HintSources     []string `json:"hint_sources"`
-	TopSimilarity   float64  `json:"top_similarity"`
-	RecallAt5Hit    bool     `json:"recall_at_5_hit"`
-	RetrievalMs     float64  `json:"retrieval_ms"`
-	ReviewMs        float64  `json:"review_ms,omitempty"`
-	ReplayVerdict   string   `json:"replay_verdict,omitempty"`
-	MatchedTitle    string   `json:"matched_title,omitempty"`
-	FindingsCount   int      `json:"findings_count,omitempty"`
-	CitationsDrop   int      `json:"citations_dropped,omitempty"`
+	ID             string   `json:"id"`
+	Language       string   `json:"language"`
+	DefectPattern  string   `json:"defect_pattern"`
+	Source         string   `json:"source"`
+	FallbackReason string   `json:"fallback_reason,omitempty"`
+	HintIDs        []string `json:"hint_ids"`
+	HintClasses    []string `json:"hint_classes"`
+	HintSources    []string `json:"hint_sources"`
+	TopSimilarity  float64  `json:"top_similarity"`
+	RecallAt5Hit   bool     `json:"recall_at_5_hit"`
+	RetrievalMs    float64  `json:"retrieval_ms"`
+	ReviewMs       float64  `json:"review_ms,omitempty"`
+	ReplayVerdict  string   `json:"replay_verdict,omitempty"`
+	MatchedTitle   string   `json:"matched_title,omitempty"`
+	FindingsCount  int      `json:"findings_count,omitempty"`
+	CitationsDrop  int      `json:"citations_dropped,omitempty"`
 }
 
 type retrievalBenchTrapResult struct {
@@ -129,33 +129,33 @@ type retrievalBenchTrapResult struct {
 }
 
 type retrievalBenchConfigReport struct {
-	ConfigID            string                      `json:"config_id"`
-	Label               string                      `json:"label"`
-	Flags               map[string]bool             `json:"flags"`
-	TotalHeldOut        int                         `json:"total_held_out"`
-	RecallAt5Hits       int                         `json:"recall_at_5_hits"`
-	RecallAt5Rate       float64                     `json:"recall_at_5_rate"`
-	HintHitCount        int                         `json:"hint_hit_count"`
-	HintHitRate         float64                     `json:"hint_hit_rate"`
-	AvgTopSimilarity    float64                     `json:"avg_top_similarity"`
-	Caught              int                         `json:"caught"`
-	Missed              int                         `json:"missed"`
-	Errors              int                         `json:"errors"`
-	CatchRate           float64                     `json:"catch_rate"`
-	CleanTrapsTotal     int                         `json:"clean_traps_total"`
-	CleanTrapsClean     int                         `json:"clean_traps_clean"`
-	FalsePositives      int                         `json:"false_positives"`
-	FPRate              float64                     `json:"fp_rate"`
-	Precision           float64                     `json:"precision"`
-	RetrievalP50Ms      float64                     `json:"retrieval_p50_ms"`
-	RetrievalP95Ms      float64                     `json:"retrieval_p95_ms"`
-	ReviewP50Ms         float64                     `json:"review_p50_ms,omitempty"`
-	ReviewP95Ms         float64                     `json:"review_p95_ms,omitempty"`
-	TotalListCostUSD    float64                     `json:"total_list_cost_usd"`
-	ListCostPerReview   float64                     `json:"list_cost_per_review_usd"`
-	SourceBreakdown     map[string]int              `json:"source_breakdown"`
-	Entries             []retrievalBenchEntryResult `json:"entries"`
-	Traps               []retrievalBenchTrapResult  `json:"traps"`
+	ConfigID          string                      `json:"config_id"`
+	Label             string                      `json:"label"`
+	Flags             map[string]bool             `json:"flags"`
+	TotalHeldOut      int                         `json:"total_held_out"`
+	RecallAt5Hits     int                         `json:"recall_at_5_hits"`
+	RecallAt5Rate     float64                     `json:"recall_at_5_rate"`
+	HintHitCount      int                         `json:"hint_hit_count"`
+	HintHitRate       float64                     `json:"hint_hit_rate"`
+	AvgTopSimilarity  float64                     `json:"avg_top_similarity"`
+	Caught            int                         `json:"caught"`
+	Missed            int                         `json:"missed"`
+	Errors            int                         `json:"errors"`
+	CatchRate         float64                     `json:"catch_rate"`
+	CleanTrapsTotal   int                         `json:"clean_traps_total"`
+	CleanTrapsClean   int                         `json:"clean_traps_clean"`
+	FalsePositives    int                         `json:"false_positives"`
+	FPRate            float64                     `json:"fp_rate"`
+	Precision         float64                     `json:"precision"`
+	RetrievalP50Ms    float64                     `json:"retrieval_p50_ms"`
+	RetrievalP95Ms    float64                     `json:"retrieval_p95_ms"`
+	ReviewP50Ms       float64                     `json:"review_p50_ms,omitempty"`
+	ReviewP95Ms       float64                     `json:"review_p95_ms,omitempty"`
+	TotalListCostUSD  float64                     `json:"total_list_cost_usd"`
+	ListCostPerReview float64                     `json:"list_cost_per_review_usd"`
+	SourceBreakdown   map[string]int              `json:"source_breakdown"`
+	Entries           []retrievalBenchEntryResult `json:"entries"`
+	Traps             []retrievalBenchTrapResult  `json:"traps"`
 }
 
 type retrievalBenchReport struct {
@@ -183,6 +183,7 @@ func runBenchmarkRetrieval(args []string) int {
 	skipAI := flags.Bool("skip-ai", false, "measure retrieval stage only without calling AI analyze")
 	outPath := flags.String("out", "retrieval-4config-report.json", "output JSON report path")
 	configsFlag := flags.String("configs", "A,B,C,D", "comma-separated subset of configs to run (A,B,C,D)")
+	configDRerank := flags.Bool("config-d-rerank", false, "include local reranker inside Config D (default false: evaluate +0GM-2.0 over winning Config B)")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -234,17 +235,21 @@ func runBenchmarkRetrieval(args []string) int {
 	}
 
 	type configSpec struct {
-		id         string
-		label      string
-		useZeroG   bool
-		useRerank  bool
-		useZeroGM  bool
+		id        string
+		label     string
+		useZeroG  bool
+		useRerank bool
+		useZeroGM bool
+	}
+	dLabel := "+ 0GM-2.0 memory layer (over Config B)"
+	if *configDRerank {
+		dLabel = "+ 0GM-2.0 memory layer (over Config C)"
 	}
 	specs := []configSpec{
 		{id: "A", label: "Local 384-dim baseline", useZeroG: false, useRerank: false, useZeroGM: false},
 		{id: "B", label: "+ 0G qwen3-embedding-8b", useZeroG: true, useRerank: false, useZeroGM: false},
 		{id: "C", label: "+ Local Qwen3-Reranker-0.6B", useZeroG: true, useRerank: true, useZeroGM: false},
-		{id: "D", label: "+ 0GM-2.0 memory layer", useZeroG: true, useRerank: true, useZeroGM: true},
+		{id: "D", label: dLabel, useZeroG: true, useRerank: *configDRerank, useZeroGM: true},
 	}
 
 	report := retrievalBenchReport{
