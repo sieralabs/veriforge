@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-go-linkname-directive-detached-from-declaration",
+  "bank": "production",
+  "language": "Go",
+  "class": "go-linkname-directive-detached-from-declaration",
+  "category": "api-contract",
+  "trigger": "A //go:linkname directive is separated from its target declaration by a blank line.",
+  "guard_missing": "Place //go:linkname immediately above the linked function declaration.",
+  "root_cause": "A blank line separates //go:linkname from its target declaration, detaching it and breaking linking.",
+  "example": "//go:linkname memmove runtime.memmove separated from Copy by a blank line breaks linking.",
+  "fix_example": "Place //go:linkname immediately above the matching function declaration with no blank line.",
+  "trap": "Not a bug when //go:linkname sits directly above its matching declaration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/365#discussion_r2964978130 at common/stmt/mem.go:10. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/365#discussion_r2964515118 at common/stmt/mem.go:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

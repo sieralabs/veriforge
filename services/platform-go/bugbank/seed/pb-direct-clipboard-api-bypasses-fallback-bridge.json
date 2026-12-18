@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-clipboard-api-bypasses-fallback-bridge",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-clipboard-api-bypasses-fallback-bridge",
+  "category": "api-contract",
+  "trigger": "UI action calls navigator.clipboard directly instead of the shared clipboard bridge.",
+  "guard_missing": "Use the application clipboard helper with execCommand fallback.",
+  "root_cause": "UI copy calls navigator.clipboard directly, silently doing nothing in non-secure contexts without the fallback bridge.",
+  "example": "navigator.clipboard?.writeText silently does nothing in non-secure contexts where navigator.clipboard is undefined.",
+  "fix_example": "Call the application clipboard bridge helper instead of navigator.clipboard?.writeText directly.",
+  "trap": "Not a bug when the app only runs in secure contexts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenOnyx/OpenOnyx",
+    "pr_number": 98,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenOnyx/OpenOnyx/pull/98#discussion_r3830105447 at src/components/layout/StatusBar.tsx:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

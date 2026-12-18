@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-struct-literal-copy-drops-immutable-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "struct-literal-copy-drops-immutable-flag",
+  "category": "api-contract",
+  "trigger": "Rebuilding resource struct literal from existing object omits immutable field.",
+  "guard_missing": "Copy Immutable field when constructing replacement resource struct.",
+  "root_cause": "Rebuilding Secret literal omits Immutable field, causing Kubernetes to reject updates.",
+  "example": "Copying Secret across namespaces without Immutable clears immutable: true, breaking updates.",
+  "fix_example": "Copy Immutable field from source Secret when constructing per-namespace Secret literal.",
+  "trap": "Not a bug when target resource is new or never immutable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bank-vaults/vault-operator",
+    "pr_number": 1186,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bank-vaults/vault-operator/pull/1186#discussion_r4309387111 at pkg/controller/vault/vault_controller.go:2143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expiry-cleanup-gated-on-completion",
+  "bank": "production",
+  "language": "Go",
+  "class": "expiry-cleanup-gated-on-completion",
+  "category": "resource-lifecycle",
+  "trigger": "Expired records are only pruned when another operation completes successfully.",
+  "guard_missing": "Read paths and background timers do not purge expired entries independently of completions.",
+  "root_cause": "Gating expiry pruning on `FinishUpload` leaves abandoned records unpruned indefinitely if no uploads complete.",
+  "example": "Abandoned upload records stay protected from pruning forever if no subsequent upload finishes.",
+  "fix_example": "Prune expired records on read paths or via a periodic background cleanup job.",
+  "trap": "A separate periodic sweeper or TTL index already purges expired records on schedule.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SiaFoundation/renterd",
+    "pr_number": 2101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SiaFoundation/renterd/pull/2101#discussion_r4382488375 at stores/uploads.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

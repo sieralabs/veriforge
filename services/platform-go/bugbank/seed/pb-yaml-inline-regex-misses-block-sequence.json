@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-inline-regex-misses-block-sequence",
+  "bank": "production",
+  "language": "Python",
+  "class": "yaml-inline-regex-misses-block-sequence",
+  "category": "api-contract",
+  "trigger": "A regex parses YAML sequences by matching only inline bracketed lists.",
+  "guard_missing": "Support block-style dashed sequence items or reject unrecognized YAML structures explicitly.",
+  "root_cause": "Regex only matches inline bracketed YAML sequences, silently skipping valid block-style dashed sequence items.",
+  "example": "A CI matrix using dashed lines is skipped by a bracket-only regex, omitting those versions.",
+  "fix_example": "Parse YAML with a proper parser or match both inline brackets and block-style dashed sequence items.",
+  "trap": "Not a bug if the configuration schema strictly forbids block-style YAML sequences.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-python-environments",
+    "pr_number": 1965,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rchiodo (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-python-environments/pull/1965#discussion_r4417787095 at build/update_python_versions.py:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inactive-clock-hook-returns-stale-time",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inactive-clock-hook-returns-stale-time",
+  "category": "ui-state",
+  "trigger": "Clock hook freezes state timestamp when inactive instead of returning current time",
+  "guard_missing": "Return current wall time directly when inactive rather than stale state",
+  "root_cause": "Returning cached state while the clock hook is inactive leaves deadline comparisons using stale timestamps.",
+  "example": "A React hook returns cached state while paused, causing deadline comparisons after expiry to appear active.",
+  "fix_example": "Return `active ? now : Date.now()` so inactive callers always observe current wall time.",
+  "trap": "Not a bug when consumers only read the clock while active is true.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdigital-ai/agentic-ui",
+    "pr_number": 735,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/antdigital-ai/agentic-ui/pull/735#discussion_r4945880234 at src/ConversationFlow/utils.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

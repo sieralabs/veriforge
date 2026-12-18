@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-url-param-allows-ssrf",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-url-param-allows-ssrf",
+  "category": "security",
+  "trigger": "An HTTP handler passes a user-supplied reference directly to an outbound fetcher.",
+  "guard_missing": "Missing scheme, allowlist, and private-IP validation on the target URL.",
+  "root_cause": "Handler passes unvalidated user image query parameter to an outbound fetcher, allowing SSRF.",
+  "example": "Accepting an image query parameter pointing to http://127.0.0.1 and fetching it server-side.",
+  "fix_example": "Enforce HTTPS, an explicit registry allowlist, and private-IP blocking before fetching.",
+  "trap": "Safe when the outbound client enforces an allowlist and blocks private network addresses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seebom-labs/BOMHort",
+    "pr_number": 672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Daniel-park10 (Apache-2.0); verbatim comment not stored. Source: https://github.com/seebom-labs/BOMHort/pull/672#discussion_r4862293429 at backend/cmd/api-gateway/main.go:2010.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

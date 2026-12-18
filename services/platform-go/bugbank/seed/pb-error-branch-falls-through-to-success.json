@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-branch-falls-through-to-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-branch-falls-through-to-success",
+  "category": "error-handling",
+  "trigger": "Error check logs failure but falls through to success log and continue.",
+  "guard_missing": "Separate the error branch so success logging only runs when err == nil.",
+  "root_cause": "Error branch logs failure then falls through to success log, swallowing the event.",
+  "example": "Failed suspend logs resumption anyway and swallows the key event.",
+  "fix_example": "Move the resumed log and continue into the else branch so failed suspends exit.",
+  "trap": "Error branch returns or breaks early, or fallback behavior matches.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "walles/moor",
+    "pr_number": 388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/walles/moor/pull/388#discussion_r2850080533 at twin/screen.go:555.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

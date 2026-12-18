@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-query-params-exceed-url-limit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-query-params-exceed-url-limit",
+  "category": "api-contract",
+  "trigger": "An unbounded list of IDs is serialized as repeated GET query parameters",
+  "guard_missing": "No cap, chunking, or POST body fallback bounds the request URL length",
+  "root_cause": "Serializing an unbounded list of IDs into GET query parameters exceeds proxy and CDN URL length limits.",
+  "example": "Appending hundreds of item IDs as id= params exceeds proxy and CDN limits",
+  "fix_example": "Cap the ID list, chunk requests into smaller batches, or switch to a POST body.",
+  "trap": "Not a bug when the ID list is strictly bounded by configuration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "decentraland/marketplace",
+    "pr_number": 2754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by decentraland-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/decentraland/marketplace/pull/2754#discussion_r4773462862 at webapp/src/modules/routing/sagas.ts:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

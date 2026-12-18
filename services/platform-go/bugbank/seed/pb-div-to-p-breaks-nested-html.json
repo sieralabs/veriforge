@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-div-to-p-breaks-nested-html",
+  "bank": "production",
+  "language": "Python",
+  "class": "div-to-p-breaks-nested-html",
+  "category": "api-contract",
+  "trigger": "HTML transform replaces <div> with <p> on arbitrary document fragments.",
+  "guard_missing": "Nesting checks are missing to prevent converting <div> holding block children.",
+  "root_cause": "Replacing <div> with <p> around blocks triggers HTML5 auto-closing and splits DOM.",
+  "example": "Converting <div> to <p> around nested content triggers auto-closing, splitting DOM.",
+  "fix_example": "Style <div> with CSS or only convert <div> containing exclusively inline phrasing.",
+  "trap": "Not a bug if input <div> elements contain only inline content.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JimmXinu/FanFicFare",
+    "pr_number": 798,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JimmXinu (NOASSERTION); verbatim comment not stored. Source: https://github.com/JimmXinu/FanFicFare/pull/798#discussion_r793783041 at fanficfare/adapters/base_adapter.py:731.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

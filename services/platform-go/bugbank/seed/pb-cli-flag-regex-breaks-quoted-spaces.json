@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-regex-breaks-quoted-spaces",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cli-flag-regex-breaks-quoted-spaces",
+  "category": "api-contract",
+  "trigger": "Extracting a CLI flag value with a whitespace-delimited regex when paths contain spaces",
+  "guard_missing": "Use quoted or escaped argument parsing instead of matching non-whitespace only",
+  "root_cause": "Whitespace-delimited regexes fail to extract CLI flag values when quoted paths contain spaces.",
+  "example": "-out=([^\\s]+) on -out=\"my dir/plan.out\" captures only opening quote and first word",
+  "fix_example": "Parse CLI flag values with quote-aware tokenization instead of matching non-whitespace characters.",
+  "trap": "Not a bug when flag values are guaranteed unquoted tokens without spaces.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/azure-pipelines-terraform",
+    "pr_number": 302,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/azure-pipelines-terraform/pull/302#discussion_r2849896237 at Tasks/TerraformTask/TerraformTaskV5/src/base-terraform-command-handler.ts:225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

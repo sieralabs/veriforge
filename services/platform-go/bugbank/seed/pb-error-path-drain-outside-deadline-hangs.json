@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-path-drain-outside-deadline-hangs",
+  "bank": "production",
+  "language": "Rust",
+  "class": "error-path-drain-outside-deadline-hangs",
+  "category": "concurrency",
+  "trigger": "An error branch awaits child task drain outside the enclosing timeout wrapper",
+  "guard_missing": "Bounding the error-path drain with the same deadline as the normal path",
+  "root_cause": "Error branch awaits child task drain outside the enclosing deadline wrapper, hanging indefinitely if a child stalls.",
+  "example": "A workflow error handler awaits starts.drained() outside run_until_deadline, hanging indefinitely on stalled children",
+  "fix_example": "Await child task drain inside the deadline wrapper or bound it with a timeout.",
+  "trap": "Not a bug when child tasks are guaranteed to abort immediately on parent cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbos-inc/dbos-transact-rust",
+    "pr_number": 213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/dbos-inc/dbos-transact-rust/pull/213#discussion_r4865537310 at crates/dbos/src/workflow.rs:2305.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-redirect-bypasses-initial-url-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "redirect-bypasses-initial-url-validation",
+  "category": "security",
+  "trigger": "HTTP client validates only the initial URL while following redirects automatically.",
+  "guard_missing": "Redirect policy hook validating each redirect target URL before following.",
+  "root_cause": "Validating only the initial URL lets HTTP redirects target userinfo URLs that attach Authorization headers.",
+  "example": "A clean endpoint returns a 307 redirect to a URL carrying credentials.",
+  "fix_example": "Configure a redirect policy hook to reject redirect URLs containing userinfo or disable redirects.",
+  "trap": "When redirects are explicitly disabled on the HTTP client.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "traceforce/mcp-xray",
+    "pr_number": 64,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/traceforce/mcp-xray/pull/64#discussion_r4528189182 at internal/libmcp/session.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "redirect-credential-leak"
+    ]
+  }
+}

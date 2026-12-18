@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dialog-dirty-state-lost-on-dismiss",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dialog-dirty-state-lost-on-dismiss",
+  "category": "ui-state",
+  "trigger": "A modal dialog only reports its dirty flag through the explicit close button handler",
+  "guard_missing": "No callback or dismiss-path handling when the dialog closes via Escape or backdrop",
+  "root_cause": "Modal dialog only returns its dirty flag from the close button, so Escape dismissal drops unsaved state.",
+  "example": "Dialog returns changed=true only in onClose(), so pressing Escape returns undefined and skips markDirty()",
+  "fix_example": "Invoke an onChange callback immediately when files are added or deleted instead of only on close.",
+  "trap": "Not a bug when the dialog is read-only or persists changes immediately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashgraph/guardian",
+    "pr_number": 7137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dariy-rised (Apache-2.0); verbatim comment not stored. Source: https://github.com/hashgraph/guardian/pull/7137#discussion_r4272801071 at frontend/src/app/modules/formulas/dialogs/formula-files-dialog/formula-files-dialog.component.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

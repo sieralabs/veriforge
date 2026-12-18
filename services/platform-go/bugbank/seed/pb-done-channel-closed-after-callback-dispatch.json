@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-done-channel-closed-after-callback-dispatch",
+  "bank": "production",
+  "language": "Go",
+  "class": "done-channel-closed-after-callback-dispatch",
+  "category": "concurrency",
+  "trigger": "Timeout handler spawns registered callbacks before closing the done channel",
+  "guard_missing": "Close the done channel inside the critical section before dispatching callbacks",
+  "root_cause": "Timeout handler spawns callback goroutines before closing done, letting callbacks observe done unclosed.",
+  "example": "Go context-like timer unlocks and calls close(done) after launching callback goroutines",
+  "fix_example": "Close the done channel inside the critical section before dispatching callback goroutines.",
+  "trap": "Not a bug if callbacks never inspect the done channel or Err state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pion/transport",
+    "pr_number": 396,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by paulwe (MIT); verbatim comment not stored. Source: https://github.com/pion/transport/pull/396#discussion_r3943745060 at deadline/deadline.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

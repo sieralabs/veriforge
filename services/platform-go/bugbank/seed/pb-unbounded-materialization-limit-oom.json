@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-materialization-limit-oom",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-materialization-limit-oom",
+  "category": "resource-lifecycle",
+  "trigger": "Setting materialization limit to MAX_SAFE_INTEGER and evaluating an infinite lazy range.",
+  "guard_missing": "Use a finite materialization cap to prevent unbounded heap expansion.",
+  "root_cause": "Setting materialization limit to MAX_SAFE_INTEGER lets infinite lazy ranges expand until V8 heap exhaustion.",
+  "example": "Passing Number.MAX_SAFE_INTEGER as materialization option causes V8 heap exhaustion on Range(1, infinity).",
+  "fix_example": "export const EVALUATE_OPTIONS = { materialization: 10000 } using a finite cap for lazy expansion.",
+  "trap": "Not a bug when the evaluator rejects infinite ranges before materialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashgraph/guardian",
+    "pr_number": 7166,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Pyatakov (Apache-2.0); verbatim comment not stored. Source: https://github.com/hashgraph/guardian/pull/7166#discussion_r4353254721 at policy-service/src/policy-engine/helpers/math-model/utils.ts:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

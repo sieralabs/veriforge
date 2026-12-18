@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-pump-missing-done-case",
+  "bank": "production",
+  "language": "Go",
+  "class": "write-pump-missing-done-case",
+  "category": "concurrency",
+  "trigger": "Write pump select loop lacks a done channel case during explicit client shutdown",
+  "guard_missing": "No select case on done channel to stop ticker and exit cleanly",
+  "root_cause": "WritePump select loop lacks a done case, letting ticker pings fire after Close and record errors.",
+  "example": "A WebSocket write pump fires a ping after Close, recording a spurious transport error",
+  "fix_example": "Add a done channel case in WritePump to stop the ticker and drain queued envelopes.",
+  "trap": "Not a bug if closing sendChan is the sole shutdown signal and ticker stops first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/365#discussion_r2999133566 at ws/client/conn.go:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

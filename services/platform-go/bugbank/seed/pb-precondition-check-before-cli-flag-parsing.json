@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-precondition-check-before-cli-flag-parsing",
+  "bank": "production",
+  "language": "Go",
+  "class": "precondition-check-before-cli-flag-parsing",
+  "category": "api-contract",
+  "trigger": "CLI command validates repository or environment preconditions before parsing flags.",
+  "guard_missing": "Parse CLI flags and handle help or version before checking preconditions.",
+  "root_cause": "Checking repo preconditions before parsing flags aborts --help invocations outside a repository.",
+  "example": "Running --help outside a git repo fails with a missing-repo error.",
+  "fix_example": "Parse CLI flags and handle help or version before checking repo or environment preconditions.",
+  "trap": "Flag parser itself depends on the validated environment state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/722#discussion_r4414602660 at x/release/command.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

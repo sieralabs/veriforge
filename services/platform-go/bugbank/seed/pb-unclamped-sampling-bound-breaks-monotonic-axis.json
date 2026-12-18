@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclamped-sampling-bound-breaks-monotonic-axis",
+  "bank": "production",
+  "language": "Python",
+  "class": "unclamped-sampling-bound-breaks-monotonic-axis",
+  "category": "data-integrity",
+  "trigger": "A curve-sampling loop uses a statistical upper bound then appends x.max() at the end.",
+  "guard_missing": "Clamp the computed sampling upper bound to x.max() before generating points.",
+  "root_cause": "Using an unclamped statistical upper bound above `x.max()` makes appended endpoint x-coordinates run backward.",
+  "example": "Sampling up to median + q3 (3.75) then appending x.max() (3.0) makes x-coordinates run backward.",
+  "fix_example": "Clamp the computed sampling upper bound with `min(curve_limit, x.max())` before generating curve points.",
+  "trap": "The upper bound is guaranteed not to exceed `x.max()`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MiXaiLL76/faster_coco_eval",
+    "pr_number": 118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MiXaiLL76/faster_coco_eval/pull/118#discussion_r3839236926 at faster_coco_eval/extra/curves.py:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

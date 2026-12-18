@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-write-recreates-deleted-cache-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "inflight-write-recreates-deleted-cache-entry",
+  "category": "concurrency",
+  "trigger": "An in-flight async capture writes to a cache after the entity was concurrently deleted.",
+  "guard_missing": "Revalidate entity existence under the same lock before writing to the cache.",
+  "root_cause": "An in-flight async capture writes to the cache after concurrent deletion, recreating an orphaned entry.",
+  "example": "A background log fetcher stores container logs after pod deletion already purged that pod's cache entry.",
+  "fix_example": "mu.RLock(); defer mu.RUnlock(); if _, ok := items[uid]; ok { cache.Store(uid, val) }",
+  "trap": "Cache entries have a short TTL or are keyed by immutable version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interlink-hq/interLink",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/interlink-hq/interLink/pull/609#discussion_r4679754658 at pkg/virtualkubelet/kept_containers.go:361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

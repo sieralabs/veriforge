@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-public-raw-bytes-bypass-prefix-invariant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "public-raw-bytes-bypass-prefix-invariant",
+  "category": "api-contract",
+  "trigger": "Enum variant exposes a raw byte array, allowing callers to construct invalid prefix bytes.",
+  "guard_missing": "Wrap the raw bytes in a newtype with a private field and checked constructor.",
+  "root_cause": "Exposing a raw byte array in a public enum variant lets callers bypass prefix invariants.",
+  "example": "Exposing `[u8; 33]` in `Nonce::Confidential` lets callers bypass `0x02`/`0x03` prefix checks and corrupt wire decoding.",
+  "fix_example": "Wrap the raw bytes in a newtype with a private field and checked constructor.",
+  "trap": "Not a bug if all byte values in the array are valid on the wire.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ElementsProject/rust-elements",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KyrylR (CC0-1.0); verbatim comment not stored. Source: https://github.com/ElementsProject/rust-elements/pull/313#discussion_r4943584027 at src/confidential/nonce.rs:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pooled-client-released-without-rollback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pooled-client-released-without-rollback",
+  "category": "resource-lifecycle",
+  "trigger": "Callback runs BEGIN on pooled DB client and throws before COMMIT.",
+  "guard_missing": "Error handling does not issue ROLLBACK before releasing client to pool.",
+  "root_cause": "Releasing pooled client in finally without rollback leaves transactions open.",
+  "example": "withClient() releases node-postgres client in finally without rolling back failed transactions.",
+  "fix_example": "Catch errors after BEGIN and issue ROLLBACK before releasing client to pool.",
+  "trap": "Not a bug if pooler resets session state and aborts transactions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 72,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/72#discussion_r3242623266 at src/db/pg-backend.ts:428.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

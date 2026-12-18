@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-negative-auth-cache-dos",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-negative-auth-cache-dos",
+  "category": "resource-lifecycle",
+  "trigger": "Failed password verifications are stored in an unbounded cache keyed by credentials.",
+  "guard_missing": "Skip caching negative results, use a short TTL, or enforce max-entries eviction.",
+  "root_cause": "Storing failed password verifications in an unbounded TTL cache enables memory exhaustion during password spraying.",
+  "example": "Password-spraying unique wrong passwords fills the unbounded TTL cache, causing memory exhaustion.",
+  "fix_example": "Cache only successful verifications, use a shorter negative TTL, or enforce max-entries eviction.",
+  "trap": "Not a bug if the cache has strict LRU or FIFO capacity eviction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coupergateway/couper",
+    "pr_number": 964,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/coupergateway/couper/pull/964#discussion_r3241274963 at accesscontrol/basic_auth_algos.go:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

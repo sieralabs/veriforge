@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-module-constant-mutated-in-place",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-module-constant-mutated-in-place",
+  "category": "data-integrity",
+  "trigger": "A module-level array or object constant is assigned into multiple mutable document nodes.",
+  "guard_missing": "No factory function or clone creates a fresh instance per node insertion.",
+  "root_cause": "Module-level placeholder array is shared across Slate nodes, so in-place mutations leak between blocks.",
+  "example": "Assigning a shared placeholder array to multiple editor nodes causes edits to mutate other blocks.",
+  "fix_example": "Use a factory function to return a fresh placeholder array and object for each node.",
+  "trap": "When the target framework treats node properties as strictly immutable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdigital-ai/agentic-ui",
+    "pr_number": 602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/antdigital-ai/agentic-ui/pull/602#discussion_r3341362944 at src/MarkdownEditor/editor/utils/codeBlockBehavior.ts:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

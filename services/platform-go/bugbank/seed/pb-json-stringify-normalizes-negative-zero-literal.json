@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-json-stringify-normalizes-negative-zero-literal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-stringify-normalizes-negative-zero-literal",
+  "category": "api-contract",
+  "trigger": "Codegen serializes a numeric value with JSON.stringify, converting negative zero into positive zero.",
+  "guard_missing": "Check Object.is(val, -0) to emit \"-0\" before calling JSON.stringify.",
+  "root_cause": "JSON.stringify(-0) returns '0', losing negative zero identity for scalars using Object.is.",
+  "example": "compileInputValue(-0) calls JSON.stringify(-0) and emits \"0\", losing negative sign.",
+  "fix_example": "Check Object.is(val, -0) and emit '-0' explicitly before falling back to JSON.stringify.",
+  "trap": "Not a bug when downstream consumers do not distinguish negative zero from zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zalando-incubator/graphql-jit",
+    "pr_number": 302,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/zalando-incubator/graphql-jit/pull/302#discussion_r4241350098 at src/compile-input.ts:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

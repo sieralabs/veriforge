@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-deadline-on-teardown-handshake",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-deadline-on-teardown-handshake",
+  "category": "concurrency",
+  "trigger": "Supervisor pauses request forwarding during sleep negotiation without a handshake timeout.",
+  "guard_missing": "Arm a deadline timer covering the teardown acknowledgement wait.",
+  "root_cause": "Supervisor pauses forwarding during sleep negotiation without arming a deadline for the acknowledgement.",
+  "example": "Supervisor sets sleeping flag and queues requests while awaiting sleep-accepted without any timeout.",
+  "fix_example": "Arm a deadline timer covering the teardown acknowledgement wait to recover from stalled workers.",
+  "trap": "Not a bug when acknowledgement is synchronous or bounded by an outer timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/346#discussion_r3989348585 at src/adapters/mcp/idle-supervisor.ts:231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsorted-lock-acquisition-order-deadlock",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsorted-lock-acquisition-order-deadlock",
+  "category": "concurrency",
+  "trigger": "Two concurrent sessions acquire multiple shared locks in opposite caller-supplied orders",
+  "guard_missing": "Canonical sorting of lock keys before acquiring locks sequentially without timeout",
+  "root_cause": "Concurrent sessions acquire multiple shared locks in opposite caller-supplied orders without timeouts, causing AB-BA deadlocks.",
+  "example": "Session A locks ports [2, 1] while session B locks [1, 2], causing an AB-BA deadlock.",
+  "fix_example": "Sort lock keys in canonical ascending order before acquiring locks sequentially.",
+  "trap": "All callers pass lock keys in a single fixed global order.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-enclave/enclave",
+    "pr_number": 268,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by EclipseSourceAI (MIT); verbatim comment not stored. Source: https://github.com/eclipse-enclave/enclave/pull/268#discussion_r4978801961 at internal/runtime/callback_ports.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

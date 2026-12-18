@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-custom-serde-visitor-omits-byte-handlers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "custom-serde-visitor-omits-byte-handlers",
+  "category": "api-contract",
+  "trigger": "Deserializing a custom type from UTF-8 bytes after replacing String::deserialize with a Visitor.",
+  "guard_missing": "Implement visit_bytes and visit_byte_buf on the custom Visitor to validate UTF-8.",
+  "root_cause": "Custom Visitor omits visit_bytes and visit_byte_buf, breaking UTF-8 byte deserialization.",
+  "example": "A custom Visitor implements visit_str only, causing BytesDeserializer::new(b\"1\") to fail.",
+  "fix_example": "fn visit_bytes<E: Error>(self, v: &[u8]) -> Result<T, E> { self.visit_str(str::from_utf8(v)?) }",
+  "trap": "Not a bug when the wire format intentionally forbids byte-array string representations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joaquinbejar/PriceLevel",
+    "pr_number": 203,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joaquinbejar (MIT); verbatim comment not stored. Source: https://github.com/joaquinbejar/PriceLevel/pull/203#discussion_r4115506383 at src/utils/id.rs:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

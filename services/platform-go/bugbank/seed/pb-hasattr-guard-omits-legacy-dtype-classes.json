@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hasattr-guard-omits-legacy-dtype-classes",
+  "bank": "production",
+  "language": "Python",
+  "class": "hasattr-guard-omits-legacy-dtype-classes",
+  "category": "api-contract",
+  "trigger": "Allowlist gates NumPy dtype classes behind hasattr(np, \"dtypes\") on NumPy <1.25.",
+  "guard_missing": "Derive concrete dtype classes from instances instead of using np.dtypes.",
+  "root_cause": "Gating allowlist on hasattr(np, 'dtypes') omits dtype classes before NumPy 1.25.",
+  "example": "Building _SAFE_GLOBALS with hasattr(np, \"dtypes\") leaves scalar dtypes unallowed.",
+  "fix_example": "Derive concrete dtype classes from dtype instances instead of gating on np.dtypes.",
+  "trap": "Not a bug when minimum NumPy version is 1.25 or newer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AdaptiveMotorControlLab/CEBRA",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/AdaptiveMotorControlLab/CEBRA/pull/313#discussion_r4562456033 at cebra/solver/base.py:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

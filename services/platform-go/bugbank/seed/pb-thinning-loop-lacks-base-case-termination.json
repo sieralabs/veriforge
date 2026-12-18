@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-thinning-loop-lacks-base-case-termination",
+  "bank": "production",
+  "language": "Go",
+  "class": "thinning-loop-lacks-base-case-termination",
+  "category": "concurrency",
+  "trigger": "A retry loop thins a collection to fit a size budget without stopping at one element.",
+  "guard_missing": "No base-case check exits when a single remaining element still exceeds the budget.",
+  "root_cause": "Retry loop thins cue points to fit a size budget without exiting when one cue still exceeds it.",
+  "example": "Halving cue points in an infinite loop stalls forever when one cue exceeds the reserved bytes.",
+  "fix_example": "Break and leave the reserved space intact when only one cue remains and still does not fit.",
+  "trap": "When an empty or single-element collection is guaranteed to fit the minimum budget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "at-wat/ebml-go",
+    "pr_number": 210,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/at-wat/ebml-go/pull/210#discussion_r3740208875 at mkvcore/blockwriter.go:404.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

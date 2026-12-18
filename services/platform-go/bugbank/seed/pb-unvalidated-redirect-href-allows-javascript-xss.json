@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-redirect-href-allows-javascript-xss",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-redirect-href-allows-javascript-xss",
+  "category": "security",
+  "trigger": "Forwarding user-supplied href to window.location.replace or an anchor without scheme validation.",
+  "guard_missing": "Sanitize the URL against an allowlist of safe schemes like http and https.",
+  "root_cause": "Forwarding an unvalidated href to window.location.replace or an anchor allows javascript: URL XSS execution.",
+  "example": "Returning firstNavigable.href from config lets javascript:alert(1) execute in window.location.replace.",
+  "fix_example": "const safe = sanitizeUrl(href); return safe === \"#\" ? undefined : safe;",
+  "trap": "The href is already sanitized at parse time or restricted to static routes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jolliai/jolliai",
+    "pr_number": 131,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Finn-coder2026 (Apache-2.0); verbatim comment not stored. Source: https://github.com/jolliai/jolliai/pull/131#discussion_r3285497171 at cli/src/commands/StartCommand.ts:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

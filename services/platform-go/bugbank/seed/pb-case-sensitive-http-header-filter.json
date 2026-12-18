@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-http-header-filter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "case-sensitive-http-header-filter",
+  "category": "security",
+  "trigger": "Matching configured HTTP header patterns against normalized lowercase header names case-sensitively",
+  "guard_missing": "Missing ASCII-lowercase normalization of header filter patterns at construction",
+  "root_cause": "Header filter patterns are not lowercased at construction, failing to match lowercase HTTP header names.",
+  "example": "Allowlist or denylist pattern Authorization fails to match lowercase authorization header",
+  "fix_example": "Normalize all allow and deny header patterns with to_ascii_lowercase() when constructing WildMatch.",
+  "trap": "Filter matcher is explicitly configured for case-insensitive matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "umccr/htsget-rs",
+    "pr_number": 359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/umccr/htsget-rs/pull/359#discussion_r3179152562 at htsget-storage/src/url.rs:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "http-header-trust"
+    ]
+  }
+}

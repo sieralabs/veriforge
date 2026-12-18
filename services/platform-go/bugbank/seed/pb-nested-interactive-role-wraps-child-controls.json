@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-interactive-role-wraps-child-controls",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nested-interactive-role-wraps-child-controls",
+  "category": "ui-state",
+  "trigger": "Container element receives interactive button role while rendering descendant buttons or links.",
+  "guard_missing": "Non-interactive wrapper with separate disclosure button outside custom control slots.",
+  "root_cause": "Adding role=\"button\" to a container with descendant buttons or links creates nested interactive controls.",
+  "example": "Adding button role to a row header nests child buttons, breaking screen-reader announcement.",
+  "fix_example": "Use a non-interactive container and place a separate disclosure button outside custom control slots.",
+  "trap": "Not a bug when the container has no interactive descendant elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdigital-ai/agentic-ui",
+    "pr_number": 734,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/antdigital-ai/agentic-ui/pull/734#discussion_r4923307817 at src/ToolUseBar/BarItem/index.tsx:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

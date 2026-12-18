@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexical-prefix-rejects-symlinked-root-realpath",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lexical-prefix-rejects-symlinked-root-realpath",
+  "category": "api-contract",
+  "trigger": "A realpath-resolved candidate is checked lexically against an unresolved root containing a symlink",
+  "guard_missing": "Root path is not resolved with realpath before prefix comparison",
+  "root_cause": "Comparing a realpath-resolved candidate lexically against an unresolved symlinked root rejects valid in-root files.",
+  "example": "On macOS /var resolves to /private/var, so lexical prefix check rejects valid files",
+  "fix_example": "Resolve the root path with `realpath` once and compare realpaths for both root and candidate.",
+  "trap": "Both root and candidate paths are resolved with realpath before comparison.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenOnyx/OpenOnyx",
+    "pr_number": 134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rishi-jat (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenOnyx/OpenOnyx/pull/134#discussion_r4149093648 at electron/pathSafety.ts:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

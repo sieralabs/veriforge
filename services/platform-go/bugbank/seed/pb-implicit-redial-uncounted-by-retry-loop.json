@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-implicit-redial-uncounted-by-retry-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "implicit-redial-uncounted-by-retry-loop",
+  "category": "resource-lifecycle",
+  "trigger": "Connection getter silently redials on stale state without signaling the caller retry loop.",
+  "guard_missing": "Return whether a redial occurred so the retry loop counts it against budget.",
+  "root_cause": "Connection getter silently redials on stale state without signaling outer retry loop, exceeding budget.",
+  "example": "connLocked redials a stale connection internally, so the outer with() loop retries thrice.",
+  "fix_example": "Return a boolean indicating whether an implicit redial occurred so retry loop counts it.",
+  "trap": "Not a bug when retry budget intentionally excludes transparent pre-operation reconnects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 775,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/775#discussion_r4833626466 at store/keychain/keychain_linux.go:453.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

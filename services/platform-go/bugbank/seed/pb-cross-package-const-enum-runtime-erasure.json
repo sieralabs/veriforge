@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cross-package-const-enum-runtime-erasure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cross-package-const-enum-runtime-erasure",
+  "category": "api-contract",
+  "trigger": "TypeScript imports a cross-package const enum under isolated-modules transpilation.",
+  "guard_missing": "Use a runtime-safe non-const enum or mirrored constant object across packages.",
+  "root_cause": "Importing a cross-package const enum under isolated-modules erases it, yielding undefined at runtime.",
+  "example": "Importing JsonCrdtDataType from another package evaluates to undefined when transpiled file-by-file.",
+  "fix_example": "Import a runtime-safe non-const enum or mirrored constant object across package boundaries.",
+  "trap": "Not a bug with full-program compilation or preserveConstEnums enabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streamich/json-joy",
+    "pr_number": 1035,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/streamich/json-joy/pull/1035#discussion_r3316907089 at packages/collaborative-presence/src/str.ts:1.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

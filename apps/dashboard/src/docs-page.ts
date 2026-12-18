@@ -385,7 +385,7 @@ export const DOCS_OVERVIEW_CARDS: readonly DocsOverviewCard[] = [
   {
     title: 'Self-Learning Bug Bank',
     description:
-      '5,073 curated seed patterns retrieved via 0G qwen3-embedding-8b (4096-dim) + zero-cost IDF-BM25 Hybrid RRF (fail-open to local 384-dim HashedNGramEmbedder), plus operator missed-finding adjudication & promotion.',
+      '5,353 curated seed patterns retrieved via 0G qwen3-embedding-8b (4096-dim) + zero-cost IDF-BM25 Hybrid RRF (fail-open to local 384-dim HashedNGramEmbedder), plus operator missed-finding adjudication & promotion.',
     href: '/missed-findings',
     routeLabel: '/missed-findings',
     badge: 'Live',
@@ -530,7 +530,7 @@ export const DOCS_FEATURE_STATUS_ROWS: readonly DocsFeatureStatusRow[] = [
     feature: 'Self-Learning Bug Bank & Adjudication',
     surface: '/missed-findings · /v1/missed-findings',
     status: 'Live',
-    notes: '5,073 curated seed patterns + 0G qwen3-embedding-8b + IDF-BM25 Hybrid RRF (fail-open to 384-dim HashedNGramEmbedder) + operator verdict/export workflow.',
+    notes: '5,353 curated seed patterns + 0G qwen3-embedding-8b + IDF-BM25 Hybrid RRF (fail-open to 384-dim HashedNGramEmbedder) + operator verdict/export workflow.',
   },
   {
     feature: 'Eval Benchmarks Snapshot',
@@ -871,8 +871,8 @@ export const DOCS_LIMITATIONS: readonly DocsLimitation[] = [
     body: 'Veriforge provides per-user isolated dashboards with GitHub OAuth or email/password sign-in and personal API keys (vf_live_...) for CLI, SDK, and HTTP API access. Browser session reviews are scoped per signed-in user and cleared on sign-out, while multi-seat organization switchers and cross-user analytics are not yet available.',
   },
   {
-    title: 'Production Bug Bank ships with 5,073 seed entries and hybrid neural+BM25 retrieval (fail-open to local n-grams)',
-    body: 'Production retrieval runs 0G qwen3-embedding-8b (4096-dim) paired with zero-cost in-process IDF-BM25 Hybrid RRF reranking (<1ms, $0 marginal cost, source=0g-embed+hybrid), with automatic fail-open to a local deterministic 384-dimensional HashedNGramEmbedder (0.25 similarity floor, 5-entry / 750-token cap) on timeout, transport error, or monthly budget cap. The repository embeds 5,073 seed entries (2 adjudicated Markdown + 5,012 promoted public PR-review patterns + 59 adjudicated bug-report patterns across TypeScript, Python, Go, and Rust); no public API exposes the live production bank entry count today.',
+    title: 'Production Bug Bank ships with 5,353 seed entries and hybrid neural+BM25 retrieval (fail-open to local n-grams)',
+    body: 'Production retrieval runs 0G qwen3-embedding-8b (4096-dim) paired with zero-cost in-process IDF-BM25 Hybrid RRF reranking (<1ms, $0 marginal cost, source=0g-embed+hybrid), with automatic fail-open to a local deterministic 384-dimensional HashedNGramEmbedder (0.25 similarity floor, 5-entry / 750-token cap) on timeout, transport error, or monthly budget cap. The repository embeds 5,353 seed entries (2 adjudicated Markdown + 5,292 promoted public PR-review patterns + 59 adjudicated bug-report patterns across TypeScript, Python, Go, and Rust); no public API exposes the live production bank entry count today.',
   },
   {
     title: 'Browser runtime checks and Rust /v1/scan are heuristic',
@@ -2123,7 +2123,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     },
     {
       heading: 'Production Bug Bank & Missed Findings',
-      body: 'Enabled via VERIFORGE_BUGBANK_ENABLED (true on staging, false locally). Ships with 5,073 curated seed entries in the repository (2 adjudicated Markdown + 5,012 promoted public PR-review patterns + 59 adjudicated bug-report patterns) and learns from confirmed misses adjudicated at /missed-findings. Production retrieval uses 0G qwen3-embedding-8b (4096-dim) + zero-cost IDF-BM25 Hybrid RRF (<1ms, $0, source=0g-embed+hybrid) with automatic fail-open to the local 384-dim deterministic HashedNGramEmbedder (0.25 similarity floor, max 5 entries / 750 tokens). No public endpoint exposes live production bank counts today.',
+      body: 'Enabled via VERIFORGE_BUGBANK_ENABLED (true on staging, false locally). Ships with 5,353 curated seed entries in the repository (2 adjudicated Markdown + 5,292 promoted public PR-review patterns + 59 adjudicated bug-report patterns) and learns from confirmed misses adjudicated at /missed-findings. Production retrieval uses 0G qwen3-embedding-8b (4096-dim) + zero-cost IDF-BM25 Hybrid RRF (<1ms, $0, source=0g-embed+hybrid) with automatic fail-open to the local 384-dim deterministic HashedNGramEmbedder (0.25 similarity floor, max 5 entries / 750 tokens). No public endpoint exposes live production bank counts today.',
     },
   ]
   for (const m of methodCards) {
@@ -2460,7 +2460,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     ['VERIFORGE_RATE_LIMIT_ALLOWLIST', 'localhost (staging IP)', 'Comma-separated IPs/CIDRs exempt from per-IP rate limiting.'],
     ['VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR', '20 / hour', 'Per-installation hourly cap for GitHub App PR webhook reviews.'],
     ['VERIFORGE_BUGBANK_ENABLED', 'false (true in staging)', 'Enables Bug Bank retrieval: 0G qwen3-embedding-8b (4096-dim) + IDF-BM25 Hybrid RRF (source=0g-embed+hybrid) with automatic fail-open to local 384-dim HashedNGramEmbedder.'],
-    ['VERIFORGE_BUGBANK_PRODUCTION_DIR', '(optional dir)', 'Directory containing exported production Bug Bank entries alongside the 5,073 curated seeds.'],
+    ['VERIFORGE_BUGBANK_PRODUCTION_DIR', '(optional dir)', 'Directory containing exported production Bug Bank entries alongside the 5,353 curated seeds.'],
     ['VERIFORGE_PLATFORM_AUTH_MODE', 'enforced (staging)', 'Requires Bearer token + X-Veriforge-Tenant on authenticated and operator endpoints.'],
     ['E2B_API_KEY', '(sandbox-runner only)', 'Held exclusively by sandbox-runner over Unix socket for ephemeral E2B execution.'],
     ['VERIFORGE_BASE_URL', 'https://veriforge.sieralabs.com', 'Target base URL used by @sieralabsveriforge/cli, sdk, and mcp.'],

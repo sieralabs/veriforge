@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-force-refresh-overwrites-cached-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "force-refresh-overwrites-cached-value",
+  "category": "data-integrity",
+  "trigger": "A forced cache refresh replaces a settled entry with an unresolved pending entry.",
+  "guard_missing": "Preserve the prior resolved value on pending entries during stale-while-revalidate refreshes.",
+  "root_cause": "Forced refresh overwrites settled entry with an unresolved pending entry, clearing the prior value.",
+  "example": "Calling peek during a forced re-read returns undefined instead of the prior value.",
+  "fix_example": "cache.set(key, { ...pending, resolved: force ? prev?.resolved : undefined }) while preserving in-flight join checks.",
+  "trap": "Not a bug when stale values are invalid and callers must block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "decentraland/marketplace",
+    "pr_number": 2752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by decentraland-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/decentraland/marketplace/pull/2752#discussion_r4732711729 at webapp/src/modules/order/authorization.ts:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

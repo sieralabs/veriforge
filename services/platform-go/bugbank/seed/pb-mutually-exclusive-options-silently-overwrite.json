@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutually-exclusive-options-silently-overwrite",
+  "bank": "production",
+  "language": "Go",
+  "class": "mutually-exclusive-options-silently-overwrite",
+  "category": "api-contract",
+  "trigger": "Mutually exclusive option functions write same fields without checking prior state.",
+  "guard_missing": "Conflict check rejecting simultaneous use of both mutually exclusive options.",
+  "root_cause": "Mutually exclusive options overwrite same fields without checking prior state, letting last-wins silently.",
+  "example": "Calling both WithMaxKeyframeInterval and WithMinMaxClusterDuration silently overwrites shared fields.",
+  "fix_example": "Track conflicting option applied and return validation error if both are set.",
+  "trap": "Not a bug when last-wins semantics are explicitly intended and documented.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "at-wat/ebml-go",
+    "pr_number": 213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/at-wat/ebml-go/pull/213#discussion_r3740156020 at mkvcore/option.go:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

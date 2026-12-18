@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-type-change-breaks-deserialization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "persisted-type-change-breaks-deserialization",
+  "category": "api-contract",
+  "trigger": "A persisted record schema changes its decoded type across versions",
+  "guard_missing": "No backward-compatible legacy decoder handles older persisted formats",
+  "root_cause": "Changing a checkpointed step's return type breaks deserialization of older persisted records after an upgrade.",
+  "example": "Changing a checkpointed return type from Status to Record breaks deserializing old checkpoints",
+  "fix_example": "Add backward-compatible legacy decoding for older persisted formats alongside the new schema type.",
+  "trap": "Not a bug when persisted state is ephemeral or migrated before deployment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbos-inc/dbos-transact-rust",
+    "pr_number": 215,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/dbos-inc/dbos-transact-rust/pull/215#discussion_r4877759481 at crates/dbos/src/client.rs:600.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

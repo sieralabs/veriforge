@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-followup-send-omits-wait-for-message",
+  "bank": "production",
+  "language": "Python",
+  "class": "followup-send-omits-wait-for-message",
+  "category": "api-contract",
+  "trigger": "Caller stores the return value of a webhook/followup send without passing `wait=True`.",
+  "guard_missing": "Pass `wait=True` to the send call when the returned message object is needed.",
+  "root_cause": "Calling interaction.followup.send without wait=True returns None instead of a Message object.",
+  "example": "Assigning `message = await interaction.followup.send(view=view)` yields `None`, breaking later timeout edits.",
+  "fix_example": "Pass wait=True to interaction.followup.send when storing and using the returned Message.",
+  "trap": "Not a bug if the return value is unused or wait=True is set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ballsdex-Team/BallsDex-DiscordBot",
+    "pr_number": 735,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Ballsdex-Team/BallsDex-DiscordBot/pull/735#discussion_r2935338776 at ballsdex/packages/balls/cog.py:734. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Ballsdex-Team/BallsDex-DiscordBot/pull/735#discussion_r2935338772 at ballsdex/packages/balls/cog.py:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-slice-index-on-query-values",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-slice-index-on-query-values",
+  "category": "api-contract",
+  "trigger": "Indexing v[0] on a query parameter slice from url.Values",
+  "guard_missing": "Missing len(v) > 0 check before accessing the first element",
+  "root_cause": "Removing the length check before indexing v[0] on client-supplied url.Values panics when a query key has an empty slice.",
+  "example": "Removing len(v) != 1 while keeping v[0] panics with index out of range on empty slices",
+  "fix_example": "Check len(v) > 0 (or len(v) == 1) before indexing v[0] on query parameter slices.",
+  "trap": "Not a bug when len(v) is already verified non-empty before indexing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "m-lab/ndt-server",
+    "pr_number": 149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bassosimone (Apache-2.0); verbatim comment not stored. Source: https://github.com/m-lab/ndt-server/pull/149#discussion_r304526439 at ndt7/results/metadata.go:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

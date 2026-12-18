@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-failure-returns-zero-exit",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-failure-returns-zero-exit",
+  "category": "error-handling",
+  "trigger": "A CLI command logs a warning when a secondary cleanup step fails and returns 0",
+  "guard_missing": "Tracking partial failure and returning a nonzero exit code after remaining output",
+  "root_cause": "Command logs a warning when a secondary cleanup step fails but still returns exit code zero.",
+  "example": "An unset command removes a key from one store, fails on another, and exits 0",
+  "fix_example": "Track whether any cleanup step failed and return a nonzero exit code after remaining output.",
+  "trap": "Not a bug when the secondary step is strictly best-effort and documented as non-fatal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-enclave/enclave",
+    "pr_number": 250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fismif (MIT); verbatim comment not stored. Source: https://github.com/eclipse-enclave/enclave/pull/250#discussion_r4979181663 at internal/app/secrets_cmd.go:397.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

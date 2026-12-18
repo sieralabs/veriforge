@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-electron-nodeintegration-without-context-isolation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "electron-nodeintegration-without-context-isolation",
+  "category": "security",
+  "trigger": "An Electron BrowserWindow enables nodeIntegration while setting contextIsolation to false.",
+  "guard_missing": "Keep contextIsolation enabled or disable nodeIntegration and expose APIs via contextBridge.",
+  "root_cause": "Disabling `contextIsolation` with `nodeIntegration` enabled exposes Node and Electron APIs to page XSS.",
+  "example": "Setting nodeIntegration: true and contextIsolation: false lets any XSS access Node APIs directly.",
+  "fix_example": "Keep `contextIsolation: true` or disable `nodeIntegration` and expose needed APIs via `contextBridge`.",
+  "trap": "Trusted local-only pages with no untrusted content.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mastermindzh/tidal-hifi",
+    "pr_number": 876,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Mastermindzh/tidal-hifi/pull/876#discussion_r2930322774 at src/scripts/settings.ts:200.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

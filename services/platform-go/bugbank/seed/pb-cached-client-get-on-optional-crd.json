@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-client-get-on-optional-crd",
+  "bank": "production",
+  "language": "Go",
+  "class": "cached-client-get-on-optional-crd",
+  "category": "concurrency",
+  "trigger": "Controller calls cached client Get unconditionally on an optional CRD resource during every reconcile.",
+  "guard_missing": "Use an uncached API reader or gate the lookup on resource configuration.",
+  "root_cause": "Unconditional cached client Get on an optional CRD starts an informer that blocks forever on RBAC 403.",
+  "example": "Calling cached Get for an optional route resource starts an informer that hangs on RBAC 403.",
+  "fix_example": "Use an uncached API reader for optional CRD lookups and treat Forbidden or NoMatch as non-fatal.",
+  "trap": "Not a bug when the CRD is required and its RBAC permissions are guaranteed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bank-vaults/vault-operator",
+    "pr_number": 1177,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csatib02 (Apache-2.0); verbatim comment not stored. Source: https://github.com/bank-vaults/vault-operator/pull/1177#discussion_r4256103995 at pkg/controller/vault/vault_controller.go:841.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

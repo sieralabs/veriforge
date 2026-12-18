@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-ancestor-returns-root-accumulation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-ancestor-returns-root-accumulation",
+  "category": "api-contract",
+  "trigger": "Tree walk accumulates offsets toward an ancestor without checking if it was found.",
+  "guard_missing": "Track whether target ancestor was matched and return invalid when absent.",
+  "root_cause": "Path walk accumulates offsets without tracking ancestor match, returning root-relative bounds when absent.",
+  "example": "Loop walks to root summing rects and returns root sum when ancestor is missing.",
+  "fix_example": "Track whether ancestor matched during walk; return invalid if loop finishes without finding it.",
+  "trap": "Not a bug if callers guarantee the target node is always an ancestor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lvcabral/brs-engine",
+    "pr_number": 860,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/lvcabral/brs-engine/pull/860#discussion_r2743912296 at src/extensions/scenegraph/components/RoSGNode.ts:1184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

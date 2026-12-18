@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-happy-eyeballs-loser-session-leaks",
+  "bank": "production",
+  "language": "Go",
+  "class": "happy-eyeballs-loser-session-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Racing two connection attempts cancels the loser without closing its completed session.",
+  "guard_missing": "Drain the losing channel and close any session finished before cancellation.",
+  "root_cause": "Canceling the losing attempt discards its result channel without closing an established session.",
+  "example": "When alternate transport wins, primary context is canceled while its completed session stays open.",
+  "fix_example": "Drain the losing attempt channel after cancellation and close any established session.",
+  "trap": "Not a bug if cancellation guarantees the losing goroutine closes any established session.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/IVNP",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/IVNP/pull/83#discussion_r4727810275 at controlplane/internal/router/transport_mux.go:363.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-log-sanitizer-skips-serialized-json-string",
+  "bank": "production",
+  "language": "Python",
+  "class": "log-sanitizer-skips-serialized-json-string",
+  "category": "security",
+  "trigger": "Log sanitizer only redacts dict or list inputs while payload is a JSON string",
+  "guard_missing": "JSON string parsing in sanitizer or skipping log output for sensitive operations",
+  "root_cause": "Log sanitizer only redacts dict or list inputs, logging serialized JSON credential strings in plaintext.",
+  "example": "Passing serialized JSON credentials to _sanitize_for_log logs plaintext secrets",
+  "fix_example": "Skip payload logging for login operations or parse JSON strings in the sanitizer before redacting.",
+  "trap": "Sanitizer also parses JSON strings or sensitive payloads are never serialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TimSoethout/goodwe-sems-home-assistant",
+    "pr_number": 190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TimSoethout/goodwe-sems-home-assistant/pull/190#discussion_r3143598925 at custom_components/sems/sems_api.py:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python",
+      "token-redaction"
+    ]
+  }
+}

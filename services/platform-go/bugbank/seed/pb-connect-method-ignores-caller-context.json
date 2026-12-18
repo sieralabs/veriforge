@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-connect-method-ignores-caller-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "connect-method-ignores-caller-context",
+  "category": "concurrency",
+  "trigger": "A Connect method accepts a context parameter but dials without passing it.",
+  "guard_missing": "Propagate caller context to the underlying connection call or honor its deadline.",
+  "root_cause": "Connect(ctx) discards caller context and dials without cancellation or deadline propagation.",
+  "example": "Connect(ctx) calls innerConnector.Connect(), dropping cancellation and timeout signals.",
+  "fix_example": "Pass ctx to innerConnector.Connect(ctx) or honor ctx.Done() during connection.",
+  "trap": "Underlying connection method lacks context and cancellation is handled externally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/365#discussion_r2964515198 at taosWS/connector.go:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

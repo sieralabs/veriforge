@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uint8array-slice-aliases-nodejs-buffer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uint8array-slice-aliases-nodejs-buffer",
+  "category": "data-integrity",
+  "trigger": "Code calls value.slice() on a Uint8Array that may be a Node.js Buffer.",
+  "guard_missing": "Use new Uint8Array(value) to copy bytes regardless of Uint8Array subclass.",
+  "root_cause": "value.slice() on a Node.js Buffer returns a view, aliasing the backing buffer when callers scrub it.",
+  "example": "A decoder calls value.slice() to copy bytes, but Buffer.slice() returns a view aliasing caller memory.",
+  "fix_example": "Return new Uint8Array(value) to allocate an independent copy for any Uint8Array subclass.",
+  "trap": "Not a bug if value is guaranteed to be a plain Uint8Array.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "s4wave/goscript",
+    "pr_number": 154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/s4wave/goscript/pull/154#discussion_r3837865904 at gs/github.com/aperturerobotics/protobuf-go-lite/index.ts:575.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

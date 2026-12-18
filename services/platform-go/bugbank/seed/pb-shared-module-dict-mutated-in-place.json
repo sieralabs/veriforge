@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-module-dict-mutated-in-place",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-module-dict-mutated-in-place",
+  "category": "data-integrity",
+  "trigger": "Function assigns module dict to local variable and mutates keys.",
+  "guard_missing": "Copy module dictionary before adding or updating per-request keys.",
+  "root_cause": "Assigning module dict without copying mutates shared global headers across concurrent requests.",
+  "example": "Setting headers = DEFAULT_HEADERS then headers[\"X-Sig\"] = sig mutates global state.",
+  "fix_example": "Copy module dict before setting per-request keys: headers = DEFAULT_HEADERS.copy().",
+  "trap": "Not a bug if module dict is intentionally shared under locks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TimSoethout/goodwe-sems-home-assistant",
+    "pr_number": 205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TimSoethout/goodwe-sems-home-assistant/pull/205#discussion_r3635526597 at custom_components/sems/sems_api.py:470.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

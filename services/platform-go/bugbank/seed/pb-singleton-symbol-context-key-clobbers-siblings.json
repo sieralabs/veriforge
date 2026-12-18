@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-singleton-symbol-context-key-clobbers-siblings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "singleton-symbol-context-key-clobbers-siblings",
+  "category": "ui-state",
+  "trigger": "A composable uses a module-level Symbol key with provide() multiple times per component.",
+  "guard_missing": "Per-invocation Symbol key or context scoped to each composable call.",
+  "root_cause": "Module-level Symbol key in provide() causes multiple useForm() calls to clobber each other.",
+  "example": "const KEY = Symbol('ctx'); useForm() calls provide(KEY, state), overwriting earlier calls.",
+  "fix_example": "Create a fresh Symbol per useForm() call or bind context to the component.",
+  "trap": "Not a bug if the composable is called once per component instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "soybeanjs/vean-ui",
+    "pr_number": 167,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/soybeanjs/vean-ui/pull/167#discussion_r3183073435 at headless/src/components/form/use-form.ts:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

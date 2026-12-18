@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-path-decoded-before-reconstruction",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-path-decoded-before-reconstruction",
+  "category": "api-contract",
+  "trigger": "Rebuilding a URL string using Go url.URL.Path instead of EscapedPath()",
+  "guard_missing": "Use u.EscapedPath() when interpolating a parsed URL path into a new URL",
+  "root_cause": "Go url.URL.Path is percent-decoded, so interpolating it into a URL string turns escaped characters into delimiters.",
+  "example": "u.Scheme + \"://\" + u.Host + prefix + u.Path turns %2F or %3F into delimiters",
+  "fix_example": "Use u.EscapedPath() instead of u.Path when reconstructing a URL string from a parsed url.URL.",
+  "trap": "Safe when the URL path is guaranteed to contain no percent-encoded characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "traceforce/mcp-xray",
+    "pr_number": 73,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/traceforce/mcp-xray/pull/73#discussion_r4861187145 at internal/libmcp/oauth_handler.go:314.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

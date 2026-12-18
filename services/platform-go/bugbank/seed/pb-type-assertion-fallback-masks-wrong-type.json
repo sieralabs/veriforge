@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-assertion-fallback-masks-wrong-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "type-assertion-fallback-masks-wrong-type",
+  "category": "error-handling",
+  "trigger": "Guarded type assertion silently falls back to empty state when non-nil input has wrong type.",
+  "guard_missing": "Distinguish nil input from a non-nil wrong-typed value and return an error.",
+  "root_cause": "Guarded type assertion silently falls back to an empty map when non-nil input has the wrong type.",
+  "example": "Replacing x.(Map) with ok-check silently creates an empty map when x is a string.",
+  "fix_example": "Check for non-nil input with a failed type assertion and return an error.",
+  "trap": "Not a bug when non-nil values of other types are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "meshery/meshsync",
+    "pr_number": 755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pontusringblom (Apache-2.0); verbatim comment not stored. Source: https://github.com/meshery/meshsync/pull/755#discussion_r4940937091 at internal/pipeline/step.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-durability-sync-skipped-on-handle-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "durability-sync-skipped-on-handle-error",
+  "category": "data-integrity",
+  "trigger": "Cloning file handles for out-of-lock fsync fails and the error is only logged.",
+  "guard_missing": "Fall back to in-lock flush or retain pending operations on handle error.",
+  "root_cause": "Flush cycle logs get_file_handles() error and skips fsync after clearing pending_ops, losing durability.",
+  "example": "Sync manager clears pending operations, fails to clone file handles, logs, and skips fsync.",
+  "fix_example": "Fall back to an in-lock engine flush or re-queue pending sync state on handle-clone failure.",
+  "trap": "Storage engine is configured for non-durable mode where fsync is intentionally disabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anaslimem/CortexaDB",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/anaslimem/CortexaDB/pull/13#discussion_r2890929680 at crates/cortexadb-core/src/store.rs:438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

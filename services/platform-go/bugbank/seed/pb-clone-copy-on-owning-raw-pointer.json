@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clone-copy-on-owning-raw-pointer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clone-copy-on-owning-raw-pointer",
+  "category": "resource-lifecycle",
+  "trigger": "A struct deriving Clone or Copy holds a raw pointer freed by a destructor.",
+  "guard_missing": "Remove Clone and Copy derives or use reference counting for the underlying allocation.",
+  "root_cause": "Deriving Clone and Copy on a struct owning a raw pointer allows duplicate frees.",
+  "example": "Deriving Copy on a wrapper holding a leaked Arc pointer allows duplicate registration and double-free.",
+  "fix_example": "Remove Clone and Copy derives or manage the underlying allocation with reference counting.",
+  "trap": "Not a bug if the raw pointer is non-owning or borrows static data.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sevenc-nanashi/aviutl2-rs",
+    "pr_number": 54,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sevenc-nanashi/aviutl2-rs/pull/54#discussion_r3510574569 at crates/aviutl2/src/module/param.rs:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

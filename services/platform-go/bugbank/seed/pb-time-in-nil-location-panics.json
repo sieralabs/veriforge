@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-time-in-nil-location-panics",
+  "bank": "production",
+  "language": "Go",
+  "class": "time-in-nil-location-panics",
+  "category": "error-handling",
+  "trigger": "Calling time.Time.In with a nil *time.Location pointer panics at runtime.",
+  "guard_missing": "Nil check on the location pointer before calling time.Time.In.",
+  "root_cause": "Calling time.Time.In with a nil location pointer panics at runtime when no nil guard exists.",
+  "example": "A timestamp helper calls time.Unix(0, ts).In(loc) without checking if loc is nil.",
+  "fix_example": "Guard against a nil location pointer by falling back to UTC or returning an error.",
+  "trap": "When callers are contractually required to pass a non-nil location.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 361,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/361#discussion_r2876785447 at common/change.go:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

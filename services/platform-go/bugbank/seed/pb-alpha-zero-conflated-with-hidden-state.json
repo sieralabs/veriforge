@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-alpha-zero-conflated-with-hidden-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "alpha-zero-conflated-with-hidden-state",
+  "category": "ui-state",
+  "trigger": "Inferring a hidden rendering state from alpha === 0 in a color tuple",
+  "guard_missing": "Use explicit hidden flag or nullable color to separate transparent overlays from hidden",
+  "root_cause": "Inferring isHidden from color[3] === 0 conflates transparent overlays with hidden mode, erasing content.",
+  "example": "Passing rgba(0,0,0,0) sets isHidden true, disabling blending and erasing content",
+  "fix_example": "Pass an explicit isHidden boolean or nullable color instead of checking alpha === 0.",
+  "trap": "Not a bug when transparent color and hidden state should behave identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "maptiler/maptiler-sdk-js",
+    "pr_number": 470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maptiler-agent (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/maptiler/maptiler-sdk-js/pull/470#discussion_r4592657310 at src/ImageViewer/OutsideCutlineLayer.ts:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

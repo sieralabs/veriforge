@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-response-dereferenced-in-error-log",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-response-dereferenced-in-error-log",
+  "category": "error-handling",
+  "trigger": "An error logging branch dereferences rawResponse.StatusCode without checking whether rawResponse is nil",
+  "guard_missing": "A nil check on rawResponse before accessing StatusCode in the fallback log statement",
+  "root_cause": "The fallback error log dereferences rawResponse.StatusCode without checking if rawResponse is nil.",
+  "example": "Network failure before receiving HTTP headers leaves rawResponse nil and panics during error logging",
+  "fix_example": "Check rawResponse != nil before reading StatusCode, logging the error when rawResponse is nil.",
+  "trap": "Not a bug when rawResponse is guaranteed non-nil on every error path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "virtual-kubelet/azure-aci",
+    "pr_number": 709,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/virtual-kubelet/azure-aci/pull/709#discussion_r2153267960 at pkg/client/client_apis.go:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

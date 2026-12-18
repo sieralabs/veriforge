@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-int-parse-crashes-on-blank",
+  "bank": "production",
+  "language": "Python",
+  "class": "env-int-parse-crashes-on-blank",
+  "category": "error-handling",
+  "trigger": "Parsing an optional integer environment variable directly with int() crashes when blank.",
+  "guard_missing": "Parse the environment variable defensively, falling back to the default on invalid values.",
+  "root_cause": "Calling int(os.environ.get(..., \"2048\")) crashes with ValueError when the variable is set to blank.",
+  "example": "int(os.environ.get('LLM_MAX_TOKENS', '2048')) raises ValueError at startup when LLM_MAX_TOKENS is empty.",
+  "fix_example": "Parse the environment variable with try/except and fall back to default on invalid values.",
+  "trap": "Not a bug when an empty or non-numeric variable is intended to fail startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paperseek/paperseek",
+    "pr_number": 26,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/paperseek/paperseek/pull/26#discussion_r3516171026 at paperseek/config.py:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

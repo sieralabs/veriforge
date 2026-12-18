@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-errors-as-non-error-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "errors-as-non-error-type",
+  "category": "error-handling",
+  "trigger": "Passing a non-error response pointer to errors.As to extract an HTTP response from an error.",
+  "guard_missing": "Use the captured response pointer directly instead of attempting errors.As on a non-error type.",
+  "root_cause": "Calling errors.As with *http.Response fails because *http.Response does not implement error.",
+  "example": "Calling errors.As(err, &rawResponse) where rawResponse is *http.Response fails to match any error.",
+  "fix_example": "Check rawResponse != nil && rawResponse.StatusCode == http.StatusNotFound directly without errors.As.",
+  "trap": "Target variable implements the error interface such as *ResponseError.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "virtual-kubelet/azure-aci",
+    "pr_number": 709,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/virtual-kubelet/azure-aci/pull/709#discussion_r2153296982 at pkg/client/client_apis.go:165. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/virtual-kubelet/azure-aci/pull/720#discussion_r2165264030 at pkg/client/client_apis.go:165. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/virtual-kubelet/azure-aci/pull/720#discussion_r2165264025 at pkg/client/client_apis.go:112. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/virtual-kubelet/azure-aci/pull/709#discussion_r2153296966 at pkg/client/client_apis.go:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

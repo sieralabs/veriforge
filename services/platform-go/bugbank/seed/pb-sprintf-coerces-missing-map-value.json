@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sprintf-coerces-missing-map-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "sprintf-coerces-missing-map-value",
+  "category": "error-handling",
+  "trigger": "Untyped map lookup is formatted with fmt.Sprintf(\"%v\") without type or presence check",
+  "guard_missing": "Type-assert map value to string and verify non-empty before use",
+  "root_cause": "Formatting an untyped map lookup with %v coerces a missing nil key into \"<nil>\" instead of failing.",
+  "example": "Formatting info[\"format\"] with Sprintf(\"%v\") turns missing key into \"<nil>\" instead of failing",
+  "fix_example": "val, ok := m[\"key\"].(string); if !ok || val == \"\" { return errors.New(\"missing string\") }",
+  "trap": "Not a bug when the map key is guaranteed present as a string",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cybozu-go/placemat",
+    "pr_number": 171,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zoetrope (Apache-2.0); verbatim comment not stored. Source: https://github.com/cybozu-go/placemat/pull/171#discussion_r1016088409 at v2/pkg/vm/volume.go:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

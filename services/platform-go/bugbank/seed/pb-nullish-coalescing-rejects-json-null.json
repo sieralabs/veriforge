@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullish-coalescing-rejects-json-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullish-coalescing-rejects-json-null",
+  "category": "api-contract",
+  "trigger": "Nullish coalescing falls back to raw text when a parsed JSON value is null.",
+  "guard_missing": "Check whether parsing succeeded via a flag or key presence, not nullishness.",
+  "root_cause": "Nullish coalescing parsed.value ?? text treats valid JSON null as failure, returning raw text.",
+  "example": "parsed.value ?? text returns string \"null\" instead of null for valid JSON null.",
+  "fix_example": "Check key presence like \"value\" in parsed instead of nullish coalescing.",
+  "trap": "Not a bug when parser represents failure as null and JSON null is disallowed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinilana/invokta",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780446001 at packages/devtools/src/adapter-runner.ts:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

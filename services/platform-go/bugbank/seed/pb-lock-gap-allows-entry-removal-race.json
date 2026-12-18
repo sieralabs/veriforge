@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-gap-allows-entry-removal-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "lock-gap-allows-entry-removal-race",
+  "category": "concurrency",
+  "trigger": "Helper releases mutex before returning, and caller re-acquires lock to use returned entry.",
+  "guard_missing": "Hold the lock across both operations or re-check entry presence after re-locking.",
+  "root_cause": "Releasing the mutex before returning allows concurrent deletion before the caller re-acquires the lock.",
+  "example": "getOrCreate unlocks before returning an entry; Get locks again, racing with concurrent deletion.",
+  "fix_example": "Hold the lock across both operations or re-check entry presence after re-acquiring the lock.",
+  "trap": "Not a bug with single-threaded access or immutable entries that are never removed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gardener/external-dns-management",
+    "pr_number": 1255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marc1404 (Apache-2.0); verbatim comment not stored. Source: https://github.com/gardener/external-dns-management/pull/1255#discussion_r4592973637 at pkg/dnsman2/dns/provider/account.go:282.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

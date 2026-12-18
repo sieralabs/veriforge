@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flush-without-context-ignores-cancellation",
+  "bank": "production",
+  "language": "Go",
+  "class": "flush-without-context-ignores-cancellation",
+  "category": "concurrency",
+  "trigger": "Calling Flush() without context blocks for its fixed timeout after caller cancellation.",
+  "guard_missing": "Using FlushWithContext with a timeout derived from the caller context.",
+  "root_cause": "Calling Flush() without context blocks for its fixed timeout and ignores caller context cancellation.",
+  "example": "Broker disconnects during setup and Subscribe hangs past context cancellation.",
+  "fix_example": "Use FlushWithContext with a timeout derived from the caller context.",
+  "trap": "When the caller context has no deadline and cancellation is not needed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GStones/moke-kit",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/GStones/moke-kit/pull/240#discussion_r4836780407 at mq/internal/nats/message_queue.go:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-string-treated-as-sequence",
+  "bank": "production",
+  "language": "Python",
+  "class": "bare-string-treated-as-sequence",
+  "category": "api-contract",
+  "trigger": "Single string value assigned to sequence variable without wrapping in list",
+  "guard_missing": "Type check to wrap a single string into a one-element list",
+  "root_cause": "Assigning a singular string kwarg to a sequence variable makes len and indexing iterate characters.",
+  "example": "Accepting singular or plural kwargs without wrapping a bare string causes len and indexing to iterate characters.",
+  "fix_example": "Wrap a bare string in a list: `if isinstance(items, str): items = [items]`.",
+  "trap": "Not a bug when the function intentionally expects a sequence of single-character tokens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anaslimem/CortexaDB",
+    "pr_number": 18,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/anaslimem/CortexaDB/pull/18#discussion_r2903283102 at crates/cortexadb-py/cortexadb/client.py:262.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

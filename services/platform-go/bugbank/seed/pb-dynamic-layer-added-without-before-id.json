@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-layer-added-without-before-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dynamic-layer-added-without-before-id",
+  "category": "ui-state",
+  "trigger": "A layer is dynamically added after other layers exist without a beforeId anchor.",
+  "guard_missing": "Pass the target beforeId so the layer is inserted at its intended stack position.",
+  "root_cause": "Adding a dynamic layer without beforeId places it above existing drawing layers, occluding them.",
+  "example": "Calling addLayer without beforeId after drawing layers exist places it on top, occluding user drawings.",
+  "fix_example": "const beforeId = style.layers.find(l => l.id !== baseId)?.id; map.addLayer(layer, beforeId);",
+  "trap": "The layer is intentionally rendered above all existing layers regardless of insertion time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "maptiler/maptiler-sdk-js",
+    "pr_number": 470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maptiler-agent (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/maptiler/maptiler-sdk-js/pull/470#discussion_r4592656718 at src/ImageViewer/ImageViewer.ts:938.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

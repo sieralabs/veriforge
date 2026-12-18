@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multiline-yaml-key-regex-matches-indented",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "multiline-yaml-key-regex-matches-indented",
+  "category": "api-contract",
+  "trigger": "A multiline regex checks frontmatter or config for a top-level key using ^\\s*key\\s*:.",
+  "guard_missing": "Anchor the regex to column zero without \\s* before the key name.",
+  "root_cause": "Using ^\\s*key\\s*: in a multiline regex matches indented nested keys as top-level declarations.",
+  "example": "Frontmatter contains a nested key with the same name, so the regex matches and skips top-level injection.",
+  "fix_example": "Anchor the regex to column zero with /^key\\s*:/m or parse with a YAML parser.",
+  "trap": "The target format intentionally allows indented top-level keys or parses YAML structurally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jolliai/jolliai",
+    "pr_number": 131,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Finn-coder2026 (Apache-2.0); verbatim comment not stored. Source: https://github.com/jolliai/jolliai/pull/131#discussion_r3285497182 at cli/src/site/ContentPlanner.ts:424.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

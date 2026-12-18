@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-upstream-error-mapped-to-http-400",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "upstream-error-mapped-to-http-400",
+  "category": "error-handling",
+  "trigger": "API handler catches an unexpected upstream or network error and returns HTTP 400.",
+  "guard_missing": "Return a 5xx status code such as 502 or 503 for upstream failures.",
+  "root_cause": "Returning HTTP 400 in a catch-all for upstream API failures misreports server-side or network errors as client errors.",
+  "example": "Returning `{ status: 400 }` in a catch-all for upstream GitHub API errors misleads clients and monitoring.",
+  "fix_example": "Return a 5xx status code such as 502 or 503 for unexpected upstream API failures.",
+  "trap": "Not a bug if the error is genuinely caused by malformed client input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BeyteFlow/ReadmeGenAI",
+    "pr_number": 58,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/BeyteFlow/ReadmeGenAI/pull/58#discussion_r2845395027 at src/app/api/generate/route.ts:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

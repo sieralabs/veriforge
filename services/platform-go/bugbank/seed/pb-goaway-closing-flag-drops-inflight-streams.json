@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-goaway-closing-flag-drops-inflight-streams",
+  "bank": "production",
+  "language": "Rust",
+  "class": "goaway-closing-flag-drops-inflight-streams",
+  "category": "concurrency",
+  "trigger": "Server sets closing flag immediately after sending GOAWAY, stopping input processing.",
+  "guard_missing": "Drain already-accepted streams included in GOAWAY last-stream-id before closing.",
+  "root_cause": "Setting closing right after GOAWAY stops input driving and drops unrouted streams receiving bodies.",
+  "example": "Idle timeout sends GOAWAY and sets closing=true, dropping unrouted streams still receiving bodies.",
+  "fix_example": "Send GOAWAY without setting closing, letting the drain path close after active calls finish.",
+  "trap": "Not a bug when a graceful drain loop drives active streams until completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gattaca-com/flux",
+    "pr_number": 336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by clanky-gattaca (Apache-2.0); verbatim comment not stored. Source: https://github.com/gattaca-com/flux/pull/336#discussion_r4869790826 at crates/flux-network/src/grpc/server.rs:999.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

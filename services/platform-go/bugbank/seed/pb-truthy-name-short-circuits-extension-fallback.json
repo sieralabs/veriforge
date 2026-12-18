@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-name-short-circuits-extension-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthy-name-short-circuits-extension-fallback",
+  "category": "api-contract",
+  "trigger": "Extension inference short-circuits on non-empty display name lacking an extension",
+  "guard_missing": "Fallback to URL when name-based type inference returns null",
+  "root_cause": "Short-circuiting on a truthy display name skips URL-based extension inference when the name lacks an extension.",
+  "example": "Passing name or url to an extension parser skips the URL whenever the display name is non-empty.",
+  "fix_example": "Infer type from name first, then fall back to URL: `inferType(name) || inferType(url)`.",
+  "trap": "Not a bug when display names are guaranteed to include the file extension.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdigital-ai/agentic-ui",
+    "pr_number": 723,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/antdigital-ai/agentic-ui/pull/723#discussion_r4117734824 at src/Workspace/File/preview/components/OfficePreview.tsx:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

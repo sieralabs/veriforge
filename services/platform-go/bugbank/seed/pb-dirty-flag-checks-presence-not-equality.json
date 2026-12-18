@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dirty-flag-checks-presence-not-equality",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dirty-flag-checks-presence-not-equality",
+  "category": "ui-state",
+  "trigger": "Update method sets a geometry dirty flag whenever a property is not undefined.",
+  "guard_missing": "Compare the incoming property value against the stored value before setting dirty.",
+  "root_cause": "Setting a geometry dirty flag on property presence rather than value change triggers redundant re-triangulation.",
+  "example": "Style updates pass unchanged geometry alongside color, triggering unnecessary re-triangulation on every frame.",
+  "fix_example": "if (data.geom !== undefined && data.geom !== this.data.geom) { this.dirty = true; }",
+  "trap": "Not a bug when callers only include changed fields in partial updates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "maptiler/maptiler-sdk-js",
+    "pr_number": 470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maptiler-agent (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/maptiler/maptiler-sdk-js/pull/470#discussion_r4423682534 at src/ImageViewer/OutsideCutlineLayer.ts:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

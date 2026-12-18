@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounds-check-else-branch-indexes-oob",
+  "bank": "production",
+  "language": "Go",
+  "class": "bounds-check-else-branch-indexes-oob",
+  "category": "api-contract",
+  "trigger": "Fallback indexing is placed in the else branch of a slice bounds check.",
+  "guard_missing": "Keep all slice indexing inside the bounds-checked if block.",
+  "root_cause": "Else branch of a slice length check still indexes c.peers[i], causing an out-of-bounds panic.",
+  "example": "Code checks if len(s) > i, then indexes s[i] in the else branch, panicking out of bounds.",
+  "fix_example": "Keep all c.peers[i] accesses inside the len(c.peers) > i guard and return empty otherwise.",
+  "trap": "Not a bug if the else branch does not index the slice.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sandialabs/wiretap",
+    "pr_number": 95,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aptimex (NOASSERTION); verbatim comment not stored. Source: https://github.com/sandialabs/wiretap/pull/95#discussion_r2237690051 at src/peer/config.go:385.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
