@@ -342,15 +342,19 @@ describe('security-intel static quality & CSS standards', () => {
     expect(securityIntelSource).toContain("aria-live', isError ? 'assertive' : 'polite'")
   })
 
-  it('enforces top-level [hidden], dark color-scheme, WCAG AA placeholder contrast, single-column flat hairline layout, and :focus-visible in CSS', () => {
+  it('enforces top-level [hidden], Light/Dark semantic tokens (zero hardcoded dark hex/rgba), single-column layout, and :focus-visible in CSS', () => {
     expect(securityIntelCss).toMatch(/^\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/m)
-    expect(securityIntelCss).toContain('color-scheme: dark;')
-    expect(securityIntelCss).toContain('#9ca3af')
+    expect(securityIntelCss).toContain('color-scheme: inherit;')
+    expect(securityIntelCss).not.toContain('color-scheme: dark;')
+    expect(securityIntelCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(securityIntelCss).not.toMatch(/rgba?\(/)
+    expect(securityIntelCss).toContain('var(--border-subtle)')
+    expect(securityIntelCss).toContain('var(--bg-surface)')
+    expect(securityIntelCss).toContain('var(--text-primary)')
+    expect(securityIntelCss).toContain('var(--cta-primary-bg')
     expect(securityIntelCss).toContain(':focus-visible')
     expect(securityIntelCss).toContain('.vf-sec-header h1:focus-visible')
     expect(securityIntelCss).toMatch(/\.vf-sec-swimlanes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/)
-    expect(securityIntelCss).toContain('rgba(255, 255, 255, 0.06)')
-    expect(securityIntelCss).toContain('rgba(255, 255, 255, 0.03)')
   })
 })
 
@@ -586,10 +590,27 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
       expect(link.download.length).toBeGreaterThan(0)
     }
 
-    // Attack surface rows stay calm: at most 1 status pill + subtle risk dot (no 3-pill badge soup)
+    // Attack surface rows stay calm: at most 1 status pill + crisp 4-bar .vf-ds-sev-meter
     const sampleCard = findFirst(container, (el) => el.dataset.pointId === 'pt-auto-1')!
     expect(collectElements(sampleCard, (el) => el.className.includes('vf-sec-pill'))).toHaveLength(1)
-    expect(collectElements(sampleCard, (el) => el.className.includes('vf-sec-risk-dot'))).toHaveLength(1)
+    const sevMeters = collectElements(sampleCard, (el) => el.className.includes('vf-ds-sev-meter'))
+    expect(sevMeters).toHaveLength(1)
+    expect(sevMeters[0]?.dataset.severity).toBe('high')
+    expect(
+      collectElements(sevMeters[0]!, (el) => el.className.split(/\s+/).includes('vf-ds-sev-bar')),
+    ).toHaveLength(4)
+    expect(
+      collectElements(
+        sevMeters[0]!,
+        (el) =>
+          el.className.split(/\s+/).includes('vf-ds-sev-bar') &&
+          el.className.split(/\s+/).includes('is-filled'),
+      ),
+    ).toHaveLength(3)
+    expect(headerButtons[0]?.className).toContain('vf-ds-btn-primary')
+    expect(
+      findFirst(container, (el) => el.dataset.role === 'surface-filter-row')?.className,
+    ).toContain('vf-ds-toolbar')
 
     // 4 KPI cards
     const kpiCards = collectElements(container, (el) => Boolean(el.dataset.kpi))
@@ -926,11 +947,19 @@ describe('mountAttackSurfacePage & mountSupplyChainPage live UI behavior', () =>
       'verified-clean',
     ])
 
-    // Table shows both items initially, flagged with advisory ID and clean with Clean pill
+    // Table uses shared .vf-ds-table-wrap / .vf-ds-table and shows 4-bar .vf-ds-sev-meter on flagged items
+    const scTable = findFirst(container, (el) => el.dataset.role === 'sc-table')!
+    expect(scTable.className).toContain('vf-ds-table')
+    expect(scTable.parentElement?.className).toContain('vf-ds-table-wrap')
     const initialRows = collectElements(container, (el) => el.tagName === 'TR' && Boolean(el.dataset.itemId))
     expect(initialRows).toHaveLength(2)
     expect(initialRows[0]?.textContent).toContain('lodash@4.17.20')
     expect(initialRows[0]?.textContent).toContain('GHSA-35jh-r3h4-6jhm')
+    const scSevMeter = findFirst(initialRows[0]!, (el) => el.className.includes('vf-ds-sev-meter'))
+    expect(scSevMeter?.dataset.severity).toBe('high')
+    expect(
+      collectElements(scSevMeter!, (el) => el.className.includes('vf-ds-sev-bar is-filled')),
+    ).toHaveLength(3)
     expect(initialRows[1]?.textContent).toContain('Clean')
 
     // Focus Mode toggle -> Flagged Only

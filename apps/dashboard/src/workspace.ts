@@ -238,7 +238,7 @@ function sanitizeCoverage(raw: unknown): OpenReviewResult['coverage'] {
     chunks_failed: finiteOrZero(cov.chunks_failed),
     files_total: finiteOrZero(cov.files_total),
     files_reviewed: finiteOrZero(cov.files_reviewed),
-    complete: Boolean(cov.complete),
+    complete: cov.complete === true,
     failed_chunks: failedChunks,
     ...(citationsVerified !== undefined ? { citations_verified: citationsVerified } : {}),
     ...(citationsDropped !== undefined ? { citations_dropped: citationsDropped } : {}),
@@ -1013,10 +1013,427 @@ function safeReportFilename(jobId: string): string {
 
 export type WorkspaceFocus = 'all' | 'verify' | 'secure'
 
+export type DeepScanSeverity = 'critical' | 'high' | 'medium' | 'low'
+export type DeepScanStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed'
+
+export type DeepScanFindingRow = Readonly<{
+  id: string
+  title: string
+  category: string
+  cwe?: string
+  status: DeepScanStatus
+  ageIso?: string
+  repository: string
+  location?: string
+  impact: string
+  severity: DeepScanSeverity
+  source: 'triage' | 'session-review' | 'session-security'
+  evidence?: string
+  remediation?: string
+  advisoryId?: string
+  pullRequestUrl?: string
+  jobId?: string
+}>
+
 export type MountWorkspaceOptions = Readonly<{
   focus?: WorkspaceFocus
   onNavigate?: (path: string) => void
+  fetchImpl?: typeof fetch
 }>
+
+const DEEP_SCAN_SEVERITY_LABELS: Record<DeepScanSeverity, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+}
+
+const DEEP_SCAN_SEVERITY_BARS: Record<DeepScanSeverity, number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+}
+
+const DEEP_SCAN_SEVERITY_RANK: Record<DeepScanSeverity, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
+
+const DEEP_SCAN_STATUS_LABELS: Record<DeepScanStatus, string> = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  resolved: 'Resolved',
+  dismissed: 'Dismissed',
+}
+
+const DEEP_SCAN_STATUS_ORDER: Record<DeepScanStatus, number> = {
+  open: 0,
+  in_progress: 1,
+  resolved: 2,
+  dismissed: 3,
+}
+
+const VALID_DEEP_SCAN_STATUSES = new Set<string>(['open', 'in_progress', 'resolved', 'dismissed'])
+const EXPLICIT_CWE_PATTERN = /\b(CWE-\d{1,5})\b/i
+
+type SecurityMetaRule = Readonly<{
+  pattern: RegExp
+  category: string
+  cwe: string
+  defaultImpact: string
+}>
+
+const SECURITY_META_RULES: readonly SecurityMetaRule[] = [
+  {
+    pattern: /\b(sql\s*injection|sqli|unsanitized\s+sql|query\s+concatenation)\b/i,
+    category: 'SQL Injection',
+    cwe: 'CWE-89',
+    defaultImpact: 'Allows arbitrary database read or modification via unsanitized query input.',
+  },
+  {
+    pattern: /\b(path\s*traversal|directory\s*traversal|dot-dot|filepath\.join|\.\.\/)\b/i,
+    category: 'Path Traversal',
+    cwe: 'CWE-22',
+    defaultImpact: 'Allows reading or overwriting files outside the intended root directory.',
+  },
+  {
+    pattern: /\b(command\s*injection|os\s*command|shell\s*exec|execsync|child_process|subprocess|popen)\b/i,
+    category: 'Command Injection',
+    cwe: 'CWE-78',
+    defaultImpact: 'Enables arbitrary OS command execution in the server runtime.',
+  },
+  {
+    pattern: /\b(xss|cross-site\s*scripting|innerhtml|dangerouslysetinnerhtml|dom\s*injection)\b/i,
+    category: 'Cross-Site Scripting',
+    cwe: 'CWE-79',
+    defaultImpact: 'Allows attacker-controlled script execution inside user browser sessions.',
+  },
+  {
+    pattern: /\b(hardcoded\s*(secret|password|key|token|credential)|secret\s*leak|api\s*key\s*exposed|private\s*key)\b/i,
+    category: 'Hardcoded Secret',
+    cwe: 'CWE-798',
+    defaultImpact: 'Exposes static credentials that grant unauthorized system or API access.',
+  },
+  {
+    pattern: /\b(ssrf|server-side\s*request\s*forgery|metadata\s*endpoint)\b/i,
+    category: 'SSRF',
+    cwe: 'CWE-918',
+    defaultImpact: 'Allows pivoting outbound server requests to internal services or metadata hosts.',
+  },
+  {
+    pattern: /\b(prototype\s*pollution|__proto__|constructor\.prototype)\b/i,
+    category: 'Prototype Pollution',
+    cwe: 'CWE-1321',
+    defaultImpact: 'Allows mutating object prototypes to bypass security guards or corrupt runtime state.',
+  },
+  {
+    pattern: /\b(auth(?:entication|orization)?\s*bypass|idor|broken\s*access|privilege\s*escalation|csrf|jwt\s*(?:none|bypass|verify)|missing\s*auth)\b/i,
+    category: 'Access Control',
+    cwe: 'CWE-287',
+    defaultImpact: 'Permits unauthorized access or privilege escalation across tenant boundaries.',
+  },
+  {
+    pattern: /\b(code\s*injection|eval\s*\(|new\s+function|deserialization|pickle\.loads|yaml\.load)\b/i,
+    category: 'Code Injection',
+    cwe: 'CWE-94',
+    defaultImpact: 'Allows untrusted input to execute arbitrary code inside the application.',
+  },
+  {
+    pattern: /\b(open\s*redirect|unvalidated\s*redirect)\b/i,
+    category: 'Open Redirect',
+    cwe: 'CWE-601',
+    defaultImpact: 'Redirects authenticated users to attacker-controlled phishing destinations.',
+  },
+  {
+    pattern: /\b(weak\s*(crypto|hash|cipher)|md5|sha-?1|math\.random|insecure\s*random|tls\s*verify)\b/i,
+    category: 'Weak Cryptography',
+    cwe: 'CWE-327',
+    defaultImpact: 'Weakens confidentiality or integrity guarantees against practical attacks.',
+  },
+  {
+    pattern: /\b(redos|catastrophic\s*backtracking|regex\s*dos)\b/i,
+    category: 'ReDoS',
+    cwe: 'CWE-1333',
+    defaultImpact: 'Allows crafted inputs to stall event loops and cause denial of service.',
+  },
+  {
+    pattern: /\b(cve-\d|ghsa-|osv|vulnerable\s*(package|dependency)|supply\s*chain|dependency)\b/i,
+    category: 'Supply Chain',
+    cwe: 'CWE-1395',
+    defaultImpact: 'Inherits a known vulnerability from a third-party dependency version.',
+  },
+  {
+    pattern: /\b(information\s*(exposure|disclosure|leak)|sensitive\s*data|pii|stack\s*trace|data\s*exposure|leak)\b/i,
+    category: 'Data Exposure',
+    cwe: 'CWE-200',
+    defaultImpact: 'Exposes sensitive internal state, secrets, or user data to unauthorized callers.',
+  },
+]
+
+export function normalizeDeepScanSeverity(raw: unknown): DeepScanSeverity {
+  const label = safeSeverityLabel(raw)
+  if (label === 'critical' || label === 'high' || label === 'medium' || label === 'low') {
+    return label
+  }
+  return 'low'
+}
+
+export function inferDeepScanMeta(input: {
+  title: string
+  notes?: string
+  evidence?: string
+  ruleId?: string
+  advisoryId?: string
+  source?: string
+}): Readonly<{ category: string; cwe?: string; defaultImpact: string }> {
+  const combined = [input.title, input.notes, input.evidence, input.ruleId, input.advisoryId]
+    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+    .join(' ')
+
+  const explicitMatch = EXPLICIT_CWE_PATTERN.exec(combined)
+  const explicitCwe = explicitMatch ? explicitMatch[1]!.toUpperCase() : undefined
+
+  for (const rule of SECURITY_META_RULES) {
+    if (rule.pattern.test(combined)) {
+      return {
+        category: rule.category,
+        cwe: explicitCwe ?? rule.cwe,
+        defaultImpact: rule.defaultImpact,
+      }
+    }
+  }
+
+  if (input.source === 'dependency' || input.advisoryId) {
+    return {
+      category: 'Supply Chain',
+      cwe: explicitCwe ?? 'CWE-1395',
+      defaultImpact: 'Inherits a known vulnerability from a third-party dependency version.',
+    }
+  }
+
+  return {
+    category: 'Security Risk',
+    ...(explicitCwe ? { cwe: explicitCwe } : {}),
+    defaultImpact: 'Potential security weakness requiring verification and remediation.',
+  }
+}
+
+export function formatRelativeAge(iso: string | undefined, nowMs: number = Date.now()): string {
+  if (!iso) return '—'
+  const parsedMs = Date.parse(iso)
+  if (!Number.isFinite(parsedMs)) return '—'
+  const diffSec = Math.max(0, Math.floor((nowMs - parsedMs) / 1000))
+  if (diffSec < 60) return 'Just now'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin}m ago`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `${diffHours}h ago`
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return `${diffDays}d ago`
+  if (diffDays < 365) return `${Math.min(11, Math.floor(diffDays / 30))}mo ago`
+  const diffYears = Math.max(1, Math.floor(diffDays / 365))
+  return `${diffYears}y ago`
+}
+
+function conciseImpactLine(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback
+  const firstLine = raw
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0)
+  if (!firstLine) return fallback
+  const chars = Array.from(firstLine)
+  return chars.length > 180 ? `${chars.slice(0, 179).join('')}…` : firstLine
+}
+
+function isSafeHttpsGitHubUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('https://github.com/')) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' && parsed.hostname === 'github.com'
+  } catch {
+    return false
+  }
+}
+
+export function parseDeepScanTriageRows(payload: unknown): DeepScanFindingRow[] {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return []
+  const record = payload as Record<string, unknown>
+  if (!Array.isArray(record.items)) return []
+
+  const rows: DeepScanFindingRow[] = []
+  for (const rawItem of record.items) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue
+    const item = rawItem as Record<string, unknown>
+    const id = optionalTrimmedString(item.id)
+    const title = optionalTrimmedString(item.title)
+    if (!id || !title) continue
+
+    const repository = optionalTrimmedString(item.repository) ?? 'Workspace'
+    const rawStatus = optionalTrimmedString(item.status)?.toLowerCase() ?? 'open'
+    const status: DeepScanStatus = VALID_DEEP_SCAN_STATUSES.has(rawStatus)
+      ? (rawStatus as DeepScanStatus)
+      : 'open'
+    const notes = optionalTrimmedString(item.notes)
+    const pullRequest = optionalTrimmedString(item.pull_request)
+    const pullRequestUrl = isSafeHttpsGitHubUrl(item.pull_request_url)
+      ? item.pull_request_url.trim()
+      : undefined
+    const jobId = optionalTrimmedString(item.job_id)
+    const ageIso = optionalTrimmedString(item.updated_at) ?? optionalTrimmedString(item.created_at)
+    const severity = normalizeDeepScanSeverity(item.severity)
+    const meta = inferDeepScanMeta({ title, notes })
+
+    rows.push({
+      id,
+      title,
+      category: meta.category,
+      ...(meta.cwe ? { cwe: meta.cwe } : {}),
+      status,
+      ...(ageIso ? { ageIso } : {}),
+      repository,
+      ...(pullRequest ? { location: pullRequest } : {}),
+      impact: conciseImpactLine(notes, meta.defaultImpact),
+      severity,
+      source: 'triage',
+      ...(notes ? { evidence: notes } : {}),
+      ...(pullRequestUrl ? { pullRequestUrl } : {}),
+      ...(jobId ? { jobId } : {}),
+    })
+  }
+  return rows
+}
+
+export function parseConnectedRepositories(payload: unknown): string[] {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return []
+  const record = payload as Record<string, unknown>
+  if (!Array.isArray(record.repositories)) return []
+  const repos = new Set<string>()
+  for (const entry of record.repositories) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const fullName = optionalTrimmedString((entry as Record<string, unknown>).full_name)
+    if (fullName) repos.add(fullName)
+  }
+  return Array.from(repos).sort((a, b) => a.localeCompare(b))
+}
+
+export function deepScanRowsFromWorkspaceFindings(
+  findings: readonly WorkspaceFinding[],
+  source: 'session-review' | 'session-security',
+  repository: string,
+  nowIso: string = new Date().toISOString(),
+): DeepScanFindingRow[] {
+  const repoLabel = optionalTrimmedString(repository) ?? 'Local snippet'
+  return findings.map((finding, index) => {
+    const title = safeFindingTitle(finding.title)
+    const sec = isSecurityFinding(finding) ? finding : undefined
+    const meta = inferDeepScanMeta({
+      title,
+      evidence: finding.evidence,
+      notes: sec?.remediation,
+      ruleId: sec?.ruleId,
+      advisoryId: sec?.vulnerabilityId,
+      source: sec?.source,
+    })
+    const location = formatFindingLocation(finding)
+    return {
+      id: `${source}:${index}:${title}:${location}`,
+      title,
+      category: meta.category,
+      ...(meta.cwe ? { cwe: meta.cwe } : {}),
+      status: 'open',
+      ageIso: nowIso,
+      repository: repoLabel,
+      ...(location !== 'Location not reported' ? { location } : {}),
+      impact: conciseImpactLine(sec?.remediation ?? finding.evidence, meta.defaultImpact),
+      severity: normalizeDeepScanSeverity(finding.severity),
+      source,
+      ...(optionalTrimmedString(finding.evidence) ? { evidence: finding.evidence } : {}),
+      ...(sec?.remediation ? { remediation: sec.remediation } : {}),
+      ...(sec?.vulnerabilityId ? { advisoryId: sec.vulnerabilityId } : {}),
+    }
+  })
+}
+
+export function filterDeepScanRows(
+  rows: readonly DeepScanFindingRow[],
+  repoFilter: string,
+  searchQuery: string,
+): DeepScanFindingRow[] {
+  const repo = repoFilter.trim().toLowerCase()
+  const query = searchQuery.trim().toLowerCase()
+
+  const filtered = rows.filter((row) => {
+    if (repo && row.repository.toLowerCase() !== repo) return false
+    if (!query) return true
+    const haystack = [
+      row.title,
+      row.category,
+      row.cwe ?? '',
+      row.repository,
+      row.location ?? '',
+      row.impact,
+      DEEP_SCAN_STATUS_LABELS[row.status],
+      row.advisoryId ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+    return haystack.includes(query)
+  })
+
+  return filtered.sort((a, b) => {
+    const statusDiff = DEEP_SCAN_STATUS_ORDER[a.status] - DEEP_SCAN_STATUS_ORDER[b.status]
+    if (statusDiff !== 0) return statusDiff
+    const sevDiff = DEEP_SCAN_SEVERITY_RANK[a.severity] - DEEP_SCAN_SEVERITY_RANK[b.severity]
+    if (sevDiff !== 0) return sevDiff
+    const aMs = a.ageIso ? Date.parse(a.ageIso) : 0
+    const bMs = b.ageIso ? Date.parse(b.ageIso) : 0
+    if (Number.isFinite(aMs) && Number.isFinite(bMs) && bMs !== aMs) {
+      return bMs - aMs
+    }
+    return a.title.localeCompare(b.title)
+  })
+}
+
+export function buildDeepScanFixPrompt(row: DeepScanFindingRow): string {
+  const locationParts = [row.repository, row.location].filter(Boolean).join(' · ')
+  const extraEvidence = [
+    row.cwe ? `CWE: ${row.cwe} (${row.category})` : `Category: ${row.category}`,
+    `Impact: ${row.impact}`,
+    row.evidence ? `\n${row.evidence}` : '',
+    row.remediation ? `\nSuggested remediation: ${row.remediation}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return buildFixPrompt(
+    {
+      severity: row.severity,
+      title: row.title,
+      file: locationParts || undefined,
+      evidence: extraEvidence,
+    },
+    row.repository,
+  )
+}
+
+function buildDeepScanSeverityMeter(severity: DeepScanSeverity): HTMLElement {
+  const meter = el('span', undefined, `vf-ds-sev-meter is-${severity}`)
+  meter.dataset.severity = severity
+  meter.setAttribute('aria-label', `Severity: ${DEEP_SCAN_SEVERITY_LABELS[severity]}`)
+  const bars = el('span', undefined, 'vf-ds-sev-bars')
+  bars.setAttribute('aria-hidden', 'true')
+  const filled = DEEP_SCAN_SEVERITY_BARS[severity]
+  for (let i = 0; i < 4; i += 1) {
+    bars.append(el('span', undefined, i < filled ? 'vf-ds-sev-bar is-filled' : 'vf-ds-sev-bar'))
+  }
+  meter.append(bars, el('span', DEEP_SCAN_SEVERITY_LABELS[severity], 'vf-ds-sev-label'))
+  return meter
+}
 
 const WORKSPACE_TABS: ReadonlyArray<{ id: WorkbenchTab; label: string; description: string }> = [
   {
@@ -1123,7 +1540,7 @@ export function mountWorkspacePage(
     },
     secure: {
       title: 'Deep Scan',
-      copy: 'Scan source code for runtime security risks and check dependency manifests against live advisories.',
+      copy: 'Review repository security findings, inspect severity and impact, or paste a snippet for an immediate scan.',
     },
   }
   const activeHeaderCopy = headerCopyByFocus[focus]
@@ -1266,6 +1683,643 @@ export function mountWorkspacePage(
   let disposeCodingAgent: (() => void) | undefined
   let codingAgentBridge: CodingAgentBridge | undefined
   const codingContainer = el('div', undefined, 'workspace-coding-host')
+  const activeTimers = new Set<number>()
+  const scheduleTimer = (fn: () => void, ms: number): number => {
+    const id = window.setTimeout(() => {
+      activeTimers.delete(id)
+      fn()
+    }, ms)
+    activeTimers.add(id)
+    return id
+  }
+
+  // /secure Repository Deep Scan Findings Table state & DOM
+  let snippetWorkbenchOpen = focus !== 'secure'
+  let secureLoading = focus === 'secure'
+  let secureLoadEpoch = 0
+  let secureRepoFilter = ''
+  let secureSearchQuery = ''
+  let secureConnectedRepos: string[] = []
+  let secureTriageRows: DeepScanFindingRow[] = []
+  let secureSessionReviewRows: DeepScanFindingRow[] = []
+  let secureSessionSecurityRows: DeepScanFindingRow[] = []
+  let activeDrawerState:
+    | Readonly<{ mode: 'reproduce'; row: DeepScanFindingRow }>
+    | Readonly<{ mode: 'fix-fallback'; row: DeepScanFindingRow; promptText: string }>
+    | null = null
+  let drawerReturnFocusKey: string | undefined
+
+  let secureSection: HTMLElement | undefined
+  let secureRepoSelect: HTMLSelectElement | undefined
+  let secureSearchInput: HTMLInputElement | undefined
+  let securePasteSnippetBtn: HTMLButtonElement | undefined
+  let secureRunDeepScanBtn: HTMLButtonElement | undefined
+  let secureStatusBanner: HTMLParagraphElement | undefined
+  let secureTableBody: HTMLTableSectionElement | undefined
+  let secureDrawer: HTMLElement | undefined
+
+  const findSecureFocusTarget = (rootEl: HTMLElement | undefined, focusKey: string): HTMLElement | null => {
+    if (!rootEl || !focusKey) return null
+    let hit: HTMLElement | null = null
+    walkSubtree(rootEl, (node) => {
+      if (!hit && node.dataset?.focusKey === focusKey && !node.hidden && !(node as HTMLButtonElement).disabled) {
+        hit = node
+      }
+    })
+    return hit
+  }
+
+  const captureSecureTableFocusKey = (): string | undefined => {
+    if (typeof document === 'undefined' || !secureTableBody) return undefined
+    const active = document.activeElement as
+      | (HTMLElement & { dataset?: Record<string, string> })
+      | null
+    if (!active) return undefined
+    const isInside =
+      active === secureTableBody ||
+      (typeof secureTableBody.contains === 'function' && secureTableBody.contains(active))
+    if (!isInside) return undefined
+    return active.dataset?.focusKey?.trim() || undefined
+  }
+
+  const focusSecureTarget = (focusKey: string | undefined, fallback?: HTMLElement): void => {
+    if (focusKey) {
+      const target = findSecureFocusTarget(secureSection, focusKey)
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true })
+        return
+      }
+    }
+    const fb = fallback ?? secureSection
+    if (fb && typeof fb.focus === 'function') {
+      fb.focus({ preventScroll: true })
+    }
+  }
+
+  const getAllSecureRows = (): DeepScanFindingRow[] => [
+    ...secureSessionReviewRows,
+    ...secureSessionSecurityRows,
+    ...secureTriageRows,
+  ]
+
+  const setSecureStatus = (message: string, warn = false): void => {
+    if (secureStatusBanner) {
+      secureStatusBanner.textContent = message
+      secureStatusBanner.className = warn
+        ? 'vf-secure-status-banner is-warn'
+        : 'vf-secure-status-banner'
+      secureStatusBanner.hidden = !message
+    }
+  }
+
+  const syncSnippetWorkbenchVisibility = (): void => {
+    if (focus !== 'secure') return
+    grid.hidden = !snippetWorkbenchOpen
+    if (securePasteSnippetBtn) {
+      securePasteSnippetBtn.setAttribute('aria-expanded', String(snippetWorkbenchOpen))
+    }
+  }
+
+  const syncSecureRepoOptions = (): void => {
+    if (!secureRepoSelect) return
+    const allRepos = new Set<string>(secureConnectedRepos)
+    for (const row of getAllSecureRows()) {
+      if (row.repository && row.repository !== 'Workspace' && row.repository !== 'Local snippet') {
+        allRepos.add(row.repository)
+      }
+    }
+    const sortedRepos = Array.from(allRepos).sort((a, b) => a.localeCompare(b))
+    const allOpt = el('option', 'All repositories') as HTMLOptionElement
+    allOpt.value = ''
+    const optionsList: HTMLOptionElement[] = [allOpt]
+    for (const repo of sortedRepos) {
+      const opt = el('option', repo) as HTMLOptionElement
+      opt.value = repo
+      optionsList.push(opt)
+    }
+    if (secureRepoFilter && !sortedRepos.includes(secureRepoFilter)) {
+      secureRepoFilter = ''
+    }
+    secureRepoSelect.replaceChildren(...optionsList)
+    secureRepoSelect.value = secureRepoFilter
+  }
+
+  const renderSecureDrawer = (moveFocusIntoDrawer = false): void => {
+    if (!secureDrawer) return
+    if (!activeDrawerState) {
+      secureDrawer.hidden = true
+      secureDrawer.replaceChildren()
+      return
+    }
+    secureDrawer.hidden = false
+    const { row } = activeDrawerState
+    const head = el('div', undefined, 'vf-secure-drawer-head')
+    const headCopy = el('div')
+    const headingText =
+      activeDrawerState.mode === 'reproduce'
+        ? `Reproduce: ${row.title}`
+        : `Fix Prompt: ${row.title}`
+    headCopy.append(el('h3', headingText))
+    const metaParts = [row.repository, row.location, row.cwe, row.category].filter(Boolean)
+    headCopy.append(el('p', metaParts.join(' · '), 'vf-secure-drawer-meta'))
+
+    const closeBtn = el(
+      'button',
+      'Close',
+      'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+    ) as HTMLButtonElement
+    closeBtn.type = 'button'
+    closeBtn.dataset.action = 'close-secure-drawer'
+    closeBtn.dataset.focusKey = 'secure-drawer-close'
+    closeBtn.addEventListener('click', () => {
+      const returnKey = drawerReturnFocusKey
+      drawerReturnFocusKey = undefined
+      activeDrawerState = null
+      renderSecureDrawer(false)
+      renderSecureFindingsTable(false)
+      focusSecureTarget(returnKey, secureSection)
+    })
+    head.append(headCopy, closeBtn)
+
+    const nodes: HTMLElement[] = [head]
+    let drawerInitialFocus: HTMLElement = closeBtn
+    if (activeDrawerState.mode === 'reproduce') {
+      nodes.push(el('p', row.impact, 'vf-secure-drawer-body'))
+      if (row.evidence) {
+        const pre = el('pre', undefined, 'vf-secure-drawer-pre')
+        pre.append(el('code', row.evidence))
+        nodes.push(pre)
+      }
+      const actions = el('div', undefined, 'vf-secure-drawer-actions')
+      if (options.onNavigate) {
+        const verifyBtn = el(
+          'button',
+          'Open in Verify Code',
+          'vf-ds-btn vf-ds-btn-primary vf-secure-action-btn',
+        ) as HTMLButtonElement
+        verifyBtn.type = 'button'
+        verifyBtn.dataset.action = 'drawer-open-verify'
+        verifyBtn.addEventListener('click', () => {
+          options.onNavigate?.('/verify')
+        })
+        actions.append(verifyBtn)
+      }
+      const loadSnippetBtn = el(
+        'button',
+        'Load in snippet workbench',
+        'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+      ) as HTMLButtonElement
+      loadSnippetBtn.type = 'button'
+      loadSnippetBtn.dataset.action = 'drawer-load-snippet'
+      loadSnippetBtn.addEventListener('click', () => {
+        snippetWorkbenchOpen = true
+        syncSnippetWorkbenchVisibility()
+        const destinationCodeDraft = mode === 'code' ? textarea.value : drafts.code
+        setMode('code')
+        if (row.evidence && !destinationCodeDraft.trim()) {
+          textarea.value = row.evidence
+          drafts.code = row.evidence
+          updateEditorChrome()
+        } else if (row.evidence && destinationCodeDraft.trim()) {
+          setSecureStatus('Opened snippet workbench with your existing Code draft preserved.')
+        }
+        textarea.focus()
+      })
+      actions.append(loadSnippetBtn)
+      nodes.push(actions)
+    } else {
+      nodes.push(
+        el(
+          'p',
+          'Clipboard access was unavailable. Select and copy the AI fix prompt below, or open Coding Agent.',
+          'vf-secure-drawer-body',
+        ),
+      )
+      const promptBox = el('textarea', undefined, 'workspace-copy-textarea') as HTMLTextAreaElement
+      promptBox.readOnly = true
+      promptBox.rows = 7
+      promptBox.value = activeDrawerState.promptText
+      promptBox.setAttribute('aria-label', 'Deep scan fix prompt')
+      nodes.push(promptBox)
+      drawerInitialFocus = promptBox
+
+      if (options.onNavigate) {
+        const actions = el('div', undefined, 'vf-secure-drawer-actions')
+        const openAgentBtn = el(
+          'button',
+          'Open in Coding Agent',
+          'vf-ds-btn vf-ds-btn-primary vf-secure-action-btn',
+        ) as HTMLButtonElement
+        openAgentBtn.type = 'button'
+        openAgentBtn.dataset.action = 'drawer-open-workspace'
+        openAgentBtn.addEventListener('click', () => {
+          options.onNavigate?.('/workspace')
+        })
+        actions.append(openAgentBtn)
+        nodes.push(actions)
+      }
+    }
+
+    secureDrawer.replaceChildren(...nodes)
+    if (moveFocusIntoDrawer && typeof drawerInitialFocus.focus === 'function') {
+      drawerInitialFocus.focus({ preventScroll: true })
+    }
+  }
+
+  const renderSecureFindingsTable = (preserveTableFocus = true): void => {
+    if (!secureTableBody) return
+    const previousFocusKey = preserveTableFocus ? captureSecureTableFocusKey() : undefined
+    const allRows = getAllSecureRows()
+    const visibleRows = filterDeepScanRows(allRows, secureRepoFilter, secureSearchQuery)
+
+    if (secureLoading && allRows.length === 0) {
+      const tr = el('tr')
+      const td = el('td', undefined, 'vf-secure-empty-cell') as HTMLTableCellElement
+      td.colSpan = 4
+      td.setAttribute('colspan', '4')
+      const box = el('div', undefined, 'vf-secure-empty-box')
+      box.append(el('p', 'Loading deep scan findings…'))
+      td.append(box)
+      tr.append(td)
+      secureTableBody.replaceChildren(tr)
+      return
+    }
+
+    if (visibleRows.length === 0) {
+      const tr = el('tr')
+      const td = el('td', undefined, 'vf-secure-empty-cell') as HTMLTableCellElement
+      td.colSpan = 4
+      td.setAttribute('colspan', '4')
+      const box = el('div', undefined, 'vf-secure-empty-box')
+      if (allRows.length > 0 && (secureRepoFilter || secureSearchQuery.trim())) {
+        box.append(
+          el('h3', 'No findings match the current filters'),
+          el('p', 'Adjust the repository selector or search query to view all deep scan findings.'),
+        )
+        const clearFilterBtn = el(
+          'button',
+          'Clear filters',
+          'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+        ) as HTMLButtonElement
+        clearFilterBtn.type = 'button'
+        clearFilterBtn.dataset.action = 'clear-secure-filters'
+        clearFilterBtn.dataset.focusKey = 'secure-clear-filters'
+        clearFilterBtn.addEventListener('click', () => {
+          secureRepoFilter = ''
+          secureSearchQuery = ''
+          if (secureRepoSelect) secureRepoSelect.value = ''
+          if (secureSearchInput) secureSearchInput.value = ''
+          renderSecureFindingsTable(false)
+          focusSecureTarget(undefined, secureSearchInput ?? secureRepoSelect ?? secureSection)
+        })
+        box.append(clearFilterBtn)
+      } else {
+        box.append(
+          el('h3', 'No deep scan findings yet'),
+          el(
+            'p',
+            'Paste a source file or dependency manifest for an immediate deep scan, or connect repositories to surface findings here.',
+          ),
+        )
+        const openSnippetBtn = el(
+          'button',
+          'Paste snippet',
+          'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+        ) as HTMLButtonElement
+        openSnippetBtn.type = 'button'
+        openSnippetBtn.dataset.action = 'empty-open-snippet'
+        openSnippetBtn.dataset.focusKey = 'secure-empty-open-snippet'
+        openSnippetBtn.addEventListener('click', () => {
+          snippetWorkbenchOpen = true
+          syncSnippetWorkbenchVisibility()
+          textarea.focus()
+        })
+        box.append(openSnippetBtn)
+      }
+      td.append(box)
+      tr.append(td)
+      secureTableBody.replaceChildren(tr)
+      if (previousFocusKey) {
+        focusSecureTarget(previousFocusKey, secureSection)
+      }
+      return
+    }
+
+    const rowNodes = visibleRows.map((row) => {
+      const tr = el('tr')
+      tr.dataset.findingId = row.id
+      tr.dataset.severity = row.severity
+      tr.dataset.status = row.status
+
+      // Col 1: Finding (Title + Category + CWE badge + Repo + Status pill + Relative age)
+      const findingTd = el('td')
+      const findingCell = el('div', undefined, 'vf-secure-finding-cell')
+      findingCell.append(el('span', row.title, 'vf-secure-finding-title'))
+
+      const meta = el('div', undefined, 'vf-secure-finding-meta')
+      meta.append(el('span', row.category, 'vf-secure-finding-category'))
+      if (row.cwe) {
+        meta.append(el('span', row.cwe, 'vf-secure-cwe-badge'))
+      }
+      meta.append(el('span', row.repository, 'vf-secure-finding-repo'))
+      const statusClass =
+        row.status === 'in_progress' ? 'is-in-progress' : `is-${row.status}`
+      meta.append(
+        el('span', DEEP_SCAN_STATUS_LABELS[row.status], `vf-secure-status-pill ${statusClass}`),
+      )
+      const ageEl = el('time', formatRelativeAge(row.ageIso), 'vf-secure-age')
+      if (row.ageIso) {
+        ageEl.setAttribute('datetime', row.ageIso)
+      }
+      meta.append(ageEl)
+      findingCell.append(meta)
+      findingTd.append(findingCell)
+
+      // Col 2: Impact
+      const impactTd = el('td', undefined, 'vf-secure-impact-cell')
+      const impactSpan = el('span', row.impact, 'vf-secure-impact-text')
+      impactSpan.title = row.impact
+      impactTd.append(impactSpan)
+
+      // Col 3: Severity (4-bar .vf-ds-sev-meter)
+      const sevTd = el('td', undefined, 'vf-secure-severity-cell')
+      sevTd.append(buildDeepScanSeverityMeter(row.severity))
+
+      // Col 4: Actions (▷ Reproduce & ✦ Fix)
+      const actionsTd = el('td', undefined, 'vf-secure-actions-col')
+      const actionsGroup = el('div', undefined, 'vf-secure-actions-group')
+
+      const isReproducing =
+        activeDrawerState?.mode === 'reproduce' && activeDrawerState.row.id === row.id
+      const reproduceFocusKey = `secure-reproduce:${row.id}`
+      const reproduceBtn = el(
+        'button',
+        '▷ Reproduce',
+        'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+      ) as HTMLButtonElement
+      reproduceBtn.type = 'button'
+      reproduceBtn.dataset.action = 'reproduce-finding'
+      reproduceBtn.dataset.findingId = row.id
+      reproduceBtn.dataset.focusKey = reproduceFocusKey
+      reproduceBtn.setAttribute('aria-expanded', String(isReproducing))
+      reproduceBtn.addEventListener('click', () => {
+        if (activeDrawerState?.mode === 'reproduce' && activeDrawerState.row.id === row.id) {
+          drawerReturnFocusKey = undefined
+          activeDrawerState = null
+          renderSecureDrawer(false)
+          renderSecureFindingsTable(false)
+          focusSecureTarget(reproduceFocusKey, secureSection)
+        } else {
+          drawerReturnFocusKey = reproduceFocusKey
+          activeDrawerState = { mode: 'reproduce', row }
+          renderSecureFindingsTable(false)
+          renderSecureDrawer(true)
+        }
+      })
+
+      const fixFocusKey = `secure-fix:${row.id}`
+      const fixBtn = el(
+        'button',
+        '✦ Fix',
+        'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+      ) as HTMLButtonElement
+      fixBtn.type = 'button'
+      fixBtn.dataset.action = 'fix-finding'
+      fixBtn.dataset.findingId = row.id
+      fixBtn.dataset.focusKey = fixFocusKey
+      fixBtn.addEventListener('click', () => {
+        const promptText = buildDeepScanFixPrompt(row)
+        const openFallbackDrawer = (): void => {
+          drawerReturnFocusKey = fixFocusKey
+          activeDrawerState = { mode: 'fix-fallback', row, promptText }
+          renderSecureFindingsTable(false)
+          renderSecureDrawer(true)
+        }
+        const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+        if (!clip || typeof clip.writeText !== 'function') {
+          openFallbackDrawer()
+          return
+        }
+        void clip
+          .writeText(promptText)
+          .then(() => {
+            if (mountController.signal.aborted) return
+            fixBtn.textContent = '✓ Copied'
+            setSecureStatus(`Copied AI fix prompt for "${row.title}" to clipboard.`)
+            scheduleTimer(() => {
+              if (!mountController.signal.aborted) {
+                fixBtn.textContent = '✦ Fix'
+              }
+            }, 2000)
+          })
+          .catch(() => {
+            if (!mountController.signal.aborted) {
+              openFallbackDrawer()
+            }
+          })
+      })
+
+      actionsGroup.append(reproduceBtn, fixBtn)
+      actionsTd.append(actionsGroup)
+
+      tr.append(findingTd, impactTd, sevTd, actionsTd)
+      return tr
+    })
+
+    secureTableBody.replaceChildren(...rowNodes)
+    if (previousFocusKey) {
+      focusSecureTarget(previousFocusKey, secureSection)
+    }
+  }
+
+  const loadSecureFindingsData = async (isManualRefresh = false): Promise<void> => {
+    if (focus !== 'secure' || mountController.signal.aborted) return
+    const fetchFn =
+      options.fetchImpl ??
+      (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined)
+    if (!fetchFn) {
+      secureLoading = false
+      renderSecureFindingsTable()
+      return
+    }
+
+    const epoch = ++secureLoadEpoch
+    secureLoading = true
+    if (isManualRefresh) {
+      setSecureStatus(
+        secureRepoFilter
+          ? `Refreshing deep scan findings for ${secureRepoFilter}…`
+          : 'Refreshing deep scan findings…',
+      )
+    }
+    renderSecureFindingsTable()
+
+    const fetchJsonQuiet = async (url: string): Promise<{ ok: boolean; status: number; data: unknown }> => {
+      try {
+        const res = await fetchFn(url, {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+          signal: mountController.signal,
+        })
+        const data = await readJson(res)
+        return { ok: res.ok, status: res.status, data }
+      } catch {
+        return { ok: false, status: 0, data: null }
+      }
+    }
+
+    const [triageRes, dashRes] = await Promise.all([
+      fetchJsonQuiet('/v1/me/triage'),
+      fetchJsonQuiet('/v1/me/dashboard'),
+    ])
+
+    if (mountController.signal.aborted || epoch !== secureLoadEpoch) return
+    secureLoading = false
+
+    if (dashRes.ok) {
+      secureConnectedRepos = parseConnectedRepositories(dashRes.data)
+    }
+    if (triageRes.ok) {
+      secureTriageRows = parseDeepScanTriageRows(triageRes.data)
+      if (isManualRefresh) {
+        setSecureStatus(
+          secureRepoFilter
+            ? `Findings refreshed for ${secureRepoFilter}. Paste a snippet below to run an immediate ad-hoc deep scan.`
+            : 'Deep scan findings refreshed. Paste a snippet below to run an immediate ad-hoc deep scan.',
+        )
+      } else {
+        setSecureStatus('')
+      }
+    } else if (triageRes.status !== 401 && triageRes.status !== 403) {
+      setSecureStatus(
+        triageRes.status >= 400
+          ? `Could not load workspace findings (HTTP ${triageRes.status}). Use the inline snippet workbench below to run a local Deep Scan.`
+          : 'Could not reach Veriforge to load workspace findings. Use the inline snippet workbench below to run a local Deep Scan.',
+        true,
+      )
+    } else if (isManualRefresh) {
+      setSecureStatus(
+        'Could not refresh workspace findings. Use the inline snippet workbench below to run a local Deep Scan.',
+        true,
+      )
+    }
+
+    syncSecureRepoOptions()
+    renderSecureFindingsTable()
+  }
+
+  if (focus === 'secure') {
+    secureSection = el('section', undefined, 'vf-secure-section')
+    secureSection.dataset.role = 'secure-findings-section'
+    secureSection.tabIndex = -1
+    secureSection.setAttribute('tabindex', '-1')
+
+    const toolbar = el('div', undefined, 'vf-ds-toolbar vf-secure-toolbar')
+    toolbar.dataset.role = 'secure-toolbar'
+
+    const leftControls = el('div', undefined, 'vf-secure-toolbar-left')
+    secureRepoSelect = el('select', undefined, 'vf-select vf-secure-repo-select') as HTMLSelectElement
+    secureRepoSelect.dataset.role = 'secure-repo-select'
+    secureRepoSelect.setAttribute('aria-label', 'Filter by repository')
+    const defaultRepoOpt = el('option', 'All repositories') as HTMLOptionElement
+    defaultRepoOpt.value = ''
+    secureRepoSelect.append(defaultRepoOpt)
+    secureRepoSelect.addEventListener('change', () => {
+      secureRepoFilter = secureRepoSelect?.value ?? ''
+      renderSecureFindingsTable()
+    })
+
+    secureSearchInput = el('input', undefined, 'vf-input vf-secure-search-input') as HTMLInputElement
+    secureSearchInput.type = 'search'
+    secureSearchInput.placeholder = 'Search findings, CWE, or repo…'
+    secureSearchInput.dataset.role = 'secure-search-input'
+    secureSearchInput.setAttribute('aria-label', 'Search deep scan findings')
+    secureSearchInput.addEventListener('input', () => {
+      secureSearchQuery = secureSearchInput?.value ?? ''
+      renderSecureFindingsTable()
+    })
+
+    leftControls.append(secureRepoSelect, secureSearchInput)
+
+    const rightControls = el('div', undefined, 'vf-secure-toolbar-right')
+    securePasteSnippetBtn = el(
+      'button',
+      'Paste snippet',
+      'vf-ds-btn vf-ds-btn-outline vf-secure-toggle-snippet',
+    ) as HTMLButtonElement
+    securePasteSnippetBtn.type = 'button'
+    securePasteSnippetBtn.dataset.action = 'toggle-snippet-workbench'
+    securePasteSnippetBtn.setAttribute('aria-expanded', 'false')
+    securePasteSnippetBtn.addEventListener('click', () => {
+      snippetWorkbenchOpen = !snippetWorkbenchOpen
+      syncSnippetWorkbenchVisibility()
+      if (snippetWorkbenchOpen) {
+        textarea.focus()
+      }
+    })
+
+    secureRunDeepScanBtn = el(
+      'button',
+      'Run deep scan',
+      'vf-ds-btn vf-ds-btn-primary',
+    ) as HTMLButtonElement
+    secureRunDeepScanBtn.type = 'button'
+    secureRunDeepScanBtn.dataset.action = 'run-deep-scan'
+    secureRunDeepScanBtn.addEventListener('click', () => {
+      if (snippetWorkbenchOpen && textarea.value.trim().length > 0) {
+        runButton.click()
+        return
+      }
+      snippetWorkbenchOpen = true
+      syncSnippetWorkbenchVisibility()
+      void loadSecureFindingsData(true)
+      textarea.focus()
+    })
+
+    rightControls.append(securePasteSnippetBtn, secureRunDeepScanBtn)
+    toolbar.append(leftControls, rightControls)
+
+    secureStatusBanner = el('p', '', 'vf-secure-status-banner') as HTMLParagraphElement
+    secureStatusBanner.setAttribute('role', 'status')
+    secureStatusBanner.setAttribute('aria-live', 'polite')
+    secureStatusBanner.dataset.role = 'secure-status-banner'
+    secureStatusBanner.hidden = true
+
+    const tableWrap = el('div', undefined, 'vf-ds-table-wrap')
+    const table = el('table', undefined, 'vf-ds-table vf-secure-table')
+    table.dataset.role = 'secure-findings-table'
+
+    const thead = el('thead')
+    const headRow = el('tr')
+    const columns: ReadonlyArray<{ label: string; className?: string }> = [
+      { label: 'Finding' },
+      { label: 'Impact' },
+      { label: 'Severity' },
+      { label: 'Actions', className: 'vf-secure-actions-col' },
+    ]
+    for (const col of columns) {
+      const th = el('th', col.label, col.className)
+      th.setAttribute('scope', 'col')
+      headRow.append(th)
+    }
+    thead.append(headRow)
+
+    secureTableBody = el('tbody') as HTMLTableSectionElement
+    table.append(thead, secureTableBody)
+    tableWrap.append(table)
+
+    secureDrawer = el('section', undefined, 'vf-secure-drawer')
+    secureDrawer.dataset.role = 'secure-finding-drawer'
+    secureDrawer.setAttribute('aria-live', 'polite')
+    secureDrawer.tabIndex = -1
+    secureDrawer.setAttribute('tabindex', '-1')
+    secureDrawer.hidden = true
+
+    secureSection.append(toolbar, secureStatusBanner, tableWrap, secureDrawer)
+    grid.classList.add('vf-secure-workbench-wrap')
+  }
+
   if (focus === 'all') {
     disposeCodingAgent = mountCodingAgent(codingContainer, {
       primary: true,
@@ -1285,6 +2339,8 @@ export function mountWorkspacePage(
     })
     sanitizeCodingAgentLabels(codingContainer, mountController.signal)
     main.append(header, tabBar, workbenchNotice, codingContainer, grid)
+  } else if (focus === 'secure' && secureSection) {
+    main.append(header, workbenchNotice, secureSection, grid)
   } else {
     main.append(header, workbenchNotice, grid)
   }
@@ -1305,6 +2361,7 @@ export function mountWorkspacePage(
   type WorkspaceRunViewState = {
     snapshot: WorkspaceSnapshot
     sourceLabel: string
+    scanRepository: string
     reviewState: ReviewRunState
     securityState: SecurityRunState
   }
@@ -1682,10 +2739,14 @@ export function mountWorkspacePage(
       void navigator.clipboard
         .writeText(promptText)
         .then(() => {
+          if (mountController.signal.aborted) return
           fallbackWrap.hidden = true
           copyButton.textContent = 'Copied fix prompt'
-          if (resetTimer !== undefined) window.clearTimeout(resetTimer)
-          resetTimer = window.setTimeout(() => {
+          if (resetTimer !== undefined) {
+            window.clearTimeout(resetTimer)
+            activeTimers.delete(resetTimer)
+          }
+          resetTimer = scheduleTimer(() => {
             copyButton.textContent = 'Copy fix prompt'
             resetTimer = undefined
           }, 2000)
@@ -2214,6 +3275,15 @@ export function mountWorkspacePage(
           if (securityResult.ran) {
             markOnboardingMilestone('securityOrSandboxRun')
           }
+          if (focus === 'secure') {
+            secureSessionSecurityRows = deepScanRowsFromWorkspaceFindings(
+              securityResult.findings,
+              'session-security',
+              currentView.scanRepository,
+            )
+            syncSecureRepoOptions()
+            renderSecureFindingsTable()
+          }
           renderWorkspaceView(currentView)
         }
       } catch {
@@ -2266,6 +3336,7 @@ export function mountWorkspacePage(
     currentView = {
       snapshot: prepared.snapshot,
       sourceLabel: prepared.sourceLabel,
+      scanRepository: secureRepoFilter || prepared.sourceLabel || 'Local snippet',
       reviewState: { kind: 'not_requested' },
       securityState: { kind: 'running' },
     }
@@ -2295,6 +3366,7 @@ export function mountWorkspacePage(
     currentView = {
       snapshot: prepared.snapshot,
       sourceLabel: prepared.sourceLabel,
+      scanRepository: secureRepoFilter || prepared.sourceLabel || 'Local snippet',
       reviewState: { kind: 'running', statusMessage: 'Submitting review input to Veriforge…' },
       securityState: { kind: 'running' },
     }
@@ -2330,6 +3402,15 @@ export function mountWorkspacePage(
             markOnboardingMilestone('reviewCompleted')
           }
           currentView.reviewState = { kind: 'completed', result }
+          if (focus === 'secure' && result.status === 'completed') {
+            secureSessionReviewRows = deepScanRowsFromWorkspaceFindings(
+              sanitizeFindings(result.findings),
+              'session-review',
+              currentView.scanRepository,
+            )
+            syncSecureRepoOptions()
+            renderSecureFindingsTable()
+          }
           renderWorkspaceView(currentView)
         }
       } catch (error) {
@@ -2358,9 +3439,18 @@ export function mountWorkspacePage(
   updateEditorChrome()
   renderEmptyFindings()
   syncWorkbenchVisibility()
+  if (focus === 'secure') {
+    syncSnippetWorkbenchVisibility()
+    renderSecureFindingsTable()
+    void loadSecureFindingsData(false)
+  }
 
   return () => {
     mountController.abort()
+    for (const id of activeTimers) {
+      window.clearTimeout(id)
+    }
+    activeTimers.clear()
     activeRunToken += 1
     activeReviewController?.abort()
     activeSecurityController?.abort()
