@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-none-check-sends-zero-timeout",
+  "bank": "production",
+  "language": "Python",
+  "class": "none-check-sends-zero-timeout",
+  "category": "api-contract",
+  "trigger": "Changing a truthiness check to a None check forwards zero timeout values.",
+  "guard_missing": "Check for positive timeout or omit zero values before serializing options.",
+  "root_cause": "Checking `timeout is not None` forwards `timedelta(0)` as `0`, which Playwright interprets as an infinite timeout.",
+  "example": "Replacing if timeout with if timeout is not None sends zero to Playwright, meaning wait forever.",
+  "fix_example": "Check `if timeout and timeout > 0:` before serializing the timeout option so zero values fall back to default.",
+  "trap": "When zero explicitly means no timeout and callers intend infinite waiting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MarketSquare/robotframework-browser",
+    "pr_number": 5720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aaltat (Apache-2.0); verbatim comment not stored. Source: https://github.com/MarketSquare/robotframework-browser/pull/5720#discussion_r4813494495 at Browser/keywords/waiter.py:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

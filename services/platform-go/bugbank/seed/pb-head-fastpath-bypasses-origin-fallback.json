@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-head-fastpath-bypasses-origin-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "head-fastpath-bypasses-origin-fallback",
+  "category": "api-contract",
+  "trigger": "A HEAD handler checks only local storage and returns 404 without checking the origin fallback.",
+  "guard_missing": "Fall back to the upstream mirror or origin on local miss, matching GET.",
+  "root_cause": "HEAD handler checks only local storage and returns 404 without checking the upstream origin fallback.",
+  "example": "An LFS proxy serves uncached objects via mirror on GET but returns 404 on HEAD.",
+  "fix_example": "Fall back to the upstream mirror or origin on local miss, matching GET.",
+  "trap": "The endpoint intentionally probes only local cache presence without upstream resolution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixhub-ai/matrixhub",
+    "pr_number": 1078,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixhub-ai/matrixhub/pull/1078#discussion_r4218202919 at internal/apiserver/handler/lfs/handler_git_lfs.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-helper-bypasses-bounds-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "direct-helper-bypasses-bounds-validation",
+  "category": "api-contract",
+  "trigger": "Caller invokes internal splitting helper directly with min_batch_size exceeding max_batch_size.",
+  "guard_missing": "Internal helper does not validate that min_batch_size is at most max_batch_size.",
+  "root_cause": "Calling the internal splitting helper directly bypasses public bounds validation, causing an infinite loop when min exceeds max.",
+  "example": "Public wrapper checks min <= max, but another entry point calls the loop helper directly.",
+  "fix_example": "if min_size > max_size: raise ValueError(\"min_size must not exceed max_size\")",
+  "trap": "Not a bug if all callers validate bounds or the helper enforces min <= max.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "machinewrapped/llm-subtrans",
+    "pr_number": 553,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by machinewrapped (MIT); verbatim comment not stored. Source: https://github.com/machinewrapped/llm-subtrans/pull/553#discussion_r4517618414 at PySubtrans/SubtitleBatcher.py:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

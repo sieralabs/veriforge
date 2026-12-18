@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unattributed-shared-history-leaks-to-invocation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unattributed-shared-history-leaks-to-invocation",
+  "category": "security",
+  "trigger": "Failure diagnostics include unattributed shared history on concurrent non-serial workers.",
+  "guard_missing": "Filter diagnostics strictly to entries attributed to the failing invocation.",
+  "root_cause": "Failure diagnostics include unattributed shared history, leaking another invocation's stderr on concurrent non-serial workers.",
+  "example": "Fallback collects unowned stderr chunks from shared history into another caller response.",
+  "fix_example": "Filter diagnostic history strictly to entries attributed to the failing invocation ID.",
+  "trap": "The worker executes strictly serially with isolated per-invocation history.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golemcloud/golem",
+    "pr_number": 4919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by runtologist (NOASSERTION); verbatim comment not stored. Source: https://github.com/golemcloud/golem/pull/4919#discussion_r4950602587 at golem-worker-executor/src/services/worker_event.rs:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

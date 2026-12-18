@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failure-counter-reset-on-send-not-ack",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "failure-counter-reset-on-send-not-ack",
+  "category": "error-handling",
+  "trigger": "Retry loop resets failure counter right after send, before peer ack.",
+  "guard_missing": "Deferring failure counter reset until peer acknowledgement is received.",
+  "root_cause": "Resetting failure counter on send instead of ack masks persistent failures.",
+  "example": "Resetting retryFailures = 0 after await sendRequest() loops unacked requests forever.",
+  "fix_example": "Defer resetting failure counter until peer ack confirms request was processed.",
+  "trap": "The send call itself awaits peer ack before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shinyoshiaki/werift-webrtc",
+    "pr_number": 496,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/shinyoshiaki/werift-webrtc/pull/496#discussion_r2306180732 at packages/sctp/src/sctp.ts:1088.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

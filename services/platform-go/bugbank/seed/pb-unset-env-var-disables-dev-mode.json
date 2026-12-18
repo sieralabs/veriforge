@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unset-env-var-disables-dev-mode",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unset-env-var-disables-dev-mode",
+  "category": "api-contract",
+  "trigger": "Dev-mode flag checks that NODE_ENV is defined and not equal to production.",
+  "guard_missing": "Treat undefined or missing NODE_ENV as non-production rather than disabling dev mode.",
+  "root_cause": "Requiring NODE_ENV !== undefined disables dev mode when NODE_ENV is unset instead of treating missing as non-production.",
+  "example": "Checking NODE_ENV !== undefined && NODE_ENV !== 'production' disables dev assertions when unset.",
+  "fix_example": "export const inDevMode = process?.env?.NODE_ENV !== \"production\"",
+  "trap": "Not a bug when the application requires explicit NODE_ENV opt-in for dev mode.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xaviergonz/mobx-keystone",
+    "pr_number": 579,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/xaviergonz/mobx-keystone/pull/579#discussion_r2937146726 at packages/lib/src/utils/index.ts:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

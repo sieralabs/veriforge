@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-count-heuristic-disables-production-safety-gate",
+  "bank": "production",
+  "language": "Rust",
+  "class": "count-heuristic-disables-production-safety-gate",
+  "category": "api-contract",
+  "trigger": "A production deployment has zero or one item matching a test-mode threshold.",
+  "guard_missing": "Use an explicit environment or test-mode flag instead of inferring mode from length.",
+  "root_cause": "Inferring test mode from gateways.len() <= 1 disables the readiness gate for single-gateway production nodes.",
+  "example": "A node disables its relay readiness gate when gateways.len() <= 1, breaking single-gateway nodes.",
+  "fix_example": "Gate the bypass on an explicit test-mode or disable flag instead of collection length.",
+  "trap": "Not a bug if the count threshold is mathematically required by the algorithm.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "freenet/freenet-core",
+    "pr_number": 3202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by iduartgomez (NOASSERTION); verbatim comment not stored. Source: https://github.com/freenet/freenet-core/pull/3202#discussion_r2839774045 at crates/core/src/node/mod.rs:303.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

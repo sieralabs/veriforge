@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-antisymmetric-comparator-for-mixed-types",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-antisymmetric-comparator-for-mixed-types",
+  "category": "api-contract",
+  "trigger": "Sort comparator returns constant non-zero direction for mixed-type values.",
+  "guard_missing": "Missing deterministic type-precedence ordering that flips sign when swapped.",
+  "root_cause": "Returning constant direction for mixed-type pairs violates antisymmetry, corrupting sort order.",
+  "example": "compareValues(1, 'x') and compareValues('x', 1) both return 1, corrupting sort.",
+  "fix_example": "Assign deterministic type-precedence rank so swapping mixed types flips returned sign.",
+  "trap": "Not a bug when comparator only receives homogeneous values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DigiLive/mushroom-strategy",
+    "pr_number": 301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/DigiLive/mushroom-strategy/pull/301#discussion_r3000157346 at src/utilities/auxiliaries.ts:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

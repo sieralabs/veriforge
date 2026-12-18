@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-remaining-skips-item-sanitization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drain-remaining-skips-item-sanitization",
+  "category": "security",
+  "trigger": "Loop processes first matched item and drains remaining items directly.",
+  "guard_missing": "Apply same sanitization or validation to drained items.",
+  "root_cause": "Draining remaining messages directly skips sender-overwrite attestation applied to first message.",
+  "example": "Overwriting sender on first message lets drained messages spoof sender.",
+  "fix_example": "Overwrite sender on each drained SendDelegateMessage, or continue loop without draining.",
+  "trap": "Not a bug if drained items cannot carry protected field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "freenet/freenet-core",
+    "pr_number": 3282,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by iduartgomez (NOASSERTION); verbatim comment not stored. Source: https://github.com/freenet/freenet-core/pull/3282#discussion_r2859925956 at crates/core/src/wasm_runtime/delegate.rs:449.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

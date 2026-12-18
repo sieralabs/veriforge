@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serialized-reconnect-waiters-retry-sequentially",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serialized-reconnect-waiters-retry-sequentially",
+  "category": "concurrency",
+  "trigger": "Concurrent callers serialize on a reconnect lock when backend connection is lost.",
+  "guard_missing": "Update connection generation or share failure state so waiters fail fast.",
+  "root_cause": "Failed reconnect leaves generation unchanged, causing every queued caller to retry sequentially.",
+  "example": "Ten callers on reconnect mutex each run a full timeout against unreachable server.",
+  "fix_example": "Record last reconnect failure timestamp and error so queued waiters fail fast.",
+  "trap": "Safe when reconnect attempts are deduplicated or share single-flight result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TraceMachina/nativelink",
+    "pr_number": 3462,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ashishsonamm (NOASSERTION); verbatim comment not stored. Source: https://github.com/TraceMachina/nativelink/pull/3462#discussion_r4958574704 at nativelink-store/src/redis_store.rs:354.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

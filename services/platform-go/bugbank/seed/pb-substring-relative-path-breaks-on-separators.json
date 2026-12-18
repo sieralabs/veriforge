@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-relative-path-breaks-on-separators",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "substring-relative-path-breaks-on-separators",
+  "category": "api-contract",
+  "trigger": "Relative path is computed by slicing base path length plus one.",
+  "guard_missing": "Missing path-aware relative computation and separator normalization across platforms.",
+  "root_cause": "Slicing by base length plus one breaks on trailing slashes, case, and separators.",
+  "example": "path.substring(base.length + 1) fails on Windows case, trailing slashes, or backslashes.",
+  "fix_example": "Use path.relative(base, target) and normalize separators to POSIX forward slashes.",
+  "trap": "Safe if both paths are canonical POSIX strings with guaranteed prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/vscode-github-actions",
+    "pr_number": 597,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/vscode-github-actions/pull/597#discussion_r3298418090 at src/commands/triggerWorkflowRun.ts:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

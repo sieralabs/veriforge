@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-bypass-drops-write-on-noop-backing",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cache-bypass-drops-write-on-noop-backing",
+  "category": "data-integrity",
+  "trigger": "A tiered store bypasses its cache tier while the backing tier is read-only or noop",
+  "guard_missing": "Disable cache bypass when the backing tier cannot persist writes",
+  "root_cause": "Bypassing the cache tier when the backing tier is read-only or noop silently drops writes and returns success.",
+  "example": "Skipping Redis cache during cool-off while the slow tier is noop drains uploads and returns success",
+  "fix_example": "Guard cache bypass so it activates only when the backing tier is writable and persists updates.",
+  "trap": "Not a bug when the backing tier is writable and persists the bypassed write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TraceMachina/nativelink",
+    "pr_number": 3411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ashishsonamm (NOASSERTION); verbatim comment not stored. Source: https://github.com/TraceMachina/nativelink/pull/3411#discussion_r4889467307 at nativelink-store/src/fast_slow_store.rs:1408.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

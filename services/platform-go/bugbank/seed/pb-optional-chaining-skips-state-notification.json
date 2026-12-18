@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-skips-state-notification",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-skips-state-notification",
+  "category": "ui-state",
+  "trigger": "State is mutated, then an optional-chained callback emits update inside its promise continuation.",
+  "guard_missing": "Emit the state update event even when the optional callback is undefined.",
+  "root_cause": "Mutating state before an optional-chained callback skips emitting the update event whenever the callback is undefined.",
+  "example": "Filters update, then callback?.().then(emitUpdate) skips emitUpdate when callback is undefined.",
+  "fix_example": "if (!cb) { emitUpdate(); return true; } return cb().then(() => emitUpdate());",
+  "trap": "Not a bug when no state change occurred or callers ignore the event.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Androz2091/discord-player",
+    "pr_number": 2017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by twlite (MIT); verbatim comment not stored. Source: https://github.com/Androz2091/discord-player/pull/2017#discussion_r4177884238 at packages/discord-player/src/queue/GuildQueueAudioFilters.ts:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

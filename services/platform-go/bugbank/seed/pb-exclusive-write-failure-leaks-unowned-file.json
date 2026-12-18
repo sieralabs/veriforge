@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusive-write-failure-leaks-unowned-file",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exclusive-write-failure-leaks-unowned-file",
+  "category": "resource-lifecycle",
+  "trigger": "Exclusive writeFileSync creates file then throws during write before setting ownership.",
+  "guard_missing": "Open exclusively first, mark ownership immediately, then write and close in finally.",
+  "root_cause": "Exclusive writeFileSync creates file before throwing, skipping cleanup and blocking retries with EEXIST.",
+  "example": "Exclusive writeFileSync fails on disk-full, skipping finally unlink and blocking retries with EEXIST.",
+  "fix_example": "Open exclusively first, mark ownership immediately, then write and close in finally.",
+  "trap": "Not a bug when a unique random staging filename is generated each attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "leancoderkavy/premiere-pro-mcp",
+    "pr_number": 943,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/leancoderkavy/premiere-pro-mcp/pull/943#discussion_r4436716357 at cep-plugin/main.js:273.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

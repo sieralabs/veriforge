@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-db-pool-omits-connect-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "db-pool-omits-connect-timeout",
+  "category": "resource-lifecycle",
+  "trigger": "Database pool is created without an explicit connection timeout.",
+  "guard_missing": "Set connectionTimeoutMillis on the pool configuration.",
+  "root_cause": "Creating a database pool without connectionTimeoutMillis causes silently dropped packets to hang for the OS TCP timeout.",
+  "example": "Silently dropped packets cause connect() to hang for the 2-minute OS TCP timeout.",
+  "fix_example": "Configure connectionTimeoutMillis on the database pool so stalled connection attempts fail fast and retry.",
+  "trap": "The database driver enforces a short default connect timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paradigmxyz/centaur",
+    "pr_number": 1214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james-saint (NOASSERTION); verbatim comment not stored. Source: https://github.com/paradigmxyz/centaur/pull/1214#discussion_r4603980863 at services/slackbotv2/src/index.ts:896.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

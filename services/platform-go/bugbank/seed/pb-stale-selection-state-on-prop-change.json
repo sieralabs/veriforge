@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-selection-state-on-prop-change",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-selection-state-on-prop-change",
+  "category": "ui-state",
+  "trigger": "A component updates with new items that no longer include the currently selected key.",
+  "guard_missing": "Falling back to the first available item when the stored selection is absent.",
+  "root_cause": "Component state retains a removed selection key after props update, causing lookup to return `undefined`.",
+  "example": "Switching API versions keeps a removed media type selected, hiding the request body.",
+  "fix_example": "Fall back to the first available item when the stored selection is absent.",
+  "trap": "Not a bug when the selection is intentionally cleared or reset by a parent key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zuplo/zudoku",
+    "pr_number": 2917,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zuplo/zudoku/pull/2917#discussion_r4454103622 at packages/zudoku/src/lib/plugins/openapi/OperationListItem.tsx:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-match-bypasses-sibling-route-auth",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prefix-match-bypasses-sibling-route-auth",
+  "category": "security",
+  "trigger": "Using startsWith on URL path without trailing slash or exact check",
+  "guard_missing": "Check exact path match or trailing-slash segment boundary on prefix",
+  "root_cause": "startsWith('/api/admin/sync') without boundary also matches sibling /api/admin/sync-status.",
+  "example": "url.startsWith('/api/admin/sync') to skip auth also matches /api/admin/sync-status.",
+  "fix_example": "Check exact path equality or require trailing slash boundary before bypassing auth.",
+  "trap": "Prefix ends with slash or intentionally covers all sub-paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github-copilot-resources/copilot-metrics-viewer",
+    "pr_number": 380,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github-copilot-resources/copilot-metrics-viewer/pull/380#discussion_r3338602077 at server/middleware/github.ts:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

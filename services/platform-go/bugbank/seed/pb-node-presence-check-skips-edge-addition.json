@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-node-presence-check-skips-edge-addition",
+  "bank": "production",
+  "language": "Rust",
+  "class": "node-presence-check-skips-edge-addition",
+  "category": "data-integrity",
+  "trigger": "Guarding graph edge insertion by checking whether endpoint nodes already exist",
+  "guard_missing": "Check edge existence rather than node existence before adding an edge",
+  "root_cause": "Checking whether endpoint nodes already exist before adding an edge skips valid edges between existing nodes.",
+  "example": "Checking !nodes.contains(a) && !nodes.contains(b) before add_edge skips edges between existing nodes.",
+  "fix_example": "Use update_edge or check edge existence rather than node existence before inserting graph edges.",
+  "trap": "Not a bug when the graph forbids edges between already-inserted nodes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-lang/chalk",
+    "pr_number": 740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jackh726 (NOASSERTION); verbatim comment not stored. Source: https://github.com/rust-lang/chalk/pull/740#discussion_r773596904 at chalk-solve/src/coherence.rs:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

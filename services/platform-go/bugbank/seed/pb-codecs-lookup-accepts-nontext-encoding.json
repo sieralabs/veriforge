@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-codecs-lookup-accepts-nontext-encoding",
+  "bank": "production",
+  "language": "Python",
+  "class": "codecs-lookup-accepts-nontext-encoding",
+  "category": "api-contract",
+  "trigger": "Preflight validates user encoding with codecs.lookup before opening and truncating output file",
+  "guard_missing": "Missing check that the looked-up codec is a text encoding",
+  "root_cause": "codecs.lookup accepts binary codecs like hex, so preflight passes and truncates output before decoding fails.",
+  "example": "Passing a binary codec like hex passes codecs.lookup, truncates output, then fails decoding",
+  "fix_example": "Validate that the codec is a text encoding (e.g., via bytes.decode) before opening the output file.",
+  "trap": "Codec is validated with bytes.decode or text-encoding check before opening output",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rspeer/python-ftfy",
+    "pr_number": 243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vibhor-aggr (NOASSERTION); verbatim comment not stored. Source: https://github.com/rspeer/python-ftfy/pull/243#discussion_r4759886208 at ftfy/cli.py:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

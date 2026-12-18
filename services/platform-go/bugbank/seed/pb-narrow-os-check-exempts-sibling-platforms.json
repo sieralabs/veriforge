@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-os-check-exempts-sibling-platforms",
+  "bank": "production",
+  "language": "Go",
+  "class": "narrow-os-check-exempts-sibling-platforms",
+  "category": "api-contract",
+  "trigger": "An OS check restricts a Unix-wide filter to Linux to exempt Windows",
+  "guard_missing": "Exclude only the target non-Unix OS instead of gating on a single Unix OS",
+  "root_cause": "Gating a Unix-wide /dev/ filter on linux exempts sibling Unix platforms like macOS, admitting synthetic mounts.",
+  "example": "Gating a /dev/ prefix filter on Linux lets synthetic mounts pass through on macOS",
+  "fix_example": "Exclude only the target non-Unix OS (runtime.GOOS != \"windows\") instead of gating on linux.",
+  "trap": "The filtered behavior genuinely exists only on that single operating system",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timmo001/system-bridge",
+    "pr_number": 4164,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/timmo001/system-bridge/pull/4164#discussion_r4106523808 at data/module/disks.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

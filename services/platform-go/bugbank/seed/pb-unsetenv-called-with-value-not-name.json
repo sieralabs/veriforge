@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsetenv-called-with-value-not-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsetenv-called-with-value-not-name",
+  "category": "api-contract",
+  "trigger": "os.Unsetenv is called with the variable holding the env value instead of its name.",
+  "guard_missing": "Pass the literal environment variable name string to os.Unsetenv.",
+  "root_cause": "Passing the variable holding an environment value to `os.Unsetenv` instead of the variable name leaves it set.",
+  "example": "val := os.Getenv(\"MY_VAR\"); ...; os.Unsetenv(val) leaves MY_VAR set in the environment.",
+  "fix_example": "Pass the literal environment variable name string to `os.Unsetenv(\"VAR_NAME\")`.",
+  "trap": "Not a bug if the variable actually holds the environment variable name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "u-root/cpu",
+    "pr_number": 302,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/u-root/cpu/pull/302#discussion_r2029787316 at session/session.go:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

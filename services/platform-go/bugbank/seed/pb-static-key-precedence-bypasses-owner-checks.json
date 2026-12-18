@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-key-precedence-bypasses-owner-checks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "static-key-precedence-bypasses-owner-checks",
+  "category": "security",
+  "trigger": "A static key overrides a resolver while security checks are gated on key owner.",
+  "guard_missing": "No owner policy check regardless of key source, nor rejection of mixed config.",
+  "root_cause": "Static key takes precedence without an owner, causing owner-gated binding checks to be skipped.",
+  "example": "JWT verifier with static public key and self-certified resolver skips subject binding checks.",
+  "fix_example": "Reject mixed static key and resolver config in the builder, or prefer the resolver.",
+  "trap": "Not a bug if static keys explicitly disable resolver-specific binding policies by contract.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agntcy/slim",
+    "pr_number": 2358,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by muscariello (Apache-2.0); verbatim comment not stored. Source: https://github.com/agntcy/slim/pull/2358#discussion_r4541314258 at crates/auth/src/jwt.rs:566.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

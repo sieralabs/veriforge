@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-parse-error-runs-downstream-validators",
+  "bank": "production",
+  "language": "Go",
+  "class": "swallowed-parse-error-runs-downstream-validators",
+  "category": "error-handling",
+  "trigger": "Parser swallows unmarshal error and returns a partial struct with empty fields.",
+  "guard_missing": "Mark result as parse-failed and short-circuit downstream rules on unmarshal failure.",
+  "root_cause": "Swallowing unmarshal errors returns empty structs, causing downstream validators to emit misleading errors.",
+  "example": "Returning an empty model on JSON unmarshal failure triggers false missing-field validation errors.",
+  "fix_example": "Mark result as parse-failed or return the error to short-circuit downstream validation.",
+  "trap": "Not a bug when downstream rules check parse-failed flags or handle partial structs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/dashboard-linter",
+    "pr_number": 264,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/dashboard-linter/pull/264#discussion_r3727950111 at lint/v2.go:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

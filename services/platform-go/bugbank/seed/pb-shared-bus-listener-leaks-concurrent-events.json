@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-bus-listener-leaks-concurrent-events",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-bus-listener-leaks-concurrent-events",
+  "category": "concurrency",
+  "trigger": "Per-execution hooks subscribe directly to a shared event bus instead of wrapping it.",
+  "guard_missing": "No per-execution bus wrapper scoping hooks to their own execution's events.",
+  "root_cause": "Subscribing directly to a shared bus delivers events from concurrent executions to the wrong hook.",
+  "example": "Two concurrent agent runs share an event bus, so each hook receives the other's events.",
+  "fix_example": "Wrap the event bus per execution so `publish` notifies the hook before forwarding.",
+  "trap": "Not a bug if the event bus is strictly single-tenant without concurrent executions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a2aproject/a2a-js",
+    "pr_number": 839,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JakubWorek (Apache-2.0); verbatim comment not stored. Source: https://github.com/a2aproject/a2a-js/pull/839#discussion_r4627638634 at src/server/agent_execution/plugin_agent_executor.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

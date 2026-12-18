@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validator-omits-max-int-overflow",
+  "bank": "production",
+  "language": "Go",
+  "class": "validator-omits-max-int-overflow",
+  "category": "api-contract",
+  "trigger": "Input validator checks lower bound only when downstream runtime adds one to value",
+  "guard_missing": "Reject MaxInt in validator to match downstream arithmetic overflow guard",
+  "root_cause": "Validator only checks *d.Retry < 0, allowing MaxInt to pass preflight and overflow retry + 1 at runtime.",
+  "example": "Validator accepts MaxInt retries, but runtime computes retry plus one and fails startup",
+  "fix_example": "Reject *d.Retry == math.MaxInt in the validator to match the runtime's overflow guard.",
+  "trap": "Not a bug if downstream uses saturating arithmetic or wider integer types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "knative/func",
+    "pr_number": 4128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/knative/func/pull/4128#discussion_r4478045935 at pkg/functions/function.go:310.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

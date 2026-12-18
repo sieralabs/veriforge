@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-stdin-read-leaks-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-stdin-read-leaks-goroutine",
+  "category": "resource-lifecycle",
+  "trigger": "Background goroutine reads stdin without context cancellation or terminal check.",
+  "guard_missing": "Check for interactive terminal and use a cancellable reader.",
+  "root_cause": "Uncancelled background stdin read leaks the goroutine on timeout and steals input.",
+  "example": "Goroutine calling ReadString on stdin leaks on timeout and consumes later input.",
+  "fix_example": "Check for an interactive terminal and use a cancellable reader instead of blocking.",
+  "trap": "Safe in a standalone CLI tool owning stdin for its lifetime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snowflakedb/gosnowflake",
+    "pr_number": 1717,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfc-gh-pfus (Apache-2.0); verbatim comment not stored. Source: https://github.com/snowflakedb/gosnowflake/pull/1717#discussion_r4736792420 at authexternalbrowser.go:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

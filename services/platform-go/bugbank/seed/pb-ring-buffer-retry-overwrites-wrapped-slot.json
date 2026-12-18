@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ring-buffer-retry-overwrites-wrapped-slot",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ring-buffer-retry-overwrites-wrapped-slot",
+  "category": "data-integrity",
+  "trigger": "A failed write is retried into a fixed-size ring buffer after newer writes wrap around.",
+  "guard_missing": "Check whether the target slot already holds a newer generation or index before retrying.",
+  "root_cause": "Retrying a failed write into a fixed-size ring buffer overwrites newer entries after index wraparound.",
+  "example": "Key 0 fails to post, key 1 overwrites slot 0, and retrying key 0 clobbers key 1.",
+  "fix_example": "Check whether the target slot already holds a newer generation or index before retrying.",
+  "trap": "The ring buffer is unbounded or retries are cancelled when a newer index is installed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "livekit/client-sdk-js",
+    "pr_number": 2378,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xianshijing-lk (Apache-2.0); verbatim comment not stored. Source: https://github.com/livekit/client-sdk-js/pull/2378#discussion_r4957963930 at src/e2ee/E2eeManager.ts:678.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

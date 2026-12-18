@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inconsistent-filter-selects-wrong-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inconsistent-filter-selects-wrong-fallback",
+  "category": "api-contract",
+  "trigger": "Predicate checks a looser condition than the selector with fallback.",
+  "guard_missing": "Keep predicate and selector filters consistent, or abort without matches.",
+  "root_cause": "Predicate omits selector size filter, causing fallback to an ineligible worker.",
+  "example": "Scheduler sees passed-over worker; selector excludes it and holds another worker.",
+  "fix_example": "Apply the same eligibility filter in predicate and require matching items without fallback.",
+  "trap": "Safe if holding any available fallback item is desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TraceMachina/nativelink",
+    "pr_number": 3377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MarcusSorealheis (NOASSERTION); verbatim comment not stored. Source: https://github.com/TraceMachina/nativelink/pull/3377#discussion_r4836398405 at nativelink-scheduler/src/api_worker_scheduler.rs:1762.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

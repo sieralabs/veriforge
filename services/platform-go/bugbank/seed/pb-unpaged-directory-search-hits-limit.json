@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpaged-directory-search-hits-limit",
+  "bank": "production",
+  "language": "Go",
+  "class": "unpaged-directory-search-hits-limit",
+  "category": "api-contract",
+  "trigger": "An unpaged directory search queries a user whose group memberships exceed the server result limit.",
+  "guard_missing": "Use paged search or narrow the search filter to configured target entries.",
+  "root_cause": "An unpaged directory search fails with sizeLimitExceeded when a user's memberships exceed the server's result limit.",
+  "example": "Calling directory.Search without paging fails with sizeLimitExceeded when a user belongs to many groups.",
+  "fix_example": "Use SearchWithPaging or restrict the search filter to configured target DNs.",
+  "trap": "Not a bug when the query is bounded by a specific entry DN or small filter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflydb/dragonfly-operator",
+    "pr_number": 633,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflydb/dragonfly-operator/pull/633#discussion_r4736544838 at cmd/auth-sidecar/search.go:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

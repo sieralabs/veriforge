@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-concat-after-length-cap",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "string-concat-after-length-cap",
+  "category": "resource-lifecycle",
+  "trigger": "Appending and slicing a bounded output string on every log call after its cap.",
+  "guard_missing": "Return early when the accumulated string length already equals the maximum limit.",
+  "root_cause": "Concatenating and slicing a capped log string on every call copies the buffer, causing timeouts.",
+  "example": "A log capture function keeps concatenating and slicing a 10KB string on every call.",
+  "fix_example": "Return early before building or slicing the line once the accumulated string reaches the limit.",
+  "trap": "Logger is called infrequently or intentionally keeps trailing bytes instead of the head.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sysprog21/codetrial",
+    "pr_number": 1094,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jserv (MIT); verbatim comment not stored. Source: https://github.com/sysprog21/codetrial/pull/1094#discussion_r4962534147 at web/runners.js:847.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-host-port-compared-to-hostname",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-host-port-compared-to-hostname",
+  "category": "api-contract",
+  "trigger": "Comparing URL.host, which includes the port, against a hostname-only string.",
+  "guard_missing": "Missing normalization to URL.hostname on both sides before comparing hosts.",
+  "root_cause": "URL.host includes the port number, whereas the remote host matcher compares against bare URL.hostname.",
+  "example": "Passing new URL(apiUri).host to a matcher expecting a bare hostname fails when a custom port is configured.",
+  "fix_example": "Pass new URL(apiUri).hostname instead of .host so both sides compare bare hostnames.",
+  "trap": "Not a bug when both sides intentionally include or exclude the port.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/vscode-github-actions",
+    "pr_number": 629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/vscode-github-actions/pull/629#discussion_r4069921298 at src/git/repository.ts:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

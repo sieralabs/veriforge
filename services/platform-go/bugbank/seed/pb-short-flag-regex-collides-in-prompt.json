@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-short-flag-regex-collides-in-prompt",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "short-flag-regex-collides-in-prompt",
+  "category": "api-contract",
+  "trigger": "Case-insensitive short-flag regex matches common shell flags inside user prompts and strips them",
+  "guard_missing": "Use a distinct long flag or skip matches inside code blocks and backticks",
+  "root_cause": "A case-insensitive short-flag regex matches common shell flags like -R or -r inside prompts and strips them.",
+  "example": "Prompt containing \"chown -R max /srv\" matches case-insensitive -r regex, stripping \"-R max\" from command.",
+  "fix_example": "Use a distinct long flag or make the regex case-sensitive and skip matches inside code blocks.",
+  "trap": "Not a bug if prompts are pre-tokenized and shell commands are never embedded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paradigmxyz/centaur",
+    "pr_number": 1281,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james-saint (NOASSERTION); verbatim comment not stored. Source: https://github.com/paradigmxyz/centaur/pull/1281#discussion_r4762599868 at services/slackbotv2/src/overrides.ts:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

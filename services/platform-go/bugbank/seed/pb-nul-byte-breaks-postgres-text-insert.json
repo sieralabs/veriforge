@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nul-byte-breaks-postgres-text-insert",
+  "bank": "production",
+  "language": "Rust",
+  "class": "nul-byte-breaks-postgres-text-insert",
+  "category": "api-contract",
+  "trigger": "Rust string containing U+0000 is bound directly to a SQL TEXT parameter",
+  "guard_missing": "Reject or escape NUL bytes before binding strings to PostgreSQL TEXT columns",
+  "root_cause": "String containing U+0000 is bound directly to a PostgreSQL TEXT parameter, failing UTF-8 validation.",
+  "example": "Input with embedded NUL byte succeeds on SQLite but fails UTF-8 validation on PostgreSQL",
+  "fix_example": "Reject or escape NUL bytes before binding strings to PostgreSQL TEXT columns.",
+  "trap": "Not a bug when the input type already forbids NUL bytes at construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golemcloud/golem",
+    "pr_number": 4925,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by runtologist (NOASSERTION); verbatim comment not stored. Source: https://github.com/golemcloud/golem/pull/4925#discussion_r4945396043 at golem-registry-service/src/repo/card_token.rs:324.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-resnapshots-mutable-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-resnapshots-mutable-state",
+  "category": "data-integrity",
+  "trigger": "A retried upload re-snapshots mutable state after backoff while concurrent updates advance it",
+  "guard_missing": "Snapshot the payload once before entering the retry loop so retries upload identical bytes",
+  "root_cause": "Retrying an upload re-snapshots mutable state after backoff, writing newer data under the old key.",
+  "example": "Retrying a failed object upload re-reads a live store and writes newer data under old keys",
+  "fix_example": "Snapshot the payload once before entering the retry loop so retries upload identical bytes.",
+  "trap": "Not a bug if the underlying state is immutable or locked across retries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streamingfast/substreams",
+    "pr_number": 1001,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UlysseCorbeil (Apache-2.0); verbatim comment not stored. Source: https://github.com/streamingfast/substreams/pull/1001#discussion_r4315799340 at orchestrator/stage/squash.go:615.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

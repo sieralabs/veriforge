@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-inequality-excludes-boundary-threshold",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-inequality-excludes-boundary-threshold",
+  "category": "ui-state",
+  "trigger": "Value sits at the boundary threshold where strict less-than fails to trigger.",
+  "guard_missing": "Use non-strict less-than-or-equal comparison to include the exact boundary threshold.",
+  "root_cause": "Using strict < instead of <= excludes a cursor positioned at the exact one-frame-before-end boundary.",
+  "example": "Checking duration minus cursor < one frame time skips restarting at the exact boundary.",
+  "fix_example": "Use <= in cursor.duration - cursor.value <= 1 / animState.frameRate to include the boundary.",
+  "trap": "Not a bug when the specification requires strictly less than the threshold.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/supersplat-viewer",
+    "pr_number": 293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/supersplat-viewer/pull/293#discussion_r3853264718 at src/camera-manager.ts:287.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

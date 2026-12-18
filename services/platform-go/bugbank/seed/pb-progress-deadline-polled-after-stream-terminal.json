@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-progress-deadline-polled-after-stream-terminal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "progress-deadline-polled-after-stream-terminal",
+  "category": "concurrency",
+  "trigger": "A stream progress timer starts only after headers and keeps running after terminal events.",
+  "guard_missing": "The progress timer is not started at dispatch or stopped at the terminal event.",
+  "root_cause": "Polling the stream progress timer after a native terminal event triggers false stall timeouts while awaiting EOF.",
+  "example": "A completed stream waiting for EOF after [DONE] triggers a false upstream_stall timeout.",
+  "fix_example": "Start progress timing at dispatch and stop it once a native terminal event is received.",
+  "trap": "Not a bug when the protocol defines EOF as the only valid stream terminator.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitrouter/bitrouter",
+    "pr_number": 1091,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FrozenArcher404 (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitrouter/bitrouter/pull/1091#discussion_r4811514102 at apps/bitrouter/src/gateway/pipeline/executor/stream_bridge.rs:367.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

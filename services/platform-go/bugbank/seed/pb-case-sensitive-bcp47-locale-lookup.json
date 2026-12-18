@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-bcp47-locale-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-sensitive-bcp47-locale-lookup",
+  "category": "api-contract",
+  "trigger": "A locale detector looks up BCP47 language tags in a dictionary without case normalization.",
+  "guard_missing": "No canonicalization or lowercasing of locale tags before dictionary lookup.",
+  "root_cause": "Indexing a case-sensitive dictionary with unnormalized BCP47 tags causes valid differently-cased tags to miss.",
+  "example": "Requesting `?lang=DE` fails exact lookup against lowercase keys and falls back to English.",
+  "fix_example": "Lowercase candidate tags and base subtags before looking them up in a lowercased dictionary.",
+  "trap": "Not a bug when callers strictly pass canonicalized lowercase tags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/supersplat-viewer",
+    "pr_number": 251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/supersplat-viewer/pull/251#discussion_r3310552477 at src/localization.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

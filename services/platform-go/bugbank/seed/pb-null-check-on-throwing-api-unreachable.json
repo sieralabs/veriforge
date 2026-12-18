@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-check-on-throwing-api-unreachable",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-check-on-throwing-api-unreachable",
+  "category": "error-handling",
+  "trigger": "Awaiting an API that throws on timeout then checking for a null return value",
+  "guard_missing": "Catching the timeout exception instead of relying on a falsy return check",
+  "root_cause": "Checking for null after awaiting an API that throws on timeout leaves the fallback branch unreachable.",
+  "example": "Calling locator.elementHandle() and checking if (!element) to throw a custom timeout error",
+  "fix_example": "try { await locator.elementHandle({ timeout }); } catch (err) { throw customTimeoutError(err); }",
+  "trap": "Not a bug when the called API returns null on timeout instead of throwing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MarketSquare/robotframework-browser",
+    "pr_number": 5720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aaltat (Apache-2.0); verbatim comment not stored. Source: https://github.com/MarketSquare/robotframework-browser/pull/5720#discussion_r4813494507 at node/playwright-wrapper/evaluation.ts:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

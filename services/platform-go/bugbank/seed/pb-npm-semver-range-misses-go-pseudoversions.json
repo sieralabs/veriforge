@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-npm-semver-range-misses-go-pseudoversions",
+  "bank": "production",
+  "language": "Go",
+  "class": "npm-semver-range-misses-go-pseudoversions",
+  "category": "api-contract",
+  "trigger": "Checking Go pseudo-versions against bounded semver ranges using npm-style prerelease rules",
+  "guard_missing": "Use Go version constraint matching instead of npm-style prerelease exclusion",
+  "root_cause": "Using npm-style semver range matching excludes Go pseudo-versions with prerelease suffixes from bounded ranges.",
+  "example": "A 0.0.0-20250101000000-abcdefabcdef pseudo-version fails to match <4.0.2 in range containment",
+  "fix_example": "Parse and match Go versions using Go-specific version constraint evaluators instead of npm semver rules.",
+  "trap": "When prerelease versions are intentionally excluded from the range.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/trivy-db",
+    "pr_number": 719,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DmitriyLewen (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/trivy-db/pull/719#discussion_r4736123176 at pkg/vulnsrc/osv/range.go:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

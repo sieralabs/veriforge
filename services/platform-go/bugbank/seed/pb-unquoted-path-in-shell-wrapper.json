@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-path-in-shell-wrapper",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unquoted-path-in-shell-wrapper",
+  "category": "api-contract",
+  "trigger": "An executable path is interpolated unquoted into a generated shell or batch wrapper script.",
+  "guard_missing": "Quoting or escaping around the interpolated command path is missing.",
+  "root_cause": "Interpolating an unquoted executable path into a `.cmd` wrapper breaks execution when the path contains spaces.",
+  "example": "Writing wsl.exe -e ${binPath} %* to a .cmd file fails when binPath contains spaces.",
+  "fix_example": "Quote the interpolated path with escaped quotes, such as `\"${path.replace(/\"/g, '\"\"')}\"`, before writing the script.",
+  "trap": "Not a bug when the path is guaranteed to contain no whitespace or metacharacters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenSource03/harnss",
+    "pr_number": 34,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/OpenSource03/harnss/pull/34#discussion_r2968785582 at electron/src/lib/claude-binary.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

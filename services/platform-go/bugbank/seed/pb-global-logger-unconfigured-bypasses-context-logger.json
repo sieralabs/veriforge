@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-logger-unconfigured-bypasses-context-logger",
+  "bank": "production",
+  "language": "Go",
+  "class": "global-logger-unconfigured-bypasses-context-logger",
+  "category": "api-contract",
+  "trigger": "Startup configures a custom request logger but leaves the global package logger unconfigured.",
+  "guard_missing": "The configured logger is not assigned to the global logger instance.",
+  "root_cause": "Configuring only the context logger leaves global logger calls bypassing the level threshold and non-blocking writer.",
+  "example": "Application code calling global log.Info bypasses the warning threshold and non-blocking diode writer.",
+  "fix_example": "Assign the configured logger instance to the global package logger during startup.",
+  "trap": "Not a bug when all application code strictly uses the context logger.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "brave/go-sync",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/brave/go-sync/pull/461#discussion_r4829393057 at server/server.go:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

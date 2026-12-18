@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-type-unconstrained-by-adapter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "generic-type-unconstrained-by-adapter",
+  "category": "api-contract",
+  "trigger": "Wrapper function does not constrain its value type parameter against the source adapter type.",
+  "guard_missing": "Link the flag value type parameter to the adapter value type.",
+  "root_cause": "The flag wrapper's generic `ValueType` is not constrained by the source adapter's type, allowing mismatched runtime values.",
+  "example": "flag({ source: stringAdapter, defaultValue: false }) type-checks but returns a string at runtime.",
+  "fix_example": "Constrain `ValueType` in the function signature to match the source adapter's inferred value type.",
+  "trap": "Not a bug if runtime coercion converts adapter output to the declared type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/flags",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luismeyer (MIT); verbatim comment not stored. Source: https://github.com/vercel/flags/pull/687#discussion_r4799757409 at packages/flags/src/flag.ts:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

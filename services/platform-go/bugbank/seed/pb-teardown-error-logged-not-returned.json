@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-teardown-error-logged-not-returned",
+  "bank": "production",
+  "language": "Go",
+  "class": "teardown-error-logged-not-returned",
+  "category": "error-handling",
+  "trigger": "Cleanup failure during teardown is printed to stderr instead of being returned to callers.",
+  "guard_missing": "Join the teardown error with any primary error before returning from the command.",
+  "root_cause": "Teardown errors are only logged to stderr instead of being joined with the return error, reporting false success.",
+  "example": "Container stop fails after a clean run, yet the command exits zero and reports success.",
+  "fix_example": "Join the teardown error with any primary error before returning from the command.",
+  "trap": "When teardown is best-effort and callers intentionally ignore cleanup failures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "knative/func",
+    "pr_number": 4127,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/knative/func/pull/4127#discussion_r4823426390 at cmd/run.go:280.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

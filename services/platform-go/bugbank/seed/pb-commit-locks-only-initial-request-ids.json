@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-commit-locks-only-initial-request-ids",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "commit-locks-only-initial-request-ids",
+  "category": "concurrency",
+  "trigger": "Background worker reads initial request set, then a new overlapping request arrives before commit.",
+  "guard_missing": "Re-verify the full set of applicable requests at commit and discard if changed.",
+  "root_cause": "Locking only initial request IDs at commit misses newer overlapping requests that arrived during execution.",
+  "example": "Worker locks only initial request IDs at save, missing a newer overlapping vetoing request.",
+  "fix_example": "Re-verify the full set of applicable requests at commit and discard if it changed.",
+  "trap": "Not a bug when requests are serialized or snapshot isolation covers predicate ranges.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "l2beat/l2beat",
+    "pr_number": 14412,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vilcht (MIT); verbatim comment not stored. Source: https://github.com/l2beat/l2beat/pull/14412#discussion_r4964245951 at packages/backend/src/modules/activity/backfill/UopsBackfillIndexer.ts:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

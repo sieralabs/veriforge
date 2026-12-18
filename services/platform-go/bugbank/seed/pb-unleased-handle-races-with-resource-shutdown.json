@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unleased-handle-races-with-resource-shutdown",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unleased-handle-races-with-resource-shutdown",
+  "category": "concurrency",
+  "trigger": "Lookup returns an Arc handle without a lifecycle lease before async use",
+  "guard_missing": "Hold an active lifecycle lease across lookup and subsequent resource operations",
+  "root_cause": "Lookup returns an Arc handle without a lifecycle lease, allowing concurrent deletion to stop the oplog before use.",
+  "example": "Concurrent deletion stops the oplog queue before resumed task reads, causing a panic",
+  "fix_example": "Acquire and hold an active lifecycle lease or generation guard across lookup and oplog operations.",
+  "trap": "Not a bug when resource shutdown waits for all outstanding Arc references to drain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golemcloud/golem",
+    "pr_number": 4846,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vigoo (NOASSERTION); verbatim comment not stored. Source: https://github.com/golemcloud/golem/pull/4846#discussion_r4950196389 at golem-worker-executor/src/worker/ingress.rs:1834.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

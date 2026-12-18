@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-fallback-parses-primitive-strings",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-fallback-parses-primitive-strings",
+  "category": "api-contract",
+  "trigger": "A helper tries JSON unmarshaling on string flags and returns any decoded primitive.",
+  "guard_missing": "Only parse JSON when the input represents an object or array, not primitives.",
+  "root_cause": "Unmarshaling arbitrary strings as JSON converts valid JSON primitives like quoted strings into bare values.",
+  "example": "Passing quoted JQ text like \"order\" unmarshals into bare order, corrupting the filter.",
+  "fix_example": "Only unmarshal as JSON when the trimmed input starts with { or [, returning other strings verbatim.",
+  "trap": "When callers explicitly expect JSON primitives such as numbers or booleans to be typed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hookdeck/hookdeck-cli",
+    "pr_number": 262,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hookdeck/hookdeck-cli/pull/262#discussion_r2949448560 at pkg/cmd/connection_common.go:266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

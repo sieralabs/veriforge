@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sibling-formatter-omits-context-state-reset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sibling-formatter-omits-context-state-reset",
+  "category": "api-contract",
+  "trigger": "Sibling formatter omits context-depth reset used by primary formatter.",
+  "guard_missing": "Sibling formatter omits save, reset, and restore of parens-depth.",
+  "root_cause": "Sibling formatter omits resetting parens-depth, stripping load-bearing parens from call args.",
+  "example": "Formatting external call inside condition strips load-bearing arg parens.",
+  "fix_example": "Save, reset, and restore parens-depth around args in sibling formatter.",
+  "trap": "Not a bug if sibling construct cannot appear inside.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nushell/nufmt",
+    "pr_number": 265,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdncred (MIT); verbatim comment not stored. Source: https://github.com/nushell/nufmt/pull/265#discussion_r4771731131 at src/formatting/calls.rs:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

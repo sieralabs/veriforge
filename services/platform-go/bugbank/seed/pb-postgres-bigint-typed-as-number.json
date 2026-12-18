@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-postgres-bigint-typed-as-number",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "postgres-bigint-typed-as-number",
+  "category": "api-contract",
+  "trigger": "A TypeScript row interface types a SQL bigint column as number",
+  "guard_missing": "No driver parser or runtime conversion normalizes int8 strings to numbers",
+  "root_cause": "Typing a SQL `bigint` column as `number` misrepresents `pg` driver string values, breaking downstream arithmetic.",
+  "example": "Declaring a PostgreSQL bigint column as number causes string values to break arithmetic.",
+  "fix_example": "Parse `int8` strings to `number` at the query boundary or type the column as `number | string`.",
+  "trap": "The database driver is configured to parse int8 columns as numbers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a2aproject/a2a-js",
+    "pr_number": 727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/a2aproject/a2a-js/pull/727#discussion_r4014058306 at src/server/database/task/schema.ts:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

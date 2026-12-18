@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parse-error-coerced-to-false-predicate",
+  "bank": "production",
+  "language": "Rust",
+  "class": "parse-error-coerced-to-false-predicate",
+  "category": "error-handling",
+  "trigger": "Boolean predicate parses structured input and returns false on syntax error",
+  "guard_missing": "Propagating parse errors via Result instead of coercing them to false",
+  "root_cause": "Parsing errors are swallowed and coerced to false, masking invalid manifests as missing workspace version inheritance.",
+  "example": "Returning false when TOML manifest parsing fails in a version-inheritance check",
+  "fix_example": "Return Result<bool, Error> using the ? operator on parse() instead of returning false.",
+  "trap": "When callers intentionally treat unparseable input as feature-absent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bruits/sampo",
+    "pr_number": 214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bruits/sampo/pull/214#discussion_r2919136388 at crates/sampo-core/src/adapters/cargo.rs:413.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

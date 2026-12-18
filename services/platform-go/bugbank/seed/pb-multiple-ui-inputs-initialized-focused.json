@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multiple-ui-inputs-initialized-focused",
+  "bank": "production",
+  "language": "Go",
+  "class": "multiple-ui-inputs-initialized-focused",
+  "category": "ui-state",
+  "trigger": "Multiple text input models are initialized with Focus() simultaneously.",
+  "guard_missing": "Leave inputs blurred by default and let FocusManager control focus.",
+  "root_cause": "Initializing multiple text inputs with Focus() leaves unmounted inputs focused, breaking IsConsumingInput() and suppressing global keybindings.",
+  "example": "Unmounted EAP inputs remain focused, breaking IsConsumingInput() and suppressing global keybindings.",
+  "fix_example": "Leave text inputs blurred at initialization and let FocusManager call Focus() only on the active input.",
+  "trap": "Only one input is mounted and FocusManager blurs all others on mount.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shazow/wifitui",
+    "pr_number": 152,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/shazow/wifitui/pull/152#discussion_r2914346558 at internal/tui/edit.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

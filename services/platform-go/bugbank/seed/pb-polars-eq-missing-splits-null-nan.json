@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-polars-eq-missing-splits-null-nan",
+  "bank": "production",
+  "language": "Python",
+  "class": "polars-eq-missing-splits-null-nan",
+  "category": "api-contract",
+  "trigger": "Polars eq_missing is used to compare float columns where null and NaN should match.",
+  "guard_missing": "Normalize NaN values to null with fill_nan(None) before calling eq_missing.",
+  "root_cause": "Polars eq_missing treats null and NaN as distinct values, causing float comparisons between None and NaN to fail.",
+  "example": "Comparing [1.0, None] against [1.0, NaN] with eq_missing returns False for the second row.",
+  "fix_example": "Cast columns to Float64 and call fill_nan(None) before comparing with eq_missing.",
+  "trap": "Null and NaN are intentionally treated as distinct values in the comparison.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capitalone/datacompy",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdosani (Apache-2.0); verbatim comment not stored. Source: https://github.com/capitalone/datacompy/pull/609#discussion_r4728310878 at datacompy/comparator/numeric.py:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

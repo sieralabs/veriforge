@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-target-before-inflight-hold-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-target-before-inflight-hold-check",
+  "category": "concurrency",
+  "trigger": "An in-flight transition completes between initial target lookup and hold check, leaving target nil.",
+  "guard_missing": "Re-read the transition target after the hold check reports no in-flight operation.",
+  "root_cause": "Transition completes between target lookup and in-flight check, leaving target nil and falling back to election.",
+  "example": "A terminating primary finishes handoff before the hold check, so fallback election demotes it.",
+  "fix_example": "if !inFlight { takeoverTarget, hookErr = dfi.preStopTakeoverTarget(ctx) }",
+  "trap": "Not a bug when target lookup occurs after the in-flight hold check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflydb/dragonfly-operator",
+    "pr_number": 622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflydb/dragonfly-operator/pull/622#discussion_r4840038128 at internal/controller/dragonfly_pod_lifecycle_controller.go:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

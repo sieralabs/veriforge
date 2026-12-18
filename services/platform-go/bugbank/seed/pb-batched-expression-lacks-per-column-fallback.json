@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batched-expression-lacks-per-column-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "batched-expression-lacks-per-column-fallback",
+  "category": "error-handling",
+  "trigger": "Multiple column comparisons batched into one expression without per-column fallback",
+  "guard_missing": "Catch batch errors and fall back to per-column comparison",
+  "root_cause": "Batching comparisons without per-column handling lets one incompatible column abort all.",
+  "example": "One incompatible column raises ComputeError and aborts entire DataFrame comparison.",
+  "fix_example": "Catch batch errors, then loop over column pairs with per-column try/except string fallback.",
+  "trap": "All columns have compatible types or per-column recovery wraps batching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capitalone/datacompy",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdosani (Apache-2.0); verbatim comment not stored. Source: https://github.com/capitalone/datacompy/pull/609#discussion_r4728298728 at datacompy/polars.py:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

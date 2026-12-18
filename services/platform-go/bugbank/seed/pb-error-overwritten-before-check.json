@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-overwritten-before-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-overwritten-before-check",
+  "category": "error-handling",
+  "trigger": "A function assigns err from a fallible call and overwrites it before checking.",
+  "guard_missing": "Check err immediately after the first call before reassigning err on the next line.",
+  "root_cause": "Assigning `err` from a second fallible call overwrites the unchecked first `err`, leaving results nil.",
+  "example": "val, err := fetch(); other, err := parse(); use(val) // val may be nil",
+  "fix_example": "Check `if err != nil` immediately after each fallible call before reassigning `err`.",
+  "trap": "Not a bug if the first call cannot fail or its result is unused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "IBM-Cloud/terraform-provider-ibm",
+    "pr_number": 7153,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by uibm (MPL-2.0); verbatim comment not stored. Source: https://github.com/IBM-Cloud/terraform-provider-ibm/pull/7153#discussion_r4925669100 at ibm/service/kms/resource_ibm_kms_kmip_client_cert.go:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

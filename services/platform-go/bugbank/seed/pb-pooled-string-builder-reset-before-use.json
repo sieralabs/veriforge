@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pooled-string-builder-reset-before-use",
+  "bank": "production",
+  "language": "Go",
+  "class": "pooled-string-builder-reset-before-use",
+  "category": "concurrency",
+  "trigger": "A pooled strings.Builder is reset and returned via defer after returning sb.String()",
+  "guard_missing": "Copying the string or avoiding pooling when returning sb.String() to callers",
+  "root_cause": "Resetting and returning a pooled strings.Builder via defer lets concurrent callers overwrite the returned string's backing buffer.",
+  "example": "Deferring sb.Reset() and pool.Put(sb) lets concurrent callers overwrite the returned string",
+  "fix_example": "Copy the built string before returning the builder to the pool or avoid pooling.",
+  "trap": "Not a bug when the string is copied or consumed before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DataDog/datadog-go",
+    "pr_number": 336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atanzu (MIT); verbatim comment not stored. Source: https://github.com/DataDog/datadog-go/pull/336#discussion_r3346779512 at statsd/aggregator.go:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

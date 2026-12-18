@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dial-timeout-leaves-rpc-unbounded",
+  "bank": "production",
+  "language": "Go",
+  "class": "dial-timeout-leaves-rpc-unbounded",
+  "category": "concurrency",
+  "trigger": "A client sets only a TCP dial timeout while the server stalls after accepting.",
+  "guard_missing": "Configure client-side operation timeouts and propagate cancellation to close stalled connections.",
+  "root_cause": "Setting only a TCP dial timeout leaves LDAP bind and search operations without deadlines.",
+  "example": "Dialing with net.Dialer.Timeout leaves subsequent LDAP bind or search calls blocked indefinitely.",
+  "fix_example": "Configure client-side operation timeouts and propagate request cancellation to close stalled connections.",
+  "trap": "Not a bug when the client library enforces per-request read and write deadlines.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflydb/dragonfly-operator",
+    "pr_number": 630,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflydb/dragonfly-operator/pull/630#discussion_r4626158558 at cmd/auth-sidecar/auth.go:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

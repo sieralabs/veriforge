@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-parser-applies-provider-token-inference",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-parser-applies-provider-token-inference",
+  "category": "api-contract",
+  "trigger": "Shared response parser infers missing token counts using one provider's accounting quirk.",
+  "guard_missing": "Inference is not gated on provider identity or valid input counters.",
+  "root_cause": "Shared usage parser infers missing completion tokens as reasoning tokens using one provider's accounting quirk.",
+  "example": "Missing `completion_tokens` defaults to zero, making `total_tokens - prompt_tokens` fake reasoning tokens.",
+  "fix_example": "Gate token inference on provider identity and require valid input and completion counters.",
+  "trap": "Not a bug when the parser only runs for that specific provider.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitrouter/bitrouter",
+    "pr_number": 1119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FrozenArcher404 (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitrouter/bitrouter/pull/1119#discussion_r4874566663 at crates/bitrouter-protocol/src/protocol/chat_completions.rs:1516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-check-conflates-omitted-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-check-conflates-omitted-key",
+  "category": "api-contract",
+  "trigger": "A caller passes an object with an explicit undefined value for an optional property",
+  "guard_missing": "Checking property presence with the in operator or Object.hasOwn instead of !== undefined",
+  "root_cause": "Checking !== undefined conflates an omitted property with an explicitly provided undefined override value.",
+  "example": "Using result.value !== undefined ignores { value: undefined } when undefined is a valid override",
+  "fix_example": "Use Object.hasOwn or the in operator to distinguish omitted keys from explicit undefined values.",
+  "trap": "Not a bug when undefined values are never valid and mean omitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CarlosNZ/json-edit-react",
+    "pr_number": 380,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/CarlosNZ/json-edit-react/pull/380#discussion_r3457089936 at src/JsonEditor.tsx:481.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

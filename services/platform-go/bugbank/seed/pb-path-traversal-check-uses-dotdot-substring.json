@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-traversal-check-uses-dotdot-substring",
+  "bank": "production",
+  "language": "Go",
+  "class": "path-traversal-check-uses-dotdot-substring",
+  "category": "security",
+  "trigger": "Path validation rejects only literal dot-dot substrings instead of checking containment.",
+  "guard_missing": "Missing canonical path resolution and relative boundary check against base directory.",
+  "root_cause": "Checking only dot-dot substrings after cleaning allows arbitrary paths outside base directory.",
+  "example": "strings.Contains(path, \"..\") allows encoded or alternate traversal outside base directory.",
+  "fix_example": "Resolve canonical paths and verify filepath.Rel against allowed base directory does not escape.",
+  "trap": "Safe when path is already canonicalized and confined to a fixed root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timmo001/system-bridge",
+    "pr_number": 3474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/timmo001/system-bridge/pull/3474#discussion_r2215630538 at event/handler/validate-directory.go:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

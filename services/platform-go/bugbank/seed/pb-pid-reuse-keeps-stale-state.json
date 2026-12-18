@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pid-reuse-keeps-stale-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "pid-reuse-keeps-stale-state",
+  "category": "data-integrity",
+  "trigger": "Cleanup prunes per-PID state files by checking only whether the PID is running",
+  "guard_missing": "Missing worker identity check or startup gauge reset to detect recycled PIDs",
+  "root_cause": "Pruning per-PID state files by checking only PID liveness keeps stale state when the OS recycles PIDs.",
+  "example": "A restarted worker or unrelated process reuses an old PID, keeping stale metrics alive",
+  "fix_example": "Key state files by worker identity or process start time, and reset gauges at worker startup.",
+  "trap": "Files are keyed by unique process start time or instance UUID alongside PID",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/inference",
+    "pr_number": 3562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dkosowski87 (NOASSERTION); verbatim comment not stored. Source: https://github.com/roboflow/inference/pull/3562#discussion_r4861452719 at inference_server/inference_server/prometheus.py:600.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

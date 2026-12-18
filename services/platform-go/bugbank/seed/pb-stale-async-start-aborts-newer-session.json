@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-async-start-aborts-newer-session",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-async-start-aborts-newer-session",
+  "category": "concurrency",
+  "trigger": "A stale async start observes a phase mismatch and aborts the newer overlapping session.",
+  "guard_missing": "Serialize startup or track an attempt generation so stale completions cannot abort newer turns.",
+  "root_cause": "Overlapping async starts share the initial phase, so a stale completion aborts the newer session.",
+  "example": "Two overlapping permission prompts resolve out of order, and the older one aborts active recording.",
+  "fix_example": "const gen = ++attemptGen; await start(); if (gen !== attemptGen) return false;",
+  "trap": "Not a bug when startup is serialized or guarded by an attempt generation token.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alvarolorentedev/opencode-mobile",
+    "pr_number": 77,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alvarolorentedev/opencode-mobile/pull/77#discussion_r4333197091 at providers/use-conversation-state.ts:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

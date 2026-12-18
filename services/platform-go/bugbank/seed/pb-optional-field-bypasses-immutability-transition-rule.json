@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-field-bypasses-immutability-transition-rule",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-field-bypasses-immutability-transition-rule",
+  "category": "api-contract",
+  "trigger": "A client removes an optional immutable field and later submits a different value.",
+  "guard_missing": "Enforce field presence at the parent level so transition rules always evaluate.",
+  "root_cause": "An immutability transition rule on an optional field is skipped when a patch removes and later re-adds it.",
+  "example": "A CRD marks spec optional with self == oldSelf, letting a merge patch clear and replace spec.",
+  "fix_example": "Require the field or enforce its presence at the parent type so transition rules always evaluate.",
+  "trap": "Not a bug when the field is required or deletion is explicitly permitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinkerbell/tinkerbell",
+    "pr_number": 797,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tinkerbell/tinkerbell/pull/797#discussion_r4735580160 at api/v1alpha2/tinkerbell/workflow.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

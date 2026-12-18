@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multibyte-match-branch-lacks-loop-break",
+  "bank": "production",
+  "language": "Rust",
+  "class": "multibyte-match-branch-lacks-loop-break",
+  "category": "api-contract",
+  "trigger": "Loop branch matches the trailing byte of a multi-byte sequence without advancing.",
+  "guard_missing": "Break out of the loop or decrement the index when the sequence mismatches.",
+  "root_cause": "A loop branch matches a multi-byte trailing byte but neither breaks nor decrements link_end on mismatch, looping infinitely.",
+  "example": "A trailing 0xa9 byte not part of U+2069 causes an infinite loop.",
+  "fix_example": "Add break; after the multi-byte slice check when the full sequence does not match.",
+  "trap": "The catch-all branch or loop header unconditionally advances the index on every iteration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kivikakk/comrak",
+    "pr_number": 654,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kivikakk (NOASSERTION); verbatim comment not stored. Source: https://github.com/kivikakk/comrak/pull/654#discussion_r2464175674 at src/parser/autolink.rs:384.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

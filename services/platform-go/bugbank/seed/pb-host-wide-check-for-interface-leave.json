@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-wide-check-for-interface-leave",
+  "bank": "production",
+  "language": "Rust",
+  "class": "host-wide-check-for-interface-leave",
+  "category": "resource-lifecycle",
+  "trigger": "Multicast leave checks whether the IP exists on any host interface instead of the target.",
+  "guard_missing": "Match both the IP address and the specific interface index before leaving.",
+  "root_cause": "Checking if the IP exists on any host interface instead of the target interface drops the wrong membership.",
+  "example": "An IP moves to another interface, so the host check passes and drops the wrong membership.",
+  "fix_example": "Match both the IP address and the target interface index before leaving the multicast group.",
+  "trap": "When the socket membership is host-wide rather than bound to a specific interface.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keepsimple1/mdns-sd",
+    "pr_number": 543,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by keepsimple1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/keepsimple1/mdns-sd/pull/543#discussion_r4521333216 at src/service_daemon.rs:1248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

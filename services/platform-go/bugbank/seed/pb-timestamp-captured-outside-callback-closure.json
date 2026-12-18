@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timestamp-captured-outside-callback-closure",
+  "bank": "production",
+  "language": "Rust",
+  "class": "timestamp-captured-outside-callback-closure",
+  "category": "data-integrity",
+  "trigger": "A timestamp is captured before creating a callback closure instead of inside it.",
+  "guard_missing": "Compute the current timestamp inside the closure body when the callback executes.",
+  "root_cause": "Capturing the timestamp before creating the closure reuses the creation time for every later callback invocation.",
+  "example": "Calling Utc::now() before a move closure records creation time on every later event.",
+  "fix_example": "Compute the current timestamp inside the closure body so each invocation records its execution time.",
+  "trap": "Not a bug if the closure intentionally records the creation or scheduling time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jamsocket/plane",
+    "pr_number": 838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rolyatmax (NOASSERTION); verbatim comment not stored. Source: https://github.com/jamsocket/plane/pull/838#discussion_r1829993177 at plane/src/drone/executor.rs:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
