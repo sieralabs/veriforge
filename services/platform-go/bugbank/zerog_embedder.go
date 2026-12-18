@@ -16,18 +16,18 @@ import (
 )
 
 const (
-	DefaultZeroGBaseURL           = "https://router-api.0g.ai/v1"
-	DefaultZeroGEmbedModel        = "qwen3-embedding-8b"
-	DefaultZeroGEmbedTimeoutMs    = 6000
-	DefaultZeroGEmbedMinSim       = 0.45
-	DefaultZeroGEmbedTopK         = 50
-	maxZeroGEmbedResponseBytes    = 32 * 1024 * 1024
-	DefaultZeroGEmbedBatchSize    = 64
-	SourceLocal                   = "local"
-	SourceZeroGEmbed              = "0g-embed"
-	SourceLocalRerank             = "local+rerank"
-	SourceZeroGEmbedRerank        = "0g-embed+rerank"
-	SourceZeroGM                  = "0gm-2.0"
+	DefaultZeroGBaseURL        = "https://router-api.0g.ai/v1"
+	DefaultZeroGEmbedModel     = "qwen3-embedding-8b"
+	DefaultZeroGEmbedTimeoutMs = 6000
+	DefaultZeroGEmbedMinSim    = 0.45
+	DefaultZeroGEmbedTopK      = 50
+	maxZeroGEmbedResponseBytes = 32 * 1024 * 1024
+	DefaultZeroGEmbedBatchSize = 64
+	SourceLocal                = "local"
+	SourceZeroGEmbed           = "0g-embed"
+	SourceLocalRerank          = "local+rerank"
+	SourceZeroGEmbedRerank     = "0g-embed+rerank"
+	SourceZeroGM               = "0gm-2.0"
 )
 
 // ZeroGEmbedConfig configures the optional 0G neural embedding retrieval layer.
