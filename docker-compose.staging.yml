@@ -66,9 +66,10 @@ services:
       VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD: "${VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD:-5.00}"
       VERIFORGE_RETRIEVAL_ALERT_RATIO: "${VERIFORGE_RETRIEVAL_ALERT_RATIO:-0.80}"
       VERIFORGE_RETRIEVAL_COST_LEDGER_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json"
-      # Optional local cross-encoder reranker stage (default OFF). Candidate
-      # scoring stays strictly local on internal platform_net and fails open to
-      # embedding recall order on timeout or error.
+      # Optional cross-encoder reranker stage (default OFF). The default URL
+      # keeps candidate scoring strictly local on internal platform_net; overriding
+      # VERIFORGE_BUGBANK_RERANK_URL to a remote HTTPS endpoint sends minimized
+      # excerpts to that host. Fails open to embedding recall order on error/timeout.
       VERIFORGE_BUGBANK_RERANK_ENABLED: "${VERIFORGE_BUGBANK_RERANK_ENABLED:-false}"
       VERIFORGE_BUGBANK_RERANK_URL: "${VERIFORGE_BUGBANK_RERANK_URL:-http://reranker:8092/v1/rerank}"
       VERIFORGE_BUGBANK_RERANK_MODEL: "${VERIFORGE_BUGBANK_RERANK_MODEL:-qwen3-reranker-0.6b}"

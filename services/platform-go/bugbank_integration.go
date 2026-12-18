@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
@@ -453,6 +454,21 @@ func (w *reviewWorker) attachBugBankHintsWithEntries(ctx context.Context, job Re
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// Reserve the majority of the review context deadline for AI analysis:
+	// cap pre-model retrieval to at most 25% of remaining parent budget when
+	// the parent context has a deadline.
+	retrievalCtx := ctx
+	var cancelRetrieval context.CancelFunc
+	if dl, ok := ctx.Deadline(); ok {
+		if rem := time.Until(dl); rem > 0 {
+			budget := rem / 4
+			if budget < 200*time.Millisecond {
+				budget = rem / 2
+			}
+			retrievalCtx, cancelRetrieval = context.WithTimeout(ctx, budget)
+			defer cancelRetrieval()
+		}
+	}
 	items := make([]bugbank.QueryItem, len(job.Contents))
 	for i, item := range job.Contents {
 		path := item.Path
@@ -461,7 +477,7 @@ func (w *reviewWorker) attachBugBankHintsWithEntries(ctx context.Context, job Re
 		}
 		items[i] = bugbank.QueryItem{Path: path, Content: item.Content, Kind: job.contentKind}
 	}
-	res := retriever.RetrieveWithContext(ctx, items)
+	res := retriever.RetrieveWithContext(retrievalCtx, items)
 	if res.FallbackReason != "" {
 		log.Printf("veriforge platform: bug-bank retrieval fallback=%s effective_source=%s entries=%d",
 			sanitizeForLog(res.FallbackReason), sanitizeForLog(res.Source), len(res.Entries))

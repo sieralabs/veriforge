@@ -486,6 +486,8 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	if fallbackReason != "" {
 		log.Printf("veriforge bugbank: 0G embedding fallback to local retrieval (%q)", sanitizeReasonForLog(fallbackReason))
 	}
+	upstreamCandidates := candidates
+	upstreamSource := source
 	if r.reranker != nil && len(candidates) > 0 {
 		reranked, rerankSource, rerankFallback := r.rerankCandidates(ctx, items, candidates, source)
 		if rerankFallback != "" {
@@ -496,16 +498,25 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 				fallbackReason = rerankFallback
 			}
 		} else if len(reranked) > 0 {
-			candidates = reranked
-			source = rerankSource
+			bounded := r.SelectBounded(reranked, rerankSource, fallbackReason)
+			if len(bounded.Entries) > 0 {
+				return bounded
+			}
+			// Reranked entries exceeded prompt budget; keep upstream recall order.
+			msg := "reranked candidates exceeded prompt token budget"
+			if fallbackReason != "" {
+				fallbackReason = fallbackReason + "; " + msg
+			} else {
+				fallbackReason = msg
+			}
 		}
 	}
-	if source == SourceLocal {
+	if upstreamSource == SourceLocal {
 		res := r.Retrieve(items)
 		res.FallbackReason = fallbackReason
 		return res
 	}
-	res := r.SelectBounded(candidates, source, fallbackReason)
+	res := r.SelectBounded(upstreamCandidates, upstreamSource, fallbackReason)
 	if len(res.Entries) == 0 {
 		localRes := r.Retrieve(items)
 		localRes.FallbackReason = "retrieval candidates exceeded prompt token budget"

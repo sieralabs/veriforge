@@ -217,8 +217,8 @@ type rerankAPIRequest struct {
 
 type rerankAPIResponse struct {
 	Results []struct {
-		Index          int     `json:"index"`
-		RelevanceScore float64 `json:"relevance_score"`
+		Index          *int     `json:"index"`
+		RelevanceScore *float64 `json:"relevance_score"`
 	} `json:"results"`
 }
 
@@ -300,21 +300,46 @@ func (r *HTTPReranker) Rerank(ctx context.Context, query string, docs []RerankDo
 	}
 
 	seen := make(map[int]bool, len(parsed.Results))
-	scores := make([]RerankScore, 0, len(parsed.Results))
+	type rawScored struct {
+		idx   int
+		score float64
+	}
+	rawScores := make([]rawScored, 0, len(parsed.Results))
+	hasLogits := false
 	for _, item := range parsed.Results {
-		if item.Index < 0 || item.Index >= len(docs) {
-			return nil, fmt.Errorf("rerank returned out-of-range index %d", item.Index)
+		if item.Index == nil || item.RelevanceScore == nil {
+			return nil, errors.New("rerank result missing required index or relevance_score")
 		}
-		if seen[item.Index] {
-			return nil, fmt.Errorf("rerank returned duplicate index %d", item.Index)
+		idx := *item.Index
+		sc := *item.RelevanceScore
+		if idx < 0 || idx >= len(docs) {
+			return nil, fmt.Errorf("rerank returned out-of-range index %d", idx)
 		}
-		if math.IsNaN(item.RelevanceScore) || math.IsInf(item.RelevanceScore, 0) {
-			return nil, fmt.Errorf("rerank returned non-finite score for index %d", item.Index)
+		if seen[idx] {
+			return nil, fmt.Errorf("rerank returned duplicate index %d", idx)
 		}
-		seen[item.Index] = true
+		if math.IsNaN(sc) || math.IsInf(sc, 0) {
+			return nil, fmt.Errorf("rerank returned non-finite score for index %d", idx)
+		}
+		seen[idx] = true
+		if sc < 0 || sc > 1 {
+			hasLogits = true
+		}
+		rawScores = append(rawScores, rawScored{idx: idx, score: sc})
+	}
+
+	// Use one consistent score scale for the entire response batch: if any
+	// score lies outside [0, 1], apply logistic sigmoid uniformly to every
+	// score so relative ordering is strictly preserved.
+	scores := make([]RerankScore, 0, len(rawScores))
+	for _, item := range rawScores {
+		norm := item.score
+		if hasLogits {
+			norm = 1.0 / (1.0 + math.Exp(-item.score))
+		}
 		scores = append(scores, RerankScore{
-			ID:    docs[item.Index].ID,
-			Score: normalizeRerankScore(item.RelevanceScore),
+			ID:    docs[item.idx].ID,
+			Score: roundSimilarity(norm),
 		})
 	}
 
@@ -328,16 +353,6 @@ func (r *HTTPReranker) Rerank(ctx context.Context, query string, docs []RerankDo
 		scores = scores[:topN]
 	}
 	return scores, nil
-}
-
-// normalizeRerankScore maps raw reranker logits or [0,1] probabilities into
-// [0, 1] so BugBankInjectedEntry.Similarity always satisfies validation bounds.
-func normalizeRerankScore(raw float64) float64 {
-	if raw >= 0 && raw <= 1 {
-		return roundSimilarity(raw)
-	}
-	// Logistic sigmoid for raw cross-encoder logits outside [0, 1].
-	return roundSimilarity(1.0 / (1.0 + math.Exp(-raw)))
 }
 
 // FormatRerankDocument builds a compact, deterministic representation of a
