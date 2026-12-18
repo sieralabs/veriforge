@@ -2191,9 +2191,11 @@ export function mountWorkspacePage(
       } else {
         setSecureStatus('')
       }
-    } else if (triageRes.status >= 400 && triageRes.status !== 401 && triageRes.status !== 403) {
+    } else if (triageRes.status !== 401 && triageRes.status !== 403) {
       setSecureStatus(
-        `Could not load workspace findings (HTTP ${triageRes.status}). Use the inline snippet workbench below to run a local Deep Scan.`,
+        triageRes.status >= 400
+          ? `Could not load workspace findings (HTTP ${triageRes.status}). Use the inline snippet workbench below to run a local Deep Scan.`
+          : 'Could not reach Veriforge to load workspace findings. Use the inline snippet workbench below to run a local Deep Scan.',
         true,
       )
     } else if (isManualRefresh) {
