@@ -70,6 +70,7 @@ internal networks.
 | `VERIFORGE_BUGBANK_MIN_SIMILARITY` | No | `0.25` | Minimum cosine similarity in `(0, 1]` required before a production bug-bank entry is injected; diffs below the floor receive zero injections |
 | `VERIFORGE_BUGBANK_MAX_ENTRIES` | No | `5` | Maximum compressed bug-bank entries injected per review call (deduplicated by bug class); accepted values are `1..5`, and invalid or out-of-range values fall back to `5` |
 | `VERIFORGE_BUGBANK_MAX_TOKENS` | No | `750` | Maximum estimated prompt tokens across injected bug-bank entries per review call; accepted values are `1..750`, and invalid or out-of-range values fall back to `750` |
+| `VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED` | No | `true` | Enables zero-cost in-process IDF-BM25 + Reciprocal Rank Fusion code-symbol reranking (`<1 ms`, `$0`) over `0g-embed` top-K recall candidates (`0g-embed+hybrid`); set to `false` or `0` to keep raw embedding order |
 | `VERIFORGE_OPEN_RATE_LIMIT_PER_IP` | No | `30` | Open review submissions admitted per client IP in each window |
 | `VERIFORGE_OPEN_RATE_WINDOW` | No | `1h` | Sliding per-IP open review rate-limit window, e.g. `10m` |
 | `VERIFORGE_RATE_LIMIT_ALLOWLIST` | No | `159.89.197.202,localhost` | Comma-separated IPs/CIDRs (plus the `localhost` token) with unlimited open-review access; invalid entries are ignored. The exemption applies only to direct clients or trusted proxy chains, not to requests carrying untrusted `X-Forwarded-For` headers |

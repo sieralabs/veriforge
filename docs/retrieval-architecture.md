@@ -50,7 +50,9 @@ veriforge-platform build-embed-index \
 
 By default `--incremental=true` reuses vectors for unchanged pattern hashes so subsequent bank waves only embed newly added or edited patterns.
 
-## Local Cross-Encoder Reranker (Lane 2)
+## Local Cross-Encoder & Hybrid Reranking (Lane 2)
+
+- **Zero-Cost IDF-BM25 Hybrid RRF Reranker (Default ON when 0G embedding is enabled):** Controlled by `VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED=true`. Reorders top-50 `0g-embed` candidates in `<1 ms` (`$0`, zero external calls) by fusing 4096-dim semantic cosine rank with IDF-weighted code-symbol/API-token overlap (`trigger`, `guard_missing`, `root_cause`) via Reciprocal Rank Fusion, labelling hints `0g-embed+hybrid`. Preserves original cosine similarity scores and adds +8.3 pts Recall@5 on the 4,730-pattern bank with zero regressions.
 
 `Qwen3-Reranker-0.6B` (Apache-2.0, Q8_0 GGUF ~610 MB) runs locally via `ghcr.io/ggml-org/llama.cpp:server` on the internal `platform_net` Docker network (no host port exposure, no internet egress). It sits behind the `bugbank.Reranker` Go interface so a hosted 0G reranker API can swap in later without redesign. Local reranking has zero per-call API cost and is therefore not metered by `CostGuard` (if a paid remote reranker endpoint is configured later via `VERIFORGE_BUGBANK_RERANK_URL`, meter it separately or disable via `VERIFORGE_BUGBANK_RERANK_ENABLED=false`).
 

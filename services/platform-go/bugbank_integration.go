@@ -315,8 +315,10 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 				log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
 					sanitizeForLog(err.Error()))
 			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
-				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, monthly_cap=$%.2f)",
-					sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, costGuard.BudgetUSD())
+				hybridEnabled := bugbank.HybridRerankEnabledFromEnv(getenv)
+				retriever.SetHybridRerankEnabled(hybridEnabled)
+				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, hybrid_rerank=%t, monthly_cap=$%.2f)",
+					sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, hybridEnabled, costGuard.BudgetUSD())
 			}
 		}
 	}
