@@ -29,8 +29,8 @@ const (
 	ZeroGMCompactionThreshold      = 65536
 	ZeroGMRetentionDays            = 30
 	maxZeroGMResponseBytes         = 4 * 1024 * 1024
-	maxZeroGMOutputTokensRecall    = 1536
-	maxZeroGMOutputTokensFlush     = 256
+	maxZeroGMOutputTokensRecall    = 512
+	maxZeroGMOutputTokensFlush     = 128
 )
 
 // ZeroGMConfig configures the optional 0GM-2.0 memory recall/write layer.
@@ -491,10 +491,11 @@ type zeroGMChatMessage struct {
 }
 
 type zeroGMChatRequest struct {
-	Model       string              `json:"model"`
-	Messages    []zeroGMChatMessage `json:"messages"`
-	MaxTokens   int                 `json:"max_tokens"`
-	Temperature float64             `json:"temperature"`
+	Model              string              `json:"model"`
+	Messages           []zeroGMChatMessage `json:"messages"`
+	MaxTokens          int                 `json:"max_tokens"`
+	Temperature        float64             `json:"temperature"`
+	ChatTemplateKwargs map[string]any      `json:"chat_template_kwargs,omitempty"`
 }
 
 type zeroGMChatResponse struct {
@@ -505,9 +506,11 @@ type zeroGMChatResponse struct {
 		} `json:"message"`
 	} `json:"choices"`
 	Usage struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		TotalTokens      int `json:"total_tokens"`
+		PromptTokens          int `json:"prompt_tokens"`
+		CompletionTokens      int `json:"completion_tokens"`
+		TotalTokens           int `json:"total_tokens"`
+		MemoryWriteTokens     int `json:"memory_write_tokens"`
+		MemoryExtensionTokens int `json:"memory_extension_tokens"`
 	} `json:"usage"`
 	MSA *struct {
 		AutoCompact *struct {
@@ -545,11 +548,11 @@ func (c *ZeroGMClient) RecallPatternIDs(
 		"If nothing in memory matches strongly, return {\"matches\":[]}."
 	userPrompt := "Recall the most relevant Veriforge production bug-bank pattern IDs for:\n" + signal
 
-	// Conservative upper bound for list-price admission: inference input
-	// (~7-11K memory-backed tokens) + max output + prorated memory renewal
-	// allowance ($3/1M over active memory slice).
-	estInputTokens := max(EstimateTokens(sysPrompt)+EstimateTokens(userPrompt)+12000, 12000)
-	estRenewalTokens := 12000
+	// Conservative upper bound for list-price admission: memory-backed recall
+	// prompts can reach ~47K input tokens once 4,000+ patterns are compacted,
+	// plus max output and prorated memory renewal ($3/1M).
+	estInputTokens := max(EstimateTokens(sysPrompt)+EstimateTokens(userPrompt)+48000, 48000)
+	estRenewalTokens := 48000
 	upperCost := EstimateZeroGMQueryCostUSD(estInputTokens, maxZeroGMOutputTokensRecall) +
 		EstimateZeroGMMemoryWriteCostUSD(estRenewalTokens)
 
@@ -571,8 +574,9 @@ func (c *ZeroGMClient) RecallPatternIDs(
 			{Role: "system", Content: sysPrompt},
 			{Role: "user", Content: userPrompt},
 		},
-		MaxTokens:   maxZeroGMOutputTokensRecall,
-		Temperature: 0,
+		MaxTokens:          maxZeroGMOutputTokensRecall,
+		Temperature:        0,
+		ChatTemplateKwargs: map[string]any{"enable_thinking": false},
 	})
 	if err != nil {
 		if isNonBillableHTTPStatus(statusCode) {
@@ -592,10 +596,9 @@ func (c *ZeroGMClient) RecallPatternIDs(
 	if outTok <= 0 {
 		outTok = 64
 	}
-	renewalTok := 0
-	if parsed.MSA != nil && parsed.MSA.AutoCompact != nil && parsed.MSA.AutoCompact.MemoryID != "" {
-		// Account conservatively for prorated memory renewal whenever an active
-		// remote memory is reused during recall.
+	renewalTok := max(parsed.Usage.MemoryExtensionTokens, 0)
+	if renewalTok <= 0 && parsed.MSA != nil && parsed.MSA.AutoCompact != nil && parsed.MSA.AutoCompact.MemoryID != "" {
+		// Fall back conservatively when provider omits memory_extension_tokens.
 		renewalTok = inTok
 	}
 	reservation.Settle(EstimateZeroGMQueryCostUSD(inTok, outTok) + EstimateZeroGMMemoryWriteCostUSD(renewalTok))
@@ -695,10 +698,11 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	}
 
 	parsed, statusCode, err := c.postChat(ctx, zeroGMChatRequest{
-		Model:       c.model,
-		Messages:    messages,
-		MaxTokens:   maxZeroGMOutputTokensFlush,
-		Temperature: 0,
+		Model:              c.model,
+		Messages:           messages,
+		MaxTokens:          maxZeroGMOutputTokensFlush,
+		Temperature:        0,
+		ChatTemplateKwargs: map[string]any{"enable_thinking": false},
 	})
 	if err != nil {
 		if isNonBillableHTTPStatus(statusCode) {
@@ -717,7 +721,7 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 	if outTok <= 0 {
 		outTok = 32
 	}
-	memWriteTok := 0
+	memWriteTok := max(parsed.Usage.MemoryWriteTokens, 0)
 	memID := ""
 	compactStatus := ""
 	activePromptTok := 0
@@ -729,12 +733,13 @@ func (c *ZeroGMClient) FlushBatch(ctx context.Context, batch ZeroGMFlushBatch) (
 		newlyArchived = parsed.MSA.AutoCompact.NewlyArchivedMessages
 		if newlyArchived > 0 {
 			// Post-compaction usage.prompt_tokens reflects only active turns,
-			// so charge memory write tokens at max(inTok, batch.EstimatedTokens)
-			// to avoid under-counting compacted memory writes.
-			memWriteTok = max(inTok, batch.EstimatedTokens)
+			// so charge memory write tokens at max(reported, estimated) to
+			// avoid under-counting compacted memory writes.
+			memWriteTok = max(memWriteTok, max(inTok, batch.EstimatedTokens))
 		}
 	}
-	actualCost := EstimateZeroGMQueryCostUSD(inTok, outTok) + EstimateZeroGMMemoryWriteCostUSD(memWriteTok)
+	renewalTok := max(parsed.Usage.MemoryExtensionTokens, 0)
+	actualCost := EstimateZeroGMQueryCostUSD(inTok, outTok) + EstimateZeroGMMemoryWriteCostUSD(memWriteTok+renewalTok)
 	reservation.Settle(actualCost)
 
 	return ZeroGMFlushResult{
@@ -817,6 +822,8 @@ func isNonBillableHTTPStatus(code int) bool {
 	}
 }
 
+var zeroGMProsePatternIDRE = regexp.MustCompile(`\bpb-[a-z0-9][a-z0-9-]{2,120}\b`)
+
 func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, error) {
 	trimmed := strings.TrimSpace(content)
 	// Strip optional markdown code fences.
@@ -831,58 +838,70 @@ func parseZeroGMRecallJSON(content string, maxHints int) ([]ZeroGMRecallHit, err
 	}
 	start := strings.IndexByte(trimmed, '{')
 	end := strings.LastIndexByte(trimmed, '}')
-	if start < 0 || end <= start {
-		return nil, errors.New("0GM recall response did not contain a JSON object")
-	}
-
-	var envelope struct {
-		Matches []struct {
-			ID         string   `json:"id"`
-			Confidence *float64 `json:"confidence"`
-		} `json:"matches"`
-	}
-	if err := json.Unmarshal([]byte(trimmed[start:end+1]), &envelope); err != nil {
-		return nil, fmt.Errorf("parse 0GM recall JSON: %w", err)
-	}
-
-	seen := make(map[string]bool, len(envelope.Matches))
-	out := make([]ZeroGMRecallHit, 0, min(len(envelope.Matches), maxHints))
-	for _, m := range envelope.Matches {
-		id := strings.TrimSpace(m.ID)
-		if id == "" || seen[id] {
-			continue
+	if start >= 0 && end > start {
+		var envelope struct {
+			Matches []struct {
+				ID         string   `json:"id"`
+				Confidence *float64 `json:"confidence"`
+			} `json:"matches"`
 		}
-		// Reject any non-production or held-out/measurement pattern ID immediately.
-		if !productionEntryIDPattern.MatchString(id) || containsMeasurementMarker(id) || strings.HasPrefix(strings.ToLower(id), "vb-") {
-			continue
-		}
-		conf := 0.5
-		if m.Confidence != nil {
-			conf = *m.Confidence
-			if math.IsNaN(conf) || math.IsInf(conf, 0) || conf <= 0 {
-				// Discard explicit zero/negative/invalid confidence matches so
-				// they can never outrank positive-confidence matches.
-				continue
+		if err := json.Unmarshal([]byte(trimmed[start:end+1]), &envelope); err == nil && envelope.Matches != nil {
+			seen := make(map[string]bool, len(envelope.Matches))
+			out := make([]ZeroGMRecallHit, 0, min(len(envelope.Matches), maxHints))
+			for _, m := range envelope.Matches {
+				id := strings.TrimSpace(m.ID)
+				if id == "" || seen[id] {
+					continue
+				}
+				if !productionEntryIDPattern.MatchString(id) || containsMeasurementMarker(id) || strings.HasPrefix(strings.ToLower(id), "vb-") {
+					continue
+				}
+				conf := 0.5
+				if m.Confidence != nil {
+					conf = *m.Confidence
+					if math.IsNaN(conf) || math.IsInf(conf, 0) || conf <= 0 {
+						continue
+					}
+				}
+				if conf > 1 {
+					conf = 1
+				}
+				seen[id] = true
+				out = append(out, ZeroGMRecallHit{
+					ID:         id,
+					Confidence: roundSimilarity(conf),
+				})
 			}
+			sort.Slice(out, func(i, j int) bool {
+				if out[i].Confidence != out[j].Confidence {
+					return out[i].Confidence > out[j].Confidence
+				}
+				return out[i].ID < out[j].ID
+			})
+			if len(out) > maxHints {
+				out = out[:maxHints]
+			}
+			return out, nil
 		}
-		if conf > 1 {
-			conf = 1
+	}
+
+	// Fallback when 0GM-2.0 answers in prose citing exact archived pb-* IDs
+	// (every returned ID is still strictly verified against local r.byID).
+	matches := zeroGMProsePatternIDRE.FindAllString(trimmed, -1)
+	if len(matches) == 0 {
+		return nil, errors.New("0GM recall response contained neither valid JSON nor pb-* pattern IDs")
+	}
+	seen := make(map[string]bool, len(matches))
+	out := make([]ZeroGMRecallHit, 0, min(len(matches), maxHints))
+	for _, id := range matches {
+		if seen[id] || !productionEntryIDPattern.MatchString(id) || containsMeasurementMarker(id) {
+			continue
 		}
 		seen[id] = true
-		out = append(out, ZeroGMRecallHit{
-			ID:         id,
-			Confidence: roundSimilarity(conf),
-		})
-	}
-
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Confidence != out[j].Confidence {
-			return out[i].Confidence > out[j].Confidence
+		out = append(out, ZeroGMRecallHit{ID: id, Confidence: 0.65})
+		if len(out) >= maxHints {
+			break
 		}
-		return out[i].ID < out[j].ID
-	})
-	if len(out) > maxHints {
-		out = out[:maxHints]
 	}
 	return out, nil
 }

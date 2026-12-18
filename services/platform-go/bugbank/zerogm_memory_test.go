@@ -268,4 +268,19 @@ func TestZeroGMFlushBatchCompactionMetadata(t *testing.T) {
 	if res.ListCostUSD <= 0 {
 		t.Fatalf("expected positive list cost, got %f", res.ListCostUSD)
 	}
+
+	// Verify prose fallback extracts valid pb-* IDs (even when prose includes unrelated braces),
+	// preserves explicit empty JSON envelopes, and rejects vb-* / explicit-zero JSON.
+	proseHits, err := parseZeroGMRecallJSON("Note {} archived match: `pb-csv-header-extended-after-file-created` and ignored `vb-01`.", 2)
+	if err != nil || len(proseHits) != 1 || proseHits[0].ID != "pb-csv-header-extended-after-file-created" {
+		t.Fatalf("unexpected prose recall hits: %+v err=%v", proseHits, err)
+	}
+	emptyHits, err := parseZeroGMRecallJSON(`{"matches":[]}`, 2)
+	if err != nil || len(emptyHits) != 0 {
+		t.Fatalf("expected explicit empty matches JSON to succeed with 0 hits, got %+v err=%v", emptyHits, err)
+	}
+	zeroHits, err := parseZeroGMRecallJSON(`{"matches":[{"id":"pb-zero-score","confidence":0},{"id":"pb-pos-score","confidence":0.4}]}`, 1)
+	if err != nil || len(zeroHits) != 1 || zeroHits[0].ID != "pb-pos-score" {
+		t.Fatalf("expected explicit zero confidence to be discarded, got %+v err=%v", zeroHits, err)
+	}
 }
