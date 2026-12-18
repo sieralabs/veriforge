@@ -2847,3 +2847,173 @@ func TestGitHubAppCommentScanPagination(t *testing.T) {
 		}
 	})
 }
+
+func TestGitHubAppEndToEndPopulatesFullAndSiblingContext(t *testing.T) {
+	secret := []byte("ctx-e2e-secret")
+	key := generateTestRSAKey(t)
+	headSHA := "2222222222222222222222222222222222222222"
+
+	const testDiff = `diff --git a/pkg/handler.go b/pkg/handler.go
+index 1111111..2222222 100644
+--- a/pkg/handler.go
++++ b/pkg/handler.go
+@@ -6,3 +6,4 @@
+ func Handle(req string) bool {
+-	return false
++	return verifyCaller(req)
+ }
+`
+	const fullHandler = "package pkg\n\nfunc unchangedHelper() string {\n\treturn \"keep-visible\"\n}\n\nfunc Handle(req string) bool {\n\treturn verifyCaller(req)\n}\n"
+	const siblingAuth = "package pkg\n\nconst apiKey = \"sk-live-secretvalue1234567890\"\n\nfunc verifyCaller(req string) bool {\n\treturn req != \"\"\n}\n"
+
+	runCase := func(t *testing.T, enabled bool) (ReviewJob, int32) {
+		t.Helper()
+		if !enabled {
+			t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_ENABLED", "false")
+		} else {
+			t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_ENABLED", "true")
+		}
+		o := NewOrchestrator(RetryPolicy{MaxAttempts: 1})
+		openReviews := newIsolatedOpenReviewService(t, o)
+
+		var aiMu sync.Mutex
+		var capturedJob ReviewJob
+		aiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var job ReviewJob
+			if err := json.NewDecoder(r.Body).Decode(&job); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			aiMu.Lock()
+			capturedJob = job
+			aiMu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"job_id":       job.JobID,
+				"status":       "completed",
+				"model_status": "reviewed",
+				"findings":     []any{},
+			})
+		}))
+		defer aiServer.Close()
+
+		worker := newWorkerTestWorker(o, aiServer.URL+"/v1/analyze")
+		workerCtx, cancelWorker := context.WithCancel(context.Background())
+		defer cancelWorker()
+		go worker.run(workerCtx)
+
+		var contentsHits atomic.Int32
+		ghAPI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodPost && r.URL.Path == "/app/installations/777/access_tokens":
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"token":      "ghs_ctx_token",
+					"expires_at": time.Now().Add(1 * time.Hour).Format(time.RFC3339),
+				})
+			case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/pulls/9":
+				if r.Header.Get("Accept") == "application/vnd.github.diff" {
+					_, _ = io.WriteString(w, testDiff)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"number": 9,
+					"head":   map[string]any{"sha": headSHA},
+					"base":   map[string]any{"repo": map[string]any{"private": false}},
+				})
+			case r.Method == http.MethodGet && r.URL.Path == "/repos/octo/repo/issues/9/comments":
+				_, _ = io.WriteString(w, "[]")
+			case r.Method == http.MethodPost && r.URL.Path == "/repos/octo/repo/issues/9/comments":
+				w.WriteHeader(http.StatusCreated)
+				_, _ = io.WriteString(w, `{"id":1}`)
+			case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/octo/repo/contents"):
+				contentsHits.Add(1)
+				if r.URL.Query().Get("ref") != headSHA {
+					http.Error(w, "wrong ref", http.StatusBadRequest)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/repos/octo/repo/contents/pkg/handler.go":
+					_, _ = w.Write(encodeGitHubContentsFile(t, "pkg/handler.go", fullHandler))
+				case "/repos/octo/repo/contents/pkg":
+					_ = json.NewEncoder(w).Encode([]map[string]any{
+						{"name": "handler.go", "path": "pkg/handler.go", "type": "file", "size": len(fullHandler)},
+						{"name": "auth.go", "path": "pkg/auth.go", "type": "file", "size": len(siblingAuth)},
+						{"name": "handler_test.go", "path": "pkg/handler_test.go", "type": "file", "size": 50},
+					})
+				case "/repos/octo/repo/contents/pkg/auth.go":
+					_, _ = w.Write(encodeGitHubContentsFile(t, "pkg/auth.go", siblingAuth))
+				default:
+					http.NotFound(w, r)
+				}
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer ghAPI.Close()
+
+		svc := newGitHubAppService(openReviews, githubAppConfig{
+			AppID:         "321",
+			WebhookSecret: secret,
+			PrivateKey:    key,
+			APIBase:       ghAPI.URL,
+			ReviewTimeout: 30 * time.Second,
+		})
+
+		payload, _ := json.Marshal(map[string]any{
+			"action":       "opened",
+			"installation": map[string]any{"id": 777},
+			"repository":   map[string]any{"full_name": "octo/repo"},
+			"sender":       map[string]any{"type": "User", "login": "alice"},
+			"pull_request": map[string]any{
+				"number": 9,
+				"draft":  false,
+				"head":   map[string]any{"sha": headSHA},
+			},
+		})
+		rec := httptest.NewRecorder()
+		svc.webhookHandler().ServeHTTP(rec, newSignedGitHubAppRequest("pull_request", secret, payload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d %s", rec.Code, rec.Body.String())
+		}
+		svc.waitIdle()
+
+		aiMu.Lock()
+		defer aiMu.Unlock()
+		return capturedJob, contentsHits.Load()
+	}
+
+	t.Run("enabled upgrades modified file and attaches masked sibling context", func(t *testing.T) {
+		job, hits := runCase(t, true)
+		if hits < 3 {
+			t.Fatalf("expected GitHub Contents API calls, got %d", hits)
+		}
+		if len(job.Contents) != 1 || !strings.Contains(job.Contents[0].Content, "unchangedHelper") {
+			t.Fatalf("expected full modified file in job.Contents, got %+v", job.Contents)
+		}
+		if len(job.ContextFiles) != 1 || job.ContextFiles[0].Path != "pkg/auth.go" {
+			t.Fatalf("expected sibling pkg/auth.go in job.ContextFiles, got %+v", job.ContextFiles)
+		}
+		if strings.Contains(job.ContextFiles[0].Content, "sk-live-secretvalue1234567890") {
+			t.Fatalf("secret leaked in job.ContextFiles: %s", job.ContextFiles[0].Content)
+		}
+		if !strings.Contains(job.ContextFiles[0].Content, "[REDACTED]") {
+			t.Fatalf("expected [REDACTED] in job.ContextFiles: %s", job.ContextFiles[0].Content)
+		}
+	})
+
+	t.Run("disabled flag skips all GitHub Contents API calls", func(t *testing.T) {
+		job, hits := runCase(t, false)
+		if hits != 0 {
+			t.Fatalf("expected 0 GitHub Contents API calls when disabled, got %d", hits)
+		}
+		if len(job.ContextFiles) != 0 {
+			t.Fatalf("expected empty job.ContextFiles when disabled, got %+v", job.ContextFiles)
+		}
+		if len(job.Contents) != 1 || strings.Contains(job.Contents[0].Content, "unchangedHelper") {
+			t.Fatalf("expected diff-only excerpt when disabled, got %+v", job.Contents)
+		}
+	})
+}

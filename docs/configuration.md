@@ -56,6 +56,12 @@ internal networks.
 | `VERIFORGE_GITHUB_WEBHOOK_TENANT` | Webhook only | — | Tenant that owns webhook-accepted jobs |
 | `VERIFORGE_GITHUB_WEBHOOK_MAX_SKEW` | No | `5m` | Trusted-relay timestamp window |
 | `VERIFORGE_GITHUB_TRUSTED_RELAY_FRESHNESS` | No | `false` | Require a fresh signed relay timestamp; only `1`, `true`, or `yes` (case-insensitive) enable it |
+| `VERIFORGE_GITHUB_WEBHOOK_CONTEXT_ENABLED` | No | `true` | Fetch bounded full modified source files and related sibling/relative-import context at the PR head SHA via GitHub Contents API (fail-open, secret-masked, redirect-blocked); set to `false` or `0` for diff-only mode |
+| `VERIFORGE_GITHUB_WEBHOOK_CONTEXT_MAX_FILES` | No | `12` | Maximum repository context files fetched per webhook PR review (clamped to `1..20`) |
+| `VERIFORGE_GITHUB_WEBHOOK_CONTEXT_MAX_FILE_BYTES` | No | `65536` | Maximum decoded byte size per fetched context file (64 KiB default; clamped to `1..100000`) |
+| `VERIFORGE_GITHUB_WEBHOOK_CONTEXT_MAX_TOTAL_BYTES` | No | `393280` | Maximum aggregate byte budget across fetched context files per PR review (384 KiB default; clamped to `1..1048576`) |
+| `VERIFORGE_GITHUB_WEBHOOK_CONTEXT_TIMEOUT` | No | `8s` | Independent timeout budget for fetching PR repository context from GitHub (clamped to `<= 30s`; fail-open on expiry) |
+| `VERIFORGE_GITHUB_WEBHOOK_TOKEN` | No | unset | Optional GitHub API bearer token enabling PR repository context enrichment on `POST /v1/webhooks/github` when context fetching is enabled (`POST /v1/webhooks/github-app` uses its installation token automatically) |
 | `VERIFORGE_EVAL_DATASET_MAX_ENTRIES` | No | `10000` | Cap on recorded eval dataset entries (`0` disables; invalid values fall back to the default; at the cap, further recordings receive 503) |
 | `VERIFORGE_EVAL_COMPARATOR_AUTHORS` | No | `coderabbitai[bot],devin-ai-integration[bot]` | Comma-separated external reviewer bots whose PR comments feed the bug bank |
 | `VERIFORGE_BUGBANK_ENABLED` | No | `false` locally, `true` in staging Compose | Flag enabling pre-model retrieval from the production bug bank (`1`, `true`, or `yes`, case-insensitive); binary/local default `false` injects nothing, while `docker-compose.staging.yml` defaults to `true` (overridable to `false` in the staging env) |
