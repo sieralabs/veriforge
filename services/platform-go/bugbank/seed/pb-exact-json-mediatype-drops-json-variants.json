@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-json-mediatype-drops-json-variants",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exact-json-mediatype-drops-json-variants",
+  "category": "api-contract",
+  "trigger": "Matching only application/json or +json suffix drops other JSON media types",
+  "guard_missing": "Include structured JSON variants like application/json-seq and application/jsonl",
+  "root_cause": "Matching only application/json or +json suffix drops structured JSON variants like application/jsonl.",
+  "example": "Replacing includes application/json with exact match drops editor highlighting for application/jsonl",
+  "fix_example": "if (mediaType === 'application/json' || mediaType?.endsWith('+json') || JSON_VARIANTS.has(mediaType))",
+  "trap": "Not a bug when non-standard JSON variants are intentionally handled as plain text.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PaloAltoNetworks/docusaurus-openapi-docs",
+    "pr_number": 1676,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sserrata (MIT); verbatim comment not stored. Source: https://github.com/PaloAltoNetworks/docusaurus-openapi-docs/pull/1676#discussion_r4405359125 at packages/docusaurus-theme-openapi-docs/src/theme/ApiExplorer/Body/index.tsx:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-acquires-lock-before-canceling-senders",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-acquires-lock-before-canceling-senders",
+  "category": "concurrency",
+  "trigger": "Close waits for exclusive lock while blocked sender holds shared lock waiting on cancel",
+  "guard_missing": "Signal session close before acquiring exclusive lock so blocked senders can exit",
+  "root_cause": "Close waits for an exclusive lock while a blocked sender holds a shared lock waiting on cancellation.",
+  "example": "Send queue fills, sender holds RLock waiting on ctx.Done, Close deadlocks acquiring Lock",
+  "fix_example": "Signal session closure before acquiring the exclusive lock so blocked senders can exit.",
+  "trap": "Senders never block while holding any lock that Close must acquire.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ThinkInAIXYZ/go-mcp",
+    "pr_number": 224,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jesse-engineer (MIT); verbatim comment not stored. Source: https://github.com/ThinkInAIXYZ/go-mcp/pull/224#discussion_r4905069050 at server/session/state.go:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

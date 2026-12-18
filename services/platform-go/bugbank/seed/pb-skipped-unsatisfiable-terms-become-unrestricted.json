@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-skipped-unsatisfiable-terms-become-unrestricted",
+  "bank": "production",
+  "language": "Go",
+  "class": "skipped-unsatisfiable-terms-become-unrestricted",
+  "category": "api-contract",
+  "trigger": "Converter skips unsatisfiable selector terms and returns nil when all skip.",
+  "guard_missing": "Return an explicit unsatisfiable error instead of nil for no restriction.",
+  "root_cause": "Skipping empty selector terms returns nil, making an unsatisfiable selector unrestricted.",
+  "example": "All selector terms are empty, returning nil so caller treats it unrestricted.",
+  "fix_example": "Return an explicit unsatisfiable error when selector terms yield zero valid topologies.",
+  "trap": "Caller treats nil return as matching nothing rather than unrestricted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-csi/external-snapshotter",
+    "pr_number": 1463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-csi/external-snapshotter/pull/1463#discussion_r4000035868 at pkg/sidecar-controller/snapshot_controller.go:478.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

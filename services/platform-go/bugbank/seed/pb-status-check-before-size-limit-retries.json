@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-status-check-before-size-limit-retries",
+  "bank": "production",
+  "language": "Go",
+  "class": "status-check-before-size-limit-retries",
+  "category": "error-handling",
+  "trigger": "HTTP handler checks status code before body size, classifying oversized errors as retryable.",
+  "guard_missing": "Enforce the body size limit before branching on HTTP status code.",
+  "root_cause": "Checking HTTP status before body size classifies oversized error responses as retryable instead of failing immediately.",
+  "example": "Returning retryable status error before checking `len(body) > maxBody` retries oversized 5xx responses.",
+  "fix_example": "Enforce the body size limit before branching on HTTP status code.",
+  "trap": "Intentional when error responses are exempt from the payload size limit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Notifiarr/notifiarr",
+    "pr_number": 1363,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Notifiarr/notifiarr/pull/1363#discussion_r3951827929 at pkg/update/check.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

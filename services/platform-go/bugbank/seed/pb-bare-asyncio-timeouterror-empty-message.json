@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-asyncio-timeouterror-empty-message",
+  "bank": "production",
+  "language": "Python",
+  "class": "bare-asyncio-timeouterror-empty-message",
+  "category": "error-handling",
+  "trigger": "An asyncio.wait_for timeout raises a bare TimeoutError with an empty string representation.",
+  "guard_missing": "Catch asyncio.TimeoutError and re-raise with a descriptive error message.",
+  "root_cause": "Bare asyncio.TimeoutError has an empty string representation, so interpolating it into user dialogs shows nothing.",
+  "example": "A UI dialog formats {e} from a bare asyncio.TimeoutError, displaying an empty message.",
+  "fix_example": "Catch asyncio.TimeoutError around wait_for and re-raise with a descriptive message chained via from e.",
+  "trap": "Not a bug when callers log type(e) or repr(e) rather than str(e).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sublimelsp/LSP",
+    "pr_number": 2942,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rchl (MIT); verbatim comment not stored. Source: https://github.com/sublimelsp/LSP/pull/2942#discussion_r4605252269 at plugin/core/sessions.py:1419.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

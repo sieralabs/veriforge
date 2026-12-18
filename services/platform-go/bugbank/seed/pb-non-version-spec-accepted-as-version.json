@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-version-spec-accepted-as-version",
+  "bank": "production",
+  "language": "Go",
+  "class": "non-version-spec-accepted-as-version",
+  "category": "security",
+  "trigger": "A dependency parser passes URLs, VCS refs, paths, or env vars into version parsing.",
+  "guard_missing": "No filter rejects non-version specifiers before storing them in the package version field.",
+  "root_cause": "Unfiltered URLs, VCS refs, paths, and env vars pass into version fields and leak into outbound queries.",
+  "example": "A Pipfile dependency with embedded credentials in a git URL is serialized into outbound queries.",
+  "fix_example": "Filter out URLs, VCS refs, local paths, and env-var strings before calling version parsing.",
+  "trap": "Not a bug when the manifest format only permits literal version strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/osv-scalibr",
+    "pr_number": 2296,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by another-rex (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/osv-scalibr/pull/2296#discussion_r4780321407 at extractor/filesystem/language/python/pipfile/pipfile.go:108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

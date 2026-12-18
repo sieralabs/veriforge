@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lazy-static-phase-check-toctou-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lazy-static-phase-check-toctou-panic",
+  "category": "concurrency",
+  "trigger": "Checking lazy static phase before panicking read races with finalization.",
+  "guard_missing": "Use non-panicking init and try-read instead of separate phase check.",
+  "root_cause": "Checking phase().is_empty() before read() races with concurrent init and shutdown.",
+  "example": "One thread sees uninitialized phase, another finalizes it, causing a panic.",
+  "fix_example": "Use non-panicking init followed by try_read() instead of phase check.",
+  "trap": "Phase check and read occur atomically under the same lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-zenoh/zenoh",
+    "pr_number": 2858,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-zenoh/zenoh/pull/2858#discussion_r4740633587 at commons/zenoh-shm/src/lib.rs:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

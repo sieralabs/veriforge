@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-orphan-tool-result-trim-empties-window",
+  "bank": "production",
+  "language": "Python",
+  "class": "orphan-tool-result-trim-empties-window",
+  "category": "data-integrity",
+  "trigger": "Windowed compaction slices to size before trimming leading orphan tool-result messages.",
+  "guard_missing": "No extension of window back to include the preceding tool-call turn.",
+  "root_cause": "Slicing the window before trimming orphan tool results leaves an empty body when results exceed size.",
+  "example": "A turn issues N parallel tool calls with window <= N; trimming leaves nothing.",
+  "fix_example": "Extend the sliced window backward to include the preceding tool-call turn before trimming orphans.",
+  "trap": "Not a bug when window size exceeds the maximum parallel tool calls per turn.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "generative-computing/mellea",
+    "pr_number": 1923,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajbozarth (Apache-2.0); verbatim comment not stored. Source: https://github.com/generative-computing/mellea/pull/1923#discussion_r4917922714 at mellea/stdlib/context/compactor.py:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

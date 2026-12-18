@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wipe-length-omits-trailing-descriptor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wipe-length-omits-trailing-descriptor",
+  "category": "security",
+  "trigger": "Entry erasure computes wipe length from payload size instead of the full record span.",
+  "guard_missing": "Include trailing metadata descriptors in the byte count passed to the overwrite loop.",
+  "root_cause": "Wipe length uses compressed payload size instead of data_end, leaving trailing descriptor bytes unoverwritten.",
+  "example": "Wiping only header and compressed payload leaves the trailing 16-byte data descriptor on disk.",
+  "fix_example": "Compute wipe_len = data_end.checked_sub(header_start)? so the overwrite loop covers header, payload, and descriptor.",
+  "trap": "Not a bug when the entry format has no trailing descriptor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zip-rs/zip2",
+    "pr_number": 1343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ByGh00st (MIT); verbatim comment not stored. Source: https://github.com/zip-rs/zip2/pull/1343#discussion_r4646573660 at src/write.rs:494.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-auth-fallback-omitted-from-rewriter",
+  "bank": "production",
+  "language": "Go",
+  "class": "cli-auth-fallback-omitted-from-rewriter",
+  "category": "api-contract",
+  "trigger": "An enterprise host relies on CLI auth fallback rather than an environment token.",
+  "guard_missing": "Resolve the CLI token for URL rewriting or fail when no token exists.",
+  "root_cause": "auth.host.Token is empty for enterprise hosts without token-env, so source URL rewriting skips gh CLI auth.",
+  "example": "HTTP downloads authenticate via gh CLI, while git source clones silently lack credentials.",
+  "fix_example": "Resolve the gh CLI token for enterprise hosts before URL rewriting, or fail loudly when no token exists.",
+  "trap": "Not a bug if git source URLs are handled by a separate credential helper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashapp/hermit",
+    "pr_number": 605,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alecthomas (Apache-2.0); verbatim comment not stored. Source: https://github.com/cashapp/hermit/pull/605#discussion_r3809228483 at app/main.go:280.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

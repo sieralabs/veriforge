@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disabled-control-loses-focus-restoration",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "disabled-control-loses-focus-restoration",
+  "category": "ui-state",
+  "trigger": "Disabling controls during async save moves focus to body, breaking containment checks.",
+  "guard_missing": "Record focus restoration intent before disabling or treat document.body as eligible.",
+  "root_cause": "Disabling controls moves focus to document.body, causing success handler to skip focus restoration.",
+  "example": "Saving disables submit button, moving focus to body, skipping completion focus restoration.",
+  "fix_example": "Treat document.body as eligible for focus restoration on save success, matching error path.",
+  "trap": "Controls stay enabled during save or focus restores unconditionally on close.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/464#discussion_r4545569708 at src/features/automations/ui/LocalScheduleCronEditor.tsx:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

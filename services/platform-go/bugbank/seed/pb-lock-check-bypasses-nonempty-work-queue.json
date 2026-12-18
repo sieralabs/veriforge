@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-check-bypasses-nonempty-work-queue",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lock-check-bypasses-nonempty-work-queue",
+  "category": "concurrency",
+  "trigger": "A request dispatcher checks only whether a lock is held before bypassing the queue.",
+  "guard_missing": "No check for pending or in-flight items already waiting in the queue.",
+  "root_cause": "Dispatch gate checks only whether a lock is held, letting new requests overtake queued items when the lock is free.",
+  "example": "A new message arrives while the queue runner polls, overtaking earlier queued messages.",
+  "fix_example": "Check both queue non-emptiness and lock state before bypassing the queue for direct dispatch.",
+  "trap": "Queue emptiness is checked atomically under the same lock before direct dispatch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "librefang/librefang",
+    "pr_number": 8887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houko (MIT); verbatim comment not stored. Source: https://github.com/librefang/librefang/pull/8887#discussion_r4924278896 at crates/librefang-kernel/src/kernel/turn_queue_runner.rs:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

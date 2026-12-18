@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-user-args-appended-after-required-flags",
+  "bank": "production",
+  "language": "Go",
+  "class": "user-args-appended-after-required-flags",
+  "category": "security",
+  "trigger": "User-supplied CLI flags are appended after system-required flags in a command",
+  "guard_missing": "Reject reserved flags in user input or append system-required flags last",
+  "root_cause": "Appending user-supplied CLI flags after system-required flags allows user input to override protected settings.",
+  "example": "User server args override the audit log path while the sidecar tails the original",
+  "fix_example": "Reject reserved flags in user input or append system-required flags after user-supplied arguments.",
+  "trap": "When user-supplied flags are explicitly intended to override default system flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/k3k",
+    "pr_number": 1381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/k3k/pull/1381#discussion_r4478542840 at pkg/controller/cluster/server/server.go:563.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

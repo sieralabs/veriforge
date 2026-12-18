@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-watcher-restarted-by-heartbeat-after-exit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "watcher-restarted-by-heartbeat-after-exit",
+  "category": "resource-lifecycle",
+  "trigger": "Process exits leaving stale request state while heartbeat still enables watcher",
+  "guard_missing": "Stop watcher on process exit and gate enablement on active process status",
+  "root_cause": "Process exits leaving stale request state while heartbeat still enables the consent watcher.",
+  "example": "Managed process exits without cleanup, heartbeat restarts watcher, stale offer blocks next session",
+  "fix_example": "Stop watcher on process exit and gate enablement on active process status.",
+  "trap": "Process exit synchronously cleans up all pending request state before heartbeat fires.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2017#discussion_r4811597212 at src/interactive/manager.ts:1908.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filename-validator-allows-windows-reserved-names",
+  "bank": "production",
+  "language": "Python",
+  "class": "filename-validator-allows-windows-reserved-names",
+  "category": "api-contract",
+  "trigger": "Validating filenames with only character regex and trailing space or dot checks",
+  "guard_missing": "Rejecting Windows reserved device names like CON, NUL, and COM1 before first dot",
+  "root_cause": "Regex and trailing-character checks allow Windows reserved device names like CON or NUL.txt that fail on Windows.",
+  "example": "Filename validator accepts \"CON\" or \"NUL.txt\", causing file creation to fail on Windows",
+  "fix_example": "Reject case-insensitive Windows reserved device names by checking the stem before the first dot.",
+  "trap": "Not a bug when the application targets only POSIX filesystems.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "birdnet-team/BirdNET-Analyzer",
+    "pr_number": 955,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/birdnet-team/BirdNET-Analyzer/pull/955#discussion_r3594490340 at birdnet_analyzer/settings.py:232.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

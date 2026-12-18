@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-match-conflates-distinct-variants",
+  "bank": "production",
+  "language": "Python",
+  "class": "prefix-match-conflates-distinct-variants",
+  "category": "api-contract",
+  "trigger": "String startswith prefix check matches a longer variant name requiring different handling.",
+  "guard_missing": "Match exact variant names or check the longer variant before the prefix.",
+  "root_cause": "Using startswith(\"cross_entropy\") matches \"cross_entropy_lambda\" too, routing a distinct objective into wrong post-transform.",
+  "example": "Checking objective.startswith(\"cross_entropy\") routes \"cross_entropy_lambda\" into the wrong post-transform.",
+  "fix_example": "elif objective == \"cross_entropy\" and operator.type == \"Classifier\": apply_softmax()",
+  "trap": "All strings sharing the prefix intentionally share the same handling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "onnx/onnxmltools",
+    "pr_number": 804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/onnx/onnxmltools/pull/804#discussion_r4220895399 at onnxmltools/convert/lightgbm/operator_converters/LightGbm.py:627.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

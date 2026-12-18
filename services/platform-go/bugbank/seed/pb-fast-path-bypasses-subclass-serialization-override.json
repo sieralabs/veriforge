@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fast-path-bypasses-subclass-serialization-override",
+  "bank": "production",
+  "language": "Python",
+  "class": "fast-path-bypasses-subclass-serialization-override",
+  "category": "api-contract",
+  "trigger": "A fast path skips calling to_dict() on a nested object when a field is None.",
+  "guard_missing": "No exact type check ensuring the object is not a subclass overriding to_dict().",
+  "root_cause": "Fast path skips to_dict() when transforms is None, bypassing subclass serialization overrides.",
+  "example": "A Recording subclass stripping a Path field in to_dict() fails during cut serialization.",
+  "fix_example": "Check type(obj) is BaseClass before taking the fast path; otherwise call obj.to_dict().",
+  "trap": "The nested object is an exact base class instance without custom serialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lhotse-speech/lhotse",
+    "pr_number": 1655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pzelasko (Apache-2.0); verbatim comment not stored. Source: https://github.com/lhotse-speech/lhotse/pull/1655#discussion_r4647303646 at lhotse/cut/data.py:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

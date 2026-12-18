@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-contravariant-callback-type-rejects-narrowed-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "contravariant-callback-type-rejects-narrowed-handler",
+  "category": "api-contract",
+  "trigger": "Exported function type alias uses broad parameter under strictFunctionTypes",
+  "guard_missing": "Bivariant method-signature syntax or generic parameter for narrowed handlers",
+  "root_cause": "Function type aliases enforce contravariant parameters, rejecting handlers with narrowed parameter subtypes.",
+  "example": "type Handler = (c: Base) => void fails TS2322 with (c: Narrow) => void",
+  "fix_example": "Use method-signature bivariance syntax for callback aliases so narrowed subtype handlers remain assignable.",
+  "trap": "Strict contravariance is intentionally desired to prevent incompatible subtype calls.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "firebase/superstatic",
+    "pr_number": 610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joehan (MIT); verbatim comment not stored. Source: https://github.com/firebase/superstatic/pull/610#discussion_r4528557590 at src/options.ts:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

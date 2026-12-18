@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-consuming-finalize-leaves-writer-reopenable",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-consuming-finalize-leaves-writer-reopenable",
+  "category": "resource-lifecycle",
+  "trigger": "Only the consuming close path marks the writer closed on finalization error.",
+  "guard_missing": "Mark the inner writer closed on error inside the shared finalize helper.",
+  "root_cause": "Closing the writer only in the consuming wrapper leaves non-consuming finalization callers able to reuse a corrupted writer.",
+  "example": "A failed non-consuming finish leaves the writer open, so Drop retries finalization.",
+  "fix_example": "Mark the inner writer closed on error directly inside the shared finalize helper.",
+  "trap": "Not a bug when non-consuming callers cannot leave the writer partially finalized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zip-rs/zip2",
+    "pr_number": 1376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ByGh00st (MIT); verbatim comment not stored. Source: https://github.com/zip-rs/zip2/pull/1376#discussion_r4785331646 at src/write.rs:1543.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

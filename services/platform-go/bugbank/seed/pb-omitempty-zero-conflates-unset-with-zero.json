@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitempty-zero-conflates-unset-with-zero",
+  "bank": "production",
+  "language": "Go",
+  "class": "omitempty-zero-conflates-unset-with-zero",
+  "category": "api-contract",
+  "trigger": "Removing a zero-to-default fallback on an omitempty integer field.",
+  "guard_missing": "Use a pointer type to distinguish an omitted field from an explicit zero.",
+  "root_cause": "Removing a zero-to-default fallback on an omitempty integer field silently changes omitted configs from 1 to 0.",
+  "example": "Existing configs omitting a page field deserialize as zero instead of defaulting to one.",
+  "fix_example": "Use a pointer type (*int) so omitted fields remain nil and distinct from explicit zero.",
+  "trap": "Zero is the intended default for all callers when the field is omitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana-infinity-datasource",
+    "pr_number": 1383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by adamyeats (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/grafana-infinity-datasource/pull/1383#discussion_r3624451946 at pkg/models/query.go:289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-close-callback-doubles-notification",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-close-callback-doubles-notification",
+  "category": "resource-lifecycle",
+  "trigger": "Exception handler closes started transport then unconditionally invokes close callback again.",
+  "guard_missing": "Check whether transport was actually started before invoking close callback.",
+  "root_cause": "Calling close callback unconditionally after transport.close() duplicates notifications when _teardown already invoked it.",
+  "example": "Calling close then on_close in except block fires on_close twice when transport started.",
+  "fix_example": "Invoke close callback in exception handler only when transport was never started.",
+  "trap": "Not a bug if transport was never started and close does not notify.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sublimelsp/LSP",
+    "pr_number": 2942,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rchl (MIT); verbatim comment not stored. Source: https://github.com/sublimelsp/LSP/pull/2942#discussion_r4657870481 at plugin/core/sessions.py:1415.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

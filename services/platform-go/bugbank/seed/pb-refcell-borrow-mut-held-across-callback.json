@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refcell-borrow-mut-held-across-callback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "refcell-borrow-mut-held-across-callback",
+  "category": "concurrency",
+  "trigger": "Callback invoked inside for-loop over RefCell::borrow_mut().drain(..) mutably borrows the same RefCell",
+  "guard_missing": "Drop the RefMut guard each iteration using while let and pop instead of drain",
+  "root_cause": "Holding RefCell::borrow_mut across a callback panics if the callback mutably borrows the same RefCell.",
+  "example": "Iterating self.queue.borrow_mut().drain(..) while calling an event handler panics if the handler enqueues.",
+  "fix_example": "while let Some(ev) = self.queue.borrow_mut().pop_front() { handler.on_event(ev); }",
+  "trap": "Not a bug when the loop body cannot re-entrantly access or mutate the RefCell.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RustAudio/baseview",
+    "pr_number": 189,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by prokopyl (Apache-2.0); verbatim comment not stored. Source: https://github.com/RustAudio/baseview/pull/189#discussion_r1598891080 at src/macos/window.rs:449.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

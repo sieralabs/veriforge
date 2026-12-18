@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ipv6-brackets-preserved-when-split-fails",
+  "bank": "production",
+  "language": "Go",
+  "class": "ipv6-brackets-preserved-when-split-fails",
+  "category": "api-contract",
+  "trigger": "Portless bracketed IPv6 literal like [::1] is passed to host-port normalization.",
+  "guard_missing": "Fallback after SplitHostPort failure does not strip brackets before calling JoinHostPort.",
+  "root_cause": "Portless bracketed IPv6 literal fails SplitHostPort, so JoinHostPort double-brackets it as [[::1]]:80.",
+  "example": "normalizeAuthority(\"[::1]\", \"http\") produces \"[[::1]]:80\", breaking trusted authority matching.",
+  "fix_example": "Strip surrounding brackets from host after SplitHostPort fails before calling net.JoinHostPort.",
+  "trap": "Not a bug when callers always pass unbracketed bare IPv6 addresses without ports.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/model-runner",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/model-runner/pull/1053#discussion_r4677111316 at pkg/distribution/oci/remote/transport.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

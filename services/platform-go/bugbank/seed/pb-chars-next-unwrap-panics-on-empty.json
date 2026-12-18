@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chars-next-unwrap-panics-on-empty",
+  "bank": "production",
+  "language": "Rust",
+  "class": "chars-next-unwrap-panics-on-empty",
+  "category": "error-handling",
+  "trigger": "Calling chars().next().unwrap() on a line string panics when the string is empty",
+  "guard_missing": "Pattern match chars().next() against Some(...) instead of calling unwrap()",
+  "root_cause": "Calling .unwrap() on content.chars().next() panics whenever the current line is empty.",
+  "example": "An outdent command calls content.chars().next().unwrap(), panicking whenever the cursor is on an empty line",
+  "fix_example": "if content.chars().next() == Some('\\t') {",
+  "trap": "Not a bug when the string is proven non-empty by an earlier check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jmacdonald/amp",
+    "pr_number": 142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jmacdonald (NOASSERTION); verbatim comment not stored. Source: https://github.com/jmacdonald/amp/pull/142#discussion_r275099703 at src/commands/buffer.rs:423.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

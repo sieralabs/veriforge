@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mustcompile-panics-on-user-regex",
+  "bank": "production",
+  "language": "Go",
+  "class": "mustcompile-panics-on-user-regex",
+  "category": "error-handling",
+  "trigger": "Calling regexp.MustCompile on user-configured patterns panics when an invalid regex is supplied.",
+  "guard_missing": "Use regexp.Compile and return the parse error instead of panicking.",
+  "root_cause": "Calling regexp.MustCompile on user-configured exclude patterns panics the process when an invalid regex is supplied.",
+  "example": "A config exclude list with an unclosed bracket crashes the tool via MustCompile.",
+  "fix_example": "Use regexp.Compile and return (*regexp.Regexp, error) to the caller instead of panicking.",
+  "trap": "When the regex string is a compile-time constant or already validated before compilation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "editorconfig-checker/editorconfig-checker",
+    "pr_number": 488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ccoVeille (MIT); verbatim comment not stored. Source: https://github.com/editorconfig-checker/editorconfig-checker/pull/488#discussion_r2311912998 at pkg/config/config.go:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

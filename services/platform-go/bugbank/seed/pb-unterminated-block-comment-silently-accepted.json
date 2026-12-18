@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unterminated-block-comment-silently-accepted",
+  "bank": "production",
+  "language": "Python",
+  "class": "unterminated-block-comment-silently-accepted",
+  "category": "api-contract",
+  "trigger": "A JSONC parser encounters an opening block comment without a closing delimiter.",
+  "guard_missing": "Preserve the unclosed comment text so the JSON parser rejects the syntax error.",
+  "root_cause": "Advancing index to text end on unterminated /* discards remaining input instead of letting json.loads reject it.",
+  "example": "Input with trailing unclosed /* discards the rest and parses without JSONDecodeError.",
+  "fix_example": "When end == -1 for /*, append text[i:] to output and break so json.loads raises JSONDecodeError.",
+  "trap": "Not a bug if the format specification allows unclosed block comments at EOF.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cisco-ai-defense/mcp-scanner",
+    "pr_number": 355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by harishsg999 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cisco-ai-defense/mcp-scanner/pull/355#discussion_r4864205242 at mcpscanner/config/config_parser.py:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

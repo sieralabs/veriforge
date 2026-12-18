@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-restart-callback-calls-waitgroup-done-twice",
+  "bank": "production",
+  "language": "Go",
+  "class": "restart-callback-calls-waitgroup-done-twice",
+  "category": "concurrency",
+  "trigger": "A restartable worker invokes its startup WaitGroup Done callback on every retry attempt.",
+  "guard_missing": "Wrap the WaitGroup Done call in `sync.Once` so restarts cannot decrement twice.",
+  "root_cause": "A restartable listener invokes `wg.Done()` on every restart, decrementing the WaitGroup below zero.",
+  "example": "A supervised listener restarts after an accept error, calls `wg.Done()` again, and panics.",
+  "fix_example": "Wrap `wg.Done` in `sync.Once`: `var once sync.Once; notify := func() { once.Do(wg.Done) }`.",
+  "trap": "Not a bug if WaitGroup is incremented per restart or guarded by `sync.Once`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "folbricht/routedns",
+    "pr_number": 652,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by folbricht (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/folbricht/routedns/pull/652#discussion_r3992923461 at cmd/routedns/main.go:513.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

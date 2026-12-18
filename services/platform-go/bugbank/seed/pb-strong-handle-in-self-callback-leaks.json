@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strong-handle-in-self-callback-leaks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "strong-handle-in-self-callback-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Installing a callback that captures a strong handle to its owning entity.",
+  "guard_missing": "Downgrade the captured handle to a weak reference inside the callback.",
+  "root_cause": "Hover callback captures a strong entity handle and is stored on that entity, forming a reference cycle.",
+  "example": "An entity stores a hover listener closure that clones the strong Entity handle, forming a cycle.",
+  "fix_example": "Downgrade the captured handle to a weak reference and handle missing entities gracefully.",
+  "trap": "Not a bug when the callback is explicitly cleared on entity teardown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "longbridge/gpui-kit",
+    "pr_number": 3346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by huacnlee (NOASSERTION); verbatim comment not stored. Source: https://github.com/longbridge/gpui-kit/pull/3346#discussion_r4166372906 at crates/shell/src/input_tokens.rs:343.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resolution-error-fails-open-optout",
+  "bank": "production",
+  "language": "Go",
+  "class": "resolution-error-fails-open-optout",
+  "category": "error-handling",
+  "trigger": "A template resolution error causes webhook filtering to fail open, ignoring opt-out.",
+  "guard_missing": "Inspect the raw unexpanded resource for explicit opt-out settings before failing open.",
+  "root_cause": "Template resolution errors cause webhook filtering to fail open, ignoring the job's explicit opt-out.",
+  "example": "A broken templateRef causes GetRenovateJob to error, triggering a job with triggerOnEvent: {} anyway.",
+  "fix_example": "Inspect the raw unexpanded resource for explicit opt-out settings before failing open.",
+  "trap": "Not a bug if failing open is documented and no raw opt-out exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mogenius/renovate-operator",
+    "pr_number": 863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukashankeln (MIT); verbatim comment not stored. Source: https://github.com/mogenius/renovate-operator/pull/863#discussion_r4784936057 at src/webhook/server.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-render-time-async-loader-orphans-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "render-time-async-loader-orphans-rejection",
+  "category": "concurrency",
+  "trigger": "An async loader that evicts failed cache entries is called during render",
+  "guard_missing": "Missing mount-scoped memoization so re-renders do not spawn unconsumed promises",
+  "root_cause": "Calling a cache-evicting async loader during render spawns unconsumed promises with unhandled rejections.",
+  "example": "Each render starts a new import() after cache eviction, leaving rejections unhandled",
+  "fix_example": "Memoize the loader call with useMemo(..., [dep]) so re-renders reuse the mount-time promise.",
+  "trap": "Not a bug if the loader permanently caches rejected promises across renders.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-ui",
+    "pr_number": 7159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bobbor (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-ui/pull/7159#discussion_r4258665278 at packages/react-geo/src/components/MapView/MapView.tsx:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-scanner-ignores-comments",
+  "bank": "production",
+  "language": "Go",
+  "class": "string-scanner-ignores-comments",
+  "category": "api-contract",
+  "trigger": "Source text contains an unmatched quote character inside a line or block comment",
+  "guard_missing": "Skipping comment tokens before tracking string literal quote state",
+  "root_cause": "celBindingShorthand tracks quotes without skipping // or /* ... */ comments, so comment quotes corrupt string state.",
+  "example": "Rewriting tokens outside quotes treats quote inside block comment as unclosed string literal",
+  "fix_example": "Skip // line comments and /* ... */ block comments before checking quote characters.",
+  "trap": "Not a bug for languages or DSLs that do not support comments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kyverno/chainsaw",
+    "pr_number": 2769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kyverno/chainsaw/pull/2769#discussion_r4813580948 at pkg/expressions/parse.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

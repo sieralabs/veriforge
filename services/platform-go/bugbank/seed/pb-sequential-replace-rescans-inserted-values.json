@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequential-replace-rescans-inserted-values",
+  "bank": "production",
+  "language": "Python",
+  "class": "sequential-replace-rescans-inserted-values",
+  "category": "api-contract",
+  "trigger": "Template rendering chains sequential replace calls where values contain later placeholders.",
+  "guard_missing": "Use single-pass template substitution so inserted values are not rescanned.",
+  "root_cause": "Sequential replace calls rescan inserted values, corrupting text with later placeholders.",
+  "example": "Replacing [title] with text containing [body] lets [body] replace corrupt it.",
+  "fix_example": "re.sub(r\"\\[(\\w+)\\]\", lambda m: mapping.get(m.group(0), m.group(0)), template)",
+  "trap": "Inserted values are escaped or guaranteed free of later placeholders.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "onnx/onnxmltools",
+    "pr_number": 817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/onnx/onnxmltools/pull/817#discussion_r4661954449 at onnxmltools/utils/visualize.py:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

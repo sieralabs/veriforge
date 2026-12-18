@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sibling-constructors-omit-null-preserving-cast",
+  "bank": "production",
+  "language": "Python",
+  "class": "sibling-constructors-omit-null-preserving-cast",
+  "category": "data-integrity",
+  "trigger": "Sibling data constructors call `astype` without the primary constructor's null-restoration logic.",
+  "guard_missing": "No shared helper preserving nulls across all constructors performing string casts.",
+  "root_cause": "Sibling constructors call `astype` without null restoration, turning nulls into literal strings on older pandas.",
+  "example": "`from_dict` and `from_numpy` cast `None` to `\"None\"` while `from_dicts` restores nulls.",
+  "fix_example": "Extract shared helper restoring original nulls after `astype` and call it in all constructors.",
+  "trap": "When the underlying backend already preserves nulls during `astype`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "narwhals-dev/narwhals",
+    "pr_number": 4303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FBruzzesi (MIT); verbatim comment not stored. Source: https://github.com/narwhals-dev/narwhals/pull/4303#discussion_r4969529945 at src/narwhals/_pandas_like/dataframe.py:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

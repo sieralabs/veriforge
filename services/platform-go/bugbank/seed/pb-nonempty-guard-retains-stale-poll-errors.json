@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonempty-guard-retains-stale-poll-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonempty-guard-retains-stale-poll-errors",
+  "category": "error-handling",
+  "trigger": "Poll loop exits with terminal error and empty per-attempt error slice",
+  "guard_missing": "Unconditionally overwriting previous attempt error slice on each poll iteration",
+  "root_cause": "Guarding lastErrs = errs with len(errs) != 0 preserves stale errors from earlier poll attempts.",
+  "example": "Guarding lastErrors assignment with non-empty check preserves stale errors from earlier poll",
+  "fix_example": "Assign lastErrs = errs unconditionally on each poll attempt.",
+  "trap": "Not a bug if callers intend to accumulate errors across all attempts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kyverno/chainsaw",
+    "pr_number": 2804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kyverno/chainsaw/pull/2804#discussion_r4952253807 at pkg/engine/operations/assert/operation.go:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-match-ignores-query-and-fragment",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-match-ignores-query-and-fragment",
+  "category": "api-contract",
+  "trigger": "Matching a URL solely by path when query parameters or fragments are present",
+  "guard_missing": "Reject URLs with non-empty query strings or fragments before treating as asset paths",
+  "root_cause": "Matching only the parsed URL path accepts URLs with query strings or fragments and silently discards them.",
+  "example": "Signed URL /releases/v1/tool.tgz?sig=abc matches the asset path and drops signature",
+  "fix_example": "Reject URLs with non-empty query or fragment: `if u.RawQuery != \"\" || u.Fragment != \"\" { return nil, false }`.",
+  "trap": "When query parameters and fragments are intentionally ignored or forwarded downstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashapp/hermit",
+    "pr_number": 605,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alecthomas (Apache-2.0); verbatim comment not stored. Source: https://github.com/cashapp/hermit/pull/605#discussion_r3809228498 at cache/github.go:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-page-fetch-truncates-paginated-results",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-page-fetch-truncates-paginated-results",
+  "category": "api-contract",
+  "trigger": "API list endpoint returns more items than one page and caller never paginates",
+  "guard_missing": "Pagination loop or auto-pagination iterator over all result pages",
+  "root_cause": "Calling a paginated list endpoint once without iterating pages silently truncates results past the first page.",
+  "example": "Calling listLineItems once without following has_more silently drops items beyond the first 100",
+  "fix_example": "Use an auto-pagination iterator or loop over all pages until no more items remain.",
+  "trap": "The endpoint is guaranteed to return all items in one response.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stripe/sync-engine",
+    "pr_number": 172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kevcodez (Apache-2.0); verbatim comment not stored. Source: https://github.com/stripe/sync-engine/pull/172#discussion_r2348000318 at packages/sync-engine/src/stripeSync.ts:1363.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

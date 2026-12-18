@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exists-and-chmod-follows-symlink",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exists-and-chmod-follows-symlink",
+  "category": "security",
+  "trigger": "Checking path existence then calling chmod without rejecting symlinks or non-directories.",
+  "guard_missing": "Use symlink-safe metadata checks and create directories with restrictive mode atomically.",
+  "root_cause": "exists() follows symlinks and chmods targets, while create_dir leaves a brief permissive-permissions window.",
+  "example": "Calling exists() then set_permissions(0o700) chmods a symlink target and writes elsewhere.",
+  "fix_example": "Reject symlinks via symlink_metadata, verify directory type, and create directories atomically with 0700 mode.",
+  "trap": "Not a bug when following symlinks to an existing directory is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mario-eth/soldeer",
+    "pr_number": 375,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mario-eth/soldeer/pull/375#discussion_r3800869386 at crates/core/src/utils.rs:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

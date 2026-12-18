@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-load-then-store-clobbers-replacement",
+  "bank": "production",
+  "language": "Go",
+  "class": "load-then-store-clobbers-replacement",
+  "category": "concurrency",
+  "trigger": "Concurrent handler loads old ID, compares, then stores empty string after another request replaced it",
+  "guard_missing": "Use atomic CompareAndSwap or hold mutex across check and clear",
+  "root_cause": "Non-atomic load, compare, and store lets a stale 404 handler erase a newly initialized session ID.",
+  "example": "Request A reads old session, B replaces it, A stores empty string erasing B",
+  "fix_example": "Use atomic CompareAndSwap or hold a mutex across checking and clearing the session ID.",
+  "trap": "Session updates and clears are serialized under the same mutex.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ThinkInAIXYZ/go-mcp",
+    "pr_number": 211,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jesse-engineer (MIT); verbatim comment not stored. Source: https://github.com/ThinkInAIXYZ/go-mcp/pull/211#discussion_r4835240161 at transport/streamable_http_client.go:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

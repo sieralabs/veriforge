@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-container-unwrap-drops-sibling-children",
+  "bank": "production",
+  "language": "Go",
+  "class": "container-unwrap-drops-sibling-children",
+  "category": "data-integrity",
+  "trigger": "Normalizing a nested container extracts one child and discards all other sibling children",
+  "guard_missing": "Preserve or migrate remaining sibling children when unwrapping a container",
+  "root_cause": "Rebuilding children from only esds and non-wave boxes silently discards sibling metadata and channel-layout boxes inside wave.",
+  "example": "Unwrapping a container box to hoist one child drops metadata and channel-layout sibling boxes",
+  "fix_example": "Hoist non-frma sibling children alongside esds, or return an error when unexpected children exist.",
+  "trap": "The container holds only the extracted child by specification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eyevinn/mp4ff",
+    "pr_number": 556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tobbee (MIT); verbatim comment not stored. Source: https://github.com/Eyevinn/mp4ff/pull/556#discussion_r3874171605 at mp4/audiosamplentry.go:549.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

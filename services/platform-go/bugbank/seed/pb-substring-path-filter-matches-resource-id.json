@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-path-filter-matches-resource-id",
+  "bank": "production",
+  "language": "Python",
+  "class": "substring-path-filter-matches-resource-id",
+  "category": "api-contract",
+  "trigger": "SQL LIKE substring filter excludes a path segment that can also appear as ID.",
+  "guard_missing": "Match target path segment structurally at its expected position instead of using wildcards.",
+  "root_cause": "Filtering paths with NOT LIKE '%/history/%' matches resource IDs named history, hiding valid permissions.",
+  "example": "NOT LIKE '%/history/%' hides permissions on '/buckets/history/collections/c'.",
+  "fix_example": "Match history segment structurally at its expected path position instead of substring wildcards.",
+  "trap": "Not a bug when matched segment is reserved and disallowed as a resource ID.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kinto/kinto",
+    "pr_number": 3788,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Kinto/kinto/pull/3788#discussion_r3984490592 at kinto/core/permission/postgresql/__init__.py:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

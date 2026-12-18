@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hedge-returns-degraded-response-preempts-inflight",
+  "bank": "production",
+  "language": "Go",
+  "class": "hedge-returns-degraded-response-preempts-inflight",
+  "category": "concurrency",
+  "trigger": "Hedged request returns a soft error while another request is in flight.",
+  "guard_missing": "Hold degraded responses while sibling hedged requests remain pending.",
+  "root_cause": "Returning fast SERVFAIL immediately preempts an in-flight primary that would succeed.",
+  "example": "Fast hedged backend returns SERVFAIL and cancels a slower succeeding primary.",
+  "fix_example": "Hold degraded responses while siblings are in flight; return only if all fail.",
+  "trap": "No other hedged requests are in flight or response is a success.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "folbricht/routedns",
+    "pr_number": 723,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by folbricht (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/folbricht/routedns/pull/723#discussion_r4915628103 at loadbalance.go:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-diagnostic-hook-skips-suppressed-lint",
+  "bank": "production",
+  "language": "Rust",
+  "class": "diagnostic-hook-skips-suppressed-lint",
+  "category": "api-contract",
+  "trigger": "Analysis relies on emitted lint diagnostic when lint is suppressed or allowed",
+  "guard_missing": "Force-enable the lint during analysis or warn when lint is suppressed",
+  "root_cause": "Relying on emitted lint diagnostics silently skips analysis when -Awarnings or allow attributes suppress the lint.",
+  "example": "Collecting unused_unsafe spans via diagnostic hook misses blocks when -Awarnings or allow attribute suppresses emission.",
+  "fix_example": "Force-enable the target lint during analysis or emit an error when the lint is suppressed.",
+  "trap": "Valid when the tool intentionally respects user lint-suppression settings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "immunant/c2rust",
+    "pr_number": 1998,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ahomescu (NOASSERTION); verbatim comment not stored. Source: https://github.com/immunant/c2rust/pull/1998#discussion_r4837433308 at c2rust-refactor/src/transform/retype.rs:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-skip-sentinel-triggers-chained-callbacks",
+  "bank": "production",
+  "language": "Python",
+  "class": "skip-sentinel-triggers-chained-callbacks",
+  "category": "ui-state",
+  "trigger": "Returning a skip sentinel on cancel preserves state but runs chained callbacks",
+  "guard_missing": "Missing explicit cancellation state checked by downstream callbacks to skip execution",
+  "root_cause": "Returning gr.skip() on dialog cancellation preserves prior state but still executes chained .then callbacks.",
+  "example": "Cancelling file dialog returns gr.skip(), yet chained .then callbacks still clear player",
+  "fix_example": "Pass a dedicated request state set to None on cancel and have downstream callbacks skip.",
+  "trap": "Not a bug if the framework aborts chained callbacks on skip sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "birdnet-team/BirdNET-Analyzer",
+    "pr_number": 1043,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/birdnet-team/BirdNET-Analyzer/pull/1043#discussion_r4573973389 at birdnet_analyzer/gui/single_file.py:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

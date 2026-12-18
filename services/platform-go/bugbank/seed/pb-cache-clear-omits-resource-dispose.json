@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-clear-omits-resource-dispose",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-clear-omits-resource-dispose",
+  "category": "resource-lifecycle",
+  "trigger": "Clearing a cache of GPU or native objects drops references without calling dispose.",
+  "guard_missing": "Missing explicit disposal of each cached resource before clearing the collection.",
+  "root_cause": "Clearing a cache of native GPU objects without disposing them leaks underlying WebGL buffers.",
+  "example": "Clearing a BufferGeometry map on topology change leaks allocated WebGL buffers.",
+  "fix_example": "Iterate over cached entries and call dispose on each resource before clearing the collection.",
+  "trap": "Not a bug when cached values are pure managed objects without native resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reaviz/reagraph",
+    "pr_number": 396,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/reaviz/reagraph/pull/396#discussion_r2658023177 at src/symbols/edges/useEdgeGeometry.ts:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

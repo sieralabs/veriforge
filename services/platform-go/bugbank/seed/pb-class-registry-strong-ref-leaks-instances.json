@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-class-registry-strong-ref-leaks-instances",
+  "bank": "production",
+  "language": "Python",
+  "class": "class-registry-strong-ref-leaks-instances",
+  "category": "resource-lifecycle",
+  "trigger": "A class registry stores strong instance references that are dropped without cleanup",
+  "guard_missing": "Using weakref.ref for registry entries and pruning dead references during cleanup",
+  "root_cause": "Strong instance references in a class registry prevent garbage collection when instances are dropped without cleanup.",
+  "example": "Class dict stores (instance, method) tuples, keeping dropped instances and connection pools alive",
+  "fix_example": "Store weakref.ref(instance) in the registry and prune dead references during cleanup.",
+  "trap": "Not a bug when instances are singletons or cleaned up via context manager.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/python-client",
+    "pr_number": 1404,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mykola-mokhnach (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/python-client/pull/1404#discussion_r4899040720 at appium/webdriver/webdriver.py:246.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

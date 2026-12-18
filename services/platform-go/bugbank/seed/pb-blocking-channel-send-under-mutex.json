@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-channel-send-under-mutex",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocking-channel-send-under-mutex",
+  "category": "concurrency",
+  "trigger": "A mutex-guarded function performs an unbounded blocking send to a bounded channel.",
+  "guard_missing": "Use a non-blocking select with timeout or release the mutex before sending.",
+  "root_cause": "Holding a mutex while performing an unbounded blocking channel send stalls all callers if the consumer slows.",
+  "example": "A notification handler locks a mutex and blocks on channel send when the consumer stalls.",
+  "fix_example": "Release the mutex before sending, or use a non-blocking select with timeout or drop.",
+  "trap": "The send uses a select default branch or context timeout outside the lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/amazon-eks-pod-identity-webhook",
+    "pr_number": 242,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by haoranleo (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/amazon-eks-pod-identity-webhook/pull/242#discussion_r1909556326 at pkg/cache/notifications.go:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

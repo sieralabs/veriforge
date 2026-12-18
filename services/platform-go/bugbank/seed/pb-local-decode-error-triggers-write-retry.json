@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-decode-error-triggers-write-retry",
+  "bank": "production",
+  "language": "Python",
+  "class": "local-decode-error-triggers-write-retry",
+  "category": "error-handling",
+  "trigger": "A local response decode failure triggers a write retry after operation success.",
+  "guard_missing": "Treat local response-parsing errors as non-retriable when retry limit is zero.",
+  "root_cause": "Local decode errors (`ERR_JSON`, `ERR_PAYLOAD`) are absent from the zero-retry guard, causing duplicate retries.",
+  "example": "A device applies a batch write but returns malformed JSON, causing client resend.",
+  "fix_example": "Add local response-parsing error codes to the zero-retry guard alongside connection and timeout errors.",
+  "trap": "Not a bug when the operation is strictly idempotent and safe to replay.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jasonacox/tinytuya",
+    "pr_number": 754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jasonacox/tinytuya/pull/754#discussion_r4534043449 at tinytuya/core/Device.py:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

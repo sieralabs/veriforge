@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-peer-existence-gate-skips-secondary-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "peer-existence-gate-skips-secondary-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Secondary resource deletion is gated on finding its peer resource still present",
+  "guard_missing": "Clean up the secondary resource even when the peer resource is already gone",
+  "root_cause": "Gating secondary cleanup on peer existence skips deleting the secondary resource when the peer is already gone.",
+  "example": "A controller skips deleting a cluster-scoped PV when the host PVC was already removed",
+  "fix_example": "Record controller ownership on the secondary resource so cleanup runs even if the peer is missing.",
+  "trap": "When the peer resource is the sole authoritative lock and never outlives the secondary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/k3k",
+    "pr_number": 1467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/k3k/pull/1467#discussion_r4913646756 at k3k-kubelet/controller/syncer/persistentvolumeclaims.go:108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

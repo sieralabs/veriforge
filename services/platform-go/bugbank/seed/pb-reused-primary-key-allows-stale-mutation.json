@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reused-primary-key-allows-stale-mutation",
+  "bank": "production",
+  "language": "Python",
+  "class": "reused-primary-key-allows-stale-mutation",
+  "category": "data-integrity",
+  "trigger": "Deleting a record on SQLite without AUTOINCREMENT allows the next insert to reuse its ID.",
+  "guard_missing": "Missing monotonic primary key generation that prevents ID reuse after deletion.",
+  "root_cause": "Auto-increment without AUTOINCREMENT on SQLite reuses deleted primary keys, letting stale requests mutate new records.",
+  "example": "Deleting row 1 and inserting a new row reuses ID 1, so replaying DELETE removes it.",
+  "fix_example": "Use a monotonic primary key field that prevents ID reuse after row deletion.",
+  "trap": "Not a bug if IDs are UUIDs or never reused across deletions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roxy-wi/roxy-wi",
+    "pr_number": 457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aidaho12 (Apache-2.0); verbatim comment not stored. Source: https://github.com/roxy-wi/roxy-wi/pull/457#discussion_r4941164458 at app/modules/db/db_model.py:1466. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Aidaho12 (Apache-2.0); verbatim comment not stored. Source: https://github.com/roxy-wi/roxy-wi/pull/456#discussion_r4934847599 at app/modules/db/db_model.py:1454.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

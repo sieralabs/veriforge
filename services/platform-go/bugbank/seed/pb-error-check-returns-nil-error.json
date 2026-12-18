@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-check-returns-nil-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-check-returns-nil-error",
+  "category": "error-handling",
+  "trigger": "A fallible call returns a non-nil error and the error branch returns nil instead.",
+  "guard_missing": "Returning the captured error from the non-nil error check branch.",
+  "root_cause": "Error branch returns nil instead of the captured non-nil error, masking request failures.",
+  "example": "In Go, returning Response{}, nil inside if err != nil masks request failures as valid empty responses.",
+  "fix_example": "Return the captured err from the error check branch instead of nil.",
+  "trap": "When an error is intentionally ignored for a best-effort operation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "twitchdev/twitch-cli",
+    "pr_number": 283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Xemdo (Apache-2.0); verbatim comment not stored. Source: https://github.com/twitchdev/twitch-cli/pull/283#discussion_r1376701414 at internal/login/login_request.go:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

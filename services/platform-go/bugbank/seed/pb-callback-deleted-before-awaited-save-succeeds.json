@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callback-deleted-before-awaited-save-succeeds",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "callback-deleted-before-awaited-save-succeeds",
+  "category": "error-handling",
+  "trigger": "One-shot state save callback rejects due to a transient persistence failure.",
+  "guard_missing": "Caller deletes the callback before awaiting it and swallows the rejection.",
+  "root_cause": "One-shot save callback is deleted before awaiting and its rejection is swallowed, losing state.",
+  "example": "Deleting _saveAgentStateCallback before awaiting saveStateCb().catch(() => {}) loses state silently.",
+  "fix_example": "Await saveStateCb inside try/catch, delete only on success, and log errors on failure.",
+  "trap": "Not a bug when the callback is strictly best-effort and state is persisted elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bubblelabai/BubbleLab",
+    "pr_number": 339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bubblelabai/BubbleLab/pull/339#discussion_r3012268599 at packages/bubble-core/src/bubbles/service-bubble/ai-agent.ts:2302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chunk-split-reserializes-mutated-payload",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "chunk-split-reserializes-mutated-payload",
+  "category": "data-integrity",
+  "trigger": "Splitting an over-budget batch re-serializes live items after initial preparation.",
+  "guard_missing": "Snapshot serialized payloads before chunking or block item mutation.",
+  "root_cause": "Re-serializing live items during split omits values if callbacks mutated them.",
+  "example": "Header callback mutates a retained item, so unload chunks omit prepared values.",
+  "fix_example": "Snapshot serialized item payloads before chunking instead of re-serializing mutable objects.",
+  "trap": "Items are immutable or chunking slices the serialized byte buffer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/faro-web-sdk",
+    "pr_number": 2366,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eskirk (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/faro-web-sdk/pull/2366#discussion_r4575076798 at packages/web-sdk/src/transports/fetch/transport.ts:422.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

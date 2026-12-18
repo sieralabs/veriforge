@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-auto-policy-resolution-bypasses-monitoring",
+  "bank": "production",
+  "language": "Rust",
+  "class": "eager-auto-policy-resolution-bypasses-monitoring",
+  "category": "api-contract",
+  "trigger": "An automatic policy is resolved to a static value at startup",
+  "guard_missing": "Pass the unresolved Auto policy downstream so runtime monitor tracks environment changes",
+  "root_cause": "Resolving an automatic policy to a static value at startup bypasses downstream runtime route monitoring.",
+  "example": "Resolving Automatic voice interruption to AllowBargeIn at start disables speaker-switch muting",
+  "fix_example": "Forward the unresolved Auto policy variant so downstream monitors can react to environment changes.",
+  "trap": "Not a bug when the policy is documented as a one-time startup snapshot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/416#discussion_r4340209957 at src-tauri/src/commands/pocket_voice.rs:404.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

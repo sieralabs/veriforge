@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrapping-matcher-bypasses-optional-nil-handler",
+  "bank": "production",
+  "language": "Go",
+  "class": "unwrapping-matcher-bypasses-optional-nil-handler",
+  "category": "api-contract",
+  "trigger": "A type-unwrapping matcher runs before the optional-type handler, intercepting optional values without nil checks.",
+  "guard_missing": "Exclude optional types from the unwrapping matcher so nil-handling wrappers run first.",
+  "root_cause": "Type-unwrapping helper strips optionality before the optional-type handler runs, bypassing nil checks.",
+  "example": "Unwrapping optional references early bypasses nil checks and calls runtime comparison methods on nil.",
+  "fix_example": "if isOptional(propType) { return false }; unwrapExternalType(propType)",
+  "trap": "When the inner comparison method safely handles nil receivers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-service-operator",
+    "pr_number": 5892,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-service-operator/pull/5892#discussion_r4863372778 at v2/tools/generator/internal/comparisons/known_types.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

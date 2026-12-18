@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pem-encrypted-check-misses-proc-type",
+  "bank": "production",
+  "language": "Python",
+  "class": "pem-encrypted-check-misses-proc-type",
+  "category": "error-handling",
+  "trigger": "Detecting encrypted PEM private keys by checking only for BEGIN ENCRYPTED.",
+  "guard_missing": "Missing check for legacy OpenSSL Proc-Type: 4,ENCRYPTED PEM headers.",
+  "root_cause": "Encrypted key check only inspects BEGIN ENCRYPTED headers, missing legacy OpenSSL Proc-Type encrypted keys.",
+  "example": "Encrypted RSA or EC PEM keys with Proc-Type headers bypass the encrypted-key check.",
+  "fix_example": "Check for Proc-Type: 4,ENCRYPTED headers or catch password-required errors when loading the key.",
+  "trap": "Only PKCS#8 encrypted keys are accepted by the PEM parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mbillow/localthings",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JayChickenK (MIT); verbatim comment not stored. Source: https://github.com/mbillow/localthings/pull/392#discussion_r3971261415 at custom_components/localthings/config_flow.py:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

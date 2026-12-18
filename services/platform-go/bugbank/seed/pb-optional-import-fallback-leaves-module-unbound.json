@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-import-fallback-leaves-module-unbound",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-import-fallback-leaves-module-unbound",
+  "category": "error-handling",
+  "trigger": "Optional import fallback binds imported symbol to None but leaves parent module unbound",
+  "guard_missing": "Bind module name or alias exception types in the ImportError fallback block",
+  "root_cause": "The ImportError fallback binds FileVar = None but leaves gql unbound, raising NameError in exception handlers.",
+  "example": "Catching pkg.Error raises NameError when except ImportError only sets Sym = None",
+  "fix_example": "Alias the exception class in the try block and bind a fallback exception type or None in except.",
+  "trap": "Not a bug if the module name itself is never referenced at runtime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taverntesting/tavern",
+    "pr_number": 1024,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taverntesting/tavern/pull/1024#discussion_r3105668588 at tavern/_plugins/graphql/request.py:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-route-wait-omits-sibling-inspect-methods",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "route-wait-omits-sibling-inspect-methods",
+  "category": "concurrency",
+  "trigger": "Waiting for the active viewer route on one inspect method while sibling methods bypass it.",
+  "guard_missing": "Include all sibling methods that open views in the same route-readiness wait.",
+  "root_cause": "Waiting for the active route on one inspect method lets sibling methods dispatch to stale listeners.",
+  "example": "listview_view bypasses the route wait after Take Control, sending the table to the old window.",
+  "fix_example": "if (ROUTE_METHODS.has(request.method)) { await waitForActiveRoute(); }",
+  "trap": "Sibling methods do not open viewer panels or already route through the waited method.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2015,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2015#discussion_r4755723316 at src/interactive/backends/sessBackend.ts:231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

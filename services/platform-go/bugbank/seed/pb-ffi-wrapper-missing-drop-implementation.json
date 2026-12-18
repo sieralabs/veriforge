@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-wrapper-missing-drop-implementation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-wrapper-missing-drop-implementation",
+  "category": "resource-lifecycle",
+  "trigger": "A struct stores raw FFI pointers allocated by C without implementing Drop.",
+  "guard_missing": "Implement Drop to free all owned C FFI handles when the wrapper goes out of scope.",
+  "root_cause": "Wrapper struct stores raw C-allocated FFI pointers without Drop, leaking native memory.",
+  "example": "Window state struct holds raw xkb_state pointer without Drop, leaking native memory on close.",
+  "fix_example": "impl Drop for Wrapper { fn drop(&mut self) { unsafe { free_state(self.state); free_ctx(self.ctx); } } }",
+  "trap": "Pointers are non-owning borrows managed elsewhere, or intentionally leaked for process lifetime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RustAudio/baseview",
+    "pr_number": 210,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by prokopyl (Apache-2.0); verbatim comment not stored. Source: https://github.com/RustAudio/baseview/pull/210#discussion_r3408333750 at src/wrappers/xkbcommon.rs:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

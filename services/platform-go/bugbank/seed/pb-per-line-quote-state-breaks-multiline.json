@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-line-quote-state-breaks-multiline",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-line-quote-state-breaks-multiline",
+  "category": "api-contract",
+  "trigger": "A line-by-line lexer resets quote state per line, misclassifying tokens inside multiline strings.",
+  "guard_missing": "No carried-over string-delimiter state across physical lines before classifying syntax tokens.",
+  "root_cause": "Resetting quote state on every physical line misclassifies tokens inside multiline string literals as code.",
+  "example": "A multiline string opens on line one; line two has a brace that is treated as a block opener.",
+  "fix_example": "Carry string-delimiter state across physical lines when lexing multiline blocks.",
+  "trap": "Not a bug when the language syntax forbids multiline string literals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2050#discussion_r4901937584 at src/lineCache.ts:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

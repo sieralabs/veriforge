@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-check-discards-cached-query-data",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-check-discards-cached-query-data",
+  "category": "ui-state",
+  "trigger": "A query wrapper returns an empty array whenever query.isError is true during background refetches",
+  "guard_missing": "Retain last confirmed cached data on refetch errors and only empty when no data exists",
+  "root_cause": "Returning an empty list whenever query.isError is true discards valid cached data during background refetch failures.",
+  "example": "A transient monitor poll failure clears active monitors from the UI despite cached data",
+  "fix_example": "Return cached query.data when present and only fall back to empty when no data exists.",
+  "trap": "Not a bug when stale data is unsafe to display and errors must clear the view.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/447#discussion_r4415519127 at src/features/monitors/MonitorStatus.tsx:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-threshold-exit-ignores-negative-terms",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-threshold-exit-ignores-negative-terms",
+  "category": "data-integrity",
+  "trigger": "Exiting early when a running score exceeds a threshold ignores subsequent negative weight terms.",
+  "guard_missing": "Deferring the threshold check until all positive and negative terms are summed.",
+  "root_cause": "Exiting the loop early when the running score exceeds zero ignores subsequent negative weights.",
+  "example": "Returning a positive match mid-loop before subtracting later negative feature weights.",
+  "fix_example": "Accumulate all positive and negative weight terms before comparing the final score against the threshold.",
+  "trap": "All remaining unadded weights are guaranteed to be non-negative.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/budoux",
+    "pr_number": 426,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tushuhei (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/budoux/pull/426#discussion_r1431974876 at javascript/src/parser.ts:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

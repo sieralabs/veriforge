@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fig-clear-after-subplots-detaches-axes",
+  "bank": "production",
+  "language": "Python",
+  "class": "fig-clear-after-subplots-detaches-axes",
+  "category": "api-contract",
+  "trigger": "Calling fig.clear() immediately after plt.subplots() creates the figure and axes",
+  "guard_missing": "Passing clear=True to plt.subplots() without calling fig.clear() afterwards",
+  "root_cause": "Calling fig.clear() after plt.subplots() detaches the newly created axes, leaving subsequent draws blank.",
+  "example": "fig, axes = plt.subplots(...); fig.clear() detaches returned axes, leaving subsequent draws blank",
+  "fix_example": "Pass clear=True to plt.subplots() and remove the redundant fig.clear() call afterwards.",
+  "trap": "Not a bug when the caller intentionally discards and recreates axes manually.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "birdnet-team/BirdNET-Analyzer",
+    "pr_number": 930,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/birdnet-team/BirdNET-Analyzer/pull/930#discussion_r3505587584 at birdnet_analyzer/evaluation/assessment/plotting.py:289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

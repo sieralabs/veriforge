@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-scope-interval-leaks-timer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "module-scope-interval-leaks-timer",
+  "category": "resource-lifecycle",
+  "trigger": "A module-level setInterval runs unconditionally without storing or deduplicating the timer handle.",
+  "guard_missing": "Store the interval handle globally across reloads or clean up opportunistically.",
+  "root_cause": "Calling setInterval unconditionally at module scope creates a new uncleaned timer on every hot reload.",
+  "example": "A session store registers an unguarded setInterval at module load, leaking timers on hot reload.",
+  "fix_example": "Store the interval handle on globalThis to create it once, or clean up opportunistically.",
+  "trap": "Not a bug in single-instance long-lived processes without hot-reloading.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stripe/sync-engine",
+    "pr_number": 295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stripe/sync-engine/pull/295#discussion_r2978880156 at packages/dashboard/src/lib/sessions.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

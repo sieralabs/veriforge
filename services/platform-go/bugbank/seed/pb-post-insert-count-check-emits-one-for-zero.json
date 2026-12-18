@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-insert-count-check-emits-one-for-zero",
+  "bank": "production",
+  "language": "Rust",
+  "class": "post-insert-count-check-emits-one-for-zero",
+  "category": "api-contract",
+  "trigger": "A loop checks the item count limit only after inserting an element.",
+  "guard_missing": "Missing pre-insert count check at the top of the loop.",
+  "root_cause": "Loop checks the count limit after inserting an item, returning one key when count is zero.",
+  "example": "When count is zero, the first iteration inserts one item before checking len >= count.",
+  "fix_example": "Check output length against count at the top of the loop before inserting.",
+  "trap": "Zero count is rejected during input validation before entering the loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "massalabs/massa",
+    "pr_number": 5286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by peterjah (NOASSERTION); verbatim comment not stored. Source: https://github.com/massalabs/massa/pull/5286#discussion_r4069663976 at massa-execution-worker/src/datastore_scan.rs:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

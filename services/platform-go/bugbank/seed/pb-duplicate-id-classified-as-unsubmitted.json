@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-id-classified-as-unsubmitted",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duplicate-id-classified-as-unsubmitted",
+  "category": "error-handling",
+  "trigger": "Duplicate-request-ID error from wallet or server is classified as clean rejection.",
+  "guard_missing": "Treat duplicate-ID errors as already-submitted or ambiguous, blocking fresh-ID retry.",
+  "root_cause": "Classifying duplicate-ID errors as clean rejections lets users retry and submit duplicates.",
+  "example": "Bridge maps EIP-5792 error 5720 to rejection, allowing fresh-ID resubmission.",
+  "fix_example": "Remove duplicate-ID code from refused set so it falls through to unconfirmed-batch tracking.",
+  "trap": "Not a bug when duplicate ID belongs to an unrelated failed request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taikoxyz/taiko-mono",
+    "pr_number": 22507,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dantaik (NOASSERTION); verbatim comment not stored. Source: https://github.com/taikoxyz/taiko-mono/pull/22507#discussion_r4896915340 at packages/bridge-ui/src/libs/bridge/atomicSend.ts:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

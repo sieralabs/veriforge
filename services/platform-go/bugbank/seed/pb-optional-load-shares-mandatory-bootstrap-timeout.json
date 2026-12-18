@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-load-shares-mandatory-bootstrap-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-load-shares-mandatory-bootstrap-timeout",
+  "category": "concurrency",
+  "trigger": "Running an optional plugin load inside the same timeout budget as mandatory worker bootstrap.",
+  "guard_missing": "Separate bounded timeout or post-bootstrap phase for optional package loading.",
+  "root_cause": "Loading an optional plugin inside the mandatory bootstrap timeout can cause startup to fail.",
+  "example": "Slow optional package load consumes the entire bootstrap deadline, failing mandatory worker initialization.",
+  "fix_example": "await bootstrapWorker(); void loadOptionalPlugin().catch(logWarning);",
+  "trap": "Optional load has its own shorter timeout that cannot starve mandatory startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Fred-Wu (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2027#discussion_r4815433786 at src/interactive/backends/sessBackend.ts:290.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

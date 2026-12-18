@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-reset-skips-cleanup-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-reset-skips-cleanup-check",
+  "category": "resource-lifecycle",
+  "trigger": "Fallback resets config map to empty before a later cleanup branch checks its key.",
+  "guard_missing": "Capture the cleanup flag before resetting the map on fallback.",
+  "root_cause": "Resetting config map to empty on startup failure causes later cleanup check to skip wiping stale state.",
+  "example": "Resetting options dict on startup failure, then checking its key to clear stale state.",
+  "fix_example": "Capture the cleanup flag from the config map before resetting it on startup failure.",
+  "trap": "Intentional when cleanup is only valid if the subsystem started successfully.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MaterializeInc/materialize",
+    "pr_number": 41495,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bosconi (NOASSERTION); verbatim comment not stored. Source: https://github.com/MaterializeInc/materialize/pull/41495#discussion_r4923738832 at misc/python/materialize/mzbuild.py:1083.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

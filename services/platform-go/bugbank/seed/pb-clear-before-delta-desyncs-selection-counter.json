@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clear-before-delta-desyncs-selection-counter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clear-before-delta-desyncs-selection-counter",
+  "category": "ui-state",
+  "trigger": "Clearing selection flags before computing the delta miscounts changed items.",
+  "guard_missing": "Snapshot previous selection state before clearing flags to compute delta.",
+  "root_cause": "Clearing selection flags before computing delta undercounts deselections and desyncs the counter.",
+  "example": "Deselecting all rows before counting selected items undercounts deselections and desyncs.",
+  "fix_example": "Snapshot previous selection state before clearing flags, or recompute total count afterward.",
+  "trap": "Not a bug if counter is recomputed from scratch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qarmin/czkawka",
+    "pr_number": 1913,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/qarmin/czkawka/pull/1913#discussion_r3106654392 at krokiet/src/connect_select/mod.rs:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

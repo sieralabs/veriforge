@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-read-discards-created-resource-identity",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-read-discards-created-resource-identity",
+  "category": "data-integrity",
+  "trigger": "Follow-up read after acknowledged write returns stale data and caller returns empty model",
+  "guard_missing": "Preserve created resource identity in state when post-write read is stale",
+  "root_cause": "Returning an empty model on stale post-write read discards the created resource's recoverable identity.",
+  "example": "Returning an empty Terraform model on stale read-after-write orphans the newly attached cloud resource",
+  "fix_example": "Preserve the created resource identity in state while reporting the stale-read contradiction.",
+  "trap": "The write itself failed before creating any remote resource.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aliyun/terraform-provider-alicloud",
+    "pr_number": 11489,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CodeSpaceiiii (MPL-2.0); verbatim comment not stored. Source: https://github.com/aliyun/terraform-provider-alicloud/pull/11489#discussion_r4483998159 at alicloud/service/slb/resource_alicloud_slb_listener_acl_attachment.go:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-header-offset-applied-to-all-codecs",
+  "bank": "production",
+  "language": "Python",
+  "class": "header-offset-applied-to-all-codecs",
+  "category": "api-contract",
+  "trigger": "Audio decoding shifts seek offsets by header start time regardless of codec.",
+  "guard_missing": "No codec allowlist restricting header start offset adjustment to affected formats.",
+  "root_cause": "Decoder applies header start offset to all codecs, shifting reads on formats whose decoded audio starts at zero.",
+  "example": "Opus files with nonzero header start but zero decoded start shift reads by thousands of samples.",
+  "fix_example": "Restrict header start offset adjustment to validated codec paths like MP3, MP2, and AAC.",
+  "trap": "Only codecs where decoded timestamps match header start delay are processed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lhotse-speech/lhotse",
+    "pr_number": 1627,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pzelasko (Apache-2.0); verbatim comment not stored. Source: https://github.com/lhotse-speech/lhotse/pull/1627#discussion_r4480962203 at lhotse/audio/backend.py:1166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-suffix-exception-match-corrupts-longer-words",
+  "bank": "production",
+  "language": "Python",
+  "class": "suffix-exception-match-corrupts-longer-words",
+  "category": "data-integrity",
+  "trigger": "Checking an exception list with endswith instead of exact or boundary-aware matching",
+  "guard_missing": "Match exception words by exact equality or word boundaries instead of bare suffix",
+  "root_cause": "Checking exception words with endswith strips trailing characters from unrelated longer words.",
+  "example": "Using endswith on silent-vowel exceptions strips characters from unrelated longer compound words",
+  "fix_example": "if word_req in silent_vowel_exceptions: word = word[:-1]",
+  "trap": "Not a bug when all words sharing that suffix genuinely follow the exception rule.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyThaiNLP/pythainlp",
+    "pr_number": 1453,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/PyThaiNLP/pythainlp/pull/1453#discussion_r3635824689 at pythainlp/khavee/core.py:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

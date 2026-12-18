@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-sentinel-matches-unconfigured-extraction",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-sentinel-matches-unconfigured-extraction",
+  "category": "api-contract",
+  "trigger": "Comparing an extracted field against an empty stop sentinel matches when extraction is unconfigured.",
+  "guard_missing": "Apply the stop-sentinel comparison only when the extraction path is configured.",
+  "root_cause": "Comparing an empty extracted field against an empty stop sentinel matches when unconfigured, halting pagination.",
+  "example": "An unset has-next-page path yields empty string, matching an empty stop value.",
+  "fix_example": "Guard the stop-sentinel comparison with a non-empty extraction path check before stopping pagination.",
+  "trap": "Not a bug when an empty extraction path is disallowed by validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana-infinity-datasource",
+    "pr_number": 1201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by adamyeats (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/grafana-infinity-datasource/pull/1201#discussion_r3583365863 at pkg/infinity/remote.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
