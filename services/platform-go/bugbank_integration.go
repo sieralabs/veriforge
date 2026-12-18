@@ -333,6 +333,23 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 				sanitizeForLog(reranker.Name()), rerankCfg.MaxCandidates, rerankCfg.MinScore, rerankCfg.Timeout)
 		}
 	}
+
+	zeroGMCfg := bugbank.ZeroGMConfigFromEnv(getenv)
+	if zeroGMCfg.Enabled {
+		if costGuard == nil {
+			costGuard = newRetrievalCostGuardFromEnv(getenv)
+		}
+		zeroGMClient, err := bugbank.NewZeroGMClient(zeroGMCfg, costGuard, nil)
+		if err != nil {
+			log.Printf("veriforge platform: 0GM-2.0 memory client init failed, failing open: %s",
+				sanitizeForLog(err.Error()))
+		} else {
+			retriever.SetZeroGM(zeroGMClient, zeroGMCfg.MaxHints)
+			_, _, monthlyCap := costGuard.Snapshot()
+			log.Printf("veriforge platform: 0GM-2.0 memory recall enabled (model=%s, max_hints=%d, timeout=%s, monthly_cap=$%.2f)",
+				sanitizeForLog(zeroGMClient.Model()), zeroGMCfg.MaxHints, zeroGMCfg.Timeout, monthlyCap)
+		}
+	}
 }
 
 func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.Entry, error)) *bugbank.Retriever {

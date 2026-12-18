@@ -1,0 +1,204 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
+	"github.com/sieralabs/veriforge/services/platform-go/eval"
+)
+
+type syncZeroGMSummary struct {
+	Model            string                      `json:"model"`
+	TotalProduction  int                         `json:"total_production"`
+	AlreadySynced    int                         `json:"already_synced"`
+	PendingEntries   int                         `json:"pending_entries"`
+	BatchesPlanned   int                         `json:"batches_planned"`
+	FlushesExecuted  int                         `json:"flushes_executed"`
+	DryRun           bool                        `json:"dry_run"`
+	MemoryID         string                      `json:"memory_id,omitempty"`
+	RenewalDueAt     string                      `json:"renewal_due_at,omitempty"`
+	TotalListCostUSD float64                     `json:"total_list_cost_usd"`
+	Flushes          []bugbank.ZeroGMFlushResult `json:"flushes,omitempty"`
+	StatePath        string                      `json:"state_path"`
+}
+
+// runSyncZeroGMMemory implements `sync-0gm-memory`: writes adjudicated
+// compressed production Bug Bank patterns (~78 tokens each) to 0GM-2.0 in
+// ~70K-token flushes past the 65,536-token compaction threshold. Held-out
+// entries and customer code are strictly excluded.
+func runSyncZeroGMMemory(args []string) int {
+	flags := flag.NewFlagSet("sync-0gm-memory", flag.ContinueOnError)
+	flags.SetOutput(os.Stderr)
+
+	defaultCfg := bugbank.ZeroGMConfigFromEnv(os.Getenv)
+	defaultCost := bugbank.CostGuardConfigFromEnv(os.Getenv)
+	datasetDir := eval.DatasetDirFromEnv(os.Getenv)
+
+	prodDir := flags.String("production-dir", bugbank.ProductionDirFromEnv(os.Getenv), "production bug-bank directory (merged with embedded seed)")
+	statePath := flags.String("state", defaultCfg.SyncStatePath, "path to 0GM sync state JSON file")
+	model := flags.String("model", defaultCfg.Model, "0GM memory model id")
+	baseURL := flags.String("base-url", defaultCfg.BaseURL, "0G router OpenAI-compatible base URL")
+	apiKeyFile := flags.String("api-key-file", defaultCfg.APIKeyFile, "mode-600 API key file path")
+	targetTokens := flags.Int("target-tokens", bugbank.DefaultZeroGMFlushTargetTokens, "target tokens per compaction flush (>=65536)")
+	timeoutMs := flags.Int("timeout-ms", 120000, "per-flush HTTP timeout in milliseconds")
+	forceRenew := flags.Bool("force-renew", false, "re-flush all production entries (e.g., for 30-day memory renewal)")
+	dryRun := flags.Bool("dry-run", false, "validate entries and plan ~70K-token batches without making network calls")
+	budgetUSD := flags.Float64("budget-usd", defaultCost.MonthlyBudgetUSD, "monthly list-price budget cap in USD")
+	ledgerPath := flags.String("ledger", defaultCost.LedgerPath, "optional monthly cost ledger JSON path")
+	jsonOut := flags.Bool("json", false, "emit machine-readable JSON summary to stdout")
+
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+
+	outState := strings.TrimSpace(*statePath)
+	if outState == "" && datasetDir != "" {
+		outState = filepath.Join(datasetDir, "bugbank-index", "0gm-sync-state.json")
+	}
+	if outState == "" {
+		fmt.Fprintln(os.Stderr, "sync-0gm-memory: --state is required")
+		return 2
+	}
+	if *targetTokens < bugbank.ZeroGMCompactionThreshold {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: --target-tokens must be >= %d to trigger 0GM compaction\n", bugbank.ZeroGMCompactionThreshold)
+		return 2
+	}
+
+	dirEntries, skips, err := bugbank.LoadProductionDir(*prodDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: load production dir: %v\n", err)
+		return 1
+	}
+	if len(skips) > 0 {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: skipped %d non-production/invalid file(s)\n", len(skips))
+	}
+	seedEntries, err := bugbank.SeedEntries()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: load embedded seed: %v\n", err)
+		return 1
+	}
+	merged := bugbank.MergeEntries(dirEntries, seedEntries)
+	sort.Slice(merged, func(i, j int) bool {
+		return merged[i].ID < merged[j].ID
+	})
+
+	state, err := bugbank.LoadZeroGMSyncState(outState)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: load sync state: %v\n", err)
+		return 1
+	}
+
+	var pending []bugbank.Entry
+	alreadySynced := 0
+	for _, entry := range merged {
+		if entry.IsMeasurementOrHeldOut() {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: refusing held-out/measurement entry %q\n", entry.ID)
+			return 1
+		}
+		if err := entry.Validate(); err != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: invalid production entry %q: %v\n", entry.ID, err)
+			return 1
+		}
+		h := bugbank.EntryContentHash(entry)
+		if !*forceRenew && state.SyncedEntryHashes[entry.ID] == h {
+			alreadySynced++
+			continue
+		}
+		pending = append(pending, entry)
+	}
+
+	batches, err := bugbank.BatchPatternsForZeroGMFlush(pending, *targetTokens)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "sync-0gm-memory: batch patterns: %v\n", err)
+		return 1
+	}
+
+	summary := syncZeroGMSummary{
+		Model:           strings.TrimSpace(*model),
+		TotalProduction: len(merged),
+		AlreadySynced:   alreadySynced,
+		PendingEntries:  len(pending),
+		BatchesPlanned:  len(batches),
+		DryRun:          *dryRun,
+		MemoryID:        state.MemoryID,
+		RenewalDueAt:    state.RenewalDueAt,
+		StatePath:       outState,
+	}
+
+	if !*dryRun && len(batches) > 0 {
+		costGuard := bugbank.NewCostGuard(bugbank.CostGuardConfig{
+			MonthlyBudgetUSD: *budgetUSD,
+			AlertRatio:       defaultCost.AlertRatio,
+			LedgerPath:       strings.TrimSpace(*ledgerPath),
+		})
+		client, err := bugbank.NewZeroGMClient(bugbank.ZeroGMConfig{
+			Enabled:    true,
+			BaseURL:    *baseURL,
+			Model:      strings.TrimSpace(*model),
+			APIKeyFile: strings.TrimSpace(*apiKeyFile),
+			APIKey:     os.Getenv("VERIFORGE_BUGBANK_0GM_API_KEY"),
+			Timeout:    time.Duration(*timeoutMs) * time.Millisecond,
+		}, costGuard, nil)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: init 0GM client: %v\n", err)
+			return 1
+		}
+
+		ctx := context.Background()
+		for i, batch := range batches {
+			res, flushErr := client.FlushBatch(ctx, batch)
+			if flushErr != nil {
+				fmt.Fprintf(os.Stderr, "sync-0gm-memory: flush %d/%d failed: %v\n", i+1, len(batches), flushErr)
+				return 1
+			}
+			summary.Flushes = append(summary.Flushes, res)
+			summary.FlushesExecuted++
+			summary.TotalListCostUSD += res.ListCostUSD
+			if res.MemoryID != "" {
+				state.MemoryID = res.MemoryID
+				summary.MemoryID = res.MemoryID
+			}
+			for _, e := range batch.Entries {
+				state.SyncedEntryHashes[e.ID] = bugbank.EntryContentHash(e)
+			}
+			now := time.Now().UTC()
+			state.Model = client.Model()
+			state.FlushesCompleted++
+			state.TotalTokensWrite += res.MemoryWriteTokens
+			state.TotalListCostUSD += res.ListCostUSD
+			state.LastFlushedAt = now.Format(time.RFC3339)
+			state.RenewalDueAt = now.AddDate(0, 0, bugbank.ZeroGMRetentionDays).Format(time.RFC3339)
+			summary.RenewalDueAt = state.RenewalDueAt
+			if err := state.Save(outState); err != nil {
+				fmt.Fprintf(os.Stderr, "sync-0gm-memory: save sync state: %v\n", err)
+				return 1
+			}
+		}
+	}
+
+	if *jsonOut {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(summary); err != nil {
+			fmt.Fprintf(os.Stderr, "sync-0gm-memory: encode summary json: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	fmt.Printf("sync-0gm-memory: model=%s total=%d synced=%d pending=%d batches=%d executed=%d dry_run=%t list_cost=$%.6f memory_id=%s\n",
+		summary.Model, summary.TotalProduction, summary.AlreadySynced, summary.PendingEntries,
+		summary.BatchesPlanned, summary.FlushesExecuted, summary.DryRun, summary.TotalListCostUSD, summary.MemoryID)
+	return 0
+}
