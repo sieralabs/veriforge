@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uri-parse-truncates-path-at-hash",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uri-parse-truncates-path-at-hash",
+  "category": "api-contract",
+  "trigger": "A raw filesystem path is passed to URI.parse instead of URI.file or path utilities.",
+  "guard_missing": "Use URI.file for local filesystem paths so # and ? are not parsed as delimiters.",
+  "root_cause": "URI.parse treats # and ? in raw filesystem paths as URI fragment or query delimiters.",
+  "example": "A directory named My#Thing is parsed by URI.parse with #Thing stripped as a fragment.",
+  "fix_example": "Use URI.file for local filesystem paths instead of URI.parse.",
+  "trap": "When the input string is already a properly percent-encoded URI.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8702,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by madhur310 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8702#discussion_r4860198087 at packages/salesforcedx-aura-language-server/src/util/componentUtil.ts:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-undefined-check-admits-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-undefined-check-admits-null",
+  "category": "api-contract",
+  "trigger": "Code replaces a truthiness check with strict !== undefined on an optional value.",
+  "guard_missing": "No null check rejects null values before storing or validating the field.",
+  "root_cause": "Replacing a truthiness check with strict !== undefined lets null pass through and enter the alias map.",
+  "example": "A null property passes !== undefined and gets stored in an alias map.",
+  "fix_example": "if (alias !== undefined && alias !== null)",
+  "trap": "Not a bug when null is an intentional valid value distinct from undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2114,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2114#discussion_r4697687418 at src/lib/client.ts:2289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

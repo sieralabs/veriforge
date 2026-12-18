@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-key-bucketing-distinguishes-signed-zeros",
+  "bank": "production",
+  "language": "Go",
+  "class": "string-key-bucketing-distinguishes-signed-zeros",
+  "category": "data-integrity",
+  "trigger": "Values are bucketed by String() even though Equal treats +0 and -0 as equal.",
+  "guard_missing": "Exclude numeric types from string bucketing or normalize signed zeros in the key.",
+  "root_cause": "typeCanBeStringKeyed admits numeric types whose String() preserves -0, breaking Equal semantics in set bucketing.",
+  "example": "SetValue.Equal reports unequal singleton sets for +0 and -0 because String() preserves the minus sign.",
+  "fix_example": "Exclude numeric types recursively from string-key bucketing or normalize signed zeros in keys.",
+  "trap": "When +0 and -0 are intentionally distinct in equality semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform-plugin-framework",
+    "pr_number": 1323,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/terraform-plugin-framework/pull/1323#discussion_r4733333190 at types/basetypes/set_key.go:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

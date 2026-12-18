@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-checks-expiry-only-after-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-checks-expiry-only-after-failure",
+  "category": "security",
+  "trigger": "A retry loop checks credential expiration only after an attempt fails.",
+  "guard_missing": "Validate credential expiration before each retry attempt, not only after errors.",
+  "root_cause": "applyWithRetry checks token expiration only after Apply fails, so a succeeding retry applies an expired token.",
+  "example": "Backoff crosses a token expiry, then the next attempt succeeds and applies an expired credential.",
+  "fix_example": "Check credential expiration before each Apply attempt and refetch if expired.",
+  "trap": "Not a bug when the target accepts expired credentials during a grace period.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/alibaba-cloud-csi-driver",
+    "pr_number": 1851,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mowangdk (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/alibaba-cloud-csi-driver/pull/1851#discussion_r4346323619 at pkg/mounter/jwtauth/refresher.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

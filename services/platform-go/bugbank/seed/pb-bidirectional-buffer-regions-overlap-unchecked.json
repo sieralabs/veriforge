@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bidirectional-buffer-regions-overlap-unchecked",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bidirectional-buffer-regions-overlap-unchecked",
+  "category": "data-integrity",
+  "trigger": "Two regions grow from opposite buffer ends checking only individual bounds",
+  "guard_missing": "Combined sum bound check or shared atomic counter for both regions",
+  "root_cause": "Two buffer regions grow from opposite ends checking only individual bounds, allowing their sum to overlap.",
+  "example": "Chunk rows from start and single rows from end overlap and corrupt",
+  "fix_example": "Reserve rows from one shared counter or bound each region by capacity minus the other.",
+  "trap": "Buffer capacity is guaranteed to exceed the maximum possible sum of both.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "molstar/molstar",
+    "pr_number": 2061,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by corredD (MIT); verbatim comment not stored. Source: https://github.com/molstar/molstar/pull/2061#discussion_r4437278532 at packages/graphics/src/gl/webgpu/shader/sphere-raster.wgsl.ts:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

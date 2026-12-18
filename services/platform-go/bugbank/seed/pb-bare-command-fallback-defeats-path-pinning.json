@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-command-fallback-defeats-path-pinning",
+  "bank": "production",
+  "language": "Go",
+  "class": "bare-command-fallback-defeats-path-pinning",
+  "category": "security",
+  "trigger": "Canonical binary lookup falls back to bare command name on PATH",
+  "guard_missing": "Hard failure when the canonical absolute path is absent",
+  "root_cause": "Falling back to bare command name on PATH defeats path pinning when canonical binary is absent.",
+  "example": "Missing /usr/bin/pbcopy falls back to PATH lookup, risking secret-receiving binary hijack",
+  "fix_example": "Return an error when the canonical absolute binary path is missing instead of falling back to PATH.",
+  "trap": "Fallback uses another verified absolute path rather than PATH resolution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/go-sqlcmd",
+    "pr_number": 688,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/go-sqlcmd/pull/688#discussion_r4636603473 at internal/pal/clipboard_darwin.go:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

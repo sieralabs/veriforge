@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-subresources-emit-empty-parent-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "filtered-subresources-emit-empty-parent-entry",
+  "category": "api-contract",
+  "trigger": "Allowlist filters out all sub-resources of a device, leaving an empty parent entry.",
+  "guard_missing": "Skip emitting parent entries whose filtered sub-resource list is empty.",
+  "root_cause": "Filtering sub-resources by allowlist retains parent entries with empty edits, which downstream CDI validation rejects.",
+  "example": "Filtering device specs by allowlist retains a parent device with empty container edits.",
+  "fix_example": "Skip emitting parent entries whose filtered sub-resource list is empty.",
+  "trap": "Downstream consumer intentionally accepts parent entries with empty sub-resource lists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mellanox/k8s-rdma-shared-dev-plugin",
+    "pr_number": 374,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by almaslennikov (Apache-2.0); verbatim comment not stored. Source: https://github.com/Mellanox/k8s-rdma-shared-dev-plugin/pull/374#discussion_r4895907139 at pkg/resources/rdma_device_spec.go:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

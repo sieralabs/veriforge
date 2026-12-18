@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stdin-dash-appends-duplicate-file-operand",
+  "bank": "production",
+  "language": "Go",
+  "class": "stdin-dash-appends-duplicate-file-operand",
+  "category": "api-contract",
+  "trigger": "A command builder appends a fallback file path even when stdin dash is present",
+  "guard_missing": "Redirect input to stdin instead of appending a file operand when dash is used",
+  "root_cause": "Command builder unconditionally appends a fallback file operand even when stdin dash is present.",
+  "example": "Generated CLI command ends with \"- input.yaml\" and fails with too many operands",
+  "fix_example": "If args contain '-', redirect '< input.yaml' instead of appending file operand.",
+  "trap": "Target CLI accepts multiple file operands alongside stdin.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yaml/go-yaml",
+    "pr_number": 529,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/yaml/go-yaml/pull/529#discussion_r4723676288 at cmd/go-yaml/internal/tui/command.go:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

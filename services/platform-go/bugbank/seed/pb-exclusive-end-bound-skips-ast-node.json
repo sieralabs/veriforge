@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusive-end-bound-skips-ast-node",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exclusive-end-bound-skips-ast-node",
+  "category": "api-contract",
+  "trigger": "An AST position walker checks node containment with >= node.end instead of > node.end.",
+  "guard_missing": "Using an inclusive upper bound check when the target position can equal node.end.",
+  "root_cause": "AST position walker uses `position >= node.end`, skipping nodes when the target position equals `node.end`.",
+  "example": "A TypeScript AST visitor bails out early when a diagnostic position coincides with node.end.",
+  "fix_example": "Use `position > node.end` for the upper bound check when positions can land on `node.end`.",
+  "trap": "Not a bug when end offsets are strictly exclusive and positions never land on `node.end`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8702,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by madhur310 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8702#discussion_r4860198196 at packages/aura-typescript-plugin/src/languageService.ts:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

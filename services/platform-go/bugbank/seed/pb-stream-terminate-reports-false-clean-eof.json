@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-terminate-reports-false-clean-eof",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stream-terminate-reports-false-clean-eof",
+  "category": "error-handling",
+  "trigger": "Local termination closes a readable stream controller before remote EOF or while unread chunks remain.",
+  "guard_missing": "Error the stream controller instead of closing it when terminated before remote EOF.",
+  "root_cause": "Terminating before remote EOF discards queued chunks and closes the reader, reporting a false clean EOF.",
+  "example": "Calling _terminate with unread chunks discards the queue and closes the reader as clean EOF.",
+  "fix_example": "Error the read controller when terminating before remote EOF instead of closing it cleanly.",
+  "trap": "When remote EOF was already received and the read queue is empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/866#discussion_r4916294562 at cmd/portal-tunnel/wasm/portal-sockets.js:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

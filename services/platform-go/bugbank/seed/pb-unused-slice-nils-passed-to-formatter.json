@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unused-slice-nils-passed-to-formatter",
+  "bank": "production",
+  "language": "Go",
+  "class": "unused-slice-nils-passed-to-formatter",
+  "category": "api-contract",
+  "trigger": "A format string drops specifiers, but the pre-allocated args slice keeps its original length.",
+  "guard_missing": "Slice or compact the arguments to match only the consumed format specifiers.",
+  "root_cause": "Removing %n specifiers leaves unused args slots as nil, causing Go's formatter to append %!(EXTRA <nil>).",
+  "example": "Rewriting %n to a newline leaves trailing nil entries in args, producing %!(EXTRA <nil>) output.",
+  "fix_example": "Slice or compact args to include only the consumed arguments before passing them to the formatter.",
+  "trap": "The underlying formatter ignores extra arguments beyond its format specifiers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nooga/let-go",
+    "pr_number": 901,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mparrett (MIT); verbatim comment not stored. Source: https://github.com/nooga/let-go/pull/901#discussion_r4050791663 at pkg/rt/lang.go:6860.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -458,8 +458,8 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     expect(DOCS_FAQS.length).toBeGreaterThanOrEqual(6)
 
     const limText = JSON.stringify(DOCS_LIMITATIONS)
-    expect(limText).toContain('3,750 seed entries (2 adjudicated Markdown + 3,727 promoted public PR-review patterns + 21 adjudicated bug-report patterns')
-    expect(limText).not.toContain('3750')
+    expect(limText).toContain('4,109 seed entries (2 adjudicated Markdown + 4,086 promoted public PR-review patterns + 21 adjudicated bug-report patterns')
+    expect(limText).not.toContain('4109')
     expect(limText).toContain('384-dimensional HashedNGramEmbedder')
     expect(limText).toContain('allow_internet_access=False')
     expect(limText).not.toContain('stateless with no login')
@@ -467,7 +467,7 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
 
     const docsSource = readFileSync(new URL('./docs-page.ts', import.meta.url), 'utf8')
     expect(docsSource).not.toMatch(/\b2911\+?\b/)
-    expect(docsSource).toContain('3,750')
+    expect(docsSource).toContain('4,109')
 
     const faqText = JSON.stringify(DOCS_FAQS)
     expect(faqText).toContain('.veriforge.yml')

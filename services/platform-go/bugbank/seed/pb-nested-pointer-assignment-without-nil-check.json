@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-pointer-assignment-without-nil-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "nested-pointer-assignment-without-nil-check",
+  "category": "error-handling",
+  "trigger": "Code assigns a field through nested optional struct pointers without checks.",
+  "guard_missing": "Check and initialize each intermediate pointer before assigning nested fields.",
+  "root_cause": "Assigning through nested optional struct pointers without nil checks causes runtime panic.",
+  "example": "Assigning meta.RoomFeatures.WaitingRoomFeatures.IsActive panics when either intermediate pointer is nil.",
+  "fix_example": "Check and initialize each intermediate pointer to non-nil struct before assigning nested fields.",
+  "trap": "Intermediate pointers are guaranteed non-nil by prior validation or constructor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mynaparrot/plugNmeet",
+    "pr_number": 905,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by an unknown bot account (MIT); verbatim comment not stored. Source: https://github.com/mynaparrot/plugNmeet/pull/905#discussion_r3939778179 at pkg/models/bkroom_create.go:121.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-protobuf-any-decoder-ignores-typeurl",
+  "bank": "production",
+  "language": "Go",
+  "class": "protobuf-any-decoder-ignores-typeurl",
+  "category": "api-contract",
+  "trigger": "A protobuf Any decoder reads raw Value bytes without checking TypeUrl",
+  "guard_missing": "No TypeUrl validation or typed UnmarshalTo check is performed before decoding",
+  "root_cause": "Decoding protobuf Any.Value bytes without checking TypeUrl silently decodes mismatched message types as garbage.",
+  "example": "A mismatched Any payload silently decodes as garbage instead of returning an error",
+  "fix_example": "Validate Any.TypeUrl or use typed UnmarshalTo and return an error on type mismatch.",
+  "trap": "All Any payloads are guaranteed to share a single fixed message type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tochemey/goakt",
+    "pr_number": 1135,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Tochemey/goakt/pull/1135#discussion_r3005193619 at internal/codec/codec.go:470.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

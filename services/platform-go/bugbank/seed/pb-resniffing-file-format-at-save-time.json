@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resniffing-file-format-at-save-time",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "resniffing-file-format-at-save-time",
+  "category": "data-integrity",
+  "trigger": "A credential file is concurrently removed or rotated between load and write-back.",
+  "guard_missing": "The writer re-sniffs the file instead of keying the format on the detected source.",
+  "root_cause": "Re-sniffing the file at save time writes the wrong schema if the file was rotated.",
+  "example": "saveOAuthCredentials reads an empty file on save and writes the wrong wrapper schema.",
+  "fix_example": "Pass the detected format or auth source from load time into the save function.",
+  "trap": "The file format is invariant between read and write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "provos/ironcurtain",
+    "pr_number": 383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by provos (Apache-2.0); verbatim comment not stored. Source: https://github.com/provos/ironcurtain/pull/383#discussion_r3575833587 at src/docker/oauth-credentials.ts:520.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

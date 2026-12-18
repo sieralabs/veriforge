@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-required-type-masks-possible-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "required-type-masks-possible-undefined",
+  "category": "api-contract",
+  "trigger": "A property that can be undefined at runtime is typed as required.",
+  "guard_missing": "Optional modifier on the property type so callers must handle undefined.",
+  "root_cause": "Typing a property as required when legacy versions leave it undefined prevents compile-time nullability checks.",
+  "example": "An interface declares a non-optional string property even though legacy versions leave it undefined.",
+  "fix_example": "Mark the property optional in the interface so callers must handle undefined.",
+  "trap": "The property is guaranteed to be populated before any consumer reads it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NomicFoundation/hardhat",
+    "pr_number": 8783,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ChristopherDedominici (NOASSERTION); verbatim comment not stored. Source: https://github.com/NomicFoundation/hardhat/pull/8783#discussion_r4739359253 at packages/hardhat/src/types/config.ts:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

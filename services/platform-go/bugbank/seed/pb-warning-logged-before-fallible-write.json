@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-warning-logged-before-fallible-write",
+  "bank": "production",
+  "language": "Go",
+  "class": "warning-logged-before-fallible-write",
+  "category": "error-handling",
+  "trigger": "Function logs a past-tense completion warning before running validation and file write steps.",
+  "guard_missing": "Warning emission is not gated on the write and validation operations succeeding first.",
+  "root_cause": "Logging a past-tense completion warning before validation and file writes causes false warnings on failure.",
+  "example": "Logging that config was written before checking output path conflicts or calling WriteToFile.",
+  "fix_example": "Move the warning log after all validation and file write calls succeed.",
+  "trap": "Not a bug when the message describes an intended pre-write action rather than completed state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/kubelogin",
+    "pr_number": 839,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vineeth-thumma (MIT); verbatim comment not stored. Source: https://github.com/Azure/kubelogin/pull/839#discussion_r4861917541 at pkg/internal/converter/convert.go:509.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

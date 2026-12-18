@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-offset-double-counts-newlines",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "line-offset-double-counts-newlines",
+  "category": "api-contract",
+  "trigger": "Computing a line start offset by joining lines and adding line index",
+  "guard_missing": "Adding only one separator when line index is greater than zero",
+  "root_cause": "Line offset calculation joins lines with newlines and adds the line index, double-counting separators.",
+  "example": "lines.slice(0, line).join(\"\\n\").length + line",
+  "fix_example": "Add only one separator after joining preceding lines when the line index exceeds zero.",
+  "trap": "Safe when lines were split without preserving separators and joined with empty string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8766,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kylewalke (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8766#discussion_r4835327448 at packages/salesforcedx-vscode-apex-oas/src/oas/apexSourceMetadata.ts:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

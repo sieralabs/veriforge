@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-rowid-order-fails-without-rowid",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-rowid-order-fails-without-rowid",
+  "category": "api-contract",
+  "trigger": "Querying a SQLite table with unconditional ORDER BY rowid when WITHOUT ROWID is used",
+  "guard_missing": "Check whether the table has rowid or order by a declared primary key",
+  "root_cause": "Ordering unconditionally by rowid fails with no such column on SQLite WITHOUT ROWID tables.",
+  "example": "A forensic parser runs SELECT * FROM files ORDER BY rowid and fails on WITHOUT ROWID tables.",
+  "fix_example": "Omit rowid ordering or order by a declared primary key when querying potentially WITHOUT ROWID tables.",
+  "trap": "The table schema is guaranteed to have an implicit rowid column.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "abrignoni/ALEAPP",
+    "pr_number": 2546,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abrignoni (MIT); verbatim comment not stored. Source: https://github.com/abrignoni/ALEAPP/pull/2546#discussion_r4960633449 at scripts/artifacts/vivoFileManagerRecycleBin.py:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

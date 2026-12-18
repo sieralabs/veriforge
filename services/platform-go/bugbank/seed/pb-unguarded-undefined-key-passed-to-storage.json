@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-undefined-key-passed-to-storage",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-undefined-key-passed-to-storage",
+  "category": "data-integrity",
+  "trigger": "Callback reads optional symbol key and passes it unvalidated to removeItem.",
+  "guard_missing": "Verify extracted storage key is a non-empty string before removeItem.",
+  "root_cause": "Passing undefined to storage.removeItem coerces it to 'undefined', deleting wrong data.",
+  "example": "Missing symbol property passes undefined, coerced to literal \"undefined\" by Web Storage.",
+  "fix_example": "Return early if typeof storageKey !== 'string' || !storageKey before removeItem.",
+  "trap": "Safe when caller guarantees the symbol property is always attached.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/suspensive",
+    "pr_number": 1945,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/suspensive/pull/1945#discussion_r3032516312 at packages/react/src/lazy.ts:215. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/suspensive/pull/1945#discussion_r3032469194 at packages/react/src/lazy.ts:212. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/suspensive/pull/1945#discussion_r3032516322 at packages/react/src/lazy.ts:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

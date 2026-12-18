@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-timeout-proceeds-to-unsafe-teardown",
+  "bank": "production",
+  "language": "Go",
+  "class": "drain-timeout-proceeds-to-unsafe-teardown",
+  "category": "concurrency",
+  "trigger": "Shutdown deactivates resources after drain returns early due to context timeout.",
+  "guard_missing": "Check context error after drain and skip unsafe deactivation on timeout.",
+  "root_cause": "Shutdown deactivates resources unconditionally even after drain(ctx) returns early due to context timeout.",
+  "example": "dispatcher.drain(ctx) times out mid-turn, yet shutdown still calls grain OnDeactivate.",
+  "fix_example": "Check ctx.Err() after drain(ctx) and abort or skip unsafe deactivation on timeout.",
+  "trap": "Deactivation is idempotent and thread-safe even while worker goroutines remain active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tochemey/goakt",
+    "pr_number": 1163,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Tochemey/goakt/pull/1163#discussion_r3127223520 at actor/actor_system.go:2581.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

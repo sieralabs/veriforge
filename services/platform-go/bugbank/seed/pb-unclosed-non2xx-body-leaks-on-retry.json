@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-non2xx-body-leaks-on-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclosed-non2xx-body-leaks-on-retry",
+  "category": "resource-lifecycle",
+  "trigger": "HTTP retry loop overwrites non-2xx responses without closing bodies or wrapping final body.",
+  "guard_missing": "Close discarded non-2xx bodies before retrying and wrap the returned body.",
+  "root_cause": "Retry loop overwrites non-2xx responses without closing bodies and returns final error bodies without idle timeouts.",
+  "example": "Failed upstream attempts pin connection pool slots while stalled error bodies hang.",
+  "fix_example": "Close discarded resp.Body before retrying and wrap final non-2xx bodies with an idle-timeout reader.",
+  "trap": "Not a bug if the HTTP client closes bodies or enforces a request timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go-pixiu",
+    "pr_number": 1111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by XnLemon (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go-pixiu/pull/1111#discussion_r4882631630 at pkg/filter/llm/proxy/filter.go:453.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

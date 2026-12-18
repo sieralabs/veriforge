@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-truncation-collapses-zero-sentinel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "float-truncation-collapses-zero-sentinel",
+  "category": "api-contract",
+  "trigger": "Floating-point prop with negative-preserve and zero-disable semantics is truncated to `Int32`.",
+  "guard_missing": "Validate or normalize sign before integer conversion or use floating-point bindings.",
+  "root_cause": "Truncating a float prop to `Int32` turns `-0.5` into `0`, triggering zero-disable semantics.",
+  "example": "Passing `-0.5` truncates to `0`, triggering the zero-disable branch instead of preserving style.",
+  "fix_example": "Validate or normalize sign before integer conversion or use floating-point native bindings.",
+  "trap": "Safe when the API only accepts integer values and rejects fractions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "maplibre/maplibre-react-native",
+    "pr_number": 1745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/maplibre/maplibre-react-native/pull/1745#discussion_r4393726019 at package/src/components/map/MapViewNativeComponent.ts:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

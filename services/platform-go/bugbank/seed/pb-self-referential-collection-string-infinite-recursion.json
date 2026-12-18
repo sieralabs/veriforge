@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-self-referential-collection-string-infinite-recursion",
+  "bank": "production",
+  "language": "Go",
+  "class": "self-referential-collection-string-infinite-recursion",
+  "category": "api-contract",
+  "trigger": "Stringifying a self-containing mutable collection recurses until stack overflow.",
+  "guard_missing": "Track visited collection references and emit placeholder instead of recursing.",
+  "root_cause": "Stringifying self-containing mutable collection recurses without cycle detection, causing stack overflow.",
+  "example": "Adding a list to itself and calling String() infinitely recurses and crashes.",
+  "fix_example": "Track visited references or check elem == self and emit placeholder instead of recursing.",
+  "trap": "Immutable collections that cannot form reference cycles.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nooga/let-go",
+    "pr_number": 1085,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mparrett (MIT); verbatim comment not stored. Source: https://github.com/nooga/let-go/pull/1085#discussion_r4342916780 at pkg/rt/host_arraylist.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-error-message-truthiness",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inverted-error-message-truthiness",
+  "category": "error-handling",
+  "trigger": "Treating a returned error string as truthy success instead of checking for its absence.",
+  "guard_missing": "Missing negation when mapping an optional error message to a boolean authorization flag.",
+  "root_cause": "Double negation converts an optional error message into true, enabling the feature when authorization fails.",
+  "example": "Mapping checkAuth().then(errMsg => !!errMsg) enables the feature when an error string exists.",
+  "fix_example": "Negate the optional error string (`!errMsg`) so the flag is true only when no error is returned.",
+  "trap": "The helper returns a boolean success flag rather than an error string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sheepzh/time-tracker-4-browser",
+    "pr_number": 920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sheepzh/time-tracker-4-browser/pull/920#discussion_r4037792662 at src/pages/hooks/useRemote.ts:21.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

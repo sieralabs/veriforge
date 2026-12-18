@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lowercase-regex-rejects-uppercase-signals",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lowercase-regex-rejects-uppercase-signals",
+  "category": "data-integrity",
+  "trigger": "Producer writes uppercase signal name while reader uses lowercase-only regex.",
+  "guard_missing": "Normalize signal names to lowercase or allow uppercase letters in regex.",
+  "root_cause": "Producer writes uppercase SIGSEGV, which lowercase-only reload regex rejects, discarding crash marker.",
+  "example": "Crash marker stores SIGSEGV, but reload validation rejects uppercase and discards it.",
+  "fix_example": "Normalize reason strings to lowercase before storing, or allow uppercase in /^[A-Za-z_-]{1,40}$/.",
+  "trap": "Producer is guaranteed to emit only lowercase reason strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opentv",
+    "pr_number": 395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opentv/pull/395#discussion_r4949201660 at desktop/src/observability.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

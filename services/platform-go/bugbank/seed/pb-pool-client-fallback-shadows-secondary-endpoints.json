@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pool-client-fallback-shadows-secondary-endpoints",
+  "bank": "production",
+  "language": "Go",
+  "class": "pool-client-fallback-shadows-secondary-endpoints",
+  "category": "error-handling",
+  "trigger": "Each pooled client appends public default endpoints internally, shadowing subsequent configured pool entries.",
+  "guard_missing": "Disable per-client default fallbacks when constructing a pool of explicit endpoints.",
+  "root_cause": "Each pooled client appends public defaults internally, so pool[0] tries defaults before pool[1].",
+  "example": "When endpoint[0] fails, pool[0] tries public defaults before pool[1] is ever attempted.",
+  "fix_example": "Pass all explicit endpoints to one client or disable per-entry default fallbacks.",
+  "trap": "When each pool entry is intended to be self-contained with its own fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 868,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/868#discussion_r4916291760 at cmd/payment-app/handler.go:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

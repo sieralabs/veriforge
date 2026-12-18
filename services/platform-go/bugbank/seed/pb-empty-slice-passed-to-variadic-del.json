@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-slice-passed-to-variadic-del",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-slice-passed-to-variadic-del",
+  "category": "api-contract",
+  "trigger": "A variadic Redis DEL wrapper receives an empty key slice",
+  "guard_missing": "No early return when the key slice length is zero",
+  "root_cause": "Passing an empty key slice to variadic Redis DEL sends zero key arguments and fails with an error.",
+  "example": "DeleteKeys passes an empty slice to Del, causing a wrong-number-of-arguments error",
+  "fix_example": "if len(keys) == 0 { return nil }",
+  "trap": "Not a bug if the caller guarantees at least one key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mynaparrot/plugNmeet",
+    "pr_number": 900,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by an unknown bot account (MIT); verbatim comment not stored. Source: https://github.com/mynaparrot/plugNmeet/pull/900#discussion_r3859669478 at pkg/services/redis/redis_service.go:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

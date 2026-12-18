@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-intentional-restart-triggers-recovery-hook",
+  "bank": "production",
+  "language": "Go",
+  "class": "intentional-restart-triggers-recovery-hook",
+  "category": "concurrency",
+  "trigger": "Restart stops the active stream without setting the stopping flag.",
+  "guard_missing": "Set the stopping flag during restart to suppress the close-recovery hook.",
+  "root_cause": "Missing stopping flag lets the close hook launch a concurrent restart.",
+  "example": "Restart() cancels ListAndWatch, triggering close hook to start another Restart().",
+  "fix_example": "Set stopping before stopping stream, serialize recovery, and ignore superseded hooks.",
+  "trap": "Safe when Restart sets stopping or serializes and deduplicates recovery.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mellanox/k8s-rdma-shared-dev-plugin",
+    "pr_number": 272,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by almaslennikov (Apache-2.0); verbatim comment not stored. Source: https://github.com/Mellanox/k8s-rdma-shared-dev-plugin/pull/272#discussion_r4478264900 at pkg/resources/server.go:286.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

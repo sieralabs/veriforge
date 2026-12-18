@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-returns-before-async-resource-active",
+  "bank": "production",
+  "language": "Go",
+  "class": "create-returns-before-async-resource-active",
+  "category": "api-contract",
+  "trigger": "Resource Create returns immediately after API submission without waiting for async completion.",
+  "guard_missing": "Missing WaitForAction or state polling before returning from Create.",
+  "root_cause": "Create returns immediately after API submission without waiting for the asynchronous action to complete.",
+  "example": "CreateAccessPoint sets ID and returns while status is ACCESS_POINT_CREATING instead of active.",
+  "fix_example": "Wait for the response action or poll resource state until active before returning from Create.",
+  "trap": "Not a bug if the resource is async and callers expect pending state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/terraform-provider-digitalocean",
+    "pr_number": 1560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DO-rrao (MPL-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/terraform-provider-digitalocean/pull/1560#discussion_r3497863810 at digitalocean/nfs/resource_nfs_access_point.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

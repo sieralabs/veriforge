@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tensor-bool-branch-breaks-autograd",
+  "bank": "production",
+  "language": "Python",
+  "class": "tensor-bool-branch-breaks-autograd",
+  "category": "api-contract",
+  "trigger": "A differentiable function branches on bool(tensor == 0) instead of tensor operations.",
+  "guard_missing": "Avoid Python bool() on differentiable tensors; use backend-native conditional operations.",
+  "root_cause": "Converting a differentiable tensor comparison with Python bool() breaks the autograd computational graph.",
+  "example": "Checking if bool(distance == 0) causes a graph break during automatic differentiation.",
+  "fix_example": "Replace Python bool() branches with backend-native tensor conditionals or remove the scalar shortcut.",
+  "trap": "Not a bug when the parameter is a plain Python scalar, not a tensor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "optiland/optiland",
+    "pr_number": 705,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tbvanderwoude (MIT); verbatim comment not stored. Source: https://github.com/optiland/optiland/pull/705#discussion_r3923633823 at optiland/physical_optics/propagation.py:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

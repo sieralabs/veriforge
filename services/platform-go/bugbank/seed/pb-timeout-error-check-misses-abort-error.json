@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-error-check-misses-abort-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timeout-error-check-misses-abort-error",
+  "category": "error-handling",
+  "trigger": "A custom fetch rejects a timed-out request with AbortError instead of TimeoutError.",
+  "guard_missing": "No check for AbortError or signal.aborted alongside TimeoutError in catch handler.",
+  "root_cause": "Checking only TimeoutError misses AbortError thrown by custom fetch implementations like node-fetch on timeout.",
+  "example": "Catching only error.name === TimeoutError lets node-fetch AbortError bypass timeout error mapping.",
+  "fix_example": "Match both TimeoutError and AbortError, or check signal.aborted in the catch handler.",
+  "trap": "Checking only TimeoutError is sufficient when only native fetch is used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "auth0/node-auth0",
+    "pr_number": 1390,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nandan-bhat (MIT); verbatim comment not stored. Source: https://github.com/auth0/node-auth0/pull/1390#discussion_r3865486723 at src/management/wrapper/token-provider.ts:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

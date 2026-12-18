@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-load-paths-omits-ancestor-node-modules",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "load-paths-omits-ancestor-node-modules",
+  "category": "api-contract",
+  "trigger": "Hoisted monorepo places dependency in ancestor node_modules above project root",
+  "guard_missing": "Walk ancestor directories for node_modules or use Node module resolution",
+  "root_cause": "Stylesheet load paths only include the project root `node_modules`, failing to resolve hoisted monorepo dependencies.",
+  "example": "Include ancestor node_modules directories in Sass loadPaths instead of only root/node_modules",
+  "fix_example": "Walk ancestor directories for `node_modules` or use Node module resolution when building stylesheet load paths.",
+  "trap": "Not a bug when dependencies are strictly non-hoisted inside project root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coralogix/ng-native",
+    "pr_number": 2189,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by francesco-agnoletto (MIT); verbatim comment not stored. Source: https://github.com/coralogix/ng-native/pull/2189#discussion_r4930652815 at packages/metro/sass.cjs:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

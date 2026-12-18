@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-react-query-cancel-without-exact-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "react-query-cancel-without-exact-flag",
+  "category": "api-contract",
+  "trigger": "Calling cancelQueries with query object uses default partial queryKey prefix matching.",
+  "guard_missing": "Cancellation filter omits exact: true to scope cancellation to intended query.",
+  "root_cause": "Passing query object without exact: true triggers prefix matching, cancelling unrelated queries.",
+  "example": "cancelQueries({ queryKey: [\"user\"] }) cancels unrelated queries like [\"user\", \"profile\"].",
+  "fix_example": "Pass `{ queryKey: query.queryKey, exact: true }` to `cancelQueries` for exact cancellation.",
+  "trap": "Prefix cancellation of all descendant queries is explicitly intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/suspensive",
+    "pr_number": 1927,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/suspensive/pull/1927#discussion_r2952634065 at packages/react-query-4/src/QueriesHydration.tsx:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

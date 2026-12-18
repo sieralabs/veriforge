@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounds-check-misses-stale-cursor",
+  "bank": "production",
+  "language": "Go",
+  "class": "bounds-check-misses-stale-cursor",
+  "category": "data-integrity",
+  "trigger": "Client presents a pre-restart cursor after the restarted process reaches that write count.",
+  "guard_missing": "Include a per-process epoch or generation ID in cursors to detect stale sessions.",
+  "root_cause": "Restarting resets writeCount to zero, so a stale cursor below the new count passes bounds checks.",
+  "example": "TUI holds cursor 10 from old daemon; new daemon reaches count 15 and skips 10 entries.",
+  "fix_example": "Attach a per-process epoch ID to cursors and reject cursors whose epoch mismatches the current process.",
+  "trap": "Cursors are invalidated on reconnect or monotonically persisted across process restarts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alexandre-daubois/ember",
+    "pr_number": 86,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexandre-daubois (MIT); verbatim comment not stored. Source: https://github.com/alexandre-daubois/ember/pull/86#discussion_r4280422616 at internal/model/logbuffer.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filepath-rel-prefix-misses-exact-parent",
+  "bank": "production",
+  "language": "Go",
+  "class": "filepath-rel-prefix-misses-exact-parent",
+  "category": "security",
+  "trigger": "A path containment check only rejects relative paths starting with `../`.",
+  "guard_missing": "Also reject when `filepath.Rel` returns the exact `..` parent directory.",
+  "root_cause": "Checking only for a ../ prefix accepts rel == \"..\", allowing the immediate parent directory.",
+  "example": "Checking `strings.HasPrefix(rel, \"../\")` accepts `rel == \"..\"` for the immediate parent directory.",
+  "fix_example": "Reject rel == \"..\" in addition to strings.HasPrefix(rel, \"..\"+string(filepath.Separator)).",
+  "trap": "Safe when rel != \"..\" is checked alongside the ../ prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/alibaba-cloud-csi-driver",
+    "pr_number": 1861,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mowangdk (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/alibaba-cloud-csi-driver/pull/1861#discussion_r4374319065 at pkg/common/nodeserver.go:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

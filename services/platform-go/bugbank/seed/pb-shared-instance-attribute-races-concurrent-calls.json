@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-instance-attribute-races-concurrent-calls",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-instance-attribute-races-concurrent-calls",
+  "category": "concurrency",
+  "trigger": "Concurrent requests invoke method that stores per-call state on instance attribute.",
+  "guard_missing": "Use local variable or pass helper explicitly instead of mutating self.",
+  "root_cause": "Storing per-call helper on shared instance attribute lets concurrent calls overwrite each other's state.",
+  "example": "Assigning self._openapi_helper inside _generate_spec lets overlapping calls corrupt parameter extraction.",
+  "fix_example": "helper = OpenAPIHelper(...) as local variable passed explicitly to conversion methods.",
+  "trap": "Method is protected by lock or only invoked during single-threaded startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apiflask/apiflask",
+    "pr_number": 774,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/apiflask/apiflask/pull/774#discussion_r4431596938 at src/apiflask/app.py:871.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

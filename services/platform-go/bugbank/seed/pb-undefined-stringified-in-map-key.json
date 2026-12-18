@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-stringified-in-map-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-stringified-in-map-key",
+  "category": "data-integrity",
+  "trigger": "An optional variable is concatenated into a string map key without normalization.",
+  "guard_missing": "Normalize undefined values to an empty string or sentinel before building the key.",
+  "root_cause": "Concatenating optional `date` with `mergedHost` stringifies `undefined` into the key, merging unrelated rows.",
+  "example": "Computing date + host turns undefined date into the literal prefix undefinedexample.com.",
+  "fix_example": "Normalize optional key parts with `(date ?? '') + mergedHost` before indexing the map.",
+  "trap": "The field is guaranteed non-nullable by runtime validation before key construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sheepzh/time-tracker-4-browser",
+    "pr_number": 921,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sheepzh/time-tracker-4-browser/pull/921#discussion_r4044436115 at src/background/service/stat-service/merge/host.ts:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

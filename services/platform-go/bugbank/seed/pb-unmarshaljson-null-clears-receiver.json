@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmarshaljson-null-clears-receiver",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmarshaljson-null-clears-receiver",
+  "category": "api-contract",
+  "trigger": "JSON input is literal null when unmarshaling into a custom UnmarshalJSON type.",
+  "guard_missing": "Early return nil on null input before mutating or clearing the receiver.",
+  "root_cause": "UnmarshalJSON clears the receiver on JSON null instead of ignoring null like encoding/json and big.Int.",
+  "example": "UnmarshalJSON checks for null bytes and calls Clear instead of returning nil.",
+  "fix_example": "Return nil immediately when input bytes equal \"null\" without mutating the receiver.",
+  "trap": "Not a bug when the type explicitly documents that JSON null resets its value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "holiman/uint256",
+    "pr_number": 228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by holiman (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/holiman/uint256/pull/228#discussion_r4308128227 at conversion.go:737.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-open-writer-before-fallible-data-fetch",
+  "bank": "production",
+  "language": "Python",
+  "class": "open-writer-before-fallible-data-fetch",
+  "category": "resource-lifecycle",
+  "trigger": "An exception is raised by the awaited data producer after opening the writable blob.",
+  "guard_missing": "Opening the writer only after the data-fetching call succeeds.",
+  "root_cause": "Opening the blob writer before awaiting data causes close() to upload an empty object if fetching fails.",
+  "example": "Opening a cloud storage blob in a with-block before awaiting data commits an empty file on failure.",
+  "fix_example": "Await and collect the data before opening the blob writer context manager.",
+  "trap": "Not a bug when the context manager aborts upload on exception instead of finalizing on close.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mozilla-services/autopush-rs",
+    "pr_number": 1236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gruberb (MPL-2.0); verbatim comment not stored. Source: https://github.com/mozilla-services/autopush-rs/pull/1236#discussion_r4232474909 at scripts/reliability/reliability_report.py:452.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

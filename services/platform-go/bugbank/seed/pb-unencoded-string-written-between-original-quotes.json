@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unencoded-string-written-between-original-quotes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unencoded-string-written-between-original-quotes",
+  "category": "api-contract",
+  "trigger": "A decoded string literal is rewritten between its original quote delimiters without re-escaping",
+  "guard_missing": "Re-escape quote characters for the target delimiter or skip rewriting escaped literals",
+  "root_cause": "Decoded string literal is written back between original quote delimiters without re-escaping embedded quotes.",
+  "example": "Rewriting decoded string containing an apostrophe inside single quotes produces a syntax error",
+  "fix_example": "Re-escape quote characters for the target delimiter or skip rewriting escaped literals.",
+  "trap": "Rewritten value is guaranteed to contain no quote characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "web-infra-dev/rslib",
+    "pr_number": 1997,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by elecmonkey (MIT); verbatim comment not stored. Source: https://github.com/web-infra-dev/rslib/pull/1997#discussion_r4463188487 at packages/plugin-dts/src/utils.ts:611.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

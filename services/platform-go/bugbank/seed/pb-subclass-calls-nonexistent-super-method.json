@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subclass-calls-nonexistent-super-method",
+  "bank": "production",
+  "language": "Python",
+  "class": "subclass-calls-nonexistent-super-method",
+  "category": "api-contract",
+  "trigger": "Subclass calls super().method() when parent classes only define private _method().",
+  "guard_missing": "No check that parent class defines the public method before super() delegation.",
+  "root_cause": "Subclass submit() calls super().submit(), raising AttributeError because parents only define _submit().",
+  "example": "Subclass submit() calls super().submit(), raising AttributeError because parent only implements _submit().",
+  "fix_example": "Call super()._submit() if private, or define a public submit() method on the parent class.",
+  "trap": "Not a bug when a mixin or base class provides the public method.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stfc/qiskit-machine-learning",
+    "pr_number": 1047,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcornall (Apache-2.0); verbatim comment not stored. Source: https://github.com/stfc/qiskit-machine-learning/pull/1047#discussion_r3916151374 at qiskit_machine_learning/algorithm_job.py:1.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-reconnect-uses-caller-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-reconnect-uses-caller-context",
+  "category": "concurrency",
+  "trigger": "Shared connection reconnects using one caller context canceled mid-dial.",
+  "guard_missing": "Use component-lifetime context for shared reconnection instead of single caller context.",
+  "root_cause": "Shared connection reconnects using one caller's context, so canceling it aborts reconnection for all callers.",
+  "example": "Stopping one subscription cancels its context during shared reconnect, disconnecting all other publishers.",
+  "fix_example": "Pass a component-lifetime context to shared reconnection instead of a single caller's request context.",
+  "trap": "Not a bug when each caller owns an isolated connection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/components-contrib",
+    "pr_number": 4767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nelson-parente (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/components-contrib/pull/4767#discussion_r4927613064 at pubsub/rabbitmq/rabbitmq.go:469.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

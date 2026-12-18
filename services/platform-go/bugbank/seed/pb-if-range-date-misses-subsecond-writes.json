@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-if-range-date-misses-subsecond-writes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "if-range-date-misses-subsecond-writes",
+  "category": "data-integrity",
+  "trigger": "Honoring If-Range Last-Modified date when resource was modified multiple times within one second.",
+  "guard_missing": "No strong ETag check or rejection of If-Range dates lacking sub-second precision.",
+  "root_cause": "Two writes within one UTC second share Last-Modified, so stale If-Range splices versions.",
+  "example": "Two writes in one UTC second share Last-Modified, so stale If-Range splices two file versions.",
+  "fix_example": "Require a strong ETag for If-Range, or only honor Last-Modified when mtime has exact second precision.",
+  "trap": "Not a bug when If-Range uses a strong ETag that changes on every write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opentv",
+    "pr_number": 399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opentv/pull/399#discussion_r4949612721 at server/asset-cache.ts:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

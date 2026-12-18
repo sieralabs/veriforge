@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-close-bypasses-writable-stream-queue",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-close-bypasses-writable-stream-queue",
+  "category": "concurrency",
+  "trigger": "A stream wrapper exposes a direct half-close method alongside a `WritableStream` write queue.",
+  "guard_missing": "Direct half-close does not wait for queued or in-flight writes to flush.",
+  "root_cause": "Direct `closeWrite()` enqueues FIN immediately while `WritableStream` still has queued or in-flight writes.",
+  "example": "Calling `conn.closeWrite()` while `WritableStream` awaits a chunk sends FIN ahead of data.",
+  "fix_example": "Remove `closeWrite()` and route half-closure solely through `writable.close()` or `writer.close()`.",
+  "trap": "Safe when the caller intentionally aborts and discards all pending writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/866#discussion_r4916294575 at cmd/portal-tunnel/wasm/portal-sockets.js:244.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-second-retry-loop-bypasses-early-exit",
+  "bank": "production",
+  "language": "Go",
+  "class": "second-retry-loop-bypasses-early-exit",
+  "category": "error-handling",
+  "trigger": "A second retry loop runs unconditionally after the first, bypassing its early-exit shortcut.",
+  "guard_missing": "Integrate the condition into the first retry loop or preserve the early-exit guard.",
+  "root_cause": "Unconditional second retry loop runs after the first loop's early-exit shortcut, doubling timeout on no match.",
+  "example": "Adding a second 30s backoff loop after a 30s loop doubles latency when no pipeline matches.",
+  "fix_example": "Merge the condition into the first retry loop and preserve its early-exit guard.",
+  "trap": "The second loop only executes when the first loop found a partial match.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zapier/kubechecks",
+    "pr_number": 576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Greyeye (MPL-2.0); verbatim comment not stored. Source: https://github.com/zapier/kubechecks/pull/576#discussion_r4418973047 at pkg/vcs/gitlab_client/status.go:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

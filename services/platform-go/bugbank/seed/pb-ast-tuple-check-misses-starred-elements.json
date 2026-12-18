@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-tuple-check-misses-starred-elements",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-tuple-check-misses-starred-elements",
+  "category": "api-contract",
+  "trigger": "An AST tuple handler collects only direct ast.Name elements.",
+  "guard_missing": "Recursively flattening ast.Starred tuple elements when extracting names.",
+  "root_cause": "Collecting only direct ast.Name elements from an exception tuple ignores exceptions inside starred tuples.",
+  "example": "An except clause with a starred tuple of exceptions is ignored by exception checks.",
+  "fix_example": "Recursively flatten ast.Starred tuple elements when extracting exception names from handler types.",
+  "trap": "The starred element is a dynamic variable whose contents cannot be statically resolved.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 589,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/589#discussion_r4231262244 at bugbear.py:2225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

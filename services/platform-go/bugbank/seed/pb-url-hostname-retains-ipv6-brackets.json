@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-hostname-retains-ipv6-brackets",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-hostname-retains-ipv6-brackets",
+  "category": "api-contract",
+  "trigger": "Passing URL.hostname for an IPv6 literal directly to a socket or TLS connect call.",
+  "guard_missing": "Stripping surrounding square brackets from IPv6 hostnames before passing them to connect.",
+  "root_cause": "URL.hostname retains brackets around IPv6 literals, causing socket or TLS connect DNS lookups to fail.",
+  "example": "URL.hostname returns [::1] for https://[::1]:8443, causing tls.connect to fail DNS lookup with ENOTFOUND.",
+  "fix_example": "host := strings.Trim(url.hostname, \"[]\") before passing to connect.",
+  "trap": "The target API explicitly expects bracketed IPv6 literal syntax.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apideck-libraries/portman",
+    "pr_number": 769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicklloyd (Apache-2.0); verbatim comment not stored. Source: https://github.com/apideck-libraries/portman/pull/769#discussion_r4796385625 at src/application/tls/checkTls.ts:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

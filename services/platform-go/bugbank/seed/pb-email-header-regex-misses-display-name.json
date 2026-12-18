@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-email-header-regex-misses-display-name",
+  "bank": "production",
+  "language": "Python",
+  "class": "email-header-regex-misses-display-name",
+  "category": "api-contract",
+  "trigger": "To/From header matched directly against bare address regex anchored with $",
+  "guard_missing": "Parse header with email address parser before matching address",
+  "root_cause": "Matching raw email headers against a bare-address regex anchored with $ fails on display names or multiple addresses.",
+  "example": "re.search(r\"user\\+\\w+@example\\.com$\", to_header) fails on \"Jane\" <user+abc@example.com>",
+  "fix_example": "Parse the email header with an address parser before matching the bare address.",
+  "trap": "Not a bug when the input is already a normalized bare email address.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ietf-tools/datatracker",
+    "pr_number": 11840,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kesara (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ietf-tools/datatracker/pull/11840#discussion_r4161481469 at ietf/ipr/mail.py:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

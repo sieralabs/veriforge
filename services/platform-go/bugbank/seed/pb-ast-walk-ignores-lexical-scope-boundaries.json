@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-walk-ignores-lexical-scope-boundaries",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-walk-ignores-lexical-scope-boundaries",
+  "category": "api-contract",
+  "trigger": "AST check uses a flat walk over an expression containing comprehensions or lambdas.",
+  "guard_missing": "Use a scope-aware visitor respecting lexical boundaries of comprehensions and lambdas.",
+  "root_cause": "Using ast.walk() on loop iterables ignores lexical scope boundaries of comprehensions and lambdas.",
+  "example": "Loop-target check flags a comprehension variable because flat traversal conflates inner and outer bindings.",
+  "fix_example": "Collect dotted attribute paths using a scope-aware visitor that skips comprehension and lambda scopes.",
+  "trap": "The target expression cannot introduce a new lexical scope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 568,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/568#discussion_r3792033149 at bugbear.py:990.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

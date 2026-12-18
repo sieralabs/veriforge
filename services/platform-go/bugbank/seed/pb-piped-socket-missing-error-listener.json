@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-piped-socket-missing-error-listener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "piped-socket-missing-error-listener",
+  "category": "error-handling",
+  "trigger": "A stream is piped to a response or socket without an error listener attached.",
+  "guard_missing": "Attach an error event handler to the underlying socket before piping data.",
+  "root_cause": "Piping a stream to a socket without an error listener causes unhandled error events to crash.",
+  "example": "Writing a streamed body to a mock serverResponse propagates an unhandled socket error, crashing Node.",
+  "fix_example": "Attach an error event listener to the underlying socket before piping data.",
+  "trap": "An error listener is already registered on the target socket by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mswjs/interceptors",
+    "pr_number": 742,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by paulbrimicombe (MIT); verbatim comment not stored. Source: https://github.com/mswjs/interceptors/pull/742#discussion_r2251065982 at src/interceptors/ClientRequest/MockHttpSocket.ts:384.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

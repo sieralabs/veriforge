@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-leader-exit-orphans-worker-process-group",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "leader-exit-orphans-worker-process-group",
+  "category": "resource-lifecycle",
+  "trigger": "Server reference is cleared on leader exit without terminating descendant workers",
+  "guard_missing": "Process-group cleanup is missing when leader exits before children",
+  "root_cause": "Clearing server reference on leader exit without process-group cleanup leaves descendant workers running and holding ports.",
+  "example": "CLI exits while worker holds port, allowing restart without killing old worker",
+  "fix_example": "Terminate the entire process group on leader exit before clearing the server reference.",
+  "trap": "Worker processes are in the same process group and terminated before clearing state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/rushstack",
+    "pr_number": 6285,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/rushstack/pull/6285#discussion_r4972331429 at heft-plugins/heft-storybook-plugin/src/StorybookPlugin.ts:652.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

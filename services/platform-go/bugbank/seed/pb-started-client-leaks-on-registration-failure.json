@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-started-client-leaks-on-registration-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "started-client-leaks-on-registration-failure",
+  "category": "resource-lifecycle",
+  "trigger": "Background client starts before registration fails, leaving its workers polling indefinitely.",
+  "guard_missing": "Stop or clean up the started client on registration error paths.",
+  "root_cause": "Background client starts before registration; when registration fails, its polling workers leak indefinitely.",
+  "example": "httprc client starts with context.TODO(); Add fails, but background workers keep polling.",
+  "fix_example": "Derive a cancellable child context for Start and cancel it on error before returning.",
+  "trap": "Not a bug if registration failure stops the client or cancels its context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/components-contrib",
+    "pr_number": 4832,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nelson-parente (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/components-contrib/pull/4832#discussion_r4948246013 at middleware/http/bearer/bearer_middleware.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

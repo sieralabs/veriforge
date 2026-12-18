@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-exceeds-caller-poll-budget",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-exceeds-caller-poll-budget",
+  "category": "concurrency",
+  "trigger": "A retry loop uses a long parent deadline instead of the caller poll budget.",
+  "guard_missing": "Bound retry attempts by the remaining poll budget before starting each retry.",
+  "root_cause": "Retry loop uses the long parent context deadline instead of stopping when the caller's poll budget expires.",
+  "example": "A 45s poll loop calls a throttled API with a 150s context, delaying timeout until 150s.",
+  "fix_example": "Bound retry attempts by the remaining poll budget before starting each retry.",
+  "trap": "Not a bug when the caller intends retries to use the full parent deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/alibaba-cloud-csi-driver",
+    "pr_number": 1923,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mowangdk (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/alibaba-cloud-csi-driver/pull/1923#discussion_r4820724360 at pkg/nas/cloud/nas_client_v2.go:244.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

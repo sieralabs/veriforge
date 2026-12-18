@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-label-append-mismatches-value-order",
+  "bank": "production",
+  "language": "Go",
+  "class": "dynamic-label-append-mismatches-value-order",
+  "category": "api-contract",
+  "trigger": "An optional metric label is appended dynamically out of order with positional label values",
+  "guard_missing": "Keep label names and values in identical order or use a label map",
+  "root_cause": "Appending `file` to `awsLabels` puts it last while `ExportMetrics` passes positional label values in another order.",
+  "example": "Appending file to awsLabels puts it last while ExportMetrics passes file in an earlier position",
+  "fix_example": "Keep label names and values in identical order, or use a fixed label set with redaction.",
+  "trap": "Not a bug when label values are passed by name or appended in the same order.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joe-elliott/cert-exporter",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joe-elliott (Apache-2.0); verbatim comment not stored. Source: https://github.com/joe-elliott/cert-exporter/pull/221#discussion_r2571792182 at src/metrics/metrics.go:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

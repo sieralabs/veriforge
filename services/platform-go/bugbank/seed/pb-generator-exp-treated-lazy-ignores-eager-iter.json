@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generator-exp-treated-lazy-ignores-eager-iter",
+  "bank": "production",
+  "language": "Python",
+  "class": "generator-exp-treated-lazy-ignores-eager-iter",
+  "category": "api-contract",
+  "trigger": "Side-effect checker treats entire generator expression as lazy and side-effect-free.",
+  "guard_missing": "Check outermost iterable expression for calls or awaits evaluated immediately.",
+  "root_cause": "Treating entire generator expression as lazy ignores that its outermost iterable evaluates immediately.",
+  "example": "Standalone generator expression calling refresh function in its iterable is flagged useless.",
+  "fix_example": "Check generators[0].iter for eager calls or awaits before flagging generator expression as side-effect-free.",
+  "trap": "Outermost iterable is a pure variable or literal with no side effects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 604,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/604#discussion_r4341513706 at bugbear.py:2415.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

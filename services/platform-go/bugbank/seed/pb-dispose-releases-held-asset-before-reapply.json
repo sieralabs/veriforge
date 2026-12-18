@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dispose-releases-held-asset-before-reapply",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dispose-releases-held-asset-before-reapply",
+  "category": "resource-lifecycle",
+  "trigger": "Recreating a node releases its held asset in dispose before reapply",
+  "guard_missing": "Re-holding the asset from cache when serialized params replace live handle",
+  "root_cause": "Recreating a node releases its held asset in dispose while serialized params lack the live handle.",
+  "example": "Reopening a session and editing params fails because dispose released the asset",
+  "fix_example": "Re-hold the asset from the cell cache when the live asset handle is missing.",
+  "trap": "Asset handle is re-acquired from serialized params without needing prior hold.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "molstar/molstar",
+    "pr_number": 2071,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by corredD (MIT); verbatim comment not stored. Source: https://github.com/molstar/molstar/pull/2071#discussion_r4582525449 at packages/plugin/core/src/state/transforms/particles/tiles.ts:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

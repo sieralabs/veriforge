@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsound-overload-returns-undefined-for-empty-string",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsound-overload-returns-undefined-for-empty-string",
+  "category": "api-contract",
+  "trigger": "A TypeScript overload promises non-null return for string, but implementation returns undefined.",
+  "guard_missing": "Throw on empty string or include undefined in the overload return type.",
+  "root_cause": "Overload promises a non-null Date for string input, but implementation returns undefined on empty string.",
+  "example": "parseTime(s: string): Date returns undefined on empty string, breaking callers.",
+  "fix_example": "Throw an error on empty string input or include undefined in the overload return type.",
+  "trap": "The implementation throws an error or returns a valid default on empty string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sheepzh/time-tracker-4-browser",
+    "pr_number": 920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sheepzh/time-tracker-4-browser/pull/920#discussion_r4047326305 at src/util/time.ts:264.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

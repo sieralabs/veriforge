@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-idempotent-skip-leaves-recovery-flag-set",
+  "bank": "production",
+  "language": "Go",
+  "class": "idempotent-skip-leaves-recovery-flag-set",
+  "category": "data-integrity",
+  "trigger": "An idempotent early continue skips clearing a transient recovery flag on replay.",
+  "guard_missing": "Clear the recovery flag even when the ownership mapping already matches.",
+  "root_cause": "An idempotent early continue skips clearing a transient recovery flag on replay, leaving ownership reporting unknown.",
+  "example": "Replaying confirmation after restart skips an already-mapped deposit, leaving its owner unknown.",
+  "fix_example": "Clear the recovery flag for every claimed item before skipping the already-matching assignment.",
+  "trap": "Not a bug when the recovery flag is cleared elsewhere on replay.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lightninglabs/loop",
+    "pr_number": 1251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by saubyk (MIT); verbatim comment not stored. Source: https://github.com/lightninglabs/loop/pull/1251#discussion_r4957227734 at staticaddr/deposit/manager.go:1322.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

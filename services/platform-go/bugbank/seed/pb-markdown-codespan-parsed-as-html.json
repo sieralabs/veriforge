@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-markdown-codespan-parsed-as-html",
+  "bank": "production",
+  "language": "Go",
+  "class": "markdown-codespan-parsed-as-html",
+  "category": "security",
+  "trigger": "A template lexer scans Markdown without tracking backtick code spans and hits inline HTML.",
+  "guard_missing": "Ignore HTML tags and template delimiters inside Markdown code spans in the lexer.",
+  "root_cause": "Lexer ignores Markdown backtick code spans, so <script> inside backticks switches to JS mode and disables quoting.",
+  "example": "A Markdown template with `<script>` in backticks switches the lexer to JS mode and disables attribute quoting.",
+  "fix_example": "Track Markdown backtick code spans in the lexer and ignore HTML tags and template delimiters inside them.",
+  "trap": "Not a bug when the input is raw HTML rather than Markdown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open2b/scriggo",
+    "pr_number": 1037,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zapateo (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/open2b/scriggo/pull/1037#discussion_r4535632113 at internal/compiler/lexer.go:1695.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnamed-manifest-inherits-parent-self-reference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unnamed-manifest-inherits-parent-self-reference",
+  "category": "api-contract",
+  "trigger": "Skipping unnamed package insertion lets lookup fall through to parent self-reference",
+  "guard_missing": "Self-reference lookup barrier is missing for unnamed package manifests",
+  "root_cause": "Skipping unnamed manifest insertion lets module lookup fall through to an enclosing package's self-reference.",
+  "example": "Importing parent/self from an unnamed package resolves parent export instead of failing",
+  "fix_example": "Insert a self-reference barrier for unnamed manifests while letting missing manifests inherit enclosing self-references.",
+  "trap": "Directory has no manifest at all rather than an unnamed manifest.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/rushstack",
+    "pr_number": 6279,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/rushstack/pull/6279#discussion_r4952518244 at webpack/webpack-workspace-resolve-plugin/src/WorkspaceLayoutCache.ts:201.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

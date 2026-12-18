@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonatomic-write-marker-duplicates-on-retry",
+  "bank": "production",
+  "language": "Python",
+  "class": "nonatomic-write-marker-duplicates-on-retry",
+  "category": "data-integrity",
+  "trigger": "A job writes data then sets a completion marker in separate non-atomic commands.",
+  "guard_missing": "No transaction or idempotent day-keyed member prevents duplicate writes on crash retry.",
+  "root_cause": "Writing data and setting a completion marker in separate commands lets a crash retry write a duplicate.",
+  "example": "Crashing between zadd and setting the marker causes retry to add a second snapshot.",
+  "fix_example": "Execute the data write and completion marker update together in a single atomic transaction or pipeline.",
+  "trap": "Not a bug if the data write itself is idempotent for the same period.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mozilla-services/autopush-rs",
+    "pr_number": 1236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gruberb (MPL-2.0); verbatim comment not stored. Source: https://github.com/mozilla-services/autopush-rs/pull/1236#discussion_r4232479909 at scripts/reliability/reliability_report.py:423.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

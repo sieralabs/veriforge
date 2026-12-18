@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shadow-state-diverges-on-rejected-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shadow-state-diverges-on-rejected-update",
+  "category": "ui-state",
+  "trigger": "Controlled component writes optimistic shadow state only reset when prop reference changes.",
+  "guard_missing": "No revert of shadow state to controlled prop if parent rejects update.",
+  "root_cause": "Unconditionally writing optimistic updates to shadow state leaves it stale if parent rejects update.",
+  "example": "Upload writes cloneList to internalFileList before emitting update; parent rejects, leaving it stale.",
+  "fix_example": "Schedule a post-emit check to revert shadow state to the controlled prop if not updated.",
+  "trap": "Not a bug in uncontrolled mode where the component owns internal state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdv-next/antdv-next",
+    "pr_number": 1155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yanyubot (MIT); verbatim comment not stored. Source: https://github.com/antdv-next/antdv-next/pull/1155#discussion_r4667055729 at packages/antdv-next/src/upload/Upload.tsx:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

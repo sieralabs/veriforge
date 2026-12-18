@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-keys-satisfy-map-length-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duplicate-keys-satisfy-map-length-check",
+  "category": "api-contract",
+  "trigger": "Duplicate parameter names match the same map entry and satisfy a pair-count equality check.",
+  "guard_missing": "Count distinct matched keys instead of total matched pairs.",
+  "root_cause": "Comparing `dataPairs.length` to `map.length` lets duplicate parameter names match one key twice and hide unmatched keys.",
+  "example": "Two params named amount both match one map key, letting the spec ignore an unmatched memo.",
+  "fix_example": "Track a `Set` of matched map keys and compare `matchedKeys.size !== map.length`.",
+  "trap": "When duplicate parameter names are rejected during spec construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stellar/js-stellar-sdk",
+    "pr_number": 1900,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stellar/js-stellar-sdk/pull/1900#discussion_r4565561474 at src/contract/event_spec.ts:236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

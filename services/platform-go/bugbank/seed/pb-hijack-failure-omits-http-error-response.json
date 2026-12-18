@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hijack-failure-omits-http-error-response",
+  "bank": "production",
+  "language": "Go",
+  "class": "hijack-failure-omits-http-error-response",
+  "category": "error-handling",
+  "trigger": "An HTTP handler's `Hijack` returns a non-`ErrHijacked` error without writing an HTTP response.",
+  "guard_missing": "Write an HTTP 500 error response to `ResponseWriter` when `Hijack` fails.",
+  "root_cause": "Returning false on non-`ErrHijacked` hijack error without writing leaves `net/http` sending 200 OK.",
+  "example": "`HijackRawUpgrade` returns false on hijack error, causing `net/http` to send empty 200 OK.",
+  "fix_example": "Write a 500 error response to `ResponseWriter` when `Hijack()` fails with non-`ErrHijacked`.",
+  "trap": "Safe when the caller writes an HTTP error response immediately afterward.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 869,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/869#discussion_r4916290442 at portal/transport/reverse_framing.go:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

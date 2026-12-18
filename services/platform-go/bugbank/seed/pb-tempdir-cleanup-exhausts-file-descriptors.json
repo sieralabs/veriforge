@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tempdir-cleanup-exhausts-file-descriptors",
+  "bank": "production",
+  "language": "Python",
+  "class": "tempdir-cleanup-exhausts-file-descriptors",
+  "category": "resource-lifecycle",
+  "trigger": "TemporaryDirectory cleanup traverses deep untrusted trees, exhausting open file descriptors.",
+  "guard_missing": "Use bounded-FD directory cleanup when removing untrusted nested trees.",
+  "root_cause": "TemporaryDirectory.cleanup() holds open directory FDs while descending, exceeding RLIMIT_NOFILE.",
+  "example": "1100 nested directories under RLIMIT_NOFILE=1024 cause Too many open files.",
+  "fix_example": "Use iterative or bounded-FD removal instead of TemporaryDirectory.cleanup() for untrusted trees.",
+  "trap": "Safe when nesting depth is bounded well below RLIMIT_NOFILE.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vndee/llm-sandbox",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vndee (MIT); verbatim comment not stored. Source: https://github.com/vndee/llm-sandbox/pull/233#discussion_r4278902105 at llm_sandbox/local/session.py:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-bundler-use-client-banner",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-bundler-use-client-banner",
+  "category": "api-contract",
+  "trigger": "Removing shared bundler \"use client\" banner leaves entrypoints without client directives.",
+  "guard_missing": "Public entry files lack explicit \"use client\" directives before banner removal.",
+  "root_cause": "Removing global \"use client\" banner leaves built entrypoints without directives for Next.js.",
+  "example": "Next.js Client Component imports root lacking \"use client\" and fails as Server Component.",
+  "fix_example": "Add explicit `\"use client\"` directives to public client entrypoints before removing bundler banner.",
+  "trap": "All public entrypoints already include \"use client\" in source files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/suspensive",
+    "pr_number": 1918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/suspensive/pull/1918#discussion_r2944915101 at configs/tsdown/src/index.ts:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

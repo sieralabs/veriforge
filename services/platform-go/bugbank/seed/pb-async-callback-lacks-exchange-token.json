@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-callback-lacks-exchange-token",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-callback-lacks-exchange-token",
+  "category": "concurrency",
+  "trigger": "Async auth callback writes packets or resolves state without verifying exchange is active.",
+  "guard_missing": "Capture a monotonic exchange token and drop callbacks whose token no longer matches.",
+  "root_cause": "Async auth callback sends packets or resolves state without checking if its exchange token is active.",
+  "example": "Slow KDF callback finishes after timeout and reconnect, writing an auth packet onto new stream.",
+  "fix_example": "Capture a monotonic exchange token at call time and drop callbacks with mismatched tokens.",
+  "trap": "Safe when callbacks are canceled on timeout or state is guarded by active token.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2057#discussion_r4024642014 at src/lib/handlers/auth.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

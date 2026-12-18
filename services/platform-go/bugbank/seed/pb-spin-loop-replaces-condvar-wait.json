@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spin-loop-replaces-condvar-wait",
+  "bank": "production",
+  "language": "Rust",
+  "class": "spin-loop-replaces-condvar-wait",
+  "category": "concurrency",
+  "trigger": "A thread enters a pause loop checking an atomic boolean without sleeping or waiting",
+  "guard_missing": "Condition variable wait or thread sleep inside the pause loop",
+  "root_cause": "Replacing a condition variable wait with an unthrottled atomic load loop causes 100% CPU busy-waiting.",
+  "example": "Replacing condvar.wait with a bare loop loading an atomic flag spins CPU at 100%",
+  "fix_example": "Wait on a condition variable or sleep inside the pause loop instead of busy-polling the atomic flag.",
+  "trap": "Short bounded spin-wait before parking when contention lasts only a few nanoseconds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tikv/fail-rs",
+    "pr_number": 15,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by overvenus (Apache-2.0); verbatim comment not stored. Source: https://github.com/tikv/fail-rs/pull/15#discussion_r217604495 at src/lib.rs:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

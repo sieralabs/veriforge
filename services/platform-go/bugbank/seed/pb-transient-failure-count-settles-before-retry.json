@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transient-failure-count-settles-before-retry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "transient-failure-count-settles-before-retry",
+  "category": "ui-state",
+  "trigger": "Transient failure count greater than zero marks query settled before automatic retries complete",
+  "guard_missing": "Wait for terminal error state or non-retryable status before settling UI state",
+  "root_cause": "Checking failureCount greater than zero settles UI state on transient failures before retries finish.",
+  "example": "Checking failureCount > 0 instead of isError flips UI to fallback before retry succeeds",
+  "fix_example": "Settle on terminal error state or non-retryable status codes rather than first transient failure.",
+  "trap": "Safe when retries are disabled or only non-retryable errors increment the failure counter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mozilla-ai/otari",
+    "pr_number": 4177,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jigjigjig (Apache-2.0); verbatim comment not stored. Source: https://github.com/mozilla-ai/otari/pull/4177#discussion_r4964645084 at web/src/features/users/teamUsers.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

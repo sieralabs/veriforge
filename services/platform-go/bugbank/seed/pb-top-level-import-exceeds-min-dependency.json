@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-top-level-import-exceeds-min-dependency",
+  "bank": "production",
+  "language": "Python",
+  "class": "top-level-import-exceeds-min-dependency",
+  "category": "api-contract",
+  "trigger": "Package unconditionally imports a module added in a newer dependency version.",
+  "guard_missing": "Use a compatibility shim, guard with try/except, or bump minimum version.",
+  "root_cause": "Top-level import of opentelemetry.logs fails on opentelemetry-api older than 1.46.0.",
+  "example": "Top-level opentelemetry.logs import fails on opentelemetry-api 1.4, added in 1.46.",
+  "fix_example": "Guard import with try/except ImportError, use _logs shim, or bump minimum version.",
+  "trap": "The package minimum dependency version already requires the newer release.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-python-contrib",
+    "pr_number": 4832,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-python-contrib/pull/4832#discussion_r4840980519 at instrumentation/opentelemetry-instrumentation-aws-lambda/src/opentelemetry/instrumentation/aws_lambda/__init__.py:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

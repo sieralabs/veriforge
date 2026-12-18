@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-scope-misses-walrus-outer-binding",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-scope-misses-walrus-outer-binding",
+  "category": "api-contract",
+  "trigger": "An AST scope tracker checks the current node scope while visiting a walrus assignment.",
+  "guard_missing": "Track enclosing binding scope for assignment expressions instead of only the active AST node.",
+  "root_cause": "Checking only the active AST visitor context misses walrus assignments that bind in an outer scope.",
+  "example": "A module-level comprehension uses a walrus operator to rebind an import, but the scope tracker misses it.",
+  "fix_example": "Resolve the semantic binding scope of walrus targets instead of using the current visitor context.",
+  "trap": "The assignment target only binds within the local comprehension scope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 574,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/574#discussion_r3915756349 at bugbear.py:644.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

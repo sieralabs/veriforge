@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-issue-id-regex-strips-standards",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "broad-issue-id-regex-strips-standards",
+  "category": "data-integrity",
+  "trigger": "Sanitizer uses broad uppercase-number regex matching standards like SHA-256.",
+  "guard_missing": "Restrict regex to known project prefixes or require bracketed issue context.",
+  "root_cause": "Broad uppercase-number regex matches SHA-256 and UTF-16, stripping them from release notes.",
+  "example": "Cleaning release notes with [A-Z][A-Z0-9]+-\\d{2,} strips SHA-256 and UTF-16.",
+  "fix_example": "Restrict regex to known internal project prefixes or require bracketed issue context before stripping.",
+  "trap": "Input text is guaranteed to contain only internal ticket IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opentv",
+    "pr_number": 386,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opentv/pull/386#discussion_r4948196165 at scripts/release/feishu-release-card.ts:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-userinfo-regex-mishandles-at-sign",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-userinfo-regex-mishandles-at-sign",
+  "category": "security",
+  "trigger": "URL regex requires non-empty userinfo and stops at the first at-sign.",
+  "guard_missing": "Allow empty userinfo and match up to the last at-sign in authority.",
+  "root_cause": "Userinfo regex requires non-empty prefix and stops at first @, misparsing @ in passwords as host.",
+  "example": "A password containing an at-sign splits into the parsed host, leaking credentials.",
+  "fix_example": "Allow empty userinfo and match up to the last @ in the authority before the host.",
+  "trap": "Not a bug if URLs are parsed with a standard URL parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/ApplicationInsights-JS",
+    "pr_number": 2800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/ApplicationInsights-JS/pull/2800#discussion_r4579815888 at shared/AppInsightsCore/src/utils/UrlHelperFuncs.ts:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

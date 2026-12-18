@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-close-omits-underlying-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "wrapper-close-omits-underlying-resource",
+  "category": "resource-lifecycle",
+  "trigger": "A stream wrapper whose Close method does not close the underlying resource is stored alone.",
+  "guard_missing": "Wrap both the encoder and underlying file in a single Closer that closes both.",
+  "root_cause": "Stream wrapper passed to SetOutput does not close the underlying file, leaking the file descriptor.",
+  "example": "Passing transform.NewWriter(file, enc) to a setter that only calls Close leaks the file descriptor.",
+  "fix_example": "Wrap the encoder and underlying file in a single Closer that closes both.",
+  "trap": "Safe when the wrapper documents closing the inner writer or the caller closes it separately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/go-sqlcmd",
+    "pr_number": 628,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/go-sqlcmd/pull/628#discussion_r3938152931 at pkg/sqlcmd/commands.go:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

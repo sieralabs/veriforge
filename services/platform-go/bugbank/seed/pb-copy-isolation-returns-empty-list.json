@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-copy-isolation-returns-empty-list",
+  "bank": "production",
+  "language": "Python",
+  "class": "copy-isolation-returns-empty-list",
+  "category": "data-integrity",
+  "trigger": "A branch isolation helper returns an empty list when copy mode is selected",
+  "guard_missing": "Shallow-copy the parent list in copy mode instead of returning an empty list",
+  "root_cause": "Branch isolation returns an empty list in copy mode, dropping all parent items on fork.",
+  "example": "Cloning state with todos='copy' initializes new_todos to [] and drops parent items",
+  "fix_example": "Shallow-copy the parent list in copy mode instead of initializing an empty list.",
+  "trap": "Not a bug when copy mode is explicitly documented to start with a blank slate",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324816911 at pydantic_deep/toolsets/forking/isolation.py:915.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

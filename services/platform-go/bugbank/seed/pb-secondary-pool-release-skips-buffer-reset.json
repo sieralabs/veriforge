@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-pool-release-skips-buffer-reset",
+  "bank": "production",
+  "language": "Go",
+  "class": "secondary-pool-release-skips-buffer-reset",
+  "category": "resource-lifecycle",
+  "trigger": "Primary pool release resets buffers, while secondary release returns objects unreset.",
+  "guard_missing": "Reset or drop large buffers in every path returning pooled objects.",
+  "root_cause": "Secondary release returns parsers to sync.Pool with large arrays retained.",
+  "example": "release resets pendingForkStacks, but releaseSnippetParser skips it and retains large arrays.",
+  "fix_example": "Reset or drop large internal buffers in every path returning pooled objects to sync.Pool.",
+  "trap": "The secondary path never puts objects back into a shared pool.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "odvcencio/gotreesitter",
+    "pr_number": 731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by odvcencio (MIT); verbatim comment not stored. Source: https://github.com/odvcencio/gotreesitter/pull/731#discussion_r3790862722 at parser_pool.go:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

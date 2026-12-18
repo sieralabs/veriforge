@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-active-window-used-for-target-tab",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "active-window-used-for-target-tab",
+  "category": "ui-state",
+  "trigger": "Tab grouping uses activeWindowId instead of the target tab's own windowId.",
+  "guard_missing": "Window ID is not resolved from the target tab before creating or finding the group.",
+  "root_cause": "Tab grouping resolves windowId from activeWindowId instead of the target tab's own window.",
+  "example": "Tab moved to another window is grouped using activeWindowId, placing it in the wrong window.",
+  "fix_example": "const tab = await getTab(ids[0]); const windowId = tab.windowId;",
+  "trap": "Operation only ever targets tabs in the currently active window.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tridactyl/tridactyl",
+    "pr_number": 5361,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/tridactyl/tridactyl/pull/5361#discussion_r2950189636 at src/lib/tab_groups.ts:357.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

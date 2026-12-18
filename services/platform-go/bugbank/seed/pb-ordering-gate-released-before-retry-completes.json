@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ordering-gate-released-before-retry-completes",
+  "bank": "production",
+  "language": "Go",
+  "class": "ordering-gate-released-before-retry-completes",
+  "category": "concurrency",
+  "trigger": "Batch write fails and releases ordering semaphore before retry wrapper finishes.",
+  "guard_missing": "Hold ordering semaphore until transaction succeeds or fails permanently after retries.",
+  "root_cause": "Freeing ordering token on initial write failure lets later batches overtake retries.",
+  "example": "Freeing ordered token on initial failure lets later batches overtake retried messages.",
+  "fix_example": "Hold ordering token until transaction succeeds or is permanently rejected after all retries.",
+  "trap": "No retry layer wraps the component, or ordering is best-effort.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/benthos",
+    "pr_number": 573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by squiidz (MIT); verbatim comment not stored. Source: https://github.com/redpanda-data/benthos/pull/573#discussion_r4720391007 at internal/component/output/batcher/batcher.go:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

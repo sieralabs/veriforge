@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-silently-ignored-in-mode",
+  "bank": "production",
+  "language": "Go",
+  "class": "cli-flag-silently-ignored-in-mode",
+  "category": "api-contract",
+  "trigger": "A CLI flag is registered unconditionally but only read in one execution branch",
+  "guard_missing": "Error when the flag is passed in an unsupported mode or scope registration",
+  "root_cause": "Flag `--server-id` is registered globally on the command but only read in `nativeMode`, silently ignored in legacy mode.",
+  "example": "Mvn registers --server-id globally while only nativeMode reads it, silently ignoring it in legacy mode",
+  "fix_example": "Return an error when `--server-id` is passed in legacy mode, or document the restriction.",
+  "trap": "Not a bug when the flag is documented as mode-specific or handled in all modes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jfrog/jfrog-cli",
+    "pr_number": 3637,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agrasth (Apache-2.0); verbatim comment not stored. Source: https://github.com/jfrog/jfrog-cli/pull/3637#discussion_r3869100553 at buildtools/cli.go:788.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

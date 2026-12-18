@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abort-before-graceful-close-logs-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "abort-before-graceful-close-logs-errors",
+  "category": "resource-lifecycle",
+  "trigger": "Resetting a connection aborts the underlying transport before calling graceful protocol Close.",
+  "guard_missing": "No check ordering graceful channel and connection close before raw transport abort.",
+  "root_cause": "Aborting raw transport before graceful Close causes subsequent protocol closes to fail and log errors.",
+  "example": "Calling connection.Abort() before channel.Close() and connection.Close() causes spurious errors and disconnects.",
+  "fix_example": "Attempt graceful Close with a deadline first and only call Abort if it fails.",
+  "trap": "Not a bug when transport is already dead and graceful close hangs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/components-contrib",
+    "pr_number": 4767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nelson-parente (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/components-contrib/pull/4767#discussion_r4927613081 at pubsub/rabbitmq/rabbitmq.go:1291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-realpath-omits-root-containment-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "realpath-omits-root-containment-check",
+  "category": "security",
+  "trigger": "Static file handler resolves symlinks with realpathSync without checking root containment.",
+  "guard_missing": "Verify resolved realpath starts with resolved root directory before serving file.",
+  "root_cause": "Resolving symlinks with `realpathSync` without checking `root` containment lets symlinks serve arbitrary files.",
+  "example": "Calling realpathSync on a request path lets symlinks escape root and expose arbitrary files.",
+  "fix_example": "Verify the resolved realpath starts with the resolved root directory before serving the file.",
+  "trap": "Not a bug when symlinks are trusted and intentionally allowed outside root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "honojs/node-server",
+    "pr_number": 289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/honojs/node-server/pull/289#discussion_r2595119199 at src/serve-static.ts:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

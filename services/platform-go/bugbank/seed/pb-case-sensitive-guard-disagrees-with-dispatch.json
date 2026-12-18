@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-guard-disagrees-with-dispatch",
+  "bank": "production",
+  "language": "Python",
+  "class": "case-sensitive-guard-disagrees-with-dispatch",
+  "category": "api-contract",
+  "trigger": "A case-sensitive prefix guard rejects uppercase commands that case-insensitive dispatch would accept",
+  "guard_missing": "Normalizing case before evaluating the command allowlist guard",
+  "root_cause": "Case-sensitive prefix guard rejects uppercase commands that case-insensitive command dispatch would accept.",
+  "example": "A guard checks startswith(\"/fork \") on raw input while dispatch lowercases the command.",
+  "fix_example": "lowered = text.strip().lower(); return lowered.startswith('/fork ')",
+  "trap": "Commands are intentionally case-sensitive throughout the entire application.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324890781 at apps/cli/screens/chat.py:537.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
