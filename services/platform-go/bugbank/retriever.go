@@ -134,6 +134,10 @@ type Retriever struct {
 	reranker            Reranker
 	rerankMaxCandidates int
 	rerankMinScore      float64
+
+	// Optional 0GM-2.0 cross-session memory recall layer (flag-gated, fail-open).
+	zeroGM         MemoryRecaller
+	zeroGMMaxHints int
 }
 
 // NewRetriever constructs an immutable Retriever from entries. Any invalid,
@@ -274,6 +278,25 @@ func (r *Retriever) SetReranker(reranker Reranker, maxCandidates int, minScore f
 	r.rerankMinScore = minScore
 }
 
+// SetZeroGM attaches an optional 0GM-2.0 cross-session memory recaller.
+// Passing nil disables 0GM recall. Must be called during initialization before
+// concurrent use.
+func (r *Retriever) SetZeroGM(client MemoryRecaller, maxHints int) {
+	if r == nil {
+		return
+	}
+	if client == nil {
+		r.zeroGM = nil
+		r.zeroGMMaxHints = 0
+		return
+	}
+	if maxHints < 1 || maxHints > MaxInjectedEntries {
+		maxHints = DefaultZeroGMMaxHints
+	}
+	r.zeroGM = client
+	r.zeroGMMaxHints = maxHints
+}
+
 // EntryByID returns the validated production entry and prompt hint for id, or
 // false if id is absent from the production bank.
 func (r *Retriever) EntryByID(id string) (RetrievedEntry, bool) {
@@ -300,7 +323,11 @@ func (r *Retriever) ProductionEntries() []Entry {
 	sort.Strings(ids)
 	out := make([]Entry, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, r.byID[id].entry)
+		e := r.byID[id].entry
+		if len(e.ElevateOn) > 0 {
+			e.ElevateOn = append([]string(nil), e.ElevateOn...)
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -450,6 +477,9 @@ func (r *Retriever) RecallCandidatesWithContext(ctx context.Context, items []Que
 	if topK <= 0 {
 		topK = r.maxEntries
 	}
+	if topK > 200 {
+		topK = 200
+	}
 
 	if r.zeroGEmbedder != nil && r.zeroGIndex != nil {
 		candidates, fallbackReason := r.recallZeroGCandidates(ctx, items, topK)
@@ -472,7 +502,7 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 	if r == nil || r.totalEntries == 0 || len(items) == 0 {
 		return RetrievalResult{}
 	}
-	if (r.zeroGEmbedder == nil || r.zeroGIndex == nil) && r.reranker == nil {
+	if (r.zeroGEmbedder == nil || r.zeroGIndex == nil) && r.reranker == nil && r.zeroGM == nil {
 		return r.Retrieve(items)
 	}
 	topK := r.zeroGTopK
@@ -500,6 +530,9 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 		} else if len(reranked) > 0 {
 			bounded := r.SelectBounded(reranked, rerankSource, fallbackReason)
 			if len(bounded.Entries) > 0 {
+				if r.zeroGM != nil {
+					return r.mergeZeroGMHints(ctx, items, reranked, bounded)
+				}
 				return bounded
 			}
 			// Reranked entries exceeded prompt budget; keep upstream recall order.
@@ -511,18 +544,159 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 			}
 		}
 	}
+	var res RetrievalResult
 	if upstreamSource == SourceLocal {
-		res := r.Retrieve(items)
+		res = r.Retrieve(items)
 		res.FallbackReason = fallbackReason
-		return res
+	} else {
+		// Respect the configured neural recall pool size on rerank fallback
+		// instead of letting the expanded top-50 reranker pool spill into SelectBounded.
+		neuralLimit := r.zeroGTopK
+		if neuralLimit < r.maxEntries {
+			neuralLimit = r.maxEntries
+		}
+		fallbackPool := upstreamCandidates
+		if len(fallbackPool) > neuralLimit {
+			fallbackPool = fallbackPool[:neuralLimit]
+		}
+		res = r.SelectBounded(fallbackPool, upstreamSource, fallbackReason)
+		if len(res.Entries) == 0 {
+			res = r.Retrieve(items)
+			msg := "retrieval candidates exceeded prompt token budget"
+			if fallbackReason != "" {
+				res.FallbackReason = fallbackReason + "; " + msg
+			} else {
+				res.FallbackReason = msg
+			}
+		}
 	}
-	res := r.SelectBounded(upstreamCandidates, upstreamSource, fallbackReason)
-	if len(res.Entries) == 0 {
-		localRes := r.Retrieve(items)
-		localRes.FallbackReason = "retrieval candidates exceeded prompt token budget"
-		return localRes
+	if r.zeroGM != nil {
+		res = r.mergeZeroGMHints(ctx, items, upstreamCandidates, res)
 	}
 	return res
+}
+
+func (r *Retriever) mergeZeroGMHints(
+	ctx context.Context,
+	items []QueryItem,
+	upstreamCandidates []RetrievedEntry,
+	base RetrievalResult,
+) RetrievalResult {
+	signal, langs := BuildZeroGMRecallSignal(items, upstreamCandidates)
+	if signal == "" {
+		return base
+	}
+	hits, _, _, err := r.zeroGM.RecallPatternIDs(ctx, signal, langs, r.zeroGMMaxHints)
+	if err != nil {
+		reason := "0gm recall failed: " + err.Error()
+		log.Printf("veriforge bugbank: 0GM-2.0 fallback to %s (%q)", base.Source, sanitizeReasonForLog(reason))
+		if base.FallbackReason != "" {
+			base.FallbackReason += "; " + reason
+		} else {
+			base.FallbackReason = reason
+		}
+		return base
+	}
+	if len(hits) == 0 {
+		return base
+	}
+
+	langSet := make(map[string]bool, len(langs))
+	for _, l := range langs {
+		langSet[l] = true
+	}
+	seenID := make(map[string]bool, len(base.Entries))
+	seenClass := make(map[string]bool, len(base.Entries))
+	for _, e := range base.Entries {
+		seenID[e.ID] = true
+		seenClass[strings.ToLower(e.Hint.Class)] = true
+	}
+
+	novel := make([]RetrievedEntry, 0, len(hits))
+	for _, hit := range hits {
+		if seenID[hit.ID] {
+			continue
+		}
+		ie, ok := r.byID[hit.ID]
+		if !ok {
+			continue
+		}
+		if len(langSet) > 0 && !langSet[ie.entry.Language] {
+			continue
+		}
+		classKey := strings.ToLower(ie.hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		seenID[hit.ID] = true
+		novel = append(novel, retrievedFromIndexed(ie, hit.Confidence, SourceZeroGM))
+	}
+	if len(novel) == 0 {
+		return base
+	}
+
+	merged := append([]RetrievedEntry(nil), base.Entries...)
+	primaryLen := len(base.Entries)
+	totalTokens := base.TotalTokens
+	added := 0
+	var replacements []RetrievedEntry
+	for _, cand := range novel {
+		if added >= r.zeroGMMaxHints {
+			break
+		}
+		classKey := strings.ToLower(cand.Hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		if len(merged) < r.maxEntries {
+			if totalTokens+cand.Tokens <= r.maxTokens {
+				merged = append(merged, cand)
+				totalTokens += cand.Tokens
+				seenClass[classKey] = true
+				added++
+			}
+			continue
+		}
+		// When all maxEntries slots are filled, replace ONLY trailing entries
+		// from the original primary span (never newly appended memory hits)
+		// while preserving strongest-first order.
+		maxReplace := min(r.zeroGMMaxHints-added+len(replacements), max(0, primaryLen-2))
+		if len(replacements) >= maxReplace {
+			break
+		}
+		replaceIdx := primaryLen - 1 - len(replacements)
+		if replaceIdx < 0 {
+			break
+		}
+		candidateTokens := totalTokens - merged[replaceIdx].Tokens + cand.Tokens
+		if candidateTokens <= r.maxTokens {
+			replacements = append(replacements, cand)
+			totalTokens = candidateTokens
+			seenClass[classKey] = true
+			added++
+		}
+	}
+	if len(replacements) > 0 {
+		startIdx := primaryLen - len(replacements)
+		// Preserve any memory hits that were appended after primaryLen by
+		// writing replacements into the tail of the primary span.
+		copy(merged[startIdx:primaryLen], replacements)
+	}
+	if added == 0 {
+		return base
+	}
+	src := base.Source
+	if src == "" {
+		src = SourceZeroGM
+	} else if !strings.Contains(src, SourceZeroGM) {
+		src = src + "+" + SourceZeroGM
+	}
+	return RetrievalResult{
+		Entries:        merged,
+		TotalTokens:    totalTokens,
+		Source:         src,
+		FallbackReason: base.FallbackReason,
+	}
 }
 
 func sanitizeReasonForLog(s string) string {

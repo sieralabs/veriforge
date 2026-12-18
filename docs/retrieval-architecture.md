@@ -54,7 +54,16 @@ By default `--incremental=true` reuses vectors for unchanged pattern hashes so s
 
 `Qwen3-Reranker-0.6B` (Apache-2.0, Q8_0 GGUF ~610 MB) runs locally via `ghcr.io/ggml-org/llama.cpp:server` on the internal `platform_net` Docker network (no host port exposure, no internet egress). It sits behind the `bugbank.Reranker` Go interface so a hosted 0G reranker API can swap in later without redesign. Local reranking has zero per-call API cost and is therefore not metered by `CostGuard` (if a paid remote reranker endpoint is configured later via `VERIFORGE_BUGBANK_RERANK_URL`, meter it separately or disable via `VERIFORGE_BUGBANK_RERANK_ENABLED=false`).
 
-- **Default OFF & Model Provisioning:** Controlled by `VERIFORGE_BUGBANK_RERANK_ENABLED=false` and Compose profile `--profile reranker`. Before starting `--profile reranker` on a fresh host, place `qwen3-reranker-0.6b-q8_0.gguf` (from `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`, Apache-2.0) in `${VERIFORGE_MODELS_DIR:-/var/lib/veriforge/models}/qwen3-reranker-0.6b-q8_0.gguf`.
+- **Default OFF & Model Provisioning:** `VERIFORGE_BUGBANK_RERANK_ENABLED=false` is the default. To enable local reranking on a host, first place `qwen3-reranker-0.6b-q8_0.gguf` (from `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`, Apache-2.0) in `${VERIFORGE_MODELS_DIR:-/var/lib/veriforge/models}/qwen3-reranker-0.6b-q8_0.gguf`, then set `VERIFORGE_BUGBANK_RERANK_ENABLED=true` in the staging environment and start Compose with `--profile reranker`.
 - **Pipeline:** Recalls up to `VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES` (default `50`) from the upstream embedder, scores them locally against the minimized diff query, filters below `VERIFORGE_BUGBANK_RERANK_MIN_SCORE` (`0.05`), and selects the top-5 bounded hints labelled `0g-embed+rerank` or `local+rerank`.
 - **Fail-open:** Any timeout (`VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS`, default `30000`), HTTP error, redirect, or empty score list falls back immediately to the upstream embedding recall order.
+
+## 0GM-2.0 Cross-Session Memory Layer (Lane 3)
+
+`0GM-2.0` provides optional cross-session pattern memory (`VERIFORGE_BUGBANK_0GM_ENABLED=false`, default OFF) priced strictly at LIST rates (`$2/1M` input, `$12/1M` output, `$3/1M` memory write/renewal) under the shared worker-scoped `CostGuard`.
+
+- **Zero customer code:** `sync-0gm-memory` writes ONLY adjudicated compressed production Bug Bank patterns (~78 tokens each), rejecting any held-out or measurement entries. Runtime recall sends ONLY language names, fixed allowlisted structural concept tags (e.g., `mutex`, `digest`, `cors`), and already-recalled Bug Bank class names — never customer source lines, identifiers, paths, or literals.
+- **Batched compaction writes:** `sync-0gm-memory` batches patterns at ~70,000 tokens per flush to cross 0GM-2.0's 65,536-token `auto_compact` threshold, records `memory_id` and 30-day renewal dates in `0gm-sync-state.json`, and supports `--dry-run`.
+- **Merge & Precision Gate:** Recalled IDs are verified against the deterministic local production bank (`r.byID`), merged after top-5 capped at `MaxInjectedEntries`/`MaxInjectedTokens`, and labelled `0gm-2.0` in metadata and logs.
+
 

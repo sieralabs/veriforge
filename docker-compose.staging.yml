@@ -78,6 +78,18 @@ services:
       VERIFORGE_BUGBANK_RERANK_MIN_SCORE: "${VERIFORGE_BUGBANK_RERANK_MIN_SCORE:-0.05}"
       VERIFORGE_BUGBANK_RERANK_API_KEY_FILE: "${VERIFORGE_BUGBANK_RERANK_API_KEY_FILE:-}"
       VERIFORGE_BUGBANK_RERANK_API_KEY: "${VERIFORGE_BUGBANK_RERANK_API_KEY:-}"
+      # Optional 0GM-2.0 cross-session memory recall layer (default OFF).
+      # Zero customer code is ever sent to 0GM-2.0; only allowlisted structural
+      # concept tags and curated Bug Bank pattern classes are queried, under the
+      # shared monthly list-price cost guard.
+      VERIFORGE_BUGBANK_0GM_ENABLED: "${VERIFORGE_BUGBANK_0GM_ENABLED:-false}"
+      VERIFORGE_BUGBANK_0GM_BASE_URL: "${VERIFORGE_BUGBANK_0GM_BASE_URL:-}"
+      VERIFORGE_BUGBANK_0GM_MODEL: "${VERIFORGE_BUGBANK_0GM_MODEL:-0gm-2.0}"
+      VERIFORGE_BUGBANK_0GM_API_KEY_FILE: "${VERIFORGE_BUGBANK_0GM_API_KEY_FILE:-}"
+      VERIFORGE_BUGBANK_0GM_API_KEY: "${VERIFORGE_BUGBANK_0GM_API_KEY:-}"
+      VERIFORGE_BUGBANK_0GM_TIMEOUT_MS: "${VERIFORGE_BUGBANK_0GM_TIMEOUT_MS:-12000}"
+      VERIFORGE_BUGBANK_0GM_MAX_HINTS: "${VERIFORGE_BUGBANK_0GM_MAX_HINTS:-2}"
+      VERIFORGE_BUGBANK_0GM_SYNC_STATE_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/0gm-sync-state.json"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded

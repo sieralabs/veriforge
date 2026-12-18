@@ -32,6 +32,8 @@ func runEvalCLI(args []string) (int, bool) {
 		return runReplay(args[1:]), true
 	case "build-embed-index":
 		return runBuildEmbedIndex(args[1:]), true
+	case "sync-0gm-memory":
+		return runSyncZeroGMMemory(args[1:]), true
 	}
 	return 0, false
 }
