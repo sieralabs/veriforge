@@ -272,60 +272,69 @@ func (idx *EmbeddingIndex) Save(path string) error {
 // LoadEmbeddingIndex reads and validates a binary VFIDX001 production index.
 // Any measurement/held-out entry ID or non-finite vector is rejected.
 func LoadEmbeddingIndex(path string) (*EmbeddingIndex, error) {
+	idx, _, err := LoadEmbeddingIndexWithStat(path)
+	return idx, err
+}
+
+// LoadEmbeddingIndexWithStat reads and validates a binary VFIDX001 production
+// index and returns the os.FileInfo of the exact file descriptor that was
+// loaded, so callers can record the loaded file's signature without a
+// separate post-load stat race.
+func LoadEmbeddingIndexWithStat(path string) (*EmbeddingIndex, os.FileInfo, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer f.Close()
 
 	var magic [8]byte
 	if _, err := io.ReadFull(f, magic[:]); err != nil {
-		return nil, fmt.Errorf("read index magic: %w", err)
+		return nil, nil, fmt.Errorf("read index magic: %w", err)
 	}
 	if string(magic[:]) != embedIndexMagic {
-		return nil, fmt.Errorf("unsupported embedding index magic %q", string(magic[:]))
+		return nil, nil, fmt.Errorf("unsupported embedding index magic %q", string(magic[:]))
 	}
 
 	var headerLen uint32
 	if err := binary.Read(f, binary.LittleEndian, &headerLen); err != nil {
-		return nil, fmt.Errorf("read index header length: %w", err)
+		return nil, nil, fmt.Errorf("read index header length: %w", err)
 	}
 	if headerLen == 0 || int(headerLen) > maxEmbedIndexHeaderBytes {
-		return nil, fmt.Errorf("invalid index header length %d", headerLen)
+		return nil, nil, fmt.Errorf("invalid index header length %d", headerLen)
 	}
 	headerBytes := make([]byte, headerLen)
 	if _, err := io.ReadFull(f, headerBytes); err != nil {
-		return nil, fmt.Errorf("read index header: %w", err)
+		return nil, nil, fmt.Errorf("read index header: %w", err)
 	}
 
 	var header embedIndexHeader
 	if err := json.Unmarshal(headerBytes, &header); err != nil {
-		return nil, fmt.Errorf("decode index header: %w", err)
+		return nil, nil, fmt.Errorf("decode index header: %w", err)
 	}
 	if header.Version != embedIndexVersion {
-		return nil, fmt.Errorf("unsupported embedding index version %d", header.Version)
+		return nil, nil, fmt.Errorf("unsupported embedding index version %d", header.Version)
 	}
 	if strings.TrimSpace(header.Model) == "" {
-		return nil, errors.New("embedding index missing model name")
+		return nil, nil, errors.New("embedding index missing model name")
 	}
 	if header.Dim < 1 || header.Dim > maxEmbedIndexDim {
-		return nil, fmt.Errorf("embedding index dim %d out of range", header.Dim)
+		return nil, nil, fmt.Errorf("embedding index dim %d out of range", header.Dim)
 	}
 	if header.EntryCount != len(header.Entries) || header.EntryCount > maxEmbedIndexEntries {
-		return nil, fmt.Errorf("embedding index entry count mismatch (%d vs %d)", header.EntryCount, len(header.Entries))
+		return nil, nil, fmt.Errorf("embedding index entry count mismatch (%d vs %d)", header.EntryCount, len(header.Entries))
 	}
 
 	seen := make(map[string]bool, header.EntryCount)
 	byLang := make(map[string][]int)
 	for i, meta := range header.Entries {
 		if !productionEntryIDPattern.MatchString(meta.ID) || containsMeasurementMarker(meta.ID) || strings.HasPrefix(strings.ToLower(meta.ID), "vb-") {
-			return nil, fmt.Errorf("forbidden non-production entry id %q in embedding index", meta.ID)
+			return nil, nil, fmt.Errorf("forbidden non-production entry id %q in embedding index", meta.ID)
 		}
 		if !validLanguages[meta.Language] {
-			return nil, fmt.Errorf("unsupported language %q for entry %q in embedding index", meta.Language, meta.ID)
+			return nil, nil, fmt.Errorf("unsupported language %q for entry %q in embedding index", meta.Language, meta.ID)
 		}
 		if seen[meta.ID] {
-			return nil, fmt.Errorf("duplicate entry id %q in embedding index", meta.ID)
+			return nil, nil, fmt.Errorf("duplicate entry id %q in embedding index", meta.ID)
 		}
 		seen[meta.ID] = true
 		byLang[meta.Language] = append(byLang[meta.Language], i)
@@ -334,15 +343,15 @@ func LoadEmbeddingIndex(path string) (*EmbeddingIndex, error) {
 	totalFloats := int64(header.EntryCount) * int64(header.Dim)
 	vectorBytes := totalFloats * 4
 	if vectorBytes < 0 || vectorBytes > maxEmbedIndexVectorBytes {
-		return nil, fmt.Errorf("index vector payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
+		return nil, nil, fmt.Errorf("index vector payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
 	}
 	stat, err := f.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("stat embedding index: %w", err)
+		return nil, nil, fmt.Errorf("stat embedding index: %w", err)
 	}
 	expectedMinSize := int64(len(magic)) + 4 + int64(headerLen) + vectorBytes
 	if stat.Size() < expectedMinSize {
-		return nil, fmt.Errorf("truncated embedding index: file size %d < expected %d", stat.Size(), expectedMinSize)
+		return nil, nil, fmt.Errorf("truncated embedding index: file size %d < expected %d", stat.Size(), expectedMinSize)
 	}
 
 	// Stream-decode vectors in 64 KiB chunks directly into packed float32 slice
@@ -357,14 +366,14 @@ func LoadEmbeddingIndex(path string) (*EmbeddingIndex, error) {
 			toRead = remainingBytes
 		}
 		if _, err := io.ReadFull(f, chunkBuf[:toRead]); err != nil {
-			return nil, fmt.Errorf("read index vectors: %w", err)
+			return nil, nil, fmt.Errorf("read index vectors: %w", err)
 		}
 		floatsInChunk := toRead / 4
 		for j := int64(0); j < floatsInChunk; j++ {
 			bits := binary.LittleEndian.Uint32(chunkBuf[j*4 : j*4+4])
 			val := math.Float32frombits(bits)
 			if math.IsNaN(float64(val)) || math.IsInf(float64(val), 0) {
-				return nil, fmt.Errorf("non-finite vector component at offset %d", floatIdx+j)
+				return nil, nil, fmt.Errorf("non-finite vector component at offset %d", floatIdx+j)
 			}
 			packed[floatIdx+j] = val
 		}
@@ -377,7 +386,7 @@ func LoadEmbeddingIndex(path string) (*EmbeddingIndex, error) {
 		entries:    header.Entries,
 		vectors:    packed,
 		byLanguage: byLang,
-	}, nil
+	}, stat, nil
 }
 
 // SearchTopK computes cosine similarity between queryVec (must be L2-normalized
@@ -445,7 +454,9 @@ type BatchEmbedder interface {
 }
 
 // IncrementalBuildResult reports the built index and reuse/embedding counts
-// from BuildEmbeddingIndexIncremental.
+// from BuildEmbeddingIndexIncremental. When Partial is true, a later batch
+// failed after earlier batches succeeded; Index contains all reused entries
+// plus the completed paid batches so callers may checkpoint progress on disk.
 type IncrementalBuildResult struct {
 	Index       *EmbeddingIndex
 	Reused      int
@@ -453,6 +464,7 @@ type IncrementalBuildResult struct {
 	Tokens      int
 	ListCostUSD float64
 	Changed     bool
+	Partial     bool
 }
 
 // BuildEmbeddingIndexIncremental builds a production EmbeddingIndex for
@@ -539,7 +551,10 @@ func BuildEmbeddingIndexIncremental(
 		if existingRowByID != nil {
 			if row, ok := existingRowByID[entry.ID]; ok {
 				meta := existing.entries[row]
-				if meta.Language == entry.Language && meta.ContentHash == contentHashes[i] {
+				offset := row * cachedDim
+				if meta.Language == entry.Language &&
+					meta.ContentHash == contentHashes[i] &&
+					isValidVector(existing.vectors[offset:offset+cachedDim]) {
 					reusedRows[i] = row
 					reused++
 					continue
@@ -562,8 +577,94 @@ func BuildEmbeddingIndexIncremental(
 	if reused == 0 {
 		dim = 0
 	}
+	if dim > 0 {
+		projectedBytes := int64(len(validEntries)) * int64(dim) * 4
+		if projectedBytes < 0 || projectedBytes > maxEmbedIndexVectorBytes {
+			return nil, fmt.Errorf("embedding index payload %d bytes exceeds limit %d", projectedBytes, maxEmbedIndexVectorBytes)
+		}
+	}
+
 	totalTokens := 0
 	newVecs := make(map[int][]float32, len(toEmbedIdx))
+
+	assembleIndex := func(partial bool) (*EmbeddingIndex, error) {
+		if dim < 1 || dim > maxEmbedIndexDim {
+			return nil, fmt.Errorf("embedding index dim %d out of range [1, %d]", dim, maxEmbedIndexDim)
+		}
+		count := 0
+		if partial {
+			for i := range validEntries {
+				if reusedRows[i] >= 0 || newVecs[i] != nil {
+					count++
+				}
+			}
+		} else {
+			count = len(validEntries)
+		}
+		if count == 0 {
+			return nil, errors.New("no embedded entries available to assemble index")
+		}
+		vectorBytes := int64(count) * int64(dim) * 4
+		if vectorBytes < 0 || vectorBytes > maxEmbedIndexVectorBytes {
+			return nil, fmt.Errorf("embedding index payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
+		}
+		metas := make([]EmbedIndexEntryMeta, 0, count)
+		packed := make([]float32, count*dim)
+		byLang := make(map[string][]int)
+
+		rowOut := 0
+		for i, entry := range validEntries {
+			var src []float32
+			if row := reusedRows[i]; row >= 0 {
+				offset := row * dim
+				src = existing.vectors[offset : offset+dim]
+			} else if v, ok := newVecs[i]; ok {
+				src = v
+			} else if partial {
+				continue
+			}
+			if len(src) != dim {
+				return nil, fmt.Errorf("entry %q vector dim %d != expected %d", entry.ID, len(src), dim)
+			}
+			dstOffset := rowOut * dim
+			if err := copyNormalizedInto(packed[dstOffset:dstOffset+dim], src); err != nil {
+				return nil, fmt.Errorf("entry %q vector invalid: %w", entry.ID, err)
+			}
+			metas = append(metas, EmbedIndexEntryMeta{
+				ID:          entry.ID,
+				Language:    entry.Language,
+				ContentHash: contentHashes[i],
+			})
+			byLang[entry.Language] = append(byLang[entry.Language], rowOut)
+			rowOut++
+		}
+		return &EmbeddingIndex{
+			model:      model,
+			dim:        dim,
+			entries:    metas,
+			vectors:    packed,
+			byLanguage: byLang,
+		}, nil
+	}
+
+	buildPartialOnErr := func(cause error) (*IncrementalBuildResult, error) {
+		if len(newVecs) == 0 {
+			return nil, cause
+		}
+		partialIdx, buildErr := assembleIndex(true)
+		if buildErr != nil {
+			return nil, cause
+		}
+		return &IncrementalBuildResult{
+			Index:       partialIdx,
+			Reused:      reused,
+			Embedded:    len(newVecs),
+			Tokens:      totalTokens,
+			ListCostUSD: EstimateEmbeddingCostUSD(model, totalTokens),
+			Changed:     true,
+			Partial:     true,
+		}, cause
+	}
 
 	if len(toEmbedIdx) > 0 {
 		if embedder == nil {
@@ -571,7 +672,7 @@ func BuildEmbeddingIndexIncremental(
 		}
 		for start := 0; start < len(toEmbedIdx); start += batchSize {
 			if err := ctx.Err(); err != nil {
-				return nil, fmt.Errorf("embedding cancelled before batch %d: %w", start, err)
+				return buildPartialOnErr(fmt.Errorf("embedding cancelled before batch %d: %w", start, err))
 			}
 			end := start + batchSize
 			if end > len(toEmbedIdx) {
@@ -579,10 +680,10 @@ func BuildEmbeddingIndexIncremental(
 			}
 			batchVecs, tokens, batchErr := embedder.EmbedBatch(ctx, toEmbedTexts[start:end])
 			if batchErr != nil {
-				return nil, fmt.Errorf("embed batch %d..%d failed: %w", start, end, batchErr)
+				return buildPartialOnErr(fmt.Errorf("embed batch %d..%d failed: %w", start, end, batchErr))
 			}
 			if len(batchVecs) != end-start {
-				return nil, fmt.Errorf("embed batch %d..%d returned %d vectors for %d inputs", start, end, len(batchVecs), end-start)
+				return buildPartialOnErr(fmt.Errorf("embed batch %d..%d returned %d vectors for %d inputs", start, end, len(batchVecs), end-start))
 			}
 			totalTokens += tokens
 			for offset, vec := range batchVecs {
@@ -590,65 +691,59 @@ func BuildEmbeddingIndexIncremental(
 					dim = len(vec)
 				}
 				if dim < 1 || dim > maxEmbedIndexDim {
-					return nil, fmt.Errorf("embedding index dim %d out of range [1, %d]", dim, maxEmbedIndexDim)
+					return buildPartialOnErr(fmt.Errorf("embedding index dim %d out of range [1, %d]", dim, maxEmbedIndexDim))
 				}
 				if len(vec) != dim {
-					return nil, fmt.Errorf("inconsistent embedding dim %d != %d", len(vec), dim)
+					return buildPartialOnErr(fmt.Errorf("inconsistent embedding dim %d != %d", len(vec), dim))
+				}
+				projectedBytes := int64(len(validEntries)) * int64(dim) * 4
+				if projectedBytes < 0 || projectedBytes > maxEmbedIndexVectorBytes {
+					return nil, fmt.Errorf("embedding index payload %d bytes exceeds limit %d", projectedBytes, maxEmbedIndexVectorBytes)
+				}
+				if !isValidVector(vec) {
+					return buildPartialOnErr(fmt.Errorf("entry %q vector invalid: zero or non-finite norm", validEntries[toEmbedIdx[start+offset]].ID))
 				}
 				newVecs[toEmbedIdx[start+offset]] = vec
+			}
+			if err := ctx.Err(); err != nil {
+				return buildPartialOnErr(fmt.Errorf("embedding cancelled after batch %d..%d: %w", start, end, err))
 			}
 		}
 	}
 
-	if dim < 1 || dim > maxEmbedIndexDim {
-		return nil, fmt.Errorf("embedding index dim %d out of range [1, %d]", dim, maxEmbedIndexDim)
-	}
-	vectorBytes := int64(len(validEntries)) * int64(dim) * 4
-	if vectorBytes < 0 || vectorBytes > maxEmbedIndexVectorBytes {
-		return nil, fmt.Errorf("embedding index payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
+	if err := ctx.Err(); err != nil {
+		return buildPartialOnErr(fmt.Errorf("embedding cancelled before finalizing index: %w", err))
 	}
 
-	metas := make([]EmbedIndexEntryMeta, len(validEntries))
-	packed := make([]float32, len(validEntries)*dim)
-	byLang := make(map[string][]int)
-
-	for i, entry := range validEntries {
-		var src []float32
-		if row := reusedRows[i]; row >= 0 {
-			offset := row * dim
-			src = existing.vectors[offset : offset+dim]
-		} else {
-			src = newVecs[i]
-		}
-		if len(src) != dim {
-			return nil, fmt.Errorf("entry %q vector dim %d != expected %d", entry.ID, len(src), dim)
-		}
-		dstOffset := i * dim
-		if err := copyNormalizedInto(packed[dstOffset:dstOffset+dim], src); err != nil {
-			return nil, fmt.Errorf("entry %q vector invalid: %w", entry.ID, err)
-		}
-		metas[i] = EmbedIndexEntryMeta{
-			ID:          entry.ID,
-			Language:    entry.Language,
-			ContentHash: contentHashes[i],
-		}
-		byLang[entry.Language] = append(byLang[entry.Language], i)
+	idx, err := assembleIndex(false)
+	if err != nil {
+		return nil, err
 	}
 
 	return &IncrementalBuildResult{
-		Index: &EmbeddingIndex{
-			model:      model,
-			dim:        dim,
-			entries:    metas,
-			vectors:    packed,
-			byLanguage: byLang,
-		},
+		Index:       idx,
 		Reused:      reused,
 		Embedded:    len(toEmbedIdx),
 		Tokens:      totalTokens,
 		ListCostUSD: EstimateEmbeddingCostUSD(model, totalTokens),
 		Changed:     true,
 	}, nil
+}
+
+func isValidVector(vec []float32) bool {
+	if len(vec) == 0 {
+		return false
+	}
+	var normSq float64
+	for _, v := range vec {
+		f := float64(v)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return false
+		}
+		normSq += f * f
+	}
+	norm := math.Sqrt(normSq)
+	return norm > 0 && !math.IsNaN(norm) && !math.IsInf(norm, 0)
 }
 
 func copyNormalizedInto(dst, src []float32) error {

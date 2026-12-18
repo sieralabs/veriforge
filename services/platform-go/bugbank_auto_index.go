@@ -19,6 +19,17 @@ const (
 	autoIndexFileLockWait         = 5 * time.Second
 )
 
+// bugBankFileInfoSignature formats a deterministic metadata signature (size,
+// mtime, mode) from an already-opened or stat'd os.FileInfo.
+func bugBankFileInfoSignature(info os.FileInfo) string {
+	if info == nil {
+		return ""
+	}
+	return strconv.FormatInt(info.Size(), 10) +
+		"\x00" + strconv.FormatInt(info.ModTime().UnixNano(), 10) +
+		"\x00" + strconv.FormatUint(uint64(info.Mode().Type()), 16)
+}
+
 // bugBankFileSignature returns a lightweight metadata signature (size, mtime,
 // mode) for path so external .vfidx rebuilds are detected and hot-reloaded
 // without restarting the platform container. A missing file has an empty
@@ -35,25 +46,24 @@ func bugBankFileSignature(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strconv.FormatInt(info.Size(), 10) +
-		"\x00" + strconv.FormatInt(info.ModTime().UnixNano(), 10) +
-		"\x00" + strconv.FormatUint(uint64(info.Mode().Type()), 16), nil
+	return bugBankFileInfoSignature(info), nil
 }
 
 // reloadZeroGIndexLocked reloads the on-disk .vfidx index into an immutable
 // clone of w.bugBank when the index file changes externally (for example after
 // a manual `build-embed-index --incremental` run). Failures fail open and keep
-// the previously active retriever intact. Returns true only when the new index
-// is successfully attached. Caller must hold w.bugBankMu.
-func (w *reviewWorker) reloadZeroGIndexLocked(zeroGCfg bugbank.ZeroGEmbedConfig, indexPath string, getenv func(string) string) bool {
+// the previously active retriever intact. Returns the exact signature of the
+// opened file descriptor and true only when the new index is successfully
+// attached. Caller must hold w.bugBankMu.
+func (w *reviewWorker) reloadZeroGIndexLocked(zeroGCfg bugbank.ZeroGEmbedConfig, indexPath string, getenv func(string) string) (string, bool) {
 	if w.bugBank == nil || !zeroGCfg.Enabled || strings.TrimSpace(indexPath) == "" {
-		return false
+		return "", false
 	}
-	index, err := bugbank.LoadEmbeddingIndex(indexPath)
+	index, stat, err := bugbank.LoadEmbeddingIndexWithStat(indexPath)
 	if err != nil {
 		log.Printf("veriforge platform: 0G embedding index hot-reload failed (%s), keeping active retriever: %s",
 			sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
-		return false
+		return "", false
 	}
 	if w.retrievalCostGuard == nil {
 		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(getenv)
@@ -62,11 +72,11 @@ func (w *reviewWorker) reloadZeroGIndexLocked(zeroGCfg bugbank.ZeroGEmbedConfig,
 	if err != nil {
 		log.Printf("veriforge platform: 0G embedding client init failed on hot-reload, keeping active retriever: %s",
 			sanitizeForLog(err.Error()))
-		return false
+		return "", false
 	}
 	updated := w.bugBank.Clone()
 	if !updated.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
-		return false
+		return "", false
 	}
 	hybridEnabled := bugbank.HybridRerankEnabledFromEnv(getenv)
 	updated.SetHybridRerankEnabled(hybridEnabled)
@@ -74,7 +84,7 @@ func (w *reviewWorker) reloadZeroGIndexLocked(zeroGCfg bugbank.ZeroGEmbedConfig,
 	covered, total := updated.ZeroGCoverage()
 	log.Printf("veriforge platform: 0G embedding index hot-reloaded (model=%s, dim=%d, indexed=%d, coverage=%d/%d, hybrid_rerank=%t)",
 		sanitizeForLog(index.Model()), index.Dim(), index.Count(), covered, total, hybridEnabled)
-	return true
+	return bugBankFileInfoSignature(stat), true
 }
 
 // maybeTriggerZeroGAutoIndexLocked checks the 0G coverage guard and, when
@@ -157,6 +167,12 @@ func (w *reviewWorker) runZeroGAutoIndex(
 		close(done)
 	}()
 
+	isStale := func() bool {
+		w.bugBankMu.Lock()
+		defer w.bugBankMu.Unlock()
+		return w.bugBank == nil || !w.bugBankCfg.Enabled || w.bugBankDirSig != expectedDirSig || w.bugBankIndexPath != indexPath
+	}
+
 	started := time.Now()
 	timeout := zeroGCfg.AutoIndexTimeout
 	if timeout <= 0 {
@@ -173,9 +189,16 @@ func (w *reviewWorker) runZeroGAutoIndex(
 	}
 	defer unlock()
 
+	if isStale() {
+		log.Printf("veriforge platform: 0G embedding auto-index skipped (bank snapshot superseded before build)")
+		return
+	}
+
 	var existing *bugbank.EmbeddingIndex
-	if loaded, loadErr := bugbank.LoadEmbeddingIndex(indexPath); loadErr == nil && loaded.Model() == zeroGCfg.Model {
+	var existingSig string
+	if loaded, stat, loadErr := bugbank.LoadEmbeddingIndexWithStat(indexPath); loadErr == nil && loaded.Model() == zeroGCfg.Model {
 		existing = loaded
+		existingSig = bugBankFileInfoSignature(stat)
 	}
 
 	batchCfg := zeroGCfg
@@ -199,20 +222,70 @@ func (w *reviewWorker) runZeroGAutoIndex(
 		flushCancel()
 	}
 	if err != nil {
+		// Retain completed paid batches on disk when the job failed mid-way
+		// (e.g. monthly budget cap or transient upstream error on a later
+		// batch) while keeping full-coverage activation separate and honoring
+		// job deadlines and snapshot freshness.
+		if ctx.Err() == nil && res != nil && res.Partial && res.Index != nil && !isStale() &&
+			(existing == nil || res.Index.Count() >= existing.Count()) {
+			if saveErr := res.Index.Save(indexPath); saveErr != nil {
+				log.Printf("veriforge platform: 0G embedding auto-index partial checkpoint save failed (%s): %s",
+					sanitizeForLog(indexPath), sanitizeForLog(saveErr.Error()))
+			} else {
+				log.Printf("veriforge platform: 0G embedding auto-index checkpointed partial progress (reused=%d, embedded=%d, indexed=%d) before error",
+					res.Reused, res.Embedded, res.Index.Count())
+			}
+		}
 		log.Printf("veriforge platform: 0G embedding auto-index failed (failing open to coverage guard + local recall): %s",
 			sanitizeForLog(err.Error()))
 		return
 	}
 
-	if res.Changed {
+	if ctx.Err() != nil {
+		log.Printf("veriforge platform: 0G embedding auto-index deadline exceeded before save (failing open): %s",
+			sanitizeForLog(ctx.Err().Error()))
+		return
+	}
+	if isStale() {
+		log.Printf("veriforge platform: 0G embedding auto-index skipped save (bank snapshot superseded)")
+		return
+	}
+
+	activeIndex := res.Index
+	activeSig := existingSig
+	activeSigKnown := existing != nil && existingSig != ""
+	// Never overwrite a newer superset .vfidx on disk (e.g. published by a
+	// cooperating CLI for a newer bank generation) when every entry in this
+	// worker's snapshot is already covered with zero new embeddings.
+	preserveSuperset := res.Embedded == 0 && existing != nil && existing.Count() > res.Index.Count()
+	if preserveSuperset {
+		activeIndex = existing
+	} else if res.Changed {
+		if ctx.Err() != nil {
+			log.Printf("veriforge platform: 0G embedding auto-index deadline exceeded before save (failing open): %s",
+				sanitizeForLog(ctx.Err().Error()))
+			return
+		}
 		if err := res.Index.Save(indexPath); err != nil {
 			log.Printf("veriforge platform: 0G embedding auto-index save failed (%s), failing open: %s",
 				sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
 			return
 		}
+		if sig, sigErr := bugBankFileSignature(indexPath); sigErr == nil {
+			activeSig = sig
+			activeSigKnown = true
+		}
+	}
+	if !preserveSuperset {
+		existing = nil
 	}
 
-	newIdxSig, idxSigErr := bugBankFileSignature(indexPath)
+	if ctx.Err() != nil {
+		log.Printf("veriforge platform: 0G embedding auto-index deadline exceeded before activation (failing open): %s",
+			sanitizeForLog(ctx.Err().Error()))
+		return
+	}
+
 	queryClient, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, httpClient)
 	if err != nil {
 		log.Printf("veriforge platform: 0G embedding auto-index saved index but query client init failed (failing open): %s",
@@ -222,22 +295,27 @@ func (w *reviewWorker) runZeroGAutoIndex(
 
 	w.bugBankMu.Lock()
 	defer w.bugBankMu.Unlock()
+	if ctx.Err() != nil {
+		log.Printf("veriforge platform: 0G embedding auto-index deadline exceeded before activation (failing open): %s",
+			sanitizeForLog(ctx.Err().Error()))
+		return
+	}
 	if w.bugBank == nil || !w.bugBankCfg.Enabled || w.bugBankDirSig != expectedDirSig || w.bugBankIndexPath != indexPath {
 		return
 	}
 	updated := w.bugBank.Clone()
-	if !updated.SetZeroGEmbedding(queryClient, res.Index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
+	if !updated.SetZeroGEmbedding(queryClient, activeIndex, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
 		return
 	}
 	updated.SetHybridRerankEnabled(hybridEnabled)
 	w.bugBank = updated
-	if idxSigErr == nil {
-		w.bugBankIndexSig = newIdxSig
+	if activeSigKnown {
+		w.bugBankIndexSig = activeSig
 		w.bugBankIndexSigKnown = true
 	}
 	covered, total := updated.ZeroGCoverage()
 	log.Printf("veriforge platform: 0G embedding auto-index completed (model=%s, dim=%d, total=%d, reused=%d, embedded=%d, tokens=%d, list_cost=$%.6f, coverage=%d/%d, elapsed=%dms)",
-		sanitizeForLog(res.Index.Model()), res.Index.Dim(), res.Index.Count(), res.Reused, res.Embedded, res.Tokens, res.ListCostUSD, covered, total, time.Since(started).Milliseconds())
+		sanitizeForLog(activeIndex.Model()), activeIndex.Dim(), activeIndex.Count(), res.Reused, res.Embedded, res.Tokens, res.ListCostUSD, covered, total, time.Since(started).Milliseconds())
 }
 
 // waitForZeroGAutoIndex blocks until any currently active background

@@ -292,20 +292,29 @@ func newRetrievalCostGuardFromEnv(getenv func(string) string) *bugbank.CostGuard
 // (default OFF) onto retriever, reusing the worker-scoped costGuard across
 // production-bank reloads so in-flight reservations stay synchronized.
 func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard) {
-	configureRetrievalExtensionsWithClient(retriever, getenv, costGuard, nil)
+	_, _ = configureRetrievalExtensionsWithClient(retriever, getenv, costGuard, nil)
 }
 
-func configureRetrievalExtensionsWithClient(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard, httpClient *http.Client) {
+// configureRetrievalExtensionsWithClient attaches optional retrieval layers
+// and returns the exact file signature of the opened 0G .vfidx descriptor (or
+// "" when the file does not exist) along with whether that signature is known.
+func configureRetrievalExtensionsWithClient(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard, httpClient *http.Client) (string, bool) {
 	if retriever == nil || getenv == nil {
-		return
+		return "", false
 	}
+	var loadedIndexSig string
+	var loadedIndexSigKnown bool
 	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(getenv)
 	if zeroGCfg.Enabled {
 		datasetDir := eval.DatasetDirFromEnv(getenv)
 		indexPath := bugbank.ResolveZeroGIndexPath(zeroGCfg, datasetDir)
 		if indexPath == "" {
 			log.Printf("veriforge platform: 0G embedding enabled but index path is empty; failing open to local retrieval")
-		} else if index, err := bugbank.LoadEmbeddingIndex(indexPath); err != nil {
+		} else if index, stat, err := bugbank.LoadEmbeddingIndexWithStat(indexPath); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				loadedIndexSig = ""
+				loadedIndexSigKnown = true
+			}
 			log.Printf("veriforge platform: 0G embedding index load failed (%s), failing open to local retrieval: %s",
 				sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
 		} else {
@@ -316,6 +325,8 @@ func configureRetrievalExtensionsWithClient(retriever *bugbank.Retriever, getenv
 				log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
 					sanitizeForLog(err.Error()))
 			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
+				loadedIndexSig = bugBankFileInfoSignature(stat)
+				loadedIndexSigKnown = true
 				hybridEnabled := bugbank.HybridRerankEnabledFromEnv(getenv)
 				retriever.SetHybridRerankEnabled(hybridEnabled)
 				covered, total := retriever.ZeroGCoverage()
@@ -354,6 +365,7 @@ func configureRetrievalExtensionsWithClient(retriever *bugbank.Retriever, getenv
 				sanitizeForLog(zeroGMClient.Model()), zeroGMCfg.MaxHints, zeroGMCfg.Timeout, monthlyCap)
 		}
 	}
+	return loadedIndexSig, loadedIndexSigKnown
 }
 
 func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.Entry, error)) *bugbank.Retriever {
@@ -406,17 +418,15 @@ func (w *reviewWorker) initBugBankFromEnv() {
 	}
 	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(os.Getenv)
 	indexPath := bugbank.ResolveZeroGIndexPath(zeroGCfg, eval.DatasetDirFromEnv(os.Getenv))
-	configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
+	loadedIdxSig, loadedIdxSigKnown := configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
 	if sigErr == nil {
 		w.bugBankDirSig = sig
 		w.bugBankDirSigKnown = true
 	}
 	w.bugBankIndexPath = indexPath
 	if zeroGCfg.Enabled && indexPath != "" {
-		if idxSig, idxErr := bugBankFileSignature(indexPath); idxErr == nil {
-			w.bugBankIndexSig = idxSig
-			w.bugBankIndexSigKnown = true
-		}
+		w.bugBankIndexSig = loadedIdxSig
+		w.bugBankIndexSigKnown = loadedIdxSigKnown
 	} else {
 		w.bugBankIndexSig = ""
 		w.bugBankIndexSigKnown = false
@@ -458,9 +468,9 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 						w.bugBankIndexPath = indexPath
 						w.bugBankIndexSig = ""
 						w.bugBankIndexSigKnown = true
-					} else if w.reloadZeroGIndexLocked(zeroGCfg, indexPath, os.Getenv) {
+					} else if loadedSig, ok := w.reloadZeroGIndexLocked(zeroGCfg, indexPath, os.Getenv); ok {
 						w.bugBankIndexPath = indexPath
-						w.bugBankIndexSig = idxSig
+						w.bugBankIndexSig = loadedSig
 						w.bugBankIndexSigKnown = true
 					}
 				}
@@ -478,15 +488,13 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 	if w.retrievalCostGuard == nil {
 		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
 	}
-	configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
+	loadedIdxSig, loadedIdxSigKnown := configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
 	w.bugBankDirSig = sig
 	w.bugBankDirSigKnown = true
 	w.bugBankIndexPath = indexPath
 	if zeroGCfg.Enabled && indexPath != "" {
-		if idxSig, idxErr := bugBankFileSignature(indexPath); idxErr == nil {
-			w.bugBankIndexSig = idxSig
-			w.bugBankIndexSigKnown = true
-		}
+		w.bugBankIndexSig = loadedIdxSig
+		w.bugBankIndexSigKnown = loadedIdxSigKnown
 	} else {
 		w.bugBankIndexSig = ""
 		w.bugBankIndexSigKnown = false

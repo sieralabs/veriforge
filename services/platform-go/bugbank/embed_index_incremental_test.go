@@ -220,3 +220,87 @@ func TestRetrieverCloneSharesLocalIndexWithoutMutatingOriginal(t *testing.T) {
 		t.Fatalf("cloned retriever coverage=(%d,%d), want (2,2)", cov, tot)
 	}
 }
+
+type failOnBatchEmbedder struct {
+	failBatch int
+	calls     int
+	cancelFn  context.CancelFunc
+}
+
+func (f *failOnBatchEmbedder) EmbedBatch(_ context.Context, texts []string) ([][]float32, int, error) {
+	f.calls++
+	if f.failBatch > 0 && f.calls == f.failBatch {
+		return nil, 0, context.DeadlineExceeded
+	}
+	out := make([][]float32, len(texts))
+	for i := range texts {
+		out[i] = []float32{1, float32(i+1) * 0.1, 0, 0}
+	}
+	if f.cancelFn != nil {
+		f.cancelFn()
+	}
+	return out, len(texts) * 15, nil
+}
+
+func TestBuildEmbeddingIndexIncrementalCheckpointsPartialProgressOnBatchError(t *testing.T) {
+	e1 := sampleProdEntry("pb-go-part-01", "Go", "auth_bypass", "verify signature check")
+	e2 := sampleProdEntry("pb-go-part-02", "Go", "sql_injection", "fmt.Sprintf raw query")
+	e3 := sampleProdEntry("pb-go-part-03", "Go", "open_redirect", "http.Redirect unvalidated redirect_uri")
+
+	emb := &failOnBatchEmbedder{failBatch: 2}
+	res, err := BuildEmbeddingIndexIncremental(context.Background(), DefaultZeroGEmbedModel, nil, []Entry{e1, e2, e3}, emb, 2)
+	if err == nil {
+		t.Fatal("expected error when batch 2 fails")
+	}
+	if res == nil || !res.Partial || res.Index == nil {
+		t.Fatalf("expected partial checkpoint result, got %+v", res)
+	}
+	if res.Embedded != 2 || res.Index.Count() != 2 {
+		t.Fatalf("expected 2 checkpointed entries, got embedded=%d count=%d", res.Embedded, res.Index.Count())
+	}
+
+	// Retry with checkpointed partial index must reuse the 2 paid entries and only embed e3.
+	retryEmb := &stubBatchEmbedder{dim: 4}
+	res2, err := BuildEmbeddingIndexIncremental(context.Background(), DefaultZeroGEmbedModel, res.Index, []Entry{e1, e2, e3}, retryEmb, 2)
+	if err != nil {
+		t.Fatalf("retry BuildEmbeddingIndexIncremental failed: %v", err)
+	}
+	if res2.Reused != 2 || res2.Embedded != 1 || res2.Index.Count() != 3 || res2.Partial {
+		t.Fatalf("unexpected retry result: %+v count=%d", res2, res2.Index.Count())
+	}
+}
+
+func TestBuildEmbeddingIndexIncrementalReembedsZeroNormCachedRow(t *testing.T) {
+	e1 := sampleProdEntry("pb-go-zero-01", "Go", "auth_bypass", "verify signature check")
+	idx, err := BuildEmbeddingIndex(DefaultZeroGEmbedModel, 4, []Entry{e1}, [][]float32{{1, 0, 0, 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Corrupt cached row to all zeros.
+	for i := range idx.vectors {
+		idx.vectors[i] = 0
+	}
+
+	emb := &stubBatchEmbedder{dim: 4}
+	res, err := BuildEmbeddingIndexIncremental(context.Background(), DefaultZeroGEmbedModel, idx, []Entry{e1}, emb, 64)
+	if err != nil {
+		t.Fatalf("BuildEmbeddingIndexIncremental: %v", err)
+	}
+	if !res.Changed || res.Reused != 0 || res.Embedded != 1 || emb.calls.Load() != 1 {
+		t.Fatalf("expected zero-norm cached row to be re-embedded, got changed=%t reused=%d embedded=%d calls=%d",
+			res.Changed, res.Reused, res.Embedded, emb.calls.Load())
+	}
+}
+
+func TestBuildEmbeddingIndexIncrementalHonorsPostBatchCancellation(t *testing.T) {
+	e1 := sampleProdEntry("pb-go-cancel-01", "Go", "auth_bypass", "verify signature check")
+	ctx, cancel := context.WithCancel(context.Background())
+	emb := &failOnBatchEmbedder{cancelFn: cancel}
+	res, err := BuildEmbeddingIndexIncremental(ctx, DefaultZeroGEmbedModel, nil, []Entry{e1}, emb, 64)
+	if err == nil {
+		t.Fatal("expected cancellation error after batch completes on expired context")
+	}
+	if res == nil || !res.Partial {
+		t.Fatalf("expected partial result alongside cancellation error, got %+v", res)
+	}
+}

@@ -161,11 +161,25 @@ func runBuildEmbedIndex(args []string) int {
 		flushCancel()
 	}
 	if err != nil {
+		if res != nil && res.Partial && res.Index != nil {
+			if saveErr := res.Index.Save(outFile); saveErr != nil {
+				fmt.Fprintf(os.Stderr, "build-embed-index: warning: partial checkpoint save failed: %v\n", saveErr)
+			} else {
+				fmt.Fprintf(os.Stderr, "build-embed-index: checkpointed partial progress (reused=%d embedded=%d indexed=%d) before error\n",
+					res.Reused, res.Embedded, res.Index.Count())
+			}
+		}
 		fmt.Fprintf(os.Stderr, "build-embed-index: %v\n", err)
 		return 1
 	}
 
-	if res.Changed || !*incremental {
+	needsSave := res.Changed || !*incremental
+	if !needsSave {
+		if stat, statErr := os.Stat(outFile); statErr != nil || stat.Mode().Perm() != 0o600 {
+			needsSave = true
+		}
+	}
+	if needsSave {
 		if err := res.Index.Save(outFile); err != nil {
 			fmt.Fprintf(os.Stderr, "build-embed-index: save index: %v\n", err)
 			return 1

@@ -446,3 +446,79 @@ func TestAutoIndex_DisabledFlagAndExternalHotReload(t *testing.T) {
 		t.Fatalf("expected 0 API calls during external hot-reload, got %d", calls.Load())
 	}
 }
+
+func TestAutoIndex_SupersetDiskIndexPreservedWithoutOverwrite(t *testing.T) {
+	tmpDir := t.TempDir()
+	indexPath := filepath.Join(tmpDir, "qwen3-embedding-8b.vfidx")
+
+	e1 := sampleAutoIndexEntry("pb-go-sup-01", "Go", "auth-bypass", "verify token signature check")
+	e2 := sampleAutoIndexEntry("pb-go-sup-02", "Go", "sql-injection", "fmt.Sprintf raw query string")
+	e3 := sampleAutoIndexEntry("pb-go-sup-03", "Go", "open-redirect", "http.Redirect unvalidated redirect_uri")
+
+	// Worker knows only [e1, e2] initially with no index loaded, while a
+	// cooperating CLI has already written a newer superset index [e1, e2, e3].
+	supersetIdx, err := bugbank.BuildEmbeddingIndex(bugbank.DefaultZeroGEmbedModel, 4, []bugbank.Entry{e1, e2, e3}, [][]float32{
+		{1, 0, 0, 0},
+		{0, 1, 0, 0},
+		{0, 0, 1, 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := supersetIdx.Save(indexPath); err != nil {
+		t.Fatal(err)
+	}
+
+	srv, calls := newMockZeroGTLSServer(t, func(inputs []string) (int, [][]float32) {
+		vecs := make([][]float32, len(inputs))
+		for i := range inputs {
+			vecs[i] = []float32{0, 0, 0, 1}
+		}
+		return http.StatusOK, vecs
+	})
+
+	zeroGCfg := bugbank.ZeroGEmbedConfig{
+		Enabled:               true,
+		BaseURL:               srv.URL + "/v1",
+		Model:                 bugbank.DefaultZeroGEmbedModel,
+		APIKey:                "test-key",
+		IndexPath:             indexPath,
+		Timeout:               5 * time.Second,
+		MinSimilarity:         0.45,
+		TopK:                  10,
+		AutoIndex:             true,
+		AutoIndexTimeout:      15 * time.Second,
+		AutoIndexBatchTimeout: 5 * time.Second,
+	}
+
+	w := newReviewWorker(NewOrchestrator(RetryPolicy{MaxAttempts: 1}), "http://127.0.0.1:1")
+	w.bugBank = bugbank.NewRetriever(bugbank.NewHashedNGramEmbedder(), []bugbank.Entry{e1, e2}, 0.25, 5, bugbank.MaxInjectedTokens)
+	w.bugBankCfg = bugbank.Config{Enabled: true, ProductionDir: filepath.Join(tmpDir, "production")}
+	w.bugBankDirSig = ""
+	w.bugBankDirSigKnown = true
+	w.bugBankIndexPath = indexPath
+	w.retrievalCostGuard = bugbank.NewCostGuard(bugbank.CostGuardConfig{MonthlyBudgetUSD: 5.0})
+	w.autoIndexHTTPClient = srv.Client()
+
+	w.bugBankMu.Lock()
+	w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, func(string) string { return "" })
+	w.bugBankMu.Unlock()
+	w.waitForZeroGAutoIndex()
+
+	if calls.Load() != 0 {
+		t.Fatalf("expected 0 API calls when disk superset already covers snapshot, got %d", calls.Load())
+	}
+	w.bugBankMu.Lock()
+	cov, tot := w.bugBank.ZeroGCoverage()
+	w.bugBankMu.Unlock()
+	if cov != 2 || tot != 2 {
+		t.Fatalf("expected worker coverage (2, 2), got (%d, %d)", cov, tot)
+	}
+	diskIdx, err := bugbank.LoadEmbeddingIndex(indexPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diskIdx.Count() != 3 {
+		t.Fatalf("expected superset index on disk to preserve all 3 entries, got %d", diskIdx.Count())
+	}
+}
