@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -250,21 +251,21 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 	}
 
 	// Mock HTTPS 0G router server (cleartext HTTP endpoints are rejected).
-	failMode := ""
+	var failMode atomic.Value
+	failMode.Store("")
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-secret-key" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		if failMode == "redirect" {
+		switch failMode.Load().(string) {
+		case "redirect":
 			http.Redirect(w, r, "https://evil.example.com/embeddings", http.StatusTemporaryRedirect)
 			return
-		}
-		if failMode == "error" {
+		case "error":
 			http.Error(w, "upstream down", http.StatusBadGateway)
 			return
-		}
-		if failMode == "slow" {
+		case "slow":
 			time.Sleep(250 * time.Millisecond)
 		}
 		var req embedAPIRequest
@@ -348,14 +349,14 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 	}
 
 	// 1b. Disallowed 307 redirect must fail open to local without following.
-	failMode = "redirect"
+	failMode.Store("redirect")
 	resRedir := retriever.RetrieveWithContext(context.Background(), query)
 	if resRedir.Source != SourceLocal || !strings.Contains(resRedir.FallbackReason, "redirect") {
 		t.Fatalf("expected redirect fail-open, got source=%q fallback=%q", resRedir.Source, resRedir.FallbackReason)
 	}
 
 	// 2. Upstream HTTP 502 fails open cleanly to local retrieval.
-	failMode = "error"
+	failMode.Store("error")
 	resErr := retriever.RetrieveWithContext(context.Background(), query)
 	if resErr.Source != SourceLocal || resErr.FallbackReason == "" {
 		t.Fatalf("expected fail-open to local on HTTP 502, got source=%q fallback=%q", resErr.Source, resErr.FallbackReason)
@@ -365,14 +366,14 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 	}
 
 	// 3. Hard timeout fails open cleanly to local retrieval.
-	failMode = "slow"
+	failMode.Store("slow")
 	resTimeout := retriever.RetrieveWithContext(context.Background(), query)
 	if resTimeout.Source != SourceLocal || resTimeout.FallbackReason == "" {
 		t.Fatalf("expected fail-open to local on timeout, got source=%q fallback=%q", resTimeout.Source, resTimeout.FallbackReason)
 	}
 
 	// 4. Budget cap kill switch fails open cleanly to local retrieval.
-	failMode = ""
+	failMode.Store("")
 	killClient, err := NewZeroGEmbeddingClient(ZeroGEmbedConfig{
 		Enabled:    true,
 		BaseURL:    srv.URL,
