@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-param-retains-stale-field",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-param-retains-stale-field",
+  "category": "data-integrity",
+  "trigger": "A setter updates a field only when an optional parameter is non-null.",
+  "guard_missing": "The setter does not reset the field to its default when omitted.",
+  "root_cause": "A stateful setter updates fields only when optional parameters are provided, retaining stale values from prior calls.",
+  "example": "Calling set_command(qpos) without qvel leaves the previous call desired_vel active across subsequent control steps.",
+  "fix_example": "Reset omitted optional fields to their default values on every call or document stateful retention.",
+  "trap": "Not a bug when the API is intentionally stateful and documented to retain prior values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ARISE-Initiative/robosuite",
+    "pr_number": 813,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ARISE-Initiative/robosuite/pull/813#discussion_r3403378390 at robosuite/controllers/parts/generic/joint_pos.py:263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

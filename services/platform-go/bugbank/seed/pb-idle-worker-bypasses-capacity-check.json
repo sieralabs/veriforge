@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-idle-worker-bypasses-capacity-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "idle-worker-bypasses-capacity-check",
+  "category": "resource-lifecycle",
+  "trigger": "An idle worker bypasses free-space admission checks and accepts tasks onto a full disk.",
+  "guard_missing": "Reject tasks when free space is below the reservation even if the worker is idle.",
+  "root_cause": "Skipping free-space checks when a worker is idle lets it accept tasks onto a full disk.",
+  "example": "A worker skips disk-space checks when alone, accepting jobs that immediately fail with ENOSPC.",
+  "fix_example": "if free_kb.saturating_sub(reserved_kb) < needed_kb { return Err(InsufficientSpace); }",
+  "trap": "Not a bug when the reservation exceeds total disk size and cannot fit anywhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TraceMachina/nativelink",
+    "pr_number": 3413,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ashishsonamm (NOASSERTION); verbatim comment not stored. Source: https://github.com/TraceMachina/nativelink/pull/3413#discussion_r4889468395 at nativelink-worker/src/running_actions_manager.rs:3756.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

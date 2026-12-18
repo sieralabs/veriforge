@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-json-content-type-breaks-bodiless-requests",
+  "bank": "production",
+  "language": "Python",
+  "class": "default-json-content-type-breaks-bodiless-requests",
+  "category": "api-contract",
+  "trigger": "HTTP client sets default JSON Content-Type header globally, even on bodiless requests.",
+  "guard_missing": "Omit default Content-Type header and let HTTP library set it for JSON.",
+  "root_cause": "Default JSON Content-Type header on client breaks bodiless POST requests.",
+  "example": "Client sets Content-Type application/json in __init__, breaking bodiless POSTs without json={}.",
+  "fix_example": "Omit default Content-Type header so HTTP client sets it only when JSON is provided.",
+  "trap": "Safe if server requires Content-Type application/json on empty-body requests.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paradigmxyz/centaur",
+    "pr_number": 1328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james-saint (NOASSERTION); verbatim comment not stored. Source: https://github.com/paradigmxyz/centaur/pull/1328#discussion_r4848104394 at tools/crypto/dune/client.py:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

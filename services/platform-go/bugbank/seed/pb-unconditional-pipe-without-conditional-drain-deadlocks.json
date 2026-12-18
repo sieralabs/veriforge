@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-pipe-without-conditional-drain-deadlocks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unconditional-pipe-without-conditional-drain-deadlocks",
+  "category": "concurrency",
+  "trigger": "Piping child stdout and stderr unconditionally when output is only read under a flag",
+  "guard_missing": "Attach Stdio::piped only when the consumer branch actually drains the pipes",
+  "root_cause": "Piping child stdout and stderr unconditionally deadlocks when output is only drained under a conditional flag.",
+  "example": "Setting stdout(Stdio::piped()) on a command whose output is only read when verbose is enabled.",
+  "fix_example": "Attach Stdio::piped() only inside the branch that actually drains the child's stdout and stderr.",
+  "trap": "Not a bug when the parent drains or closes both pipes on every path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "serokell/deploy-rs",
+    "pr_number": 401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sereja313 (NOASSERTION); verbatim comment not stored. Source: https://github.com/serokell/deploy-rs/pull/401#discussion_r4001023214 at src/deploy.rs:635.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deadline-loop-runs-unbounded-subprocess",
+  "bank": "production",
+  "language": "Go",
+  "class": "deadline-loop-runs-unbounded-subprocess",
+  "category": "concurrency",
+  "trigger": "Deadline-bounded polling loop invokes blocking subprocess without context timeout.",
+  "guard_missing": "Run each subprocess with CommandContext bounded by remaining deadline.",
+  "root_cause": "Deadline loop invokes blocking subprocess without timeout, letting hung command block.",
+  "example": "Retry loop checks deadline but calls exec.Command without timeout, hanging.",
+  "fix_example": "Use exec.CommandContext with remaining deadline each iteration to terminate hung subprocesses.",
+  "trap": "Not a bug if helper already enforces per-invocation timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/cli",
+    "pr_number": 1713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/cli/pull/1713#discussion_r4149962176 at pkg/standalone/container.go:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-cast-preserves-extra-unselected-columns",
+  "bank": "production",
+  "language": "Python",
+  "class": "schema-cast-preserves-extra-unselected-columns",
+  "category": "api-contract",
+  "trigger": "Casting a DataFrame by schema dtype mapping leaves extra columns and wrong order.",
+  "guard_missing": "Missing column selection and ordering against the declared output schema.",
+  "root_cause": "Calling `DataFrame.cast` with a schema mapping casts named columns but preserves extra columns and original column order.",
+  "example": "Calling df.cast(schema_dtypes) on IPC results keeps stray internal columns.",
+  "fix_example": "Select the expected schema columns before or after casting to enforce column set and order.",
+  "trap": "Input columns were already projected and ordered to match the schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typedef-ai/fenic",
+    "pr_number": 403,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/typedef-ai/fenic/pull/403#discussion_r4190315332 at src/fenic/_backends/cloud/execution.py:389.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

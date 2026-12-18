@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positive-check-silently-ignores-negative",
+  "bank": "production",
+  "language": "Go",
+  "class": "positive-check-silently-ignores-negative",
+  "category": "api-contract",
+  "trigger": "A presence check uses greater-than-zero to detect whether an optional numeric flag was provided.",
+  "guard_missing": "Check for non-zero or explicit presence, and reject negative values as invalid.",
+  "root_cause": "Using greater-than-zero for presence treats negative flag values as unset, silently ignoring invalid user input.",
+  "example": "Checking rate > 0 to detect configuration silently ignores negative rate flags instead of erroring.",
+  "fix_example": "Check rate != 0 for presence and explicitly reject rate < 0 with a validation error.",
+  "trap": "Not a bug if negative values are already rejected by an earlier flag parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hookdeck/hookdeck-cli",
+    "pr_number": 378,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hookdeck/hookdeck-cli/pull/378#discussion_r4005868392 at pkg/cmd/destination_common.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

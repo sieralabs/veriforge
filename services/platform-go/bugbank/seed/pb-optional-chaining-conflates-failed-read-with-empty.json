@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-conflates-failed-read-with-empty",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-conflates-failed-read-with-empty",
+  "category": "ui-state",
+  "trigger": "A failed fetch leaves an object undefined, and optional chaining falls back to an empty array.",
+  "guard_missing": "Missing distinction between an undefined failed-read state and a valid empty collection.",
+  "root_cause": "Optional chaining with ?? [] treats an undefined failed fetch identically to an empty token list.",
+  "example": "Using view.ownAgent?.tokens ?? [] renders \"No agent connected\" when the agent fetch failed.",
+  "fix_example": "Check whether view.ownAgent === undefined before falling back and render an error state.",
+  "trap": "Not a bug if undefined genuinely represents an uninitialized empty state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gitranks/gitranks-ui",
+    "pr_number": 433,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maslianok (MIT); verbatim comment not stored. Source: https://github.com/gitranks/gitranks-ui/pull/433#discussion_r4668464134 at lib/workspace/settings-summary.ts:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

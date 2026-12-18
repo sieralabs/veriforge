@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dense-graph-index-misaligned-on-skip",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dense-graph-index-misaligned-on-skip",
+  "category": "data-integrity",
+  "trigger": "Mapping dense graph indices to original indices when skipping empty items",
+  "guard_missing": "Build explicit index map alongside graph accounting for skipped items",
+  "root_cause": "Skipping empty rings misaligns dense graph indices assumed by edge N = N-1.",
+  "example": "Assuming edge N matches interior ring N-1 misattributes rings after skipped empty ring.",
+  "fix_example": "Build explicit edge-index-to-role map alongside graph using same non-empty ring filter.",
+  "trap": "Empty items are rejected upfront or placeholders preserve alignment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "georust/geo",
+    "pr_number": 1522,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by urschrei (NOASSERTION); verbatim comment not stored. Source: https://github.com/georust/geo/pull/1522#discussion_r3677615069 at geo/src/algorithm/validation/polygon.rs:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-opts-size-uses-wrapper-type",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-opts-size-uses-wrapper-type",
+  "category": "api-contract",
+  "trigger": "An FFI options struct sets its size using the wrapper type instead of C struct.",
+  "guard_missing": "Pass size_of::<C_Opts>() rather than size_of::<Self>() for extensible C options structs.",
+  "root_cause": "Setting FFI options struct size using the wrapper type truncates the size, causing C to ignore trailing fields.",
+  "example": "A wrapper smaller than the C options struct causes the C library to ignore trailing option fields.",
+  "fix_example": "Pass the size of the C options struct rather than the wrapper type.",
+  "trap": "Not a bug when the wrapper type is a transparent newtype with identical size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "libbpf/libbpf-rs",
+    "pr_number": 1477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by danielocfb (NOASSERTION); verbatim comment not stored. Source: https://github.com/libbpf/libbpf-rs/pull/1477#discussion_r4404540812 at libbpf-rs/src/btf/dump.rs:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

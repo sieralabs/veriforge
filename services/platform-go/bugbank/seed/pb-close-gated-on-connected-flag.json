@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-gated-on-connected-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-gated-on-connected-flag",
+  "category": "concurrency",
+  "trigger": "Shutdown checks both connection pointer and connected flag before sending a clean close frame.",
+  "guard_missing": "Gate close-frame transmission solely on whether the connection handle is non-nil.",
+  "root_cause": "Gating close-frame transmission on conn and isConnected skips closing before isConnected becomes true.",
+  "example": "A WebSocket client sets conn before marking isConnected true, so Stop skips closing.",
+  "fix_example": "Gate clean close-frame transmission solely on conn != nil instead of checking isConnected.",
+  "trap": "When conn is published after handshake completion and isConnected is set atomically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hookdeck/hookdeck-cli",
+    "pr_number": 322,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hookdeck/hookdeck-cli/pull/322#discussion_r3712996681 at pkg/websocket/client.go:224.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

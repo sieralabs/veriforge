@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-method-name-lookup-shadowed-by-plugin",
+  "bank": "production",
+  "language": "Python",
+  "class": "method-name-lookup-shadowed-by-plugin",
+  "category": "api-contract",
+  "trigger": "Mapping registered handlers to canonical names using only the method name string.",
+  "guard_missing": "Verify the method owner or component class before accepting a registered handler.",
+  "root_cause": "Matching keywords solely by `method.__name__` lets a plugin method with the same name overwrite built-ins.",
+  "example": "A plugin defines a method named click, hijacking the built-in click keyword mapping.",
+  "fix_example": "Check `method.__self__` ownership or component class before mapping a registered method to a canonical keyword.",
+  "trap": "When plugins are intentionally allowed to override built-in handlers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MarketSquare/robotframework-browser",
+    "pr_number": 5447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Snooz82 (Apache-2.0); verbatim comment not stored. Source: https://github.com/MarketSquare/robotframework-browser/pull/5447#discussion_r4461240587 at Browser/keywords/recorder.py:511.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-enumerate-zero-index-used-as-count",
+  "bank": "production",
+  "language": "Python",
+  "class": "enumerate-zero-index-used-as-count",
+  "category": "data-integrity",
+  "trigger": "A loop uses zero-based enumerate index as the total item count after iteration",
+  "guard_missing": "Start enumerate at one or increment the count separately from the loop index",
+  "root_cause": "Using zero-based enumerate index as the total item count reports one fewer than the actual count.",
+  "example": "Iterating with enumerate(items) and returning the final index variable as total count reports one less",
+  "fix_example": "Start enumerate at 1 or maintain a separate counter incremented on each iteration.",
+  "trap": "The index is incremented by one after the loop or only used as zero-based offset",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "terryyin/lizard",
+    "pr_number": 151,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rakhimov (NOASSERTION); verbatim comment not stored. Source: https://github.com/terryyin/lizard/pull/151#discussion_r78465222 at lizard.py:683.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

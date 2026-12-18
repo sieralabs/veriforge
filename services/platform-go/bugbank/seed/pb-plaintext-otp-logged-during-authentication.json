@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-plaintext-otp-logged-during-authentication",
+  "bank": "production",
+  "language": "Python",
+  "class": "plaintext-otp-logged-during-authentication",
+  "category": "security",
+  "trigger": "Authentication handler logs the user-supplied 2FA token in plaintext at info level",
+  "guard_missing": "Omit or redact the token value from log messages, logging only success",
+  "root_cause": "Authentication handler logs the plaintext two-factor token at info level, exposing credentials in retained logs.",
+  "example": "logger.info(\"User {} logged in with code {}\", user, token) writes raw OTPs to logs",
+  "fix_example": "Log only the username and authentication success without including the two-factor token value.",
+  "trap": "Not a bug in isolated local debug builds where logs are never persisted or shared.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "freedomofpress/securedrop",
+    "pr_number": 7899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/freedomofpress/securedrop/pull/7899#discussion_r3706108610 at securedrop/journalist_app/main.py:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-branch-error-masks-sibling-fatal-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "first-branch-error-masks-sibling-fatal-error",
+  "category": "error-handling",
+  "trigger": "Join loop returns first branch error without inspecting remaining settled branch outcomes",
+  "guard_missing": "No aggregation or priority check across all settled branch errors before returning",
+  "root_cause": "Join loop returns the first branch error without inspecting remaining settled branch outcomes for fatal errors.",
+  "example": "A join over two branches returns branch one's retryable error, hiding branch two's fatal failure",
+  "fix_example": "Aggregate or prioritize all settled branch errors before returning from the join loop.",
+  "trap": "Not a bug when all branch errors have identical severity and retryability.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/pg_durable",
+    "pr_number": 377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thomcc-work (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/pg_durable/pull/377#discussion_r3972465476 at src/orchestrations/execute_function_graph.rs:1737.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readonly-db-helper-opens-read-write",
+  "bank": "production",
+  "language": "Rust",
+  "class": "readonly-db-helper-opens-read-write",
+  "category": "api-contract",
+  "trigger": "A read-only database accessor opens the underlying connection with read-write flags.",
+  "guard_missing": "The connection opener does not enforce read-only mode at the driver level.",
+  "root_cause": "Opening read-only database connections with read-write flags lets callers mutate data without write locks.",
+  "example": "A read helper opens SQLite with SQLITE_OPEN_READ_WRITE, letting callers mutate data without write locks.",
+  "fix_example": "Open read-only connections with read-only flags and route write-requiring setup through the write helper.",
+  "trap": "Not a bug when SQLite requires write mode for WAL recovery or pragma setup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitloops/bitloops",
+    "pr_number": 300,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitloops/bitloops/pull/300#discussion_r3241278948 at bitloops/src/storage/sqlite/filesystem.rs:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

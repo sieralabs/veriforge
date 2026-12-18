@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-new-kwarg-breaks-subclass-override",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-new-kwarg-breaks-subclass-override",
+  "category": "api-contract",
+  "trigger": "Caller passes new optional kwarg unconditionally to an overridable method",
+  "guard_missing": "Pass new kwarg only when the feature flag is enabled",
+  "root_cause": "Unconditional new kwarg breaks subclasses overriding compare() without that parameter.",
+  "example": "Subclasses overriding compare() without new parameter raise TypeError even when disabled.",
+  "fix_example": "Pass extra={'symmetric': True} only if symmetric_tolerance is set, unpacking **extra into compare().",
+  "trap": "All subclasses are internal and updated, or method accepts **kwargs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capitalone/datacompy",
+    "pr_number": 614,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdosani (Apache-2.0); verbatim comment not stored. Source: https://github.com/capitalone/datacompy/pull/614#discussion_r4674371138 at datacompy/pandas.py:824.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

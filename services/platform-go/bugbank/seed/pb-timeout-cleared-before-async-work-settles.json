@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-cleared-before-async-work-settles",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timeout-cleared-before-async-work-settles",
+  "category": "concurrency",
+  "trigger": "Async listener clears fallback timeout before awaiting work that may hang.",
+  "guard_missing": "Keep timeout active until awaited work settles in finally block.",
+  "root_cause": "Clearing timeout before awaiting injection leaves outer promise unsettled on hang.",
+  "example": "Calling clearTimeout on event before awaiting injection leaves promise unsettled.",
+  "fix_example": "Keep timeout until injection settles, clear in finally, and resolve null on failure.",
+  "trap": "Not a bug when timeout only guards arrival and work finishes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trakt-tools/universal-trakt-scrobbler",
+    "pr_number": 492,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/trakt-tools/universal-trakt-scrobbler/pull/492#discussion_r3766778237 at src/common/ScriptInjector.ts:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

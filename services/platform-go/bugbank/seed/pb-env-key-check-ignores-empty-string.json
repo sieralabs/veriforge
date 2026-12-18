@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-key-check-ignores-empty-string",
+  "bank": "production",
+  "language": "Python",
+  "class": "env-key-check-ignores-empty-string",
+  "category": "api-contract",
+  "trigger": "Code checks key membership in os.environ instead of checking for a non-empty value.",
+  "guard_missing": "Checking os.environ.get(key) for truthiness so empty strings fall through to fallbacks.",
+  "root_cause": "Checking key in os.environ treats an empty string as set, skipping fallback token resolution.",
+  "example": "Auth helper checks `GITHUB_TOKEN in os.environ` and skips GH_TOKEN fallback when empty.",
+  "fix_example": "Check `if os.getenv(\"TOKEN\"):` for truthiness so empty variables fall through to fallback sources.",
+  "trap": "An empty environment variable intentionally disables the feature or overrides defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pact-foundation/pact-python",
+    "pr_number": 1552,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pact-foundation/pact-python/pull/1552#discussion_r3090446504 at scripts/release.py:665.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

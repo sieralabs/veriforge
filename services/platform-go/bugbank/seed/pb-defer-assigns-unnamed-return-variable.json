@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-assigns-unnamed-return-variable",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-assigns-unnamed-return-variable",
+  "category": "error-handling",
+  "trigger": "Deferred closure assigns to local error variable in function without named returns.",
+  "guard_missing": "Use named return parameter so deferred assignments modify the returned error.",
+  "root_cause": "Deferred closure assigns to local err in function without named return parameters, discarding it.",
+  "example": "Function declares local err, assigns inside defer func(), and returns err, discarding deferred error.",
+  "fix_example": "Use named return parameter (err error) or combine errors explicitly so deferred assignments return.",
+  "trap": "Function uses named return parameter matching variable assigned inside deferred closure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-policy-agent/opa-envoy-plugin",
+    "pr_number": 733,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by johanfylling (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-policy-agent/opa-envoy-plugin/pull/733#discussion_r2175124069 at envoyauth/evaluation.go:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

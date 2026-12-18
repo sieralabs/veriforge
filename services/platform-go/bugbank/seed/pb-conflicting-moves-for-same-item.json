@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conflicting-moves-for-same-item",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conflicting-moves-for-same-item",
+  "category": "data-integrity",
+  "trigger": "Two placement rules plan separate moves for the same item from its original parent.",
+  "guard_missing": "Resolve each item to one destination and reject conflicting rules before mutating.",
+  "root_cause": "Multiple placement rules can plan separate moves for one item, causing partial application and mid-apply failure.",
+  "example": "Batch planner schedules two moves for one node; first succeeds and second fails mid-apply.",
+  "fix_example": "Resolve each item to one destination and reject conflicting placement rules before mutating.",
+  "trap": "Not a bug when rules are mutually exclusive or deduplicated per item before execution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "leancoderkavy/premiere-pro-mcp",
+    "pr_number": 951,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/leancoderkavy/premiere-pro-mcp/pull/951#discussion_r4450674045 at src/tools/project-structure-audit.ts:454.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

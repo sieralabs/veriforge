@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-codegen-moves-context-to-unused-fields",
+  "bank": "production",
+  "language": "Rust",
+  "class": "codegen-moves-context-to-unused-fields",
+  "category": "api-contract",
+  "trigger": "Derive macro codegen passes a non-Copy context by value to every chained field helper.",
+  "guard_missing": "Pass the context only to fields that require it or pass by reference.",
+  "root_cause": "Derive macro codegen passes `ctx` by value to every chained field helper, moving non-`Copy` contexts even when unused.",
+  "example": "Expanding ctx_arg for every struct field moves a non-Copy context even when unused.",
+  "fix_example": "Pass `ctx` only to field helpers that require it, or pass it by reference.",
+  "trap": "Safe when the context type is guaranteed to implement Copy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anza-xyz/wincode",
+    "pr_number": 449,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cpubot (Apache-2.0); verbatim comment not stored. Source: https://github.com/anza-xyz/wincode/pull/449#discussion_r4264661640 at wincode-derive/src/schema_read.rs:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

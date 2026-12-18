@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-process-exit-masks-port-conflict",
+  "bank": "production",
+  "language": "Python",
+  "class": "early-process-exit-masks-port-conflict",
+  "category": "error-handling",
+  "trigger": "Spawning a server and raising a generic error on any early child exit.",
+  "guard_missing": "Distinguish port-bind failures from other startup errors so port retry logic runs.",
+  "root_cause": "Polling an exited child raises a generic `RuntimeError`, masking port-bind failures that should trigger retry.",
+  "example": "Health check poll sees process exited and raises RuntimeError instead of PortTakenError, aborting retry.",
+  "fix_example": "Inspect child exit code or stderr on early exit and raise `PortTakenError` for port-bind failures.",
+  "trap": "When the caller does not retry on port conflicts or exit codes are unavailable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MarketSquare/robotframework-browser",
+    "pr_number": 5469,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MarketSquare/robotframework-browser/pull/5469#discussion_r4575866972 at Browser/playwright.py:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

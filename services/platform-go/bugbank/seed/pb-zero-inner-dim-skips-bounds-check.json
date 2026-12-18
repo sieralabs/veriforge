@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-inner-dim-skips-bounds-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-inner-dim-skips-bounds-check",
+  "category": "security",
+  "trigger": "Dimension check exempts `k == 0` while downstream tile loops still advance pointers.",
+  "guard_missing": "Validate outer dimensions for `k == 0` or skip pointer arithmetic when `k == 0`.",
+  "root_cause": "Exempting `k == 0` from bounds checks lets downstream tile loops perform out-of-bounds pointer arithmetic.",
+  "example": "`k == 0 || mn >= m` lets `panel_bytes` call `ptr::add` past allocation, causing UB.",
+  "fix_example": "Enforce outer-dimension bounds checks for `k == 0` or short-circuit before panel pointer arithmetic.",
+  "trap": "Not a bug when `k == 0` short-circuits before panel pointer arithmetic executes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sonos/tract",
+    "pr_number": 3601,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/sonos/tract/pull/3601#discussion_r4740654950 at linalg/src/frame/mmm/mod.rs:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-window-function-omits-nullable-return",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sql-window-function-omits-nullable-return",
+  "category": "api-contract",
+  "trigger": "Type inference maps LAG, LEAD, or NTH_VALUE directly to the first argument type",
+  "guard_missing": "Missing nullable return wrapping when window functions access out-of-range boundary or missing rows",
+  "root_cause": "Mapping window functions directly to their first argument type omits nullability for out-of-range or boundary rows.",
+  "example": "LAG on a non-null string column is typed as string instead of string or null",
+  "fix_example": "Model nullable window functions separately so type inference returns T | null for their results.",
+  "trap": "The window function has a non-null default argument or always returns a value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JasonShin/sqlx-ts",
+    "pr_number": 252,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JasonShin/sqlx-ts/pull/252#discussion_r2778664305 at src/ts_generator/sql_parser/expressions/functions.rs:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

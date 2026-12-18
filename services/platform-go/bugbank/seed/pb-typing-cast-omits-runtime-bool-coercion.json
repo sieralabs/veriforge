@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typing-cast-omits-runtime-bool-coercion",
+  "bank": "production",
+  "language": "Python",
+  "class": "typing-cast-omits-runtime-bool-coercion",
+  "category": "api-contract",
+  "trigger": "A function typed to return bool uses typing.cast(bool, value) on an integer-returning call.",
+  "guard_missing": "The return path does not wrap the underlying integer result in bool() at runtime.",
+  "root_cause": "typing.cast is a static-only annotation, so returning cast(bool, int_val) leaks an integer at runtime.",
+  "example": "Returning cast(bool, redis.exists(key)) leaks 0 or 1 and breaks identity checks.",
+  "fix_example": "return bool(self.r.exists(key))",
+  "trap": "Not a bug if the underlying API already returns a true bool.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mapproxy/mapproxy",
+    "pr_number": 1423,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mapproxy/mapproxy/pull/1423#discussion_r3569081105 at mapproxy/cache/redis.py:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

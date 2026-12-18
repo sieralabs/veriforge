@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-name-check-rejects-subclasses",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exact-name-check-rejects-subclasses",
+  "category": "api-contract",
+  "trigger": "Snapshot validation compares type names for exact equality instead of checking class ancestry.",
+  "guard_missing": "No prototype-chain or registered-ancestry check accepts valid subclasses of the expected type.",
+  "root_cause": "Comparing snapshot model type names for exact equality rejects valid subclasses of the base model.",
+  "example": "Checking `snModelType === modelInfo.name` rejects snapshots of subclasses extending the base model.",
+  "fix_example": "Check registered model-name ancestry along the prototype chain instead of exact name equality.",
+  "trap": "Not a bug if the type system forbids subclassing for that construct.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xaviergonz/mobx-keystone",
+    "pr_number": 591,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/xaviergonz/mobx-keystone/pull/591#discussion_r4174734494 at packages/lib/src/types/objectBased/typesRef.ts:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

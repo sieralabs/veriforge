@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-reuses-stale-client-after-reload",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-reuses-stale-client-after-reload",
+  "category": "resource-lifecycle",
+  "trigger": "Retry path reuses a client handle captured before a session reload occurred.",
+  "guard_missing": "Refresh the client handle from the connection manager before retrying the operation.",
+  "root_cause": "Passing the pre-reload client handle into a recursive retry calls a logged-out session after reload.",
+  "example": "Reusing cnsClient after reRegisterVolume calls a logged-out session following a reload.",
+  "fix_example": "Refresh the client handle from the connection manager before retrying the operation.",
+  "trap": "Not a bug if re-registration cannot invalidate or reload the underlying client session.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/vsphere-csi-driver",
+    "pr_number": 4517,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by manishpandey-byte (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/vsphere-csi-driver/pull/4517#discussion_r4955174652 at pkg/common/cns-lib/volume/manager.go:2579. Merged near-duplicate pattern: Generalized pattern from public PR review comment by manishpandey-byte (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/vsphere-csi-driver/pull/4517#discussion_r4955174649 at pkg/common/cns-lib/volume/manager.go:1976. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/vsphere-csi-driver/pull/4517#discussion_r4963639196 at pkg/common/cns-lib/volume/manager.go:1976.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

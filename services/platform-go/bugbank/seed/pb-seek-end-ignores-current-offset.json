@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-seek-end-ignores-current-offset",
+  "bank": "production",
+  "language": "Go",
+  "class": "seek-end-ignores-current-offset",
+  "category": "data-integrity",
+  "trigger": "Computing remaining length of an io.Seeker that is not positioned at offset zero",
+  "guard_missing": "Record current offset with SeekCurrent, subtract from SeekEnd, and restore original position",
+  "root_cause": "Seeking directly to SeekEnd returns total size instead of remaining bytes and leaves the stream at EOF.",
+  "example": "A helper seeks to io.SeekEnd to measure length, leaving the cursor at EOF and returning total size.",
+  "fix_example": "Record SeekCurrent, seek to SeekEnd, restore the original offset, and return end - start.",
+  "trap": "The reader is guaranteed to start at offset zero and is not read afterward.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "studio-b12/gowebdav",
+    "pr_number": 81,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jkowalski (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/studio-b12/gowebdav/pull/81#discussion_r1890487710 at utils.go:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

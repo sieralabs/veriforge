@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dispatch-guard-omits-mode-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "dispatch-guard-omits-mode-field",
+  "category": "api-contract",
+  "trigger": "Dispatch branch checks only a subset of option fields and ignores the mode.",
+  "guard_missing": "Branch condition does not check the security mode or remaining enterprise fields.",
+  "root_cause": "Dispatch guard checks only a subset of fields and ignores security mode, dropping mode-specific options.",
+  "example": "Routing to ActivateConnection when Password and Identity are empty drops WPA-EAP settings.",
+  "fix_example": "if opts.Security == SecurityWPAEAP || opts.Password != \"\" || opts.Identity != \"\" || opts.IsHidden { return b.JoinNetwork(opts) }",
+  "trap": "Not a bug if the fallback handler also applies all mode-specific options.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shazow/wifitui",
+    "pr_number": 152,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/shazow/wifitui/pull/152#discussion_r2914346649 at cli.go:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

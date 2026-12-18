@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-func-type-formatter-includes-param-names",
+  "bank": "production",
+  "language": "Go",
+  "class": "func-type-formatter-includes-param-names",
+  "category": "api-contract",
+  "trigger": "Formatting a function AST type with named parameters or results for string matching",
+  "guard_missing": "Emit only parameter and result types without variable names",
+  "root_cause": "Formatting function AST types emits parameter and result variable names, breaking nameless signature string matching.",
+  "example": "Generating func(ctx context.Context) error fails to match nameless func(context.Context) error",
+  "fix_example": "Emit only each field's type name repeated per named parameter, omitting variable names from the signature.",
+  "trap": "When the type matcher normalizes or expects parameter names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-go",
+    "pr_number": 243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-go/pull/243#discussion_r3063545222 at plugins/core/instrument/enhance.go:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generation-reset-readds-stale-candidates",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "generation-reset-readds-stale-candidates",
+  "category": "data-integrity",
+  "trigger": "Saving pre-restart remote candidates and re-adding them after credential reset.",
+  "guard_missing": "Dropping prior candidates on restart and accepting only new-generation candidates.",
+  "root_cause": "Re-adding saved pre-restart candidates after credential reset mixes stale candidates.",
+  "example": "Copying remoteCandidates before setRemoteParams, then calling addRemoteCandidate on old entries.",
+  "fix_example": "Clear prior candidates on restart and add only staged new-generation candidates.",
+  "trap": "Protocol explicitly preserves all prior candidates across a restart.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shinyoshiaki/werift-webrtc",
+    "pr_number": 711,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shinyoshiaki (MIT); verbatim comment not stored. Source: https://github.com/shinyoshiaki/werift-webrtc/pull/711#discussion_r4058591360 at packages/webrtc/src/peerConnection.ts:875.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

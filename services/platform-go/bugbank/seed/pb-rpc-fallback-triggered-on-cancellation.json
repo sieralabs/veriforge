@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rpc-fallback-triggered-on-cancellation",
+  "bank": "production",
+  "language": "Go",
+  "class": "rpc-fallback-triggered-on-cancellation",
+  "category": "error-handling",
+  "trigger": "RPC handler falls back to secondary path on any error.",
+  "guard_missing": "Return immediately on Canceled or DeadlineExceeded before fallback logic.",
+  "root_cause": "Removing status check causes cancellation and deadline errors to trigger fallback.",
+  "example": "Removing Unimplemented check causes cancelled RPC to query database fallback.",
+  "fix_example": "Return immediately when errors.Is(rpcErr, Canceled) or DeadlineExceeded before fallback.",
+  "trap": "Not a bug if fallback is local cache ignoring cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/cli",
+    "pr_number": 1682,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/cli/pull/1682#discussion_r3637483436 at pkg/workflow/dclient/dclient.go:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

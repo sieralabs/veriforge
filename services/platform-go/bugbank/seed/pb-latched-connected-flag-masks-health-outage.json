@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-latched-connected-flag-masks-health-outage",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "latched-connected-flag-masks-health-outage",
+  "category": "api-contract",
+  "trigger": "Health endpoint returns 200 from a startup connected flag that never resets.",
+  "guard_missing": "Probe dependency liveness or reset the connected flag when operations fail.",
+  "root_cause": "The health handler reads a startup connected flag that stays true during database outages.",
+  "example": "Readiness checks status.connected, which stays true after connect even when Postgres goes down.",
+  "fix_example": "Probe database liveness with a bounded query in readiness or reset connected on failure.",
+  "trap": "Not a bug if the endpoint is strictly a startup probe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paradigmxyz/centaur",
+    "pr_number": 1214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james-saint (NOASSERTION); verbatim comment not stored. Source: https://github.com/paradigmxyz/centaur/pull/1214#discussion_r4603980705 at services/slackbotv2/src/index.ts:897.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

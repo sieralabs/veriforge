@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-iterable-consumed-by-membership-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "iterable-consumed-by-membership-check",
+  "category": "api-contract",
+  "trigger": "Function accepts Iterable parameter and performs repeated membership checks inside a loop or comprehension.",
+  "guard_missing": "Parameter is not typed as Collection or materialized into a set before membership checks.",
+  "root_cause": "Typing a parameter as Iterable allows single-pass generators that are exhausted by membership checks.",
+  "example": "Passing a generator to a filter checking item in items exhausts the generator on first match.",
+  "fix_example": "Type the parameter as Collection or materialize it into a set before membership checks.",
+  "trap": "Not a bug when the parameter is always a reusable sequence, set, or dict.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wimglenn/advent-of-code-data",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mjpieters (MIT); verbatim comment not stored. Source: https://github.com/wimglenn/advent-of-code-data/pull/123#discussion_r1419439052 at aocd/runner.py:332.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pydantic-field-validator-reads-later-field",
+  "bank": "production",
+  "language": "Python",
+  "class": "pydantic-field-validator-reads-later-field",
+  "category": "api-contract",
+  "trigger": "Pydantic field_validator reads later-declared field from info.data",
+  "guard_missing": "Use model_validator(mode='after') or declare dependencies before validated field",
+  "root_cause": "field_validator runs in declaration order, so info.data lacks later fields.",
+  "example": "Validating search via info.data.get('regex') sees default False when regex is later.",
+  "fix_example": "Use model_validator(mode='after') for cross-field checks, or declare dependencies earlier.",
+  "trap": "Referenced field is declared earlier in the model definition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fawney19/Aether",
+    "pr_number": 56,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/fawney19/Aether/pull/56#discussion_r2649420265 at src/core/header_rules.py:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

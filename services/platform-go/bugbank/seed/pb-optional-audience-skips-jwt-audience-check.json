@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-audience-skips-jwt-audience-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-audience-skips-jwt-audience-check",
+  "category": "security",
+  "trigger": "JWT verification omits the expected audience option when configuration leaves it unset.",
+  "guard_missing": "No fail-closed check requiring a configured expected audience before verifying JWTs.",
+  "root_cause": "Conditionally passing `audience` to `jwtVerify` accepts tokens issued for other applications when unset.",
+  "example": "Passing ...(audience && { audience }) to jwtVerify accepts any token from the same issuer.",
+  "fix_example": "Require a configured expected audience and fail closed when it is missing.",
+  "trap": "Tokens are verified only against a single-tenant issuer where cross-client acceptance is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zuplo/zudoku",
+    "pr_number": 2915,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zuplo/zudoku/pull/2915#discussion_r4444260695 at packages/zudoku/src/lib/authentication/providers/openid.tsx:403.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

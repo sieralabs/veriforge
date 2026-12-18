@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untrusted-host-header-open-redirect",
+  "bank": "production",
+  "language": "Python",
+  "class": "untrusted-host-header-open-redirect",
+  "category": "security",
+  "trigger": "A server builds a redirect URL from the incoming request Host header.",
+  "guard_missing": "No trusted host middleware or allowlist validates the request host before redirecting.",
+  "root_cause": "Building a redirect URL from the untrusted request Host header without allowlist validation enables open redirects.",
+  "example": "An attacker sends Host: evil.example and the endpoint redirects the user to http://evil.example/.",
+  "fix_example": "Validate the request host against an explicit allowlist or use a configured public base URL.",
+  "trap": "Not a bug when TrustedHostMiddleware or a reverse proxy strips untrusted Host headers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Akkudoktor-EOS/EOS",
+    "pr_number": 1332,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NormannK (NOASSERTION); verbatim comment not stored. Source: https://github.com/Akkudoktor-EOS/EOS/pull/1332#discussion_r4047829109 at src/akkudoktoreos/server/eos.py:2423.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

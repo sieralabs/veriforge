@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexical-parent-fails-on-root-symlinks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lexical-parent-fails-on-root-symlinks",
+  "category": "api-contract",
+  "trigger": "Path::parent() returns None for / and lexical parent for .. or symlinks.",
+  "guard_missing": "Join \"..\" onto the path instead of using lexical Path::parent().",
+  "root_cause": "`Path::parent()` returns `None` for `/` and resolves lexically, misclassifying root, `..`, and symlinks.",
+  "example": "is_mountpoint(\"/\") gets None from path.parent(), falls back to \".\", and misclassifies root.",
+  "fix_example": "Stat `path.join(\"..\")` instead of using lexical `path.parent()` to resolve the true parent directory.",
+  "trap": "Not a bug if the path is already canonicalized and guaranteed non-root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uutils/util-linux",
+    "pr_number": 547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sylvestre (MIT); verbatim comment not stored. Source: https://github.com/uutils/util-linux/pull/547#discussion_r4508085164 at src/uu/mountpoint/src/mountpoint.rs:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

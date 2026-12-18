@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-query-check-rejects-queryless-route",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-query-check-rejects-queryless-route",
+  "category": "api-contract",
+  "trigger": "A global query-string check is applied to a multi-route URL validator.",
+  "guard_missing": "Scoping the query-string requirement only to the route variant that needs it.",
+  "root_cause": "Applying a global query-string requirement to a multi-route URL regex rejects valid routes that have no query parameters.",
+  "example": "Requiring url.includes(\"?\") alongside a show|movie regex rejects valid /movies/inception URLs.",
+  "fix_example": "Scope the query-string check to the specific route variant that requires it, or validate per-route.",
+  "trap": "When every valid URL variant in the validator requires a query string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trakt-tools/universal-trakt-scrobbler",
+    "pr_number": 488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MrMamen (MIT); verbatim comment not stored. Source: https://github.com/trakt-tools/universal-trakt-scrobbler/pull/488#discussion_r3766073907 at src/components/CorrectionDialog.tsx:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

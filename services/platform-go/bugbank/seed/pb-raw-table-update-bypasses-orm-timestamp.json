@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-table-update-bypasses-orm-timestamp",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-table-update-bypasses-orm-timestamp",
+  "category": "data-integrity",
+  "trigger": "A raw table update modifies rows directly, bypassing ORM hooks that maintain updated_at.",
+  "guard_missing": "Use a typed ORM model update or explicitly set the updated_at column.",
+  "root_cause": "Raw table update modifies rows directly, bypassing ORM hooks that maintain updated_at on backends without triggers.",
+  "example": "Deleting a registry clears project.registry_id via raw table update, leaving updated_at stale on SQLite.",
+  "fix_example": "Use a typed ORM model update or explicitly set the updated_at column.",
+  "trap": "The database schema enforces an ON UPDATE timestamp trigger on all supported backends.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixhub-ai/matrixhub",
+    "pr_number": 1073,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixhub-ai/matrixhub/pull/1073#discussion_r4143422117 at internal/repo/registry_repo.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

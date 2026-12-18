@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-global-regex-stops-early",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-global-regex-stops-early",
+  "category": "api-contract",
+  "trigger": "A non-global regex matches a short flag token in free-form text",
+  "guard_missing": "Scanning all matches with a global regex to find a valid flag value",
+  "root_cause": "Non-global regex stops at the first -r token in text, missing a valid flag later.",
+  "example": "A command string containing -r old before -r high stops at old and misses high.",
+  "fix_example": "Use a global regex or matchAll to scan all matches and pick the first valid flag value.",
+  "trap": "When the flag can only appear once at a fixed position",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paradigmxyz/centaur",
+    "pr_number": 1281,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james-saint (NOASSERTION); verbatim comment not stored. Source: https://github.com/paradigmxyz/centaur/pull/1281#discussion_r4762600232 at services/slackbotv2/src/overrides.ts:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

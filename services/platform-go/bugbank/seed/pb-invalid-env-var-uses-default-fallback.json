@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-invalid-env-var-uses-default-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "invalid-env-var-uses-default-fallback",
+  "category": "error-handling",
+  "trigger": "Explicit environment variable contains invalid encoding and falls back to default path.",
+  "guard_missing": "Return error when explicitly set environment variable fails decoding or validation.",
+  "root_cause": "Explicitly set environment variable with invalid UTF-8 falls back to default path instead of failing.",
+  "example": "OUT_DIR with into_string().unwrap_or_else(|_| default_dir) silently writes artifacts to /tmp.",
+  "fix_example": "Return explicit error when explicitly set environment variable fails decoding instead of using defaults.",
+  "trap": "When environment variable is unset rather than explicitly set to invalid value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexus-xyz/nexus-zkvm",
+    "pr_number": 388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sjudson (NOASSERTION); verbatim comment not stored. Source: https://github.com/nexus-xyz/nexus-zkvm/pull/388#discussion_r2049202386 at sdk/src/compile/cargo.rs:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

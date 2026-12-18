@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffered-event-aliases-mutable-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "buffered-event-aliases-mutable-state",
+  "category": "concurrency",
+  "trigger": "A mutable object is pushed into an async delivery buffer without cloning",
+  "guard_missing": "No deep clone or immutable snapshot is taken before buffering the event",
+  "root_cause": "Pushing a mutable object reference into an async delivery buffer lets later mutations overwrite earlier buffered frames.",
+  "example": "Pushing a live task object into a stream buffer lets later updates overwrite earlier frames.",
+  "fix_example": "Deep-clone mutable fields with `structuredClone` or create an immutable snapshot before pushing onto the buffer.",
+  "trap": "The buffered object is immutable or never mutated after being enqueued.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a2aproject/a2a-js",
+    "pr_number": 858,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JakubWorek (Apache-2.0); verbatim comment not stored. Source: https://github.com/a2aproject/a2a-js/pull/858#discussion_r4823158038 at src/server/request_handler/default_request_handler.ts:1185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

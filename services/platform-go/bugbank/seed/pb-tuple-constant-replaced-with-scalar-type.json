@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tuple-constant-replaced-with-scalar-type",
+  "bank": "production",
+  "language": "Python",
+  "class": "tuple-constant-replaced-with-scalar-type",
+  "category": "api-contract",
+  "trigger": "A tuple of types used with `in` membership checks is replaced by a scalar type.",
+  "guard_missing": "Call sites using `type(x) in TYPES` are not updated to `==` or `isinstance`.",
+  "root_cause": "Replacing a type tuple with a scalar type breaks `in` membership checks with `TypeError`.",
+  "example": "Changing `INTEGER_TYPES = six.integer_types` to `int` raises `TypeError` on `in INTEGER_TYPES`.",
+  "fix_example": "Update `type(x) in TYPES` checks to `isinstance(x, TYPES)` or `== TYPES`.",
+  "trap": "Not a bug if all membership checks were updated to `isinstance`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wxWidgets/Phoenix",
+    "pr_number": 2540,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bewczardski (unknown); verbatim comment not stored. Source: https://github.com/wxWidgets/Phoenix/pull/2540#discussion_r1544491217 at wx/lib/agw/ultimatelistctrl.py:552.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

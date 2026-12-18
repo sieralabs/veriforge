@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-type-bypasses-validation-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "omitted-type-bypasses-validation-guard",
+  "category": "api-contract",
+  "trigger": "Validation guard checks resource type parameter omitted during partial update or upsert.",
+  "guard_missing": "Resolve stored resource type before type-dependent validation or reject unknown types.",
+  "root_cause": "Checking a type parameter omitted on update silently bypasses type-specific validation checks.",
+  "example": "Update passes empty type string to config builder, bypassing type-specific flag rejection.",
+  "fix_example": "Resolve stored resource type before running type-dependent validation, or reject unknown types.",
+  "trap": "Not a bug when omitted type is resolved and validated before the guard.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hookdeck/hookdeck-cli",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hookdeck/hookdeck-cli/pull/392#discussion_r4007556684 at pkg/cmd/destination_common.go:536.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

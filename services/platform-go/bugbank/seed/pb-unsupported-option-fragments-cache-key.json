@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsupported-option-fragments-cache-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "unsupported-option-fragments-cache-key",
+  "category": "data-integrity",
+  "trigger": "Unsupported configuration option passes validation and enters cache key while execution ignores it.",
+  "guard_missing": "Reject unsupported options during validation when the backend or client ignores them.",
+  "root_cause": "Unsupported option passes validation and enters the cache key while execution ignores it.",
+  "example": "Accepting profile=\"foo\" in a cache key while the client ignores it fragments the cache.",
+  "fix_example": "Reject unsupported options during planning or validation when the backend does not implement them.",
+  "trap": "Not a bug when the option is actually applied by the execution backend.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typedef-ai/fenic",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cpard (Apache-2.0); verbatim comment not stored. Source: https://github.com/typedef-ai/fenic/pull/392#discussion_r4075315459 at src/fenic/core/_logical_plan/expressions/judge.py:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

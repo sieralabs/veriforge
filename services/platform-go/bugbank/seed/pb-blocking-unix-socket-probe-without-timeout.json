@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-unix-socket-probe-without-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "blocking-unix-socket-probe-without-timeout",
+  "category": "concurrency",
+  "trigger": "Stale-socket cleanup probes an existing Unix socket using a blocking connect without timeout.",
+  "guard_missing": "Use a nonblocking probe or finite connection timeout when checking active listeners.",
+  "root_cause": "Blocking Unix socket connect has no timeout and hangs indefinitely if accept queue is full.",
+  "example": "Calling blocking `UnixStream::connect` on a socket with a full accept queue hangs startup.",
+  "fix_example": "Use a nonblocking socket connect probe or enforce a finite connection timeout before treating occupied.",
+  "trap": "Not a bug when socket path is unlinked or probed with nonblocking I/O.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "exein-io/pulsar",
+    "pr_number": 311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/exein-io/pulsar/pull/311#discussion_r4287652987 at crates/engine-api/src/server.rs:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

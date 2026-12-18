@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-lookup-before-lazy-initialization",
+  "bank": "production",
+  "language": "Go",
+  "class": "map-lookup-before-lazy-initialization",
+  "category": "error-handling",
+  "trigger": "A map entry is looked up before the function that populates it has run.",
+  "guard_missing": "Missing ordering guarantee or nil check ensuring initialization runs before the map lookup.",
+  "root_cause": "Looking up a map entry before the function that populates it runs causes a nil-pointer panic.",
+  "example": "Reading placeholderByVariable[\"$__auto\"].value before parseLogQL() populates placeholders panics on nil.",
+  "fix_example": "Move the map lookup after the initialization call or check for nil before dereferencing.",
+  "trap": "Not a bug if the map is guaranteed to be populated at startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/dashboard-linter",
+    "pr_number": 208,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/dashboard-linter/pull/208#discussion_r3727982149 at lint/rule_target_logql_auto.go:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

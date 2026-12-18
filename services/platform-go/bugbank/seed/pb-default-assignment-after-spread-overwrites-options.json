@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-assignment-after-spread-overwrites-options",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-assignment-after-spread-overwrites-options",
+  "category": "api-contract",
+  "trigger": "Default properties are assigned after spreading caller options.",
+  "guard_missing": "Assign defaults before spreading options or check for undefined first.",
+  "root_cause": "Assigning defaults after spreading caller options unconditionally overwrites provided values.",
+  "example": "Spreading extraProperties then assigning tab index overwrites the caller-supplied index.",
+  "fix_example": "Assign defaults before spreading caller options, or use nullish coalescing assignment.",
+  "trap": "Safe when post-spread assignment intentionally enforces a mandatory invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trakt-tools/universal-trakt-scrobbler",
+    "pr_number": 492,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/trakt-tools/universal-trakt-scrobbler/pull/492#discussion_r3766778341 at src/common/Tabs.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

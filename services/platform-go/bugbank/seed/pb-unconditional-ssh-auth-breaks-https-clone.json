@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-ssh-auth-breaks-https-clone",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-ssh-auth-breaks-https-clone",
+  "category": "api-contract",
+  "trigger": "A git client configured with a global SSH key clones or fetches an HTTPS repository.",
+  "guard_missing": "Attaching SSH PublicKeys authentication only when the target URL uses SSH.",
+  "root_cause": "Attaching SSH `PublicKeys` auth to non-SSH transports causes HTTP clone/fetch to fail.",
+  "example": "Passing SSH PublicKeys to an HTTP transport fails with ErrInvalidAuthMethod.",
+  "fix_example": "Construct and attach SSH authentication only when the target repository URL uses SSH.",
+  "trap": "Not a bug when all configured repository endpoints use SSH.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zalando-incubator/cluster-lifecycle-manager",
+    "pr_number": 975,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zalando-incubator/cluster-lifecycle-manager/pull/975#discussion_r4367354135 at channel/git.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

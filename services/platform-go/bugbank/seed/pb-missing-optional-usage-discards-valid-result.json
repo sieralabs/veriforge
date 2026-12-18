@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-optional-usage-discards-valid-result",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-optional-usage-discards-valid-result",
+  "category": "api-contract",
+  "trigger": "Handler returns None when optional usage telemetry fields are absent.",
+  "guard_missing": "Missing fallback to zero or None for optional usage metrics.",
+  "root_cause": "Treating optional usage telemetry fields as required causes valid billed responses to be discarded when metrics are absent.",
+  "example": "Bailing out when input_tokens is None drops a billed response payload.",
+  "fix_example": "Default missing optional usage fields to zero for accounting instead of returning `None` for the whole result.",
+  "trap": "Usage fields are required by the caller contract for billing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typedef-ai/fenic",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by YoungVor (Apache-2.0); verbatim comment not stored. Source: https://github.com/typedef-ai/fenic/pull/392#discussion_r4067566731 at src/fenic/_inference/typesafe/typesafe_system_one_client.py:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

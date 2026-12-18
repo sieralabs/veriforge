@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-sentinel-overwrites-preserved-provenance",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-sentinel-overwrites-preserved-provenance",
+  "category": "data-integrity",
+  "trigger": "A fallback path preserves existing data but passes an empty string for its source.",
+  "guard_missing": "Retain the existing provenance metadata when recording an unsupported or no-op attempt.",
+  "root_cause": "Passing an empty sentinel string to a fallback path overwrites preserved provenance metadata.",
+  "example": "Switching to an unsupported provider copies old inventory while overwriting `collectionMethod` with empty string.",
+  "fix_example": "Retain the existing provenance metadata when recording an unsupported or no-op attempt.",
+  "trap": "Not a bug when the preserved data itself is also cleared.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinkerbell/tinkerbell",
+    "pr_number": 1166,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tinkerbell/tinkerbell/pull/1166#discussion_r4531715940 at rufio/internal/controller/inventory.go:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

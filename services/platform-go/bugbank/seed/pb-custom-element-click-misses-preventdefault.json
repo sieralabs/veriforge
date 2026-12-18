@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-custom-element-click-misses-preventdefault",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "custom-element-click-misses-preventdefault",
+  "category": "ui-state",
+  "trigger": "A form-associated custom element toggles state in a click handler without calling preventDefault",
+  "guard_missing": "Calling event.preventDefault() in the click handler to suppress label activation forwarding",
+  "root_cause": "Clicking inside a wrapping <label> fires a forwarded click at the custom element, toggling it twice.",
+  "example": "Clicking inside a wrapping label fires a second forwarded click, toggling the checkbox twice.",
+  "fix_example": "Call event.preventDefault() in the custom element click handler to suppress label activation forwarding.",
+  "trap": "When the element is not form-associated or has no wrapping label",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "patternfly/patternfly-elements",
+    "pr_number": 3168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zeroedin (MIT); verbatim comment not stored. Source: https://github.com/patternfly/patternfly-elements/pull/3168#discussion_r4953685662 at elements/pf-v6-checkbox/pf-v6-checkbox.ts:447.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

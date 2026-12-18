@@ -118,13 +118,13 @@ type Entry struct {
 	// correct generalized patch shape. All three are present together or
 	// all absent (uncurated legacy entries); partial curation is
 	// rejected by Validate.
-	Category     string      `json:"category,omitempty"`
-	Trigger      string      `json:"trigger"`
-	GuardMissing string      `json:"guard_missing"`
-	RootCause    string      `json:"root_cause,omitempty"`
-	Example      string      `json:"example"`
-	FixExample   string      `json:"fix_example,omitempty"`
-	Trap string `json:"trap"`
+	Category     string `json:"category,omitempty"`
+	Trigger      string `json:"trigger"`
+	GuardMissing string `json:"guard_missing"`
+	RootCause    string `json:"root_cause,omitempty"`
+	Example      string `json:"example"`
+	FixExample   string `json:"fix_example,omitempty"`
+	Trap         string `json:"trap"`
 	// Optional deterministic post-citation calibration metadata (never sent
 	// to the reviewer model prompt; evaluated in <1ms on the platform side).
 	BaseSeverity string      `json:"base_severity,omitempty"`

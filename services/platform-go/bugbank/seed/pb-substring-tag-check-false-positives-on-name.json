@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-tag-check-false-positives-on-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "substring-tag-check-false-positives-on-name",
+  "category": "api-contract",
+  "trigger": "Checking a struct tag for an option using substring matching",
+  "guard_missing": "Splitting comma-separated tag options before checking for the option token",
+  "root_cause": "Substring matching on struct tags falsely treats field names containing omitempty as the omitempty option.",
+  "example": "Calling strings.Contains(tag, \"omitempty\") falsely matches a field named json:\"omitemptyTest\"",
+  "fix_example": "Check for ,omitempty, or trailing ,omitempty in the tag instead of using substring contains.",
+  "trap": "Not a bug if the tag format forbids option names from appearing as field names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes/kube-openapi",
+    "pr_number": 600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liggitt (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes/kube-openapi/pull/600#discussion_r3228874085 at pkg/generators/openapi.go:1012.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

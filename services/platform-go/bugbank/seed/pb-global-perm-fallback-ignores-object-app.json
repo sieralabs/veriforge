@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-perm-fallback-ignores-object-app",
+  "bank": "production",
+  "language": "Python",
+  "class": "global-perm-fallback-ignores-object-app",
+  "category": "security",
+  "trigger": "Object permission check falls back using unvalidated permission prefix.",
+  "guard_missing": "Verify permission app label matches target object's model or app.",
+  "root_cause": "Global permission fallback uses caller app label without verifying object's app.",
+  "example": "has_perm('auth.change_group', project) succeeds via global permission despite different app.",
+  "fix_example": "Verify app_label matches object's model or app before global check.",
+  "trap": "Not a bug if global permissions are wildcards.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "django-guardian/django-guardian",
+    "pr_number": 1035,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/django-guardian/django-guardian/pull/1035#discussion_r4282327242 at guardian/core.py:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

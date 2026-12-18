@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-property-setter-skips-normalization",
+  "bank": "production",
+  "language": "Python",
+  "class": "property-setter-skips-normalization",
+  "category": "data-integrity",
+  "trigger": "A property setter mutates a sub-unit field without re-running overflow normalization.",
+  "guard_missing": "Call the normalization helper after updating the field so carries propagate.",
+  "root_cause": "The property setter updates microseconds directly without calling _fix(), leaving components unnormalized on overflow.",
+  "example": "Setting `rd.milliseconds = 1500` updates `microseconds` beyond 999999 without carrying into `seconds`.",
+  "fix_example": "Use integer arithmetic to compute residual microseconds and call self._fix() after updating.",
+  "trap": "Not a bug if the class intentionally allows unnormalized component values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dateutil/dateutil",
+    "pr_number": 1507,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/dateutil/dateutil/pull/1507#discussion_r3293699339 at src/dateutil/relativedelta.py:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

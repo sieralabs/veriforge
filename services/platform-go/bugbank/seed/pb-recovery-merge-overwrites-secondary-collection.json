@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recovery-merge-overwrites-secondary-collection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "recovery-merge-overwrites-secondary-collection",
+  "category": "data-integrity",
+  "trigger": "State recovery merges primary fields but overwrites a secondary collection.",
+  "guard_missing": "Merge and deduplicate secondary collections alongside primary fields during recovery.",
+  "root_cause": "Draft recovery merges text and attachments but overwrites current context with failed.",
+  "example": "Restoring failed draft merges text and attachments, replacing current context with failed.",
+  "fix_example": "Merge and deduplicate current and failed context arrays alongside text and attachments.",
+  "trap": "Intentional when recovery must discard all post-failure edits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alvarolorentedev/opencode-mobile",
+    "pr_number": 89,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alvarolorentedev/opencode-mobile/pull/89#discussion_r4377042291 at components/chat/use-chat-draft.ts:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

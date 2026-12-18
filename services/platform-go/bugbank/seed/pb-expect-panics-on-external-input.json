@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expect-panics-on-external-input",
+  "bank": "production",
+  "language": "Rust",
+  "class": "expect-panics-on-external-input",
+  "category": "error-handling",
+  "trigger": "Code calls expect on a filesystem read using a user-supplied root path.",
+  "guard_missing": "Propagate a Result error instead of panicking on missing or unreadable paths.",
+  "root_cause": "Calling expect on a filesystem read with a user-supplied root path panics when the file is missing.",
+  "example": "Calling fs::read_to_string(path).expect(...) when path comes from a CLI --sysroot flag.",
+  "fix_example": "Return a Result from the function and propagate the I/O error with ? instead of calling expect.",
+  "trap": "Not a bug when the path is a compile-time constant guaranteed to exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uutils/util-linux",
+    "pr_number": 528,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sylvestre (MIT); verbatim comment not stored. Source: https://github.com/uutils/util-linux/pull/528#discussion_r4508088080 at src/uu/lscpu/src/sysfs.rs:136. Merged near-duplicate pattern: Generalized pattern from public PR review comment by sylvestre (MIT); verbatim comment not stored. Source: https://github.com/uutils/util-linux/pull/718#discussion_r4717708049 at src/uu/lscpu/src/sysfs.rs:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
