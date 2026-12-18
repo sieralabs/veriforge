@@ -1107,8 +1107,10 @@ export function mountAppShell(root: HTMLElement, options: MountAppShellOptions):
   let themeSwitchRaf: number | null = null
 
   function cancelThemeSwitchRaf(): void {
-    if (themeSwitchRaf !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(themeSwitchRaf)
+    if (themeSwitchRaf !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(themeSwitchRaf)
+      }
       themeSwitchRaf = null
     }
   }

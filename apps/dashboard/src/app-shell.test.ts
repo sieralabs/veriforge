@@ -717,6 +717,10 @@ describe('app-shell navigation model', () => {
     expect(shellCss).toContain('.vf-app-shell.is-theme-switching')
     expect(shellCss).toContain('transition: none !important;')
 
+    // Guard against CDN MIME poisoning: missing /assets/* files must return 404, never index.html
+    const nginxConf = readFileSync(fileURLToPath(new URL('../nginx.conf', import.meta.url)), 'utf8')
+    expect(nginxConf).toMatch(/location\s+\^~\s+\/assets\/\s*\{[^}]*try_files\s+\$uri\s+=404;/s)
+
     // Wave 1: Shared design system primitives & theme-inheriting select controls in components.css
     const componentsCss = readFileSync(fileURLToPath(new URL('./styles/components.css', import.meta.url)), 'utf8')
     expect(componentsCss).toMatch(/\.vf-app-shell select[^{]*\{[^}]*color-scheme:\s*inherit;/s)
