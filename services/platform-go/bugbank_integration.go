@@ -317,8 +317,9 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
 				hybridEnabled := bugbank.HybridRerankEnabledFromEnv(getenv)
 				retriever.SetHybridRerankEnabled(hybridEnabled)
-				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, hybrid_rerank=%t, monthly_cap=$%.2f)",
-					sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, hybridEnabled, costGuard.BudgetUSD())
+				covered, total := retriever.ZeroGCoverage()
+				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, coverage=%d/%d, top_k=%d, min_similarity=%.2f, timeout=%s, hybrid_rerank=%t, monthly_cap=$%.2f)",
+					sanitizeForLog(index.Model()), index.Dim(), index.Count(), covered, total, zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, hybridEnabled, costGuard.BudgetUSD())
 			}
 		}
 	}
