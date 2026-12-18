@@ -655,7 +655,7 @@ func (w *reviewWorker) analyzeWithPrecomputedHints(ctx context.Context, job Revi
 	maskedJob.Contents = maskedReviewContents(job.Contents)
 	outcome, err := w.analyzeOnce(ctx, maskedJob)
 	if err == nil && len(outcome.findings) > 0 && len(entries) > 0 {
-		calibrateAndSortFindings(outcome.findings, maskedJob.Contents, entries)
+		outcome.findings = calibrateAndSortFindings(outcome.findings, maskedJob.Contents, entries)
 	}
 	return outcome, err
 }
