@@ -91,6 +91,32 @@ func TestCostGuardAlertCapAndKillSwitch(t *testing.T) {
 	if kill.Allow(0.0001) {
 		t.Fatal("expected zero budget to deny all paid calls")
 	}
+
+	// Atomic concurrent reservations cannot jointly exceed cap.
+	resGuard := NewCostGuard(CostGuardConfig{MonthlyBudgetUSD: 0.0010})
+	r1, ok1 := resGuard.Reserve(SourceZeroGEmbed, 0.0007)
+	if !ok1 {
+		t.Fatal("expected first reservation to succeed")
+	}
+	if _, ok2 := resGuard.Reserve(SourceZeroGEmbed, 0.0007); ok2 {
+		t.Fatal("expected second concurrent reservation to be denied")
+	}
+	r1.Settle(0.0002)
+	r2, ok2 := resGuard.Reserve(SourceZeroGEmbed, 0.0007)
+	if !ok2 {
+		t.Fatal("expected reservation after lower settlement to succeed")
+	}
+	r2.Release()
+
+	// Corrupt ledger disables paid admission while keeping guard non-panicking.
+	corruptPath := filepath.Join(dir, "corrupt.json")
+	if err := os.WriteFile(corruptPath, []byte("{not-valid-json"), 0o600); err != nil {
+		t.Fatalf("write corrupt ledger: %v", err)
+	}
+	corruptGuard := NewCostGuard(CostGuardConfig{MonthlyBudgetUSD: 5.0, LedgerPath: corruptPath})
+	if !corruptGuard.DurableUnavailable() || corruptGuard.Allow(0.0001) {
+		t.Fatal("expected corrupt ledger to disable paid admission")
+	}
 }
 
 func TestQueryMinimizationAndSecretRedaction(t *testing.T) {
@@ -100,7 +126,9 @@ func TestQueryMinimizationAndSecretRedaction(t *testing.T) {
 		"+++ b/auth.go",
 		"@@ -10,6 +10,8 @@ func VerifyToken(ctx context.Context) error {",
 		" unchangedContextLine := true",
-		"+apiKey := \"sk-live-secret1234567890abcdef\"",
+		"+apiKey := \"opaqueGoWalrusSecret99\"",
+		"+password := \"opaquePassValue77\"",
+		"+Authorization: Bearer opaqueUnquotedBearer88",
 		"+ghToken := \"ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890\"",
 		"+header := \"Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0In0.sig\"",
 		"+// -----BEGIN PRIVATE KEY-----",
@@ -114,7 +142,9 @@ func TestQueryMinimizationAndSecretRedaction(t *testing.T) {
 	})
 
 	for _, leaked := range []string{
-		"sk-live-secret1234567890abcdef",
+		"opaqueGoWalrusSecret99",
+		"opaquePassValue77",
+		"opaqueUnquotedBearer88",
 		"ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890",
 		"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
 		"MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSj",
@@ -129,6 +159,14 @@ func TestQueryMinimizationAndSecretRedaction(t *testing.T) {
 	}
 	if !strings.Contains(minimized, "[REDACTED]") {
 		t.Errorf("expected secret redaction marker, got:\n%s", minimized)
+	}
+
+	// Source-mode files without declarations must NOT send full source body.
+	srcOnly := MinimizeDiffForEmbedding([]QueryItem{
+		{Path: "script.go", Content: "package main\nx := 1\ny := 2\n", Kind: ContentKindSource},
+	})
+	if srcOnly != "" {
+		t.Errorf("expected source file without declarations to emit empty query, got:\n%s", srcOnly)
 	}
 }
 
@@ -179,6 +217,19 @@ func TestEmbeddingIndexRejectsHeldOutAndRoundTrips(t *testing.T) {
 		t.Fatalf("unexpected loaded index metadata: model=%s dim=%d count=%d", loaded.Model(), loaded.Dim(), loaded.Count())
 	}
 
+	// Truncated index file is rejected before vector allocation.
+	truncPath := filepath.Join(t.TempDir(), "truncated.vfidx")
+	fullBytes, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read saved index: %v", err)
+	}
+	if err := os.WriteFile(truncPath, fullBytes[:len(fullBytes)-4], 0o600); err != nil {
+		t.Fatalf("write truncated index: %v", err)
+	}
+	if _, err := LoadEmbeddingIndex(truncPath); err == nil {
+		t.Fatal("expected LoadEmbeddingIndex to reject truncated file")
+	}
+
 	hits := loaded.SearchTopK([]float32{0.98, 0.2, 0, 0}, map[string]bool{"Go": true}, 5, 0.5)
 	if len(hits) != 1 || hits[0].ID != "pb-go-auth-01" {
 		t.Fatalf("unexpected top-K hits: %+v", hits)
@@ -198,11 +249,15 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 		t.Fatalf("BuildEmbeddingIndex failed: %v", err)
 	}
 
-	// Mock 0G router HTTP server.
+	// Mock HTTPS 0G router server (cleartext HTTP endpoints are rejected).
 	failMode := ""
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer test-secret-key" {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if failMode == "redirect" {
+			http.Redirect(w, r, "https://evil.example.com/embeddings", http.StatusTemporaryRedirect)
 			return
 		}
 		if failMode == "error" {
@@ -232,6 +287,16 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 		t.Fatalf("write key file: %v", err)
 	}
 
+	// Non-HTTPS base URL must be rejected.
+	if _, err := NewZeroGEmbeddingClient(ZeroGEmbedConfig{
+		Enabled:    true,
+		BaseURL:    "http://router-api.0g.ai/v1",
+		Model:      "qwen3-embedding-8b",
+		APIKeyFile: keyFile,
+	}, nil, nil); err == nil {
+		t.Fatal("expected cleartext http:// base URL to be rejected")
+	}
+
 	cg := NewCostGuard(CostGuardConfig{MonthlyBudgetUSD: 5.0})
 	client, err := NewZeroGEmbeddingClient(ZeroGEmbedConfig{
 		Enabled:    true,
@@ -242,6 +307,23 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 	}, cg, srv.Client())
 	if err != nil {
 		t.Fatalf("NewZeroGEmbeddingClient failed: %v", err)
+	}
+
+	// Model mismatch between client and index must keep local retrieval active.
+	wrongModelClient, err := NewZeroGEmbeddingClient(ZeroGEmbedConfig{
+		Enabled:    true,
+		BaseURL:    srv.URL,
+		Model:      "qwen3-embedding-0.6b",
+		APIKeyFile: keyFile,
+		Timeout:    time.Second,
+	}, cg, srv.Client())
+	if err != nil {
+		t.Fatalf("NewZeroGEmbeddingClient wrongModel failed: %v", err)
+	}
+	mismatchRetriever := NewRetriever(NewHashedNGramEmbedder(), entries, 0.10, 5, 750)
+	mismatchRetriever.SetZeroGEmbedding(wrongModelClient, idx, 0.50, 50)
+	if mismatchRetriever.zeroGEmbedder != nil {
+		t.Fatal("expected model mismatch to refuse attaching neural embedder")
 	}
 
 	retriever := NewRetriever(NewHashedNGramEmbedder(), entries, 0.10, 5, 750)
@@ -263,6 +345,13 @@ func TestRetrieverZeroGEmbeddingRecallAndFailOpenToLocal(t *testing.T) {
 	}
 	if _, spentUSD, _ := cg.Snapshot(); spentUSD <= 0 {
 		t.Fatal("expected cost guard to record list-price embedding spend")
+	}
+
+	// 1b. Disallowed 307 redirect must fail open to local without following.
+	failMode = "redirect"
+	resRedir := retriever.RetrieveWithContext(context.Background(), query)
+	if resRedir.Source != SourceLocal || !strings.Contains(resRedir.FallbackReason, "redirect") {
+		t.Fatalf("expected redirect fail-open, got source=%q fallback=%q", resRedir.Source, resRedir.FallbackReason)
 	}
 
 	// 2. Upstream HTTP 502 fails open cleanly to local retrieval.

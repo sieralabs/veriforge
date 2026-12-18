@@ -101,6 +101,7 @@ type reviewWorker struct {
 	bugBankDirSig      string
 	bugBankDirSigKnown bool
 	bugBankReloadCount int
+	retrievalCostGuard *bugbank.CostGuard
 }
 
 // pendingFinish is a finished outcome (completed findings or a failure

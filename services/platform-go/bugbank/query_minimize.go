@@ -16,9 +16,9 @@ const (
 var (
 	minimizePEMPattern        = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?-----END [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----`)
 	minimizePEMOpenPattern    = regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*$`)
-	minimizeAssignSecretRE    = regexp.MustCompile(`(?i)(["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key))\b["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|\S+)`)
+	minimizeAssignSecretRE    = regexp.MustCompile(`(?i)(["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key))\b["']?\s*(?::=|[:=])\s*)(?:"[^"\n]*"|'[^'\n]*'|\S+)`)
 	minimizeBearerRE          = regexp.MustCompile(`(?i)\b(bearer\s+)\S+`)
-	minimizeKnownTokenPrefix  = regexp.MustCompile(`\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9_]{12,}\b|\bgithub_pat_[A-Za-z0-9_]{12,}\b|\bsk(?:_live|_test)?-[A-Za-z0-9_-]{12,}\b|\bAKIA[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bvf_live_[A-Za-z0-9_-]{12,}\b`)
+	minimizeKnownTokenPrefix  = regexp.MustCompile(`\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9_]{12,}\b|\bgithub_pat_[A-Za-z0-9_]{12,}\b|\bsk(?:_(?:live|test)[_-]|-)[A-Za-z0-9_-]{12,}\b|\bAKIA[0-9A-Z]{16}\b|\bxox[baprs]-[A-Za-z0-9-]{10,}\b|\bvf_live_[A-Za-z0-9_-]{12,}\b`)
 	minimizeSignatureLineRE   = regexp.MustCompile(`^\s*(?:pub\s+)?(?:async\s+)?(?:func|fn|def|class|interface|type|export\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|interface|type)|router\.|app\.(?:get|post|put|delete|patch|use)|http\.Handle)`)
 )
 
@@ -31,8 +31,10 @@ func RedactSecretsForExternalQuery(text string) string {
 	}
 	s := minimizePEMPattern.ReplaceAllString(text, "[REDACTED_KEY]")
 	s = minimizePEMOpenPattern.ReplaceAllString(s, "[REDACTED_KEY]")
-	s = minimizeAssignSecretRE.ReplaceAllString(s, "${1}[REDACTED]")
+	// Redact bearer credentials before generic key/value assignments so
+	// unquoted "Authorization: Bearer <token>" masks the full credential.
 	s = minimizeBearerRE.ReplaceAllString(s, "${1}[REDACTED]")
+	s = minimizeAssignSecretRE.ReplaceAllString(s, "${1}[REDACTED]")
 	s = minimizeKnownTokenPrefix.ReplaceAllString(s, "[REDACTED_TOKEN]")
 	return s
 }
@@ -82,18 +84,15 @@ func MinimizeDiffForEmbedding(items []QueryItem) string {
 		if lang != "" {
 			header += " (" + lang + ")"
 		}
-		if !appendLine(header) {
-			break
-		}
 
 		safeContent := RedactSecretsForExternalQuery(item.Content)
 		lines := strings.Split(strings.ReplaceAll(safeContent, "\r\n", "\n"), "\n")
 		isDiff := item.Kind == ContentKindDiff || (item.Kind == ContentKindAuto && looksLikeUnifiedDiff(lines))
 
-		emitted := 0
+		var extracted []string
 		if isDiff {
 			for _, raw := range lines {
-				if emitted >= maxLinesPerItemQuery {
+				if len(extracted) >= maxLinesPerItemQuery {
 					break
 				}
 				if strings.HasPrefix(raw, "+++") || strings.HasPrefix(raw, "---") ||
@@ -105,31 +104,36 @@ func MinimizeDiffForEmbedding(items []QueryItem) string {
 					if strings.TrimSpace(strings.TrimLeft(trimmed, "+-")) == "" {
 						continue
 					}
-					if !appendLine(trimmed) {
-						break
-					}
-					emitted++
+					extracted = append(extracted, trimmed)
+				}
+			}
+		} else {
+			// Source mode: emit ONLY declaration/signature lines so full
+			// customer source files are never sent to external endpoints.
+			// If no declarations match, skip the item so retrieval fails open
+			// to local embeddings.
+			for _, raw := range lines {
+				if len(extracted) >= maxLinesPerItemQuery {
+					break
+				}
+				if strings.TrimSpace(raw) == "" {
+					continue
+				}
+				if minimizeSignatureLineRE.MatchString(raw) {
+					extracted = append(extracted, strings.TrimRight(raw, " \t"))
 				}
 			}
 		}
 
-		// If source content (or diff with no changed lines captured), keep only
-		// compact function/type signatures plus leading non-blank code lines.
-		if emitted == 0 {
-			for _, raw := range lines {
-				if emitted >= maxLinesPerItemQuery {
-					break
-				}
-				trimmed := strings.TrimSpace(raw)
-				if trimmed == "" {
-					continue
-				}
-				if minimizeSignatureLineRE.MatchString(raw) || emitted < 24 {
-					if !appendLine(strings.TrimRight(raw, " \t")) {
-						break
-					}
-					emitted++
-				}
+		if len(extracted) == 0 {
+			continue
+		}
+		if !appendLine(header) {
+			break
+		}
+		for _, line := range extracted {
+			if !appendLine(line) {
+				break
 			}
 		}
 	}

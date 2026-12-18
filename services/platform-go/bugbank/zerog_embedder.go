@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -132,6 +133,10 @@ func NewZeroGEmbeddingClient(cfg ZeroGEmbedConfig, costGuard *CostGuard, httpCli
 	if baseURL == "" {
 		baseURL = DefaultZeroGBaseURL
 	}
+	parsedURL, err := url.Parse(baseURL)
+	if err != nil || !strings.EqualFold(parsedURL.Scheme, "https") || strings.TrimSpace(parsedURL.Host) == "" {
+		return nil, errors.New("0G embedding base URL must be a valid https:// origin")
+	}
 	model := strings.TrimSpace(cfg.Model)
 	if model == "" {
 		model = DefaultZeroGEmbedModel
@@ -140,15 +145,25 @@ func NewZeroGEmbeddingClient(cfg ZeroGEmbedConfig, costGuard *CostGuard, httpCli
 	if timeout <= 0 {
 		timeout = DefaultZeroGEmbedTimeoutMs * time.Millisecond
 	}
+	var safeClient *http.Client
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: timeout + 2*time.Second}
+		safeClient = &http.Client{Timeout: timeout + 2*time.Second}
+	} else {
+		copied := *httpClient
+		safeClient = &copied
+	}
+	// Never follow HTTP redirects for credentialed POST embedding requests so
+	// neither the Bearer key nor minimized code excerpts can be replayed to
+	// another origin or downgraded to cleartext HTTP.
+	safeClient.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
 	}
 	return &ZeroGEmbeddingClient{
 		baseURL:    baseURL,
 		model:      model,
 		apiKey:     apiKey,
 		timeout:    timeout,
-		httpClient: httpClient,
+		httpClient: safeClient,
 		costGuard:  costGuard,
 	}, nil
 }
@@ -202,13 +217,28 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 	if len(texts) == 0 {
 		return nil, 0, nil
 	}
+	// Conservative billable upper bound: BPE tokenizers emit at most ~1 token
+	// per UTF-8 byte plus modest framing overhead, preventing budget overruns
+	// when a provider reports higher token counts than a heuristic estimate.
 	estTokens := 0
+	upperBoundTokens := 0
 	for _, t := range texts {
-		estTokens += EstimateTokens(t)
+		est := EstimateTokens(t)
+		estTokens += est
+		ub := len(t) + 16
+		if est*3 > ub {
+			ub = est * 3
+		}
+		upperBoundTokens += ub
 	}
-	estCost := EstimateEmbeddingCostUSD(c.model, estTokens)
-	if c.costGuard != nil && !c.costGuard.Allow(estCost) {
-		return nil, 0, errors.New("0G embedding blocked by monthly cost guard cap")
+	upperBoundCost := EstimateEmbeddingCostUSD(c.model, upperBoundTokens)
+	var reservation *BudgetReservation
+	if c.costGuard != nil {
+		var ok bool
+		reservation, ok = c.costGuard.Reserve(SourceZeroGEmbed, upperBoundCost)
+		if !ok {
+			return nil, 0, errors.New("0G embedding blocked by monthly cost guard cap")
+		}
 	}
 
 	reqCtx, cancel := context.WithTimeout(ctx, c.timeout)
@@ -219,11 +249,13 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 		Input: texts,
 	})
 	if err != nil {
+		reservation.Release()
 		return nil, 0, fmt.Errorf("encode embedding request: %w", err)
 	}
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, c.baseURL+"/embeddings", bytes.NewReader(bodyBytes))
 	if err != nil {
+		reservation.Release()
 		return nil, 0, fmt.Errorf("build embedding request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
@@ -231,41 +263,64 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
+		// On ambiguous transport/timeout errors the upstream may have processed
+		// the request, so settle the conservative estimate instead of dropping
+		// accounting.
+		reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 		return nil, 0, fmt.Errorf("0G embedding request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		reservation.Release()
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		return nil, 0, fmt.Errorf("0G embedding endpoint returned disallowed redirect HTTP %d", resp.StatusCode)
+	}
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized ||
+			resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound ||
+			resp.StatusCode == http.StatusTooManyRequests {
+			reservation.Release()
+		} else {
+			reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
+		}
 		return nil, 0, fmt.Errorf("0G embedding endpoint returned HTTP %d", resp.StatusCode)
 	}
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxZeroGEmbedResponseBytes+1))
 	if err != nil {
+		reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 		return nil, 0, fmt.Errorf("read 0G embedding response: %w", err)
 	}
 	if len(raw) > maxZeroGEmbedResponseBytes {
+		reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 		return nil, 0, errors.New("0G embedding response exceeded size limit")
 	}
 
 	var parsed embedAPIResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
+		reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 		return nil, 0, fmt.Errorf("decode 0G embedding response: %w", err)
 	}
 	if len(parsed.Data) != len(texts) {
+		reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 		return nil, 0, fmt.Errorf("0G embedding returned %d vectors for %d inputs", len(parsed.Data), len(texts))
 	}
 
 	ordered := make([][]float32, len(texts))
 	for _, item := range parsed.Data {
 		if item.Index < 0 || item.Index >= len(texts) {
+			reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 			return nil, 0, fmt.Errorf("0G embedding returned out-of-range index %d", item.Index)
 		}
 		if ordered[item.Index] != nil {
+			reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 			return nil, 0, fmt.Errorf("0G embedding returned duplicate index %d", item.Index)
 		}
 		normed, err := validateAndNormalizeVector(item.Embedding)
 		if err != nil {
+			reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 			return nil, 0, fmt.Errorf("0G embedding vector %d invalid: %w", item.Index, err)
 		}
 		ordered[item.Index] = normed
@@ -274,6 +329,7 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 	dim := len(ordered[0])
 	for i, v := range ordered {
 		if len(v) != dim {
+			reservation.Settle(EstimateEmbeddingCostUSD(c.model, estTokens))
 			return nil, 0, fmt.Errorf("0G embedding vector %d dim %d != %d", i, len(v), dim)
 		}
 	}
@@ -285,8 +341,6 @@ func (c *ZeroGEmbeddingClient) EmbedBatch(ctx context.Context, texts []string) (
 	if usedTokens <= 0 {
 		usedTokens = estTokens
 	}
-	if c.costGuard != nil {
-		c.costGuard.Record(SourceZeroGEmbed, EstimateEmbeddingCostUSD(c.model, usedTokens))
-	}
+	reservation.Settle(EstimateEmbeddingCostUSD(c.model, usedTokens))
 	return ordered, usedTokens, nil
 }

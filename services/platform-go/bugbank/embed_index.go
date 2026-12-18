@@ -19,7 +19,8 @@ const (
 	embedIndexMagic          = "VFIDX001"
 	embedIndexVersion        = 1
 	maxEmbedIndexDim         = 16384
-	maxEmbedIndexHeaderBytes = 32 * 1024 * 1024 // 32 MiB header guard
+	maxEmbedIndexHeaderBytes = 32 * 1024 * 1024  // 32 MiB header guard
+	maxEmbedIndexVectorBytes = 256 * 1024 * 1024 // 256 MiB packed float32 guard (safe inside 512 MiB container)
 	maxEmbedIndexEntries     = 200_000
 )
 
@@ -326,19 +327,43 @@ func LoadEmbeddingIndex(path string) (*EmbeddingIndex, error) {
 	}
 
 	totalFloats := int64(header.EntryCount) * int64(header.Dim)
-	rawBytes := make([]byte, totalFloats*4)
-	if _, err := io.ReadFull(f, rawBytes); err != nil {
-		return nil, fmt.Errorf("read index vectors: %w", err)
+	vectorBytes := totalFloats * 4
+	if vectorBytes < 0 || vectorBytes > maxEmbedIndexVectorBytes {
+		return nil, fmt.Errorf("index vector payload %d bytes exceeds limit %d", vectorBytes, maxEmbedIndexVectorBytes)
+	}
+	stat, err := f.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat embedding index: %w", err)
+	}
+	expectedMinSize := int64(len(magic)) + 4 + int64(headerLen) + vectorBytes
+	if stat.Size() < expectedMinSize {
+		return nil, fmt.Errorf("truncated embedding index: file size %d < expected %d", stat.Size(), expectedMinSize)
 	}
 
+	// Stream-decode vectors in 64 KiB chunks directly into packed float32 slice
+	// so peak memory never doubles during load.
 	packed := make([]float32, totalFloats)
-	for i := int64(0); i < totalFloats; i++ {
-		bits := binary.LittleEndian.Uint32(rawBytes[i*4 : i*4+4])
-		val := math.Float32frombits(bits)
-		if math.IsNaN(float64(val)) || math.IsInf(float64(val), 0) {
-			return nil, fmt.Errorf("non-finite vector component at offset %d", i)
+	chunkBuf := make([]byte, 65536) // multiple of 4 bytes
+	var floatIdx int64
+	for floatIdx < totalFloats {
+		remainingBytes := (totalFloats - floatIdx) * 4
+		toRead := int64(len(chunkBuf))
+		if remainingBytes < toRead {
+			toRead = remainingBytes
 		}
-		packed[i] = val
+		if _, err := io.ReadFull(f, chunkBuf[:toRead]); err != nil {
+			return nil, fmt.Errorf("read index vectors: %w", err)
+		}
+		floatsInChunk := toRead / 4
+		for j := int64(0); j < floatsInChunk; j++ {
+			bits := binary.LittleEndian.Uint32(chunkBuf[j*4 : j*4+4])
+			val := math.Float32frombits(bits)
+			if math.IsNaN(float64(val)) || math.IsInf(float64(val), 0) {
+				return nil, fmt.Errorf("non-finite vector component at offset %d", floatIdx+j)
+			}
+			packed[floatIdx+j] = val
+		}
+		floatIdx += floatsInChunk
 	}
 
 	return &EmbeddingIndex{
@@ -420,13 +445,17 @@ func validateAndNormalizeVector(vec []float32) ([]float32, error) {
 		}
 		normSq += f * f
 	}
-	if normSq == 0 {
-		return nil, errors.New("zero vector")
+	norm := math.Sqrt(normSq)
+	if norm == 0 || math.IsNaN(norm) || math.IsInf(norm, 0) {
+		return nil, errors.New("zero or non-finite vector norm")
 	}
-	inv := float32(1.0 / math.Sqrt(normSq))
 	out := make([]float32, len(vec))
 	for i, v := range vec {
-		out[i] = v * inv
+		scaled := float32(float64(v) / norm)
+		if math.IsNaN(float64(scaled)) || math.IsInf(float64(scaled), 0) {
+			return nil, errors.New("normalized vector overflow")
+		}
+		out[i] = scaled
 	}
 	return out, nil
 }

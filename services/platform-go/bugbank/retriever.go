@@ -224,6 +224,13 @@ func (r *Retriever) SetZeroGEmbedding(client QueryEmbedder, index *EmbeddingInde
 		r.zeroGIndex = nil
 		return
 	}
+	if !strings.EqualFold(strings.TrimSpace(client.Model()), strings.TrimSpace(index.Model())) {
+		log.Printf("veriforge bugbank: refusing 0G embedding index model mismatch (client=%q index=%q); keeping local retrieval",
+			client.Model(), index.Model())
+		r.zeroGEmbedder = nil
+		r.zeroGIndex = nil
+		return
+	}
 	if minSimilarity <= 0 || minSimilarity > 1 || math.IsNaN(minSimilarity) {
 		minSimilarity = DefaultZeroGEmbedMinSim
 	}

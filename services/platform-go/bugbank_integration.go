@@ -276,10 +276,20 @@ func newBugBankRetrieverFromEnv() *bugbank.Retriever {
 	return newBugBankRetriever(os.Getenv, bugbank.SeedEntries)
 }
 
+func newRetrievalCostGuardFromEnv(getenv func(string) string) *bugbank.CostGuard {
+	costCfg := bugbank.CostGuardConfigFromEnv(getenv)
+	if costCfg.LedgerPath == "" {
+		if datasetDir := eval.DatasetDirFromEnv(getenv); datasetDir != "" {
+			costCfg.LedgerPath = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
+		}
+	}
+	return bugbank.NewCostGuard(costCfg)
+}
+
 // configureRetrievalExtensions attaches optional, flag-gated retrieval layers
-// (default OFF) onto retriever. Any configuration or load failure logs a
-// sanitized warning and fails open so local retrieval continues unaffected.
-func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(string) string) {
+// (default OFF) onto retriever, reusing the worker-scoped costGuard across
+// production-bank reloads so in-flight reservations stay synchronized.
+func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard) {
 	if retriever == nil || getenv == nil {
 		return
 	}
@@ -303,11 +313,9 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 			sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
 		return
 	}
-	costCfg := bugbank.CostGuardConfigFromEnv(getenv)
-	if costCfg.LedgerPath == "" && datasetDir != "" {
-		costCfg.LedgerPath = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
+	if costGuard == nil {
+		costGuard = newRetrievalCostGuardFromEnv(getenv)
 	}
-	costGuard := bugbank.NewCostGuard(costCfg)
 	client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, nil)
 	if err != nil {
 		log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
@@ -315,8 +323,9 @@ func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(stri
 		return
 	}
 	retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK)
+	_, _, monthlyCap := costGuard.Snapshot()
 	log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, top_k=%d, min_similarity=%.2f, timeout=%s, monthly_cap=$%.2f)",
-		sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, costCfg.MonthlyBudgetUSD)
+		sanitizeForLog(index.Model()), index.Dim(), index.Count(), zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, monthlyCap)
 }
 
 func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.Entry, error)) *bugbank.Retriever {
@@ -332,7 +341,7 @@ func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.
 	if res.retriever == nil {
 		return nil
 	}
-	configureRetrievalExtensions(res.retriever, getenv)
+	configureRetrievalExtensions(res.retriever, getenv, nil)
 	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
 		res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
 	return res.retriever
@@ -361,7 +370,10 @@ func (w *reviewWorker) initBugBankFromEnv() {
 		return
 	}
 	w.bugBank = res.retriever
-	configureRetrievalExtensions(res.retriever, os.Getenv)
+	if w.retrievalCostGuard == nil {
+		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
+	}
+	configureRetrievalExtensions(res.retriever, os.Getenv, w.retrievalCostGuard)
 	if sigErr == nil {
 		w.bugBankDirSig = sig
 		w.bugBankDirSigKnown = true
@@ -398,7 +410,10 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 		return w.bugBank
 	}
 	w.bugBank = res.retriever
-	configureRetrievalExtensions(res.retriever, os.Getenv)
+	if w.retrievalCostGuard == nil {
+		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
+	}
+	configureRetrievalExtensions(res.retriever, os.Getenv, w.retrievalCostGuard)
 	w.bugBankDirSig = sig
 	w.bugBankDirSigKnown = true
 	w.bugBankReloadCount++

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -52,6 +53,9 @@ func runBuildEmbedIndex(args []string) int {
 	jsonOut := flags.Bool("json", false, "emit machine-readable JSON summary to stdout")
 
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 
@@ -216,7 +220,10 @@ func runBuildEmbedIndex(args []string) int {
 	if *jsonOut {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
-		_ = enc.Encode(summary)
+		if err := enc.Encode(summary); err != nil {
+			fmt.Fprintf(os.Stderr, "build-embed-index: encode summary json: %v\n", err)
+			return 1
+		}
 		return 0
 	}
 	fmt.Printf("build-embed-index: model=%s dim=%d total=%d reused=%d embedded=%d tokens=%d list_cost=$%.6f elapsed=%dms output=%s\n",
