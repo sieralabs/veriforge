@@ -1592,8 +1592,41 @@ func shouldMaskUnquotedScalar(tok string) bool {
 		return false
 	}
 	switch strings.ToLower(tok) {
-	case "true", "false", "null", "nil", "none", "undefined", "-", "[]", "{}":
+	case "true", "false", "null", "nil", "none", "undefined", "-", "[]", "{}",
+		"string", "str", "number", "int", "int32", "int64", "uint", "uint32", "uint64",
+		"float", "float32", "float64", "bool", "boolean", "any", "unknown", "never",
+		"void", "object", "bytes", "[]byte", "error":
 		return false
+	}
+	if isIdentifierPropertyChain(tok) {
+		return false
+	}
+	return true
+}
+
+func isIdentifierPropertyChain(tok string) bool {
+	if !strings.Contains(tok, ".") || strings.HasPrefix(tok, "eyJ") {
+		return false
+	}
+	parts := strings.Split(tok, ".")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, part := range parts {
+		if len(part) == 0 || len(part) > 32 {
+			return false
+		}
+		for i := 0; i < len(part); i++ {
+			c := part[i]
+			isLetter := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
+			isDigit := c >= '0' && c <= '9'
+			if i == 0 && !isLetter {
+				return false
+			}
+			if !isLetter && !isDigit {
+				return false
+			}
+		}
 	}
 	return true
 }

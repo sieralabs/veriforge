@@ -663,4 +663,18 @@ func TestGitHubContextPullRequestHeadMismatchAndPagination(t *testing.T) {
 			t.Fatalf("expected page 2 eligible file fetched, got %+v", res.FullFiles)
 		}
 	})
+
+	t.Run("preserves source type annotations and env references while masking raw unquoted secrets", func(t *testing.T) {
+		src := "interface Auth {\n  password: string;\n}\nconst apiKey = process.env.API_KEY;\npassword: hunter2\n"
+		masked := maskGitHubContextContent(src)
+		if !strings.Contains(masked, "password: string;") {
+			t.Fatalf("expected TS type annotation preserved, got:\n%s", masked)
+		}
+		if !strings.Contains(masked, "const apiKey = process.env.API_KEY;") {
+			t.Fatalf("expected env property reference preserved, got:\n%s", masked)
+		}
+		if strings.Contains(masked, "hunter2") || !strings.Contains(masked, "password: [REDACTED]") {
+			t.Fatalf("expected raw unquoted secret masked, got:\n%s", masked)
+		}
+	})
 }
