@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-dim-check-omits-rank",
+  "bank": "production",
+  "language": "Python",
+  "class": "trailing-dim-check-omits-rank",
+  "category": "api-contract",
+  "trigger": "Two tensors with the same trailing dimension but different ranks are concatenated",
+  "guard_missing": "Per-item validation checks only the last dimension without verifying tensor rank",
+  "root_cause": "Checking only the trailing dimension lets mismatched-rank tensors pass validation and crash in torch.cat.",
+  "example": "A 1D tensor and 2D tensor both pass width validation then crash in torch.cat",
+  "fix_example": "Validate tensor.dim() == expected_rank alongside the trailing dimension check in the per-item loop.",
+  "trap": "All input tensors are guaranteed to have fixed rank before entering the loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/TensorRT-LLM",
+    "pr_number": 23346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pranav-nvidia (NOASSERTION); verbatim comment not stored. Source: https://github.com/NVIDIA/TensorRT-LLM/pull/23346#discussion_r4969891640 at tensorrt_llm/_torch/models/modeling_llama.py:1381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

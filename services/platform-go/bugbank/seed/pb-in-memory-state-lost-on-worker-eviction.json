@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-memory-state-lost-on-worker-eviction",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "in-memory-state-lost-on-worker-eviction",
+  "category": "data-integrity",
+  "trigger": "Ephemeral background worker stores correlation state in an in-memory map across async operations.",
+  "guard_missing": "No persistent storage backing transient state across worker idle eviction or restart.",
+  "root_cause": "Storing correlation state in an in-memory Map inside an ephemeral service worker loses state on idle eviction.",
+  "example": "Service worker records merged IDs in a Map, then evicts before tail job reads it.",
+  "fix_example": "Persist correlation mappings in chrome.storage or IndexedDB instead of an in-memory Map.",
+  "trap": "Not a bug in long-lived processes where worker memory is never evicted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "westpoint-io/mimik",
+    "pr_number": 118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KiryuuLight (MIT); verbatim comment not stored. Source: https://github.com/westpoint-io/mimik/pull/118#discussion_r4073552464 at src/core/guides/service.ts:234.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

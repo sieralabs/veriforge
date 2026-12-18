@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursion-guard-drops-chained-notification",
+  "bank": "production",
+  "language": "Python",
+  "class": "recursion-guard-drops-chained-notification",
+  "category": "api-contract",
+  "trigger": "Recursion guard returns early before forwarding payload to the chained handler",
+  "guard_missing": "Guard suppresses both recursion and legitimate downstream notification forwarding",
+  "root_cause": "Returning early on the recursion environment variable skips forwarding the notification payload to the chained handler.",
+  "example": "An inner process inherits the recursion env var, so its notifications are silently dropped",
+  "fix_example": "Forward the notification payload to the chained handler first, then use the recursion guard to skip spawning.",
+  "trap": "The chained handler should also be suppressed during recursive runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NevaMind-AI/memU",
+    "pr_number": 710,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/NevaMind-AI/memU/pull/710#discussion_r4156732397 at src/memu/hosts/host_cli.py:759.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

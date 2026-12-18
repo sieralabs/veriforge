@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-minute-tz-regex-matches-date-fields",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-minute-tz-regex-matches-date-fields",
+  "category": "api-contract",
+  "trigger": "ISO-8601 timezone regex with optional minutes matches a trailing two-digit date or hour.",
+  "guard_missing": "Regex does not anchor timezone offsets after a time separator or full date.",
+  "root_cause": "Optional-minute timezone regex matches trailing two-digit date or hour fields, misparsing them as offsets.",
+  "example": "Trailing -02 in 2020-01-02 matches [+-]\\d{2}$ as a timezone offset, corrupting parsed fields.",
+  "fix_example": "Anchor timezone offset matching after a time separator or full date so date fields cannot match.",
+  "trap": "Not a bug when inputs are guaranteed to contain a full time component.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mahmoud/boltons",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ekko82 (NOASSERTION); verbatim comment not stored. Source: https://github.com/mahmoud/boltons/pull/758#discussion_r4529272864 at boltons/timeutils.py:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-snapshot-paths-overwrite-drops-include-exclude-filters",
+  "bank": "production",
+  "language": "Go",
+  "class": "snapshot-paths-overwrite-drops-include-exclude-filters",
+  "category": "api-contract",
+  "trigger": "A merged request config is overwritten with unfiltered project snapshot paths.",
+  "guard_missing": "Snapshot paths are assigned without applying merged include and exclude filters.",
+  "root_cause": "Overwriting merged request paths with all snapshot paths discards configured include and exclude filters.",
+  "example": "finalReq.Paths = snapshot.Paths() after loadAndMergeConfig pulls excluded test trees into analysis.",
+  "fix_example": "Filter snapshot paths with merged include and exclude patterns before assigning to the request.",
+  "trap": "Not a bug when snapshot paths are already filtered by those rules.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ludo-technologies/pyscn",
+    "pr_number": 704,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DaisukeYoda (MIT); verbatim comment not stored. Source: https://github.com/ludo-technologies/pyscn/pull/704#discussion_r3743794157 at app/clone_usecase.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

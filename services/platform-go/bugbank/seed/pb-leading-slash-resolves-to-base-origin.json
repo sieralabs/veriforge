@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-leading-slash-resolves-to-base-origin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "leading-slash-resolves-to-base-origin",
+  "category": "api-contract",
+  "trigger": "Host string starting with slash is passed to URL constructor with base origin.",
+  "guard_missing": "No check rejects a bare slash or relative path before resolving against base.",
+  "root_cause": "Regex matches bare leading slash, so new URL(\"/\", base) resolves to base origin.",
+  "example": "Input \"/\" matches leading-slash regex, so new URL(\"/\", base) passes host validation.",
+  "fix_example": "Reject inputs starting with a single / before calling new URL(input, base).",
+  "trap": "Not a bug when relative paths against the base origin are intentionally accepted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "westpoint-io/mimik",
+    "pr_number": 291,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KiryuuLight (MIT); verbatim comment not stored. Source: https://github.com/westpoint-io/mimik/pull/291#discussion_r4843436864 at packages/core/src/guides/dexie-store.ts:757.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

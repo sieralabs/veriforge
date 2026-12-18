@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unrequeued-failed-send-silently-drops-frame",
+  "bank": "production",
+  "language": "Python",
+  "class": "unrequeued-failed-send-silently-drops-frame",
+  "category": "concurrency",
+  "trigger": "An async send fails after passing an earlier connection check and drops the frame",
+  "guard_missing": "Requeue or buffer the frame when send returns false",
+  "root_cause": "A connection swap between the connection check and `send_audio()` makes send return `False` and drop the frame.",
+  "example": "Connection swap during await causes send_audio to return False without requeuing",
+  "fix_example": "Requeue or buffer the frame when `send_audio()` returns `False`, or synchronize the check-and-send path.",
+  "trap": "When frames are intentionally lossy and dropping on disconnect is expected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TEN-framework/ten-framework",
+    "pr_number": 2306,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by diyuyi-agora (NOASSERTION); verbatim comment not stored. Source: https://github.com/TEN-framework/ten-framework/pull/2306#discussion_r3935178516 at ai_agents/agents/ten_packages/extension/bytedance_llm_based_asr/extension.py:490.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

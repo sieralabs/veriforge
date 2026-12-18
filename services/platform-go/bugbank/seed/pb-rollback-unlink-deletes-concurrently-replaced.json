@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rollback-unlink-deletes-concurrently-replaced",
+  "bank": "production",
+  "language": "Python",
+  "class": "rollback-unlink-deletes-concurrently-replaced",
+  "category": "concurrency",
+  "trigger": "Multi-file publish fails after another writer replaces an earlier file",
+  "guard_missing": "Rollback unlinks destination paths without checking if they match staged files",
+  "root_cause": "Unconditional rollback unlink deletes destination files replaced by another writer",
+  "example": "Failed second-chunk link triggers rollback, deleting another writer's first chunk",
+  "fix_example": "Verify destination path still matches staged file inode before rollback unlink",
+  "trap": "Publication holds an exclusive directory lock until rollback completes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/cosmos",
+    "pr_number": 418,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zac-wang-nv (NOASSERTION); verbatim comment not stored. Source: https://github.com/NVIDIA/cosmos/pull/418#discussion_r4955749970 at toolkit/plugins/video/src/cosmos_video/processing.py:366.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

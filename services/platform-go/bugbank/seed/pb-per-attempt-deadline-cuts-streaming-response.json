@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-attempt-deadline-cuts-streaming-response",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-attempt-deadline-cuts-streaming-response",
+  "category": "concurrency",
+  "trigger": "Total budget is split into per-attempt absolute deadlines for streaming",
+  "guard_missing": "Separate per-read idle timeout from total retry budget",
+  "root_cause": "Splitting retry budget into per-attempt deadlines aborts healthy streaming responses",
+  "example": "Fallback loop splits budget across candidates, aborting an active stream",
+  "fix_example": "Use a per-read idle timeout for streams and total budget for retries",
+  "trap": "Each candidate must finish within a strict per-attempt wall-clock SLA",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LazyAGI/LazyMind",
+    "pr_number": 841,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Yuang-Deng (Apache-2.0); verbatim comment not stored. Source: https://github.com/LazyAGI/LazyMind/pull/841#discussion_r4348138629 at algorithm/lazymind/chat/engine/agent_runtime/model_fallback.py:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

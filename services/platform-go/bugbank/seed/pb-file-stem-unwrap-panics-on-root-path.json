@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-stem-unwrap-panics-on-root-path",
+  "bank": "production",
+  "language": "Rust",
+  "class": "file-stem-unwrap-panics-on-root-path",
+  "category": "error-handling",
+  "trigger": "Calling Path::file_stem().unwrap() on a path that has no file stem",
+  "guard_missing": "Handle None from file_stem using unwrap_or or map_or",
+  "root_cause": "Calling path.file_stem().unwrap() panics when the path ends in '/' or '..' without a stem.",
+  "example": "Passing a root or parent-relative path like / or .. to file_stem().unwrap() panics",
+  "fix_example": "Use path.file_stem().map_or(fallback, |s| s.to_string_lossy()) instead of unwrapping.",
+  "trap": "Not a bug when the path is guaranteed to be a regular file with a filename.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "railwayapp/cli",
+    "pr_number": 901,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/railwayapp/cli/pull/901#discussion_r3292158268 at src/controllers/ssh_keys.rs:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

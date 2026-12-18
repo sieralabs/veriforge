@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exposed-timestamp-overloads-internal-reset-window",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exposed-timestamp-overloads-internal-reset-window",
+  "category": "data-integrity",
+  "trigger": "Caller sets a past or future creation timestamp on a metric.",
+  "guard_missing": "No separate internal reset timestamp distinct from exposed creation timestamp.",
+  "root_cause": "Using user-set created timestamp for min_reset_duration triggers immediate resets.",
+  "example": "Custom creation timestamp overwrites reset baseline, causing immediate or skipped resets.",
+  "fix_example": "Keep a private last_reset timestamp for reset checks and store user values in created.",
+  "trap": "Not a bug when exposed timestamp is read-only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus/client_rust",
+    "pr_number": 395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by krisztianfekete (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus/client_rust/pull/395#discussion_r4787690481 at src/metrics/histogram.rs:396.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

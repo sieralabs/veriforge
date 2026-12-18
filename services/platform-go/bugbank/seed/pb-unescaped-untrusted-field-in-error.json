@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-untrusted-field-in-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-untrusted-field-in-error",
+  "category": "security",
+  "trigger": "Untrusted input containing non-printable or control characters is formatted into an error string.",
+  "guard_missing": "Error formatting uses unescaped %s instead of quoted %q or control-character escaping.",
+  "root_cause": "Formatting untrusted input with %s into error messages allows unescaped non-printable or control characters.",
+  "example": "Formatting a decoded field name with %s in Error() allows raw control characters in error output.",
+  "fix_example": "Use %q instead of %s when formatting untrusted strings into error messages.",
+  "trap": "Not a bug when the formatted value is trusted or already sanitized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fxamacker/cbor",
+    "pr_number": 669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fxamacker (MIT); verbatim comment not stored. Source: https://github.com/fxamacker/cbor/pull/669#discussion_r2134802500 at decode.go:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

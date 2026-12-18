@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ascii-digit-check-misses-unicode-digits",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ascii-digit-check-misses-unicode-digits",
+  "category": "security",
+  "trigger": "Input contains non-ASCII Unicode decimal digits such as Arabic-Indic or Devanagari numerals",
+  "guard_missing": "Digit parser checks only ASCII or fullwidth ranges instead of Unicode decimal property",
+  "root_cause": "Restricting digit parsing to ASCII or fullwidth ranges skips Unicode digits, bypassing sensitive-data redaction.",
+  "example": "Replacing regex \\d with to_digit(10) misses Arabic-Indic digits, letting sensitive numbers bypass redaction.",
+  "fix_example": "Use Unicode decimal digit classification instead of ASCII-only or fullwidth-only range checks.",
+  "trap": "The protocol or format strictly specifies ASCII-only digits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/memoria",
+    "pr_number": 394,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by loveRhythm1990 (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/memoria/pull/394#discussion_r4477264309 at memoria/crates/memoria-core/src/sensitivity.rs:121.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

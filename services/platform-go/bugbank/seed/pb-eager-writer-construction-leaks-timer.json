@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-writer-construction-leaks-timer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eager-writer-construction-leaks-timer",
+  "category": "resource-lifecycle",
+  "trigger": "A read-only query constructs a writer that eagerly starts a background flush timer.",
+  "guard_missing": "Use a lightweight query-only client or lazily initialize and close the writer.",
+  "root_cause": "Read-only query instantiates a writer starting a background flush timer without closing it.",
+  "example": "Instantiating InfluxWriter for read-only history queries leaks a WriteApi timer per call.",
+  "fix_example": "Use a query-only client or lazily initialize the write API only when writing.",
+  "trap": "The writer is a singleton or explicitly closed after use.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Brandawg93/PeaNUT",
+    "pr_number": 448,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Brandawg93 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Brandawg93/PeaNUT/pull/448#discussion_r4038908746 at src/app/actions.ts:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

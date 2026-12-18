@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-textual-call-scan-matches-comments-and-strings",
+  "bank": "production",
+  "language": "Rust",
+  "class": "textual-call-scan-matches-comments-and-strings",
+  "category": "api-contract",
+  "trigger": "A comment or string literal contains the target call name before the real call",
+  "guard_missing": "Extractor scans raw source text instead of querying the parsed AST",
+  "root_cause": "Scanning raw source text for a call name matches comments or string literals before the real call.",
+  "example": "Searching source text for foo( matches a comment mentioning foo('bar') instead of the actual call.",
+  "fix_example": "Extract the call argument from the parsed AST instead of scanning raw source text.",
+  "trap": "Not a bug when the scan only runs on comment-free, string-free generated code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lovablelabs/oj",
+    "pr_number": 865,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphamorim (MIT); verbatim comment not stored. Source: https://github.com/lovablelabs/oj/pull/865#discussion_r4906103000 at crates/oj_compiler/src/route_split.rs:363.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

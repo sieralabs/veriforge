@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-await-finally-clears-concurrent-cache",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-await-finally-clears-concurrent-cache",
+  "category": "concurrency",
+  "trigger": "An async operation clears a shared cache in finally after awaiting concurrent work.",
+  "guard_missing": "Clear the cache before awaiting or scope cache entries to each operation.",
+  "root_cause": "Clearing a shared cache in finally after an await erases entries from concurrent operations.",
+  "example": "Operation A awaits delivery then clears shared cache, erasing concurrent operation B's entries.",
+  "fix_example": "Clear or consume cache entries before awaiting async middleware, or scope entries per operation.",
+  "trap": "Not a bug when operations are serialized or the cache is scoped per operation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-languageserver-node",
+    "pr_number": 1964,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1964#discussion_r4864405461 at client/src/common/fileOperations.ts:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

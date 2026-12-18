@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-import-time-filesystem-side-effect",
+  "bank": "production",
+  "language": "Python",
+  "class": "import-time-filesystem-side-effect",
+  "category": "resource-lifecycle",
+  "trigger": "Module-level constant calls directory creation or root discovery helper during import",
+  "guard_missing": "No lazy initialization or runtime lookup defers filesystem side effects until first use",
+  "root_cause": "Calling directory-resolution helpers at module import time triggers filesystem side effects and failures before use.",
+  "example": "Settings module calls cache_dir() at import time, crashing docs builds when root discovery fails",
+  "fix_example": "Defer path resolution to lazy initialization or runtime lookup inside the settings accessor.",
+  "trap": "Not a bug when the helper is pure without filesystem or environment I/O",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "IAmTomShaw/f1-race-replay",
+    "pr_number": 329,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/IAmTomShaw/f1-race-replay/pull/329#discussion_r3967938320 at src/lib/settings.py:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

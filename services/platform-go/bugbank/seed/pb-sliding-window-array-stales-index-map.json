@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sliding-window-array-stales-index-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sliding-window-array-stales-index-map",
+  "category": "data-integrity",
+  "trigger": "A bounded array drops oldest items via slice while an auxiliary map stores array indices.",
+  "guard_missing": "No index offset adjustment or re-indexing when elements are evicted from the front.",
+  "root_cause": "Slicing a sliding-window array shifts element positions, invalidating stored array indices and colliding new index entries.",
+  "example": "A component slices events to MAX_EVENTS but keeps old indices in uuidMapRef.",
+  "fix_example": "Store stable item references or recompute indices after slicing the sliding-window array.",
+  "trap": "When items are keyed by unique IDs or stable object references instead of array indices.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "electron/devtron",
+    "pr_number": 275,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yangannyx (MIT); verbatim comment not stored. Source: https://github.com/electron/devtron/pull/275#discussion_r2260722618 at src/extension/react/components/Panel.tsx:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

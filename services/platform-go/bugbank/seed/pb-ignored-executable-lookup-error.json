@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-executable-lookup-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-executable-lookup-error",
+  "category": "error-handling",
+  "trigger": "exec.LookPath error is discarded when resolving a required system binary",
+  "guard_missing": "Error check on exec.LookPath before storing or using the returned path",
+  "root_cause": "Discarding exec.LookPath error leaves the binary path empty on missing executables, causing an obscure failure later.",
+  "example": "Calling exec.LookPath with _ leaves the path empty on missing binary, failing later.",
+  "fix_example": "Check and return or log the exec.LookPath error instead of discarding it with _.",
+  "trap": "Optional binary lookup where empty path intentionally disables the feature",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ullaakut/nmap",
+    "pr_number": 106,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ullaakut (MIT); verbatim comment not stored. Source: https://github.com/Ullaakut/nmap/pull/106#discussion_r1097209003 at nmap.go:490.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

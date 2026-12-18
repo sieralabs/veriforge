@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-collision-check-ignores-queued-items",
+  "bank": "production",
+  "language": "Python",
+  "class": "batch-collision-check-ignores-queued-items",
+  "category": "data-integrity",
+  "trigger": "Deferred download planner checks only disk for filename collisions across queued batch items",
+  "guard_missing": "Track claimed destination paths in memory across the batch before executing downloads",
+  "root_cause": "Deferred batch planner checks only disk for collisions, so two new photos overwrite each other.",
+  "example": "Two new photos sharing a filename both miss disk checks and overwrite each other",
+  "fix_example": "Track claimed destination paths in memory under the lock during collection to detect queued collisions.",
+  "trap": "Not a bug when each item is written to disk before planning the next.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mandarons/icloud-docker",
+    "pr_number": 457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/mandarons/icloud-docker/pull/457#discussion_r3329859740 at src/photo_download_manager.py:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

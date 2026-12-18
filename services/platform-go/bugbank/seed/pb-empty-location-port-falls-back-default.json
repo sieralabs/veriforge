@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-location-port-falls-back-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-location-port-falls-back-default",
+  "category": "api-contract",
+  "trigger": "Checking window.location.port truthiness before falling back to a custom application default port.",
+  "guard_missing": "Derive the scheme default port 80 or 443 when location.port is empty.",
+  "root_cause": "Empty window.location.port on default HTTP/HTTPS ports omits -p and falls back to custom default.",
+  "example": "Serving on standard HTTPS port 443 leaves location.port empty and falls back to 6275.",
+  "fix_example": "Derive port from location.protocol (80 for http, 443 for https) when location.port is empty.",
+  "trap": "Not a bug when the application default port matches the scheme default port.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/mo",
+    "pr_number": 241,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/mo/pull/241#discussion_r3457561869 at internal/frontend/src/components/EmptyGroupMessage.tsx:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tilde-expansion-uses-platform-path-sep",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tilde-expansion-uses-platform-path-sep",
+  "category": "api-contract",
+  "trigger": "Expanding tilde home paths by checking only for tilde followed by platform path separator",
+  "guard_missing": "Prefix check must accept both forward slash and backslash after tilde on Windows",
+  "root_cause": "Checking only ~${path.sep} fails to expand ~/path inputs on Windows where path.sep is backslash.",
+  "example": "Checking startsWith('~' + path.sep) fails to expand '~/dir' user paths on Windows",
+  "fix_example": "if (value.startsWith('~/') || value.startsWith('~\\\\')) { return path.join(homedir(), value.slice(2)); }",
+  "trap": "Not a bug when tilde paths are already normalized to platform separators before expansion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "umputun/revdiff",
+    "pr_number": 241,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/umputun/revdiff/pull/241#discussion_r3468020445 at plugins/pi/extensions/revdiff.ts:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

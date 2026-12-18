@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-key-interpolated-into-line-protocol",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-key-interpolated-into-line-protocol",
+  "category": "security",
+  "trigger": "A client key string is interpolated into a newline-delimited protocol.",
+  "guard_missing": "No decoding, length check, or newline rejection validates the key.",
+  "root_cause": "Interpolating unvalidated client keys into line protocols enables directive injection.",
+  "example": "A peer key with a newline injects extra UAPI directives.",
+  "fix_example": "Validate and decode the client key to fixed-length bytes before formatting lines.",
+  "trap": "Not a bug when the key is server-generated or decoded first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/clawpatrol",
+    "pr_number": 753,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by magurotuna (MIT); verbatim comment not stored. Source: https://github.com/denoland/clawpatrol/pull/753#discussion_r3533778512 at cmd/clawpatrol/oidc_onboard.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

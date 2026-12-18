@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-key-regex-matches-windows-drive",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "yaml-key-regex-matches-windows-drive",
+  "category": "api-contract",
+  "trigger": "YAML key regex allows single-letter keys with optional whitespace after the colon.",
+  "guard_missing": "No check requiring whitespace after colon or excluding single-letter Windows drive prefixes.",
+  "root_cause": "Allowing zero whitespace after colon (: \\s*) causes Windows drive paths like C:\\foo to match.",
+  "example": "Testing C:\\dir against /^[a-zA-Z_][\\w-]*:\\s*/m misclassifies the Windows path as YAML.",
+  "fix_example": "Require whitespace after colon (:\\s+) or exclude single-letter keys so Windows drives never match.",
+  "trap": "When input is already known to be YAML rather than a file path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "configu/configu",
+    "pr_number": 756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/configu/configu/pull/756#discussion_r2546579827 at packages/common/src/utils/Input.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

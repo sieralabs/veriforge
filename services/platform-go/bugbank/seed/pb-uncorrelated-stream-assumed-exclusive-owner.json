@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncorrelated-stream-assumed-exclusive-owner",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uncorrelated-stream-assumed-exclusive-owner",
+  "category": "concurrency",
+  "trigger": "An unrelated concurrent event stream emits events while the caller awaits its own response.",
+  "guard_missing": "Event handler does not correlate incoming stream IDs with the caller's request.",
+  "root_cause": "Listening to uncorrelated global events assumes a single observed stream belongs to the current request.",
+  "example": "Accepting any single active stream as the caller's response returns an unrelated query's output.",
+  "fix_example": "Correlate events using a request ID or disable fallback when stream ownership is unverified.",
+  "trap": "Not a bug when the event bus is strictly scoped to a single request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/copilot-cli",
+    "pr_number": 4746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/github/copilot-cli/pull/4746#discussion_r3946800507 at examples/next-best-action/extensions/next-best-action/session-query.mjs:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zipfile-extractall-allows-zip-slip",
+  "bank": "production",
+  "language": "Python",
+  "class": "zipfile-extractall-allows-zip-slip",
+  "category": "security",
+  "trigger": "ZipFile.extractall is called on untrusted archive bytes without validating member paths.",
+  "guard_missing": "Check archive members for absolute paths or parent traversal before extraction.",
+  "root_cause": "Calling ZipFile.extractall without closing or validating member paths leaks handles and enables zip-slip.",
+  "example": "Helper opens ZipFile from bytes and calls extractall into a temporary directory.",
+  "fix_example": "Open ZipFile with a context manager and reject absolute or parent-traversal member paths.",
+  "trap": "Archives are strictly from trusted local builds or pre-validated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flairNLP/flair",
+    "pr_number": 3694,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/flairNLP/flair/pull/3694#discussion_r3051100391 at flair/embeddings/transformer.py:463.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

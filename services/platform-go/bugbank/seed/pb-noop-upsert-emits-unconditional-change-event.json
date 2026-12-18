@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noop-upsert-emits-unconditional-change-event",
+  "bank": "production",
+  "language": "Go",
+  "class": "noop-upsert-emits-unconditional-change-event",
+  "category": "data-integrity",
+  "trigger": "Idempotent update endpoint receives a repeated request with identical state.",
+  "guard_missing": "Database upsert and event broadcast lack a state-changed guard.",
+  "root_cause": "Upsert unconditionally increments revision and broadcasts a change event when state matches stored row.",
+  "example": "PUT upserts identical values, incrementing revision and broadcasting a change notification to all devices.",
+  "fix_example": "if !changed { return record, nil } by comparing existing row or checking ROW_COUNT() > 0.",
+  "trap": "Not a bug when every write is intended as a heartbeat or touch timestamp.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mininglamp-OSS/octo-server",
+    "pr_number": 767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by an9xyz (Apache-2.0); verbatim comment not stored. Source: https://github.com/Mininglamp-OSS/octo-server/pull/767#discussion_r3782423726 at modules/notification/api.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

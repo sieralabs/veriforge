@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffered-read-desyncs-backing-cursor",
+  "bank": "production",
+  "language": "Python",
+  "class": "buffered-read-desyncs-backing-cursor",
+  "category": "data-integrity",
+  "trigger": "A buffered read advances the underlying stream past the reported logical position.",
+  "guard_missing": "Seeking the underlying stream back to the logical position after buffered reads.",
+  "root_cause": "Buffered readline() advances the underlying stream past tell(), causing subsequent writes or truncate() to use the wrong offset.",
+  "example": "Reading ahead into a buffer leaves the backing file cursor ahead of tell() for writes.",
+  "fix_example": "Seek the underlying stream back to self._tell after buffered reads before returning.",
+  "trap": "Not a bug when the stream is read-only and never written or truncated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mahmoud/boltons",
+    "pr_number": 808,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MateehUllah (NOASSERTION); verbatim comment not stored. Source: https://github.com/mahmoud/boltons/pull/808#discussion_r4724899377 at boltons/ioutils.py:490.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

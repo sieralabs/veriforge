@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-sameopenfile-crashes-nonfile-stream",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-sameopenfile-crashes-nonfile-stream",
+  "category": "error-handling",
+  "trigger": "Calling sameopenfile or fileno on a non-file or closed stream",
+  "guard_missing": "Try/except around fileno and sameopenfile for AttributeError, OSError, ValueError",
+  "root_cause": "Unguarded fileno and sameopenfile calls crash when streams lack file descriptors",
+  "example": "Logger calls sameopenfile(stream.fileno(), fd) and crashes on StringIO",
+  "fix_example": "Wrap fileno and sameopenfile in try/except (AttributeError, OSError, ValueError) returning False",
+  "trap": "Not a bug when both streams are open OS file descriptors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Gallopsled/pwntools",
+    "pr_number": 2716,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Gallopsled/pwntools/pull/2716#discussion_r3103911859 at pwnlib/log.py:549.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

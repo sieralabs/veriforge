@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-wire-count-preallocation-oom",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-wire-count-preallocation-oom",
+  "category": "api-contract",
+  "trigger": "Binary decoder preallocates a collection from wire element count without checking remaining bytes.",
+  "guard_missing": "Verify remaining payload length is at least element count times minimum element size.",
+  "root_cause": "Preallocating a slice from untrusted wire count without checking remaining buffer bytes causes OOM.",
+  "example": "4-byte header declaring a million elements in an empty buffer triggers an unrecoverable OOM.",
+  "fix_example": "if n > len(buf)/minElemSize { return errTooShort } before allocating slice of length n.",
+  "trap": "Collection count is bounded by remaining buffer length or a strict maximum cap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "scylladb/gocqlx",
+    "pr_number": 393,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sylwiaszunejko (Apache-2.0); verbatim comment not stored. Source: https://github.com/scylladb/gocqlx/pull/393#discussion_r3734653172 at udt.go:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

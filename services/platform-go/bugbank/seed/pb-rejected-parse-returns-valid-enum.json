@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rejected-parse-returns-valid-enum",
+  "bank": "production",
+  "language": "Go",
+  "class": "rejected-parse-returns-valid-enum",
+  "category": "api-contract",
+  "trigger": "Parser returns a valid enum value alongside ok=false on an invalid input branch",
+  "guard_missing": "Return an empty or zero sentinel value when ok is false",
+  "root_cause": "Returning a valid enum value alongside ok=false lets callers that ignore ok persist invalid state.",
+  "example": "Mode parser returns (\"manual\", nil, false) on unknown mode, risking silent persistence",
+  "fix_example": "Return an empty sentinel \"\", nil, false when validation fails instead of a valid enum value.",
+  "trap": "When the returned value is an explicit invalid sentinel that callers cannot persist",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mininglamp-OSS/octo-server",
+    "pr_number": 767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by an9xyz (Apache-2.0); verbatim comment not stored. Source: https://github.com/Mininglamp-OSS/octo-server/pull/767#discussion_r3782425718 at modules/notification/api.go:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dedup-set-includes-unselected-items",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dedup-set-includes-unselected-items",
+  "category": "ui-state",
+  "trigger": "Building a deduplication set from all candidates before filtering out unselected items",
+  "guard_missing": "Populate the seen set only from items actually included in the output",
+  "root_cause": "Populating a deduplication set with unselected items suppresses required items from subsequent lists.",
+  "example": "seen = new Set(allItems.map(x => x.id)) causes secondary required items to be skipped when unchecked",
+  "fix_example": "Deduplicate only against selected items, or let required items take precedence regardless of selection.",
+  "trap": "When items in the primary list are intentionally suppressed even if present in secondary lists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhd3197/ServerKit",
+    "pr_number": 121,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jhd3197/ServerKit/pull/121#discussion_r3890130521 at frontend/src/components/setup/SetupStepSummary.jsx:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

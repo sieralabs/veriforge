@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-stream-read-without-readfull",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-stream-read-without-readfull",
+  "category": "api-contract",
+  "trigger": "A stream read returns fewer bytes than the fixed header size without an error",
+  "guard_missing": "No io.ReadFull or loop ensuring all required header bytes are read",
+  "root_cause": "Read on a stream can return fewer bytes than the fixed header without error, corrupting framing.",
+  "example": "Calling conn.Read on a 4-byte header buffer can return 1-3 bytes and corrupt framing",
+  "fix_example": "Use io.ReadFull(conn, buf[:headerSize]) to ensure all required header bytes are read before parsing.",
+  "trap": "When the underlying reader is a datagram or packet-framed source returning full messages",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Code-Hex/vz",
+    "pr_number": 205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Code-Hex (MIT); verbatim comment not stored. Source: https://github.com/Code-Hex/vz/pull/205#discussion_r2725405023 at vmnet/stream_darwin.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

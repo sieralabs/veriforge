@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shadow-dom-first-child-skips-siblings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shadow-dom-first-child-skips-siblings",
+  "category": "ui-state",
+  "trigger": "Shadow DOM traversal steps into shadowRoot.firstElementChild instead of searching all children.",
+  "guard_missing": "Query shadowRoot directly or iterate all child elements instead of only firstElementChild.",
+  "root_cause": "Shadow DOM traversal steps only into firstElementChild, missing target elements in sibling subtrees.",
+  "example": "Advancing el to el.shadowRoot.firstElementChild skips sibling elements after an initial style tag.",
+  "fix_example": "Query el.shadowRoot directly or iterate all child elements, skipping non-container tags like style.",
+  "trap": "Not a bug when the target element is guaranteed to be the sole child.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thomasloven/hass-browser_mod",
+    "pr_number": 1272,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thomasloven/hass-browser_mod/pull/1272#discussion_r3200069817 at js/plugin/frontend-settings.ts:271.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

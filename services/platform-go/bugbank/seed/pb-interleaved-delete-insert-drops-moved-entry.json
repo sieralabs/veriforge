@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interleaved-delete-insert-drops-moved-entry",
+  "bank": "production",
+  "language": "Python",
+  "class": "interleaved-delete-insert-drops-moved-entry",
+  "category": "data-integrity",
+  "trigger": "Reconciling a global index by deleting stale entries and inserting new ones per partition",
+  "guard_missing": "Delete all stale entries in a first pass before inserting in a second pass",
+  "root_cause": "Deleting and inserting per partition causes an entry moved between partitions to be skipped then deleted.",
+  "example": "Scanning partition A skips an item indexed under B, then scanning B deletes it",
+  "fix_example": "Run two passes: delete all stale entries across partitions first, then insert unindexed entries.",
+  "trap": "Each item key is unique to a single partition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "borgbackup/borg",
+    "pr_number": 10379,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ThomasWaldmann (NOASSERTION); verbatim comment not stored. Source: https://github.com/borgbackup/borg/pull/10379#discussion_r4046170163 at src/borg/archive.py:2888.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-capability-probe-mutates-persistent-database",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "capability-probe-mutates-persistent-database",
+  "category": "data-integrity",
+  "trigger": "Opening a persistent database runs a create-and-drop capability probe on it.",
+  "guard_missing": "No separate in-memory or non-mutating check isolates probing from the persistent database.",
+  "root_cause": "Running a create-and-drop capability probe on the persistent database mutates bytes during read-only opens.",
+  "example": "An FTS5 check creates and drops a probe table on the opened file, altering its bytes.",
+  "fix_example": "Run the capability probe against a separate in-memory database connection instead of the persistent database.",
+  "trap": "Not a bug when the database is already an ephemeral in-memory instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mex-memory/mex",
+    "pr_number": 168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by theDakshJaitly (MIT); verbatim comment not stored. Source: https://github.com/mex-memory/mex/pull/168#discussion_r3923659310 at src/graph/db/database.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

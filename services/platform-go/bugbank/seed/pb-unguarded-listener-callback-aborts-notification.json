@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-listener-callback-aborts-notification",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-listener-callback-aborts-notification",
+  "category": "error-handling",
+  "trigger": "Iterating over event listeners and invoking callbacks without exception handling",
+  "guard_missing": "Per-callback try/catch block isolating exceptions thrown by individual listeners",
+  "root_cause": "Invoking listener callbacks without try/catch lets one error abort remaining notifications",
+  "example": "A throwing listener aborts status broadcast before remaining subscribers run",
+  "fix_example": "Wrap each listener call in try/catch and log errors so others run",
+  "trap": "Listeners are trusted internal hooks where exceptions are intentionally fatal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redwoodjs/sdk",
+    "pr_number": 1133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/redwoodjs/sdk/pull/1133#discussion_r3080544026 at sdk/src/use-synced-state/client-core.ts:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

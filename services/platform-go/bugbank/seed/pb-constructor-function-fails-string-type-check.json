@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constructor-function-fails-string-type-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "constructor-function-fails-string-type-check",
+  "category": "api-contract",
+  "trigger": "Schema type inference checks typeof type === \"string\" and falls back to \"string\".",
+  "guard_missing": "No check extracts function.name when metadata type is a constructor like Number.",
+  "root_cause": "Checking isString(type) falls back to \"string\" when metadata type is a constructor function.",
+  "example": "Passing type: Number in a parameter decorator fails isString and emits OpenAPI type \"string\".",
+  "fix_example": "const name = isFunction(type) ? type.name : type; return isString(name) ? name.toLowerCase() : \"string\";",
+  "trap": "Not a bug when metadata normalization converts all constructor references to strings upstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/swagger",
+    "pr_number": 4215,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thekhegay (MIT); verbatim comment not stored. Source: https://github.com/nestjs/swagger/pull/4215#discussion_r4490921675 at lib/services/schema-object-factory.ts:1064.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

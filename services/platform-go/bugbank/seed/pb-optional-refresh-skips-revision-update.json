@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-refresh-skips-revision-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-refresh-skips-revision-update",
+  "category": "data-integrity",
+  "trigger": "A save succeeds, an optional refresh callback is omitted, and local state clears dirty",
+  "guard_missing": "Require baseline revision update from save response or mandatory refresh before clearing dirty",
+  "root_cause": "Clearing dirty after await refresh?.() when refresh is omitted leaves the revision baseline stale.",
+  "example": "Editor awaits optional refresh after save; when undefined, baseline stays stale and next save 409s",
+  "fix_example": "Update the local revision baseline from the save response or require refresh before clearing dirty.",
+  "trap": "When the save response itself updates the local revision baseline",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LazyAGI/LazyMind",
+    "pr_number": 1032,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by WangDaBenShi (Apache-2.0); verbatim comment not stored. Source: https://github.com/LazyAGI/LazyMind/pull/1032#discussion_r4662937415 at frontend/src/modules/chat/components/WorkflowPanel/ppt/PptPageEditor.tsx:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

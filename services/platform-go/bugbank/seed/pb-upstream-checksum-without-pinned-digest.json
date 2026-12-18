@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-upstream-checksum-without-pinned-digest",
+  "bank": "production",
+  "language": "Go",
+  "class": "upstream-checksum-without-pinned-digest",
+  "category": "security",
+  "trigger": "Build script downloads archive and checksum from same upstream without local digest pin.",
+  "guard_missing": "No locally committed content digest verifies the downloaded artifact.",
+  "root_cause": "Build fetches both archive and checksum from the same upstream without a pinned digest.",
+  "example": "Build fetches binary archive and sha256 from upstream, embedding without checking a committed hash.",
+  "fix_example": "Commit expected per-platform SHA-256 digests in the repo and verify downloaded archives against them.",
+  "trap": "Not a bug when artifact digest is pinned locally or verified via trusted signature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "werf/nelm",
+    "pr_number": 675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dmmordvi (Apache-2.0); verbatim comment not stored. Source: https://github.com/werf/nelm/pull/675#discussion_r3692595979 at pkg/ts/downloader.go:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ts-private-field-shadows-subclass-member",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ts-private-field-shadows-subclass-member",
+  "category": "api-contract",
+  "trigger": "Exported base class adds a TypeScript private field colliding with a subclass member.",
+  "guard_missing": "ES native private fields (#field) are not used to isolate internal base-class state.",
+  "root_cause": "TypeScript private fields emit ordinary properties that collide with and shadow identically named subclass members.",
+  "example": "Adding `private _isDisposed = false` to base class shadows subclass `_isDisposed` at runtime.",
+  "fix_example": "Use ES native private fields (#field) for internal base-class state to isolate it from subclasses.",
+  "trap": "The class is internal and never subclassed externally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-languageserver-node",
+    "pr_number": 1950,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1950#discussion_r4876965641 at jsonrpc/src/common/messageReader.ts:181. Merged near-duplicate pattern: Generalized pattern from public PR review comment by dbaeumer (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1950#discussion_r4741878436 at jsonrpc/src/common/messageReader.ts:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

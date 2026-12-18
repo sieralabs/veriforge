@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-encode-error-returns-200-status",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-encode-error-returns-200-status",
+  "category": "error-handling",
+  "trigger": "HTTP handler encodes error response to ResponseWriter without setting status or checking error.",
+  "guard_missing": "Set HTTP error status before writing and check encoder error before committing.",
+  "root_cause": "Ignoring JSON encoding errors and returning 200 OK masks serialization failures and application errors.",
+  "example": "Handler writes error with _ = json.NewEncoder(w).Encode(resp), sending 200 OK.",
+  "fix_example": "Encode to a buffer, log encoding errors, and write appropriate HTTP status codes before responding.",
+  "trap": "Not a bug when API intentionally uses HTTP 200 with envelope error fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ikawaha/kagome",
+    "pr_number": 387,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ikawaha/kagome/pull/387#discussion_r2870453836 at cmd/server/demo.go:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

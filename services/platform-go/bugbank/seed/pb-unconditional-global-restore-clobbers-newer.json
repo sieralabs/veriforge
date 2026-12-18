@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-global-restore-clobbers-newer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-global-restore-clobbers-newer",
+  "category": "resource-lifecycle",
+  "trigger": "Component unmount unconditionally restores saved global constructor",
+  "guard_missing": "Cleanup does not verify the global still holds this instance's injected value",
+  "root_cause": "Unmount cleanup unconditionally restores the previous global value, overwriting a newer mounted instance's injected value.",
+  "example": "Unmounting an older component overwrites window.Hls set by a newer mounted instance",
+  "fix_example": "Restore the previous global value in cleanup only if the global still equals this instance's injected value.",
+  "trap": "Only one instance of the component can ever be mounted at once",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Novage/p2p-media-loader",
+    "pr_number": 568,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Novage/p2p-media-loader/pull/568#discussion_r3369875461 at packages/p2p-media-loader-demo/src/components/players/hlsjs/HlsjsMediaElement.tsx:60. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Novage/p2p-media-loader/pull/568#discussion_r3369875450 at packages/p2p-media-loader-demo/src/components/players/hlsjs/HlsjsOpenPlayer.tsx:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

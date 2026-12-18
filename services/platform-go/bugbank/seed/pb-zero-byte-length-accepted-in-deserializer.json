@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-byte-length-accepted-in-deserializer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "zero-byte-length-accepted-in-deserializer",
+  "category": "api-contract",
+  "trigger": "Length-prefixed integer deserializer accepts zero-byte length metadata as zero",
+  "guard_missing": "Deserializer does not reject zero payload length when serializer always emits >= 1 byte",
+  "root_cause": "Deserializer accepts zero-length metadata without throwing, silently decoding truncated or corrupt command buffers as zero.",
+  "example": "A truncated or corrupt command buffer with 0-length metadata silently decodes as 0",
+  "fix_example": "Reject zero payload length in the deserializer by throwing an error when length metadata is zero.",
+  "trap": "Zero-length metadata is a valid encoding for integer zero in the wire format",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Novage/p2p-media-loader",
+    "pr_number": 565,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Novage/p2p-media-loader/pull/565#discussion_r3369157549 at packages/p2p-media-loader-core/src/p2p/commands/binary-serialization.ts:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

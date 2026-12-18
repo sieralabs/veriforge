@@ -462,7 +462,7 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
   provenance is never sent in prompts). The binary/local default remains opt-in
   `false`, while `docker-compose.staging.yml` enables it by default
   (overridable to `false`). When enabled, the platform merges a small embedded
-  reviewed seed shipped in the binary (3140 entries: 2 adjudicated Markdown + 3133
+  reviewed seed shipped in the binary (3359 entries: 2 adjudicated Markdown + 3352
   promoted public PR-review patterns + 5 adjudicated bug-report patterns) with any
   optional on-disk entries under `<VERIFORGE_EVAL_DATASET_DIR>/production/`
   (on-disk entries win on ID collision). The v1 local embedder

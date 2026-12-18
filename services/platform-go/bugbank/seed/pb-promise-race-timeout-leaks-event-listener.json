@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-race-timeout-leaks-event-listener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-race-timeout-leaks-event-listener",
+  "category": "resource-lifecycle",
+  "trigger": "an event listener is registered inside a Promise.race alongside a timeout promise",
+  "guard_missing": "the timeout branch does not remove the event listener when it wins the race",
+  "root_cause": "Timeout branch in Promise.race resolves without removing the addEventListener callback, leaking listeners on timeout.",
+  "example": "waiting for a close event with a 5s timeout leaves the listener attached on timeout",
+  "fix_example": "Remove the event listener inside the timeout callback or a finally block after Promise.race.",
+  "trap": "the listener is registered with once: true and the event always fires",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thomasloven/hass-browser_mod",
+    "pr_number": 1278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/thomasloven/hass-browser_mod/pull/1278#discussion_r3216304319 at js/plugin/popups.ts:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

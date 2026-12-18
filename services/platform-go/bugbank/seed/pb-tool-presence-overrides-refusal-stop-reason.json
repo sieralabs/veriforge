@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tool-presence-overrides-refusal-stop-reason",
+  "bank": "production",
+  "language": "Go",
+  "class": "tool-presence-overrides-refusal-stop-reason",
+  "category": "api-contract",
+  "trigger": "A response with both tool calls and content filtering reports tool_use instead of refusal",
+  "guard_missing": "Give refusal stop reason precedence over tool_use when both appear",
+  "root_cause": "Checking tool call presence before preserving `refusal` overrides content-filter stop reasons with `tool_use`.",
+  "example": "Checking tool_calls before content_filter causes clients to execute tools on refused replies",
+  "fix_example": "Preserve `refusal` stop reason alongside `max_tokens` before checking for tool call presence.",
+  "trap": "When tool_calls are only emitted on non-refused responses by contract.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenCSGs/csghub-server",
+    "pr_number": 1621,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CementZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenCSGs/csghub-server/pull/1621#discussion_r4462591947 at aigateway/handler/anthropic/common.go:385.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

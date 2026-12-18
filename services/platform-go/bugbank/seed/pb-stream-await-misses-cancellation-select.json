@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-await-misses-cancellation-select",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stream-await-misses-cancellation-select",
+  "category": "concurrency",
+  "trigger": "Checking a cancellation token only inside an async stream-next loop body",
+  "guard_missing": "Async select racing stream.next() against the cancellation future",
+  "root_cause": "Checking cancellation only inside the loop body never triggers while awaiting the next stream item.",
+  "example": "Stalled stream blocks on next().await indefinitely because cancellation is polled only after items arrive.",
+  "fix_example": "Race stream.next() against cancellation_token.cancelled() inside async select! and break on cancel.",
+  "trap": "The stream itself is already wrapped with the cancellation token and terminates on cancel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sevenlabs-hq/carbon",
+    "pr_number": 348,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by technoch1ef (MIT); verbatim comment not stored. Source: https://github.com/sevenlabs-hq/carbon/pull/348#discussion_r2145925743 at datasources/yellowstone-grpc-datasource/src/lib.rs:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

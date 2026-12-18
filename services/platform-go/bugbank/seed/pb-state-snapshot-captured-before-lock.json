@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-snapshot-captured-before-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "state-snapshot-captured-before-lock",
+  "category": "concurrency",
+  "trigger": "A thread snapshots state for later restoration before acquiring the protecting lock.",
+  "guard_missing": "Capturing the previous state inside the lock-protected critical section.",
+  "root_cause": "Capturing previous instance state before acquiring the lock lets another thread snapshot transient state and restore it.",
+  "example": "Saving previous instance attributes before acquiring a mutex lets another thread snapshot transient state.",
+  "fix_example": "Snapshot and restore previous state inside the with lock block, or resolve on a per-call copy.",
+  "trap": "Not a bug when the snapshotted state is immutable or thread-local.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kedro-org/kedro",
+    "pr_number": 5837,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by merelcht (NOASSERTION); verbatim comment not stored. Source: https://github.com/kedro-org/kedro/pull/5837#discussion_r4628527616 at kedro/config/lazy_omegaconf_config.py:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

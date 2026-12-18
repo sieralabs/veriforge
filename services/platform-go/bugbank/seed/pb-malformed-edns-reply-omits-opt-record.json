@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-malformed-edns-reply-omits-opt-record",
+  "bank": "production",
+  "language": "Go",
+  "class": "malformed-edns-reply-omits-opt-record",
+  "category": "api-contract",
+  "trigger": "DNS server sends an early FORMERR reply for a query with malformed OPT record.",
+  "guard_missing": "Early error path bypasses the EDNS response writer and omits a server-owned OPT record.",
+  "root_cause": "Early FORMERR reply bypasses the EDNS writer, omitting the required server OPT record and padding.",
+  "example": "Handler writes a raw FORMERR message directly, stripping the OPT record and encrypted-response padding.",
+  "fix_example": "Construct a clean server-owned OPT record and send FORMERR through the normal EDNS response handler.",
+  "trap": "Not a bug if server lacks EDNS support or the request lacked OPT.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "semihalev/sdns",
+    "pr_number": 671,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by semihalev (MIT); verbatim comment not stored. Source: https://github.com/semihalev/sdns/pull/671#discussion_r4117543952 at middleware/edns/edns.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

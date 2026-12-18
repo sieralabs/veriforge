@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-boolean-not-false-treats-undefined-true",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-boolean-not-false-treats-undefined-true",
+  "category": "api-contract",
+  "trigger": "An optional boolean flag is checked with !== false instead of === true.",
+  "guard_missing": "No explicit === true check to distinguish undefined from false.",
+  "root_cause": "Checking option !== false treats omitted undefined values as true, reversing the documented opt-in behavior.",
+  "example": "A timeout handler checks if (failClosed !== false), blocking requests even when failClosed is omitted.",
+  "fix_example": "Check option === true so only explicit true enables the blocking behavior.",
+  "trap": "When the option is intentionally documented to default to true.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dyoshikawa/rulesync",
+    "pr_number": 3854,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/dyoshikawa/rulesync/pull/3854#discussion_r4603078274 at src/features/hooks/opencode-style-generator.ts:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

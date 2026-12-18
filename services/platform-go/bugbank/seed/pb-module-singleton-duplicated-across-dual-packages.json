@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-singleton-duplicated-across-dual-packages",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "module-singleton-duplicated-across-dual-packages",
+  "category": "data-integrity",
+  "trigger": "Dual-package loading instantiates a module twice with separate module-scoped state.",
+  "guard_missing": "Shared runtime state is not anchored on globalThis via Symbol.for.",
+  "root_cause": "Dual-package loading creates two module instances, so AsyncLocalStorage state written in one is undefined elsewhere.",
+  "example": "Request handler stores context in one AsyncLocalStorage while server action reads an empty second copy.",
+  "fix_example": "Anchor shared runtime state on globalThis using Symbol.for(...) so all module instances share one store.",
+  "trap": "Not a bug when module state is intentionally isolated per bundle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redwoodjs/sdk",
+    "pr_number": 1049,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by peterp (MIT); verbatim comment not stored. Source: https://github.com/redwoodjs/sdk/pull/1049#discussion_r2827058151 at sdk/src/runtime/state.ts:11.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

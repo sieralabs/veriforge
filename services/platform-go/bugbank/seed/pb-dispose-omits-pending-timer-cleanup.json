@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dispose-omits-pending-timer-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dispose-omits-pending-timer-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "A disposable object's dispose() method omits cancelling a self-rescheduling timer.",
+  "guard_missing": "Cancel and clear the pending timer handle inside dispose().",
+  "root_cause": "dispose() omits cancelling a pending self-rescheduling timer, keeping the timer and disposed reader alive.",
+  "example": "Disposing a reader leaves partialMessageTimer active, rescheduling indefinitely and retaining the reader.",
+  "fix_example": "Cancel and clear the pending timer handle inside dispose() or register it with disposables.",
+  "trap": "Not a bug when the timer is tracked in a disposable store.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-languageserver-node",
+    "pr_number": 1573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1573#discussion_r4269848414 at jsonrpc/src/common/messageReader.ts:206.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
