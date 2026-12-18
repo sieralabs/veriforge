@@ -1,7 +1,7 @@
 import { buildGitHubAuthStartUrl } from './auth-client'
 import { resolveDocsSectionSlug } from './docs-page'
 import { mountHeroBackdrop } from './hero-scene-loader'
-import { mountLandingLivingUi } from './landing-living-ui'
+import { HERO_HEADLINE_SLIDES, mountLandingLivingUi } from './landing-living-ui'
 import { observeReveals, prefersReducedMotion } from './motion'
 import {
   isTerminalOpenStatus,
@@ -1294,12 +1294,25 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
 
   const h1 = el('h1')
   const staticPrefix = el('span', 'Never ship the same', 'vf-hero-h1-prefix')
-  const rotatingWord = el('span', 'bug', 'vf-hero-h1-accent vf-hero-h1-rotator')
+  const rotatingSlot = el('span', undefined, 'vf-hero-h1-slot')
+  // Reserve the exact rendered width of the widest rotating words via hidden CSS Grid
+  // pseudo-elements so surrounding headline words never shift horizontally or vertically.
+  const estimateGlyphWidth = (word: string): number =>
+    [...word].reduce((sum, ch) => sum + ('ilIjt1.,'.includes(ch) ? 0.32 : 'mwMW'.includes(ch) ? 0.85 : 0.58), 0)
+  const rankedWidest = [...new Set(HERO_HEADLINE_SLIDES.map((s) => s.headline))].sort(
+    (a, b) => estimateGlyphWidth(b) - estimateGlyphWidth(a) || b.length - a.length,
+  )
+  rotatingSlot.dataset.sizerA = rankedWidest[0] ?? 'exploit'
+  rotatingSlot.dataset.sizerB = rankedWidest[1] ?? rankedWidest[0] ?? 'outage'
+  const rotatingWord = el('span', HERO_HEADLINE_SLIDES[0]?.headline ?? 'bug', 'vf-hero-h1-accent vf-hero-h1-rotator')
   rotatingWord.dataset.heroRotateIndex = '0'
-  rotatingWord.dataset.heroCapability = 'bug-bank'
+  rotatingWord.dataset.heroCapability = HERO_HEADLINE_SLIDES[0]?.capability ?? 'bug-bank'
+  rotatingSlot.append(rotatingWord)
   const staticSuffix = el('span', 'twice.', 'vf-hero-h1-suffix')
+  const row2 = el('span', undefined, 'vf-hero-h1-row')
+  row2.append(staticPrefix, rotatingSlot)
   const line2 = el('span', undefined, 'vf-hero-h1-line2')
-  line2.append(staticPrefix, rotatingWord, staticSuffix)
+  line2.append(row2, staticSuffix)
   h1.append(
     document.createTextNode('Merge faster.'),
     document.createElement('br'),

@@ -1009,7 +1009,8 @@ describe('true zero-code SaaS product homepage', () => {
       const main = findStubElements(root, (el) => el.tagName === 'MAIN')[0]!
       const collectText = (node: StubNode): string => {
         if (node instanceof StubElement) {
-          return [node.textContent, ...node.children.map(collectText)].filter(Boolean).join(' ')
+          if (node.children.length === 0) return node.textContent
+          return node.children.map(collectText).filter(Boolean).join(' ')
         }
         return node.textContent
       }
@@ -1019,6 +1020,16 @@ describe('true zero-code SaaS product homepage', () => {
       expect(mainText).not.toMatch(/\bnpm install\b/i)
       expect(mainText).toContain('Merge faster.')
       expect(mainText).toContain('Never ship the same bug twice.')
+
+      // Verify rotating headline word sits in a fixed-width inline-grid slot so surrounding text never shifts
+      const rotatingSlot = findStubElements(root, (el) => el.className.includes('vf-hero-h1-slot'))[0]
+      expect(rotatingSlot).toBeDefined()
+      expect(new Set([rotatingSlot?.dataset.sizerA, rotatingSlot?.dataset.sizerB])).toEqual(
+        new Set(['exploit', 'outage']),
+      )
+      expect(landingCss).toMatch(/\.vf-hero-h1-slot\s*\{[^}]*display:\s*inline-grid;/s)
+      expect(landingCss).toContain('content: attr(data-sizer-a);')
+      expect(landingCss).toContain('content: attr(data-sizer-b);')
 
       // 2. Verify ONE elevated Hero Product Preview card with 2 verified alerts
       const previewCard = findStubElements(root, (el) => el.className.includes('vf-hero-preview-card'))
