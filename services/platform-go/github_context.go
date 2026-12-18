@@ -35,6 +35,10 @@ const (
 	githubContextAPIResponseOverhead = 64 << 10
 	githubContextMaxDirListingBytes  = 512 << 10
 	githubContextMaxPRFilesBytes     = 512 << 10
+	githubContextMaxPRMetaBytes      = 256 << 10
+	githubContextMaxTreeBytes        = 2 << 20
+	githubContextMaxPRFilePages      = 5
+	githubContextPRFilesPageSize     = 100
 	githubContextMaxDirLookups       = 6
 	githubContextMaxRelatedPerFile   = 12
 )
@@ -211,23 +215,36 @@ func (f *githubContextFetcher) FetchForDiff(ctx context.Context, token, owner, r
 	if f == nil || !f.cfg.Enabled || f.apiBase == "" {
 		return githubRepoContext{}
 	}
+	validatedOwner, validatedRepo, validatedSHA, ok := validateGitHubContextTarget(owner, repo, headSHA)
+	if !ok {
+		log.Printf("github context fetch skipped: invalid repository or head SHA")
+		return githubRepoContext{}
+	}
 	diffFiles := parseUnifiedDiff(diff)
+	symlinkPaths := extractDiffSymlinkPaths(diff)
 	modifiedPaths := make([]string, 0, len(diffFiles))
 	for _, df := range diffFiles {
 		if df.deleted || df.binary {
 			continue
 		}
-		if df.newPath == "" {
+		if df.newPath == "" || symlinkPaths[df.newPath] {
 			continue
 		}
 		modifiedPaths = append(modifiedPaths, df.newPath)
 	}
-	return f.FetchForModifiedPaths(ctx, token, owner, repo, headSHA, modifiedPaths)
+	if len(modifiedPaths) == 0 {
+		return githubRepoContext{}
+	}
+	fetchCtx, cancel := context.WithTimeout(ctx, f.cfg.Timeout)
+	defer cancel()
+	return f.fetchWithActiveContext(fetchCtx, token, validatedOwner, validatedRepo, validatedSHA, modifiedPaths, symlinkPaths)
 }
 
 // FetchForPullRequest lists the PR's changed files via GitHub API and fetches
 // Priority 1 full modified files and Priority 2 related/sibling files at
-// headSHA. It is 100% fail-open.
+// headSHA. It verifies that the PR's head SHA matches headSHA before and after
+// listing files so a moved head never mixes changed paths from a newer commit
+// with contents from an older SHA. It is 100% fail-open.
 func (f *githubContextFetcher) FetchForPullRequest(ctx context.Context, token, owner, repo string, prNumber int, headSHA string) githubRepoContext {
 	if f == nil || !f.cfg.Enabled || f.apiBase == "" || prNumber < 1 {
 		return githubRepoContext{}
@@ -240,13 +257,33 @@ func (f *githubContextFetcher) FetchForPullRequest(ctx context.Context, token, o
 	fetchCtx, cancel := context.WithTimeout(ctx, f.cfg.Timeout)
 	defer cancel()
 
+	matched, err := f.verifyPRHeadSHA(fetchCtx, token, validatedOwner, validatedRepo, prNumber, validatedSHA)
+	if err != nil {
+		log.Printf("github context pr metadata fail-open repo=%s/%s pr=%d: %s",
+			sanitizeForLog(validatedOwner), sanitizeForLog(validatedRepo), prNumber, sanitizeForLog(err.Error()))
+		return githubRepoContext{}
+	}
+	if !matched {
+		log.Printf("github context skipped moved head repo=%s/%s pr=%d",
+			sanitizeForLog(validatedOwner), sanitizeForLog(validatedRepo), prNumber)
+		return githubRepoContext{}
+	}
+
 	modifiedPaths, err := f.fetchPRModifiedPaths(fetchCtx, token, validatedOwner, validatedRepo, prNumber)
 	if err != nil {
 		log.Printf("github context pr files fail-open repo=%s/%s pr=%d: %s",
 			sanitizeForLog(validatedOwner), sanitizeForLog(validatedRepo), prNumber, sanitizeForLog(err.Error()))
 		return githubRepoContext{}
 	}
-	return f.fetchWithActiveContext(fetchCtx, token, validatedOwner, validatedRepo, validatedSHA, modifiedPaths)
+
+	// Re-verify head SHA after listing files to close the TOCTOU window.
+	matchedAfter, err := f.verifyPRHeadSHA(fetchCtx, token, validatedOwner, validatedRepo, prNumber, validatedSHA)
+	if err != nil || !matchedAfter {
+		log.Printf("github context skipped post-files head mismatch repo=%s/%s pr=%d",
+			sanitizeForLog(validatedOwner), sanitizeForLog(validatedRepo), prNumber)
+		return githubRepoContext{}
+	}
+	return f.fetchWithActiveContext(fetchCtx, token, validatedOwner, validatedRepo, validatedSHA, modifiedPaths, nil)
 }
 
 // FetchForModifiedPaths fetches Priority 1 full modified source files and
@@ -262,7 +299,7 @@ func (f *githubContextFetcher) FetchForModifiedPaths(ctx context.Context, token,
 	}
 	fetchCtx, cancel := context.WithTimeout(ctx, f.cfg.Timeout)
 	defer cancel()
-	return f.fetchWithActiveContext(fetchCtx, token, validatedOwner, validatedRepo, validatedSHA, modifiedPaths)
+	return f.fetchWithActiveContext(fetchCtx, token, validatedOwner, validatedRepo, validatedSHA, modifiedPaths, nil)
 }
 
 type githubContextFetchStatus int
@@ -277,10 +314,29 @@ func (f *githubContextFetcher) fetchWithActiveContext(
 	ctx context.Context,
 	token, owner, repo, headSHA string,
 	modifiedPaths []string,
+	diffNonRegular map[string]bool,
 ) githubRepoContext {
 	var result githubRepoContext
 	attempted := make(map[string]bool, len(modifiedPaths)*2)
 	succeeded := make(map[string]bool, len(modifiedPaths)*2)
+	nonRegularPaths := make(map[string]bool, len(diffNonRegular))
+	for p := range diffNonRegular {
+		nonRegularPaths[p] = true
+	}
+	// Check Git blob modes at headSHA so symlinks (mode 120000) and submodules
+	// (mode 160000) are rejected before Contents API can dereference them.
+	treeNonRegular, treeStatus, treeErr := f.fetchTreeNonRegularPaths(ctx, token, owner, repo, headSHA)
+	if treeStatus == contextFetchAbortAll {
+		if treeErr != nil {
+			log.Printf("github context tree check aborted repo=%s/%s: %s",
+				sanitizeForLog(owner), sanitizeForLog(repo), sanitizeForLog(treeErr.Error()))
+		}
+		return result
+	}
+	for p := range treeNonRegular {
+		nonRegularPaths[p] = true
+	}
+
 	totalFiles := 0
 	totalBytes := 0
 
@@ -290,7 +346,7 @@ func (f *githubContextFetcher) fetchWithActiveContext(
 			break
 		}
 		cleanPath, ok := normalizeGitHubContextPath(rawPath)
-		if !ok || shouldSkipContextPath(cleanPath, false) {
+		if !ok || shouldSkipContextPath(cleanPath, false) || nonRegularPaths[cleanPath] {
 			continue
 		}
 		if attempted[cleanPath] {
@@ -298,7 +354,7 @@ func (f *githubContextFetcher) fetchWithActiveContext(
 		}
 		attempted[cleanPath] = true
 
-		content, status, err := f.fetchFileAtRef(ctx, token, owner, repo, headSHA, cleanPath)
+		content, status, err := f.fetchFileAtRef(ctx, token, owner, repo, headSHA, cleanPath, nonRegularPaths)
 		if status == contextFetchAbortAll {
 			if err != nil {
 				log.Printf("github context fetch aborted repo=%s/%s: %s",
@@ -348,7 +404,7 @@ func (f *githubContextFetcher) fetchWithActiveContext(
 				break
 			}
 			cleanPath, ok := normalizeGitHubContextPath(candidate)
-			if !ok || shouldSkipContextPath(cleanPath, true) {
+			if !ok || shouldSkipContextPath(cleanPath, true) || nonRegularPaths[cleanPath] {
 				continue
 			}
 			if succeeded[cleanPath] {
@@ -362,7 +418,7 @@ func (f *githubContextFetcher) fetchWithActiveContext(
 			}
 			attempted[cleanPath] = true
 
-			content, status, err := f.fetchFileAtRef(ctx, token, owner, repo, headSHA, cleanPath)
+			content, status, err := f.fetchFileAtRef(ctx, token, owner, repo, headSHA, cleanPath, nonRegularPaths)
 			if status == contextFetchAbortAll {
 				if err != nil {
 					log.Printf("github context related fetch aborted repo=%s/%s: %s",
@@ -426,12 +482,12 @@ func (f *githubContextFetcher) fetchWithActiveContext(
 				len(result.ContextFiles) >= maxReviewContextFiles || contextRunes >= maxReviewContextTotalChars {
 				break
 			}
-			if attempted[siblingPath] {
+			if attempted[siblingPath] || nonRegularPaths[siblingPath] {
 				continue
 			}
 			attempted[siblingPath] = true
 
-			content, fStatus, fErr := f.fetchFileAtRef(ctx, token, owner, repo, headSHA, siblingPath)
+			content, fStatus, fErr := f.fetchFileAtRef(ctx, token, owner, repo, headSHA, siblingPath, nonRegularPaths)
 			if fStatus == contextFetchAbortAll {
 				if fErr != nil {
 					log.Printf("github context sibling fetch aborted repo=%s/%s: %s",
@@ -499,54 +555,227 @@ func isGitHubContextRateLimited(status int, header http.Header) bool {
 	return false
 }
 
-func (f *githubContextFetcher) fetchPRModifiedPaths(ctx context.Context, token, owner, repo string, prNumber int) ([]string, error) {
-	endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls/%d/files?per_page=100",
+func (f *githubContextFetcher) verifyPRHeadSHA(ctx context.Context, token, owner, repo string, prNumber int, expectedSHA string) (bool, error) {
+	endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls/%d",
 		f.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber)
 	req, err := f.newRequest(ctx, endpoint, token)
 	if err != nil {
-		return nil, errors.New("failed to construct pull files request")
+		return false, errors.New("failed to construct pull metadata request")
 	}
 	resp, err := f.client.Do(req)
 	if err != nil {
 		if errors.Is(err, errGitHubContextRedirectBlocked) {
-			return nil, errGitHubContextRedirectBlocked
+			return false, errGitHubContextRedirectBlocked
 		}
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return false, ctx.Err()
 		}
-		return nil, errors.New("pull files request failed")
+		return false, errors.New("pull metadata request failed")
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("pull files returned status %d", resp.StatusCode)
+		return false, fmt.Errorf("pull metadata returned status %d", resp.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, githubContextMaxPRFilesBytes+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, githubContextMaxPRMetaBytes+1))
 	if err != nil {
-		return nil, errors.New("failed to read pull files response")
+		return false, errors.New("failed to read pull metadata response")
 	}
-	if int64(len(body)) > githubContextMaxPRFilesBytes {
-		return nil, errors.New("pull files response exceeded size limit")
+	if int64(len(body)) > githubContextMaxPRMetaBytes {
+		return false, errors.New("pull metadata response exceeded size limit")
 	}
-	var entries []struct {
-		Filename string `json:"filename"`
-		Status   string `json:"status"`
+	var parsed struct {
+		Head struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
 	}
-	if err := json.Unmarshal(body, &entries); err != nil {
-		return nil, errors.New("failed to decode pull files response")
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return false, errors.New("failed to decode pull metadata response")
 	}
-	paths := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if strings.EqualFold(strings.TrimSpace(entry.Status), "removed") {
-			continue
+	headSHA := strings.ToLower(strings.TrimSpace(parsed.Head.SHA))
+	if !hexSHAPattern.MatchString(headSHA) {
+		return false, errors.New("pull metadata missing valid head SHA")
+	}
+	return headSHA == expectedSHA, nil
+}
+
+func (f *githubContextFetcher) fetchPRModifiedPaths(ctx context.Context, token, owner, repo string, prNumber int) ([]string, error) {
+	var paths []string
+	eligible := 0
+	for page := 1; page <= githubContextMaxPRFilePages; page++ {
+		if ctx.Err() != nil {
+			if len(paths) > 0 {
+				return paths, nil
+			}
+			return nil, ctx.Err()
 		}
-		if strings.TrimSpace(entry.Filename) == "" {
-			continue
+		endpoint := fmt.Sprintf("%s/repos/%s/%s/pulls/%d/files?per_page=%d&page=%d",
+			f.apiBase, url.PathEscape(owner), url.PathEscape(repo), prNumber, githubContextPRFilesPageSize, page)
+		req, err := f.newRequest(ctx, endpoint, token)
+		if err != nil {
+			return nil, errors.New("failed to construct pull files request")
 		}
-		paths = append(paths, entry.Filename)
+		resp, err := f.client.Do(req)
+		if err != nil {
+			if errors.Is(err, errGitHubContextRedirectBlocked) {
+				return nil, errGitHubContextRedirectBlocked
+			}
+			if ctx.Err() != nil {
+				if len(paths) > 0 {
+					return paths, nil
+				}
+				return nil, ctx.Err()
+			}
+			if len(paths) > 0 {
+				return paths, nil
+			}
+			return nil, errors.New("pull files request failed")
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, githubContextMaxPRFilesBytes+1))
+		statusCode := resp.StatusCode
+		resp.Body.Close()
+
+		if statusCode != http.StatusOK {
+			if len(paths) > 0 {
+				return paths, nil
+			}
+			return nil, fmt.Errorf("pull files returned status %d", statusCode)
+		}
+		if readErr != nil {
+			if len(paths) > 0 {
+				return paths, nil
+			}
+			return nil, errors.New("failed to read pull files response")
+		}
+		if int64(len(body)) > githubContextMaxPRFilesBytes {
+			if len(paths) > 0 {
+				return paths, nil
+			}
+			return nil, errors.New("pull files response exceeded size limit")
+		}
+		var entries []struct {
+			Filename string `json:"filename"`
+			Status   string `json:"status"`
+		}
+		if err := json.Unmarshal(body, &entries); err != nil {
+			if len(paths) > 0 {
+				return paths, nil
+			}
+			return nil, errors.New("failed to decode pull files response")
+		}
+		for _, entry := range entries {
+			if strings.EqualFold(strings.TrimSpace(entry.Status), "removed") {
+				continue
+			}
+			filename := strings.TrimSpace(entry.Filename)
+			if filename == "" {
+				continue
+			}
+			paths = append(paths, filename)
+			if clean, ok := normalizeGitHubContextPath(filename); ok && !shouldSkipContextPath(clean, false) {
+				eligible++
+			}
+		}
+		if eligible >= f.cfg.MaxFiles || len(entries) < githubContextPRFilesPageSize {
+			break
+		}
 	}
 	return paths, nil
+}
+
+// extractDiffSymlinkPaths scans unified diff headers for Git symlink mode
+// 120000 or submodule mode 160000 so symlink entries are rejected even when
+// the Git Trees API is unavailable.
+func extractDiffSymlinkPaths(diff string) map[string]bool {
+	out := make(map[string]bool)
+	var currentPath string
+	for _, line := range strings.Split(diff, "\n") {
+		if strings.HasPrefix(line, "diff --git ") {
+			_, newPath, ok := splitDiffGitPaths(line)
+			if ok {
+				currentPath = newPath
+			} else {
+				currentPath = ""
+			}
+			continue
+		}
+		if currentPath == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "new file mode 120000") ||
+			strings.HasPrefix(line, "new mode 120000") ||
+			strings.HasPrefix(line, "old mode 120000") ||
+			strings.HasPrefix(line, "new file mode 160000") ||
+			strings.HasPrefix(line, "new mode 160000") ||
+			(strings.HasPrefix(line, "index ") && (strings.HasSuffix(strings.TrimSpace(line), " 120000") || strings.HasSuffix(strings.TrimSpace(line), " 160000"))) {
+			out[currentPath] = true
+		}
+	}
+	return out
+}
+
+// fetchTreeNonRegularPaths queries the Git Trees API at the pinned headSHA and
+// returns every path whose mode is a symlink (120000), submodule (160000), or
+// non-blob entry so fetchFileAtRef refuses to fetch dereferenced symlinks.
+func (f *githubContextFetcher) fetchTreeNonRegularPaths(
+	ctx context.Context,
+	token, owner, repo, headSHA string,
+) (map[string]bool, githubContextFetchStatus, error) {
+	endpoint := fmt.Sprintf("%s/repos/%s/%s/git/trees/%s?recursive=1",
+		f.apiBase, url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(headSHA))
+	req, err := f.newRequest(ctx, endpoint, token)
+	if err != nil {
+		return nil, contextFetchSkipFile, nil
+	}
+	resp, err := f.client.Do(req)
+	if err != nil {
+		if errors.Is(err, errGitHubContextRedirectBlocked) {
+			return nil, contextFetchAbortAll, errGitHubContextRedirectBlocked
+		}
+		if ctx.Err() != nil {
+			return nil, contextFetchAbortAll, ctx.Err()
+		}
+		return nil, contextFetchSkipFile, nil
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || isGitHubContextRateLimited(resp.StatusCode, resp.Header) {
+			return nil, contextFetchAbortAll, fmt.Errorf("git tree api returned status %d", resp.StatusCode)
+		}
+		return nil, contextFetchSkipFile, nil
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, githubContextMaxTreeBytes+1))
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, contextFetchAbortAll, ctx.Err()
+		}
+		return nil, contextFetchSkipFile, nil
+	}
+	if int64(len(body)) > githubContextMaxTreeBytes {
+		return nil, contextFetchSkipFile, nil
+	}
+	var parsed struct {
+		Tree []struct {
+			Path string `json:"path"`
+			Mode string `json:"mode"`
+			Type string `json:"type"`
+		} `json:"tree"`
+	}
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return nil, contextFetchSkipFile, nil
+	}
+	nonRegular := make(map[string]bool)
+	for _, entry := range parsed.Tree {
+		if entry.Mode == "120000" || entry.Mode == "160000" || (entry.Type != "" && entry.Type != "blob") {
+			if clean, ok := normalizeGitHubContextPath(entry.Path); ok {
+				nonRegular[clean] = true
+			}
+		}
+	}
+	return nonRegular, contextFetchOK, nil
 }
 
 type githubContentsFileResponse struct {
@@ -554,15 +783,20 @@ type githubContentsFileResponse struct {
 	Encoding string `json:"encoding"`
 	Size     int    `json:"size"`
 	Path     string `json:"path"`
+	Target   string `json:"target"`
 	Content  string `json:"content"`
 }
 
 func (f *githubContextFetcher) fetchFileAtRef(
 	ctx context.Context,
 	token, owner, repo, headSHA, cleanPath string,
+	nonRegularPaths map[string]bool,
 ) (string, githubContextFetchStatus, error) {
 	if !isValidContextRepoPath(cleanPath) {
 		return "", contextFetchSkipFile, errors.New("invalid file path")
+	}
+	if nonRegularPaths[cleanPath] {
+		return "", contextFetchSkipFile, errors.New("path is a symlink or non-regular git entry")
 	}
 	endpoint := fmt.Sprintf("%s/repos/%s/%s/contents/%s?ref=%s",
 		f.apiBase, url.PathEscape(owner), url.PathEscape(repo), escapeRawPath(cleanPath), url.QueryEscape(headSHA))
@@ -606,8 +840,11 @@ func (f *githubContextFetcher) fetchFileAtRef(
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return "", contextFetchSkipFile, errors.New("failed to decode contents response")
 	}
-	if parsed.Type != "file" {
+	if parsed.Type != "file" || strings.TrimSpace(parsed.Target) != "" {
 		return "", contextFetchSkipFile, errors.New("contents entry is not a regular file")
+	}
+	if respPath := strings.TrimSpace(parsed.Path); respPath != "" && respPath != cleanPath {
+		return "", contextFetchSkipFile, errors.New("contents response path did not match requested path")
 	}
 	if parsed.Size < 0 || parsed.Size > f.cfg.MaxFileBytes {
 		return "", contextFetchSkipFile, errors.New("contents file exceeds max_file_bytes")
@@ -1233,6 +1470,7 @@ func maskSingleLineSecretAssignments(content string) string {
 			b.WriteString(content[pos:])
 			break
 		}
+		prefixStart := pos + loc[0]
 		valueStart := pos + loc[1]
 		b.WriteString(content[pos:valueStart])
 		if valueStart >= len(content) {
@@ -1240,6 +1478,30 @@ func maskSingleLineSecretAssignments(content string) string {
 			break
 		}
 		rest := content[valueStart:]
+		// Distinguish "==" comparison from ":=" short assignment.
+		trimmedPrefix := strings.TrimRight(content[prefixStart:valueStart], " \t")
+		if rest[0] == '=' {
+			if strings.HasSuffix(trimmedPrefix, "=") {
+				// Comparison operator ("==" / "==="), not an assignment.
+				b.WriteByte('=')
+				pos = valueStart + 1
+				continue
+			}
+			if strings.HasSuffix(trimmedPrefix, ":") {
+				// Go ":=" short assignment: consume "=" and following spaces/tabs.
+				adv := 1
+				for adv < len(rest) && (rest[adv] == ' ' || rest[adv] == '\t') {
+					adv++
+				}
+				b.WriteString(rest[:adv])
+				valueStart += adv
+				if valueStart >= len(content) {
+					pos = valueStart
+					break
+				}
+				rest = content[valueStart:]
+			}
+		}
 		if (rest[0] == '"' || rest[0] == '\'' || rest[0] == '`') &&
 			!strings.HasPrefix(rest, `"""`) && !strings.HasPrefix(rest, "'''") {
 			quote := rest[:1]
@@ -1263,9 +1525,77 @@ func maskSingleLineSecretAssignments(content string) string {
 				continue
 			}
 		}
+		// Unquoted single-line scalar value (e.g. YAML "password: hunter2" or
+		// INI/env "API_KEY=rawsecret"): mask up to whitespace/delimiter/comment.
+		if rest[0] != '\r' && rest[0] != '\n' && rest[0] != '#' && !strings.HasPrefix(rest, "//") {
+			// Handle "Authorization: <scheme> <credential>" by preserving scheme.
+			if strings.Contains(strings.ToLower(content[prefixStart:valueStart]), "authorization") {
+				if schemeEnd := matchAuthSchemePrefix(rest); schemeEnd > 0 {
+					b.WriteString(rest[:schemeEnd])
+					valueStart += schemeEnd
+					rest = content[valueStart:]
+				}
+			}
+			if strings.HasPrefix(rest, "[REDACTED]") {
+				b.WriteString("[REDACTED]")
+				pos = valueStart + len("[REDACTED]")
+				continue
+			}
+			tokEnd := scanUnquotedScalarEnd(rest)
+			if tokEnd > 0 {
+				tok := rest[:tokEnd]
+				if shouldMaskUnquotedScalar(tok) {
+					b.WriteString("[REDACTED]")
+					pos = valueStart + tokEnd
+					continue
+				}
+				b.WriteString(tok)
+				pos = valueStart + tokEnd
+				continue
+			}
+		}
 		pos = valueStart
 	}
 	return b.String()
+}
+
+func matchAuthSchemePrefix(s string) int {
+	lower := strings.ToLower(s)
+	for _, scheme := range []string{"bearer", "basic", "token", "digest", "negotiate", "oauth"} {
+		if strings.HasPrefix(lower, scheme) && len(s) > len(scheme) && (s[len(scheme)] == ' ' || s[len(scheme)] == '\t') {
+			i := len(scheme)
+			for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
+				i++
+			}
+			return i
+		}
+	}
+	return 0
+}
+
+func scanUnquotedScalarEnd(s string) int {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == ' ' || c == '\t' || c == '\r' || c == '\n' ||
+			c == ',' || c == ';' || c == ')' || c == ']' || c == '}' || c == '#' {
+			return i
+		}
+		if c == '/' && i+1 < len(s) && s[i+1] == '/' {
+			return i
+		}
+	}
+	return len(s)
+}
+
+func shouldMaskUnquotedScalar(tok string) bool {
+	if tok == "" || tok == "[REDACTED]" || strings.HasPrefix(tok, "$") || strings.Contains(tok, "(") {
+		return false
+	}
+	switch strings.ToLower(tok) {
+	case "true", "false", "null", "nil", "none", "undefined", "-", "[]", "{}":
+		return false
+	}
+	return true
 }
 
 // sanitizeWebhookContextFiles validates, deduplicates, masks, and bounds a

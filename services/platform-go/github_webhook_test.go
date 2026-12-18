@@ -246,6 +246,13 @@ func TestGitHubWebhookPopulatesReviewJobContextFiles(t *testing.T) {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
+			if r.URL.Path == "/repos/org/repo/pulls/7" {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": headSHA},
+				})
+				return
+			}
 			if r.URL.Path == "/repos/org/repo/pulls/7/files" {
 				w.Header().Set("Content-Type", "application/json")
 				_ = json.NewEncoder(w).Encode([]map[string]any{
@@ -366,6 +373,73 @@ func TestGitHubWebhookPopulatesReviewJobContextFiles(t *testing.T) {
 		}
 		if len(submitted.ContextFiles) != 0 {
 			t.Fatalf("expected empty ContextFiles when disabled, got %+v", submitted.ContextFiles)
+		}
+	})
+
+	t.Run("replayed delivery with failing context fetch returns 200 duplicate not 409", func(t *testing.T) {
+		var failUpstream atomic.Bool
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if failUpstream.Load() {
+				http.Error(w, "upstream down", http.StatusInternalServerError)
+				return
+			}
+			switch r.URL.Path {
+			case "/repos/org/repo/pulls/7":
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": headSHA},
+				})
+			case "/repos/org/repo/pulls/7/files":
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode([]map[string]any{
+					{"filename": "src/handler.ts", "status": "modified"},
+				})
+			case "/repos/org/repo/contents/src/handler.ts":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(encodeGitHubContentsFile(t, "src/handler.ts", "export const ok = true;\n"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer api.Close()
+
+		orch := NewOrchestrator(RetryPolicy{})
+		handler := githubWebhookHandlerWith(orch, GitHubWebhookConfig{
+			Secret:                []byte(webhookSecret),
+			Clock:                 func() time.Time { return now },
+			AllowedRepos:          map[string]bool{"org/repo": true},
+			TenantID:              "tenant-github",
+			TrustedRelayFreshness: true,
+			ContextFetcher:        newGitHubWebhookContextFetcher(api.URL, "gh_webhook_tok", defaultGitHubContextConfig()),
+		})
+
+		first := httptest.NewRecorder()
+		handler.ServeHTTP(first, signedWebhookRequest(t, "pull_request", "delivery-replay-ctx", now, prPayload))
+		if first.Code != http.StatusAccepted {
+			t.Fatalf("first status = %d, body = %s", first.Code, first.Body.String())
+		}
+		var firstRes ReviewResult
+		if err := json.Unmarshal(first.Body.Bytes(), &firstRes); err != nil {
+			t.Fatalf("decode first result: %v", err)
+		}
+
+		// Simulate upstream failure on replay: must still return 200 with original job, not 409.
+		failUpstream.Store(true)
+		replay := httptest.NewRecorder()
+		handler.ServeHTTP(replay, signedWebhookRequest(t, "pull_request", "delivery-replay-ctx", now, prPayload))
+		if replay.Code != http.StatusOK {
+			t.Fatalf("replay status = %d, body = %s; want 200", replay.Code, replay.Body.String())
+		}
+		var replayRes ReviewResult
+		if err := json.Unmarshal(replay.Body.Bytes(), &replayRes); err != nil {
+			t.Fatalf("decode replay result: %v", err)
+		}
+		if replayRes.JobID != firstRes.JobID {
+			t.Fatalf("replay job_id = %q, want %q", replayRes.JobID, firstRes.JobID)
+		}
+		stored, ok := orch.job(scopedJobID(firstRes.JobID, "tenant-github"))
+		if !ok || len(stored.ContextFiles) != 1 || stored.ContextFiles[0].Path != "src/handler.ts" {
+			t.Fatalf("expected original stored job ContextFiles preserved, got ok=%v files=%+v", ok, stored.ContextFiles)
 		}
 	})
 }

@@ -960,9 +960,10 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	}
 
 	job, idempotencyKey := openJobFor(input)
-	if err := validateReviewJob(job); err != nil && (len(fullFiles) > 0 || len(contextFiles) > 0) {
+	valErr := validateReviewJob(job)
+	if valErr != nil && (len(fullFiles) > 0 || len(contextFiles) > 0) {
 		log.Printf("github app review context validation fallback repo=%s pr=%d: %s",
-			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(valErr.Error()))
 		if fallbackInput, fallbackErr := inputFromDiff(diff, "review"); fallbackErr == nil && len(fallbackInput.contents) > 0 {
 			fallbackInput.repository = input.repository
 			fallbackInput.pullRequest = input.pullRequest
@@ -973,12 +974,12 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 			fallbackInput.warnings = append(fallbackInput.warnings, "review input was reconstructed from pull request diff excerpts via the GitHub App")
 			input = fallbackInput
 			job, idempotencyKey = openJobFor(input)
-			err = validateReviewJob(job)
+			valErr = validateReviewJob(job)
 		}
 	}
-	if err != nil {
+	if valErr != nil {
 		log.Printf("github app review invalid job repo=%s pr=%d: %s",
-			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(valErr.Error()))
 		return
 	}
 

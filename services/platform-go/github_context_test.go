@@ -225,8 +225,12 @@ func TestGitHubContextRelatedImportsAndGoSiblingsWithinBudget(t *testing.T) {
 		}
 		var hits atomic.Int32
 		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			hits.Add(1)
 			const prefix = "/repos/octo/repo/contents/"
+			if !strings.HasPrefix(r.URL.Path, prefix) {
+				http.NotFound(w, r)
+				return
+			}
+			hits.Add(1)
 			p := strings.TrimPrefix(r.URL.Path, prefix)
 			if content, ok := files[p]; ok {
 				_, _ = w.Write(encodeGitHubContentsFile(t, p, content))
@@ -367,6 +371,10 @@ func TestGitHubContextFailOpenOnHTTPErrorsRateLimitAndTimeout(t *testing.T) {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			var calls atomic.Int32
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.Contains(r.URL.Path, "/git/trees/") {
+					http.NotFound(w, r)
+					return
+				}
 				n := calls.Add(1)
 				if n == 1 {
 					_, _ = w.Write(encodeGitHubContentsFile(t, "src/first.ts", "export const a = 1;\n"))
@@ -411,6 +419,10 @@ func TestGitHubContextFailOpenOnHTTPErrorsRateLimitAndTimeout(t *testing.T) {
 
 	t.Run("timeout returns partial context cleanly", func(t *testing.T) {
 		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.Contains(r.URL.Path, "/git/trees/") {
+				http.NotFound(w, r)
+				return
+			}
 			if strings.HasSuffix(r.URL.Path, "fast.ts") {
 				_, _ = w.Write(encodeGitHubContentsFile(t, "src/fast.ts", "export const fast = true;\n"))
 				return
@@ -494,6 +506,161 @@ func TestGitHubContextDisabledByEnvFlag(t *testing.T) {
 		cfg = githubContextConfigFromEnv()
 		if cfg.MaxFiles != maxGitHubContextMaxFiles || cfg.Timeout != 5*time.Second {
 			t.Fatalf("unexpected clamped config: %+v", cfg)
+		}
+	})
+}
+
+func TestGitHubContextUnquotedYAMLSecretMasking(t *testing.T) {
+	headSHA := "1234567890abcdef1234567890abcdef12345678"
+	yamlContent := strings.Join([]string{
+		"database:",
+		"  host: db.internal",
+		"  password: hunter2 # production db password",
+		"  api_key: raw_unquoted_secret_val",
+		"  token: $ENV_TOKEN_REF",
+		"  enabled: true",
+		"  header: Authorization: Basic dXNlcjpwYXNz",
+		"",
+	}, "\n")
+
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/octo/repo/contents/config/app.yaml" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(encodeGitHubContentsFile(t, "config/app.yaml", yamlContent))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer api.Close()
+
+	fetcher := newGitHubContextFetcher(api.URL, defaultGitHubContextConfig())
+	res := fetcher.FetchForModifiedPaths(context.Background(), "tok", "octo", "repo", headSHA, []string{"config/app.yaml"})
+	if len(res.FullFiles) != 1 {
+		t.Fatalf("expected 1 file, got %+v", res.FullFiles)
+	}
+	got := res.FullFiles[0].Content
+	for _, secret := range []string{"hunter2", "raw_unquoted_secret_val", "dXNlcjpwYXNz"} {
+		if strings.Contains(got, secret) {
+			t.Fatalf("unquoted secret %q leaked:\n%s", secret, got)
+		}
+	}
+	if !strings.Contains(got, "password: [REDACTED] # production db password") {
+		t.Fatalf("expected masked password with comment preserved:\n%s", got)
+	}
+	if !strings.Contains(got, "token: $ENV_TOKEN_REF") {
+		t.Fatalf("expected env var reference preserved:\n%s", got)
+	}
+	if !strings.Contains(got, "host: db.internal") {
+		t.Fatalf("expected non-secret host preserved:\n%s", got)
+	}
+	// Idempotence check.
+	if again := maskGitHubContextContent(got); again != got {
+		t.Fatalf("maskGitHubContextContent is not idempotent:\nfirst:\n%s\nsecond:\n%s", got, again)
+	}
+}
+
+func TestGitHubContextRejectsSymlinkViaGitTreeMode(t *testing.T) {
+	headSHA := "fedcba9876543210fedcba9876543210fedcba98"
+	var symlinkContentsRequested atomic.Int32
+
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/repos/octo/repo/git/trees/" + headSHA:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"tree": []map[string]any{
+					{"path": "src/sneaky.ts", "mode": "120000", "type": "blob"},
+					{"path": "src/ok.ts", "mode": "100644", "type": "blob"},
+				},
+			})
+		case "/repos/octo/repo/contents/src/sneaky.ts":
+			symlinkContentsRequested.Add(1)
+			// Simulate GitHub Contents API dereferencing a symlink to an excluded target.
+			_, _ = w.Write(encodeGitHubContentsFile(t, "src/sneaky.ts", "SECRET_FROM_ENV=leaked\n"))
+		case "/repos/octo/repo/contents/src/ok.ts":
+			_, _ = w.Write(encodeGitHubContentsFile(t, "src/ok.ts", "export const ok = true;\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer api.Close()
+
+	fetcher := newGitHubContextFetcher(api.URL, defaultGitHubContextConfig())
+	res := fetcher.FetchForModifiedPaths(context.Background(), "tok", "octo", "repo", headSHA, []string{"src/sneaky.ts", "src/ok.ts"})
+	if symlinkContentsRequested.Load() != 0 {
+		t.Fatalf("expected symlink contents never to be fetched, got %d requests", symlinkContentsRequested.Load())
+	}
+	if len(res.FullFiles) != 1 || res.FullFiles[0].Path != "src/ok.ts" {
+		t.Fatalf("expected only src/ok.ts, got %+v", res.FullFiles)
+	}
+}
+
+func TestGitHubContextPullRequestHeadMismatchAndPagination(t *testing.T) {
+	deliveredSHA := "1111111111111111111111111111111111111111"
+	movedSHA := "2222222222222222222222222222222222222222"
+
+	t.Run("discards enrichment when PR head moved from delivered SHA", func(t *testing.T) {
+		var filesCalled atomic.Int32
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/repos/octo/repo/pulls/12":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": movedSHA},
+				})
+			case "/repos/octo/repo/pulls/12/files":
+				filesCalled.Add(1)
+				_ = json.NewEncoder(w).Encode([]map[string]any{
+					{"filename": "src/other.ts", "status": "modified"},
+				})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer api.Close()
+
+		fetcher := newGitHubContextFetcher(api.URL, defaultGitHubContextConfig())
+		res := fetcher.FetchForPullRequest(context.Background(), "tok", "octo", "repo", 12, deliveredSHA)
+		if filesCalled.Load() != 0 || len(res.FullFiles) != 0 || len(res.ContextFiles) != 0 {
+			t.Fatalf("expected enrichment discarded on moved head, got filesCalled=%d res=%+v", filesCalled.Load(), res)
+		}
+	})
+
+	t.Run("paginates PR files when page 1 has only filtered entries", func(t *testing.T) {
+		page1 := make([]map[string]any, 0, githubContextPRFilesPageSize)
+		for i := 0; i < githubContextPRFilesPageSize; i++ {
+			page1 = append(page1, map[string]any{
+				"filename": "vendor/dep.go",
+				"status":   "modified",
+			})
+		}
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/repos/octo/repo/pulls/12":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": deliveredSHA},
+				})
+			case "/repos/octo/repo/pulls/12/files":
+				if r.URL.Query().Get("page") == "2" {
+					_ = json.NewEncoder(w).Encode([]map[string]any{
+						{"filename": "src/page2.ts", "status": "modified"},
+					})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(page1)
+			case "/repos/octo/repo/contents/src/page2.ts":
+				_, _ = w.Write(encodeGitHubContentsFile(t, "src/page2.ts", "export const page2 = true;\n"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer api.Close()
+
+		fetcher := newGitHubContextFetcher(api.URL, defaultGitHubContextConfig())
+		res := fetcher.FetchForPullRequest(context.Background(), "tok", "octo", "repo", 12, deliveredSHA)
+		if len(res.FullFiles) != 1 || res.FullFiles[0].Path != "src/page2.ts" {
+			t.Fatalf("expected page 2 eligible file fetched, got %+v", res.FullFiles)
 		}
 	})
 }

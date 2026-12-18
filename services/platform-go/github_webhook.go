@@ -54,7 +54,49 @@ type GitHubWebhookConfig struct {
 const (
 	defaultWebhookMaxSkew = 5 * time.Minute
 	maxWebhookMaxSkew     = 24 * time.Hour
+	// githubWebhookSyncContextBudget bounds optional synchronous context
+	// enrichment on /v1/webhooks/github well below GitHub's 10-second webhook
+	// delivery timeout so slow upstream responses never fail delivery.
+	githubWebhookSyncContextBudget = 4 * time.Second
 )
+
+// webhookExistingJobLookup is optionally implemented by *Orchestrator so
+// duplicate webhook deliveries return the original admitted job without
+// re-fetching context or failing fingerprint comparison when fail-open
+// context results differ on replay.
+type webhookExistingJobLookup interface {
+	snapshotOwned(id, tenant string) (ReviewResult, string, string, bool)
+	job(jobID string) (ReviewJob, bool)
+}
+
+func sameWebhookJobIdentity(a, b ReviewJob) bool {
+	if a.JobID != b.JobID || a.Repository != b.Repository || a.CommitSHA != b.CommitSHA || a.Mode != b.Mode {
+		return false
+	}
+	if (a.PullRequest == nil) != (b.PullRequest == nil) {
+		return false
+	}
+	if a.PullRequest != nil && *a.PullRequest != *b.PullRequest {
+		return false
+	}
+	return true
+}
+
+func lookupDuplicateWebhookJob(o githubWebhookSubmitter, job ReviewJob, tenant string) (ReviewResult, bool) {
+	lookup, ok := o.(webhookExistingJobLookup)
+	if !ok {
+		return ReviewResult{}, false
+	}
+	existingJob, found := lookup.job(scopedJobID(job.JobID, tenant))
+	if !found || !sameWebhookJobIdentity(existingJob, job) {
+		return ReviewResult{}, false
+	}
+	result, _, owner, ok := lookup.snapshotOwned(job.JobID, tenant)
+	if !ok || owner != tenant {
+		return ReviewResult{}, false
+	}
+	return result, true
+}
 
 // githubWebhookSubmitter is the narrow queue boundary used by the webhook
 // adapter. Keeping the handler dependent on this interface lets queue errors
@@ -275,7 +317,13 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 		idempotencyKey := keyPrefix + event + ":" + dedupeID
 		job.JobID = "github:" + event + ":" + dedupeID
 		if event == "pull_request" && config.ContextFetcher != nil && job.PullRequest != nil {
-			contextFiles := config.ContextFetcher.FetchPullRequestContext(r.Context(), job.Repository, *job.PullRequest, job.CommitSHA)
+			if existing, ok := lookupDuplicateWebhookJob(o, job, config.TenantID); ok {
+				writeJSON(w, http.StatusOK, existing)
+				return
+			}
+			fetchCtx, fetchCancel := context.WithTimeout(r.Context(), githubWebhookSyncContextBudget)
+			contextFiles := config.ContextFetcher.FetchPullRequestContext(fetchCtx, job.Repository, *job.PullRequest, job.CommitSHA)
+			fetchCancel()
 			job.ContextFiles = sanitizeWebhookContextFiles(contextFiles)
 		}
 		reserved := false
@@ -299,8 +347,15 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 				writeError(w, http.StatusConflict, "lifecycle_capacity_exceeded", err.Error())
 				return
 			}
-			// A conflicting delivery key is permanent; downstream failures are retryable.
+			// A conflicting delivery key is permanent unless the conflict came
+			// from a concurrent replay whose fail-open context fetch differed.
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
+				if config.ContextFetcher != nil {
+					if existing, ok := lookupDuplicateWebhookJob(o, job, config.TenantID); ok {
+						writeJSON(w, http.StatusOK, existing)
+						return
+					}
+				}
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 				return
 			}
@@ -374,7 +429,7 @@ func githubWebhookConfigFromEnv() GitHubWebhookConfig {
 	if ctxCfg.Enabled {
 		if token := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TOKEN")); token != "" {
 			apiBase := defaultGitHubAppAPIBase
-			if rawBase := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_APP_API_BASE")); rawBase != "" {
+			if rawBase := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_API_BASE")); rawBase != "" {
 				if validated, err := validateGitHubAppAPIBase(rawBase); err == nil {
 					apiBase = validated
 				} else {

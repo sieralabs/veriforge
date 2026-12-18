@@ -2868,6 +2868,10 @@ index 1111111..2222222 100644
 
 	runCase := func(t *testing.T, enabled bool) (ReviewJob, int32) {
 		t.Helper()
+		t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_MAX_FILES", "")
+		t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_MAX_FILE_BYTES", "")
+		t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_MAX_TOTAL_BYTES", "")
+		t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_TIMEOUT", "")
 		if !enabled {
 			t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_ENABLED", "false")
 		} else {
