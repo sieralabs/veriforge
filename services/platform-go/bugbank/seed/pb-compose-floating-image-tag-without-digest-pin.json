@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "pb-compose-floating-image-tag-without-digest-pin",
+  "bank": "production",
+  "language": "YAML",
+  "class": "compose-floating-image-tag-without-digest-pin",
+  "category": "security",
+  "trigger": "Deployment manifest pulls external container image via mutable floating tag without digest",
+  "guard_missing": "Pin external container images with immutable @sha256:<digest>",
+  "root_cause": "Floating tags (:latest, :server) silently pull unreviewed or tampered builds on redeploy.",
+  "example": "services:\n  reranker:\n    image: ghcr.io/org/llama.cpp:server",
+  "fix_example": "Pin image by digest: image: ghcr.io/org/llama.cpp:server@sha256:<64-hex>",
+  "trap": "Image specifies an immutable @sha256:<64-hex> digest or builds locally from pinned base",
+  "base_severity": "medium",
+  "elevate_on": [
+    "docker",
+    "compose",
+    "image",
+    "staging",
+    "prod",
+    "deploy"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "pr_number": 189,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-06b4d3440eb752f91b76319b part 2: adjudicated valid missed-bug (floating container image tag without SHA-256 digest pin), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "security",
+      "yaml"
+    ]
+  }
+}

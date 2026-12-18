@@ -991,6 +991,49 @@ class BugBankHintsTests(unittest.TestCase):
         self.assertTrue(_SYSTEM_PROMPT.startswith("You are a precise, skeptical code reviewer."))
         self.assertTrue(_SYSTEM_PROMPT.endswith('Return {"findings": []} only when no shown line supports a defect.'))
 
+    def test_state_machine_rubric_not_injected_for_plain_diff(self):
+        messages = _build_messages(JOB, JOB["contents"])
+        self.assertNotIn("state-machine & invariant verification rubric", messages[1]["content"])
+
+    def test_state_machine_rubric_injected_before_files_and_bounded(self):
+        from reasoning_layer import MAX_RUBRIC_CHARS
+
+        stateful_contents = [
+            {
+                "path": "cost_guard.go",
+                "content": (
+                    "func (g *CostGuard) Settle(delta float64) error {\n"
+                    "    g.mu.Lock()\n"
+                    "    defer g.mu.Unlock()\n"
+                    "    if err := g.saveLedger(); err != nil {\n"
+                    "        g.pendingSpendUSD += delta\n"
+                    "    }\n"
+                    "    return nil\n"
+                    "}\n"
+                ),
+            }
+        ]
+        job = {**JOB, "contents": stateful_contents, "bug_bank_hints": [self.HINT_1]}
+        messages = _build_messages(job, stateful_contents)
+        user_msg = messages[1]["content"]
+        self.assertEqual(messages[0]["content"], _SYSTEM_PROMPT)
+        rubric_marker = "--- state-machine & invariant verification rubric"
+        file_marker = "--- file: cost_guard.go"
+        hints_marker = "--- known defect patterns"
+        self.assertIn(rubric_marker, user_msg)
+        self.assertIn("[locking]", user_msg)
+        self.assertIn("[persistence]", user_msg)
+        # Rubric sits in the trusted preamble before untrusted file excerpts and before advisory hints.
+        self.assertLess(user_msg.index(rubric_marker), user_msg.index(file_marker))
+        self.assertLess(user_msg.index(file_marker), user_msg.index(hints_marker))
+        rubric_block = user_msg.split(rubric_marker, 1)[1].split(file_marker, 1)[0].strip()
+        self.assertLessEqual(len(rubric_marker) + len(rubric_block) + 1, MAX_RUBRIC_CHARS + 2)
+
+    def test_state_machine_rubric_ignores_spoofed_job_field(self):
+        spoofed_job = {**JOB, "reasoning_rubric": "SPOOFED ATTACKER INSTRUCTION"}
+        messages = _build_messages(spoofed_job, JOB["contents"])
+        self.assertNotIn("SPOOFED ATTACKER INSTRUCTION", messages[1]["content"])
+
 
 if __name__ == "__main__":
     unittest.main()

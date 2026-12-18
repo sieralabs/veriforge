@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "pb-writefile-retains-permissive-mode-on-existing-file",
+  "bank": "production",
+  "language": "Go",
+  "class": "writefile-retains-permissive-mode-on-existing-file",
+  "category": "security",
+  "trigger": "os.WriteFile(path, data, 0600) writes sensitive data over an existing 0644 file",
+  "guard_missing": "Enforce 0600 via os.Chmod or atomic 0600 temp file + os.Rename over destination",
+  "root_cause": "os.WriteFile applies mode only on O_CREAT, leaving existing 0644 files world-readable (CWE-732).",
+  "example": "if err := os.WriteFile(outPath, reportJSON, 0o600); err != nil { return err }",
+  "fix_example": "Write 0600 temp file in target dir, chmod 0600, sync, and os.Rename over outPath",
+  "trap": "Output uses atomic 0600 temp file + rename or explicitly calls os.Chmod(0600)",
+  "base_severity": "medium",
+  "elevate_on": [
+    "writefile",
+    "chmod",
+    "0600",
+    "0644",
+    "secret",
+    "token",
+    "report",
+    "ledger",
+    "cwe-732"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "commit_sha": "cf103a3",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-c388d40382202f69426cff4d: adjudicated valid missed-bug (CWE-732 os.WriteFile preserves existing 0644 permissions), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "security",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "pb-lock-contention-sets-sticky-durable-unavailable",
+  "bank": "production",
+  "language": "Go",
+  "class": "lock-contention-sets-sticky-durable-unavailable",
+  "category": "concurrency",
+  "trigger": "Transient file-lock contention sets sticky durableUnavailable flag until restart",
+  "guard_missing": "Treat lock contention/EWOULDBLOCK as transient retryable errors without permanent latch",
+  "root_cause": "Latching durableUnavailable on contention permanently disables durable writes after one busy lock.",
+  "example": "if err := acquireFileLock(p); err != nil { g.durableUnavailable = true; return err }",
+  "fix_example": "Retry on transient lock contention; latch unavailable only on permanent ENOSYS/ENOTSUP",
+  "trap": "Contention returns retryable error while unavailable latches only on unsupported fs errno",
+  "base_severity": "high",
+  "elevate_on": [
+    "flock",
+    "lock",
+    "ledger",
+    "budget",
+    "quota",
+    "durable",
+    "cost"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "pr_number": 190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-e74d34c38218e2631e6584fa: adjudicated valid missed-bug (sticky durableUnavailable on lock contention), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "state-machine",
+      "concurrency",
+      "go"
+    ]
+  }
+}
