@@ -444,8 +444,8 @@ describe('mountTriagePage live UI and CRUD flows', () => {
       const sevSrLabels = root.findAll((el) => el.className.includes('vf-triage-sr-only'))
       expect(sevSrLabels.map((el) => el.textContent)).toEqual([
         'Critical severity',
-        'High severity',
-        'Medium severity',
+        'Major severity',
+        'Minor severity',
       ])
       const statusTexts = root.findAll((el) => el.className.includes('vf-triage-status-text'))
       expect(statusTexts).toHaveLength(3)

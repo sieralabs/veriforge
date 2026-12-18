@@ -113,12 +113,13 @@ type reviewWorker struct {
 // every kept finding's citation was verified against the dispatched content,
 // and Dropped counts the findings whose citation did not verify.
 type analysisOutcome struct {
-	findings    []ReviewFinding
-	modelStatus string
-	model       string
-	coverage    *openReviewCoverage
-	citations   citationStats
-	bugBank     *BugBankMetadata
+	findings       []ReviewFinding
+	modelStatus    string
+	model          string
+	coverage       *openReviewCoverage
+	citations      citationStats
+	bugBank        *BugBankMetadata
+	bugBankEntries []bugbank.RetrievedEntry
 }
 
 type pendingFinish struct {
@@ -447,7 +448,7 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // scan, and a cancellation aborts it with the context error so the job
 // fails instead of completing with partially verified findings.
 func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
-	jobWithHints, bugBankMeta := w.attachBugBankHints(job)
+	jobWithHints, bugBankMeta, bugBankEntries := w.attachBugBankHintsWithEntries(job)
 	if len(jobWithHints.ContextFiles) > 0 {
 		jobWithHints.ContextFiles = maskedReviewContents(jobWithHints.ContextFiles)
 	}
@@ -466,6 +467,7 @@ func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysis
 		// maxAIForwardedBytes, drop the hints safely rather than failing the
 		// review.
 		bugBankMeta = nil
+		bugBankEntries = nil
 		jobFallback := job
 		jobFallback.ContextFiles = nil
 		jobFallback.DiffContext = ""
@@ -507,7 +509,7 @@ func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysis
 		// analyze call.
 		return analysisOutcome{}, err
 	}
-	return analysisOutcome{findings: findings, modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model), citations: citations, bugBank: bugBankMeta}, nil
+	return analysisOutcome{findings: findings, modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model), citations: citations, bugBank: bugBankMeta, bugBankEntries: bugBankEntries}, nil
 }
 
 // decodeAIAnalysisResponse reads at most maxAIResponseBytes+1 bytes,

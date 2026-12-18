@@ -734,7 +734,7 @@ index 1111111..2222222 100644
 		t.Fatalf("expected comment to start with marker %q, got:\n%s", expectedMarker, comment)
 	}
 	for _, want := range []string{
-		"[HIGH]",
+		"[MAJOR]",
 		"`app.go:3`",
 		"Debug println left in production path",
 		"https://veriforge.example.com/v1/open/reviews/" + expectedJob.JobID,
@@ -1264,14 +1264,14 @@ func TestGitHubAppCommentFormatting(t *testing.T) {
 		if strings.Contains(body, "https://evil.example)") && !strings.Contains(body, `https://evil.example\)`) {
 			t.Fatalf("unescaped markdown link closing paren survived:\n%s", body)
 		}
-		if !strings.Contains(body, "1. **[INFO]** `auth.go:10` — ") {
-			t.Fatalf("expected injected severity to fall back to INFO, got:\n%s", body)
+		if !strings.Contains(body, "1. **[NITPICK]** `auth.go:10` — ") {
+			t.Fatalf("expected injected severity to fall back to NITPICK, got:\n%s", body)
 		}
 		if !strings.Contains(body, "2. **[CRITICAL]** `db.go:20` — ") {
 			t.Fatalf("expected whitelisted Critical severity to render CRITICAL, got:\n%s", body)
 		}
-		if !strings.Contains(body, "3. **[INFO]** `util.go:30` — low-level check") {
-			t.Fatalf("expected unknown severity 'warn' -> INFO and internal hyphen preserved, got:\n%s", body)
+		if !strings.Contains(body, "3. **[NITPICK]** `util.go:30` — low-level check") {
+			t.Fatalf("expected unknown severity 'warn' -> NITPICK and internal hyphen preserved, got:\n%s", body)
 		}
 		expectedEscaped := `\- \[click me\]\(https://evil.example\) \` + "`code\\`" + ` \*bold\* \_ital\_ \# heading \> quote \<img src=x\> \\\[bypass\]\(https://evil.example\) use-after-free`
 		if !strings.Contains(body, expectedEscaped) {

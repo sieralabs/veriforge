@@ -3,6 +3,8 @@ package main
 import (
 	"sort"
 	"strings"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 // Chunk findings aggregation merges the per-chunk results of an automatic
@@ -87,13 +89,14 @@ type chunkSpanRef struct {
 // actually used (a failed chunk's findings and counts are discarded
 // together).
 type chunkResult struct {
-	Index     int
-	Spans     []chunkSpanRef
-	Findings  []ReviewFinding
-	Failed    bool
-	Failure   string
-	Citations citationStats
-	BugBank   *BugBankMetadata
+	Index          int
+	Spans          []chunkSpanRef
+	Findings       []ReviewFinding
+	Failed         bool
+	Failure        string
+	Citations      citationStats
+	BugBank        *BugBankMetadata
+	BugBankEntries []bugbank.RetrievedEntry
 }
 
 // chunkCoverageSummary reports how completely the chunks covered the diff.

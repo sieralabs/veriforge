@@ -362,12 +362,20 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 // similarity floor (or when disabled/empty), it leaves job unchanged and
 // returns nil metadata.
 func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMetadata) {
+	enriched, meta, _ := w.attachBugBankHintsWithEntries(job)
+	return enriched, meta
+}
+
+// attachBugBankHintsWithEntries is attachBugBankHints plus the full in-memory
+// retrieved entries (including optional base_severity and elevate_on metadata)
+// used by the deterministic post-citation severity calibrator.
+func (w *reviewWorker) attachBugBankHintsWithEntries(job ReviewJob) (ReviewJob, *BugBankMetadata, []bugbank.RetrievedEntry) {
 	if len(job.Contents) == 0 {
-		return job, nil
+		return job, nil, nil
 	}
 	retriever := w.currentBugBankRetriever()
 	if retriever == nil || retriever.EntryCount() == 0 {
-		return job, nil
+		return job, nil, nil
 	}
 	items := make([]bugbank.QueryItem, len(job.Contents))
 	for i, item := range job.Contents {
@@ -379,7 +387,7 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 	}
 	res := retriever.Retrieve(items)
 	if len(res.Entries) == 0 {
-		return job, nil
+		return job, nil, nil
 	}
 	hints := make([]BugBankHint, len(res.Entries))
 	traced := make([]BugBankInjectedEntry, len(res.Entries))
@@ -405,5 +413,5 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 	return job, &BugBankMetadata{
 		Assisted: true,
 		Entries:  traced,
-	}
+	}, res.Entries
 }

@@ -645,6 +645,19 @@ function copyTextToClipboard(
   }
 }
 
+const SEVERITY_DISPLAY_LABELS: Readonly<Record<string, string>> = {
+  critical: 'Critical',
+  high: 'Major',
+  medium: 'Minor',
+  low: 'Trivial',
+  info: 'Nitpick',
+}
+
+export function formatSeverityLabel(severity: string): string {
+  const key = String(severity || '').trim().toLowerCase()
+  return SEVERITY_DISPLAY_LABELS[key] ?? (severity || 'Nitpick')
+}
+
 function findingCard(
   finding: OpenReviewFinding,
   result: OpenReviewResult,
@@ -655,7 +668,12 @@ function findingCard(
   top.append(el('h3', finding.title || 'Untitled finding'))
   const tags = el('div', undefined, 'finding-tags')
   findingBadges(finding).forEach((text) =>
-    tags.append(badge(text, text === 'citation verified' ? 'citation-verified' : `severity-${text}`)),
+    tags.append(
+      badge(
+        text === 'citation verified' ? text : formatSeverityLabel(text),
+        text === 'citation verified' ? 'citation-verified' : `severity-${text}`,
+      ),
+    ),
   )
   top.append(tags)
   article.append(top)

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 // Automatic large-diff chunking integration. These knobs wire the
@@ -1168,12 +1170,21 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 	// describe verification events, not the final deduplicated list.)
 	citations := citationStats{}
 	var chunkBugBanks []*BugBankMetadata
+	var chunkBugBankEntries []bugbank.RetrievedEntry
+	seenBugBankEntryID := make(map[string]struct{})
 	for _, result := range results {
 		if !result.Failed {
 			citations.Verified += result.Citations.Verified
 			citations.Dropped += result.Citations.Dropped
 			if result.BugBank != nil {
 				chunkBugBanks = append(chunkBugBanks, result.BugBank)
+			}
+			for _, entry := range result.BugBankEntries {
+				if _, dup := seenBugBankEntryID[entry.ID]; dup {
+					continue
+				}
+				seenBugBankEntryID[entry.ID] = struct{}{}
+				chunkBugBankEntries = append(chunkBugBankEntries, entry)
 			}
 		}
 	}
@@ -1196,6 +1207,7 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 			return analysisOutcome{coverage: &coverage}, fmt.Errorf("deterministic CSS check failed: %w", detErr)
 		}
 	}
+	findings = calibrateAndSortFindings(findings, job.Contents, chunkBugBankEntries)
 
 	anyHTTP := false
 	for _, execution := range executions {
@@ -1245,6 +1257,7 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 	// failed above discards its findings and its counts together.
 	result.Citations = outcome.citations
 	result.BugBank = cloneBugBankMetadata(outcome.bugBank)
+	result.BugBankEntries = outcome.bugBankEntries
 	result.Findings = remapChunkFindingsToAliases(outcome.findings, chunk, aliases)
 	return result, execution
 }
@@ -1302,6 +1315,7 @@ func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) (analysisOutc
 				return analysisOutcome{}, err
 			}
 		}
+		outcome.findings = calibrateAndSortFindings(outcome.findings, job.Contents, outcome.bugBankEntries)
 		return outcome, nil
 	}
 	return w.analyzeChunked(ctx, job, nil)
@@ -1354,6 +1368,9 @@ func (w *reviewWorker) analyzeClaimed(ctx context.Context, claimed claimedJob) (
 			if ctxErr := jobCtx.Err(); ctxErr != nil && ctx.Err() == nil {
 				return analysisOutcome{}, fmt.Errorf("analyze canceled: %w", ctxErr)
 			}
+		}
+		if err == nil {
+			outcome.findings = calibrateAndSortFindings(outcome.findings, job.Contents, outcome.bugBankEntries)
 		}
 		return outcome, err
 	}
