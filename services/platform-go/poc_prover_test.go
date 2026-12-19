@@ -181,7 +181,7 @@ func TestPocProverProvenUnprovenInconclusiveAndRedaction(t *testing.T) {
 		// Extract the server-generated per-run canary from the uploaded PoC script
 		// (supporting both contiguous VF_POC_CANARY_<16-hex> and split c_a/c_b JSON fields).
 		canaryFullRe := regexp.MustCompile(`VF_POC_CANARY_[0-9a-f]{16}`)
-		canarySplitRe := regexp.MustCompile(`\\?"c_a\\?":\\?"([^"\\]+)\\?".*\\?"c_b\\?":\\?"([^"\\]+)\\?"`)
+		canarySplitRe := regexp.MustCompile(`(?s)\\?"c_a\\?"\s*:\s*\\?"([^"\\]+)\\?"[^}]*?\\?"c_b\\?"\s*:\s*\\?"([^"\\]+)\\?"`)
 		var canary string
 		for _, f := range runReq.Files {
 			if f.Path == runReq.Entrypoint {

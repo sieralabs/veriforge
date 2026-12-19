@@ -965,9 +965,19 @@ if "sql" in title_l or "$wpdb->" in clean_line:
     # Strip safe $wpdb table-name properties before checking for dynamic user variables.
     sql_args = re.sub(r"\{?\$wpdb->(?:prefix|base_prefix|posts|postmeta|options|users|usermeta|comments|commentmeta|terms|term_taxonomy|term_relationships|links)\}?", "", call_window)
     # Only pure numeric casts/functions (intval/absint/floatval/(int)/(float)) are safe in unquoted SQL contexts.
-    stripped_num_casts = re.sub(r"\b(?:intval|absint|floatval)\s*\([^)]*\)", "", sql_args)
-    if re.search(r"\b(?:intval|absint|floatval)\s*\(", call_window) and not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", stripped_num_casts):
-        print("Query input is numeric-sanitized via intval/absint/floatval.")
+    def _strip_numeric_sanitizers(expr: str) -> str:
+        expr = re.sub(r"\((?:int|integer|float|double)\)\s*\$[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]+\])*", "", expr)
+        # Iteratively peel balanced intval/absint/floatval(...) calls from innermost out.
+        for _ in range(4):
+            nxt = re.sub(r"\b(?:intval|absint|floatval)\s*\([^()]*\)", "", expr)
+            if nxt == expr:
+                break
+            expr = nxt
+        return expr
+
+    stripped_num_casts = _strip_numeric_sanitizers(sql_args)
+    if re.search(r"\b(?:intval|absint|floatval)\s*\(|\((?:int|integer|float|double)\)", call_window) and not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", stripped_num_casts):
+        print("Query input is numeric-sanitized via intval/absint/floatval/cast.")
         print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_numeric_sanitization")
         sys.exit(10)
     non_wpdb_vars = re.findall(r"\$([A-Za-z_][A-Za-z0-9_]*)", re.sub(r"\$wpdb->[A-Za-z_]+", "", stripped_num_casts))
@@ -977,12 +987,14 @@ if "sql" in title_l or "$wpdb->" in clean_line:
         if v in ("_GET", "_POST", "_REQUEST", "_COOKIE"):
             unsanitized_var = True
             break
-        # Inspect the LAST assignment to $v before the sink; .= or non-numeric assignment stays unsanitized.
-        assigns = list(re.finditer(rf"\${re.escape(v)}\s*(\.?=)\s*([^;\n]+)", pre_sink_body))
-        if assigns:
-            last_op, last_rhs = assigns[-1].group(1), assigns[-1].group(2).strip()
-            if last_op == "=" and re.match(r"^(?:\(int\)|\(float\)|intval\s*\(|absint\s*\(|floatval\s*\()", last_rhs):
-                continue
+        # Require EVERY assignment to $v before the sink (ignoring ==/!=/<=/>=) to be
+        # a complete pure-numeric expression with no concatenation or untrusted branch.
+        assigns = list(re.finditer(rf"\${re.escape(v)}\s*(\.?=)(?!=)\s*([^;]+);", pre_sink_body))
+        if assigns and all(
+            a.group(1) == "=" and _strip_numeric_sanitizers(a.group(2).strip()).strip() == ""
+            for a in assigns
+        ):
+            continue
         unsanitized_var = True
         break
     if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", call_window) and unsanitized_var:
