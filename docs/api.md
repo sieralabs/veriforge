@@ -491,7 +491,7 @@ allowlists are deliberately not reported. The scan is a heuristic pattern
 check, not a dataflow analysis or a SAST tool: it can miss flows it does not
 model (for example a dangerous value built in one statement and used in
 another) and can over-report intentional configurations. An empty result is
-not proof that source is safe. Rule findings are capped at 200 per scan,
+not proof that source is safe. Scan findings are capped at 200 per scan,
 with an explicit incomplete-scan finding when the cap is reached.
 
 ## Open coding workspace and isolated sandbox

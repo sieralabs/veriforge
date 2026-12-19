@@ -152,7 +152,9 @@ pub const RULES: &[RuleSpec] = &[
     },
 ];
 
-const MAX_RULE_FINDINGS: usize = 200;
+/// Ordinary findings cap shared by both scan producers; an explicit
+/// incomplete-scan finding may follow it.
+pub const MAX_SCAN_FINDINGS: usize = 200;
 
 const REQUEST_SOURCE_MARKERS: &[&str] = &[
     "request.args",
@@ -199,6 +201,7 @@ const SECURITY_CONTEXT_MARKERS: &[&str] = &[
 ];
 
 struct Statement {
+    line: usize,
     code: String,
     raw: String,
     lower_code: String,
@@ -210,8 +213,8 @@ struct Statement {
 struct FileContext {
     python: bool,
     javascript: bool,
-    has_body_limit: bool,
-    has_object_input_filter: bool,
+    has_global_body_limit: bool,
+    filtered_receivers: Vec<String>,
 }
 
 fn severity_for(rule_id: &str) -> &'static str {
@@ -313,11 +316,11 @@ fn has_call(lower_code: &str, needle: &str) -> bool {
 /// The argument text of the first call matching `needle`, as aligned
 /// (code, raw) slices. The code view has string contents blanked, so its
 /// parentheses are reliable for finding the matching close paren.
-fn call_segment<'a>(statement: &'a Statement, needle: &str) -> Option<(&'a str, &'a str)> {
-    let position = call_positions(&statement.lower_code, needle)
+fn call_segments<'a>(statement: &'a Statement, needle: &str) -> Vec<(&'a str, &'a str)> {
+    call_positions(&statement.lower_code, needle)
         .into_iter()
-        .next()?;
-    call_segment_at(statement, needle, position)
+        .filter_map(|position| call_segment_at(statement, needle, position))
+        .collect()
 }
 
 fn call_segment_at<'a>(
@@ -406,11 +409,15 @@ fn is_dynamic(code: &str, raw: &str) -> bool {
     if raw_trimmed.contains("${") {
         return true;
     }
-    // Python f-string with a replacement field.
-    if (lower_raw.starts_with("f\"") || lower_raw.starts_with("f'"))
-        && raw_trimmed.contains('{')
-        && has_identifier(code)
-    {
+    // Python f-string with a replacement field, including rf/fr prefixes.
+    let fstring_prefix = {
+        let prefix: String = lower_raw
+            .chars()
+            .take_while(|c| matches!(c, 'r' | 'b' | 'u' | 'f'))
+            .collect();
+        prefix.contains('f') && lower_raw[prefix.len()..].starts_with(['"', '\''])
+    };
+    if fstring_prefix && raw_trimmed.contains('{') && has_identifier(code) {
         return true;
     }
     let lower_code = code.to_ascii_lowercase();
@@ -422,7 +429,7 @@ fn is_dynamic(code: &str, raw: &str) -> bool {
     let literal_text = {
         let prefix_len = raw_trimmed
             .chars()
-            .take_while(|c| matches!(c, 'r' | 'R' | 'b' | 'B' | 'u' | 'U'))
+            .take_while(|c| matches!(c, 'r' | 'R' | 'b' | 'B' | 'u' | 'U' | 'f' | 'F'))
             .map(char::len_utf8)
             .sum::<usize>();
         if prefix_len > 0 && prefix_len <= 2 && raw_trimmed[prefix_len..].starts_with(['"', '\'']) {
@@ -498,7 +505,15 @@ fn has_security_context(statement: &Statement) -> bool {
 }
 
 fn check_sql_injection(statement: &Statement) -> bool {
-    let raw = &statement.lower_raw;
+    let raw_owned = statement
+        .lower_raw
+        .replace("\\n", " ")
+        .replace("\\t", " ")
+        .replace("\\r", " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let raw = &raw_owned;
     let sql_shape = (raw.contains("select ") && raw.contains(" from "))
         || raw.contains("insert into ")
         || (raw.contains("update ") && raw.contains(" set "))
@@ -522,7 +537,7 @@ fn check_sql_injection(statement: &Statement) -> bool {
         "prepare(",
         "raw(",
     ] {
-        if let Some((code, raw_arg)) = call_segment(statement, needle) {
+        for (code, raw_arg) in call_segments(statement, needle) {
             let (code, raw_arg) = first_argument(code, raw_arg);
             if is_dynamic(code, raw_arg) {
                 return true;
@@ -530,13 +545,25 @@ fn check_sql_injection(statement: &Statement) -> bool {
         }
     }
     // Assignment to a query-named variable built from a runtime value.
-    let query_target = identifiers(&statement.lower_code)
-        .iter()
-        .any(|token| matches!(*token, "query" | "sql" | "statement" | "sqltext"));
+    let query_target = identifiers(&statement.lower_code).iter().any(|token| {
+        matches!(*token, "query" | "sql" | "statement" | "sqltext")
+            || token.ends_with("_query")
+            || token.starts_with("query_")
+            || token.contains("sql")
+    });
     if query_target {
         if let Some(equal) = statement.code.find('=') {
+            let rhs_code = &statement.code[equal + 1..];
+            let rhs_lower = rhs_code.to_ascii_lowercase();
+            // Storing a query result is not constructing SQL text; the sink
+            // call itself was already checked above.
+            let stores_result = contains_any(
+                &rhs_lower,
+                &["execute(", "query(", "exec(", "prepare(", "raw("],
+            ) && !rhs_lower.contains("sprintf(");
             if !statement.code[equal..].starts_with("==")
-                && is_dynamic(&statement.code[equal + 1..], &statement.raw[equal + 1..])
+                && !stores_result
+                && is_dynamic(rhs_code, &statement.raw[equal + 1..])
             {
                 return true;
             }
@@ -552,7 +579,7 @@ fn check_command_injection(statement: &Statement, context: &FileContext) -> bool
         "execsync(",
         "child_process.exec(",
     ] {
-        if let Some((code, raw)) = call_segment(statement, needle) {
+        for (code, raw) in call_segments(statement, needle) {
             let (code, raw) = first_argument(code, raw);
             if is_dynamic(code, raw) {
                 return true;
@@ -561,6 +588,10 @@ fn check_command_injection(statement: &Statement, context: &FileContext) -> bool
     }
     // subprocess / spawn with an explicit shell and a dynamic command.
     if (statement.lower_code.contains("subprocess.")
+        || (context.python
+            && ["run(", "popen(", "call(", "check_output(", "check_call("]
+                .iter()
+                .any(|needle| has_call(&statement.lower_code, needle)))
         || has_call(&statement.lower_code, "spawn(")
         || has_call(&statement.lower_code, "spawnsync(")
         || has_call(&statement.lower_code, "execfile("))
@@ -576,8 +607,13 @@ fn check_command_injection(statement: &Statement, context: &FileContext) -> bool
             "spawn(",
             "spawnsync(",
             "execfile(",
+            "run(",
+            "popen(",
+            "call(",
+            "check_output(",
+            "check_call(",
         ] {
-            if let Some((code, raw)) = call_segment(statement, needle) {
+            for (code, raw) in call_segments(statement, needle) {
                 let arguments = split_top_level(code, raw, b',');
                 // The command itself (first argument) and, for spawn-style
                 // APIs, the argument array (second argument). Option values
@@ -599,7 +635,7 @@ fn check_command_injection(statement: &Statement, context: &FileContext) -> bool
     }
     // Java: Runtime.exec with a built string, or ProcessBuilder via sh -c.
     if statement.lower_code.contains("runtime") && statement.lower_code.contains(".exec(") {
-        if let Some((code, raw)) = call_segment(statement, "exec(") {
+        for (code, raw) in call_segments(statement, "exec(") {
             let (code, raw) = first_argument(code, raw);
             if is_dynamic(code, raw) {
                 return true;
@@ -610,11 +646,13 @@ fn check_command_injection(statement: &Statement, context: &FileContext) -> bool
         && (statement.lower_raw.contains("\"sh\"")
             || statement.lower_raw.contains("\"bash\"")
             || statement.lower_raw.contains("\"-c\""))
-        && call_segment(statement, "processbuilder(").is_some_and(|(code, _raw)| {
-            // String literals are blanked in the code view, so any remaining
-            // identifier is a runtime argument to the shell command.
-            has_identifier(code)
-        })
+        && call_segments(statement, "processbuilder(")
+            .iter()
+            .any(|(code, _raw)| {
+                // String literals are blanked in the code view, so any
+                // remaining identifier is a runtime argument.
+                has_identifier(code)
+            })
     {
         return true;
     }
@@ -638,29 +676,30 @@ fn check_command_injection(statement: &Statement, context: &FileContext) -> bool
 }
 
 fn check_code_injection(statement: &Statement, context: &FileContext) -> bool {
-    if let Some((code, raw)) = call_segment(statement, "eval(") {
+    for (code, raw) in call_segments(statement, "eval(") {
         let (code, raw) = first_argument(code, raw);
         if is_dynamic(code, raw) {
             return true;
         }
     }
     if context.python {
-        if let Some((code, raw)) = call_segment(statement, "exec(") {
-            let before_ok = call_positions(&statement.lower_code, "exec(")
-                .first()
-                .is_some_and(|position| !statement.code[..*position].trim_end().ends_with('.'));
-            if before_ok {
+        for position in call_positions(&statement.lower_code, "exec(") {
+            if statement.code[..position].trim_end().ends_with('.') {
+                continue;
+            }
+            if let Some((code, raw)) = call_segment_at(statement, "exec(", position) {
                 let (code, raw) = first_argument(code, raw);
                 if is_dynamic(code, raw) {
                     return true;
                 }
             }
         }
-        if let Some((code, raw)) = call_segment(statement, "compile(") {
-            if statement.lower_raw.contains("\"exec\"")
-                || statement.lower_raw.contains("'exec'")
-                || statement.lower_raw.contains("\"eval\"")
-                || statement.lower_raw.contains("'eval'")
+        for (code, raw) in call_segments(statement, "compile(") {
+            let lower_segment_raw = raw.to_ascii_lowercase();
+            if lower_segment_raw.contains("\"exec\"")
+                || lower_segment_raw.contains("'exec'")
+                || lower_segment_raw.contains("\"eval\"")
+                || lower_segment_raw.contains("'eval'")
             {
                 let (code, raw) = first_argument(code, raw);
                 if is_dynamic(code, raw) {
@@ -677,7 +716,7 @@ fn check_code_injection(statement: &Statement, context: &FileContext) -> bool {
         "render_template_string(",
         "from_string(",
     ] {
-        if let Some((code, raw)) = call_segment(statement, needle) {
+        for (code, raw) in call_segments(statement, needle) {
             let (code, raw) = first_argument(code, raw);
             if is_dynamic(code, raw) {
                 return true;
@@ -687,11 +726,76 @@ fn check_code_injection(statement: &Statement, context: &FileContext) -> bool {
     false
 }
 
+/// Argument text of every call matching `needle` inside aligned slices.
+fn segments_in<'a>(code: &'a str, raw: &'a str, needle: &str) -> Vec<(&'a str, &'a str)> {
+    let lower = code.to_ascii_lowercase();
+    let bytes = code.as_bytes();
+    call_matches(&lower, needle)
+        .into_iter()
+        .filter_map(|(_start, end)| {
+            let open = end - 1;
+            if bytes.get(open) != Some(&b'(') {
+                return None;
+            }
+            let mut depth = 0i64;
+            let mut close = code.len();
+            for (offset, &byte) in bytes.iter().enumerate().skip(open) {
+                match byte {
+                    b'(' | b'[' | b'{' => depth += 1,
+                    b')' | b']' | b'}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            close = offset;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Some((&code[open + 1..close], &raw[open + 1..close]))
+        })
+        .collect()
+}
+
+fn is_credential_literal(literal: &str) -> bool {
+    if literal.len() < 12 || literal.split_whitespace().count() > 2 {
+        return false;
+    }
+    if literal.chars().all(|c| literal.starts_with(c)) {
+        return false;
+    }
+    !contains_any(
+        &literal.to_ascii_lowercase(),
+        &[
+            "example",
+            "changeme",
+            "change-me",
+            "placeholder",
+            "your-",
+            "your_",
+            "xxx",
+            "dummy",
+            "sample",
+            "redacted",
+            "test-",
+            "test_",
+            "fake",
+            "${",
+            "<",
+            "http://",
+            "https://",
+        ],
+    )
+}
+
 fn check_hardcoded_secret(statement: &Statement) -> bool {
     // Known credential shapes anywhere in a literal. The value itself is
     // never copied into the finding message.
     for prefix in ["ghp_", "github_pat_", "sk_live_", "xoxb-", "xoxp-"] {
-        if let Some(position) = statement.raw.find(prefix) {
+        let mut search = 0;
+        while let Some(found) = statement.raw[search..].find(prefix) {
+            let position = search + found;
+            search = position + prefix.len();
             let tail = &statement.raw[position + prefix.len()..];
             let length = tail
                 .chars()
@@ -817,16 +921,34 @@ fn check_hardcoded_secret(statement: &Statement) -> bool {
         let value_raw = statement.raw[value_offset..].trim_start();
         let Some(quote) = value_raw.chars().next().filter(|c| matches!(c, '"' | '\'')) else {
             // Environment lookup with a long literal fallback credential.
-            let lower_value = value_raw.to_ascii_lowercase();
-            if contains_any(
-                &lower_value,
-                &["getenv", "environ", "process.env", "env::var"],
-            ) && literal_contents(value_raw).iter().any(|literal| {
+            // Only the fallback argument is checked, never the lookup key.
+            let value_code = statement.code[value_offset..].trim_start();
+            let mut fallback_literals: Vec<String> = Vec::new();
+            for needle in ["getenv(", "environ.get("] {
+                for (segment_code, segment_raw) in segments_in(value_code, value_raw, needle) {
+                    for (_arg_code, arg_raw) in split_top_level(segment_code, segment_raw, b',')
+                        .into_iter()
+                        .skip(1)
+                    {
+                        fallback_literals.extend(literal_contents(arg_raw));
+                    }
+                }
+            }
+            for needle in ["unwrap_or(", "unwrap_or_else("] {
+                for (segment_code, segment_raw) in segments_in(value_code, value_raw, needle) {
+                    let (_arg_code, arg_raw) = first_argument(segment_code, segment_raw);
+                    fallback_literals.extend(literal_contents(arg_raw));
+                }
+            }
+            for operator in ["||", "??", " or "] {
+                if let Some(position) = value_code.find(operator) {
+                    fallback_literals
+                        .extend(literal_contents(&value_raw[position + operator.len()..]));
+                }
+            }
+            if fallback_literals.iter().any(|literal| {
                 literal.len() >= 12
                     && literal.split_whitespace().count() <= 2
-                    && !literal
-                        .chars()
-                        .all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit())
                     && !contains_any(
                         &literal.to_ascii_lowercase(),
                         &["example", "changeme", "placeholder", "dummy", "sample"],
@@ -850,49 +972,46 @@ fn check_hardcoded_secret(statement: &Statement) -> bool {
                 literal.push(character);
             }
         }
-        if literal.len() < 12 {
-            continue;
+        if is_credential_literal(&literal) {
+            return true;
         }
-        if literal.split_whitespace().count() > 2 {
-            continue;
+    }
+    // Quoted dict/object keys are blanked in the code view, so scan the raw
+    // view for a secret-named key followed by a literal credential value.
+    for marker in SECRET_NAME_MARKERS {
+        for quote in ['"', '\''] {
+            let key = format!("{quote}{marker}{quote}");
+            let mut search = 0;
+            while let Some(found) = statement.lower_raw[search..].find(&key) {
+                let after_key = search + found + key.len();
+                let rest = statement.raw[after_key..].trim_start();
+                if let Some(value) = rest.strip_prefix(':').or_else(|| rest.strip_prefix('=')) {
+                    let value = value.trim_start();
+                    if let Some(value_quote) =
+                        value.chars().next().filter(|c| matches!(c, '"' | '\''))
+                    {
+                        let literal = value[value_quote.len_utf8()..]
+                            .split(value_quote)
+                            .next()
+                            .unwrap_or_default();
+                        if is_credential_literal(literal) {
+                            return true;
+                        }
+                    }
+                }
+                search = after_key;
+            }
         }
-        let lowered = literal.to_ascii_lowercase();
-        if contains_any(
-            &lowered,
-            &[
-                "example",
-                "changeme",
-                "change-me",
-                "placeholder",
-                "your-",
-                "your_",
-                "xxx",
-                "dummy",
-                "sample",
-                "redacted",
-                "test-",
-                "test_",
-                "fake",
-                "${",
-                "<",
-                "http://",
-                "https://",
-            ],
-        ) {
-            continue;
-        }
-        if literal.chars().all(|c| literal.starts_with(c)) {
-            continue;
-        }
-        return true;
     }
     false
 }
 
 fn check_tls_verification_disabled(statement: &Statement) -> bool {
-    let compact_raw = &statement.compact_raw;
+    // Identifier forms must be visible in the code view, so a label string
+    // such as "check_hostname=False" is not reported. Quoted-key forms are
+    // matched with their colon in the raw view for dict/object config.
     if contains_any(
-        compact_raw,
+        &statement.compact_code,
         &[
             "insecureskipverify:true",
             "insecureskipverify=true",
@@ -901,17 +1020,35 @@ fn check_tls_verification_disabled(statement: &Statement) -> bool {
             "check_hostname=false",
             "ssl_verify=false",
             "tls_verify=false",
-            "verify_mode=ssl.cert_none",
             "create_unverified_context",
         ],
     ) {
         return true;
     }
-    if compact_raw.contains("node_tls_reject_unauthorized")
-        && (compact_raw.contains("=0")
-            || compact_raw.contains(":\"0\"")
-            || compact_raw.contains(":'0'")
-            || compact_raw.contains("=\"0\""))
+    if contains_any(
+        &statement.compact_raw,
+        &[
+            "\"insecureskipverify\":true",
+            "'insecureskipverify':true",
+            "\"rejectunauthorized\":false",
+            "'rejectunauthorized':false",
+            "\"check_hostname\":false",
+            "'check_hostname':false",
+            "\"ssl_verify\":false",
+            "'ssl_verify':false",
+            "\"tls_verify\":false",
+            "'tls_verify':false",
+        ],
+    ) {
+        return true;
+    }
+    if statement
+        .lower_code
+        .contains("node_tls_reject_unauthorized")
+        && (statement.compact_raw.contains("=0")
+            || statement.compact_raw.contains(":\"0\"")
+            || statement.compact_raw.contains(":'0'")
+            || statement.compact_raw.contains("=\"0\""))
     {
         return true;
     }
@@ -937,7 +1074,7 @@ fn check_tls_verification_disabled(statement: &Statement) -> bool {
     }
     // Bare verify=False only with a TLS/HTTP client context, so JWT and
     // signature-verification parameters are not double-reported here.
-    compact_raw.contains("verify=false")
+    statement.compact_code.contains("verify=false")
         && !statement.lower_code.contains("jwt")
         && contains_any(
             &statement.lower_code,
@@ -998,7 +1135,7 @@ fn check_allow_any_authorization(statement: &Statement) -> bool {
 
 fn first_argument_has_request_source(statement: &Statement, needles: &[&str]) -> bool {
     for needle in needles {
-        if let Some((code, raw)) = call_segment(statement, needle) {
+        for (code, raw) in call_segments(statement, needle) {
             let (code, _raw) = first_argument(code, raw);
             let lower = code.to_ascii_lowercase();
             if REQUEST_SOURCE_MARKERS
@@ -1050,6 +1187,9 @@ fn check_ssrf_request_url(statement: &Statement) -> bool {
             "axios.head(",
             "axios.request(",
             "http.get(",
+            "https.get(",
+            "http.request(",
+            "https.request(",
             "http.post(",
             "http.head(",
             "reqwest::get(",
@@ -1077,6 +1217,11 @@ fn segment_has_sanitizer(code: &str) -> bool {
 /// not passed through a sanitizer, so `sanitize(a) + userHtml` is reported
 /// while `sanitize(userHtml)` is not.
 fn is_unsanitized_dynamic(code: &str, raw: &str) -> bool {
+    // Optional chaining is not a ternary; blank its '?' before splitting.
+    let code_owned = code.replace("?.", "..");
+    let raw_owned = raw.replace("?.", "..");
+    let code = &code_owned;
+    let raw = &raw_owned;
     let interpolations = raw.matches("${").count();
     if interpolations > 0 {
         let sanitizer_calls = identifiers(&code.to_ascii_lowercase())
@@ -1091,16 +1236,70 @@ fn is_unsanitized_dynamic(code: &str, raw: &str) -> bool {
             return true;
         }
     }
-    split_top_level(code, raw, b'+')
+    // Concatenated segments and conditional branches are evaluated
+    // separately, so `cond ? sanitize(a) : userHtml` is still reported.
+    let mut segments: Vec<(&str, &str)> = split_top_level(code, raw, b'+');
+    // Nullish coalescing operands both reach the sink; a ternary condition
+    // does not, so only its branches are kept.
+    segments = segments
         .iter()
-        .any(|(segment_code, segment_raw)| {
-            is_dynamic(segment_code, segment_raw) && !segment_has_sanitizer(segment_code)
+        .flat_map(|(segment_code, segment_raw)| {
+            if segment_code.contains("??") || segment_code.contains("||") {
+                let mut operands = Vec::new();
+                let mut rest_code = *segment_code;
+                let mut rest_raw = *segment_raw;
+                while let Some(position) = [rest_code.find("??"), rest_code.find("||")]
+                    .into_iter()
+                    .flatten()
+                    .min()
+                {
+                    operands.push((&rest_code[..position], &rest_raw[..position]));
+                    rest_code = &rest_code[position + 2..];
+                    rest_raw = &rest_raw[position + 2..];
+                }
+                operands.push((rest_code, rest_raw));
+                operands
+            } else {
+                let branches = split_top_level(segment_code, segment_raw, b'?');
+                if branches.len() > 1 {
+                    branches.into_iter().skip(1).collect::<Vec<_>>()
+                } else {
+                    branches
+                }
+            }
         })
+        .collect();
+    segments = segments
+        .iter()
+        .flat_map(|(segment_code, segment_raw)| split_top_level(segment_code, segment_raw, b':'))
+        .collect();
+    segments = segments
+        .iter()
+        .flat_map(|(segment_code, segment_raw)| {
+            // Python conditional expression: `sanitize(a) if cond else user`.
+            match segment_code.find(" else ") {
+                Some(position) => vec![
+                    (&segment_code[..position], &segment_raw[..position]),
+                    (
+                        &segment_code[position + " else ".len()..],
+                        &segment_raw[position + " else ".len()..],
+                    ),
+                ],
+                None => vec![(*segment_code, *segment_raw)],
+            }
+        })
+        .collect();
+    segments.iter().any(|(segment_code, segment_raw)| {
+        is_dynamic(segment_code, segment_raw) && !segment_has_sanitizer(segment_code)
+    })
 }
 
 fn check_xss_raw_html_sink(statement: &Statement) -> bool {
     for marker in [".innerhtml", ".outerhtml"] {
-        if let Some(position) = statement.lower_code.find(marker) {
+        let mut search = 0;
+        while let Some(found) = statement.lower_code[search..].find(marker) {
+            let position = search + found;
+            search = position + marker.len();
             let rest_code = &statement.code[position + marker.len()..];
             let rest_raw = &statement.raw[position + marker.len()..];
             if let Some(equal) = rest_code.find('=') {
@@ -1112,17 +1311,17 @@ fn check_xss_raw_html_sink(statement: &Statement) -> bool {
             }
         }
     }
-    if let Some((code, raw)) = call_segment(statement, "document.write(")
-        .or_else(|| call_segment(statement, "document.writeln("))
-    {
-        if split_top_level(code, raw, b',')
-            .iter()
-            .any(|(code, raw)| is_unsanitized_dynamic(code, raw))
-        {
-            return true;
+    for needle in ["document.write(", "document.writeln("] {
+        for (code, raw) in call_segments(statement, needle) {
+            if split_top_level(code, raw, b',')
+                .iter()
+                .any(|(code, raw)| is_unsanitized_dynamic(code, raw))
+            {
+                return true;
+            }
         }
     }
-    if let Some((code, raw)) = call_segment(statement, "insertadjacenthtml(") {
+    for (code, raw) in call_segments(statement, "insertadjacenthtml(") {
         // Second top-level argument is the HTML payload.
         let arguments = split_top_level(code, raw, b',');
         if let Some((code, raw)) = arguments.get(1) {
@@ -1142,7 +1341,7 @@ fn check_xss_raw_html_sink(statement: &Statement) -> bool {
             }
         }
     }
-    if let Some((code, raw)) = call_segment(statement, "bypasssecuritytrusthtml(") {
+    for (code, raw) in call_segments(statement, "bypasssecuritytrusthtml(") {
         let (code, raw) = first_argument(code, raw);
         if is_unsanitized_dynamic(code, raw) {
             return true;
@@ -1186,7 +1385,7 @@ fn check_xss_autoescape_disabled(statement: &Statement) -> bool {
         return true;
     }
     for needle in ["mark_safe(", "markup(", "template.html("] {
-        if let Some((code, raw)) = call_segment(statement, needle) {
+        for (code, raw) in call_segments(statement, needle) {
             let (code, raw) = first_argument(code, raw);
             if is_unsanitized_dynamic(code, raw) {
                 return true;
@@ -1196,14 +1395,32 @@ fn check_xss_autoescape_disabled(statement: &Statement) -> bool {
     // Jinja/Django |safe filter applied to a template variable.
     statement.raw.contains("{{")
         && statement.compact_raw.contains("|safe")
-        && !statement.raw.contains("{{ \"")
-        && !statement.raw.contains("{{\"")
-        && !statement.raw.contains("{{ '")
+        && !statement.compact_raw.contains("{{\"")
+        && !statement.compact_raw.contains("{{'")
+}
+
+fn receiver_before(lower_code: &str, position: usize) -> Option<String> {
+    let before = lower_code[..position].trim_end();
+    let before = before.strip_suffix('.').unwrap_or(before).trim_end();
+    let token: String = before
+        .chars()
+        .rev()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    if token.is_empty() {
+        None
+    } else {
+        Some(token)
+    }
 }
 
 fn check_unsafe_deserialization(statement: &Statement, context: &FileContext) -> bool {
     for needle in [
         "pickle.load(",
+        "unpickler(",
         "pickle.loads(",
         "dill.load(",
         "dill.loads(",
@@ -1211,18 +1428,38 @@ fn check_unsafe_deserialization(statement: &Statement, context: &FileContext) ->
         "marshal.loads(",
         "yaml.unsafe_load(",
         "unserialize(",
-        "readobject(",
         "xmldecoder(",
     ] {
         if has_call(&statement.lower_code, needle) {
-            if needle == "readobject(" && context.has_object_input_filter {
-                continue;
-            }
             return true;
         }
     }
-    if statement.lower_code.contains("objectinputstream") && !context.has_object_input_filter {
-        return true;
+    // A Java deserialization filter only protects the stream it is set on.
+    for position in call_positions(&statement.lower_code, "readobject(") {
+        let receiver = receiver_before(&statement.lower_code, position);
+        let filtered = receiver
+            .as_ref()
+            .is_some_and(|name| context.filtered_receivers.contains(name));
+        if !filtered {
+            return true;
+        }
+    }
+    if statement.lower_code.contains("objectinputstream")
+        && !statement.lower_code.contains("objectinputfilter")
+    {
+        // Suppress only when the assigned stream variable has a filter set
+        // on it elsewhere in the source.
+        let assigned = statement
+            .lower_code
+            .split('=')
+            .next()
+            .and_then(|before_equal| identifiers(before_equal).last().copied())
+            .filter(|name| !matches!(*name, "objectinputstream" | "var" | "final"));
+        let filtered = assigned
+            .is_some_and(|name| context.filtered_receivers.iter().any(|entry| entry == name));
+        if !filtered {
+            return true;
+        }
     }
     if statement.lower_code.contains("binaryformatter")
         && statement.lower_code.contains("deserialize")
@@ -1279,7 +1516,7 @@ fn check_weak_hash(statement: &Statement) -> bool {
         return true;
     }
     for needle in ["createhash(", "messagedigest.getinstance("] {
-        if let Some((_code, raw)) = call_segment(statement, needle) {
+        for (_code, raw) in call_segments(statement, needle) {
             let lower = raw.to_ascii_lowercase();
             if lower.contains("md5") || lower.contains("sha1") || lower.contains("sha-1") {
                 return true;
@@ -1386,23 +1623,20 @@ fn literal_contents(raw: &str) -> Vec<String> {
         let byte = bytes[index];
         if matches!(byte, b'"' | b'\'' | b'`') {
             let quote = byte;
-            let mut content = String::new();
+            let content_start = index + 1;
             index += 1;
             while index < bytes.len() {
                 let current = bytes[index];
                 if current == b'\\' && index + 1 < bytes.len() {
-                    content.push(current as char);
-                    content.push(bytes[index + 1] as char);
                     index += 2;
                     continue;
                 }
                 if current == quote {
                     break;
                 }
-                content.push(current as char);
                 index += 1;
             }
-            literals.push(content);
+            literals.push(raw[content_start..index.min(raw.len())].to_string());
         }
         index += 1;
     }
@@ -1495,36 +1729,91 @@ fn check_catastrophic_regex(statement: &Statement) -> bool {
 }
 
 fn check_unbounded_request_body(statement: &Statement, context: &FileContext) -> bool {
-    if context.has_body_limit {
+    if context.has_global_body_limit {
         return false;
     }
     let lower = &statement.lower_code;
     if (lower.contains("io.readall(") || lower.contains("ioutil.readall("))
         && lower.contains(".body")
+        && !lower.contains("limitreader")
     {
         return true;
     }
-    if lower.contains("request.get_data(") || lower.contains("request.stream.read(") {
+    if lower.contains("request.get_data(") {
         return true;
+    }
+    if lower.contains("request.stream.read(") {
+        // read(size) with an explicit bound is not an unbounded read.
+        let bounded =
+            call_segments(statement, "request.stream.read(")
+                .iter()
+                .all(|(code, _raw)| {
+                    let argument = code.trim();
+                    !argument.is_empty()
+                        && argument != "-1"
+                        && (argument.chars().next().is_some_and(|c| c.is_ascii_digit())
+                            || contains_any(
+                                &argument.to_ascii_lowercase(),
+                                &["max", "limit", "size", "cap"],
+                            ))
+                });
+        if !bounded {
+            return true;
+        }
     }
     false
 }
 
 fn check_unsafe_archive_extraction(statement: &Statement) -> bool {
-    let extraction = has_call(&statement.lower_code, "extractall(")
-        || statement.lower_code.contains(".extractall(")
-        || has_call(&statement.lower_code, "unpack_archive(");
-    if !extraction {
-        return false;
+    let mut segments = call_segments(statement, "extractall(");
+    segments.extend(call_segments(statement, "unpack_archive("));
+    for (code, raw) in segments {
+        let lower_code = code.to_ascii_lowercase();
+        if identifiers(&lower_code)
+            .iter()
+            .any(|token| matches!(*token, "safe_members" | "validated_members" | "data_filter"))
+        {
+            continue;
+        }
+        let mut safe_filter = false;
+        let mut search = 0;
+        while let Some(found) = lower_code[search..].find("filter") {
+            let position = search + found;
+            search = position + "filter".len();
+            let before_ok = position == 0
+                || !lower_code.as_bytes()[position - 1].is_ascii_alphanumeric()
+                    && lower_code.as_bytes()[position - 1] != b'_';
+            let after = &lower_code[position + "filter".len()..];
+            let after_trimmed = after.trim_start();
+            if !before_ok || !after_trimmed.starts_with('=') || after_trimmed.starts_with("==") {
+                continue;
+            }
+            let equal_offset = lower_code[position..].find('=').unwrap_or(0);
+            let value_raw = raw[position + equal_offset + 1..].trim_start();
+            if let Some(quote) = value_raw.chars().next().filter(|c| matches!(c, '"' | '\'')) {
+                let literal = value_raw[quote.len_utf8()..]
+                    .split(quote)
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                // "data" and "tar" are the safe built-in filters;
+                // "fully_trusted" disables extraction protections.
+                if matches!(literal.as_str(), "data" | "tar") {
+                    safe_filter = true;
+                } else {
+                    return true;
+                }
+            } else {
+                // A filter callable variable is assumed to validate members.
+                safe_filter = true;
+            }
+            break;
+        }
+        if !safe_filter {
+            return true;
+        }
     }
-    if statement.compact_code.contains("filter=")
-        || identifiers(&statement.lower_code).iter().any(|token| {
-            matches!(*token, "safe_members" | "data_filter") || token.starts_with("validated")
-        })
-    {
-        return false;
-    }
-    true
+    false
 }
 
 /// File-level CORS check: a wildcard origin and credentialed requests must
@@ -1536,7 +1825,7 @@ fn check_cors(uncommented: &str, findings: &mut Vec<ScanFinding>) {
         .map(|line| line.to_ascii_lowercase())
         .collect();
     let wildcard_line = |line: &str| {
-        line.contains('*')
+        (line.contains("\"*\"") || line.contains("'*'"))
             && (line.contains("access-control-allow-origin")
                 || line.contains("allow_origins")
                 || line.contains("allow-origin")
@@ -1590,34 +1879,132 @@ fn check_cors(uncommented: &str, findings: &mut Vec<ScanFinding>) {
     }
 }
 
+/// Physical line of the first construct matching a rule inside a possibly
+/// multiline statement, rather than the statement's first line.
+fn finding_line(statement: &Statement, rule_id: &str) -> usize {
+    let markers: &[&str] = match rule_id {
+        "sql-injection" => &["execute", "query", "exec", "prepare", "raw"],
+        "command-injection" => &["os.system", "os.popen", "subprocess", "spawn", "exec"],
+        "code-injection" => &[
+            "eval",
+            "exec",
+            "function",
+            "runin",
+            "render_template_string",
+        ],
+        "hardcoded-secret" => &[
+            "password", "secret", "api_key", "apikey", "token", "private",
+        ],
+        "tls-verification-disabled" => &[
+            "verify",
+            "rejectunauthorized",
+            "insecureskipverify",
+            "cert_none",
+            "check_hostname",
+            "curl",
+            "node_tls",
+        ],
+        "jwt-verification-disabled" => &["jwt"],
+        "allow-any-authorization" => &["allowany", "permitall"],
+        "open-redirect" => &["redirect"],
+        "xss-raw-html-sink" => &[
+            "innerhtml",
+            "outerhtml",
+            "document.write",
+            "insertadjacenthtml",
+            "dangerouslysetinnerhtml",
+            "bypasssecuritytrusthtml",
+            "v-html",
+        ],
+        "xss-autoescape-disabled" => &[
+            "mark_safe",
+            "markup",
+            "template.html",
+            "autoescape",
+            "|safe",
+        ],
+        "unsafe-deserialization" => &[
+            "pickle",
+            "dill",
+            "marshal",
+            "yaml",
+            "unserialize",
+            "readobject",
+            "objectinputstream",
+            "torch.load",
+            "binaryformatter",
+            "xmldecoder",
+        ],
+        "xxe-entity-resolution" => &["resolve_entities", "entity", "expandentity"],
+        "ssrf-request-url" => &["requests.", "httpx.", "urlopen", "fetch", "axios.", "http."],
+        "weak-hash-security-context" => &["md5", "sha1", "createhash", "messagedigest"],
+        "weak-random-security-context" => &["math.random", "random.", "mt_rand", "rand("],
+        "insecure-cipher" => &["ecb", "des", "rc4", "createcipher"],
+        "catastrophic-regex" => &["re.compile", "regexp", "pattern.compile", "preg_"],
+        "unbounded-request-body" => &["readall", "get_data", "stream.read"],
+        "unsafe-archive-extraction" => &["extractall", "unpack_archive"],
+        _ => &[],
+    };
+    let offset = markers
+        .iter()
+        .filter_map(|marker| {
+            statement
+                .lower_code
+                .find(marker)
+                .or_else(|| statement.lower_raw.find(marker))
+        })
+        .min();
+    match offset {
+        Some(offset) => {
+            statement.line
+                + statement.code[..offset.min(statement.code.len())]
+                    .bytes()
+                    .filter(|byte| *byte == b'\n')
+                    .count()
+        }
+        None => statement.line,
+    }
+}
+
 pub fn scan_security_rules(
     masked: &str,
     uncommented: &str,
     python: bool,
     javascript: bool,
     statements: Vec<(usize, usize, usize, usize, usize)>,
+    max_findings: usize,
 ) -> Vec<ScanFinding> {
     let lower_uncommented = uncommented.to_ascii_lowercase();
+    let lower_masked = masked.to_ascii_lowercase();
+    let mut filtered_receivers: Vec<String> = Vec::new();
+    let mut search = 0;
+    while let Some(found) = lower_masked[search..].find(".setobjectinputfilter(") {
+        let position = search + found;
+        if let Some(receiver) = receiver_before(&lower_masked, position) {
+            if !filtered_receivers.contains(&receiver) {
+                filtered_receivers.push(receiver);
+            }
+        }
+        search = position + 1;
+    }
     let context = FileContext {
         python,
         javascript,
-        has_body_limit: contains_any(
+        // Only global configuration or a MaxBytesReader wrapping the body
+        // protects reads beyond its own statement; an inline LimitReader
+        // is checked on the read statement itself.
+        has_global_body_limit: contains_any(
             &lower_uncommented,
-            &[
-                "limitreader",
-                "maxbytesreader",
-                "max_content_length",
-                "maxcontentlength",
-                "max_body",
-                "body_limit",
-            ],
+            &["max_content_length", "maxcontentlength", "maxbytesreader"],
         ),
-        has_object_input_filter: lower_uncommented.contains("objectinputfilter"),
+        filtered_receivers,
     };
     let mut findings: Vec<ScanFinding> = Vec::new();
-    check_cors(uncommented, &mut findings);
+    if max_findings > 0 {
+        check_cors(uncommented, &mut findings);
+    }
     'statements: for (line, start, end, _physical_start, _indent) in statements {
-        if findings.len() >= MAX_RULE_FINDINGS {
+        if findings.len() >= max_findings {
             findings.push(ScanFinding {
                 severity: "medium",
                 line,
@@ -1627,14 +2014,15 @@ pub fn scan_security_rules(
             });
             break;
         }
-        let code = masked[start..end].replace('\n', " ");
-        let raw = uncommented[start..end].replace('\n', " ");
+        let code = masked[start..end].to_owned();
+        let raw = uncommented[start..end].to_owned();
         if code.trim().is_empty() && raw.trim().is_empty() {
             continue;
         }
         let lower_code = code.to_ascii_lowercase();
         let lower_raw = raw.to_ascii_lowercase();
         let statement = Statement {
+            line,
             compact_code: compact(&lower_code),
             compact_raw: compact(&lower_raw),
             code,
@@ -1747,7 +2135,7 @@ pub fn scan_security_rules(
             ),
         ];
         for (rule_id, matched, detail) in checks {
-            if *matched && findings.len() >= MAX_RULE_FINDINGS {
+            if *matched && findings.len() >= max_findings {
                 findings.push(ScanFinding {
                     severity: "medium",
                     line,
@@ -1757,12 +2145,13 @@ pub fn scan_security_rules(
                 });
                 break 'statements;
             }
-            if *matched
-                && !findings
-                    .iter()
-                    .any(|existing| existing.line == line && existing.message.starts_with(rule_id))
-            {
-                findings.push(finding(rule_id, line, detail));
+            if *matched {
+                let report_line = finding_line(&statement, rule_id);
+                if !findings.iter().any(|existing| {
+                    existing.line == report_line && existing.message.starts_with(rule_id)
+                }) {
+                    findings.push(finding(rule_id, report_line, detail));
+                }
             }
         }
     }
@@ -2344,6 +2733,183 @@ mod tests {
     }
 
     #[test]
+    fn review_regressions_round_three() {
+        // Later calls to the same sink are evaluated.
+        assert_rule(
+            "def f(user_code):\n    return (eval(\"1+1\"), eval(user_code))\n",
+            "code-injection",
+        );
+        // F-string without replacement fields is a literal.
+        assert_no_rule(
+            "def f(cursor, user_id):\n    cursor.execute(f\"SELECT * FROM users WHERE id = ?\", (user_id,))\n",
+            "sql-injection",
+        );
+        // Storing a parameterized query result is not SQL construction.
+        assert_no_rule(
+            "def f(cursor, user_id):\n    query = cursor.execute(\"SELECT * FROM users WHERE id = ?\", (user_id,))\n    return query\n",
+            "sql-injection",
+        );
+        // Environment lookup key alone is not a fallback credential.
+        assert_no_rule(
+            "import os\napi_key = os.getenv(\"service_api_key\")\n",
+            "hardcoded-secret",
+        );
+        // Configuration text inside a label string is not configuration.
+        assert_no_rule(
+            "label = \"check_hostname=False\"\n",
+            "tls-verification-disabled",
+        );
+        assert_rule(
+            "import ssl\ncontext = ssl.create_default_context()\ncontext.check_hostname = False\n",
+            "tls-verification-disabled",
+        );
+        // Conditional branch with raw HTML is reported.
+        assert_rule(
+            "element.innerHTML = cond ? DOMPurify.sanitize(safeHtml) : userHtml;\n",
+            "xss-raw-html-sink",
+        );
+        assert_no_rule(
+            "element.innerHTML = cond ? DOMPurify.sanitize(a) : DOMPurify.sanitize(b);\n",
+            "xss-raw-html-sink",
+        );
+        // Object filter protects only its own stream.
+        assert_rule(
+            "class A { void f() throws Exception { a.setObjectInputFilter(filter); a.readObject(); b.readObject(); } }\n",
+            "unsafe-deserialization",
+        );
+        assert_no_rule(
+            "class A { void f() throws Exception { a.setObjectInputFilter(filter); a.readObject(); } }\n",
+            "unsafe-deserialization",
+        );
+        // Inline LimitReader in another handler does not protect this read.
+        assert_rule(
+            "package main\nfunc a(r *http.Request) { io.ReadAll(io.LimitReader(r.Body, 10)) }\nfunc b(r *http.Request) { io.ReadAll(r.Body) }\n",
+            "unbounded-request-body",
+        );
+        // fully_trusted extraction filter disables protections.
+        assert_rule(
+            "import tarfile\ndef f(path, dest):\n    tarfile.open(path).extractall(dest, filter=\"fully_trusted\")\n",
+            "unsafe-archive-extraction",
+        );
+        // Multiplication is not a wildcard CORS origin.
+        assert_no_rule(
+            "const cors = require(\"cors\");\napp.use(cors({ origin: \"https://app.example.com\", credentials: true, maxAge: 60 * 60 }));\n",
+            "permissive-cors-credentials",
+        );
+        // Physical line of a matched construct in a multiline statement.
+        let findings = crate::scan_source("def f(user_code):\n    result = (\n        eval(user_code)\n    )\n    return result\n");
+        let eval_finding = findings
+            .iter()
+            .find(|finding| finding.message.starts_with("code-injection:"))
+            .expect("code-injection finding");
+        assert_eq!(eval_finding.line, 3, "{findings:?}");
+    }
+
+    #[test]
+    fn review_regressions_round_four() {
+        assert_rule(
+            "def f(cursor, user_id):\n    cursor.execute(rf\"SELECT * FROM users WHERE id = {user_id}\")\n",
+            "sql-injection",
+        );
+        assert_rule(
+            "def f(cursor, user_id):\n    cursor.execute(\"SELECT *\\nFROM users WHERE id = \" + str(user_id))\n",
+            "sql-injection",
+        );
+        let dict_source = format!(
+            "config = {{\"api_key\": \"{}{}\"}}\n",
+            "Zx9Qw8Er7Ty6", "Ui5Op4As3Df2"
+        );
+        assert_rule(&dict_source, "hardcoded-secret");
+        assert_rule(
+            "element.innerHTML = userHtml ?? DOMPurify.sanitize(fallback);\n",
+            "xss-raw-html-sink",
+        );
+        assert_no_rule(
+            "element.innerHTML = DOMPurify.sanitize(userHtml)?.toString();\n",
+            "xss-raw-html-sink",
+        );
+        assert_no_rule(
+            "<div>{{'<b>static</b>'|safe}}</div>\n",
+            "xss-autoescape-disabled",
+        );
+    }
+
+    #[test]
+    fn review_regressions_round_five() {
+        assert_rule(
+            "import os\ndef f(user_input):\n    os.system(\"ls\"); os.system(user_input)\n",
+            "command-injection",
+        );
+        assert_rule(
+            "def f(user_code):\n    compile(\"1+1\", \"<s>\", \"eval\"); compile(user_code, \"<s>\", \"exec\")\n",
+            "code-injection",
+        );
+        assert_rule(
+            "a.innerHTML = DOMPurify.sanitize(safeHtml); b.innerHTML = userHtml;\n",
+            "xss-raw-html-sink",
+        );
+        // An unrelated validated name does not protect extraction.
+        assert_rule(
+            "import tarfile\ndef f(path, dest, validated_flag):\n    tarfile.open(path).extractall(dest)\n",
+            "unsafe-archive-extraction",
+        );
+        assert_no_rule(
+            "import tarfile\ndef f(path, dest):\n    tarfile.open(path).extractall(dest, members=validated_members)\n",
+            "unsafe-archive-extraction",
+        );
+        // A variable merely containing "filter" is not a filter argument.
+        assert_rule(
+            "import tarfile\ndef f(path, dest, filter_mode):\n    tarfile.open(path).extractall(dest, filter_mode)\n",
+            "unsafe-archive-extraction",
+        );
+    }
+
+    #[test]
+    fn review_regressions_round_six() {
+        assert_rule(
+            "def f(user_id):\n    sql_query = \"SELECT * FROM users WHERE id = \" + str(user_id)\n    return sql_query\n",
+            "sql-injection",
+        );
+        assert_rule(
+            "from subprocess import run\ndef f(user_input):\n    run(user_input, shell=True)\n",
+            "command-injection",
+        );
+        let secret_source = format!(
+            "import os\napi_key = os.getenv(\"API_KEY\") or \"{}{}\"\n",
+            "Zx9Qw8Er7Ty6", "Ui5Op4As3Df2"
+        );
+        assert_rule(&secret_source, "hardcoded-secret");
+        assert_rule(
+            "const https = require(\"https\");\nhttps.get(req.query.url);\n",
+            "ssrf-request-url",
+        );
+        assert_rule(
+            "import pickle, io\ndef f(data):\n    return pickle.Unpickler(io.BytesIO(data)).load()\n",
+            "unsafe-deserialization",
+        );
+        assert_rule(
+            "import tarfile\ndef f(path, dest, validated_flag):\n    tarfile.open(path).extractall(dest, validated_flag)\n",
+            "unsafe-archive-extraction",
+        );
+        assert_rule(
+            "command = \"curl --insecure https://api.example.com/status\"\n",
+            "tls-verification-disabled",
+        );
+        assert_rule(
+            "element.innerHTML = DOMPurify.sanitize(safeHtml) || userHtml;\n",
+            "xss-raw-html-sink",
+        );
+        assert_no_rule(
+            "def upload(request):\n    return request.stream.read(1024)\n",
+            "unbounded-request-body",
+        );
+        assert_rule(
+            "def upload(request):\n    return request.stream.read()\n",
+            "unbounded-request-body",
+        );
+    }
+
+    #[test]
     fn rule_finding_cap_is_enforced_with_incomplete_finding() {
         let source = "value = eval(user_code)\n".repeat(250);
         let findings = crate::scan_source(&source);
@@ -2351,7 +2917,7 @@ mod tests {
             .iter()
             .filter(|finding| finding.message.starts_with("code-injection:"))
             .count();
-        assert_eq!(rule_findings, MAX_RULE_FINDINGS);
+        assert_eq!(rule_findings, MAX_SCAN_FINDINGS);
         assert!(
             findings
                 .iter()

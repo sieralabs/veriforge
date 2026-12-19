@@ -589,12 +589,15 @@ struct MaskedScanSource {
 fn scan_source(source: &str) -> Vec<ScanFinding> {
     let masked = mask_scan_source(source);
     let mut findings = scan_path_traversal_masked(&masked);
+    // Both producers share one ordinary-findings budget.
+    let budget = security_rules::MAX_SCAN_FINDINGS.saturating_sub(findings.len());
     findings.extend(security_rules::scan_security_rules(
         &masked.masked,
         &masked.uncommented,
         masked.python,
         masked.javascript,
         logical_statements(&masked.masked),
+        budget,
     ));
     findings.sort_by(|left, right| {
         left.line
@@ -602,6 +605,17 @@ fn scan_source(source: &str) -> Vec<ScanFinding> {
             .then_with(|| left.message.cmp(&right.message))
     });
     findings.dedup_by(|left, right| left.line == right.line && left.message == right.message);
+    if findings.len() > security_rules::MAX_SCAN_FINDINGS + 1 {
+        let line = findings[security_rules::MAX_SCAN_FINDINGS].line;
+        findings.truncate(security_rules::MAX_SCAN_FINDINGS);
+        findings.push(ScanFinding {
+            severity: "medium",
+            line,
+            message: "security scan incomplete: finding limit reached, \
+                      so remaining findings were omitted"
+                .to_owned(),
+        });
+    }
     findings
 }
 
