@@ -823,7 +823,7 @@ if (title.includes('eval') || title.includes('command') || title.includes('injec
     ? ['<svg onload="alert(\'' + EXPECTED + '\')">']
     : [
         "'" + C_A + "' + '" + C_B + "'",
-        '; printf "%s%s" ' + C_A + ' ' + C_B,
+        '; printf "%%s%%s" ' + C_A + ' ' + C_B,
       ];
   for (const [name, fn] of fns) {
     for (const p of payloads) {
