@@ -3,16 +3,16 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && rm -f previous-assets/.gitkeep && ls dist/assets > dist/asset-manifest.txt
+RUN npm run build && rm -f previous-assets/.gitkeep && { ls dist/assets; ls previous-assets; } | sort -u > dist/asset-manifest.txt
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.revision=$VCS_REF
 COPY --from=build /app/dist /usr/share/nginx/html
-# Keep the previous build's hashed assets for one generation so stale
+# Keep previous builds' hashed assets across generations so stale
 # cached HTML still finds its bundles after a deploy. Before rebuilding,
-# export only the running build's own assets (listed in its
-# asset-manifest.txt, so retained generations never accumulate) into
+# export the running build's assets (listed in its asset-manifest.txt,
+# which unions current and retained generations) into
 # previous-assets/ (gitignored, only .gitkeep is tracked), build and
 # deploy, then remove the copies:
 #   docker cp <dashboard>:/usr/share/nginx/html/asset-manifest.txt /tmp/
