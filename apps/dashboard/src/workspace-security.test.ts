@@ -29,6 +29,16 @@ import {
   parsePackageJsonManifest,
   parseRequirementsTxtDependencies,
   parseRequirementsTxtManifest,
+  parseComposerJsonManifest,
+  parseCsprojManifest,
+  parseGemfileLockManifest,
+  parseGradleManifest,
+  parsePackagesLockManifest,
+  parsePipfileLockManifest,
+  parsePnpmLockManifest,
+  parsePoetryLockManifest,
+  parsePomXmlManifest,
+  parseYarnLockManifest,
   queryOsvDependencies,
   redactSecretEvidence,
   runWorkspaceSecurityChecks,
@@ -1944,5 +1954,319 @@ describe('Devin review round 2 regressions', () => {
     expect(performance.now() - startJson).toBeLessThan(500)
     expect(parsed.dependencies.length).toBe(300)
     expect(parsed.dependencies[0]?.line).toBe(1)
+  })
+})
+
+describe('additional OSV ecosystems', () => {
+  it('detects new manifests and ecosystems by basename', () => {
+    expect(detectManifestKind('pom.xml')).toEqual({ manifestKind: 'pom.xml', ecosystem: 'Maven' })
+    expect(detectManifestKind('app/build.gradle.kts')).toEqual({
+      manifestKind: 'build.gradle.kts',
+      ecosystem: 'Maven',
+    })
+    expect(detectManifestKind('composer.json')).toEqual({ manifestKind: 'composer.json', ecosystem: 'Packagist' })
+    expect(detectManifestKind('src/Api/Api.csproj')).toEqual({ manifestKind: 'csproj', ecosystem: 'NuGet' })
+    expect(detectManifestKind('packages.lock.json')).toEqual({
+      manifestKind: 'packages.lock.json',
+      ecosystem: 'NuGet',
+    })
+    expect(detectManifestKind('Gemfile.lock')).toEqual({ manifestKind: 'Gemfile.lock', ecosystem: 'RubyGems' })
+    expect(detectManifestKind('Pipfile.lock')).toEqual({ manifestKind: 'Pipfile.lock', ecosystem: 'PyPI' })
+    expect(detectManifestKind('poetry.lock')).toEqual({ manifestKind: 'poetry.lock', ecosystem: 'PyPI' })
+    expect(detectManifestKind('pnpm-lock.yaml')).toEqual({ manifestKind: 'pnpm-lock.yaml', ecosystem: 'npm' })
+    expect(detectManifestKind('yarn.lock')).toEqual({ manifestKind: 'yarn.lock', ecosystem: 'npm' })
+  })
+
+  it('parses pom.xml properties, ranges, and skips managed/plugin dependencies', () => {
+    const parsed = parsePomXmlManifest(
+      [
+        '<project>',
+        '  <properties><log4j.version>2.14.1</log4j.version></properties>',
+        '  <dependencyManagement><dependencies>',
+        '    <dependency><groupId>org.example</groupId><artifactId>managed</artifactId><version>1.0</version></dependency>',
+        '  </dependencies></dependencyManagement>',
+        '  <dependencies>',
+        '    <dependency>',
+        '      <groupId>org.apache.logging.log4j</groupId>',
+        '      <artifactId>log4j-core</artifactId>',
+        '      <version>${log4j.version}</version>',
+        '    </dependency>',
+        '    <dependency><groupId>com.example</groupId><artifactId>ranged</artifactId><version>[1.2,2.0)</version></dependency>',
+        '    <dependency><groupId>com.example</groupId><artifactId>bom-managed</artifactId></dependency>',
+        '    <dependency><groupId>com.example</groupId><artifactId>unresolved</artifactId><version>${missing.version}</version></dependency>',
+        '  </dependencies>',
+        '  <build><plugins><plugin><dependencies>',
+        '    <dependency><groupId>com.example</groupId><artifactId>plugin-dep</artifactId><version>9.9</version></dependency>',
+        '  </dependencies></plugin></plugins></build>',
+        '</project>',
+      ].join('\n'),
+    )
+    expect(parsed.dependencies).toEqual([
+      expect.objectContaining({
+        name: 'org.apache.logging.log4j:log4j-core',
+        exactVersion: '2.14.1',
+      }),
+      expect.objectContaining({ name: 'com.example:ranged', exactVersion: '1.2', isRangeMinimum: true }),
+    ])
+    expect(parsed.skippedCount).toBe(2)
+  })
+
+  it('parses Gradle string/map notation and skips catalog or variable versions', () => {
+    const parsed = parseGradleManifest(
+      [
+        'dependencies {',
+        "    implementation 'org.apache.logging.log4j:log4j-core:2.14.1'",
+        '    testImplementation("junit:junit:4.13.2")',
+        "    api group: 'com.example', name: 'lib', version: '1.0.0'",
+        '    runtimeOnly(group = "com.example", name = "kts-lib", version = "2.0.0")',
+        "    implementation 'com.example:dynamic:1.+'",
+        '    implementation libs.spring.boot',
+        '    implementation "com.example:variable:$libVersion"',
+        '    implementation "$group:lib:1.0.0"',
+        '    /*',
+        "    implementation 'com.example:commented:9.9.9'",
+        '    */',
+        '}',
+      ].join('\n'),
+    )
+    expect(parsed.dependencies.map((dep) => [dep.name, dep.exactVersion, dep.isUnpinned])).toEqual([
+      ['org.apache.logging.log4j:log4j-core', '2.14.1', undefined],
+      ['junit:junit', '4.13.2', undefined],
+      ['com.example:lib', '1.0.0', undefined],
+      ['com.example:kts-lib', '2.0.0', undefined],
+      ['com.example:dynamic', undefined, true],
+    ])
+    expect(parsed.skippedCount).toBe(3)
+  })
+
+  it('parses composer.json ranges and skips platform packages', () => {
+    const parsed = parseComposerJsonManifest(
+      JSON.stringify({
+        require: { php: '^8.1', 'ext-json': '*', 'guzzlehttp/guzzle': '^7.2', 'vendor/exact': 'v1.2.3' },
+        'require-dev': { 'phpunit/phpunit': '^10.0', 'vendor/branch': 'dev-main' },
+      }),
+    )
+    expect(parsed.dependencies.map((dep) => [dep.name, dep.exactVersion, dep.isRangeMinimum, dep.isUnpinned])).toEqual([
+      ['guzzlehttp/guzzle', '7.2.0', true, undefined],
+      ['vendor/exact', '1.2.3', undefined, undefined],
+      ['phpunit/phpunit', '10.0.0', true, undefined],
+      ['vendor/branch', undefined, undefined, true],
+    ])
+  })
+
+  it('parses csproj references and packages.lock.json resolved versions', () => {
+    const csproj = parseCsprojManifest(
+      [
+        '<Project>',
+        '  <PropertyGroup><NewtonsoftVersion>13.0.1</NewtonsoftVersion><PackageName>Named.Package</PackageName></PropertyGroup>',
+        '  <ItemGroup>',
+        '    <PackageReference Include="Newtonsoft.Json" Version="$(NewtonsoftVersion)" />',
+        '    <PackageReference Include="Floating.Package" Version="1.*" />',
+        '    <PackageReference Include="Centrally.Managed" />',
+        '    <PackageReference Include="Child.Version"><Version>2.0.0</Version></PackageReference>',
+        '    <PackageReference Include="$(PackageName)" Version="3.0.0" />',
+        '  </ItemGroup>',
+        '</Project>',
+      ].join('\n'),
+    )
+    expect(csproj.dependencies.map((dep) => [dep.name, dep.exactVersion, dep.isUnpinned])).toEqual([
+      ['Newtonsoft.Json', '13.0.1', undefined],
+      ['Floating.Package', undefined, true],
+      ['Child.Version', '2.0.0', undefined],
+      ['Named.Package', '3.0.0', undefined],
+    ])
+    expect(csproj.skippedCount).toBe(1)
+
+    const lock = parsePackagesLockManifest(
+      JSON.stringify({
+        version: 1,
+        dependencies: {
+          'net8.0': {
+            'Newtonsoft.Json': { type: 'Direct', requested: '[13.0.1, )', resolved: '13.0.1' },
+            'Transitive.Package': { type: 'Transitive', resolved: '1.0.0' },
+            'Local.Project': { type: 'Project' },
+          },
+        },
+      }),
+    )
+    expect(lock.dependencies.map((dep) => [dep.name, dep.exactVersion])).toEqual([
+      ['Newtonsoft.Json', '13.0.1'],
+      ['Transitive.Package', '1.0.0'],
+    ])
+  })
+
+  it('parses Gemfile.lock specs, platform suffixes, and git sources without URLs', () => {
+    const parsed = parseGemfileLockManifest(
+      [
+        'GIT',
+        '  remote: https://user:secret-token@example.com/repo.git',
+        '  revision: abc123',
+        '  specs:',
+        '    internal-gem (0.1.0)',
+        '',
+        'GEM',
+        '  remote: https://rubygems.org/',
+        '  specs:',
+        '    actionpack (7.1.0)',
+        '      activesupport (= 7.1.0)',
+        '    nokogiri (1.16.0-x64-mingw-ucrt)',
+        '    nokogiri (1.16.0-arm64-darwin)',
+        '',
+        'PLATFORMS',
+        '  ruby',
+        '',
+        'DEPENDENCIES',
+        '  actionpack',
+      ].join('\n'),
+    )
+    expect(parsed.dependencies).toEqual([
+      expect.objectContaining({ name: 'internal-gem', nonRegistrySource: 'git' }),
+      expect.objectContaining({ name: 'actionpack', exactVersion: '7.1.0' }),
+      expect.objectContaining({ name: 'nokogiri', exactVersion: '1.16.0' }),
+    ])
+    expect(JSON.stringify(parsed.dependencies)).not.toContain('secret-token')
+  })
+
+  it('parses Pipfile.lock and poetry.lock, labelling non-registry sources', () => {
+    const pipfile = parsePipfileLockManifest(
+      JSON.stringify({
+        default: {
+          requests: { version: '==2.31.0' },
+          'internal-pkg': { git: 'https://user:secret-token@example.com/repo.git', ref: 'abc' },
+        },
+        develop: { pytest: { version: '==8.0.0' } },
+      }),
+    )
+    expect(pipfile.dependencies.map((dep) => [dep.name, dep.exactVersion, dep.nonRegistrySource])).toEqual([
+      ['requests', '2.31.0', undefined],
+      ['internal-pkg', undefined, 'git'],
+      ['pytest', '8.0.0', undefined],
+    ])
+    expect(JSON.stringify(pipfile.dependencies)).not.toContain('secret-token')
+
+    const poetry = parsePoetryLockManifest(
+      [
+        '[[package]]',
+        'name = "requests"',
+        'version = "2.31.0"',
+        '',
+        '[[package]]',
+        'name = "internal-pkg"',
+        'version = "0.1.0"',
+        '',
+        '[package.source]',
+        'type = "git"',
+        'url = "https://user:secret-token@example.com/repo.git"',
+      ].join('\n'),
+    )
+    expect(poetry.dependencies.map((dep) => [dep.name, dep.exactVersion, dep.nonRegistrySource])).toEqual([
+      ['requests', '2.31.0', undefined],
+      ['internal-pkg', undefined, 'git'],
+    ])
+    expect(JSON.stringify(poetry.dependencies)).not.toContain('secret-token')
+  })
+
+  it('parses pnpm-lock.yaml and yarn.lock resolved versions', () => {
+    const pnpm = parsePnpmLockManifest(
+      [
+        'lockfileVersion: "9.0"',
+        '',
+        'importers:',
+        '  .:',
+        '    dependencies:',
+        '      lodash:',
+        '        specifier: ^4.17.21',
+        '        version: 4.17.21',
+        '',
+        'packages:',
+        '  lodash@4.17.21:',
+        '    resolution: {integrity: sha512-example}',
+        "  '@scope/pkg@1.2.3':",
+        '    resolution: {integrity: sha512-example}',
+        '',
+        'snapshots:',
+        '  lodash@4.17.21: {}',
+        '  react-dom@18.2.0(react@18.2.0):',
+        '    dependencies:',
+        '      react: 18.2.0',
+      ].join('\n'),
+    )
+    expect(pnpm.dependencies.map((dep) => [dep.name, dep.exactVersion])).toEqual([
+      ['lodash', '4.17.21'],
+      ['@scope/pkg', '1.2.3'],
+      ['react-dom', '18.2.0'],
+    ])
+
+    const yarnClassic = parseYarnLockManifest(
+      [
+        '# yarn lockfile v1',
+        '',
+        'lodash@^4.17.21:',
+        '  version "4.17.21"',
+        '  resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.17.21.tgz#abc"',
+        '',
+        '"@scope/pkg@^1.0.0", "@scope/pkg@^1.2.0":',
+        '  version "1.2.3"',
+      ].join('\n'),
+    )
+    expect(yarnClassic.dependencies.map((dep) => [dep.name, dep.exactVersion])).toEqual([
+      ['lodash', '4.17.21'],
+      ['@scope/pkg', '1.2.3'],
+    ])
+
+    const yarnBerry = parseYarnLockManifest(
+      [
+        '"lodash@npm:^4.17.21":',
+        '  version: 4.17.21',
+        '  resolution: "lodash@npm:4.17.21"',
+        '',
+        '"internal@workspace:*":',
+        '  version: 0.0.0-use.local',
+        '  resolution: "internal@workspace:packages/internal"',
+      ].join('\n'),
+    )
+    expect(yarnBerry.dependencies.map((dep) => [dep.name, dep.exactVersion, dep.nonRegistrySource])).toEqual([
+      ['lodash', '4.17.21', undefined],
+      ['internal', undefined, 'workspace'],
+    ])
+  })
+
+  it('queries OSV with the Maven ecosystem for pom.xml end to end', async () => {
+    const calls: Array<{ url: string; body?: string }> = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), body: typeof init?.body === 'string' ? init.body : undefined })
+      if (String(url).includes('querybatch')) {
+        return jsonResponse({ results: [{ vulns: [{ id: 'GHSA-test-0001' }] }] })
+      }
+      return jsonResponse({
+        id: 'GHSA-test-0001',
+        summary: 'Example advisory',
+        affected: [
+          {
+            package: { name: 'org.apache.logging.log4j:log4j-core', ecosystem: 'Maven' },
+            ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '2.17.0' }] }],
+          },
+        ],
+      })
+    }) as typeof fetch
+    const result = await runWorkspaceSecurityChecks(
+      {
+        mode: 'code',
+        filename: 'pom.xml',
+        text: '<project><dependencies><dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-core</artifactId><version>2.14.1</version></dependency></dependencies></project>',
+      },
+      { fetchImpl },
+    )
+    expect(result.dependencyStatus).toMatchObject({
+      manifestKind: 'pom.xml',
+      ecosystem: 'Maven',
+      dependenciesFound: 1,
+      queried: 1,
+      vulnerablePackages: 1,
+      lookup: 'ok',
+    })
+    expect(calls[0]?.body).toContain('"ecosystem":"Maven"')
+    expect(calls[0]?.body).toContain('org.apache.logging.log4j:log4j-core')
+    expect(result.findings.some((finding) => finding.vulnerabilityId === 'GHSA-test-0001')).toBe(true)
   })
 })

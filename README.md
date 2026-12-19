@@ -46,8 +46,9 @@ a handful of Markdown, TOML, and YAML patterns. Gno and CSS file types are
 recognised by the retriever but ship with no seed patterns, and every other
 language gets a model review without Bug Bank pattern hints; they are not
 pattern-covered today. The
-workspace dependency check covers four OSV ecosystems (npm, Go, crates.io,
-PyPI). See [Limitations](#limitations) for the full list of bounds.
+workspace dependency check covers eight OSV ecosystems (npm, Go, crates.io,
+PyPI, Maven, Packagist, NuGet, RubyGems). See
+[Limitations](#limitations) for the full list of bounds.
 
 ## What it does
 
@@ -105,8 +106,11 @@ PyPI). See [Limitations](#limitations) for the full list of bounds.
 - **Runs client-side workspace security checks.** `/workspace` also runs
   deterministic runtime risk checks (secrets, injection sinks, TLS/CORS,
   weak randomness, install scripts) and queries the public OSV.dev API from
-  the browser for supported dependency manifests (`package.json`, `go.mod`,
-  `Cargo.toml`, `requirements.txt`)—sending only package names and versions to
+  the browser for supported dependency manifests and lockfiles (`package.json`,
+  `pnpm-lock.yaml`, `yarn.lock`, `go.mod`, `Cargo.toml`, `requirements.txt`,
+  `Pipfile.lock`, `poetry.lock`, `pom.xml`, `build.gradle(.kts)`,
+  `composer.json`, `*.csproj`, `packages.lock.json`, `Gemfile.lock`)—sending
+  only package names and versions to
   OSV.dev, never source code—either standalone via **Security checks** or in
   parallel with **Run review**.
 - **Includes a conversational coding workspace with isolated E2B sandbox execution.**
@@ -541,10 +545,16 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
   TypeScript, JavaScript, and Python, plus a handful of Markdown, TOML, and
   YAML patterns; Gno and CSS are recognised file types with no seed
   patterns shipped. Other languages still get a model review, but without
-  pattern hints. The workspace OSV dependency check covers exactly four ecosystems
-  — npm (`package.json`), Go (`go.mod`), crates.io (`Cargo.toml`), and PyPI
-  (`requirements.txt`) — and only pinned or single-minimum versions are
-  queried; other manifests and ecosystems are not checked.
+  pattern hints. The workspace OSV dependency check covers eight ecosystems —
+  npm (`package.json`, `pnpm-lock.yaml`, `yarn.lock`), Go (`go.mod`), crates.io
+  (`Cargo.toml`), PyPI (`requirements.txt`, `Pipfile.lock`, `poetry.lock`),
+  Maven (`pom.xml`, `build.gradle`, `build.gradle.kts`), Packagist
+  (`composer.json`), NuGet (`*.csproj`, `packages.lock.json`), and RubyGems
+  (`Gemfile.lock`) — and only pinned or single-minimum versions are queried.
+  Entries that cannot be resolved from the file alone (BOM- or centrally
+  managed versions, unresolved variables, Gradle version catalogs, Composer
+  platform packages) are reported as skipped rather than guessed; other
+  manifests and ecosystems are not checked.
 - **Reviews are size-capped and truncation is partial.** At most 50 files,
   2,000,000 characters, and 20 chunks per review. Authenticated submissions
   over the limits are rejected; public PR/diff inputs are trimmed and

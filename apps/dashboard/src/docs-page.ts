@@ -903,7 +903,7 @@ export const DOCS_FAQS: readonly DocsFaqItem[] = [
   {
     question: 'Does my source code get sent to OSV.dev during a security audit?',
     answer:
-      'No. In /secure and /workspace, your browser parses package.json, go.mod, Cargo.toml, and requirements.txt locally and sends only package names and version strings to https://api.osv.dev/v1/querybatch (up to 200 dependencies). The 9 static runtime security rules execute entirely inside your browser.',
+      'No. In /secure and /workspace, your browser parses package.json, go.mod, Cargo.toml, requirements.txt, pom.xml, build.gradle(.kts), composer.json, *.csproj, packages.lock.json, Gemfile.lock, Pipfile.lock, poetry.lock, pnpm-lock.yaml, yarn.lock locally and sends only package names and version strings to https://api.osv.dev/v1/querybatch (up to 200 dependencies). Entries that cannot be resolved from the file alone (BOM- or centrally managed versions, unresolved variables, version catalogs) are reported as skipped, never guessed. The 9 static runtime security rules execute entirely inside your browser.',
   },
   {
     question: 'How does the E2B sandbox isolate untrusted code?',
@@ -2173,7 +2173,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     },
     {
       heading: 'Client-Side OSV.dev Dependency Scan',
-      body: 'In /secure and /workspace, your browser parses package.json (npm), go.mod (Go), Cargo.toml (crates.io), and requirements.txt (PyPI) and queries https://api.osv.dev/v1/querybatch + /v1/vulns/ with package names and versions only — never source code. Caps: 200 queried deps, batch 50, 50 detail fetches, 15s timeout, 0 Veriforge server quota.',
+      body: 'In /secure and /workspace, your browser parses package.json, pnpm-lock.yaml, and yarn.lock (npm); go.mod (Go); Cargo.toml (crates.io); requirements.txt, Pipfile.lock, and poetry.lock (PyPI); pom.xml and build.gradle(.kts) (Maven); composer.json (Packagist); *.csproj and packages.lock.json (NuGet); and Gemfile.lock (RubyGems), then queries https://api.osv.dev/v1/querybatch + /v1/vulns/ with package names and versions only — never source code. Only pinned or single-minimum versions are queried; managed, variable, or catalog entries that cannot be resolved from the file alone are reported as skipped. Caps: 200 queried deps, batch 50, 50 detail fetches, 15s timeout, 0 Veriforge server quota.',
     },
     {
       heading: 'Dependency Hygiene & Runtime Rules',

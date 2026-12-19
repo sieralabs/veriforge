@@ -1,7 +1,33 @@
 export type SecuritySeverity = 'critical' | 'high' | 'medium' | 'low' | 'info'
 export type SecurityFindingSource = 'dependency' | 'runtime'
-export type DependencyManifestKind = 'package.json' | 'go.mod' | 'Cargo.toml' | 'requirements.txt'
-export type DependencyEcosystem = 'npm' | 'Go' | 'crates.io' | 'PyPI'
+export type DependencyManifestKind =
+  | 'package.json'
+  | 'go.mod'
+  | 'Cargo.toml'
+  | 'requirements.txt'
+  | 'pom.xml'
+  | 'build.gradle'
+  | 'build.gradle.kts'
+  | 'composer.json'
+  | 'csproj'
+  | 'packages.lock.json'
+  | 'Gemfile.lock'
+  | 'Pipfile.lock'
+  | 'poetry.lock'
+  | 'pnpm-lock.yaml'
+  | 'yarn.lock'
+export type DependencyEcosystem =
+  | 'npm'
+  | 'Go'
+  | 'crates.io'
+  | 'PyPI'
+  | 'Maven'
+  | 'Packagist'
+  | 'NuGet'
+  | 'RubyGems'
+
+export const SUPPORTED_DEPENDENCY_MANIFESTS =
+  'package.json, go.mod, Cargo.toml, requirements.txt, pom.xml, build.gradle(.kts), composer.json, *.csproj, packages.lock.json, Gemfile.lock, Pipfile.lock, poetry.lock, pnpm-lock.yaml, yarn.lock'
 export type DependencyLookupStatus = 'ok' | 'failed' | 'skipped'
 export type NonRegistrySourceKind = 'git' | 'http' | 'file' | 'link' | 'workspace'
 
@@ -143,7 +169,30 @@ export function detectManifestKind(
       return { manifestKind: 'Cargo.toml', ecosystem: 'crates.io' }
     case 'requirements.txt':
       return { manifestKind: 'requirements.txt', ecosystem: 'PyPI' }
+    case 'pom.xml':
+      return { manifestKind: 'pom.xml', ecosystem: 'Maven' }
+    case 'build.gradle':
+      return { manifestKind: 'build.gradle', ecosystem: 'Maven' }
+    case 'build.gradle.kts':
+      return { manifestKind: 'build.gradle.kts', ecosystem: 'Maven' }
+    case 'composer.json':
+      return { manifestKind: 'composer.json', ecosystem: 'Packagist' }
+    case 'packages.lock.json':
+      return { manifestKind: 'packages.lock.json', ecosystem: 'NuGet' }
+    case 'Gemfile.lock':
+      return { manifestKind: 'Gemfile.lock', ecosystem: 'RubyGems' }
+    case 'Pipfile.lock':
+      return { manifestKind: 'Pipfile.lock', ecosystem: 'PyPI' }
+    case 'poetry.lock':
+      return { manifestKind: 'poetry.lock', ecosystem: 'PyPI' }
+    case 'pnpm-lock.yaml':
+      return { manifestKind: 'pnpm-lock.yaml', ecosystem: 'npm' }
+    case 'yarn.lock':
+      return { manifestKind: 'yarn.lock', ecosystem: 'npm' }
     default:
+      if (base.toLowerCase().endsWith('.csproj')) {
+        return { manifestKind: 'csproj', ecosystem: 'NuGet' }
+      }
       return undefined
   }
 }
@@ -1164,6 +1213,677 @@ export function parseRequirementsTxtDependencies(text: string): ParsedDependency
 }
 
 // ---------------------------------------------------------------------------
+// Additional ecosystem manifest parsers (Maven, Packagist, NuGet, RubyGems,
+// PyPI lockfiles, npm lockfiles). Parsers never guess: unresolved variables,
+// centrally managed versions, and dynamic selectors are counted as skipped or
+// flagged unpinned instead of being queried against OSV.dev. Non-registry
+// sources are labelled by kind only; source URLs (which may embed credentials)
+// are never stored in dependency records or evidence.
+// ---------------------------------------------------------------------------
+
+export type EcosystemManifestParseResult = Readonly<{
+  dependencies: readonly ParsedDependency[]
+  skippedCount: number
+  parseError?: string
+}>
+
+function lineNumberAt(text: string, index: number): number {
+  let line = 1
+  for (let i = 0; i < index && i < text.length; i += 1) {
+    if (text[i] === '\n') line += 1
+  }
+  return line
+}
+
+function dedupeDependencies(dependencies: ParsedDependency[]): ParsedDependency[] {
+  const seen = new Set<string>()
+  const out: ParsedDependency[] = []
+  for (const dep of dependencies) {
+    const key = JSON.stringify([
+      dep.name.toLowerCase(),
+      dep.exactVersion ?? dep.versionSpec,
+      dep.nonRegistrySource ?? '',
+    ])
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(dep)
+  }
+  return out
+}
+
+type VersionClassification = Readonly<{
+  exactVersion?: string
+  isRangeMinimum?: boolean
+  isUnpinned?: boolean
+}>
+
+// Maven/NuGet interval notation: [1.2.3] exact, [1.2,2.0) range minimum,
+// (1.2,2.0] has no attainable minimum and is not queried.
+function classifyIntervalVersion(spec: string): VersionClassification | undefined {
+  const trimmed = spec.trim()
+  const single = /^\[\s*([0-9][0-9A-Za-z.+-]*)\s*\]$/.exec(trimmed)
+  if (single) return { exactVersion: single[1] }
+  const interval = /^([[(])\s*([0-9][0-9A-Za-z.+-]*)?\s*,\s*([0-9][0-9A-Za-z.+-]*)?\s*([\])])$/.exec(trimmed)
+  if (interval) {
+    if (interval[1] === '[' && interval[2]) {
+      return { exactVersion: interval[2], isRangeMinimum: true }
+    }
+    return {}
+  }
+  return undefined
+}
+
+function classifyMavenVersion(spec: string): VersionClassification {
+  const trimmed = spec.trim()
+  if (!trimmed || /^(?:LATEST|RELEASE)$/i.test(trimmed) || /-SNAPSHOT$/i.test(trimmed)) {
+    return { isUnpinned: true }
+  }
+  const interval = classifyIntervalVersion(trimmed)
+  if (interval) return interval
+  if (/^[0-9][0-9A-Za-z.+-]*$/.test(trimmed)) return { exactVersion: trimmed }
+  return {}
+}
+
+function stripXmlComments(text: string): string {
+  return text.replace(/<!--[\s\S]*?-->/g, (match) => match.replace(/[^\n]/g, ' '))
+}
+
+function xmlChildText(block: string, tag: string): string | undefined {
+  const match = new RegExp(`<${tag}>([^<]*)</${tag}>`).exec(block)
+  return match ? match[1]!.trim() : undefined
+}
+
+function xmlProperties(text: string, containerTag: string): Map<string, string> {
+  const properties = new Map<string, string>()
+  const containerPattern = new RegExp(`<${containerTag}>([\\s\\S]*?)</${containerTag}>`, 'g')
+  let container: RegExpExecArray | null
+  while ((container = containerPattern.exec(text)) !== null) {
+    const entryPattern = /<([A-Za-z0-9_.-]+)>([^<]*)<\/\1>/g
+    let entry: RegExpExecArray | null
+    while ((entry = entryPattern.exec(container[1]!)) !== null) {
+      properties.set(entry[1]!, entry[2]!.trim())
+    }
+  }
+  return properties
+}
+
+function resolveXmlProperties(
+  value: string,
+  properties: Map<string, string>,
+  pattern: RegExp,
+): string | undefined {
+  let resolved = value
+  for (let pass = 0; pass < 5; pass += 1) {
+    let unresolved = false
+    resolved = resolved.replace(pattern, (_full, name: string) => {
+      const replacement = properties.get(name)
+      if (replacement === undefined) {
+        unresolved = true
+        return _full
+      }
+      return replacement
+    })
+    if (unresolved) return undefined
+    pattern.lastIndex = 0
+    if (!pattern.test(resolved)) return resolved
+    pattern.lastIndex = 0
+  }
+  return undefined
+}
+
+export function parsePomXmlManifest(text: string): EcosystemManifestParseResult {
+  const clean = normalizeNewlines(stripUtf8Bom(stripXmlComments(text)))
+  const properties = xmlProperties(clean, 'properties')
+  const parentBlock = /<parent>([\s\S]*?)<\/parent>/.exec(clean)
+  const parentVersion = parentBlock ? xmlChildText(parentBlock[1]!, 'version') : undefined
+  if (parentVersion) properties.set('project.parent.version', parentVersion)
+
+  // Ranges whose <dependency> entries are not project dependencies:
+  // dependencyManagement only manages versions; plugin dependencies are
+  // build tooling, not application dependencies.
+  const excludedRanges: Array<readonly [number, number]> = []
+  for (const tag of ['dependencyManagement', 'plugin']) {
+    const pattern = new RegExp(`<${tag}>[\\s\\S]*?</${tag}>`, 'g')
+    let match: RegExpExecArray | null
+    while ((match = pattern.exec(clean)) !== null) {
+      excludedRanges.push([match.index, match.index + match[0].length])
+    }
+  }
+
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  const dependencyPattern = /<dependency>([\s\S]*?)<\/dependency>/g
+  let match: RegExpExecArray | null
+  while ((match = dependencyPattern.exec(clean)) !== null) {
+    if (excludedRanges.some(([start, end]) => match!.index >= start && match!.index < end)) continue
+    const block = match[1]!
+    const groupId = xmlChildText(block, 'groupId')
+    const artifactId = xmlChildText(block, 'artifactId')
+    const rawVersion = xmlChildText(block, 'version')
+    if (!groupId || !artifactId || !rawVersion) {
+      // No version means a BOM/parent manages it; the resolved version is
+      // not in this file, so it cannot be checked honestly.
+      skippedCount += 1
+      continue
+    }
+    const resolvedGroup = resolveXmlProperties(groupId, properties, /\$\{([^}]+)\}/g)
+    const resolvedArtifact = resolveXmlProperties(artifactId, properties, /\$\{([^}]+)\}/g)
+    const resolvedVersion = resolveXmlProperties(rawVersion, properties, /\$\{([^}]+)\}/g)
+    if (!resolvedGroup || !resolvedArtifact || !resolvedVersion) {
+      skippedCount += 1
+      continue
+    }
+    dependencies.push({
+      name: `${resolvedGroup}:${resolvedArtifact}`,
+      versionSpec: resolvedVersion,
+      ...classifyMavenVersion(resolvedVersion),
+      line: lineNumberAt(clean, match.index),
+      section: xmlChildText(block, 'scope') ?? 'compile',
+    })
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+const GRADLE_CONFIGURATIONS = new Set([
+  'implementation',
+  'api',
+  'compileOnly',
+  'compileOnlyApi',
+  'runtimeOnly',
+  'testImplementation',
+  'testCompileOnly',
+  'testRuntimeOnly',
+  'annotationProcessor',
+  'kapt',
+  'ksp',
+  'classpath',
+  'compile',
+  'runtime',
+  'testCompile',
+  'testRuntime',
+  'providedCompile',
+  'providedRuntime',
+  'developmentOnly',
+  'productionRuntimeClasspath',
+])
+
+export function parseGradleManifest(text: string): EcosystemManifestParseResult {
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  let inBlockComment = false
+
+  const pushCoordinate = (coordinate: string, line: number, section: string): void => {
+    const parts = coordinate.split(':')
+    if (parts.length < 2 || !parts[0] || !parts[1] || parts[0].includes('$') || parts[1].includes('$')) {
+      skippedCount += 1
+      return
+    }
+    const name = `${parts[0]}:${parts[1]}`
+    const version = parts[2]?.trim()
+    if (!version) {
+      skippedCount += 1
+      return
+    }
+    if (version.includes('$')) {
+      skippedCount += 1
+      return
+    }
+    if (version.endsWith('+') || /^latest\./i.test(version)) {
+      dependencies.push({ name, versionSpec: version, isUnpinned: true, line, section })
+      return
+    }
+    dependencies.push({ name, versionSpec: version, ...classifyMavenVersion(version), line, section })
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const rawLine = lines[i]!
+    const trimmed = rawLine.trim()
+    if (inBlockComment) {
+      if (trimmed.includes('*/')) inBlockComment = false
+      continue
+    }
+    if (trimmed.startsWith('/*')) {
+      if (!trimmed.includes('*/', 2)) inBlockComment = true
+      continue
+    }
+    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('*')) continue
+
+    // String notation: implementation 'g:a:v' / implementation("g:a:v")
+    const stringMatch = /^([A-Za-z][A-Za-z0-9]*)\s*\(?\s*(['"])([^'"]+)\2/.exec(trimmed)
+    if (stringMatch && GRADLE_CONFIGURATIONS.has(stringMatch[1]!)) {
+      pushCoordinate(stringMatch[3]!.trim(), i + 1, stringMatch[1]!)
+      continue
+    }
+    // Map notation (Groovy): implementation group: 'g', name: 'a', version: 'v'
+    // Map notation (Kotlin): implementation(group = "g", name = "a", version = "v")
+    const configMatch = /^([A-Za-z][A-Za-z0-9]*)\s*\(?\s*(?:group\s*[:=])/.exec(trimmed)
+    if (configMatch && GRADLE_CONFIGURATIONS.has(configMatch[1]!)) {
+      const field = (key: string): string | undefined =>
+        new RegExp(`${key}\\s*[:=]\\s*(['"])([^'"]+)\\1`).exec(trimmed)?.[2]
+      const group = field('group')
+      const name = field('name')
+      const version = field('version')
+      if (group && name && version && !version.includes('$')) {
+        pushCoordinate(`${group}:${name}:${version}`, i + 1, configMatch[1]!)
+      } else {
+        skippedCount += 1
+      }
+      continue
+    }
+    // Version-catalog / project references cannot be resolved from this file.
+    if (/^[A-Za-z][A-Za-z0-9]*\s*(?:\(\s*)?(?:libs\.|project\s*\()/.test(trimmed)) {
+      skippedCount += 1
+    }
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+const COMPOSER_PLATFORM_PATTERN = /^(?:php(?:-64bit|-ipv6)?|ext-[a-z0-9-]+|lib-[a-z0-9-]+|composer(?:-plugin-api|-runtime-api)?)$/i
+
+function classifyComposerVersion(spec: string): VersionClassification {
+  const trimmed = spec.trim()
+  if (!trimmed || trimmed === '*' || /^[xX*](?:\.[xX*]){0,2}$/.test(trimmed)) {
+    return { isUnpinned: true }
+  }
+  if (/(?:^dev-|-dev$|@dev$)/i.test(trimmed)) return { isUnpinned: true }
+  const rangeMin = /^[\^~]\s*v?(\d+(?:\.\d+){0,2})(?:-([0-9A-Za-z.-]+))?$/.exec(trimmed)
+  if (rangeMin) {
+    const parts = rangeMin[1]!.split('.')
+    while (parts.length < 3) parts.push('0')
+    const base = parts.join('.')
+    return { exactVersion: rangeMin[2] ? `${base}-${rangeMin[2]}` : base, isRangeMinimum: true }
+  }
+  const exact = /^=?\s*v?(\d+(?:\.\d+){0,3})(?:-([0-9A-Za-z.-]+))?$/.exec(trimmed)
+  if (exact) {
+    const parts = exact[1]!.split('.')
+    while (parts.length < 3) parts.push('0')
+    const base = parts.join('.')
+    return { exactVersion: exact[2] ? `${base}-${exact[2]}` : base }
+  }
+  if (/\.\*$/.test(trimmed) || /\.[xX]$/.test(trimmed)) return { isUnpinned: true }
+  return {}
+}
+
+export function parseComposerJsonManifest(text: string): EcosystemManifestParseResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stripUtf8Bom(text))
+  } catch {
+    return { dependencies: [], skippedCount: 0, parseError: 'Invalid composer.json JSON: could not parse manifest.' }
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { dependencies: [], skippedCount: 0, parseError: 'Invalid composer.json: top-level JSON value must be an object.' }
+  }
+  const record = parsed as Record<string, unknown>
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  for (const section of ['require', 'require-dev'] as const) {
+    const entries = record[section]
+    if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) continue
+    for (const [name, rawSpec] of Object.entries(entries as Record<string, unknown>)) {
+      if (COMPOSER_PLATFORM_PATTERN.test(name)) continue
+      if (typeof rawSpec !== 'string' || !name.includes('/')) {
+        skippedCount += 1
+        continue
+      }
+      const nameIndex = text.indexOf(JSON.stringify(name))
+      dependencies.push({
+        name,
+        versionSpec: rawSpec,
+        ...classifyComposerVersion(rawSpec),
+        line: nameIndex >= 0 ? lineNumberAt(text, nameIndex) : 1,
+        section,
+      })
+    }
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+function classifyNuGetVersion(spec: string): VersionClassification {
+  const trimmed = spec.trim()
+  if (!trimmed || trimmed.includes('*')) return { isUnpinned: true }
+  const interval = classifyIntervalVersion(trimmed)
+  if (interval) return interval
+  if (/^[0-9][0-9A-Za-z.+-]*$/.test(trimmed)) return { exactVersion: trimmed }
+  return {}
+}
+
+function xmlAttribute(tag: string, attribute: string): string | undefined {
+  const match = new RegExp(`\\b${attribute}\\s*=\\s*(['"])([^'"]*)\\1`, 'i').exec(tag)
+  return match ? match[2]!.trim() : undefined
+}
+
+export function parseCsprojManifest(text: string): EcosystemManifestParseResult {
+  const clean = normalizeNewlines(stripUtf8Bom(stripXmlComments(text)))
+  const properties = xmlProperties(clean, 'PropertyGroup')
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  const referencePattern = /<PackageReference\b([^>]*?)(?:\/>|>([\s\S]*?)<\/PackageReference>)/g
+  let match: RegExpExecArray | null
+  while ((match = referencePattern.exec(clean)) !== null) {
+    const attributes = match[1]!
+    const rawName = xmlAttribute(attributes, 'Include') ?? xmlAttribute(attributes, 'Update')
+    const name = rawName ? resolveXmlProperties(rawName, properties, /\$\(([^)]+)\)/g) : undefined
+    const rawVersion =
+      xmlAttribute(attributes, 'VersionOverride') ??
+      xmlAttribute(attributes, 'Version') ??
+      (match[2] ? xmlChildText(match[2], 'Version') : undefined)
+    if (!name || !rawVersion) {
+      // Central Package Management keeps versions in Directory.Packages.props,
+      // which is not part of this file.
+      skippedCount += 1
+      continue
+    }
+    const resolved = resolveXmlProperties(rawVersion, properties, /\$\(([^)]+)\)/g)
+    if (!resolved) {
+      skippedCount += 1
+      continue
+    }
+    dependencies.push({
+      name,
+      versionSpec: resolved,
+      ...classifyNuGetVersion(resolved),
+      line: lineNumberAt(clean, match.index),
+    })
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+export function parsePackagesLockManifest(text: string): EcosystemManifestParseResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stripUtf8Bom(text))
+  } catch {
+    return { dependencies: [], skippedCount: 0, parseError: 'Invalid packages.lock.json JSON: could not parse manifest.' }
+  }
+  const root = parsed as Record<string, unknown> | null
+  const frameworks = root?.dependencies
+  if (frameworks === null || typeof frameworks !== 'object' || Array.isArray(frameworks)) {
+    return { dependencies: [], skippedCount: 0, parseError: 'Invalid packages.lock.json: missing "dependencies" object.' }
+  }
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  for (const packages of Object.values(frameworks as Record<string, unknown>)) {
+    if (packages === null || typeof packages !== 'object' || Array.isArray(packages)) continue
+    for (const [name, rawEntry] of Object.entries(packages as Record<string, unknown>)) {
+      const entry = rawEntry as Record<string, unknown> | null
+      if (!entry || typeof entry !== 'object') {
+        skippedCount += 1
+        continue
+      }
+      if (entry.type === 'Project') continue
+      const resolved = typeof entry.resolved === 'string' ? entry.resolved.trim() : ''
+      if (!resolved) {
+        skippedCount += 1
+        continue
+      }
+      const nameIndex = text.indexOf(JSON.stringify(name))
+      dependencies.push({
+        name,
+        versionSpec: resolved,
+        exactVersion: resolved,
+        line: nameIndex >= 0 ? lineNumberAt(text, nameIndex) : 1,
+        section: typeof entry.type === 'string' ? entry.type : undefined,
+      })
+    }
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+const GEM_PLATFORM_SUFFIX_PATTERN =
+  /-(?:x86_64|x64|arm64|aarch64|universal|i386|i686|powerpc64|sparc64)(?:-[a-z0-9_]+)*$|-(?:mingw32|mswin32|mswin64|java|ruby|darwin\d*|linux(?:-[a-z0-9_]+)?)$/i
+
+export function parseGemfileLockManifest(text: string): EcosystemManifestParseResult {
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
+  const dependencies: ParsedDependency[] = []
+  let section = ''
+  let inSpecs = false
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i]!
+    if (/^[A-Z][A-Z ]*$/.test(raw.trim()) && !raw.startsWith(' ')) {
+      section = raw.trim()
+      inSpecs = false
+      continue
+    }
+    if (/^ {2}specs:\s*$/.test(raw)) {
+      inSpecs = true
+      continue
+    }
+    if (!inSpecs || !['GEM', 'GIT', 'PATH'].includes(section)) continue
+    const specMatch = /^ {4}([A-Za-z0-9][A-Za-z0-9._-]*) \(([^)]+)\)\s*$/.exec(raw)
+    if (!specMatch) continue
+    const name = specMatch[1]!
+    const rawVersion = specMatch[2]!.trim()
+    if (section === 'GEM') {
+      const version = rawVersion.replace(GEM_PLATFORM_SUFFIX_PATTERN, '')
+      dependencies.push({ name, versionSpec: version, exactVersion: version, line: i + 1, section })
+    } else {
+      dependencies.push({
+        name,
+        versionSpec: rawVersion,
+        nonRegistrySource: section === 'GIT' ? 'git' : 'file',
+        line: i + 1,
+        section,
+      })
+    }
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount: 0 }
+}
+
+export function parsePipfileLockManifest(text: string): EcosystemManifestParseResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stripUtf8Bom(text))
+  } catch {
+    return { dependencies: [], skippedCount: 0, parseError: 'Invalid Pipfile.lock JSON: could not parse manifest.' }
+  }
+  const root = parsed as Record<string, unknown> | null
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  for (const section of ['default', 'develop'] as const) {
+    const entries = root?.[section]
+    if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) continue
+    for (const [name, rawEntry] of Object.entries(entries as Record<string, unknown>)) {
+      const entry = rawEntry as Record<string, unknown> | null
+      if (!entry || typeof entry !== 'object') {
+        skippedCount += 1
+        continue
+      }
+      const nameIndex = text.indexOf(JSON.stringify(name))
+      const line = nameIndex >= 0 ? lineNumberAt(text, nameIndex) : 1
+      if (typeof entry.git === 'string' || typeof entry.hg === 'string' || typeof entry.svn === 'string') {
+        dependencies.push({ name, versionSpec: 'git', nonRegistrySource: 'git', line, section })
+        continue
+      }
+      if (typeof entry.file === 'string' || typeof entry.path === 'string') {
+        dependencies.push({ name, versionSpec: 'file', nonRegistrySource: 'file', line, section })
+        continue
+      }
+      const version = typeof entry.version === 'string' ? entry.version.trim() : ''
+      const exact = /^={2,3}\s*([0-9A-Za-z][0-9A-Za-z.+_-]*)$/.exec(version)
+      if (!exact) {
+        skippedCount += 1
+        continue
+      }
+      dependencies.push({ name, versionSpec: version, exactVersion: exact[1], line, section })
+    }
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+export function parsePoetryLockManifest(text: string): EcosystemManifestParseResult {
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  let current: { name?: string; version?: string; line: number; sourceType?: string } | undefined
+  let inSource = false
+
+  const flush = (): void => {
+    if (!current) return
+    if (!current.name || !current.version) {
+      skippedCount += 1
+    } else if (current.sourceType && current.sourceType !== 'pypi' && current.sourceType !== 'legacy') {
+      dependencies.push({
+        name: current.name,
+        versionSpec: current.version,
+        nonRegistrySource:
+          current.sourceType === 'git' ? 'git' : current.sourceType === 'directory' ? 'file' : 'http',
+        line: current.line,
+      })
+    } else {
+      dependencies.push({
+        name: current.name,
+        versionSpec: current.version,
+        exactVersion: current.version,
+        line: current.line,
+      })
+    }
+    current = undefined
+    inSource = false
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i]!.trim()
+    if (trimmed === '[[package]]') {
+      flush()
+      current = { line: i + 1 }
+      continue
+    }
+    if (!current) continue
+    if (trimmed === '[package.source]') {
+      inSource = true
+      continue
+    }
+    if (trimmed.startsWith('[')) {
+      inSource = false
+      continue
+    }
+    const fieldMatch = /^([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"/.exec(trimmed)
+    if (!fieldMatch) continue
+    if (inSource && fieldMatch[1] === 'type') current.sourceType = fieldMatch[2]
+    else if (!inSource && fieldMatch[1] === 'name' && current.name === undefined) current.name = fieldMatch[2]
+    else if (!inSource && fieldMatch[1] === 'version' && current.version === undefined) {
+      current.version = fieldMatch[2]
+    }
+  }
+  flush()
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+function splitNpmLockKey(key: string): Readonly<{ name: string; version: string }> | undefined {
+  let cleaned = key.trim().replace(/^['"]|['"]$/g, '')
+  cleaned = cleaned.replace(/\([^)]*\)/g, '')
+  if (cleaned.startsWith('/')) cleaned = cleaned.slice(1)
+  const peerIndex = cleaned.indexOf('_')
+  // pnpm v6 peer suffix: name@version_peer@version
+  const atIndex = cleaned.lastIndexOf('@')
+  if (atIndex > 0) {
+    let version = cleaned.slice(atIndex + 1)
+    const underscore = version.indexOf('_')
+    if (underscore >= 0) version = version.slice(0, underscore)
+    const name = cleaned.slice(0, atIndex)
+    if (name && /^[0-9]/.test(version)) return { name, version }
+    return undefined
+  }
+  void peerIndex
+  // pnpm v5: name/version or @scope/name/version
+  const slashParts = cleaned.split('/')
+  const version = slashParts[slashParts.length - 1]!
+  const name = slashParts.slice(0, -1).join('/')
+  if (name && /^[0-9]/.test(version)) return { name, version }
+  return undefined
+}
+
+export function parsePnpmLockManifest(text: string): EcosystemManifestParseResult {
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  let inPackageSection = false
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i]!
+    if (/^[A-Za-z][A-Za-z0-9_-]*:/.test(raw)) {
+      inPackageSection = /^(?:packages|snapshots):/.test(raw)
+      continue
+    }
+    if (!inPackageSection) continue
+    const keyMatch = /^ {2}('(?:[^']|'')+'|"(?:[^"]|\\")+"|\S[^:]*):\s*$/.exec(raw)
+    if (!keyMatch) continue
+    const parsedKey = splitNpmLockKey(keyMatch[1]!)
+    if (!parsedKey) {
+      skippedCount += 1
+      continue
+    }
+    dependencies.push({
+      name: parsedKey.name,
+      versionSpec: parsedKey.version,
+      exactVersion: parsedKey.version,
+      line: i + 1,
+    })
+  }
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+function yarnHeaderName(header: string): string | undefined {
+  const first = header.split(',')[0]!.trim().replace(/^['"]|['"]$/g, '')
+  if (first.startsWith('@')) {
+    const secondAt = first.indexOf('@', 1)
+    return secondAt > 1 ? first.slice(0, secondAt) : undefined
+  }
+  const at = first.indexOf('@')
+  return at > 0 ? first.slice(0, at) : undefined
+}
+
+export function parseYarnLockManifest(text: string): EcosystemManifestParseResult {
+  const lines = normalizeNewlines(stripUtf8Bom(text)).split('\n')
+  const dependencies: ParsedDependency[] = []
+  let skippedCount = 0
+  let headerName: string | undefined
+  let headerLine = 1
+  let resolution: string | undefined
+
+  const flush = (version: string | undefined): void => {
+    if (!headerName) return
+    if (resolution && /@(?:workspace|link|portal|file):/.test(resolution)) {
+      dependencies.push({
+        name: headerName,
+        versionSpec: resolution.includes('@workspace:') ? 'workspace' : 'file',
+        nonRegistrySource: resolution.includes('@workspace:') ? 'workspace' : 'file',
+        line: headerLine,
+      })
+    } else if (version && /^[0-9]/.test(version)) {
+      dependencies.push({ name: headerName, versionSpec: version, exactVersion: version, line: headerLine })
+    } else {
+      skippedCount += 1
+    }
+    headerName = undefined
+    resolution = undefined
+  }
+
+  let pendingVersion: string | undefined
+  for (let i = 0; i < lines.length; i += 1) {
+    const raw = lines[i]!
+    if (!raw.trim() || raw.trim().startsWith('#')) continue
+    if (!raw.startsWith(' ') && raw.trimEnd().endsWith(':')) {
+      flush(pendingVersion)
+      pendingVersion = undefined
+      headerName = yarnHeaderName(raw.trimEnd().slice(0, -1))
+      headerLine = i + 1
+      continue
+    }
+    const versionMatch = /^ {2}version:?\s+['"]?([^'"\s]+)['"]?\s*$/.exec(raw)
+    if (versionMatch) {
+      pendingVersion = versionMatch[1]
+      continue
+    }
+    const resolutionMatch = /^ {2}resolution:\s*['"]([^'"]+)['"]\s*$/.exec(raw)
+    if (resolutionMatch) resolution = resolutionMatch[1]
+  }
+  flush(pendingVersion)
+  return { dependencies: dedupeDependencies(dependencies), skippedCount }
+}
+
+// ---------------------------------------------------------------------------
 // Deterministic manifest hygiene findings
 // ---------------------------------------------------------------------------
 
@@ -1510,7 +2230,7 @@ function normalizePackageKey(name: string, ecosystem: DependencyEcosystem): stri
     // crates.io treats '-' and '_' as equivalent and is case-insensitive
     return name.toLowerCase().replace(/_/g, '-')
   }
-  if (ecosystem === 'npm') {
+  if (ecosystem === 'npm' || ecosystem === 'NuGet' || ecosystem === 'Packagist' || ecosystem === 'RubyGems') {
     return name.toLowerCase()
   }
   return name
@@ -1672,7 +2392,7 @@ export async function queryOsvDependencies(
   const hasRangeMinimum = capped.some((dep) => dep.isRangeMinimum)
   if (hasRangeMinimum) {
     notes.push(
-      'Range declarations (^/~ or Cargo caret defaults) were checked at their minimum satisfying version; lockfile not provided, verify resolved versions.',
+      'Range declarations were checked at their minimum satisfying version; lockfile not provided, verify resolved versions.',
     )
   }
 
@@ -3051,6 +3771,38 @@ export function scanRuntimeRisks(input: RuntimeScanInput): RuntimeScanResult {
   }
 }
 
+
+function parseEcosystemManifest(
+  manifestKind: DependencyManifestKind,
+  text: string,
+): EcosystemManifestParseResult {
+  switch (manifestKind) {
+    case 'pom.xml':
+      return parsePomXmlManifest(text)
+    case 'build.gradle':
+    case 'build.gradle.kts':
+      return parseGradleManifest(text)
+    case 'composer.json':
+      return parseComposerJsonManifest(text)
+    case 'csproj':
+      return parseCsprojManifest(text)
+    case 'packages.lock.json':
+      return parsePackagesLockManifest(text)
+    case 'Gemfile.lock':
+      return parseGemfileLockManifest(text)
+    case 'Pipfile.lock':
+      return parsePipfileLockManifest(text)
+    case 'poetry.lock':
+      return parsePoetryLockManifest(text)
+    case 'pnpm-lock.yaml':
+      return parsePnpmLockManifest(text)
+    case 'yarn.lock':
+      return parseYarnLockManifest(text)
+    default:
+      return { dependencies: [], skippedCount: 0 }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Top-level orchestrator for /workspace security checks
 // ---------------------------------------------------------------------------
@@ -3071,7 +3823,7 @@ export async function runWorkspaceSecurityChecks(
         vulnerablePackages: 0,
         lookup: 'skipped',
         notes: [
-          'No dependency manifest detected (dependency checks run in Code mode for package.json, go.mod, Cargo.toml, or requirements.txt) — dependency check skipped.',
+          `No dependency manifest detected (dependency checks run in Code mode for ${SUPPORTED_DEPENDENCY_MANIFESTS}) — dependency check skipped.`,
         ],
       },
       runtimeStatus: {
@@ -3094,7 +3846,7 @@ export async function runWorkspaceSecurityChecks(
         vulnerablePackages: 0,
         lookup: 'skipped',
         notes: [
-          'No dependency manifest detected (package.json, go.mod, Cargo.toml, requirements.txt) — dependency check skipped.',
+          `No dependency manifest detected (${SUPPORTED_DEPENDENCY_MANIFESTS}) — dependency check skipped.`,
         ],
       },
       runtimeStatus: {
@@ -3175,11 +3927,32 @@ export async function runWorkspaceSecurityChecks(
         `Skipped ${parsed.skippedComplexCount} complex Cargo.toml dependency entry/entries (only simple version strings and single-line inline tables are parsed).`,
       )
     }
-  } else {
+  } else if (detected.manifestKind === 'requirements.txt') {
     const parsed = parseRequirementsTxtManifest(input.text)
     dependencies = parsed.dependencies
     if (parsed.skippedOptionLines > 0) {
       depNotes.push(`Skipped ${parsed.skippedOptionLines} pip option line(s) in requirements.txt.`)
+    }
+  } else {
+    const parsed = parseEcosystemManifest(detected.manifestKind, input.text)
+    dependencies = parsed.dependencies
+    if (parsed.parseError) {
+      depNotes.push(parsed.parseError)
+      allFindings.push({
+        severity: 'info',
+        file: input.filename,
+        line: 1,
+        title: `Could not parse ${detected.manifestKind} manifest`,
+        evidence: truncateEvidence(parsed.parseError),
+        source: 'dependency',
+        ruleId: 'invalid-manifest',
+        remediation: `Fix the syntax error in ${detected.manifestKind} so dependency checks can inspect it.`,
+      })
+    }
+    if (parsed.skippedCount > 0) {
+      depNotes.push(
+        `Skipped ${parsed.skippedCount} ${detected.manifestKind} dependency entry/entries that could not be resolved from this file alone (managed, variable, catalog, or unrecognized entries were not checked).`,
+      )
     }
   }
 
