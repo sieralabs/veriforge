@@ -796,6 +796,13 @@ export function mountEvalPage(
     bankKv.append(li)
   }
   bankCard.append(bankKv)
+  void fetchBankStats(signal).then((stats) => {
+    const bug = stats?.bug_bank
+    if (!bug?.available || !bug.updated_at) return
+    const li = el('li')
+    li.append(el('span', 'Updated'), el('strong', bug.updated_at.slice(0, 10)))
+    bankKv.append(li)
+  })
 
   const secCard = el('article', undefined, 'vf-eval-card')
   secCard.dataset.reveal = ''

@@ -110,4 +110,7 @@ func TestBankStatsHandlerAggregatesOnly(t *testing.T) {
 	if body.BugBank.Total <= 0 || !body.BugBank.Available {
 		t.Fatalf("bug bank: %+v", body.BugBank)
 	}
+	if body.BugBank.UpdatedAt == "" {
+		t.Fatalf("bug bank updated_at must be set from latest adjudicated provenance: %+v", body.BugBank)
+	}
 }
