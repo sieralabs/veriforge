@@ -401,7 +401,7 @@ class ContractTests(unittest.TestCase):
         )
         self.assertEqual(
             schema["properties"]["source"]["enum"],
-            ["github_app", "cli", "mcp", "dashboard", "api", "seed_dogfood"],
+            ["github_app", "cli", "mcp", "dashboard", "api", "bounty", "seed_dogfood"],
         )
 
         valid = {
@@ -639,6 +639,62 @@ class ContractTests(unittest.TestCase):
         bad_net["sandbox"]["internet_access"] = True
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(bad_net, res_schema)
+
+    def test_advisory_dedupe_contracts_are_closed_and_validate_instances(self):
+        req_schema = self.load("advisory-dedupe-request.schema.json")
+        res_schema = self.load("advisory-dedupe-result.schema.json")
+        jsonschema.Draft202012Validator.check_schema(req_schema)
+        jsonschema.Draft202012Validator.check_schema(res_schema)
+        self.assertFalse(req_schema["additionalProperties"])
+        self.assertFalse(res_schema["additionalProperties"])
+
+        valid_req = {
+            "ecosystem": "Packagist",
+            "package": "vendor/plugin",
+            "version": "1.2.3",
+            "finding_title": "SQL injection in wp_ajax_nopriv handler",
+            "cwe": "CWE-89",
+            "keywords": ["sqli", "wpdb"],
+        }
+        jsonschema.validate(valid_req, req_schema)
+        for bad_req in (
+            {"ecosystem": "Unknown", "package": "a", "finding_title": "x"},
+            {"ecosystem": "npm", "package": "lodash", "finding_title": "x", "cwe": "SQLI"},
+            {"ecosystem": "npm", "package": "lodash", "finding_title": "x", "extra": True},
+        ):
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(bad_req, req_schema)
+
+        valid_res = {
+            "read_only": True,
+            "source": "osv.dev",
+            "ecosystem": "Packagist",
+            "package": "vendor/plugin",
+            "version": "1.2.3",
+            "advisories_checked": 1,
+            "likely_duplicate": True,
+            "confidence": "high",
+            "matches": [
+                {
+                    "id": "GHSA-xxxx-yyyy-zzzz",
+                    "aliases": ["CVE-2026-12345"],
+                    "summary": "SQL injection in AJAX endpoint",
+                    "advisory_url": "https://osv.dev/vulnerability/GHSA-xxxx-yyyy-zzzz",
+                    "cwe_ids": ["CWE-89"],
+                    "matched_signals": ["affected_version_match", "cwe_match:CWE-89"],
+                    "score": 0.9,
+                }
+            ],
+            "note": "Read-only public advisory check via OSV.dev.",
+            "rate_limit": {
+                "limit": 60,
+                "remaining": 59,
+                "reset_at": "2026-12-19T19:00:00Z",
+                "unlimited": False,
+            },
+            "checked_at": "2026-12-19T18:00:00Z",
+        }
+        jsonschema.validate(valid_res, res_schema)
 
 
 if __name__ == "__main__":

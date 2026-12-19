@@ -28,6 +28,7 @@ const (
 type outcomeSubmitRequest struct {
 	FindingFingerprint string   `json:"finding_fingerprint,omitempty"`
 	JobID              string   `json:"job_id,omitempty"`
+	FindingID          string   `json:"finding_id,omitempty"`
 	FindingIndex       *int     `json:"finding_index,omitempty"`
 	Outcome            string   `json:"outcome"`
 	PatternIDs         []string `json:"pattern_ids,omitempty"`
@@ -43,6 +44,7 @@ type outcomeSubmitResponse struct {
 	Updated            bool                `json:"updated"`
 	FindingFingerprint string              `json:"finding_fingerprint"`
 	Outcome            outcomebank.Outcome `json:"outcome"`
+	BountyDisposition  string              `json:"bounty_disposition,omitempty"`
 	PatternIDs         []string            `json:"pattern_ids,omitempty"`
 	Category           string              `json:"category"`
 	Language           string              `json:"language"`
@@ -61,11 +63,18 @@ type outcomeBankService struct {
 	store        *outcomebank.Store
 	weightCfg    outcomebank.WeightConfig
 	openReviews  *openReviewService
+	audits       *auditService
 	authorizer   *Authorizer
 	userAccounts *userAccountService
 	limiter      *ipRateLimiter
 	allowlist    *ipAllowlist
 	now          func() time.Time
+}
+
+func (s *outcomeBankService) setAuditService(audits *auditService) {
+	if s != nil {
+		s.audits = audits
+	}
 }
 
 func newOutcomeStoreFromEnv() *outcomebank.Store {
@@ -264,7 +273,40 @@ func (s *outcomeBankService) lookupOpenReviewJob(jobID string) (ReviewResult, bo
 	return ReviewResult{}, false
 }
 
+func (s *outcomeBankService) lookupAuditFinding(jobID, ownerKey, findingID string, findingIndex *int) (AuditFinding, bool) {
+	if s.audits == nil || !auditJobIDPattern.MatchString(jobID) {
+		return AuditFinding{}, false
+	}
+	rec, ok := s.audits.loadRecord(jobID)
+	if !ok || rec.OwnerKey != ownerKey {
+		return AuditFinding{}, false
+	}
+	res := s.audits.buildAuditResult(rec, s.limiter.unlimitedStatus())
+	return selectAuditFinding(res.Findings, findingID, findingIndex)
+}
+
+func outcomeActorOwnerKey(actor authenticatedOutcomeActor) string {
+	if actor.actorKind == "user" {
+		return "user:" + actor.actorRaw
+	}
+	if actor.actorKind == "tenant" {
+		if idx := strings.IndexByte(actor.actorRaw, ':'); idx > 0 {
+			return "tenant:" + actor.actorRaw[:idx]
+		}
+		return "tenant:" + actor.actorRaw
+	}
+	return ""
+}
+
+func (s *outcomeBankService) bountySubmitHandler() http.HandlerFunc {
+	return s.submitHandlerWithMode(true)
+}
+
 func (s *outcomeBankService) submitHandler() http.HandlerFunc {
+	return s.submitHandlerWithMode(false)
+}
+
+func (s *outcomeBankService) submitHandlerWithMode(bountyOnly bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 
@@ -310,12 +352,47 @@ func (s *outcomeBankService) submitHandler() http.HandlerFunc {
 			return
 		}
 
-		outcome, ok := outcomebank.NormalizeOutcome(req.Outcome)
-		if !ok {
-			writeError(w, http.StatusBadRequest, "invalid_outcome", "outcome must be one of accepted, fixed, rejected, false_positive, or ignored")
-			return
+		source := actor.defaultSource
+		if bountyOnly {
+			source = outcomebank.SourceBounty
+		}
+		if strings.TrimSpace(req.Source) != "" {
+			parsedSrc, srcOK := outcomebank.NormalizeSource(req.Source)
+			if !srcOK || parsedSrc == outcomebank.SourceSeedDogfood || parsedSrc == outcomebank.SourceGitHubApp || (bountyOnly && parsedSrc != outcomebank.SourceBounty) {
+				writeError(w, http.StatusBadRequest, "invalid_source", "source must be one of api, cli, mcp, dashboard, or bounty")
+				return
+			}
+			source = parsedSrc
 		}
 
+		var outcome outcomebank.Outcome
+		var bountyDisposition string
+		if bountyOnly || source == outcomebank.SourceBounty {
+			mapped, disp, okB := outcomebank.NormalizeBountyOutcome(req.Outcome)
+			if okB {
+				outcome = mapped
+				bountyDisposition = disp
+			} else if !bountyOnly {
+				canonical, okC := outcomebank.NormalizeOutcome(req.Outcome)
+				if !okC {
+					writeError(w, http.StatusBadRequest, "invalid_outcome", "bounty outcome must be resolved, duplicate, rejected, or false_positive")
+					return
+				}
+				outcome = canonical
+			} else {
+				writeError(w, http.StatusBadRequest, "invalid_outcome", "bounty outcome must be resolved, duplicate, rejected, or false_positive")
+				return
+			}
+		} else {
+			canonical, okC := outcomebank.NormalizeOutcome(req.Outcome)
+			if !okC {
+				writeError(w, http.StatusBadRequest, "invalid_outcome", "outcome must be one of accepted, fixed, rejected, false_positive, or ignored")
+				return
+			}
+			outcome = canonical
+		}
+
+		categoryProvided := strings.TrimSpace(req.Category) != ""
 		category, ok := outcomebank.NormalizeCategory(req.Category)
 		if !ok {
 			writeError(w, http.StatusBadRequest, "invalid_category", "category must be a supported Veriforge taxonomy label")
@@ -329,25 +406,16 @@ func (s *outcomeBankService) submitHandler() http.HandlerFunc {
 			return
 		}
 
-		source := actor.defaultSource
-		if strings.TrimSpace(req.Source) != "" {
-			parsedSrc, ok := outcomebank.NormalizeSource(req.Source)
-			if !ok || parsedSrc == outcomebank.SourceSeedDogfood || parsedSrc == outcomebank.SourceGitHubApp {
-				writeError(w, http.StatusBadRequest, "invalid_source", "source must be one of api, cli, mcp, or dashboard")
-				return
-			}
-			source = parsedSrc
-		}
-
 		patternIDs, err := outcomebank.NormalizePatternIDs(req.PatternIDs)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_pattern_ids", err.Error())
 			return
 		}
 
-		// Resolve finding_fingerprint directly or via job_id + finding_index.
+		// Resolve finding_fingerprint directly or via job_id + (finding_id | finding_index).
 		fingerprint := strings.ToLower(strings.TrimSpace(req.FindingFingerprint))
 		jobID := strings.TrimSpace(req.JobID)
+		findingID := strings.TrimSpace(req.FindingID)
 		if len(jobID) > maxOutcomeJobIDChars || strings.ContainsRune(jobID, '\x00') {
 			writeError(w, http.StatusBadRequest, "invalid_job_id", "job_id is invalid")
 			return
@@ -360,7 +428,13 @@ func (s *outcomeBankService) submitHandler() http.HandlerFunc {
 			}
 			// Optional best-effort enrichment of pattern_ids from the referenced job.
 			if jobID != "" && len(patternIDs) == 0 {
-				if res, found := s.lookupOpenReviewJob(jobID); found && res.BugBank != nil {
+				if strings.HasPrefix(jobID, auditJobPrefix) && (findingID != "" || req.FindingIndex != nil) {
+					if af, found := s.lookupAuditFinding(jobID, outcomeActorOwnerKey(actor), findingID, req.FindingIndex); found {
+						if normalized, normErr := outcomebank.NormalizePatternIDs(af.PatternHintIDs); normErr == nil {
+							patternIDs = normalized
+						}
+					}
+				} else if res, found := s.lookupOpenReviewJob(jobID); found && res.BugBank != nil {
 					rawIDs := make([]string, 0, len(res.BugBank.Entries))
 					for _, e := range res.BugBank.Entries {
 						rawIDs = append(rawIDs, e.ID)
@@ -368,6 +442,38 @@ func (s *outcomeBankService) submitHandler() http.HandlerFunc {
 					if normalized, normErr := outcomebank.NormalizePatternIDs(rawIDs); normErr == nil {
 						patternIDs = normalized
 					}
+				}
+			}
+		} else if strings.HasPrefix(jobID, auditJobPrefix) {
+			if findingID == "" && req.FindingIndex == nil {
+				writeError(w, http.StatusBadRequest, "missing_finding_identity", "provide finding_fingerprint or audit job_id with finding_id/finding_index")
+				return
+			}
+			if req.FindingIndex != nil && (*req.FindingIndex < 0 || *req.FindingIndex > maxOutcomeFindingIndex) {
+				writeError(w, http.StatusBadRequest, "invalid_finding_index", "finding_index is out of range")
+				return
+			}
+			af, found := s.lookupAuditFinding(jobID, outcomeActorOwnerKey(actor), findingID, req.FindingIndex)
+			if !found {
+				writeError(w, http.StatusNotFound, "finding_not_found", "referenced audit finding was not found; provide finding_fingerprint directly if expired")
+				return
+			}
+			fingerprint = outcomebank.HashFindingFingerprint(jobID, af.File, af.Line, af.Title)
+			if !categoryProvided {
+				if derivedCat, okCat := outcomebank.NormalizeCategory(af.Category); okCat {
+					category = derivedCat
+				}
+			}
+			if !languageProvided {
+				if strings.HasSuffix(strings.ToLower(af.File), ".php") {
+					language = "PHP"
+				} else if derived, okLang := bugbank.LanguageFromPath(af.File); okLang && outcomebank.ValidLanguages[derived] {
+					language = derived
+				}
+			}
+			if len(patternIDs) == 0 && len(af.PatternHintIDs) > 0 {
+				if normalized, normErr := outcomebank.NormalizePatternIDs(af.PatternHintIDs); normErr == nil {
+					patternIDs = normalized
 				}
 			}
 		} else {
@@ -414,8 +520,6 @@ func (s *outcomeBankService) submitHandler() http.HandlerFunc {
 				writeError(w, http.StatusBadRequest, "invalid_actor_hash", "actor_hash must be a 64-character lowercase SHA-256 hex digest")
 				return
 			}
-			// Scope caller-provided actor_hash with the authenticated identity
-			// so one authenticated user cannot overwrite another user's outcome.
 			actorHash = outcomebank.HashActor("scoped", actor.actorKind+":"+actor.actorRaw+":"+rawActorHash)
 		} else if repo := strings.TrimSpace(req.Repo); repo != "" {
 			if !repoFullNamePattern.MatchString(repo) || len(repo) > maxUserRepoFullNameChars {
@@ -455,6 +559,7 @@ func (s *outcomeBankService) submitHandler() http.HandlerFunc {
 			Updated:            updated,
 			FindingFingerprint: stored.FindingFingerprint,
 			Outcome:            stored.Outcome,
+			BountyDisposition:  bountyDisposition,
 			PatternIDs:         stored.PatternIDs,
 			Category:           stored.Category,
 			Language:           stored.Language,

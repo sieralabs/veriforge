@@ -1319,7 +1319,9 @@ func newHandlerWithOrchestratorUsersOutcomesAndRetriever(o *Orchestrator, author
 	if retrieverFn != nil {
 		auditSvc.retrieverFn = retrieverFn
 	}
+	outcomeBank.setAuditService(auditSvc)
 	pocProver := newPocProverService(auditSvc)
+	advisoryDedupe := newAdvisoryDedupeService(auditSvc)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
 	githubApp.setOutcomeBank(outcomeBank)
 	// Missed-finding reads use the review_read authorization and mutations
@@ -1340,7 +1342,9 @@ func newHandlerWithOrchestratorUsersOutcomesAndRetriever(o *Orchestrator, author
 	mux.HandleFunc("GET /v1/open/bank-stats", bankStatsHandlerWithOutcomes(outcomeBank))
 	mux.HandleFunc("GET /v1/open/outcome-stats", outcomeBank.statsHandler())
 	mux.HandleFunc("POST /v1/outcomes", outcomeBank.submitHandler())
+	mux.HandleFunc("POST /v1/outcomes/bounty", outcomeBank.bountySubmitHandler())
 	mux.HandleFunc("POST /v1/audits", auditSvc.submitHandler())
+	mux.HandleFunc("POST /v1/audits/dedupe", advisoryDedupe.dedupeHandler())
 	mux.HandleFunc("GET /v1/audits/{job_id}", auditSvc.statusHandler())
 	mux.HandleFunc("POST /v1/audits/{job_id}/prove", pocProver.proveHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))

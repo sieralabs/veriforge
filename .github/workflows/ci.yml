@@ -139,6 +139,8 @@ jobs:
           python -m json.tool contracts/audit-result.schema.json >/dev/null
           python -m json.tool contracts/poc-prove-request.schema.json >/dev/null
           python -m json.tool contracts/poc-prove-result.schema.json >/dev/null
+          python -m json.tool contracts/advisory-dedupe-request.schema.json >/dev/null
+          python -m json.tool contracts/advisory-dedupe-result.schema.json >/dev/null
       - name: Run contract fixtures
         run: python -m unittest tests.test_contracts tests.test_contract_fixtures -v
 
