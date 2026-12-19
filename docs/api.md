@@ -29,6 +29,7 @@ file does.
 | Platform | `POST /v1/open/coding/run` | No | Synchronously execute validated Python/Node files in an isolated E2B sandbox |
 | Platform | `POST /v1/audits` | API key, Bearer, or session | Submit a repository/plugin bundle for full-codebase audit mode (see [audit-mode.md](audit-mode.md)) |
 | Platform | `GET /v1/audits/{job_id}` | API key, Bearer, or session | Poll/fetch full-codebase `audit-result` with surface map, risk-ranked findings, and truncation metadata |
+| Platform | `POST /v1/audits/{job_id}/prove` | API key, Bearer, or session | Generate and execute a finding PoC exclusively inside an isolated E2B sandbox (see [poc-prover.md](poc-prover.md)) |
 | Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
 | Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
 | Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |

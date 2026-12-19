@@ -1319,6 +1319,7 @@ func newHandlerWithOrchestratorUsersOutcomesAndRetriever(o *Orchestrator, author
 	if retrieverFn != nil {
 		auditSvc.retrieverFn = retrieverFn
 	}
+	pocProver := newPocProverService(auditSvc)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
 	githubApp.setOutcomeBank(outcomeBank)
 	// Missed-finding reads use the review_read authorization and mutations
@@ -1341,6 +1342,7 @@ func newHandlerWithOrchestratorUsersOutcomesAndRetriever(o *Orchestrator, author
 	mux.HandleFunc("POST /v1/outcomes", outcomeBank.submitHandler())
 	mux.HandleFunc("POST /v1/audits", auditSvc.submitHandler())
 	mux.HandleFunc("GET /v1/audits/{job_id}", auditSvc.statusHandler())
+	mux.HandleFunc("POST /v1/audits/{job_id}/prove", pocProver.proveHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
