@@ -176,7 +176,7 @@ func itoa(n int) string {
 }
 
 func bugBankAggregate() bankAggregate {
-	agg := bankAggregate{Bank: "bug", ByCategory: map[string]int{}, ByAuthor: map[string]int{}, Available: false}
+	agg := bankAggregate{Bank: "bug", ByCategory: map[string]int{}, ByAuthor: map[string]int{}, BySource: map[string]int{}, Available: false}
 	entries, err := bugbank.SeedEntries()
 	if err != nil {
 		return agg
@@ -192,14 +192,12 @@ func bugBankAggregate() bankAggregate {
 			cat = "uncategorized"
 		}
 		agg.ByCategory[cat]++
-		kind := "human"
-		if e.Provenance != nil {
-			src := strings.ToLower(e.Provenance.Source)
-			if strings.Contains(src, "bot") || strings.Contains(src, "coderabbit") {
-				kind = "bot"
-			}
+		// The seed records provenance source, not comment author kind, so
+		// human/bot is honestly reported as unknown rather than invented.
+		agg.ByAuthor["unknown"]++
+		if e.Provenance != nil && e.Provenance.Source != "" {
+			agg.BySource[e.Provenance.Source]++
 		}
-		agg.ByAuthor[kind]++
 	}
 	return agg
 }

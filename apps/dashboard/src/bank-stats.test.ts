@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  categoriesWithRemainder,
   formatBankCount,
   provenanceLabel,
+  sourceLabel,
   topCategories,
   type BankAggregate,
 } from './bank-stats'
@@ -37,5 +39,22 @@ describe('bank stats helpers', () => {
     expect(
       provenanceLabel({ ...sec, by_author_kind: { human: 100, bot: 23 } }),
     ).toBe('100 human · 23 bot')
+    expect(
+      provenanceLabel({ ...sec, by_author_kind: { unknown: 6194 } }),
+    ).toBe('6,194 author kind not recorded')
+  })
+
+  it('category rows reconcile to total with remainder', () => {
+    const rows = categoriesWithRemainder(sec, 2)
+    expect(rows).toEqual([
+      ['auth', 81],
+      ['injection', 76],
+      ['other categories', 463],
+    ])
+    expect(rows.reduce((s, [, n]) => s + n, 0)).toBe(sec.total)
+  })
+
+  it('labels sources', () => {
+    expect(sourceLabel(sec)).toBe('616 ghsa · 4 review-comment')
   })
 })

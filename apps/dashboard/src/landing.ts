@@ -2,8 +2,9 @@ import { buildGitHubAuthStartUrl } from './auth-client'
 import {
   fetchBankStats,
   formatBankCount,
+  categoriesWithRemainder,
   provenanceLabel,
-  topCategories,
+  sourceLabel,
   type BankAggregate,
 } from './bank-stats'
 import { resolveDocsSectionSlug } from './docs-page'
@@ -1547,7 +1548,10 @@ function bankStatCard(title: string, fallbackTotal: string): {
       ['Provenance', provenanceLabel(agg)],
     ]
     if (agg.wave_count > 0) items.push(['Curation waves', String(agg.wave_count)])
-    for (const [cat, n] of topCategories(agg, 6)) {
+    const sources = sourceLabel(agg)
+    if (sources) items.push(['Sources', sources])
+    items.push(['Top categories', ''])
+    for (const [cat, n] of categoriesWithRemainder(agg, 6)) {
       items.push([cat, formatBankCount(n)])
     }
     if (agg.updated_at) items.push(['Updated', agg.updated_at.slice(0, 10)])
@@ -1582,6 +1586,10 @@ function buildBankStatsSection(signal: AbortSignal): HTMLElement {
     if (!stats) return
     bug.fill(stats.bug_bank)
     sec.fill(stats.security_bank)
+    const secInBug = stats.bug_bank.by_category.security ?? 0
+    if (secInBug > 0) {
+      sub.textContent += ` The Bug Bank itself includes ${formatBankCount(secInBug)} security-category patterns from PR reviews; the Security Bank is the separate dedicated security bank, deduped against Bug Bank classes so a pattern class is not counted twice.`
+    }
   })
   return section
 }
