@@ -268,6 +268,7 @@ var (
 	identifierOnly  = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 	envNameOnly     = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 	headerNameOnly  = regexp.MustCompile(`^[A-Za-z]+(?:-[A-Za-z]+)+$`)
+	envNameShape    = regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$`)
 )
 
 func isWordLike(value string) bool {
@@ -294,6 +295,9 @@ func IsSecretShapedLiteral(inner, contextBefore, contextAfter string) bool {
 		return false
 	}
 	if strings.HasPrefix(strings.TrimSpace(contextAfter), ":") && identifierOnly.MatchString(value) {
+		return false
+	}
+	if envNameShape.MatchString(value) {
 		return false
 	}
 	if envNameContext.MatchString(contextBefore) && envNameOnly.MatchString(value) {

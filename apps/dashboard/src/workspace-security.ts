@@ -2388,6 +2388,7 @@ function isSecretShapedLiteral(inner: string, contextBefore: string, contextAfte
     return false
   }
   if (/header/i.test(contextBefore) && /^[A-Za-z]+(?:-[A-Za-z]+)+$/.test(value)) return false
+  if (/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(value)) return false
   if (
     /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value) ||
     /^v?\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?$/.test(value) ||

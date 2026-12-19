@@ -616,13 +616,14 @@ func maskContinuationLine(b *strings.Builder, line string, state *continuationSt
 			}
 			end := indexUnescaped(line, i, quote)
 			if end < 0 {
-				if !state.triple {
+				if !state.triple && state.quote != '`' {
 					// A single-quoted literal that never closes: the
 					// value runs to the end of the content.
 					b.WriteString(maskSecretSpan(line[i:]))
 					return true
 				}
-				// The triple-quoted literal continues on the next line.
+				// The triple-quoted or backtick literal continues on
+				// the next line.
 				b.WriteString(maskSecretSpan(line[i:]))
 				i = len(line)
 				continue
@@ -739,6 +740,21 @@ func maskCredentialValue(b *strings.Builder, content string, valueStart int) int
 		b.WriteString(maskSecretSpan(content[innerStart:end]))
 		b.WriteString(quote)
 		return end + 3
+	case strings.HasPrefix(rest, "`"):
+		b.WriteString("`")
+		innerStart := valueStart + 1
+		end := indexUnescaped(content, innerStart, "`")
+		if end < 0 {
+			b.WriteString(maskSecretSpan(content[innerStart:]))
+			return len(content)
+		}
+		if strings.ContainsAny(content[innerStart:end], secretLineBreaks) {
+			b.WriteString(maskSecretSpan(content[innerStart:end]))
+			b.WriteString("`")
+			return end + 1
+		}
+		b.WriteString(content[innerStart : end+1])
+		return maskContinuationLines(b, content, end+1, &continuationState{})
 	case strings.HasPrefix(rest, `"`), strings.HasPrefix(rest, "'"):
 		quote := rest[:1]
 		b.WriteString(quote)

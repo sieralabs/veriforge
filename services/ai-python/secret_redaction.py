@@ -335,6 +335,10 @@ def is_secret_shaped_literal(inner: str, context_before: str = "", context_after
         r"[A-Za-z]+(?:-[A-Za-z]+)+", value
     ):
         return False
+    # An uppercase snake identifier is an environment variable name
+    # (a label), wherever it appears.
+    if re.fullmatch(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+", value):
+        return False
     # An environment variable name inside a lookup is a label.
     if _ENV_NAME_CONTEXT.search(context_before) and re.fullmatch(r"[A-Z][A-Z0-9_]*", value):
         return False
