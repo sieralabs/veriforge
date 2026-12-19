@@ -1,9 +1,12 @@
 import { buildGitHubAuthStartUrl } from './auth-client'
 import {
   fetchBankStats,
+  formatAcceptanceRate,
   formatBankCount,
   categoriesWithRemainder,
+  topBreakdownEntries,
   type BankAggregate,
+  type OutcomeBankAggregate,
 } from './bank-stats'
 import { resolveDocsSectionSlug } from './docs-page'
 import { mountHeroBackdrop } from './hero-scene-loader'
@@ -1562,7 +1565,64 @@ function bankStatCard(title: string, fallbackTotal: string): {
     for (const [cat, n] of categoriesWithRemainder(agg, 6)) {
       items.push([cat, formatBankCount(n)])
     }
-    if (agg.updated_at) items.push(['Updated', agg.updated_at.slice(0, 10)])
+    if (typeof agg.updated_at === 'string' && agg.updated_at.length > 0) {
+      items.push(['Updated', agg.updated_at.slice(0, 10)])
+    }
+    rows.replaceChildren(
+      ...items.map(([k, v]) => {
+        const li = el('li')
+        li.append(el('span', k), el('strong', v))
+        return li
+      }),
+    )
+  }
+  return { card, fill }
+}
+
+function outcomeBankStatCard(): {
+  card: HTMLElement
+  fill: (agg: OutcomeBankAggregate) => void
+} {
+  const card = el('article', undefined, 'vf-bank-stat-card')
+  card.dataset.reveal = ''
+  card.dataset.outcomeBankCard = 'true'
+  const totalEl = el('p', 'Verified finding outcomes', 'vf-bank-stat-total')
+  const rows = el('ul', undefined, 'vf-bank-stat-rows')
+  card.append(el('span', 'OUTCOME BANK', 'vf-bank-stat-kicker'), totalEl, rows)
+  const fill = (agg: OutcomeBankAggregate): void => {
+    if (!agg.available) return
+    totalEl.textContent = `${formatBankCount(agg.total)} verified outcomes`
+    const byOutcome = agg.by_outcome ?? {}
+    const fixed = byOutcome.fixed ?? 0
+    const accepted = byOutcome.accepted ?? 0
+    const fp = byOutcome.false_positive ?? 0
+    const rejected = byOutcome.rejected ?? 0
+    const ignored = byOutcome.ignored ?? 0
+    const items: (readonly [string, string])[] = [
+      ['Acceptance rate', formatAcceptanceRate(agg)],
+      ['Fixed / Accepted', `${formatBankCount(fixed)} / ${formatBankCount(accepted)}`],
+      ['False positive / Rejected', `${formatBankCount(fp)} / ${formatBankCount(rejected)}`],
+    ]
+    if (ignored > 0) {
+      items.push(['Ignored', formatBankCount(ignored)])
+    }
+    const topCats = topBreakdownEntries(agg.by_category, 4)
+    if (topCats.length > 0) {
+      items.push(['Top categories', ''])
+      for (const [cat, n] of topCats) {
+        items.push([cat, formatBankCount(n)])
+      }
+    }
+    const topLangs = topBreakdownEntries(agg.by_language, 3)
+    if (topLangs.length > 0) {
+      items.push([
+        'Languages',
+        topLangs.map(([lang, n]) => `${lang} ${formatBankCount(n)}`).join(' · '),
+      ])
+    }
+    if (typeof agg.updated_at === 'string' && agg.updated_at.length > 0) {
+      items.push(['Updated', agg.updated_at.slice(0, 10)])
+    }
     rows.replaceChildren(
       ...items.map(([k, v]) => {
         const li = el('li')
@@ -1576,25 +1636,29 @@ function bankStatCard(title: string, fallbackTotal: string): {
 
 function buildBankStatsSection(signal: AbortSignal): HTMLElement {
   const section = el('section', undefined, 'vf-bank-stats')
-  section.setAttribute('aria-label', 'Bug Patterns Bank and Security Patterns Bank statistics')
+  section.setAttribute('aria-label', 'Bug Patterns Bank, Security Patterns Bank, and Outcome Bank statistics')
   const container = el('div', undefined, 'vf-landing-container')
-  const heading = el('h2', 'Two banks. Real bugs, real security patterns.', 'vf-bank-stats-heading')
+  const heading = el('h2', 'Three banks. Bugs, security patterns, and verified outcomes.', 'vf-bank-stats-heading')
   const sub = el(
     'p',
-    'Veriforge reviews before you open a PR, backed by a curated Bug Patterns Bank and a separate Security Patterns Bank. Aggregate counts only — pattern contents stay private.',
+    'Veriforge reviews before you open a PR, backed by a curated Bug Patterns Bank, a separate Security Patterns Bank, and a metadata-only Outcome Bank. Aggregate counts only — pattern contents and source code are never published.',
     'vf-bank-stats-sub',
   )
   const grid = el('div', undefined, 'vf-bank-stats-grid')
   const bug = bankStatCard('SELF-LEARNING BUG PATTERNS BANK', 'Curated bug patterns')
   const sec = bankStatCard('SECURITY PATTERNS BANK', 'Curated security patterns')
-  grid.append(bug.card, sec.card)
+  const out = outcomeBankStatCard()
+  grid.append(bug.card, sec.card, out.card)
   container.append(heading, sub, grid)
   section.append(container)
   void fetchBankStats(signal).then((stats) => {
     if (!stats) return
     bug.fill(stats.bug_bank)
     sec.fill(stats.security_bank)
-    const secInBug = stats.bug_bank.by_category.security ?? 0
+    if (stats.outcome_bank) {
+      out.fill(stats.outcome_bank)
+    }
+    const secInBug = stats.bug_bank.by_category?.security ?? 0
     if (secInBug > 0) {
       sub.textContent += ` The Bug Patterns Bank itself includes ${formatBankCount(secInBug)} security-category entries from PR reviews; the Security Patterns Bank is separate and deduped against Bug Patterns Bank classes, so nothing is counted twice.`
     }

@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   categoriesWithRemainder,
+  formatAcceptanceRate,
   formatBankCount,
+  isValidOutcomeBankAggregate,
   provenanceLabel,
   sourceLabel,
+  topBreakdownEntries,
   topCategories,
   type BankAggregate,
+  type OutcomeBankAggregate,
 } from './bank-stats'
 
 const sec: BankAggregate = {
@@ -66,5 +70,31 @@ describe('bank stats helpers', () => {
         },
       }),
     ).toBe('6,133 GitHub PR reviews · 59 bug reports · 2 missed-finding reviews')
+  })
+
+  it('formats Outcome Bank acceptance rate and top breakdowns', () => {
+    const out: OutcomeBankAggregate = {
+      bank: 'outcome',
+      available: true,
+      total: 45,
+      decided_total: 45,
+      acceptance_rate: 0.8444,
+      by_outcome: { accepted: 0, fixed: 38, rejected: 0, false_positive: 7, ignored: 0 },
+      by_category: { security: 13, 'api-contract': 12, 'data-integrity': 9, 'error-handling': 8 },
+      by_language: { TypeScript: 23, Go: 18, Python: 4 },
+      by_source: { seed_dogfood: 45 },
+      weighted_patterns: 0,
+      weights_enabled: false,
+    }
+    expect(formatAcceptanceRate(out)).toBe('84.4%')
+    expect(formatAcceptanceRate({ ...out, decided_total: 0, acceptance_rate: 0 })).toBe('—')
+    expect(formatAcceptanceRate({ ...out, acceptance_rate: Number.NaN })).toBe('—')
+    expect(isValidOutcomeBankAggregate(out)).toBe(true)
+    expect(isValidOutcomeBankAggregate({ total: 5 })).toBe(false)
+    expect(isValidOutcomeBankAggregate({ ...out, by_outcome: null })).toBe(false)
+    expect(topBreakdownEntries(out.by_language, 2)).toEqual([
+      ['TypeScript', 23],
+      ['Go', 18],
+    ])
   })
 })

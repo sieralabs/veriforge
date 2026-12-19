@@ -422,6 +422,34 @@
   color: var(--accent-bright);
 }
 
+.open-finding-outcomes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.open-finding-outcome-label {
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+  margin-right: 2px;
+}
+
+.open-finding-outcome-btn {
+  min-height: 24px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+}
+
+.open-finding-outcome-btn:hover,
+.open-finding-outcome-btn.is-selected {
+  color: var(--accent-bright);
+  border-color: var(--accent-border);
+}
+
 .open-warnings {
   margin: 0 0 14px;
   padding: 12px 14px;

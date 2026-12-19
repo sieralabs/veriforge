@@ -9,6 +9,9 @@ import {
   type BugReportInput,
   type BugReportResult,
   type OpenReviewResult,
+  type OutcomeBankStats,
+  type RecordOutcomeInput,
+  type RecordOutcomeResult,
   type SubmitReviewOptions,
 } from "@sieralabsveriforge/sdk";
 
@@ -17,6 +20,8 @@ export interface VeriforgeReviewClient {
   submitDiffReview(diff: string, options?: SubmitReviewOptions): Promise<OpenReviewResult>;
   getOpenReview(jobId: string): Promise<OpenReviewResult>;
   reportBug(input: BugReportInput): Promise<BugReportResult>;
+  recordOutcome?(input: RecordOutcomeInput): Promise<RecordOutcomeResult>;
+  getOutcomeStats?(): Promise<OutcomeBankStats>;
 }
 
 export interface VeriforgeMcpServerOptions {
@@ -122,6 +127,55 @@ export function createVeriforgeMcpServer(options: VeriforgeMcpServerOptions = {}
       url,
       contact,
     })),
+  );
+
+  server.registerTool(
+    "veriforge_record_outcome",
+    {
+      title: "Record a finding outcome",
+      description: "Record a metadata-only finding outcome (accepted, fixed, rejected, false_positive, ignored) in the Veriforge Outcome Bank. Requires VERIFORGE_API_KEY. Never accepts or stores source code.",
+      inputSchema: {
+        outcome: z.enum(["accepted", "fixed", "rejected", "false_positive", "ignored"]).describe("Finding disposition"),
+        finding_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional().describe("64-character lowercase SHA-256 finding fingerprint"),
+        job_id: z.string().max(128).optional().describe("Veriforge review job id (pair with finding_index when finding_fingerprint is omitted)"),
+        finding_index: z.number().int().min(0).max(1000).optional().describe("Zero-based finding index in job_id"),
+        pattern_ids: z.array(z.string().regex(/^(?:pb|sb)-[a-z0-9][a-z0-9-]{1,124}$/)).max(10).optional().describe("Optional hint pattern IDs"),
+        category: z.enum(["concurrency", "error-handling", "security", "resource-lifecycle", "api-contract", "ui-state", "data-integrity", "uncategorized"]).optional(),
+        language: z.enum(["Go", "Rust", "TypeScript", "JavaScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML", "Other"]).optional(),
+        repo: z.string().max(200).optional().describe("Optional owner/repo (hashed server-side, never stored raw)"),
+      },
+    },
+    async ({ outcome, finding_fingerprint, job_id, finding_index, pattern_ids, category, language, repo }) => {
+      if (!client.recordOutcome) {
+        throw new Error("configured Veriforge client does not support recordOutcome");
+      }
+      return jsonResult(await client.recordOutcome({
+        outcome,
+        findingFingerprint: finding_fingerprint,
+        jobId: job_id,
+        findingIndex: finding_index,
+        patternIds: pattern_ids,
+        category,
+        language,
+        repo,
+        source: "mcp",
+      }));
+    },
+  );
+
+  server.registerTool(
+    "veriforge_outcome_stats",
+    {
+      title: "Get public Outcome Bank aggregate stats",
+      description: "Fetch live aggregate-only Outcome Bank metrics (totals, acceptance rate, outcome/category/language breakdowns). No API key required.",
+      inputSchema: {},
+    },
+    async () => {
+      if (!client.getOutcomeStats) {
+        throw new Error("configured Veriforge client does not support getOutcomeStats");
+      }
+      return jsonResult(await client.getOutcomeStats());
+    },
   );
 
   return server;
