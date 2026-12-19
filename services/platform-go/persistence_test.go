@@ -2138,3 +2138,70 @@ func TestOrchestratorFromEnvDefaultsToDurableStateInDatasetDir(t *testing.T) {
 		t.Fatalf("recovered status = %s, want queued", result.Status)
 	}
 }
+
+// Regression (2026-12-19 production outage): open diff reviews carry a
+// DiffContext (and GitHub jobs carry ContextFiles), both covered by the
+// job fingerprint but stripped from the snapshot job. Persisting only
+// Contents made every such record fail fingerprint validation on the
+// next restart, downing the platform. The content entry must round-trip
+// all three excerpt fields, and a terminal record that still mismatches
+// (written before the fix) must be dropped instead of failing load.
+func TestPersistentRecoveryRestoresDiffContextAndContextFiles(t *testing.T) {
+	now := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	options := PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }}
+	o, err := NewPersistentOrchestrator(RetryPolicy{}, path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := mustJobWithContents()
+	job.ContextFiles = ReviewContents{{Path: "ctx.go", Content: "package ctx"}}
+	job.DiffContext = "diff --git a/main.go b/main.go\n@@ -1 +1 @@\n-old\n+new\n"
+	if _, _, err := o.Submit(job, "diff-context-key"); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := NewPersistentOrchestrator(RetryPolicy{}, path, options)
+	if err != nil {
+		t.Fatalf("restart with DiffContext/ContextFiles job failed: %v", err)
+	}
+	stored, ok := restarted.job(job.JobID)
+	if !ok {
+		t.Fatal("job lost on restart")
+	}
+	if stored.DiffContext != job.DiffContext {
+		t.Fatalf("DiffContext lost on restart: %q", stored.DiffContext)
+	}
+	if len(stored.ContextFiles) != 1 || stored.ContextFiles[0].Path != "ctx.go" {
+		t.Fatalf("ContextFiles lost on restart: %#v", stored.ContextFiles)
+	}
+	if _, duplicate, err := restarted.Submit(job, "diff-context-key"); err != nil || !duplicate {
+		t.Fatalf("idempotent replay after restart: duplicate=%v err=%v", duplicate, err)
+	}
+}
+
+func TestPersistentRecoveryDropsTerminalFingerprintMismatch(t *testing.T) {
+	now := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "lifecycle.json")
+	// Completed record whose stored excerpts cannot reproduce the
+	// fingerprint (pre-fix DiffContext strip). Load must drop only this
+	// record, not fail.
+	snapshot := `{"schema_version":4,"jobs":{"job-1":{"job":{"job_id":"job-1","repository":"org/repo","commit_sha":"abcdef1","mode":"review"},"state":"completed","attempts":1,"fingerprint":"` + jobFingerprint(mustJobWithContents()) + `","generation":1,"admission_id":7,"updated_at":"2026-12-19T00:00:00Z","has_contents":true}},"idempotency":{"k":"job-1"},"next_generation":2,"next_admission":8}`
+	if err := os.WriteFile(path, []byte(snapshot), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := &fileLifecycleStore{path: path, contentsPath: contentsPathFor(path), contentsDir: contentsDirFor(path)}
+	if err := os.MkdirAll(store.contentsDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	entry := `{"storage_id":"job-1","admission_id":7,"contents":[{"path":"main.go","content":"package other"}]}`
+	if err := os.WriteFile(store.contentsEntryPath("job-1", 7), []byte(entry), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := NewPersistentOrchestrator(RetryPolicy{}, path, PersistenceOptions{MaxJobs: 4, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("terminal fingerprint mismatch failed load: %v", err)
+	}
+	if _, ok := recovered.job("job-1"); ok {
+		t.Fatal("terminal fingerprint-mismatched record was restored")
+	}
+}
