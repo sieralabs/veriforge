@@ -27,3 +27,8 @@
 !.env.example
 
 .replay-shards/
+
+# Previous dashboard build assets, copied in only during a deploy build
+# so stale cached HTML keeps working for one generation (see Dockerfile).
+apps/dashboard/previous-assets/*
+!apps/dashboard/previous-assets/.gitkeep
