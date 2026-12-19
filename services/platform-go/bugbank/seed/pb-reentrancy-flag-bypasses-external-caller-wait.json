@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reentrancy-flag-bypasses-external-caller-wait",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reentrancy-flag-bypasses-external-caller-wait",
+  "category": "concurrency",
+  "trigger": "External caller invokes queue processing while async completion callback is running.",
+  "guard_missing": "Distinguish reentrant callback calls from independent external callers.",
+  "root_cause": "Shared _notifyingHandlers flag makes external processQueue() callers return instead of awaiting _processing.",
+  "example": "processQueue() returns Promise.resolve() during _notifyingHandlers instead of awaiting _processing.",
+  "fix_example": "Track handler reentrancy per execution context so external callers still await _processing.",
+  "trap": "Not a bug when no external callers can invoke method concurrently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "exceptionless/Exceptionless.JavaScript",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by niemyjski (Apache-2.0); verbatim comment not stored. Source: https://github.com/exceptionless/Exceptionless.JavaScript/pull/221#discussion_r4771806993 at packages/core/src/queue/DefaultEventQueue.ts:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

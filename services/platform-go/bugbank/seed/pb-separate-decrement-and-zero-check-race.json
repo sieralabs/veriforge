@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-separate-decrement-and-zero-check-race",
+  "bank": "production",
+  "language": "Rust",
+  "class": "separate-decrement-and-zero-check-race",
+  "category": "concurrency",
+  "trigger": "Decrementing a shared counter and checking for zero use separate lock acquisitions.",
+  "guard_missing": "Combine the decrement and zero check into one atomic lock-held operation.",
+  "root_cause": "Decrementing a shared async counter and checking for zero in separate locks creates a race.",
+  "example": "Between decrement and count(), another task modifies the count, causing missed or duplicate cleanup.",
+  "fix_example": "Combine decrement and zero check atomically: if counter.decrement_and_is_zero().await { cleanup(); }.",
+  "trap": "External synchronization prevents concurrent modifications between the two calls.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PortalTechnologiesInc/lib",
+    "pr_number": 100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PortalTechnologiesInc/lib/pull/100#discussion_r2410550732 at src/router/actor.rs:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

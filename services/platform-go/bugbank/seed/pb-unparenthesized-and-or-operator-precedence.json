@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unparenthesized-and-or-operator-precedence",
+  "bank": "production",
+  "language": "Python",
+  "class": "unparenthesized-and-or-operator-precedence",
+  "category": "api-contract",
+  "trigger": "Boolean expression mixes and with or without parentheses around intended groups.",
+  "guard_missing": "Add explicit parentheses to group conjunctions and disjunctions per branch.",
+  "root_cause": "Unparenthesized and/or expression binds and tighter than or, triggering order generation on any bank-transfer transition.",
+  "example": "A and B and C or D evaluates as (A and B and C) or D.",
+  "fix_example": "should_run = (uses_po and source == QUOTED and target == TO_SIGN) or (uses_bt and source == PENDING and target == COMPLETED)",
+  "trap": "The looser or condition is intentionally meant to bypass all preceding checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openfun/joanie",
+    "pr_number": 1314,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/openfun/joanie/pull/1314#discussion_r3028380006 at src/backend/joanie/core/flows/batch_order.py:225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

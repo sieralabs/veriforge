@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-double-cast-undefined-hides-nullable-return",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "double-cast-undefined-hides-nullable-return",
+  "category": "api-contract",
+  "trigger": "A function returns undefined cast via unknown to a non-nullable type in empty branch.",
+  "guard_missing": "Declare the return type as nullable so callers handle the undefined case.",
+  "root_cause": "Double-casting undefined through unknown to a non-nullable type hides the empty-array return contract.",
+  "example": "Returning undefined as unknown as Item hides the empty-list case from TypeScript callers.",
+  "fix_example": "interface Result { next: Item | undefined; rest: Item[]; } return { next: undefined, rest: [] };",
+  "trap": "The empty branch is unreachable at runtime due to an invariant enforced by callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yeatmanlab/jsCAT",
+    "pr_number": 46,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by richford (MIT); verbatim comment not stored. Source: https://github.com/yeatmanlab/jsCAT/pull/46#discussion_r3200913875 at src/cat.ts:300.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

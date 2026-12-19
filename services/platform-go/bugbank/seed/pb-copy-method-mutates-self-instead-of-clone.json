@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-copy-method-mutates-self-instead-of-clone",
+  "bank": "production",
+  "language": "Python",
+  "class": "copy-method-mutates-self-instead-of-clone",
+  "category": "data-integrity",
+  "trigger": "A copy-and-update method receives an optional argument and assigns to self.",
+  "guard_missing": "Assigning the updated attribute to self instead of the copied instance mutates the original.",
+  "root_cause": "Copy-and-update method mutates self.reference instead of the cloned instance, polluting the caller's object.",
+  "example": "Copying self to out then setting self.reference mutates the caller's object instead of out.",
+  "fix_example": "Assign the optional reference to a local variable or the copied instance instead of mutating self.",
+  "trap": "Not a bug when the method is documented to mutate self in place.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smparker/mudslide",
+    "pr_number": 3,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by smparker (MIT); verbatim comment not stored. Source: https://github.com/smparker/mudslide/pull/3#discussion_r1010527562 at mudslide/electronics.py:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

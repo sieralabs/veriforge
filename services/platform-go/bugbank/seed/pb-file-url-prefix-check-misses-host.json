@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-url-prefix-check-misses-host",
+  "bank": "production",
+  "language": "Rust",
+  "class": "file-url-prefix-check-misses-host",
+  "category": "api-contract",
+  "trigger": "Validator accepts host-bearing file URLs while downstream helper only matches file:/// prefix",
+  "guard_missing": "Normalize host-bearing file URLs or reject them in the validator",
+  "root_cause": "Validator accepts host-bearing file:// URLs, but downstream helper only strips literal file:/// prefix.",
+  "example": "file://localhost/foo passes to_file_path() validation but fails a literal file:/// check",
+  "fix_example": "Reject host-bearing file:// URLs in validation or normalize them to file:/// on receipt.",
+  "trap": "Not a bug when validation rejects host-bearing file URLs upfront.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stjude-rust-labs/planetary",
+    "pr_number": 41,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by claymcleod (Apache-2.0); verbatim comment not stored. Source: https://github.com/stjude-rust-labs/planetary/pull/41#discussion_r3184899057 at server/src/templating.rs:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

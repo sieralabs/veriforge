@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-node-local-config-in-consensus-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "node-local-config-in-consensus-path",
+  "category": "data-integrity",
+  "trigger": "Consensus transaction handler reads node-local config without gating on CheckTx.",
+  "guard_missing": "Gate local config bypasses on ctx.IsCheckTx() so DeliverTx stays deterministic.",
+  "root_cause": "Removing IsCheckTx lets node-local fee bypass run during DeliverTx, causing non-deterministic execution.",
+  "example": "Removing IsCheckTx() lets validators apply differing local fee-bypass lists during execution.",
+  "fix_example": "if minGasPrice.IsZero() || !ctx.IsCheckTx() || simulate || localBypass() { ... }",
+  "trap": "Config value is guaranteed identical across all nodes via consensus params.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xpladev/xpla",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yoosah (Apache-2.0); verbatim comment not stored. Source: https://github.com/xpladev/xpla/pull/233#discussion_r3931339111 at ante/fee.go:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

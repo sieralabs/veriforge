@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-admission-and-eviction-disagree-on-capacity",
+  "bank": "production",
+  "language": "Python",
+  "class": "admission-and-eviction-disagree-on-capacity",
+  "category": "resource-lifecycle",
+  "trigger": "Admission allows more items than pool slots or eviction protects only current batch.",
+  "guard_missing": "Align admission limits with usable pool capacity and protect all active items.",
+  "root_cause": "Admitting more items than pool slots while protecting only current batch crashes running requests.",
+  "example": "Scheduler admits 3 adapters, prefill evicts running decode adapter, next decode crashes.",
+  "fix_example": "Align admission limits with usable pool capacity and protect all in-flight active items.",
+  "trap": "All active items fit in usable slots or evicted items reload without error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sgl-project/sglang-jax",
+    "pr_number": 1755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aolemila (Apache-2.0); verbatim comment not stored. Source: https://github.com/sgl-project/sglang-jax/pull/1755#discussion_r4640059468 at python/sgl_jax/srt/lora/lora_memory_pool.py:387.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

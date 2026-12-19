@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-compressed-size-compared-to-uncompressed-threshold",
+  "bank": "production",
+  "language": "Python",
+  "class": "compressed-size-compared-to-uncompressed-threshold",
+  "category": "resource-lifecycle",
+  "trigger": "Comparing a compressed file st_size against an uncompressed threshold to skip streaming.",
+  "guard_missing": "Check uncompressed size or use a separate threshold for compressed files.",
+  "root_cause": "Comparing compressed .csv.gz st_size against an uncompressed threshold skips streaming for large decompressed files.",
+  "example": "A 50 MB gzipped CSV passes a 100 MB threshold and OOMs when loaded eagerly.",
+  "fix_example": "Always stream .csv.gz files or apply a separate lower threshold for compressed inputs.",
+  "trap": "The threshold is already calibrated for compressed file sizes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Medical-Event-Data-Standard/MIMIC_IV_MEDS",
+    "pr_number": 56,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS/pull/56#discussion_r3330402528 at src/MIMIC_IV_MEDS/pre_MEDS.py:331.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-slice-uses-payload-length",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-slice-uses-payload-length",
+  "category": "api-contract",
+  "trigger": "Caller provides a smaller output buffer than the reported payload length.",
+  "guard_missing": "No minimum bound clamping the slice index to the buffer length.",
+  "root_cause": "Slicing ack_data with unclamped ack.length panics when the caller buffer is smaller than the reported payload.",
+  "example": "Slicing `&buf[..payload_len]` panics when `payload_len` exceeds `buf.len()`.",
+  "fix_example": "&ack_data[..ack.length.min(ack_data.len())]",
+  "trap": "Buffer is guaranteed to be at least as large as the maximum payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitcraze/crazyradio-rs",
+    "pr_number": 6,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bitcraze/crazyradio-rs/pull/6#discussion_r2765818733 at src/lib.rs:569. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bitcraze/crazyradio-rs/pull/4#discussion_r2731187540 at src/lib.rs:598. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bitcraze/crazyradio-rs/pull/12#discussion_r2940398825 at src/async_sniffer.rs:189. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bitcraze/crazyradio-rs/pull/12#discussion_r2940398809 at examples/sniffer.rs:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

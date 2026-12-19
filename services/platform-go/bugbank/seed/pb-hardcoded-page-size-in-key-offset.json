@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-page-size-in-key-offset",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-page-size-in-key-offset",
+  "category": "ui-state",
+  "trigger": "Paginated list key calculation multiplies page index by a hardcoded constant instead of page size",
+  "guard_missing": "Use the configured page size variable when computing global item offsets for keys",
+  "root_cause": "Hardcoding a page size of 10 in React key offsets causes key collisions when page size differs.",
+  "example": "Computing key={index + 10 * (page - 1)} collides across pages when pageSize exceeds ten",
+  "fix_example": "key={i + pageLen * (page - 1)}",
+  "trap": "Component enforces a fixed page size of 10 that cannot be configured.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zkldi/Tachi",
+    "pr_number": 1369,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by beer-psi (unknown); verbatim comment not stored. Source: https://github.com/zkldi/Tachi/pull/1369#discussion_r2404923398 at client/src/components/tables/components/TachiTable.tsx:173.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

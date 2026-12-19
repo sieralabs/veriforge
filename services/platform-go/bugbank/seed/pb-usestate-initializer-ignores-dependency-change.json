@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-usestate-initializer-ignores-dependency-change",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "usestate-initializer-ignores-dependency-change",
+  "category": "ui-state",
+  "trigger": "A React hook initializes state via useState and only updates inside event listeners.",
+  "guard_missing": "Sync state inside useEffect when the dependency changes before registering the listener.",
+  "root_cause": "The useState initializer runs only on mount, leaving state stale when query changes until an event.",
+  "example": "useMediaQuery initializes matches in useState, so changing query returns stale state until a change event.",
+  "fix_example": "Sync state immediately inside useEffect: setMatches(mq.matches) before registering the event listener.",
+  "trap": "The dependency prop is static and never changes after mount.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "StyxWorks/charon",
+    "pr_number": 996,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/StyxWorks/charon/pull/996#discussion_r3175650291 at frontend/src/hooks/useMediaQuery.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

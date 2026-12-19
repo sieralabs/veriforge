@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conflict-check-scoped-to-transient-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "conflict-check-scoped-to-transient-state",
+  "category": "api-contract",
+  "trigger": "Client retries conflicting request after turn completes and resets transient state",
+  "guard_missing": "No durable receipt persisted beyond the transient state lifetime",
+  "root_cause": "Conflict detection checks transient task state that resets after turn completion, misreporting late retries as preconditions.",
+  "example": "Late conflicting retry sees reset state and returns generic precondition error",
+  "fix_example": "Persist the (task_id, request_id, answer) receipt durably and check it before status guards.",
+  "trap": "Conflict detection is only valid while the operation is active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bipa-app/agent-sdk",
+    "pr_number": 398,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/398#discussion_r3616880237 at crates/agent-server/src/journal/store.rs:4082.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

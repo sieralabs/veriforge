@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmemoized-global-listener-leaks-per-instance",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unmemoized-global-listener-leaks-per-instance",
+  "category": "resource-lifecycle",
+  "trigger": "Component attaches an unmemoized window event listener for its entire lifetime.",
+  "guard_missing": "Gate listener registration on open state and memoize the handler.",
+  "root_cause": "Attaching an unmemoized window listener for the component lifetime re-registers it on every render.",
+  "example": "Per-row tooltip registers an unmemoized window keydown handler, re-attaching on every render.",
+  "fix_example": "const handleKeyDown = useCallback((e) => { ... }, [deps]); useEvent({ name: \"keydown\", handler: handleKeyDown });",
+  "trap": "Singleton component where only one instance exists and handler is memoized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nordcloud/GNUI",
+    "pr_number": 800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ninja-Yujin (MIT); verbatim comment not stored. Source: https://github.com/nordcloud/GNUI/pull/800#discussion_r4797857890 at src/components/extendedTooltip/ExtendedTooltip.tsx:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

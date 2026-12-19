@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-optional-config-on-env-override",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-optional-config-on-env-override",
+  "category": "error-handling",
+  "trigger": "An environment variable override unconditionally unwraps an optional configuration struct.",
+  "guard_missing": "Check that the optional config section is present before mutating its fields.",
+  "root_cause": "Unconditionally unwrapping an optional config struct during environment override panics when that backend is unconfigured.",
+  "example": "Setting NWC_URL panics when the optional nwc wallet config is None.",
+  "fix_example": "Use `if let Some(cfg) = config.wallet.nwc.as_mut() { cfg.url = val; }` to skip when absent.",
+  "trap": "When the optional field is guaranteed initialized before environment overrides run.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PortalTechnologiesInc/lib",
+    "pr_number": 127,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PortalTechnologiesInc/lib/pull/127#discussion_r2592096747 at rest/src/main.rs:142. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PortalTechnologiesInc/lib/pull/127#discussion_r2592096814 at rest/src/main.rs:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

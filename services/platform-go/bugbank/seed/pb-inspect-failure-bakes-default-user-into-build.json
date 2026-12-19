@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inspect-failure-bakes-default-user-into-build",
+  "bank": "production",
+  "language": "Go",
+  "class": "inspect-failure-bakes-default-user-into-build",
+  "category": "data-integrity",
+  "trigger": "Falling back to default root user when image inspection fails before build",
+  "guard_missing": "Pulling or inspecting the base image before generating build artifacts",
+  "root_cause": "Failing open on InspectImage bakes default root user into the generated Dockerfile when unpulled.",
+  "example": "Using default user on inspect failure bakes wrong USER into generated feature Dockerfile",
+  "fix_example": "Pull or inspect the base image before generating build artifacts so user inference is deterministic.",
+  "trap": "When the base image user is guaranteed to be root",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fgrehm/crib",
+    "pr_number": 45,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/fgrehm/crib/pull/45#discussion_r3079172251 at internal/engine/build.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

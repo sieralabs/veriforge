@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-array-truthy-in-conflict-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-array-truthy-in-conflict-guard",
+  "category": "api-contract",
+  "trigger": "Passing an empty array for an optional filter alongside a mutually exclusive flag.",
+  "guard_missing": "Check array length is non-zero rather than only testing object truthiness.",
+  "root_cause": "Empty array is truthy in JavaScript, so conflict check rejects empty status array with includeAllStatuses.",
+  "example": "if (opts.includeAll && opts.statuses) rejects { includeAll: true, statuses: [] }.",
+  "fix_example": "Check typeof params.status === \"string\" || params.status.length > 0 before rejecting.",
+  "trap": "Empty array is intentionally forbidden as an invalid filter value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "devondragon/MotionMCP",
+    "pr_number": 69,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/devondragon/MotionMCP/pull/69#discussion_r2838609398 at src/handlers/TaskHandler.ts:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

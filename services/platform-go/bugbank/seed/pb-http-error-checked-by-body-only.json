@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-error-checked-by-body-only",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "http-error-checked-by-body-only",
+  "category": "error-handling",
+  "trigger": "An HTTP response handler checks only the parsed error payload without checking response.ok.",
+  "guard_missing": "No !response.ok or status code check alongside the parsed error check.",
+  "root_cause": "Checking only the parsed error body without `!response.ok` treats empty-body HTTP 4xx/5xx responses as success.",
+  "example": "An upload handler checks if (error) from JSON parsing, treating an empty-body 403 as success.",
+  "fix_example": "Guard with `if (error || !response.ok) { throw new Error(...); }` so empty error bodies fail.",
+  "trap": "The response wrapper already throws or sets error for all non-2xx status codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SalesforceCommerceCloud/b2c-developer-tooling",
+    "pr_number": 646,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by o-olaosebikan (Apache-2.0); verbatim comment not stored. Source: https://github.com/SalesforceCommerceCloud/b2c-developer-tooling/pull/646#discussion_r3919397078 at packages/b2c-tooling-sdk/src/operations/mrt/push.ts:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

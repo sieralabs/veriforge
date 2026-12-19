@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-save-check-before-state-update",
+  "bank": "production",
+  "language": "Python",
+  "class": "post-save-check-before-state-update",
+  "category": "data-integrity",
+  "trigger": "Post-save validation runs after server mutation but before updating local state",
+  "guard_missing": "Missing state update before fallible check or try/except protection",
+  "root_cause": "Running a fallible post-save check before updating local state leaves stale IDs if the check raises.",
+  "example": "If post-save warning raises, local object keeps stale ID and conflicts on next save.",
+  "fix_example": "Update local state with the server response before running fallible post-save checks inside a try/except block.",
+  "trap": "Not a bug when the post-save check is guaranteed never to throw.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wandb/wandb-workspaces",
+    "pr_number": 225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by acasey-wandb (Apache-2.0); verbatim comment not stored. Source: https://github.com/wandb/wandb-workspaces/pull/225#discussion_r4787737185 at wandb_workspaces/workspaces/interface.py:1591.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

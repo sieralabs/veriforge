@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-byte-limit-applied-before-json-escaping",
+  "bank": "production",
+  "language": "Go",
+  "class": "byte-limit-applied-before-json-escaping",
+  "category": "api-contract",
+  "trigger": "Payload is truncated to a byte limit before JSON serialization or escaping.",
+  "guard_missing": "Enforce the byte cap on the final JSON-encoded output.",
+  "root_cause": "Truncating a message to a byte limit before JSON escaping allows the serialized output to exceed the container limit.",
+  "example": "Truncating message to 3072 bytes before JSON escaping exceeds 4096-byte container limit.",
+  "fix_example": "Marshal to JSON first, then truncate or bound the serialized payload within the 4096-byte limit.",
+  "trap": "Input is guaranteed ASCII without escapable characters and JSON overhead fits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "percona/percona-server-mysql-operator",
+    "pr_number": 1731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gkech (NOASSERTION); verbatim comment not stored. Source: https://github.com/percona/percona-server-mysql-operator/pull/1731#discussion_r4912685223 at cmd/binlog-purger/main.go:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

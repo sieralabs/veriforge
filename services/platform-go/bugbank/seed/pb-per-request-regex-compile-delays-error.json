@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-request-regex-compile-delays-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-request-regex-compile-delays-error",
+  "category": "error-handling",
+  "trigger": "Compiling config regex per request lets invalid patterns boot and fail at runtime",
+  "guard_missing": "Compile and validate configured regular expressions once at startup",
+  "root_cause": "Compiling config regex per request lets invalid patterns boot and fail at runtime.",
+  "example": "An unbalanced paren in env var boots cleanly, then throws SyntaxError 500 on every request",
+  "fix_example": "Compile and validate configured regular expressions once at startup.",
+  "trap": "When the regex pattern is dynamic per-request user input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ManoManoTech/homer",
+    "pr_number": 201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cicoub13 (MIT); verbatim comment not stored. Source: https://github.com/ManoManoTech/homer/pull/201#discussion_r4387387999 at src/review/commands/share/hookHandlers/noteHookHandler.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

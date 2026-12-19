@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeof-undefined-disables-dev-mode-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "typeof-undefined-disables-dev-mode-guard",
+  "category": "error-handling",
+  "trigger": "Checking typeof globalFlag !== 'undefined' && globalFlag for compile-time dev-mode flag.",
+  "guard_missing": "Treat undefined globalFlag as dev mode via typeof globalFlag === 'undefined' || !!globalFlag.",
+  "root_cause": "Checking typeof globalFlag !== 'undefined' && globalFlag disables dev-mode diagnostics when undefined.",
+  "example": "if (typeof ngDevMode !== 'undefined' && ngDevMode) skips warnings in uncompiled tests.",
+  "fix_example": "Treat undefined dev-mode global as enabled via typeof flag === 'undefined' || !!flag.",
+  "trap": "Global flag is intentionally required to be explicitly defined and true.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ngx-vest-forms/ngx-vest-forms",
+    "pr_number": 397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ngx-vest-forms/ngx-vest-forms/pull/397#discussion_r4857230100 at packages/ngx-vest-forms/src/lib/errors/error-catalog.ts:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookup-error-triggers-heuristic-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "lookup-error-triggers-heuristic-fallback",
+  "category": "error-handling",
+  "trigger": "Catching authoritative lookup errors falls back to a heuristic guess",
+  "guard_missing": "Distinguish lookup errors from not-found and abort or propagate on failure",
+  "root_cause": "Catching lookup errors and continuing to the next resolver treats transient failures as not-found, triggering wrong heuristic guesses.",
+  "example": "When the directory errors, falling back to email-domain guessing misattributes users",
+  "fix_example": "Distinguish lookup errors from not-found results and abort or propagate errors instead of falling back to heuristics.",
+  "trap": "When heuristic fallback is explicitly desired during upstream outages",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ManoManoTech/homer",
+    "pr_number": 198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cicoub13 (MIT); verbatim comment not stored. Source: https://github.com/ManoManoTech/homer/pull/198#discussion_r4108651786 at src/core/services/userIdentity.ts:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

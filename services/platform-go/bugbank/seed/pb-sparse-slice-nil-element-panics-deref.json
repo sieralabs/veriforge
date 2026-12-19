@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sparse-slice-nil-element-panics-deref",
+  "bank": "production",
+  "language": "Go",
+  "class": "sparse-slice-nil-element-panics-deref",
+  "category": "api-contract",
+  "trigger": "Type coercion iterates a sparse array containing nil elements into a typed pointer slice",
+  "guard_missing": "Reject nil elements when coercing slices whose element type is not an interface",
+  "root_cause": "Type coercion allows nil elements in sparse slices, producing nil struct pointers that panic when dereferenced.",
+  "example": "Indexed CLI flags leave index zero nil, decoding a nil struct pointer that panics later",
+  "fix_example": "Reject nil slice elements during coercion when the target element type is not an interface.",
+  "trap": "Null elements are valid when the target slice element type is an interface or any.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unikraft-cloud/cli",
+    "pr_number": 522,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by craciunoiuc (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/unikraft-cloud/cli/pull/522#discussion_r4979473172 at pkg/jason/coerce.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

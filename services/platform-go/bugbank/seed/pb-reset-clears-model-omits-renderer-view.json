@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reset-clears-model-omits-renderer-view",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reset-clears-model-omits-renderer-view",
+  "category": "ui-state",
+  "trigger": "A clear function resets the headless parser state without resetting the attached UI renderer.",
+  "guard_missing": "Reset or clear the UI renderer instance whenever the backing model state is cleared.",
+  "root_cause": "Resetting only the headless parser without clearing the attached UI renderer leaves stale output visible.",
+  "example": "Clearing a terminal session resets the parser buffer, leaving stale text visible in the UI.",
+  "fix_example": "Reset or clear the UI renderer terminal whenever the backing parser state is cleared.",
+  "trap": "The UI renderer automatically re-renders from the cleared model on the same tick.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wardian-app/Wardian",
+    "pr_number": 132,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wardian-app/Wardian/pull/132#discussion_r3115700009 at src/features/terminal/AgentTerminal.tsx:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

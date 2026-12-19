@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-head-of-line-error-stalls-queue",
+  "bank": "production",
+  "language": "Rust",
+  "class": "head-of-line-error-stalls-queue",
+  "category": "concurrency",
+  "trigger": "Queue dequeue validates only the global head item and returns an error on failure.",
+  "guard_missing": "Blocked or fenced head items are not skipped inside the scan loop.",
+  "root_cause": "Validating only the global queue head before the scan loop lets one fenced thread stall all other workers.",
+  "example": "Dequeue peeks the oldest runnable task and returns Err when its thread is fenced, starving others.",
+  "fix_example": "Move thread-active validation inside the scan loop so fenced items are skipped rather than failing dequeue.",
+  "trap": "Not a bug if the queue is strictly FIFO per partition and must halt on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bipa-app/agent-sdk",
+    "pr_number": 397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/397#discussion_r3616885889 at crates/agent-server/src/journal/store.rs:3678. Merged near-duplicate pattern: Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/397#discussion_r3616885894 at crates/agent-service-host/src/postgres/store.rs:3039. Merged near-duplicate pattern: Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/397#discussion_r3616885897 at crates/agent-service-host/src/sqlite/store.rs:2643.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

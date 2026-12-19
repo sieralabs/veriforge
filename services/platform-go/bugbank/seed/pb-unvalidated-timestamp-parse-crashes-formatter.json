@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-timestamp-parse-crashes-formatter",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-timestamp-parse-crashes-formatter",
+  "category": "error-handling",
+  "trigger": "Formatter calls int() and datetime.fromtimestamp() on external data without error handling.",
+  "guard_missing": "Catch ValueError, TypeError, OverflowError, OSError and fall back to string.",
+  "root_cause": "Calling int() and datetime.fromtimestamp() on unvalidated timestamps raises unhandled conversion errors.",
+  "example": "Unexpected timestamp shape in progress payload crashes status page rendering.",
+  "fix_example": "Wrap int() and fromtimestamp() in try/except (ValueError, TypeError, OverflowError, OSError); fallback str(ts).",
+  "trap": "Not a bug when upstream schema guarantees valid bounded integer timestamps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb/support-tools",
+    "pr_number": 197,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/mongodb/support-tools/pull/197#discussion_r3909497891 at migration/mongosync_insights/lib/migration_verifier.py:725.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

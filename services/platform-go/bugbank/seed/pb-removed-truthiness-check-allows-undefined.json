@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-truthiness-check-allows-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-truthiness-check-allows-undefined",
+  "category": "api-contract",
+  "trigger": "Removing truthiness check to allow empty strings lets undefined pass validation",
+  "guard_missing": "Check typeof value === 'string' or explicit null/undefined instead of truthiness",
+  "root_cause": "Removing the truthiness check to allow empty strings lets undefined pass validation.",
+  "example": "Dropping !entity.prompt allows { prompt: undefined } to be persisted as invalid data",
+  "fix_example": "Check typeof entity.prompt !== 'string' instead of !entity.prompt to allow empty strings.",
+  "trap": "When the field is optional or defaulted to empty string before persistence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EmaFanClub/EverMemoryArchive",
+    "pr_number": 20,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/EmaFanClub/EverMemoryArchive/pull/20#discussion_r3207766752 at packages/ema/src/db/drivers/mongo.role.ts:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

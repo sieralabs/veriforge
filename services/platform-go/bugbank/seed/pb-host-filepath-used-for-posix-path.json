@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-filepath-used-for-posix-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "host-filepath-used-for-posix-path",
+  "category": "api-contract",
+  "trigger": "OS-specific path/filepath functions format paths sent to a remote Linux container",
+  "guard_missing": "Using POSIX-only path package for remote Unix container paths",
+  "root_cause": "Using Go path/filepath formats remote Linux container paths with host separators, emitting backslashes on Windows.",
+  "example": "filepath.Dir(sourcePath) emits backslashes on Windows hosts, breaking Linux tar commands",
+  "fix_example": "Import path instead of path/filepath and use path.Dir/path.Base for container paths.",
+  "trap": "Target path is a local host filesystem path rather than a remote container.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudfoundry/bosh-docker-cpi-release",
+    "pr_number": 63,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ay901246 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudfoundry/bosh-docker-cpi-release/pull/63#discussion_r3276249976 at src/bosh-docker-cpi/vm/file_service.go:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

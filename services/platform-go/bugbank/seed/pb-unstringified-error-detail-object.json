@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unstringified-error-detail-object",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unstringified-error-detail-object",
+  "category": "ui-state",
+  "trigger": "Error handler passes an unvalidated nested details field directly to a UI renderer.",
+  "guard_missing": "Verify the extracted error detail is a string or flatten structured objects before rendering.",
+  "root_cause": "Error handler passes an unvalidated details field that may be an object directly to a UI renderer.",
+  "example": "An onError callback extracts error.data?.details, which may be an object, and passes it to setError.",
+  "fix_example": "Verify the extracted error detail is a string or flatten structured objects before rendering.",
+  "trap": "The UI notification component natively formats and renders structured error objects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openfun/joanie",
+    "pr_number": 1323,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/openfun/joanie/pull/1323#discussion_r3032014063 at src/frontend/admin/src/hooks/useOffering/useOffering.ts:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

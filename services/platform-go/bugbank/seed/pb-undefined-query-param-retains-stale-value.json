@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-query-param-retains-stale-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-query-param-retains-stale-value",
+  "category": "ui-state",
+  "trigger": "URL param object sets disabled field to undefined instead of null",
+  "guard_missing": "missing null sentinel to explicitly clear disabled query parameter during URL sync",
+  "root_cause": "Returning undefined instead of null for a disabled query parameter causes the router to retain stale URL values.",
+  "example": "setting selectedRowId: undefined leaves the previous query param in the URL instead of removing it",
+  "fix_example": "Return null instead of undefined when the feature is disabled so the router clears the query parameter.",
+  "trap": "not a bug if router treats undefined as remove or merges from scratch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Sage-Bionetworks/sage-monorepo",
+    "pr_number": 4327,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sagely1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Sage-Bionetworks/sage-monorepo/pull/4327#discussion_r4937667866 at libs/explorers/services/src/lib/comparison-tool.service.ts:2079.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

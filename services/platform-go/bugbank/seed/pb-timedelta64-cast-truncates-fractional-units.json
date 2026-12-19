@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timedelta64-cast-truncates-fractional-units",
+  "bank": "production",
+  "language": "Python",
+  "class": "timedelta64-cast-truncates-fractional-units",
+  "category": "data-integrity",
+  "trigger": "Casting a timedelta array to a coarser integer unit before float conversion.",
+  "guard_missing": "Divide by unit timedelta64 instead of truncating via astype cast.",
+  "root_cause": "Casting a timedelta array to timedelta64[m] truncates fractional minutes to integers before float conversion.",
+  "example": "np.diff(...).astype(\"timedelta64[m]\").astype(float) turns a 30-second interval into 0 instead of 0.5.",
+  "fix_example": "Divide by unit timedelta instead: deltas / np.timedelta64(1, \"m\") to preserve fractional minutes.",
+  "trap": "Input intervals are guaranteed to be exact multiples of the target unit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alliander-opensource/transformer-thermal-model",
+    "pr_number": 336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/alliander-opensource/transformer-thermal-model/pull/336#discussion_r4911527402 at transformer_thermal_model/schemas/thermal_model/input_profile.py:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

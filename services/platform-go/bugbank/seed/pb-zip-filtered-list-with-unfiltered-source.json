@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zip-filtered-list-with-unfiltered-source",
+  "bank": "production",
+  "language": "Python",
+  "class": "zip-filtered-list-with-unfiltered-source",
+  "category": "data-integrity",
+  "trigger": "A derived list is built from filtered elements and zipped with the original unfiltered list",
+  "guard_missing": "No matching filter applied to the source list before zipping with the derived list",
+  "root_cause": "Derived list built from filtered elements is zipped with the unfiltered source list, misaligning updates.",
+  "example": "Building update steps only for requires_grad parameters then zipping steps with all parameters misaligns updates",
+  "fix_example": "Filter the source list with the same predicate before splitting and zipping.",
+  "trap": "All elements in the source list always satisfy the filter predicate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pypose/bae",
+    "pr_number": 41,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pypose/bae/pull/41#discussion_r3617218021 at bae/optim/optimizer.py:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

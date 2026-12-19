@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-limit-passed-to-array-slice",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "negative-limit-passed-to-array-slice",
+  "category": "api-contract",
+  "trigger": "An unclamped negative count or limit is passed directly to Array.prototype.slice.",
+  "guard_missing": "Clamping the limit to a non-negative integer before slicing.",
+  "root_cause": "Passing an unclamped negative maxCount to Array.prototype.slice slices from the end.",
+  "example": "Passing maxCount = -1 to items.slice(0, maxCount) displays all but the last item instead of none.",
+  "fix_example": "Clamp limit with Math.max(0, Math.floor(maxCount)) before checking length and slicing.",
+  "trap": "Not a bug if negative indices are intentionally used to slice from the end.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nordcloud/GNUI",
+    "pr_number": 800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ninja-Yujin (MIT); verbatim comment not stored. Source: https://github.com/nordcloud/GNUI/pull/800#discussion_r4798156925 at src/components/tagGroup/TagGroup.tsx:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

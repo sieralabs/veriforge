@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-exit-error-desyncs-state-flag",
+  "bank": "production",
+  "language": "Rust",
+  "class": "discarded-exit-error-desyncs-state-flag",
+  "category": "error-handling",
+  "trigger": "Reset path discards the error from a mode-exit call without clearing state.",
+  "guard_missing": "Propagate or handle the mode-exit error before continuing.",
+  "root_cause": "Discarding exit_sniffer_mode() error during reset() leaves sniffer_mode set when USB transfer fails.",
+  "example": "reset() ignores exit_sniffer_mode() errors, leaving sniffer_mode true while subsequent sends fail.",
+  "fix_example": "Propagate exit_sniffer_mode() error after restoring cache_settings, or clear sniffer_mode unconditionally on reset.",
+  "trap": "Not a bug if mode-exit is infallible or the flag is cleared.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitcraze/crazyradio-rs",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bitcraze/crazyradio-rs/pull/12#discussion_r2894089502 at src/lib.rs:282.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

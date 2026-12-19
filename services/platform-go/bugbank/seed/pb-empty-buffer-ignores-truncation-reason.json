@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-buffer-ignores-truncation-reason",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-buffer-ignores-truncation-reason",
+  "category": "api-contract",
+  "trigger": "Streaming tool-call finalizer converts empty argument buffer to empty object",
+  "guard_missing": "Missing check that stop reason is not length truncation",
+  "root_cause": "Converting an empty tool-input buffer to an empty object ignores length-truncation stop reasons and executes partial calls.",
+  "example": "A truncated stream with no argument chunks yet is treated as a valid zero-arg call.",
+  "fix_example": "Check that the finish reason is not length truncation before normalizing an empty argument buffer to `{}`.",
+  "trap": "Not a bug when the stream finished normally rather than hitting a length limit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vertesia/llumiverse",
+    "pr_number": 755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vertesia/llumiverse/pull/755#discussion_r4225615993 at core/src/CompletionStream.ts:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

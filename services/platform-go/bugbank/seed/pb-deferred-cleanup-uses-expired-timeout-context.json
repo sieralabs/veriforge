@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-cleanup-uses-expired-timeout-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "deferred-cleanup-uses-expired-timeout-context",
+  "category": "resource-lifecycle",
+  "trigger": "A deferred cleanup call captures a shadowed context whose timeout already expired.",
+  "guard_missing": "Missing separate uncancelled or caller-derived context for the deferred cleanup.",
+  "root_cause": "Deferred cleanup captures a shadowed timeout context that is already expired on timeout.",
+  "example": "A 30s operation times out and its deferred rollback immediately fails with DeadlineExceeded.",
+  "fix_example": "Pass the unshadowed caller context to deferred cleanup so it gets its own timeout.",
+  "trap": "Not a bug if cleanup should also abort when the operation timeout expires.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/fleet-networking",
+    "pr_number": 450,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/fleet-networking/pull/450#discussion_r4846471778 at pkg/providers/azure/frontdoor/http_provision.go:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

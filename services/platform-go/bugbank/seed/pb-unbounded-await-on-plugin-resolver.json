@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-await-on-plugin-resolver",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-await-on-plugin-resolver",
+  "category": "concurrency",
+  "trigger": "Awaiting an external plugin resolver without a timeout hangs the request handler",
+  "guard_missing": "Wrap plugin resolution calls in a bounded timeout",
+  "root_cause": "Awaiting an external plugin resolver without a timeout hangs the webhook handler indefinitely if the plugin stalls.",
+  "example": "A hanging identity resolver keeps the webhook open until the caller times out",
+  "fix_example": "Wrap resolver.resolve(user) in Promise.race with a bounded timeout so hanging plugins fail fast and are skipped.",
+  "trap": "When the resolver is purely in-memory and guaranteed not to block",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ManoManoTech/homer",
+    "pr_number": 198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cicoub13 (MIT); verbatim comment not stored. Source: https://github.com/ManoManoTech/homer/pull/198#discussion_r4108651789 at src/core/services/userIdentity.ts:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

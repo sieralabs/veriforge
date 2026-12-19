@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-and-condition-requires-mutually-exclusive-port-sources",
+  "bank": "production",
+  "language": "Python",
+  "class": "and-condition-requires-mutually-exclusive-port-sources",
+  "category": "api-contract",
+  "trigger": "Port parsing branch requires both host string colon and legacy port field.",
+  "guard_missing": "Check host port and legacy port independently instead of requiring both simultaneously.",
+  "root_cause": "Requiring both a host colon and a non-null legacy port skips port extraction when only the host specifies a port.",
+  "example": "elif \":\" in self._host and self._port is not None skips host-embedded port.",
+  "fix_example": "Check `\":\" in host` independently or extract the port from `URL(host).port` whenever the legacy port field is unset.",
+  "trap": "Not a bug if legacy port must only be overridden when explicitly set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ApeWorX/ape-hardhat",
+    "pr_number": 148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by antazoey (Apache-2.0); verbatim comment not stored. Source: https://github.com/ApeWorX/ape-hardhat/pull/148#discussion_r1234157180 at ape_hardhat/provider.py:503.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

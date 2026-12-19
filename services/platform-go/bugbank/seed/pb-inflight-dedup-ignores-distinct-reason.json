@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-dedup-ignores-distinct-reason",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inflight-dedup-ignores-distinct-reason",
+  "category": "concurrency",
+  "trigger": "Concurrent calls with different reasons are deduplicated by resource ID alone.",
+  "guard_missing": "Key inflight deduplication by reason or run reason-specific side effects.",
+  "root_cause": "Deduplicating close calls by conversationId alone drops concurrent calls with different reasons.",
+  "example": "Returning existing close promise keyed by conversationId drops later close with different reason.",
+  "fix_example": "Key inflight dedup by (conversationId, reason) or run reason-specific side effects.",
+  "trap": "All callers trigger identical idempotent work regardless of reason parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EmaFanClub/EverMemoryArchive",
+    "pr_number": 32,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/EmaFanClub/EverMemoryArchive/pull/32#discussion_r3348746024 at packages/ema/src/actor/actor.ts:817.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

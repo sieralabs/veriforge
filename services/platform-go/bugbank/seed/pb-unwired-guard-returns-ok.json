@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwired-guard-returns-ok",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwired-guard-returns-ok",
+  "category": "error-handling",
+  "trigger": "An admission guard returns Ok(()) when its required sink or state dependency is unwired.",
+  "guard_missing": "Require the dependency at construction or return an explicit error when it is missing.",
+  "root_cause": "Admission guard returns Ok(()) when its required dependency is unwired, silently bypassing precondition checks.",
+  "example": "A purge fence guard returns Ok(()) when marker_sink is None, silently disabling admission checks.",
+  "fix_example": "Require the dependency at construction or return an explicit error when it is missing.",
+  "trap": "Returning Ok(()) is safe only when the guard is an explicitly optional no-op feature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bipa-app/agent-sdk",
+    "pr_number": 397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/397#discussion_r3616885906 at crates/agent-server/src/journal/store.rs:2267.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

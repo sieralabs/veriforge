@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pair-validation-omits-membership-and-distinctness",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pair-validation-omits-membership-and-distinctness",
+  "category": "api-contract",
+  "trigger": "Joint pair validation only checks non-nullness without membership or distinctness",
+  "guard_missing": "Verify both IDs exist in the allowed set and are not equal",
+  "root_cause": "Joint pair validation only checks non-nullness without verifying household membership or distinctness.",
+  "example": "Joint attribution accepts two identical IDs or an ID outside the household",
+  "fix_example": "Verify both IDs exist in memberIds and that primaryMemberId !== secondaryMemberId.",
+  "trap": "When self-pairing or external IDs are explicitly permitted by the domain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JoeRegnier/retiree-plan",
+    "pr_number": 122,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JoeRegnier/retiree-plan/pull/122#discussion_r3370682119 at apps/web/src/pages/AccountsPage.tsx:493.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

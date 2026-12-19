@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stopped-guard-returns-true-proceeds-handover",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stopped-guard-returns-true-proceeds-handover",
+  "category": "concurrency",
+  "trigger": "Guard checking whether a workflow run is still active returns true when stopped.",
+  "guard_missing": "Return false when the run has stopped so callers suppress stale handover.",
+  "root_cause": "Guard checking if a workflow run is active returns true when stopped, triggering stale handover.",
+  "example": "endAttempt checks going(current) and returns true on false, letting caller emit handover notice.",
+  "fix_example": "Return false when the run has stopped so callers suppress stale handover.",
+  "trap": "Not a bug if returning true means already handled and caller stops",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AltharIDE/althar",
+    "pr_number": 1549,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ninemate (Apache-2.0); verbatim comment not stored. Source: https://github.com/AltharIDE/althar/pull/1549#discussion_r4939141767 at packages/runtime/src/workflow/runs/recovery.ts:751.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

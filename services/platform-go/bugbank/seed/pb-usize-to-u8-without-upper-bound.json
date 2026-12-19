@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-usize-to-u8-without-upper-bound",
+  "bank": "production",
+  "language": "Rust",
+  "class": "usize-to-u8-without-upper-bound",
+  "category": "api-contract",
+  "trigger": "usize count is asserted >= 1 and cast to u8 or i32 without upper bound",
+  "guard_missing": "missing upper-bound assertion (<= u8::MAX + 1) before narrowing cast",
+  "root_cause": "Asserting only num_buckets >= 1 before casting to i32 and u8 silently truncates or overflows when num_buckets exceeds 256.",
+  "example": "bucket_board asserts num_buckets >= 1 but casts result to u8, truncating when num_buckets > 256",
+  "fix_example": "Assert num_buckets <= u8::MAX as usize + 1 and <= i32::MAX as usize before casting.",
+  "trap": "not a bug if caller guarantees num_buckets fits in the target integer type",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SH11235/tatara",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SH11235/tatara/pull/253#discussion_r3299212527 at crates/shogi-features/src/progress_kpabs.rs:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
