@@ -67,7 +67,7 @@ class ContractTests(unittest.TestCase):
         self.assertFalse(result["additionalProperties"])
         self.assertEqual(
             set(result["required"]),
-            {"job_id", "status", "findings", "repository", "commit_sha", "mode", "files_reviewed", "truncated", "rate_limit"},
+            {"job_id", "status", "findings", "repository", "commit_sha", "mode", "files_reviewed", "truncated", "truncation", "rate_limit"},
         )
         self.assertEqual(
             result["properties"]["status"]["enum"],
@@ -333,6 +333,27 @@ class ContractTests(unittest.TestCase):
                     "mode": "review",
                     "files_reviewed": 1,
                     "truncated": False,
+                    "truncation": {
+                    "truncated": False,
+                    "partial": False,
+                    "reasons": [],
+                    "limits": {"max_files": 50, "max_characters": 2000000, "max_chunks": 20},
+                    "files_received": 1,
+                    "files_reviewed": 1,
+                    "files_dropped": 0,
+                    "dropped_files": [],
+                    "dropped_files_omitted": 0,
+                    "partial_files": [],
+                    "partial_files_omitted": 0,
+                    "characters_received": 10,
+                    "characters_reviewed": 10,
+                    "characters_dropped": 0,
+                    "chunks_received": 1,
+                    "chunks_reviewed": 1,
+                    "chunks_dropped": 0,
+                    "received_counts_are_lower_bounds": False,
+                    "summary": "Complete review input: 1 of 1 files and 10 characters admitted within the review limits: 50 files, 2,000,000 characters, 20 chunks.",
+                },
                     "rate_limit": {"limit": 30, "remaining": 29, "reset_at": "2026-12-15T00:00:00Z"},
                 },
             ),

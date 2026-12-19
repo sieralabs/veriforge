@@ -113,6 +113,28 @@ VALID_JOB = {
     "files": ["src/example.go"],
 }
 
+COMPLETE_TRUNCATION = {
+    "truncated": False,
+    "partial": False,
+    "reasons": [],
+    "limits": {"max_files": 50, "max_characters": 2000000, "max_chunks": 20},
+    "files_received": 0,
+    "files_reviewed": 0,
+    "files_dropped": 0,
+    "dropped_files": [],
+    "dropped_files_omitted": 0,
+    "partial_files": [],
+    "partial_files_omitted": 0,
+    "characters_received": 0,
+    "characters_reviewed": 0,
+    "characters_dropped": 0,
+    "chunks_received": 0,
+    "chunks_reviewed": 0,
+    "chunks_dropped": 0,
+    "received_counts_are_lower_bounds": False,
+    "summary": "Complete review input: 0 of 0 files and 0 characters admitted within the review limits: 50 files, 2,000,000 characters, 20 chunks.",
+}
+
 
 def request_json(
     url: str,
@@ -395,7 +417,7 @@ class ServiceSmokeTests(unittest.TestCase):
         )
         self.assertEqual(status, 202)
         validate_instance("review-result.schema.json", payload)
-        self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": []})
+        self.assertEqual(payload, {"job_id": "integration-job", "status": "queued", "findings": [], "truncation": COMPLETE_TRUNCATION})
 
     def test_platform_worker_completes_review_via_ai_service(self):
         # End to end: submit through the platform, then poll the platform
@@ -407,7 +429,7 @@ class ServiceSmokeTests(unittest.TestCase):
         self.assertEqual(status, 202)
         validate_instance("review-result.schema.json", payload)
         self.assertEqual(
-            payload, {"job_id": "integration-worker-job", "status": "queued", "findings": []}
+            payload, {"job_id": "integration-worker-job", "status": "queued", "findings": [], "truncation": COMPLETE_TRUNCATION}
         )
         deadline = time.monotonic() + 60
         result = None
@@ -436,6 +458,7 @@ class ServiceSmokeTests(unittest.TestCase):
                 # can tell this checked-empty review from an unchecked one.
                 "citations_verified": 0,
                 "citations_dropped": 0,
+                "truncation": COMPLETE_TRUNCATION,
             },
         )
 

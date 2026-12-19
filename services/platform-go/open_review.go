@@ -88,18 +88,22 @@ type openReviewResponse struct {
 	// Model is the model provenance of the review (empty when no model
 	// produced it). A chunked review may report a "+"-joined label when
 	// the primary and fallback models both produced chunk findings.
-	Model          string              `json:"model,omitempty"`
-	Repository     string              `json:"repository"`
-	PullRequest    *int                `json:"pull_request,omitempty"`
-	PullRequestURL string              `json:"pull_request_url,omitempty"`
-	CommitSHA      string              `json:"commit_sha"`
-	Mode           string              `json:"mode"`
-	FilesReviewed  int                 `json:"files_reviewed"`
-	Truncated      bool                `json:"truncated"`
-	Warnings       []string            `json:"warnings,omitempty"`
-	RateLimit      openRateStatus      `json:"rate_limit"`
-	Coverage       *openReviewCoverage `json:"coverage,omitempty"`
-	BugBank        *BugBankMetadata    `json:"bug_bank,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Repository     string `json:"repository"`
+	PullRequest    *int   `json:"pull_request,omitempty"`
+	PullRequestURL string `json:"pull_request_url,omitempty"`
+	CommitSHA      string `json:"commit_sha"`
+	Mode           string `json:"mode"`
+	FilesReviewed  int    `json:"files_reviewed"`
+	Truncated      bool   `json:"truncated"`
+	// Truncation is the explicit partial-review metadata: always present,
+	// so a client never has to guess whether findings cover the whole
+	// input. Truncation.Partial mirrors Truncated.
+	Truncation *openReviewTruncation `json:"truncation"`
+	Warnings   []string              `json:"warnings,omitempty"`
+	RateLimit  openRateStatus        `json:"rate_limit"`
+	Coverage   *openReviewCoverage   `json:"coverage,omitempty"`
+	BugBank    *BugBankMetadata      `json:"bug_bank,omitempty"`
 }
 
 // openReviewCoverage reports how much of the review input was included for
@@ -193,6 +197,7 @@ type openReviewInput struct {
 	files          []string
 	private        bool
 	truncated      bool
+	truncation     *openReviewTruncation
 	warnings       []string
 	identity       string
 	// coverage is the stored chunk coverage from the job metadata (or the
@@ -976,6 +981,7 @@ type reconstructedDiffContents struct {
 	warnings       []string
 	truncated      bool
 	truncatedPaths map[string]bool
+	tracker        *truncationTracker
 }
 
 func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
@@ -983,16 +989,38 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 	warnings := []string{}
 	truncated := false
 	truncatedPaths := make(map[string]bool)
+	tracker := newTruncationTracker()
 	total := 0
 	reconstructionLinesRemaining := maxOpenDiffReconstructionLines
 	reconstructionBudgetWarned := false
+	// Once a limit closes admission, remaining reviewable files are still
+	// counted as received and dropped (without reconstructing them, so
+	// received character/chunk counts become lower bounds) instead of
+	// vanishing silently past a break.
+	admissionClosed := false
+	closeReason := ""
 	for _, file := range files {
-		if len(contents) >= maxReviewContents {
-			truncated = true
-			break
-		}
 		path := file.newPath
 		if file.deleted || file.binary || !validGitHubFilePath(path) {
+			continue
+		}
+		if admissionClosed {
+			if len(file.hunks) > 0 {
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, closeReason)
+				truncatedPaths[path] = true
+			}
+			continue
+		}
+		if len(contents) >= maxReviewContents {
+			truncated = true
+			admissionClosed = true
+			closeReason = truncationReasonFileLimit
+			if len(file.hunks) > 0 {
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, closeReason)
+				truncatedPaths[path] = true
+			}
 			continue
 		}
 		if reconstructionLinesRemaining <= 0 {
@@ -1001,7 +1029,14 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 				warnings = append(warnings, "omitted remaining diff excerpts because reconstruction work exceeded the review limits")
 				reconstructionBudgetWarned = true
 			}
-			break
+			admissionClosed = true
+			closeReason = truncationReasonReconstructionLimit
+			if len(file.hunks) > 0 {
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, closeReason)
+				truncatedPaths[path] = true
+			}
+			continue
 		}
 		if len(file.hunks) > 0 {
 			withinWindow := false
@@ -1014,6 +1049,9 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 			if !withinWindow {
 				truncated = true
 				warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, truncationReasonReconstructionLimit)
+				truncatedPaths[path] = true
 				continue
 			}
 		}
@@ -1022,7 +1060,13 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		if content == "" {
 			continue
 		}
+		tracker.receivedFile(utf8.RuneCountInString(content))
 		fileTruncated := lineTruncated
+		clipReason := ""
+		if lineTruncated {
+			clipReason = truncationReasonReconstructionLimit
+			tracker.partialFile(path, clipReason)
+		}
 		contentChars := utf8.RuneCountInString(content)
 		// Per file, content is clipped only to the remaining chunked
 		// total: the chunked path admits one file of up to
@@ -1032,11 +1076,17 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 			remaining := maxChunkedReviewTotalContentChars - total
 			if remaining <= 0 {
 				truncated = true
-				break
+				tracker.dropFile(path, truncationReasonCharacterLimit)
+				truncatedPaths[path] = true
+				admissionClosed = true
+				closeReason = truncationReasonCharacterLimit
+				continue
 			}
 			content = clipRunesAtLineBoundary(content, remaining)
 			contentChars = utf8.RuneCountInString(content)
 			fileTruncated = true
+			clipReason = truncationReasonCharacterLimit
+			tracker.partialFile(path, clipReason)
 		}
 		if fileTruncated {
 			truncated = true
@@ -1052,6 +1102,12 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		if !hasSourceLine {
 			truncated = true
 			warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
+			reason := clipReason
+			if reason == "" {
+				reason = truncationReasonReconstructionLimit
+			}
+			tracker.dropFile(path, reason)
+			truncatedPaths[path] = true
 			continue
 		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
@@ -1065,8 +1121,10 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 	// from the tail is honest truncation: it marks the input truncated and
 	// warns with the chunked limits. The raw contents are returned
 	// unchanged in kind, so secrets are never stored; masking is
-	// idempotent, so the worker's own masking of the trimmed contents
-	// changes nothing.
+	// idempotent, so the worker masking of the trimmed contents changes
+	// nothing.
+	preTrim := contents
+	tracker.notePreTrimContents(preTrim)
 	var trimmedPaths map[string]bool
 	var planTrimmed bool
 	contents, trimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
@@ -1075,6 +1133,7 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		for path := range trimmedPaths {
 			truncatedPaths[path] = true
 		}
+		trimReason := tracker.applyTrim(preTrim, contents, trimmedPaths)
 		warnings = append(warnings, trimWarningMessage("diff input"))
 		// Trimming can leave an excerpt with only blank lines; such an
 		// excerpt has no reviewable code and must not be planned or sent.
@@ -1083,13 +1142,14 @@ func diffContentsDetailed(files []diffFile) reconstructedDiffContents {
 		contents, dropped = dropBlankTrimmedExcerpts(contents, trimmedPaths)
 		for _, path := range dropped {
 			truncatedPaths[path] = true
+			tracker.dropFile(path, trimReason)
 			warnings = append(warnings, "omitted diff excerpt for "+path+" because truncation removed every source line")
 		}
 	}
 	if truncated {
 		warnings = append(warnings, "diff input was truncated to the review content limits")
 	}
-	return reconstructedDiffContents{contents: contents, warnings: warnings, truncated: truncated, truncatedPaths: truncatedPaths}
+	return reconstructedDiffContents{contents: contents, warnings: warnings, truncated: truncated, truncatedPaths: truncatedPaths, tracker: tracker}
 }
 
 func diffContents(files []diffFile) ([]ReviewContentItem, []string, bool) {
@@ -1283,7 +1343,9 @@ func inputFromDiffWithContext(diff, mode string, fullFiles, contextFiles []Revie
 	if len(files) == 0 {
 		return openReviewInput{}, invalidOpenRequest("diff must contain at least one unified diff file header")
 	}
-	contents, warnings, truncated := diffContents(files)
+	reconstructed := diffContentsDetailed(files)
+	contents, warnings, truncated := reconstructed.contents, reconstructed.warnings, reconstructed.truncated
+	tracker := reconstructed.tracker
 	if len(fullByPath) > 0 {
 		// Upgrade modified diff files to their full postimage when supplied
 		// by the caller so unchanged functions in modified files remain visible
@@ -1305,7 +1367,17 @@ func inputFromDiffWithContext(diff, mode string, fullFiles, contextFiles []Revie
 		}
 		if contentsWithinChunkedCaps(maskedReviewContents(upgraded)) {
 			contents = upgraded
+			// Full-file upgrades review more than the diff excerpts the
+			// received counts were measured on.
+			tracker.lowerBounds = true
 		}
+	}
+	truncation := tracker.finalize(contents, truncated)
+	truncated = truncation.Truncated
+	if truncated {
+		// The hard partial-review warning leads the warning list so no
+		// surface can present the findings as a full review.
+		warnings = append([]string{truncation.Summary}, warnings...)
 	}
 	paths := make([]string, 0, len(contents))
 	reviewedPathSet := make(map[string]bool, len(contents))
@@ -1337,6 +1409,7 @@ func inputFromDiffWithContext(diff, mode string, fullFiles, contextFiles []Revie
 		diffContext:  diffCtx,
 		files:        paths,
 		truncated:    truncated,
+		truncation:   truncation,
 		warnings:     warnings,
 		identity:     identity,
 	}, nil
@@ -1380,6 +1453,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	paths := make([]string, 0, len(diffFiles))
 	warnings := []string{}
 	truncated := false
+	tracker := newTruncationTracker()
 	total := 0
 	attemptedFetches := 0
 	// Share one cumulative download-byte budget across all raw responses
@@ -1395,18 +1469,49 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	for _, item := range fallbackContents {
 		fallbackByPath[item.Path] = diffFallback{content: item.Content, truncated: fallback.truncatedPaths[item.Path]}
 	}
+	// Once a limit closes admission, remaining reviewable files are still
+	// counted as received and dropped (without fetching them, so received
+	// character/chunk counts become lower bounds) instead of vanishing
+	// silently past a break.
+	admissionClosed := false
+	closeReason := ""
 	for _, file := range diffFiles {
-		if len(contents) >= maxReviewContents || total >= maxChunkedReviewTotalContentChars {
-			truncated = true
-			break
-		}
 		path := file.newPath
 		if file.deleted || file.binary || !validGitHubFilePath(path) {
 			continue
 		}
+		if admissionClosed {
+			if len(file.hunks) > 0 {
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, closeReason)
+			}
+			continue
+		}
+		if len(contents) >= maxReviewContents || total >= maxChunkedReviewTotalContentChars {
+			truncated = true
+			admissionClosed = true
+			closeReason = truncationReasonCharacterLimit
+			if len(contents) >= maxReviewContents {
+				closeReason = truncationReasonFileLimit
+			}
+			if len(file.hunks) > 0 {
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, closeReason)
+			}
+			continue
+		}
 		if attemptedFetches >= maxReviewContents || remainingDownloadBytes <= 0 {
 			truncated = true
-			break
+			admissionClosed = true
+			closeReason = truncationReasonFileLimit
+			if remainingDownloadBytes <= 0 {
+				closeReason = truncationReasonCharacterLimit
+			}
+			if len(file.hunks) > 0 {
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, closeReason)
+			}
+			continue
 		}
 		if ctx.Err() != nil {
 			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
@@ -1423,18 +1528,26 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		if rawErr != nil && (ctx.Err() != nil || errors.Is(rawErr, context.Canceled) || errors.Is(rawErr, context.DeadlineExceeded)) {
 			return openReviewInput{}, false, &openAPIError{status: http.StatusRequestTimeout, code: "preparation_timeout", message: "pull request preparation exceeded its deadline"}
 		}
+		usedFallback := false
 		if rawErr != nil || content == "" {
 			if fallback, ok := fallbackByPath[path]; ok {
 				content = fallback.content
+				usedFallback = true
 				truncated = truncated || fallback.truncated
 				warnings = append(warnings, "used diff excerpts for "+path)
 			} else {
 				warnings = append(warnings, "omitted "+path+" because its content could not be retrieved")
 				truncated = true
+				tracker.receivedFile(-1)
+				tracker.dropFile(path, truncationReasonContentUnavailable)
 				continue
 			}
 		}
 		contentChars := utf8.RuneCountInString(content)
+		tracker.receivedFile(contentChars)
+		if usedFallback && fallbackByPath[path].truncated {
+			tracker.partialFile(path, truncationReasonCharacterLimit)
+		}
 		contentTruncated := false
 		// Per file, content is clipped only to the remaining chunked
 		// total; the chunked path keeps one giant file in full and the
@@ -1443,12 +1556,16 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 			remaining := maxChunkedReviewTotalContentChars - total
 			if remaining <= 0 {
 				truncated = true
-				break
+				tracker.dropFile(path, truncationReasonCharacterLimit)
+				admissionClosed = true
+				closeReason = truncationReasonCharacterLimit
+				continue
 			}
 			content = clipRunesAtLineBoundary(content, remaining)
 			contentChars = utf8.RuneCountInString(content)
 			truncated = true
 			contentTruncated = true
+			tracker.partialFile(path, truncationReasonCharacterLimit)
 		}
 		hasSourceLine := false
 		for _, line := range strings.Split(content, "\n") {
@@ -1460,6 +1577,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		if contentTruncated && !hasSourceLine {
 			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
 			truncated = true
+			tracker.dropFile(path, truncationReasonCharacterLimit)
 			continue
 		}
 		contents = append(contents, ReviewContentItem{Path: path, Content: content})
@@ -1469,10 +1587,13 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	if truncated {
 		warnings = append(warnings, "pull request contents were truncated to the review content limits")
 	}
-	if len(contents) == 0 {
+	if len(contents) == 0 && len(fallbackContents) > 0 {
 		contents = fallbackContents
 		warnings = append(warnings, fallback.warnings...)
 		truncated = truncated || fallback.truncated
+		// The admitted input is the diff-excerpt fallback, so its
+		// accounting is the fallback accounting.
+		tracker = fallback.tracker
 	}
 	// Both chunked bounds must hold on the masked contents the worker
 	// dispatches; trim from the tail when overlap pushed the masked plan
@@ -1481,11 +1602,14 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 	// returned unchanged in kind, so secrets are never stored; masking is
 	// idempotent, so the worker's own masking of the trimmed contents
 	// changes nothing.
+	preTrim := contents
+	tracker.notePreTrimContents(preTrim)
 	var planTrimmed bool
 	var prTrimmedPaths map[string]bool
 	contents, prTrimmedPaths, planTrimmed = trimContentsToChunkedCaps(contents)
 	if planTrimmed {
 		truncated = true
+		trimReason := tracker.applyTrim(preTrim, contents, prTrimmedPaths)
 		warnings = append(warnings, trimWarningMessage("pull request contents"))
 		// Trimming can leave an excerpt with only blank lines; drop the
 		// trimmed ones and keep the truncation mark and warning honest,
@@ -1493,8 +1617,14 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		var dropped []string
 		contents, dropped = dropBlankTrimmedExcerpts(contents, prTrimmedPaths)
 		for _, path := range dropped {
+			tracker.dropFile(path, trimReason)
 			warnings = append(warnings, "omitted "+path+" because truncation removed every source line")
 		}
+	}
+	truncation := tracker.finalize(contents, truncated)
+	truncated = truncation.Truncated
+	if truncated {
+		warnings = append([]string{truncation.Summary}, warnings...)
 	}
 	paths = paths[:0]
 	for _, item := range contents {
@@ -1511,6 +1641,7 @@ func (c *githubOpenClient) inputFromPullRequestAtStableHead(ctx context.Context,
 		diffContext:    buildDiffContext(diffFiles),
 		files:          paths,
 		truncated:      truncated,
+		truncation:     truncation,
 		warnings:       warnings,
 		identity:       identity,
 	}, true, nil
@@ -2043,6 +2174,7 @@ func (s *openReviewService) admittedInput(jobID string, fallback openReviewInput
 func applyOpenInputMetadata(input *openReviewInput, metadata openReviewJobMetadata) {
 	input.private = input.private || metadata.Private
 	input.truncated = metadata.Truncated
+	input.truncation = cloneOpenReviewTruncation(metadata.Truncation)
 	input.warnings = append([]string(nil), metadata.Warnings...)
 	input.coverage = cloneOpenReviewCoverage(metadata.Coverage)
 	input.oversized = metadata.Oversized || !isSinglePassContents(input.contents)
@@ -2114,6 +2246,7 @@ func openInputFromRecording(record openReviewRecording) openReviewInput {
 		mode:              record.Mode,
 		contents:          make([]ReviewContentItem, filesReviewed),
 		truncated:         truncated,
+		truncation:        cloneOpenReviewTruncation(record.Truncation),
 		warnings:          append([]string(nil), record.Warnings...),
 		coverage:          cloneOpenReviewCoverage(record.Coverage),
 		oversized:         record.Chunked,
@@ -2254,6 +2387,28 @@ func applyCitationCounts(coverage *openReviewCoverage, input openReviewInput, re
 	coverage.CitationsDropped = &dropped
 }
 
+// truncationForResponse returns the stored admission truncation metadata,
+// synthesizing honest legacy metadata for jobs recorded before it existed.
+// The response always carries the object: complete inputs say so, and
+// truncated inputs are always partial with numbers.
+func truncationForResponse(input openReviewInput) *openReviewTruncation {
+	if input.truncation != nil {
+		out := cloneOpenReviewTruncation(input.truncation)
+		if input.truncated && !out.Truncated {
+			out.Truncated = true
+			if len(out.Reasons) == 0 {
+				out.Reasons = []string{truncationReasonUnknown}
+			}
+			out.Summary = truncationSummary(out)
+		}
+		// Partial always mirrors Truncated in the response, even if a
+		// stored record disagrees.
+		out.Partial = out.Truncated
+		return out
+	}
+	return legacyTruncationFor(input.contents, input.truncated)
+}
+
 func openResponseFor(input openReviewInput, result ReviewResult, rate openRateStatus) openReviewResponse {
 	findings := cloneFindings(result.Findings)
 	if findings == nil {
@@ -2289,6 +2444,7 @@ func openResponseFor(input openReviewInput, result ReviewResult, rate openRateSt
 		Mode:           input.mode,
 		FilesReviewed:  len(input.contents),
 		Truncated:      input.truncated,
+		Truncation:     truncationForResponse(input),
 		Warnings:       warnings,
 		RateLimit:      rate,
 		Coverage:       coverage,
@@ -2553,7 +2709,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			return
 		}
 		wait := openReviewWaitRequested(request.Wait, r.Header.Get(publicIngressHeader) == "1")
-		metadata := openReviewJobMetadata{Truncated: input.truncated, Warnings: capOpenWarnings(input.warnings), Oversized: !isSinglePassContents(input.contents)}
+		metadata := openReviewJobMetadata{Truncated: input.truncated, Truncation: cloneOpenReviewTruncation(input.truncation), Warnings: capOpenWarnings(input.warnings), Oversized: !isSinglePassContents(input.contents)}
 		if authUser != nil {
 			metadata.AuthenticatedUserID = authUser.ID
 			s.addJobOwner(job.JobID, authUser.ID)

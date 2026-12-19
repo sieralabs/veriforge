@@ -169,9 +169,12 @@ to stderr.
 
 ## Limitations
 
-- The server caps review input (files and characters per submission) and may
-  truncate; `truncated: true` and the `coverage` block tell you what was
-  actually reviewed.
+- The server review limits are 50 files, 2,000,000 characters, and 20
+  chunks. Input over the limits is truncated and the review is partial: the
+  CLI prints a hard `PARTIAL REVIEW` warning with the server `truncation`
+  summary (reasons, received-versus-reviewed counts, dropped file names) on
+  stderr and in the report. No findings in the reviewed portion is not proof
+  the dropped portion is clean.
 - Untracked binary and >1 MiB files are skipped, not reviewed; untracked reads
   use `O_NOFOLLOW` and a 1 MiB per-file / 4 MiB total budget. Each untracked
   file is read once (symlink-safe, capped) and diffed from a temporary

@@ -71,3 +71,12 @@ A non-allowlisted host still gives all agents using one shared MCP process a
 single per-IP rate bucket; it does not distinguish those callers. Use separate
 egress identities or a caller-aware limiter when each agent needs its own
 allowance.
+
+## Partial reviews (truncation)
+
+Review limits are 50 files, 2,000,000 characters, and 20 chunks. Input over
+the limits is truncated and the result is a **partial review**: check
+`result.truncation.partial` and `result.truncation.summary` (reasons,
+received-versus-reviewed counts, dropped file names). Findings cover only
+the reviewed portion; no findings there is not proof the dropped portion is
+clean. Never present a partial review as a full or clean review.

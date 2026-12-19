@@ -351,7 +351,14 @@ Open-review responses include a `coverage` object with chunk and file counts
 `failed_chunks`. `complete` is false when the review input was truncated, so
 empty findings must not be read as proof the whole change was reviewed — check
 `coverage.complete` alongside `model_status`, which separately distinguishes a
-skipped or failed model run. The chunk and file counts describe the review
+skipped or failed model run. Every response also carries an explicit
+`truncation` object: the review limits are at most 50 files, 2,000,000
+characters, and 20 chunks; public PR/diff inputs over the limits are trimmed
+and reported as a **partial review** with the reasons, received-versus-reviewed
+file/character/chunk counts, and dropped/partial file names. A partial review
+never covers the dropped portion, and no findings in the reviewed portion is
+not proof the dropped portion is clean. Under the limits `truncation.partial`
+is false and no truncation warning is shown. The chunk and file counts describe the review
 input, not the model outcome. The current path reports one
 chunk; these same fields are the reporting shape for multi-chunk review of
 large diffs. The `/review` dashboard page shows this coverage line next to the

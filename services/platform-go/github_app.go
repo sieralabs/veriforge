@@ -1088,10 +1088,11 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	}
 
 	metadata := openReviewJobMetadata{
-		Private:   req.Private,
-		Truncated: input.truncated,
-		Warnings:  capOpenWarnings(input.warnings),
-		Oversized: !isSinglePassContents(input.contents),
+		Private:    req.Private,
+		Truncated:  input.truncated,
+		Truncation: cloneOpenReviewTruncation(input.truncation),
+		Warnings:   capOpenWarnings(input.warnings),
+		Oversized:  !isSinglePassContents(input.contents),
 	}
 
 	result, admittedJob, admittedMetadata, _, err := s.openReviews.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot(
@@ -1579,11 +1580,47 @@ func formatGitHubAppComment(
 	b.WriteString(marker)
 	b.WriteString("\n## Veriforge Review\n\n")
 	fmt.Fprintf(&b, "Commit `%s` reviewed via pull request diff excerpts.\n", shortSHA)
+	if input.truncated {
+		// Hard warning first: a truncated input is a partial review and
+		// must never read as a full review of the pull request.
+		truncation := truncationForResponse(input)
+		b.WriteString("\n> **Partial review — input truncated.** ")
+		b.WriteString(escapeGitHubMarkdownInline(truncation.Summary))
+		b.WriteString("\n")
+		if len(truncation.DroppedFiles) > 0 {
+			b.WriteString("> Dropped files: ")
+			names := make([]string, 0, len(truncation.DroppedFiles))
+			for _, name := range truncation.DroppedFiles {
+				names = append(names, "`"+strings.ReplaceAll(sanitizeGitHubInlineText(name), "`", "'")+"`")
+			}
+			b.WriteString(strings.Join(names, ", "))
+			if truncation.DroppedFilesOmitted > 0 {
+				fmt.Fprintf(&b, " and %d more", truncation.DroppedFilesOmitted)
+			}
+			b.WriteString("\n")
+		}
+		if len(truncation.PartialFiles) > 0 {
+			b.WriteString("> Partially reviewed files: ")
+			names := make([]string, 0, len(truncation.PartialFiles))
+			for _, name := range truncation.PartialFiles {
+				names = append(names, "`"+strings.ReplaceAll(sanitizeGitHubInlineText(name), "`", "'")+"`")
+			}
+			b.WriteString(strings.Join(names, ", "))
+			if truncation.PartialFilesOmitted > 0 {
+				fmt.Fprintf(&b, " and %d more", truncation.PartialFilesOmitted)
+			}
+			b.WriteString("\n")
+		}
+	}
 
 	if len(result.Findings) == 0 {
 		switch result.ModelStatus {
 		case "reviewed":
-			b.WriteString("\nNo issues found in the reviewed diff.\n")
+			if input.truncated {
+				b.WriteString("\nNo issues found in the partially reviewed diff. The dropped portion was not reviewed, so this is not a clean verdict for the whole pull request.\n")
+			} else {
+				b.WriteString("\nNo issues found in the reviewed diff.\n")
+			}
 		case "skipped":
 			b.WriteString("\nReview was skipped; no model verdict was produced for this diff (not a clean result).\n")
 		case "failed":
@@ -1625,7 +1662,7 @@ func formatGitHubAppComment(
 
 	var notes []string
 	if input.truncated {
-		notes = append(notes, "Review input was truncated to the review content limits; findings reflect only the included diff excerpts.")
+		notes = append(notes, "Partial review: findings reflect only the included diff excerpts; see the truncation warning above for received-versus-reviewed counts.")
 	}
 	if input.coverage != nil && !input.coverage.Complete {
 		notes = append(notes, fmt.Sprintf("Partial coverage: reviewed %d of %d chunks (%d failed).",

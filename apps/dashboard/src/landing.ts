@@ -14,11 +14,14 @@ import { mountHeroBackdrop } from './hero-scene-loader'
 import { HERO_HEADLINE_SLIDES, mountLandingLivingUi } from './landing-living-ui'
 import { observeReveals, prefersReducedMotion } from './motion'
 import {
+  isPartialReview,
   isTerminalOpenStatus,
   openReviewErrorMessage,
+  parseOpenReviewTruncation,
   type OpenReviewCoverage,
   type OpenReviewFinding,
   type OpenReviewStatus,
+  type OpenReviewTruncation,
 } from './open-review'
 import { createPublicFooter, createPublicHeader } from './public-chrome'
 import { GITHUB_APP_INSTALL_URL, GITHUB_REPO_URL, INSTALL_COMMANDS, PRICING_FACTS } from './site-config'
@@ -199,6 +202,7 @@ export type DemoReviewResult = Readonly<{
   model?: string
   files_reviewed?: number
   truncated: boolean
+  truncation?: OpenReviewTruncation
   warnings?: readonly string[]
   rate_limit?: DemoRateLimit
   coverage?: OpenReviewCoverage
@@ -335,13 +339,15 @@ export function normalizeDemoReviewPayload(payload: unknown): DemoReviewResult |
   const filesReviewed = optionalNonNegativeInteger(payload.files_reviewed)
   const warnings = normalizeWarnings(payload.warnings)
   const coverage = normalizeCoverage(payload.coverage)
+  const truncation = parseOpenReviewTruncation(payload.truncation)
   const rateLimit = normalizeRateLimit(payload.rate_limit)
 
   return {
     job_id: jobId,
     status: statusRaw as OpenReviewStatus,
     findings,
-    truncated: payload.truncated === true,
+    truncated: payload.truncated === true || truncation?.partial === true,
+    ...(truncation !== undefined ? { truncation } : {}),
     ...(modelStatus !== undefined ? { model_status: modelStatus } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(filesReviewed !== undefined ? { files_reviewed: filesReviewed } : {}),
@@ -357,6 +363,7 @@ export function mergeDemoReviewResults(
 ): DemoReviewResult {
   const warnings = next.warnings?.length ? next.warnings : previous.warnings
   const coverage = next.coverage ?? previous.coverage
+  const truncation = next.truncation ?? previous.truncation
   const rateLimit = next.rate_limit ?? previous.rate_limit
   const filesReviewed = next.files_reviewed ?? previous.files_reviewed
   const modelStatus = next.model_status ?? previous.model_status
@@ -366,6 +373,7 @@ export function mergeDemoReviewResults(
     status: next.status,
     findings: next.findings,
     truncated: previous.truncated || next.truncated,
+    ...(truncation !== undefined ? { truncation } : {}),
     ...(modelStatus !== undefined ? { model_status: modelStatus } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(filesReviewed !== undefined ? { files_reviewed: filesReviewed } : {}),
@@ -375,9 +383,15 @@ export function mergeDemoReviewResults(
   }
 }
 
-export function demoEmptyFindingsMessage(modelStatus: string | undefined): string {
+export function demoEmptyFindingsMessage(
+  modelStatus: string | undefined,
+  result?: Pick<DemoReviewResult, 'truncated' | 'truncation'>,
+): string {
   if (modelStatus === 'skipped') return 'Analysis was skipped; no model review ran for this diff.'
   if (modelStatus === 'failed') return 'Model analysis failed before returning findings.'
+  if (modelStatus === 'reviewed' && result && isPartialReview(result)) {
+    return 'No findings in the partially reviewed portion of this diff. The dropped portion was not reviewed, so this is not a clean verdict for the whole diff.'
+  }
   if (modelStatus === 'reviewed') return 'No findings were returned for this diff.'
   if (modelStatus) return `No findings were returned (model status: ${modelStatus}).`
   return 'No findings were returned; model analysis status was not reported.'

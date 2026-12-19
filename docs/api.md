@@ -137,6 +137,34 @@ independently, so oversized inputs are truncated until both hold); truncated
 inputs are reported
 in the response metadata. Only fixed GitHub hosts are contacted, including the patch-diff redirect target used for public pull request diffs and `api.github.com` for public comparator comments; redirects to any other host are rejected.
 
+### Truncation is a partial review, never a full review
+
+The review limits are plain: **at most 50 files, 2,000,000 characters in
+total, and 20 chunks** per review. Authenticated submissions that exceed
+them are rejected. Public pull-request/diff inputs (open review and the
+GitHub App) are trimmed from the tail until the limits hold — and that trim
+is always explicit:
+
+- Every open review response carries a `truncation` object (also on the
+  authenticated job result), with `truncated`/`partial`, the `reasons`
+  (`file_limit`, `character_limit`, `chunk_limit`,
+  `reconstruction_limit`, `content_unavailable`, or `unknown` for legacy
+  jobs), the `limits`, received-versus-reviewed counts for files,
+  characters, and chunks, dropped/partial file names (capped at 50 names
+  each, with `*_omitted` counters), and a plain-language `summary`.
+  `received_counts_are_lower_bounds` is true when some received files were
+  never fetched or reconstructed, so character/chunk received counts are
+  lower bounds; `files_received` stays exact.
+- When `truncation.partial` is true, the review is **partial**: findings
+  cover only the reviewed portion. No findings in the reviewed portion is
+  not proof the dropped portion is clean, and no surface may present the
+  result as a full or clean review. The first warning is the partial-review
+  summary, `coverage.complete` is false, the dashboard shows a hard
+  partial-review banner, the CLI prints a `PARTIAL REVIEW` warning, and the
+  GitHub App comment leads with the same warning plus dropped file names.
+- Under the limits, `truncation.truncated` and `truncation.partial` are
+  false, `reasons` is empty, and no truncation warning is shown.
+
 By default the POST waits up to ten minutes for a terminal result
 (`VERIFORGE_OPEN_REVIEW_WAIT_TIMEOUT`, capped at fifteen minutes; a request
 `wait_seconds` can lower the configured wait up to the request schema maximum). Set `"wait":false` to receive `202 Accepted`

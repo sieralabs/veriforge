@@ -193,6 +193,12 @@ type ReviewResult struct {
 	// it is empty — and omitted from the JSON — when verification ran
 	// without dropping anything or did not run at all.
 	Warnings []string `json:"warnings,omitempty"`
+	// Truncation is the explicit partial-review metadata for this job:
+	// whether the admitted input was truncated, why, and received versus
+	// reviewed files/characters/chunks. Authenticated jobs reject
+	// over-limit input instead of truncating, so theirs reports a
+	// complete input; open/GitHub-App jobs carry the admission verdict.
+	Truncation *openReviewTruncation `json:"truncation,omitempty"`
 	// BugBank labels a completed review that received compressed production
 	// bug-bank hints before the model call (bank-assisted tracing). Omitted
 	// when retrieval is disabled or nothing cleared the similarity floor.
@@ -219,16 +225,17 @@ type ErrorResponse struct {
 // without stored coverage knows the input was chunked-scale even when the
 // excerpts themselves are gone.
 type openReviewJobMetadata struct {
-	Private             bool                `json:"private,omitempty"`
-	Truncated           bool                `json:"truncated,omitempty"`
-	Warnings            []string            `json:"warnings,omitempty"`
-	Coverage            *openReviewCoverage `json:"coverage,omitempty"`
-	Oversized           bool                `json:"oversized,omitempty"`
-	CitationsRun        bool                `json:"citations_run,omitempty"`
-	CitationsVerified   int                 `json:"citations_verified,omitempty"`
-	CitationsDropped    int                 `json:"citations_dropped,omitempty"`
-	BugBank             *BugBankMetadata    `json:"bug_bank,omitempty"`
-	AuthenticatedUserID string              `json:"authenticated_user_id,omitempty"`
+	Private             bool                  `json:"private,omitempty"`
+	Truncated           bool                  `json:"truncated,omitempty"`
+	Truncation          *openReviewTruncation `json:"truncation,omitempty"`
+	Warnings            []string              `json:"warnings,omitempty"`
+	Coverage            *openReviewCoverage   `json:"coverage,omitempty"`
+	Oversized           bool                  `json:"oversized,omitempty"`
+	CitationsRun        bool                  `json:"citations_run,omitempty"`
+	CitationsVerified   int                   `json:"citations_verified,omitempty"`
+	CitationsDropped    int                   `json:"citations_dropped,omitempty"`
+	BugBank             *BugBankMetadata      `json:"bug_bank,omitempty"`
+	AuthenticatedUserID string                `json:"authenticated_user_id,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -240,6 +247,7 @@ func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadat
 		out.Warnings = append([]string(nil), in.Warnings...)
 	}
 	out.Coverage = cloneOpenReviewCoverage(in.Coverage)
+	out.Truncation = cloneOpenReviewTruncation(in.Truncation)
 	out.BugBank = cloneBugBankMetadata(in.BugBank)
 	return &out
 }
@@ -748,6 +756,13 @@ func resultFor(r *reviewRecord) ReviewResult {
 		findings = []ReviewFinding{}
 	}
 	result := ReviewResult{JobID: r.job.JobID, Status: r.state, Findings: findings, ModelStatus: r.modelStatus, Model: r.model}
+	if r.openInput != nil && r.openInput.Truncation != nil {
+		result.Truncation = cloneOpenReviewTruncation(r.openInput.Truncation)
+	} else if r.openInput != nil && r.openInput.Truncated {
+		result.Truncation = legacyTruncationFor(r.job.Contents, true)
+	} else {
+		result.Truncation = completeTruncationFor(r.job.Contents)
+	}
 	if r.openInput != nil {
 		applyCitationResultFields(&result, r.openInput.CitationsRun, r.openInput.CitationsVerified, r.openInput.CitationsDropped)
 		if r.state == StateCompleted && r.openInput.BugBank != nil && r.openInput.BugBank.Assisted {

@@ -998,3 +998,36 @@
     border-top: 0;
   }
 }
+
+/* Hard partial-review banner: a truncated input must never read as a
+   full review, so this is deliberately louder than .open-warnings. */
+.open-truncation-banner {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--status-danger-border);
+  border-left: 4px solid var(--status-danger);
+  background: var(--status-danger-bg);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.open-truncation-banner p {
+  margin: 4px 0;
+}
+
+.open-truncation-title {
+  color: var(--status-danger);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.open-no-findings-partial {
+  border-color: var(--status-warn-border);
+  border-left-color: var(--status-warn);
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
