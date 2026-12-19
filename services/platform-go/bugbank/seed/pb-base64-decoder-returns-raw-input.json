@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-base64-decoder-returns-raw-input",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "base64-decoder-returns-raw-input",
+  "category": "api-contract",
+  "trigger": "A base64url decoder runs in a JavaScript runtime lacking both Buffer and atob.",
+  "guard_missing": "No pure-JS fallback or error is used when native base64 decoders are absent.",
+  "root_cause": "Base64url decoder returns the raw input string when Buffer and atob are absent, breaking downstream JSON.parse.",
+  "example": "A JWT decoder returns the raw base64 string unchanged, causing downstream JSON.parse to fail.",
+  "fix_example": "Provide a pure-JS base64 decoder fallback or throw when no decoder is available.",
+  "trap": "Not a bug if callers check whether decoding occurred before parsing the output.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "validatorjs/validator.js",
+    "pr_number": 2677,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/validatorjs/validator.js/pull/2677#discussion_r2900123951 at src/lib/isJWT.js:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-string-method-on-array",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "optional-chaining-string-method-on-array",
+  "category": "ui-state",
+  "trigger": "Calling a string method with optional chaining on a value that can be an array.",
+  "guard_missing": "Normalize or check typeof value === 'string' before calling string methods on polymorphic values.",
+  "root_cause": "Calling optional-chained .trim() on a raw polymorphic value throws TypeError when the value is an array.",
+  "example": "Calling value?.trim() throws TypeError at runtime when saved state is an array of strings.",
+  "fix_example": "Normalize or check typeof value === 'string' before calling string methods on polymorphic values.",
+  "trap": "When the state field is strictly typed and validated to hold only string or null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenSignLabs/OpenSign",
+    "pr_number": 2316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/OpenSignLabs/OpenSign/pull/2316#discussion_r4343062660 at apps/OpenSign/src/components/pdf/PlaceholderType.jsx:539. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gethomepage/homepage/pull/7170#discussion_r4100954758 at src/widgets/feed/utils.js:14. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/OpenSignLabs/OpenSign/pull/2316#discussion_r4343062709 at apps/OpenSign/src/components/pdf/PlaceholderType.jsx:569.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

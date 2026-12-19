@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tab-expansion-ignores-column-tab-stops",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "tab-expansion-ignores-column-tab-stops",
+  "category": "api-contract",
+  "trigger": "Indentation helper replaces every tab character with a fixed four-space string",
+  "guard_missing": "advance column position to the next multiple of four when expanding tabs",
+  "root_cause": "Replacing every tab with four spaces ignores column tab stops, mismeasuring mixed space-tab indentation.",
+  "example": "Two spaces followed by a tab measure as six columns instead of four.",
+  "fix_example": "Advance the column counter to the next multiple of four when expanding tab characters.",
+  "trap": "Input has tabs already expanded or uses fixed-width tab replacement by specification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "addyosmani/agent-skills",
+    "pr_number": 822,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/addyosmani/agent-skills/pull/822#discussion_r4730994487 at scripts/lib/skill-lint.js:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

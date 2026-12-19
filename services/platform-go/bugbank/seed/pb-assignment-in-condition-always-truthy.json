@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-assignment-in-condition-always-truthy",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "assignment-in-condition-always-truthy",
+  "category": "data-integrity",
+  "trigger": "Conditional branch uses single equals assignment instead of equality comparison operator.",
+  "guard_missing": "Missing strict equality operator or linter check disallowing assignment inside conditional expressions.",
+  "root_cause": "Single equals in else-if assigns 100 to e.total instead of comparing, making the condition always truthy.",
+  "example": "Writing else if (e.total = 100) mutates e.total to 100 and always enters the branch.",
+  "fix_example": "else if (e.total === 100) { ... }",
+  "trap": "Not a bug when assignment inside condition is intentional and documented.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forwardemail/superagent",
+    "pr_number": 1377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kornelski (MIT); verbatim comment not stored. Source: https://github.com/forwardemail/superagent/pull/1377#discussion_r189313081 at lib/client.js:726.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

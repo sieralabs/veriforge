@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-csv-export-omits-formula-injection-neutralization",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "csv-export-omits-formula-injection-neutralization",
+  "category": "security",
+  "trigger": "A CSV exporter quotes delimiters and newlines without neutralizing leading formula characters.",
+  "guard_missing": "Prefix non-numeric cells starting with =, +, -, @, tab, or CR.",
+  "root_cause": "CSV exporter quotes delimiters and newlines without neutralizing leading formula characters like =, +, -, or @.",
+  "example": "const cell = str.includes(\",\") ? `\"${str}\"` : str; // =1+1 unescaped",
+  "fix_example": "if (/^[=+\\-@\\t\\r]/.test(str) && !NUMERIC_TEXT.test(str)) str = \"'\" + str;",
+  "trap": "Exported CSV is consumed only by non-spreadsheet parsers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wenzhixin/bootstrap-table",
+    "pr_number": 8539,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wenzhixin/bootstrap-table/pull/8539#discussion_r4499950117 at src/extensions/export/bootstrap-table-export.js:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-array-polyfill-negative-length-not-clamped",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "array-polyfill-negative-length-not-clamped",
+  "category": "api-contract",
+  "trigger": "Array-like polyfill converts length with ToIntegerOrInfinity without clamping negative values to zero.",
+  "guard_missing": "No Math.max(0, len) clamp before computing indices or iterating up to length.",
+  "root_cause": "Array-like polyfill uses raw negative length without clamping to zero, writing negative indices or looping infinitely.",
+  "example": "Calling Array.prototype.fill on an object with length -5 writes negative-index properties.",
+  "fix_example": "const len = Math.max(0, toIntegerOrInfinity(this.length));",
+  "trap": "Not a bug when the caller guarantees a non-negative array length.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/closure-compiler",
+    "pr_number": 4420,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 12wrigja (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/closure-compiler/pull/4420#discussion_r4940455963 at src/com/google/javascript/jscomp/js/es6/array/fill.js:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

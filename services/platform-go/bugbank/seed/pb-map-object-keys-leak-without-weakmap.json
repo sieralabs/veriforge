@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-object-keys-leak-without-weakmap",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "map-object-keys-leak-without-weakmap",
+  "category": "resource-lifecycle",
+  "trigger": "Module-level Map caches metadata keyed by transient object references across renders or requests",
+  "guard_missing": "Use WeakMap or a non-enumerable Symbol property so garbage collection reclaims unreferenced objects",
+  "root_cause": "Module-level Map holds strong references to transient object keys, preventing garbage collection and leaking memory.",
+  "example": "Storing vnode.attrs in a singleton Map prevents garbage collection of unmounted virtual DOM nodes",
+  "fix_example": "module.exports = new WeakMap();",
+  "trap": "Entries are explicitly deleted on unmount or keys are primitive values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MithrilJS/mithril.js",
+    "pr_number": 3041,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dead-claudia (MIT); verbatim comment not stored. Source: https://github.com/MithrilJS/mithril.js/pull/3041#discussion_r2281061922 at render/cachedAttrsIsStaticMap.js:7.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

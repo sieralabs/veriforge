@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-delimiter-check-ignores-escaped-literal",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "raw-delimiter-check-ignores-escaped-literal",
+  "category": "api-contract",
+  "trigger": "Checking for a raw delimiter before escape-aware splitting misclassifies escaped literals as paths.",
+  "guard_missing": "Split with the escape-aware parser first and check if multiple segments were produced.",
+  "root_cause": "Checking for a raw delimiter before escape-aware splitting misclassifies escaped literals as nested paths.",
+  "example": "key.includes('.') sends an escaped key to path parsing, producing an undefined map key.",
+  "fix_example": "const parts = splitEscaped(key); if (parts.length > 1) return parseKeys(key, parts);",
+  "trap": "Not a bug when keys cannot contain escaped delimiter sequences.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chartjs/Chart.js",
+    "pr_number": 11173,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/chartjs/Chart.js/pull/11173#discussion_r3525291924 at src/core/core.animations.js:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

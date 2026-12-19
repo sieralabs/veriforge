@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cursor-width-zero-on-equal-metrics",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "cursor-width-zero-on-equal-metrics",
+  "category": "ui-state",
+  "trigger": "Cursor width is computed as the difference between adjacent column text widths",
+  "guard_missing": "Missing fallback to default character width when the difference is zero",
+  "root_cause": "Subtracting equal adjacent column text widths yields zero cursor width, making the rendered cursor invisible.",
+  "example": "Subtracting equal textWidth(col+1) and textWidth(col) yields zero width and hides the cursor",
+  "fix_example": "const cursorWidth = (nextWidth - textWidth) || this.config.characterWidth;",
+  "trap": "Not a bug when a zero-width caret is intentionally desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ajaxorg/ace",
+    "pr_number": 5922,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xyos (NOASSERTION); verbatim comment not stored. Source: https://github.com/ajaxorg/ace/pull/5922#discussion_r3573903355 at src/layer/cursor.js:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

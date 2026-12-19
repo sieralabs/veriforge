@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-seed-produces-nan-shuffle",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unvalidated-seed-produces-nan-shuffle",
+  "category": "api-contract",
+  "trigger": "A seeded PRNG shuffle receives a non-integer or negative seed from unvalidated config.",
+  "guard_missing": "Validate Number.isInteger(seed) and seed >= 0 before computing the PRNG state.",
+  "root_cause": "Unvalidated non-integer or negative seed produces NaN or invalid state in modulo arithmetic.",
+  "example": "Modulo on a string or NaN seed yields NaN, silently corrupting every Fisher-Yates swap index.",
+  "fix_example": "if (!Number.isInteger(seed) || seed < 0) throw new RangeError(\"Invalid seed\");",
+  "trap": "Not a bug when the caller already validates and coerces the seed to a non-negative integer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "avajs/ava",
+    "pr_number": 3424,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/avajs/ava/pull/3424#discussion_r3002182957 at lib/runner.js:556.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1253,10 +1253,14 @@ func TestLanguageFromPathMarkdownAndUnknown(t *testing.T) {
 		{path: "docs/notes.txt", wantLang: "", wantOK: false},
 		{path: "docker-compose.staging.yml", wantLang: "YAML", wantOK: true},
 		{path: "compose.yaml", wantLang: "YAML", wantOK: true},
-		{path: "sdk/js/encore402.mjs", wantLang: "TypeScript", wantOK: true},
-		{path: "apps/demo/landing-motion.js", wantLang: "TypeScript", wantOK: true},
-		{path: "web/Widget.jsx", wantLang: "TypeScript", wantOK: true},
-		{path: "scripts/build.cjs", wantLang: "TypeScript", wantOK: true},
+		{path: "sdk/js/encore402.mjs", wantLang: "JavaScript", wantOK: true},
+		{path: "apps/demo/landing-motion.js", wantLang: "JavaScript", wantOK: true},
+		{path: "web/Widget.jsx", wantLang: "JavaScript", wantOK: true},
+		{path: "scripts/build.cjs", wantLang: "JavaScript", wantOK: true},
+		{path: "src/app.ts", wantLang: "TypeScript", wantOK: true},
+		{path: "src/App.tsx", wantLang: "TypeScript", wantOK: true},
+		{path: "src/mod.mts", wantLang: "TypeScript", wantOK: true},
+		{path: "src/mod.cts", wantLang: "TypeScript", wantOK: true},
 		{path: "contracts/bug-bank-entry.schema.json", wantLang: "", wantOK: false},
 		{path: "docs/noext", wantLang: "", wantOK: false},
 	}
@@ -1273,7 +1277,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	const wantTotalSeeds = 7381
+	const wantTotalSeeds = 7547
 	if len(seeds) != wantTotalSeeds {
 		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
@@ -1288,6 +1292,7 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	}
 	wantLangCounts := map[string]int{
 		"Markdown":   2,
+		"JavaScript": 166,
 		"TypeScript": 2181,
 		"Python":     1457,
 		"Go":         2379,
@@ -1433,8 +1438,8 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		}
 	}
 	// Every embedded seed entry is curated after the legacy backfill pass.
-	if curatedCount != 7381 {
-		t.Errorf("curated seed count = %d, want 7381", curatedCount)
+	if curatedCount != 7547 {
+		t.Errorf("curated seed count = %d, want 7547", curatedCount)
 	}
 }
 

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-catch-catches-then-callback",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "promise-catch-catches-then-callback",
+  "category": "error-handling",
+  "trigger": "Chaining .catch(cb) after .then(cb) catches synchronous throws from the success callback.",
+  "guard_missing": "Pass both handlers to .then(onFulfilled, onRejected) to keep rejections and throws separate.",
+  "root_cause": "Chaining .catch(cb) after .then(cb) catches synchronous throws from cb, invoking cb twice.",
+  "example": "Promise.all(tasks).then(() => cb(null, saved)).catch(cb) invokes cb twice if cb throws.",
+  "fix_example": "Pass both handlers to .then(onFulfilled, onRejected) so rejections and callback throws stay separate.",
+  "trap": "Not a bug when .catch() is intended to handle .then() handler errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "webtorrent/webtorrent-desktop",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by feross (MIT); verbatim comment not stored. Source: https://github.com/webtorrent/webtorrent-desktop/pull/1419#discussion_r321978408 at src/renderer/lib/state.js:153. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Marsup (NOASSERTION); verbatim comment not stored. Source: https://github.com/hapijs/joi/pull/3080#discussion_r2245874527 at lib/base.js:1112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

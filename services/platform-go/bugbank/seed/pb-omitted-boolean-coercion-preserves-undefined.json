@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-boolean-coercion-preserves-undefined",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "omitted-boolean-coercion-preserves-undefined",
+  "category": "api-contract",
+  "trigger": "An optional boolean parameter is forwarded without coercion to a function checking === undefined.",
+  "guard_missing": "Coerce the optional argument with !! before forwarding it to the inner function.",
+  "root_cause": "Removing boolean coercion forwards undefined instead of false when the optional argument is omitted.",
+  "example": "Calling issueRequest() with no arguments forwards undefined instead of false, re-triggering the confirmation prompt.",
+  "fix_example": "return innerFn(arg1, arg2, !!optionalFlag);",
+  "trap": "Not a bug when the callee treats undefined and false identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigskysoftware/htmx",
+    "pr_number": 3377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MichaelWest22 (NOASSERTION); verbatim comment not stored. Source: https://github.com/bigskysoftware/htmx/pull/3377#discussion_r2212263614 at src/htmx.js:4235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

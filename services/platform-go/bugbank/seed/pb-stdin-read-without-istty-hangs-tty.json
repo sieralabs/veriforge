@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stdin-read-without-istty-hangs-tty",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "stdin-read-without-istty-hangs-tty",
+  "category": "api-contract",
+  "trigger": "CLI reads process.stdin without checking process.stdin.isTTY when invoked without arguments.",
+  "guard_missing": "Check process.stdin.isTTY to skip reading or show usage on interactive terminals.",
+  "root_cause": "Reading process.stdin with stream/consumers.text blocks interactive TTYs until EOF when no argument is given.",
+  "example": "Calling text(process.stdin) without a file argument hangs interactive terminals until EOF.",
+  "fix_example": "Check process.stdin.isTTY before reading stdin so interactive terminals skip blocking and show usage.",
+  "trap": "Not a bug when the command explicitly requires piped or interactive stdin input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "addyosmani/critical",
+    "pr_number": 616,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/addyosmani/critical/pull/616#discussion_r3254441915 at cli.js:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

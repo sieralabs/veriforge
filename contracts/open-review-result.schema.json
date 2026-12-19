@@ -75,7 +75,7 @@
             "properties": {
               "id": { "type": "string", "minLength": 1, "maxLength": 128 },
               "class": { "type": "string", "minLength": 1, "maxLength": 120 },
-              "language": { "type": "string", "enum": ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML"] },
+              "language": { "type": "string", "enum": ["Go", "Rust", "TypeScript", "JavaScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML"] },
               "similarity": { "type": "number", "minimum": 0, "maximum": 1 }
             },
             "additionalProperties": false

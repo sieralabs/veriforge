@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-dom-id-collides-across-instances",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "static-dom-id-collides-across-instances",
+  "category": "ui-state",
+  "trigger": "A component renders a DOM id derived only from item id without an instance prefix.",
+  "guard_missing": "No unique per-instance prefix is generated for DOM id and aria-describedby references.",
+  "root_cause": "DOM id uses only step.id without an instance prefix, causing duplicate ids across multiple component instances.",
+  "example": "Two rendered steppers with the same step id emit duplicate ids, breaking aria-describedby.",
+  "fix_example": "const instanceId = useId(); <Text id={`${instanceId}-description-${step.id}`} />",
+  "trap": "Single-instance page elements or ids already scoped with a unique instance prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grommet/grommet",
+    "pr_number": 8239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/grommet/grommet/pull/8239#discussion_r4569265151 at src/js/components/Stepper/StepperDescription.js:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

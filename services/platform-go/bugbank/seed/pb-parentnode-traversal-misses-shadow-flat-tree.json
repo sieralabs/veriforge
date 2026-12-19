@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parentnode-traversal-misses-shadow-flat-tree",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "parentnode-traversal-misses-shadow-flat-tree",
+  "category": "ui-state",
+  "trigger": "Walking DOM ancestors via parentNode when checking visibility across shadow boundaries",
+  "guard_missing": "Traversing the composed flat tree through shadow hosts and assigned slots",
+  "root_cause": "Traversing parentNode skips shadow hosts and slots, missing hidden flat-tree ancestors.",
+  "example": "A focus check walks parentNode and misses a hidden ancestor wrapping a slot.",
+  "fix_example": "Walk flat-tree ancestors via shadowRoot.host and assignedSlot instead of parentNode.",
+  "trap": "When intentionally inspecting light-DOM tree structure rather than flat-tree ancestors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jsdom/jsdom",
+    "pr_number": 4352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by domenic (NOASSERTION); verbatim comment not stored. Source: https://github.com/jsdom/jsdom/pull/4352#discussion_r4067606977 at lib/jsdom/living/helpers/focusing.js:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

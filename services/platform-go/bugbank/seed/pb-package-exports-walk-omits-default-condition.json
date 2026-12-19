@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-package-exports-walk-omits-default-condition",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "package-exports-walk-omits-default-condition",
+  "category": "api-contract",
+  "trigger": "Resolving package.json conditional exports without falling back to the default condition",
+  "guard_missing": "Include exports.default in the conditional export fallback chain",
+  "root_cause": "Conditional exports walker omits exports.default, returning null when only the default condition is defined.",
+  "example": "Walking exports[\".\"] || exports.import || exports.module returns null when only default is defined",
+  "fix_example": "return walk(exports['.'] || exports.import || exports.module || exports.default);",
+  "trap": "When the resolver intentionally targets only a specific named condition without a default fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "developit/microbundle",
+    "pr_number": 853,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeffryang24 (MIT); verbatim comment not stored. Source: https://github.com/developit/microbundle/pull/853#discussion_r659124518 at src/index.js:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

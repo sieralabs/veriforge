@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-replenish-after-done-double-callback",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "replenish-after-done-double-callback",
+  "category": "concurrency",
+  "trigger": "An async limiter schedules another next() call after done is set while tasks are running.",
+  "guard_missing": "Return early from replenish when the done flag is already true.",
+  "root_cause": "Calling replenish after done is set schedules another generator.next(), racing to invoke callback twice.",
+  "example": "replenish() calls generator.next() after done=true, racing with the last running task to invoke callback twice.",
+  "fix_example": "function replenish() { if (done || running >= limit || awaiting) return; ... }",
+  "trap": "Not a bug when the final completion callback is wrapped with once() or guarded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caolan/async",
+    "pr_number": 1560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by megawac (MIT); verbatim comment not stored. Source: https://github.com/caolan/async/pull/1560#discussion_r201476304 at lib/internal/asyncEachOfLimit.js:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

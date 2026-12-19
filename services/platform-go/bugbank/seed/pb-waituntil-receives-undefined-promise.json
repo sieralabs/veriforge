@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-waituntil-receives-undefined-promise",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "waituntil-receives-undefined-promise",
+  "category": "api-contract",
+  "trigger": "Handler returns undefined for afterHandlePromise and passes it directly to event.waitUntil",
+  "guard_missing": "Check that afterHandlePromise is defined or fallback to Promise.resolve()",
+  "root_cause": "Passing an optional undefined afterHandlePromise directly to event.waitUntil() throws when handlers omit it.",
+  "example": "A service worker fetch handler calls event.waitUntil(afterHandlePromise) when cache misses return undefined",
+  "fix_example": "Guard event.waitUntil with a truthy check or fallback to Promise.resolve().",
+  "trap": "When the handler is guaranteed to always return a Promise.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hotwired/turbo",
+    "pr_number": 1427,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hotwired/turbo/pull/1427#discussion_r2778027328 at src/offline/rule.js:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

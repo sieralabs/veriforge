@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-websocket-null-close-code-masks-error",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "websocket-null-close-code-masks-error",
+  "category": "api-contract",
+  "trigger": "Passing null as the WebSocket close code when an internal send error occurs",
+  "guard_missing": "Passing protocol error code 1011 instead of null on internal failure",
+  "root_cause": "Passing null close code with a reason converts an internal failure into normal code 1000.",
+  "example": "A send queue error calls close with null, sending code 1000 normal closure to the peer",
+  "fix_example": "Pass WebSocket close code 1011 instead of null when failing due to an internal error.",
+  "trap": "When the connection closed cleanly without an error and code 1000 is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/undici",
+    "pr_number": 6365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/nodejs/undici/pull/6365#discussion_r4876131117 at lib/web/websocket/websocket.js:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "protocol-spec"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-ttl-expires-during-waiter-fanout",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "shared-ttl-expires-during-waiter-fanout",
+  "category": "concurrency",
+  "trigger": "Checking TTL expiry per waiter during fanout using a single pre-fanout timestamp.",
+  "guard_missing": "Refresh expired records or evaluate freshness once before fanning out to all waiters.",
+  "root_cause": "Checking per-waiter TTL expiry during fanout causes later waiters to fail if TTL elapses mid-loop.",
+  "example": "If TTL elapses mid-fanout, later waiters fail with not-found despite receiving a fresh lookup.",
+  "fix_example": "Evaluate record freshness once before fanout or refresh expired records instead of failing remaining waiters.",
+  "trap": "Not a bug when stale results must be strictly rejected per waiter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/undici",
+    "pr_number": 5996,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeonjw85 (MIT); verbatim comment not stored. Source: https://github.com/nodejs/undici/pull/5996#discussion_r4283029658 at lib/interceptor/dns.js:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

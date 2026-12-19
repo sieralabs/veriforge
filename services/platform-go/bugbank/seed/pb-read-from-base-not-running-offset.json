@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-from-base-not-running-offset",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "read-from-base-not-running-offset",
+  "category": "api-contract",
+  "trigger": "A binary parser reads a sequential field using the base start offset instead of cursor.",
+  "guard_missing": "Advance and pass the running byte offset for every field read inside the loop.",
+  "root_cause": "Binary parser reads a loop field from the fixed start offset instead of the running cursor.",
+  "example": "Reading media_rate_fraction from start instead of offset re-reads the box header on every entry.",
+  "fix_example": "entry.field = readBig16(data, offset); offset += 2;",
+  "trap": "Not a bug when the field intentionally re-reads a fixed header offset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/xgplayer",
+    "pr_number": 1924,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytedance/xgplayer/pull/1924#discussion_r3346357303 at packages/xgplayer-transmuxer/src/mp4/mp4-parser.js:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

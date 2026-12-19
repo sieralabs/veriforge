@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-source-stream-error-unforwarded-to-wrapper",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "source-stream-error-unforwarded-to-wrapper",
+  "category": "error-handling",
+  "trigger": "Wrapping a readable stream in a line stream without forwarding source errors.",
+  "guard_missing": "Attach an error listener on the source stream or use stream.pipeline.",
+  "root_cause": "Wrapping a readable stream without forwarding source error events leaves read failures unhandled.",
+  "example": "for await (const line of createLineStream(fs.createReadStream(file))) yield line;",
+  "fix_example": "stream.on('error', err => wrapper.destroy(err));",
+  "trap": "Not a bug when the wrapper uses stream.pipeline or forwards source errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbgate/dbgate",
+    "pr_number": 1640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/dbgate/dbgate/pull/1640#discussion_r4666117375 at packages/api/src/utility/externalSort.js:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

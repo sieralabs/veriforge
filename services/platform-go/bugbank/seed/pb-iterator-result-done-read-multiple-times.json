@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-iterator-result-done-read-multiple-times",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "iterator-result-done-read-multiple-times",
+  "category": "api-contract",
+  "trigger": "An iterator result object has its done property accessed multiple times per step.",
+  "guard_missing": "The done property is not cached in a local variable after calling next().",
+  "root_cause": "Reading iterator result's done property multiple times invokes stateful getters repeatedly, violating iterator protocol expectations.",
+  "example": "Reading next.done in both the loop and catch block invokes a stateful getter twice.",
+  "fix_example": "const next = iterator.next(); const nextDone = next.done; /* reuse nextDone in loop and catch */",
+  "trap": "Standard plain-object iterator results whose done property is a static boolean.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2186,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2186#discussion_r4200272489 at lib/handlebars/helpers/each.js:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

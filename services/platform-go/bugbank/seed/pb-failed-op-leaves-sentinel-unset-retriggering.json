@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-op-leaves-sentinel-unset-retriggering",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "failed-op-leaves-sentinel-unset-retriggering",
+  "category": "ui-state",
+  "trigger": "A fallible async operation returns null on error, leaving the completion sentinel unset.",
+  "guard_missing": "No failure sentinel or cooldown prevents the polling loop from immediately re-triggering.",
+  "root_cause": "Resetting _romanizing without a failure sentinel when romanizeLyrics returns null re-triggers every render.",
+  "example": "When romanizeLyrics() returns null, state.pinyin stays undefined, causing every render to retry.",
+  "fix_example": "Record a failed or attempted sentinel when lines is null to stop retrying.",
+  "trap": "Not a bug when transient failures are intentionally retried with backoff.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spicetify/cli",
+    "pr_number": 3893,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-2.1); verbatim comment not stored. Source: https://github.com/spicetify/cli/pull/3893#discussion_r3612589787 at CustomApps/lyrics-plus/index.js:722.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

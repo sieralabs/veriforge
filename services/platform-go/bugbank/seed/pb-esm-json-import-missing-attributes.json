@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-esm-json-import-missing-attributes",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "esm-json-import-missing-attributes",
+  "category": "api-contract",
+  "trigger": "A Node ESM module imports a JSON file using a bare static import without import attributes.",
+  "guard_missing": "Missing with { type: \"json\" } import attribute or createRequire fallback for Node ESM.",
+  "root_cause": "Bare static JSON imports in Node ESM fail at runtime without import attributes.",
+  "example": "Using import data from \"./config.json\" in Node ESM fails at runtime without import attributes.",
+  "fix_example": "import data from \"./config.json\" with { type: \"json\" };",
+  "trap": "Not a bug when a bundler transforms JSON imports before Node executes the module.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anuraghazra/github-readme-stats",
+    "pr_number": 4823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/anuraghazra/github-readme-stats/pull/4823#discussion_r2867633846 at src/cards/gist.js:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

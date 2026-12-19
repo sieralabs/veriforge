@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parallel-array-index-without-bounds-check",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "parallel-array-index-without-bounds-check",
+  "category": "ui-state",
+  "trigger": "Iterating one array and indexing a parallel array by loop index throws when lengths diverge.",
+  "guard_missing": "Check that the parallel array element exists before reading its properties.",
+  "root_cause": "Indexing a parallel array by another array's loop index throws when lengths diverge.",
+  "example": "Looping over hitboxes and reading legendItems[i].textAlign throws when fewer legend items were generated.",
+  "fix_example": "const item = items[i]; const align = (item && item.textAlign) || defaultAlign;",
+  "trap": "Not a bug when both arrays are guaranteed to be rebuilt together with identical length.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chartjs/Chart.js",
+    "pr_number": 12316,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kurkle (MIT); verbatim comment not stored. Source: https://github.com/chartjs/Chart.js/pull/12316#discussion_r4685646939 at src/plugins/plugin.legend.js:272.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

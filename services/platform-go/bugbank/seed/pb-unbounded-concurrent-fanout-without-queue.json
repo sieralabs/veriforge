@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-concurrent-fanout-without-queue",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unbounded-concurrent-fanout-without-queue",
+  "category": "resource-lifecycle",
+  "trigger": "An event or startup loop dispatches async network operations for every subscriber simultaneously.",
+  "guard_missing": "No concurrency-limiting queue bounds how many async operations run at once.",
+  "root_cause": "Starting a dial and exchange per subscriber without a concurrency limit exhausts streams.",
+  "example": "A pubsub handler dials and syncs with hundreds of subscribers concurrently on reconnect.",
+  "fix_example": "Run subscriber exchanges through a dedicated bounded concurrency queue.",
+  "trap": "Not a bug when the subscriber list is bounded to a small constant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "orbitdb/orbitdb",
+    "pr_number": 1260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aphelionz (MIT); verbatim comment not stored. Source: https://github.com/orbitdb/orbitdb/pull/1260#discussion_r4872640791 at src/sync.js:639.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

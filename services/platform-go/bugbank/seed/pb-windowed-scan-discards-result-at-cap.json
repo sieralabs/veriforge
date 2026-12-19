@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-windowed-scan-discards-result-at-cap",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "windowed-scan-discards-result-at-cap",
+  "category": "data-integrity",
+  "trigger": "Progressive window loop declares result locally and returns null when file exceeds max window",
+  "guard_missing": "Hoist result variable outside window loop and return it after loop exhaustion",
+  "root_cause": "Loop only returns a matched command when EOF is reached, discarding matches at cap.",
+  "example": "Reading 1.2MB file in 1MB max window finds match in prefix then returns null after loop",
+  "fix_example": "Store the match outside the loop and return it after the cap is hit.",
+  "trap": "Match is only valid if entire file was scanned without truncation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rullerzhou-afk/clawd-on-desk",
+    "pr_number": 1086,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rullerzhou-afk (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rullerzhou-afk/clawd-on-desk/pull/1086#discussion_r4154022991 at src/session-history-loader.js:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

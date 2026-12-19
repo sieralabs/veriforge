@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reused-style-probe-retains-prior-properties",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "reused-style-probe-retains-prior-properties",
+  "category": "data-integrity",
+  "trigger": "Reused DOM style object is probed for property support without clearing prior declarations.",
+  "guard_missing": "Resetting cssText to empty or using a fresh element between style probes.",
+  "root_cause": "Reusing a style probe node without clearing cssText leaks prior declarations into checks.",
+  "example": "Setting margin 10px then probing invalid margin-top reads back stale 10px as supported.",
+  "fix_example": "this.#testNode.style.cssText = ''; before probing each declaration, or create a fresh node.",
+  "trap": "Only the same property is overwritten or cssText is cleared before each probe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jsdom/jsdom",
+    "pr_number": 4162,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by domenic (NOASSERTION); verbatim comment not stored. Source: https://github.com/jsdom/jsdom/pull/4162#discussion_r3252737673 at lib/jsdom/living/css/CSS-impl.js:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

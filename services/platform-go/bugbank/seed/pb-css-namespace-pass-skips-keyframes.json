@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-css-namespace-pass-skips-keyframes",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "css-namespace-pass-skips-keyframes",
+  "category": "ui-state",
+  "trigger": "CSS namespacing prefixes custom properties and layers but skips keyframe names.",
+  "guard_missing": "Prefix emitted @keyframes names and animation references alongside global identifiers.",
+  "root_cause": "CSS namespacing prefixes variables and layers while leaving @keyframes and animation global.",
+  "example": "PostCSS prefixes --tw-* vars but leaves @keyframes spin global, colliding with host.",
+  "fix_example": "Prefix emitted @keyframes names and matching animation references alongside other namespaced identifiers.",
+  "trap": "Not a bug when keyframes are scoped by CSS Modules or shadow DOM.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "swagger-api/swagger-ui",
+    "pr_number": 11134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/swagger-api/swagger-ui/pull/11134#discussion_r4526400353 at webpack/stylesheets.js:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

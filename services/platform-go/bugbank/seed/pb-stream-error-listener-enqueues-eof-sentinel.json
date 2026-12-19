@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-error-listener-enqueues-eof-sentinel",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "stream-error-listener-enqueues-eof-sentinel",
+  "category": "error-handling",
+  "trigger": "Readable stream error listener reuses the end handler that enqueues an EOF sentinel.",
+  "guard_missing": "Reject pending readers and destroy the stream on error instead of enqueueing null.",
+  "root_cause": "Stream error listener reuses the end handler that enqueues null, turning I/O errors into silent EOF.",
+  "example": "input.on(\"error\", onEnd) where onEnd pushes null to the queue, truncating reads silently.",
+  "fix_example": "input.on('error', (err) => { this.queue.reject(err); this.lineStream.destroy(err); });",
+  "trap": "The error handler records the error and rejects pending or future reads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbgate/dbgate",
+    "pr_number": 1640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/dbgate/dbgate/pull/1640#discussion_r4665997667 at packages/api/src/utility/LineReader.js:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

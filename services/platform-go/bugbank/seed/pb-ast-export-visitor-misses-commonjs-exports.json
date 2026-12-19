@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-export-visitor-misses-commonjs-exports",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "ast-export-visitor-misses-commonjs-exports",
+  "category": "api-contract",
+  "trigger": "An AST rule tracks ESM ExportDeclaration visitors but omits CommonJS assignments.",
+  "guard_missing": "Missing AssignmentExpression visitor for module.exports or exports properties in CommonJS.",
+  "root_cause": "AST rule only visits ESM export declarations, missing CommonJS module.exports assignments.",
+  "example": "Visiting only ExportNamedDeclaration and ExportDefaultDeclaration misses module.exports = Foo.",
+  "fix_example": "Add an AssignmentExpression visitor matching module.exports or exports properties.",
+  "trap": "Not a bug when the tool exclusively targets strict ESM modules.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jsx-eslint/eslint-plugin-react",
+    "pr_number": 3842,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ljharb (MIT); verbatim comment not stored. Source: https://github.com/jsx-eslint/eslint-plugin-react/pull/3842#discussion_r2823767469 at lib/rules/no-multi-comp.js:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

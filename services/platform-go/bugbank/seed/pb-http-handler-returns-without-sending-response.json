@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-handler-returns-without-sending-response",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "http-handler-returns-without-sending-response",
+  "category": "api-contract",
+  "trigger": "An Express route or middleware returns a boolean early instead of sending an HTTP response.",
+  "guard_missing": "No res.status().json() or next() call before returning from the request handler.",
+  "root_cause": "Express route handler returns false early without sending an HTTP response, leaving the client request hanging.",
+  "example": "A disabled-feature guard logs an error and returns false, leaving the HTTP request hanging.",
+  "fix_example": "return res.status(403).json({ error: 'Feature disabled' });",
+  "trap": "Not a bug in helper functions whose caller is responsible for sending the response.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MagicMirrorOrg/MagicMirror",
+    "pr_number": 4087,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KristjanESPERANTO (MIT); verbatim comment not stored. Source: https://github.com/MagicMirrorOrg/MagicMirror/pull/4087#discussion_r3035310345 at js/server_functions.js:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

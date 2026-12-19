@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-random-port-replaces-os-ephemeral-zero",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "random-port-replaces-os-ephemeral-zero",
+  "category": "resource-lifecycle",
+  "trigger": "Server startup replaces port 0 with a Math.random() port number",
+  "guard_missing": "Pass port 0 directly to listen() so the OS assigns an unused port",
+  "root_cause": "Replacing port 0 with a random port risks EADDRINUSE collisions instead of OS ephemeral allocation.",
+  "example": "if (port === 0) port = randomPort() collides with ports already bound by other processes",
+  "fix_example": "Pass port 0 directly to server.listen(0) so the OS assigns an unused port.",
+  "trap": "Not a bug when a retry loop handles EADDRINUSE collisions on random ports",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hubotio/hubot",
+    "pr_number": 1809,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hubotio/hubot/pull/1809#discussion_r2659191309 at src/ports/HttpServerPort.mjs:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

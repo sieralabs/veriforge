@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-force-keep-attr-bypasses-mxss-guard",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "force-keep-attr-bypasses-mxss-guard",
+  "category": "security",
+  "trigger": "A DOMPurify hook sets forceKeepAttr on attributes whose JSON payload is parsed as HTML.",
+  "guard_missing": "Validate or sanitize the attribute payload instead of forcing the original value verbatim.",
+  "root_cause": "Setting forceKeepAttr preserves the uncleaned attribute value verbatim, bypassing DOMPurify XML-safety sanitization.",
+  "example": "forceKeepAttr on data-trix-attachment lets raw </style> survive SAFE_FOR_XML and execute.",
+  "fix_example": "Sanitize or validate the parsed attribute payload instead of setting forceKeepAttr = true.",
+  "trap": "Not a bug when the forced attribute value is never parsed as markup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/trix",
+    "pr_number": 1334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/trix/pull/1334#discussion_r3742125661 at src/trix/models/html_sanitizer.js:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

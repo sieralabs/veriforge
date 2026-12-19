@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-property-assignment-triggers-inherited-setter",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "property-assignment-triggers-inherited-setter",
+  "category": "api-contract",
+  "trigger": "Copying properties onto Object.create instance uses assignment instead of defineProperty.",
+  "guard_missing": "Use Object.defineProperty to bypass inherited setters and non-writable descriptors.",
+  "root_cause": "Normal assignment onto Object.create(proto) invokes inherited setters or fails on non-writable properties.",
+  "example": "Extending Object.create(proto) throws when prototype defines a getter-only property.",
+  "fix_example": "Use Object.defineProperty(obj, key, { value: val, writable: true, enumerable: true, configurable: true }).",
+  "trap": "Not a bug for plain objects with null or Object.prototype.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2201#discussion_r4504148434 at lib/handlebars/runtime.js:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

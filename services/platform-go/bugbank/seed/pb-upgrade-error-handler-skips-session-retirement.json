@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-upgrade-error-handler-skips-session-retirement",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "upgrade-error-handler-skips-session-retirement",
+  "category": "resource-lifecycle",
+  "trigger": "Handling a protocol reset on an upgrade stream without retiring session",
+  "guard_missing": "Retiring the exhausted session in the error handler without replaying handshake",
+  "root_cause": "Upgrade error handler skips session retirement on ENHANCE_YOUR_CALM, leaving exhausted sessions active.",
+  "example": "A CONNECT handshake gets ENHANCE_YOUR_CALM, fails, and leaves the exhausted session pooled.",
+  "fix_example": "Retire the session on ENHANCE_YOUR_CALM in the upgrade error handler without replaying.",
+  "trap": "When the error is stream-specific and the session remains healthy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/undici",
+    "pr_number": 6165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nodejs/undici/pull/6165#discussion_r4872176722 at lib/dispatcher/client-h2.js:1847.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "protocol-spec"
+    ]
+  }
+}

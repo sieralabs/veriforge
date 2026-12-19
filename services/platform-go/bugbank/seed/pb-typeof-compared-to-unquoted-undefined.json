@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-typeof-compared-to-unquoted-undefined",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "typeof-compared-to-unquoted-undefined",
+  "category": "api-contract",
+  "trigger": "typeof operator result is compared with unquoted undefined instead of the string \"undefined\"",
+  "guard_missing": "compare typeof result against the string literal \"undefined\"",
+  "root_cause": "Comparing typeof result to unquoted undefined always evaluates to true because typeof returns a string.",
+  "example": "typeof MediaRecorder !== undefined always evaluates to true because typeof returns a string",
+  "fix_example": "Compare the typeof result against the string literal \"undefined\" instead of unquoted undefined.",
+  "trap": "When typeof is compared to \"undefined\" as a string literal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Modernizr/Modernizr",
+    "pr_number": 2606,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Markel (MIT); verbatim comment not stored. Source: https://github.com/Modernizr/Modernizr/pull/2606#discussion_r499291286 at feature-detects/mediastream.js:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

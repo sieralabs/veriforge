@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-microtask-flag-reset-reorders-immediate-delivery",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "microtask-flag-reset-reorders-immediate-delivery",
+  "category": "concurrency",
+  "trigger": "Resetting a turn-guard flag in a microtask while deferring deliveries with setImmediate",
+  "guard_missing": "Tracking pending deliveries or pausing parsing until all queued immediates execute",
+  "root_cause": "A microtask resets the delivery flag while earlier messages remain pending, reordering subsequent chunks.",
+  "example": "A microtask clears the guard before setImmediate runs, delivering chunk two before chunk one",
+  "fix_example": "Track pending deliveries across chunks or pause parsing so messages and close stay ordered.",
+  "trap": "When all deferred deliveries are also scheduled on the microtask queue.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/undici",
+    "pr_number": 6248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nodejs/undici/pull/6248#discussion_r4668947493 at lib/web/websocket/receiver.js:357.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

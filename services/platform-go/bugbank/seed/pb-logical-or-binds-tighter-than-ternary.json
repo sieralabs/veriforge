@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-logical-or-binds-tighter-than-ternary",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "logical-or-binds-tighter-than-ternary",
+  "category": "api-contract",
+  "trigger": "Fallback combines logical OR with unparenthesized ternary, so truthy values take true branch.",
+  "guard_missing": "Wrap ternary fallback in parentheses so logical OR short-circuits before evaluating it.",
+  "root_cause": "Logical OR binds tighter than ternary ?:, so truthy primary values evaluate the ternary true branch.",
+  "example": "config.mode || legacyFlag ? 'advanced' : 'basic' evaluates as (config.mode || legacyFlag) ? 'advanced' : 'basic'.",
+  "fix_example": "editorMode: object.editorMode || (legacyFlag ? '3d-editor' : '2d-editor')",
+  "trap": "Logical OR intentionally forms part of the ternary condition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "4ian/GDevelop",
+    "pr_number": 9334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 4ian (NOASSERTION); verbatim comment not stored. Source: https://github.com/4ian/GDevelop/pull/9334#discussion_r4480373296 at newIDE/app/src/InstancesEditor/InstancesEditorSettings.js:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

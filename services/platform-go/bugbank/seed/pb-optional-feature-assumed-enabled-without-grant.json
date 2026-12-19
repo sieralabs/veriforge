@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-feature-assumed-enabled-without-grant",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "optional-feature-assumed-enabled-without-grant",
+  "category": "api-contract",
+  "trigger": "Code enables feature from requested optionalFeatures instead of granted session capabilities.",
+  "guard_missing": "Check xrSession.enabledFeatures to verify runtime granted the optional feature.",
+  "root_cause": "Checking optionalFeatures instead of enabledFeatures assumes a requested feature was granted.",
+  "example": "Reading optionalFeatures.includes(\"layers\") enables layers even when session declined them.",
+  "fix_example": "Check xrSession.enabledFeatures when available to verify the runtime granted the feature.",
+  "trap": "Not a bug when runtime lacks enabledFeatures and needs optimistic fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aframevr/aframe",
+    "pr_number": 5722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mrxz (MIT); verbatim comment not stored. Source: https://github.com/aframevr/aframe/pull/5722#discussion_r2090707872 at src/core/scene/a-scene.js:288.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

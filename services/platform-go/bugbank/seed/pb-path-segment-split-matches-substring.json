@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-segment-split-matches-substring",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "path-segment-split-matches-substring",
+  "category": "api-contract",
+  "trigger": "Splitting a file path on a directory name without a leading path separator.",
+  "guard_missing": "Require the directory name to appear at the path start or after a separator.",
+  "root_cause": "Splitting on node_modules/ matches directory names ending in that substring instead of whole path segments.",
+  "example": "Splitting \"src/not_modules/pkg.js\" on \"modules/\" extracts \"pkg.js\" even though \"not_modules\" is not \"modules\".",
+  "fix_example": "const parts = path.split(/(?:^|\\/)node_modules\\//);",
+  "trap": "Input is already split into individual path segments",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sverweij/dependency-cruiser",
+    "pr_number": 1142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sverweij/dependency-cruiser/pull/1142#discussion_r4899469204 at src/report/utl/index.mjs:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

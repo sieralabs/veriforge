@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-for-await-try-misses-iterator-throw",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "for-await-try-misses-iterator-throw",
+  "category": "error-handling",
+  "trigger": "try/catch inside a for-await-of body misses rejections from subscribe() or next().",
+  "guard_missing": "Wrap the entire for-await-of loop and subscription setup in try/catch.",
+  "root_cause": "Placing try/catch inside for-await-of misses subscribe() or iterator.next() rejections, causing unhandledRejection.",
+  "example": "for await (const e of stream) { try { ... } catch {} } leaks stream.next() rejections.",
+  "fix_example": "try { for await (const item of stream) { ... } } catch (err) { handleError(err); }",
+  "trap": "Not a bug when the caller awaits or attaches .catch() to the outer function.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rullerzhou-afk/clawd-on-desk",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rullerzhou-afk (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rullerzhou-afk/clawd-on-desk/pull/1053#discussion_r4110122880 at hooks/opencode-plugin/index.mjs:335.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

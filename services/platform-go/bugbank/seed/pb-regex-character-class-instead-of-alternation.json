@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-character-class-instead-of-alternation",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "regex-character-class-instead-of-alternation",
+  "category": "api-contract",
+  "trigger": "Regex wraps pipe-separated words in square brackets instead of parentheses.",
+  "guard_missing": "Use a capturing or non-capturing group with alternation instead of a character class.",
+  "root_cause": "Square brackets match individual characters, including literal pipes, instead of alternative words.",
+  "example": "/[foo|bar]+/ matches single characters like 'f' or '|' instead of 'foo' or 'bar'.",
+  "fix_example": "Replace [collections|environments] with (collections|environments) in the regex.",
+  "trap": "Square brackets intentionally match individual characters including literal pipes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "postmanlabs/newman",
+    "pr_number": 2849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by coditva (Apache-2.0); verbatim comment not stored. Source: https://github.com/postmanlabs/newman/pull/2849#discussion_r718183050 at lib/util.js:304.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

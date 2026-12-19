@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-direct-hasownproperty-call-shadowed-by-property",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "direct-hasownproperty-call-shadowed-by-property",
+  "category": "api-contract",
+  "trigger": "Calling obj.hasOwnProperty(key) directly on an untrusted or null-prototype object",
+  "guard_missing": "Use Object.hasOwn(obj, key) or Object.prototype.hasOwnProperty.call(obj, key) instead",
+  "root_cause": "Calling obj.hasOwnProperty directly fails on null-prototype objects or when shadowed by an own property.",
+  "example": "obj.hasOwnProperty(\"foo\") returns false or throws when obj defines hasOwnProperty or has null prototype",
+  "fix_example": "Object.hasOwn(obj, key)",
+  "trap": "Object is guaranteed to be a plain internal instance without user-controlled keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cure53/DOMPurify",
+    "pr_number": 908,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ssi02014 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cure53/DOMPurify/pull/908#discussion_r1470069805 at src/utils.js:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

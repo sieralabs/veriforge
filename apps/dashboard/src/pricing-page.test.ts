@@ -68,7 +68,7 @@ describe('pricing-page data and commercial tier guarantees', () => {
     expect(pricingSource).not.toContain('no fake checkout')
     expect(pricingSource).not.toContain('no signup wall')
     expect(pricingSource).not.toContain('Early Access')
-    expect(pricingSource).not.toContain('7381+')
+    expect(pricingSource).not.toContain('7547+')
     expect(pricingSource).not.toContain('4,730')
     expect(pricingSource).toContain('Security Patterns Bank')
     expect(pricingSource).not.toContain('Instant checkout')

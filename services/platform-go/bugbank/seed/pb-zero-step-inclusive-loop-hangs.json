@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-step-inclusive-loop-hangs",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "zero-step-inclusive-loop-hangs",
+  "category": "api-contract",
+  "trigger": "Inclusive numeric for-loop advances by a step derived from a dimension that can be zero",
+  "guard_missing": "Guard against zero step or zero dimension before entering the inclusive loop",
+  "root_cause": "Inclusive for-loop advances by height * dy, which equals zero when height is 0, hanging forever.",
+  "example": "Looping pos.y <= start + height with step height * dy hangs when height is zero",
+  "fix_example": "if (height <= 0 || width <= 0) return 0;",
+  "trap": "The dimension is strictly positive or the loop uses strict inequality.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PrismarineJS/mineflayer",
+    "pr_number": 4133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rom1504 (MIT); verbatim comment not stored. Source: https://github.com/PrismarineJS/mineflayer/pull/4133#discussion_r4173965842 at lib/plugins/explosion.js:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

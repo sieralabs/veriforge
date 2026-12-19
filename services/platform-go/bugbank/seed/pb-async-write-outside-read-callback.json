@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-write-outside-read-callback",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "async-write-outside-read-callback",
+  "category": "concurrency",
+  "trigger": "An async write is issued synchronously after an async read instead of inside its callback.",
+  "guard_missing": "Moving the dependent write inside the read callback or awaiting the read first.",
+  "root_cause": "Issuing an async write synchronously after an async read races with the read callback.",
+  "example": "Calling storage.get(key, cb) and immediately calling storage.set(key, val) on the next line outside cb.",
+  "fix_example": "Move the dependent async write inside the read callback or await the read first.",
+  "trap": "The write is intentionally independent and does not depend on the read result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Anarios/return-youtube-dislike",
+    "pr_number": 537,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bershanskiy (GPL-3.0); verbatim comment not stored. Source: https://github.com/Anarios/return-youtube-dislike/pull/537#discussion_r855432386 at Extensions/combined/ryd.background.js:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

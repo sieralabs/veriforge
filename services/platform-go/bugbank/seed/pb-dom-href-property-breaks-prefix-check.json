@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dom-href-property-breaks-prefix-check",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "dom-href-property-breaks-prefix-check",
+  "category": "api-contract",
+  "trigger": "Code checks link.href.startsWith(\"#\") to detect same-page hash-only anchor links",
+  "guard_missing": "Read link.getAttribute(\"href\") instead of the resolved link.href DOM property",
+  "root_cause": "Reading link.href returns the resolved absolute URL instead of the raw attribute, breaking hash prefix checks.",
+  "example": "An anchor with href=\"#top\" resolves link.href to \"https://host/page#top\", bypassing the # check",
+  "fix_example": "if (link.getAttribute(\"href\")?.startsWith(\"#\")) return null",
+  "trap": "Not a bug when the code intentionally compares against the full resolved URL",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hotwired/turbo",
+    "pr_number": 1285,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by packagethief (MIT); verbatim comment not stored. Source: https://github.com/hotwired/turbo/pull/1285#discussion_r2799488011 at src/util.js:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

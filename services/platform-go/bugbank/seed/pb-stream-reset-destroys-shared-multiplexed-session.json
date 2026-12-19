@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-stream-reset-destroys-shared-multiplexed-session",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "stream-reset-destroys-shared-multiplexed-session",
+  "category": "concurrency",
+  "trigger": "Destroying a multiplexed session upon receiving a single-stream rate-limit reset",
+  "guard_missing": "Detaching the session from new requests while letting healthy streams drain",
+  "root_cause": "Calling resetHttp2Session on ENHANCE_YOUR_CALM destroys the session, aborting healthy streams.",
+  "example": "One stream gets ENHANCE_YOUR_CALM and calls resetHttp2Session, aborting all active streams.",
+  "fix_example": "Detach the session from the client and let existing streams drain instead.",
+  "trap": "When the session itself has a fatal connection error requiring teardown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/undici",
+    "pr_number": 6165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nodejs/undici/pull/6165#discussion_r4872176656 at lib/dispatcher/client-h2.js:1805.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "protocol-spec"
+    ]
+  }
+}

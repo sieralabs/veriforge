@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-animation-loop-guard-not-reset-on-throw",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "animation-loop-guard-not-reset-on-throw",
+  "category": "error-handling",
+  "trigger": "A boolean loop-active flag is set before calling the frame callback without try/finally cleanup",
+  "guard_missing": "Reset the loop-active flag in a catch or finally block when the update callback throws",
+  "root_cause": "Setting looping = true before calling loop() leaves the guard stuck if update() throws.",
+  "example": "raf.init sets looping=true and calls loop(); if update() throws, looping stays true forever",
+  "fix_example": "try { loop(); } catch (err) { looping = false; throw err; }",
+  "trap": "The frame callback is guaranteed not to throw or errors are caught per instance",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jonobr1/two.js",
+    "pr_number": 895,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jonobr1/two.js/pull/895#discussion_r4449898169 at build/two.js:16900.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

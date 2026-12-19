@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-json-rawjson-breaks-older-browsers",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unconditional-json-rawjson-breaks-older-browsers",
+  "category": "api-contract",
+  "trigger": "JSON.stringify replacer calls JSON.rawJSON unconditionally without feature detection",
+  "guard_missing": "Check typeof JSON.rawJSON === 'function' and provide a fallback when unsupported",
+  "root_cause": "Calling JSON.rawJSON unconditionally for BigInt values throws TypeError on older browsers lacking JSON.rawJSON.",
+  "example": "Converting BigInt values with JSON.rawJSON throws TypeError on older browsers that lack JSON.rawJSON",
+  "fix_example": "typeof JSON.rawJSON === 'function' ? JSON.rawJSON(v.toString()) : Number(v)",
+  "trap": "Runtime environment guarantees support for JSON.rawJSON",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "swagger-api/swagger-editor",
+    "pr_number": 5954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/swagger-api/swagger-editor/pull/5954#discussion_r4801460341 at src/plugins/top-bar/actions/convert-content-to-json.js:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

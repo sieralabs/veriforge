@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-inherited-property-bypasses-own-check",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "truthy-inherited-property-bypasses-own-check",
+  "category": "security",
+  "trigger": "An own-property lookup fallback only runs when the incoming value is falsy.",
+  "guard_missing": "Own-property resolution is skipped when a truthy value arrives from a polluted prototype.",
+  "root_cause": "Guarding own-property lookup with if (!partial) lets truthy prototype-polluted values bypass own-property resolution.",
+  "example": "A truthy inherited partial on Object.prototype bypasses lookupOwnProperty when !partial guards it.",
+  "fix_example": "if (options.name) { partial = lookupOwnProperty(partials, options.name); }",
+  "trap": "Direct dynamic values passed without a name where own-property lookup does not apply.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2186,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2186#discussion_r4200272430 at lib/handlebars/runtime.js:376.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-input-warning-falls-through-overwrite",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "empty-input-warning-falls-through-overwrite",
+  "category": "data-integrity",
+  "trigger": "Logging a warning on empty input without returning early before writing output",
+  "guard_missing": "Return early or throw when no input items are found",
+  "root_cause": "Logging an empty-input warning without returning early lets execution fall through and overwrite the output file.",
+  "example": "Precompiler warns no templates found but falls through and overwrites output file with empty scaffold",
+  "fix_example": "Return early or throw an error immediately after logging the empty-input warning.",
+  "trap": "Writing an empty output scaffold is intentionally desired when no inputs exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2144,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kibertoad (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2144#discussion_r3119859374 at lib/precompiler.js:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

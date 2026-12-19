@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-decoder-unflushed-before-string-chunk",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "string-decoder-unflushed-before-string-chunk",
+  "category": "data-integrity",
+  "trigger": "Pushing a string chunk directly while a StringDecoder holds buffered incomplete bytes.",
+  "guard_missing": "No decoder.end() flush before enqueueing a string chunk in a mixed stream.",
+  "root_cause": "Enqueuing a string chunk without flushing pending StringDecoder bytes corrupts later decoded chunks.",
+  "example": "Stream yields Buffer ending in 0xc3, then 'x\\n', then 0xa9, corrupting adjacent records.",
+  "fix_example": "Flush decoder.end() before enqueueing a string chunk when decoder holds buffered bytes.",
+  "trap": "When the stream only emits Buffer chunks or only string chunks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mholt/PapaParse",
+    "pr_number": 1133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TARUNTEjjjj (MIT); verbatim comment not stored. Source: https://github.com/mholt/PapaParse/pull/1133#discussion_r4604204592 at papaparse.js:842.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

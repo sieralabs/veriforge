@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-own-property-check-omits-nonnull-object-validation",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "own-property-check-omits-nonnull-object-validation",
+  "category": "api-contract",
+  "trigger": "Assigning a global own-property after hasOwnProperty without checking for a non-null object.",
+  "guard_missing": "Validate that the own-property value is non-null and typeof object before indexing.",
+  "root_cause": "Checking hasOwnProperty without verifying non-null object allows null or primitives to cause runtime errors.",
+  "example": "hasOwnProperty(globalThis, key) returns true when property is null, throwing on property lookup.",
+  "fix_example": "Verify value is truthy and typeof === 'object' before using it, else fallback to Object.create(null).",
+  "trap": "Property is guaranteed to be initialized as an object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pinojs/pino",
+    "pr_number": 2358,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pinojs/pino/pull/2358#discussion_r2586233731 at lib/transport.js:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

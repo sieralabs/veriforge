@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-forced-inspect-colors-without-tty",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "forced-inspect-colors-without-tty",
+  "category": "api-contract",
+  "trigger": "util.inspect is called with colors hardcoded to true in non-TTY environments",
+  "guard_missing": "Check process.stdout.isTTY or leave colors unset so Node decides",
+  "root_cause": "Hardcoding colors: true in util.inspect emits ANSI escape codes into non-TTY log outputs.",
+  "example": "inspect(obj, { colors: true }) emits ANSI escape codes into CI log files",
+  "fix_example": "inspect(msg, { depth, colors: Boolean(process.stdout && process.stdout.isTTY) });",
+  "trap": "Output is exclusively rendered in a terminal supporting ANSI escape codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2087,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2087#discussion_r3015600296 at lib/handlebars/logger.js:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

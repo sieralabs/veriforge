@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-off-with-undefined-handler-removes-all",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "off-with-undefined-handler-removes-all",
+  "category": "api-contract",
+  "trigger": "Passing an uninitialized or undefined callback to an event emitter off() method",
+  "guard_missing": "Guard the off() call or check that the handler reference is defined",
+  "root_cause": "Passing an undefined callback to off('error', handler) removes every 'error' listener instead of none.",
+  "example": "Calling model.off(\"error\", handler) when handler is undefined removes every error listener",
+  "fix_example": "Guard model.off(event, handler) with if (handler) before removing the listener.",
+  "trap": "When intentionally removing all listeners for that event name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jashkenas/backbone",
+    "pr_number": 4265,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jgonggrijp (MIT); verbatim comment not stored. Source: https://github.com/jashkenas/backbone/pull/4265#discussion_r1268712005 at backbone.js:1087.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

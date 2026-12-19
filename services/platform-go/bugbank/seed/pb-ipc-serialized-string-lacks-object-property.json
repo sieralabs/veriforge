@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ipc-serialized-string-lacks-object-property",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "ipc-serialized-string-lacks-object-property",
+  "category": "api-contract",
+  "trigger": "Code reads an object property on a JSON-serialized string received over IPC.",
+  "guard_missing": "Handle both object instances and plain serialized strings, e.g., m?._serialized ?? m.",
+  "root_cause": "Reading m._serialized fails when values arrive as JSON-serialized strings instead of hydrated objects.",
+  "example": "Reading m._serialized works in-memory but is undefined for strings arriving via exposeFunction.",
+  "fix_example": "Fall back to the raw value when missing, such as m?._serialized ?? m.",
+  "trap": "Not a bug when all callers are guaranteed to pass hydrated object instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wwebjs/whatsapp-web.js",
+    "pr_number": 201669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Adi1231234 (Apache-2.0); verbatim comment not stored. Source: https://github.com/wwebjs/whatsapp-web.js/pull/201669#discussion_r2943293092 at src/structures/Message.js:406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}
