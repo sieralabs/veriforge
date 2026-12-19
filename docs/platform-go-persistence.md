@@ -6,14 +6,14 @@
 
 ## Lifecycle contract
 
-- `MaxJobs` is a hard admission bound over retained records for the persistent backend. A full queue returns `queue is full`; idempotent replay of an existing key remains safe.
+- `MaxJobs` and the retained-content byte cap (`VERIFORGE_PLATFORM_MAX_CONTENT_BYTES`, default 128 MiB) bound retained records for both backends with prune-before-reject admission: under capacity pressure the oldest terminal records are evicted first (public admissions may only evict public terminal records), and admission is refused with `lifecycle_capacity_exceeded` plus operator guidance only when no terminal record can make room. Queued, running, retryable-failed, wait-pinned, and durability-pending records are never evicted. Idempotent replay of an existing key remains safe.
 - Every configured HTTP submission path, including native GitHub webhooks, reserves the same authenticated/configured tenant quota before admission. A missing webhook tenant binding or exhausted quota fails closed with `403`; no webhook path bypasses admission or creates an unbounded queue. Reservation is rolled back if queue persistence or submission fails.
 - `Claim(jobID)` moves `queued -> running`, increments attempts and returns a generation token.
 - `Complete` and `Fail` require the current generation token. A stale worker receives `stale generation token` and cannot publish after restart, cancellation, or retry.
 - Restart recovery converts `running` records to `queued` and increments generation. This is at-least-once execution: callers must make downstream effects idempotent.
 - Retry is only allowed from `failed` and is bounded by `RetryPolicy.MaxAttempts`. Retry advances generation before a new claim.
 - Cancellation is terminal from `queued` or `running`; completed, cancelled, and exhausted-failed (retries spent) records are eligible for retention cleanup in both backends. Retryable failed, queued, and running records are protected so accepted work and failure evidence are not silently discarded.
-- `Retention == 0` disables cleanup. Positive retention removes terminal records at the next mutation after their `updated_at` cutoff and removes associated idempotency keys and tenant-owner records.
+- Durable retention defaults to `24h` (`VERIFORGE_PLATFORM_RETENTION`); an explicit `0` disables age-based cleanup. Positive retention removes terminal records at startup and at the next mutation after their `updated_at` cutoff and removes associated idempotency keys and tenant-owner records. Storage usage (jobs, retained bytes, caps, effective retention) and an 80%-of-cap warning are exposed as `storage` on `/healthz`, `/readyz`, and `/metrics`, and logged once per warning-threshold crossing and on each capacity eviction.
 
 ## Snapshot schema and migration proposal
 
@@ -43,7 +43,7 @@ Schema changes must be additive where possible. On a breaking change, add a migr
 
 ## Integration points
 
-- Production bootstrap wires `NewPersistentOrchestrator` when `VERIFORGE_PLATFORM_STATE_PATH` is set; `VERIFORGE_PLATFORM_MAX_JOBS` (default `1000`) and `VERIFORGE_PLATFORM_RETENTION` (a Go duration, default `0`) tune the file-backed queue. Without the explicit state path, startup uses `NewOrchestrator` and retains the process-local queue for dogfood compatibility. `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` (default `100`) applies to both backends and to both authenticated API and configured webhook admission.
+- Production bootstrap wires `NewPersistentOrchestrator` when `VERIFORGE_PLATFORM_STATE_PATH` is set (or defaults it into `VERIFORGE_EVAL_DATASET_DIR`); `VERIFORGE_PLATFORM_MAX_JOBS` (default `1000`), `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES` (default `134217728`), and `VERIFORGE_PLATFORM_RETENTION` (a Go duration, default `24h`, explicit `0` disables cleanup) tune the file-backed queue. The Outcome Bank store (90-day raw / 24-month aggregate retention, 50,000 raw-record cap) and the open-review budget state (charges pruned after 24h) already ship bounded defaults and need no operator tuning. Without the explicit state path, startup uses `NewOrchestrator` and retains the process-local queue for dogfood compatibility. `VERIFORGE_PLATFORM_QUOTA_PER_TENANT` (default `100`) applies to both backends and to both authenticated API and configured webhook admission.
 - Worker code should use `Claim`, pass the returned token to `Complete`/`Fail`, and treat stale-token errors as non-publishable work.
 - The repository exposes the orchestrator lifecycle contract but does not ship a worker/consumer. Deployments must provide a consumer that claims queued jobs and reports terminal state using the generation token; `202` means admitted (`queued`), not executed.
 - Expose queue-full and stale-token errors through the existing structured error envelope when HTTP worker/admin routes are added. Authentication, repository allowlisting, webhook tenant binding, and quota exhaustion remain fail-closed deployment configuration requirements; they are enforced before queue admission rather than delegated to an unbounded downstream queue.

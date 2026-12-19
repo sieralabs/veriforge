@@ -2593,7 +2593,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 				s.removeJobOwner(job.JobID, authUser.ID)
 			}
 			if errors.Is(err, errLifecycleCapacity) {
-				writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted; retry shortly")
+				writeError(w, http.StatusServiceUnavailable, "review_capacity_exceeded", "open review lifecycle capacity is exhausted and no terminal jobs can be evicted; retry after active jobs finish")
 				return
 			}
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {

@@ -880,6 +880,9 @@ func (o *Orchestrator) evictableMemoryRecord(r *reviewRecord) bool {
 }
 
 func (o *Orchestrator) removeRecordLocked(id string, r *reviewRecord) {
+	if o.store != nil {
+		o.persistenceDirty = true
+	}
 	o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
 	o.retainedContentBytes -= reviewJobRetainedBytes(r.job, r.openInput)
 	delete(o.jobs, id)
@@ -944,7 +947,9 @@ func (o *Orchestrator) evictOldestTerminalExceptLocked(publicOnly bool, excludeI
 		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {
 			continue
 		}
-		if oldestID == "" || r.updatedAt.Before(oldest) {
+		// Oldest terminal record first; storage ID breaks updated_at ties
+		// so eviction order is deterministic.
+		if oldestID == "" || r.updatedAt.Before(oldest) || (r.updatedAt.Equal(oldest) && id < oldestID) {
 			oldestID = id
 			oldest = r.updatedAt
 		}
@@ -952,8 +957,105 @@ func (o *Orchestrator) evictOldestTerminalExceptLocked(publicOnly bool, excludeI
 	if oldestID == "" {
 		return false
 	}
+	log.Printf("veriforge platform: storage capacity pressure: evicting oldest terminal job %s (retained_content_bytes=%d max_content_bytes=%d jobs=%d)", oldestID, o.retainedContentBytes, o.contentLimitLocked(), len(o.jobs))
 	o.removeRecordLocked(oldestID, o.jobs[oldestID])
 	return true
+}
+
+// contentLimitLocked is the effective retained-content byte cap.
+func (o *Orchestrator) contentLimitLocked() int64 {
+	limit := o.maxRetainedContentBytes
+	if limit < 1 {
+		limit = defaultMaxRetainedContentBytes
+	}
+	return limit
+}
+
+// jobLimitLocked is the effective retained-record cap for this backend.
+func (o *Orchestrator) jobLimitLocked() int {
+	if o.store != nil {
+		return o.store.options.MaxJobs
+	}
+	if o.memoryMaxJobs < 1 {
+		return defaultMemoryMaxJobs
+	}
+	return o.memoryMaxJobs
+}
+
+// retentionLocked is the effective terminal-record retention for this
+// backend (0 means age-based cleanup is disabled).
+func (o *Orchestrator) retentionLocked() time.Duration {
+	if o.store != nil {
+		return o.store.options.Retention
+	}
+	return o.memoryRetention
+}
+
+// storageStatus is the operator-visible storage snapshot exposed on
+// /healthz, /readyz, and /metrics. Counts and byte totals only; never job
+// contents, tenants, or identifiers.
+type storageStatus struct {
+	Durable              bool    `json:"durable"`
+	Jobs                 int     `json:"jobs"`
+	MaxJobs              int     `json:"max_jobs"`
+	ActiveJobs           int     `json:"active_jobs"`
+	TerminalJobs         int     `json:"terminal_jobs"`
+	RetainedContentBytes int64   `json:"retained_content_bytes"`
+	MaxContentBytes      int64   `json:"max_content_bytes"`
+	UsedRatio            float64 `json:"used_ratio"`
+	Retention            string  `json:"retention"`
+	Warning              bool    `json:"warning"`
+}
+
+func (o *Orchestrator) storageStatusLocked() storageStatus {
+	status := storageStatus{
+		Durable:              o.store != nil,
+		Jobs:                 len(o.jobs),
+		MaxJobs:              o.jobLimitLocked(),
+		RetainedContentBytes: o.retainedContentBytes,
+		MaxContentBytes:      o.contentLimitLocked(),
+		Retention:            o.retentionLocked().String(),
+	}
+	for _, r := range o.jobs {
+		if o.evictableMemoryRecord(r) {
+			status.TerminalJobs++
+		} else {
+			status.ActiveJobs++
+		}
+	}
+	if status.MaxContentBytes > 0 {
+		status.UsedRatio = float64(status.RetainedContentBytes) / float64(status.MaxContentBytes)
+	}
+	if status.MaxJobs > 0 {
+		if ratio := float64(status.Jobs) / float64(status.MaxJobs); ratio > status.UsedRatio {
+			status.UsedRatio = ratio
+		}
+	}
+	status.Warning = status.UsedRatio >= capacityWarningRatio
+	return status
+}
+
+func (o *Orchestrator) storageStatus() storageStatus {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.storageStatusLocked()
+}
+
+// checkCapacityWarningLocked logs once when storage usage crosses the
+// warning threshold (and re-arms when usage drops back below it), so
+// operators see capacity pressure in logs before admissions start
+// failing. Callers hold o.mu.
+func (o *Orchestrator) checkCapacityWarningLocked() {
+	status := o.storageStatusLocked()
+	if !status.Warning {
+		o.capacityWarned = false
+		return
+	}
+	if o.capacityWarned {
+		return
+	}
+	o.capacityWarned = true
+	log.Printf("veriforge platform: storage capacity warning: used_ratio=%.2f jobs=%d/%d retained_content_bytes=%d/%d retention=%s; terminal jobs are evicted oldest-first under pressure, raise VERIFORGE_PLATFORM_MAX_CONTENT_BYTES / VERIFORGE_PLATFORM_MAX_JOBS or shorten VERIFORGE_PLATFORM_RETENTION if this persists", status.UsedRatio, status.Jobs, status.MaxJobs, status.RetainedContentBytes, status.MaxContentBytes, status.Retention)
 }
 
 func (o *Orchestrator) publicOpenReviewCountLocked() int {
@@ -1019,40 +1121,30 @@ func (o *Orchestrator) contentCapacityExceededLocked(job ReviewJob, openInput *o
 	return o.retainedContentBytes+reviewJobRetainedBytes(job, openInput) > limit
 }
 
+// admissionCapacityLocked enforces the job-count and retained-content
+// caps identically for the memory and durable backends:
+// prune-before-reject. Under capacity pressure the oldest terminal
+// records are evicted first (public admissions may only evict public
+// terminal records, so anonymous traffic cannot displace authenticated
+// results); queued, running, retryable-failed, wait-pinned, and
+// durability-pending records are never evicted. Admission is refused
+// only when no terminal record can make room.
 func (o *Orchestrator) admissionCapacityLocked(tenant string, job ReviewJob, openInput *openReviewJobMetadata) error {
-	totalLimit := o.memoryMaxJobs
-	if o.store != nil {
-		totalLimit = o.store.options.MaxJobs
-	}
+	totalLimit := o.jobLimitLocked()
 	publicAdmission := tenant == openReviewTenant && strings.HasPrefix(job.JobID, openReviewJobPrefix)
 	if !publicAdmission {
-		if o.store != nil {
-			if len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
-				return errLifecycleCapacity
-			}
-			return nil
-		}
 		for len(o.jobs) >= totalLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 			if !o.evictOldestTerminalLocked(false) {
+				o.checkCapacityWarningLocked()
 				return errLifecycleCapacity
 			}
 		}
 		return nil
 	}
 	publicLimit := totalLimit - openReservedAuthenticatedJobs(totalLimit)
-	if o.store != nil {
-		if len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
-			return errLifecycleCapacity
-		}
-		return nil
-	}
-	for len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit {
+	for len(o.jobs) >= totalLimit || o.publicOpenReviewCountLocked() >= publicLimit || o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
 		if !o.evictOldestTerminalLocked(true) {
-			return errLifecycleCapacity
-		}
-	}
-	for o.contentCapacityExceededLocked(job, openInput, publicAdmission) {
-		if !o.evictOldestTerminalLocked(true) {
+			o.checkCapacityWarningLocked()
 			return errLifecycleCapacity
 		}
 	}
@@ -1166,6 +1258,7 @@ type orchestratorState struct {
 	nextAdmission        uint64
 	persistenceDirty     bool
 	retainedContentBytes int64
+	capacityWarned       bool
 }
 
 func cloneRecord(r *reviewRecord) *reviewRecord {
@@ -1190,7 +1283,7 @@ func cloneMap(in map[string]string) map[string]string {
 	return out
 }
 func (o *Orchestrator) captureState() orchestratorState {
-	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty, retainedContentBytes: o.retainedContentBytes}
+	st := orchestratorState{jobs: make(map[string]*reviewRecord, len(o.jobs)), idempotency: cloneMap(o.idempotency), owners: cloneMap(o.owners), nextGeneration: o.nextGeneration, nextAdmission: o.nextAdmission, persistenceDirty: o.persistenceDirty, retainedContentBytes: o.retainedContentBytes, capacityWarned: o.capacityWarned}
 	for id, r := range o.jobs {
 		st.jobs[id] = cloneRecord(r)
 	}
@@ -1204,6 +1297,7 @@ func (o *Orchestrator) restoreState(st orchestratorState) {
 	o.nextAdmission = st.nextAdmission
 	o.persistenceDirty = st.persistenceDirty
 	o.retainedContentBytes = st.retainedContentBytes
+	o.capacityWarned = st.capacityWarned
 }
 func maxGeneration(a, b uint64) uint64 {
 	if a > b {
