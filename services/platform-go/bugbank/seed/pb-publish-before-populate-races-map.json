@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-publish-before-populate-races-map",
+  "bank": "production",
+  "language": "Go",
+  "class": "publish-before-populate-races-map",
+  "category": "concurrency",
+  "trigger": "An object is registered in a shared map before its internal map is populated.",
+  "guard_missing": "Populate all internal collections before publishing the object, or synchronize map accesses.",
+  "root_cause": "Registering an object in a shared map before populating its internal map causes concurrent read/write races.",
+  "example": "Registering a profile before InitProfile populates its UE map lets concurrent readers race.",
+  "fix_example": "Populate internal maps before publishing the object, or protect all map accesses with a mutex.",
+  "trap": "All readers are blocked by a shared lock until initialization completes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4457972346 at profile/httprouter/handler.go:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

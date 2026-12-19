@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fifo-skip-cancelled-miscorrelates-request",
+  "bank": "production",
+  "language": "Go",
+  "class": "fifo-skip-cancelled-miscorrelates-request",
+  "category": "concurrency",
+  "trigger": "Skipping a cancelled entry in a FIFO queue without ID correlation.",
+  "guard_missing": "No request-to-target ID check when dequeuing after skipping cancelled entries.",
+  "root_cause": "Skipping cancelled FIFO entries without ID correlation routes a delayed request for A to unrelated target B.",
+  "example": "Target A is cancelled, so a delayed request for A skips A and consumes queued target B.",
+  "fix_example": "Correlate dequeued targets by request ID instead of popping the next available entry from the queue.",
+  "trap": "When requests carry no target identity and any queued target is interchangeable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4546677085 at gnodeb/context/gnbuedao.go:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-skips-cleanup-on-poisoned-mutex",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-skips-cleanup-on-poisoned-mutex",
+  "category": "resource-lifecycle",
+  "trigger": "A RAII guard Drop implementation uses if-let Ok on mutex.lock() after a panic.",
+  "guard_missing": "Recovering the inner guard from PoisonError via into_inner before removing the reservation.",
+  "root_cause": "Drop uses if let Ok(guard) = mutex.lock(), leaking the reservation when poisoned.",
+  "example": "A panicked thread poisons the reservation mutex, so subsequent drops leak keys permanently.",
+  "fix_example": "Recover the mutex guard on PoisonError via unwrap_or_else(|e| e.into_inner()) before removing.",
+  "trap": "When the protected state is corrupted and must not be mutated after panic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "llamastash/llamastash",
+    "pr_number": 76,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/llamastash/llamastash/pull/76#discussion_r3975738250 at src/daemon/registry.rs:240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

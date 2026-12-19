@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reimplemented-field-walker-diverges-from-encoder",
+  "bank": "production",
+  "language": "Go",
+  "class": "reimplemented-field-walker-diverges-from-encoder",
+  "category": "api-contract",
+  "trigger": "A post-encode walker re-implements struct field visibility rules, diverging from the encoder.",
+  "guard_missing": "Mirror the encoder's exact tag fallback and duplicate anonymous field rules.",
+  "root_cause": "Re-implementing field visibility rules causes the walker to diverge from encoder tag and embedding resolution.",
+  "example": "A CBOR tagger uses Lookup instead of Get, mispairing an empty cbor tag.",
+  "fix_example": "Mirror the encoder's exact tag fallback and duplicate anonymous field rules in the walker.",
+  "trap": "The walker uses the exact same field metadata produced by the encoder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "surrealdb/surrealdb.go",
+    "pr_number": 444,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by welpie21 (Apache-2.0); verbatim comment not stored. Source: https://github.com/surrealdb/surrealdb.go/pull/444#discussion_r4398771155 at surrealcbor/encode_sized.go:584.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

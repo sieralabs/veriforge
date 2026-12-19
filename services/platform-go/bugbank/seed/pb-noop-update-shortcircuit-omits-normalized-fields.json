@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-noop-update-shortcircuit-omits-normalized-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "noop-update-shortcircuit-omits-normalized-fields",
+  "category": "data-integrity",
+  "trigger": "Update short-circuits on matching normalized payloads but copies only one field.",
+  "guard_missing": "Copy all planned fields whose Terraform representation differs from state.",
+  "root_cause": "Short-circuiting update on normalized equality copies one field, leaving other normalized fields stale.",
+  "example": "Changing tags from null to empty map short-circuits Update, leaving null tags.",
+  "fix_example": "Copy all planned fields whose representation differs from state despite identical payloads.",
+  "trap": "Fields whose Terraform plan and state values are already identical.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ovh/terraform-provider-ovh",
+    "pr_number": 1551,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/ovh/terraform-provider-ovh/pull/1551#discussion_r4390699372 at ovh/resource_cloud_storage_object_bucket.go:490.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

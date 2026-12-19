@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-skipped-update-retains-unsupported-get-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "skipped-update-retains-unsupported-get-field",
+  "category": "api-contract",
+  "trigger": "A GET-modify-PATCH flow skips updating a gated field without clearing it from state.",
+  "guard_missing": "No clearing of unsupported fields on the fetched struct before sending PATCH.",
+  "root_cause": "Skipping update on an enterprise-only field leaves its GET value populated, causing PATCH to fail on free plans.",
+  "example": "GET returns enterprise-only field as false; skipping its update still sends it in PATCH.",
+  "fix_example": "if isEnterprise { updateField(&cur.Field, want.Field) } else { cur.Field = nil }",
+  "trap": "The PATCH endpoint ignores unsupported fields or the struct uses explicit dirty-field masks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/prow",
+    "pr_number": 1052,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cblecker (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/prow/pull/1052#discussion_r4462913068 at cmd/peribolos/main.go:1127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

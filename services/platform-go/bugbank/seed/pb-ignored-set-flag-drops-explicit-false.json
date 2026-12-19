@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-set-flag-drops-explicit-false",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-set-flag-drops-explicit-false",
+  "category": "api-contract",
+  "trigger": "A boolean resolver returns a presence flag that is discarded while gating assignment on true.",
+  "guard_missing": "Gate pointer or optional field assignment on the returned presence flag rather than boolean value.",
+  "root_cause": "Discarding the presence flag and gating pointer assignment on true drops explicit false configurations.",
+  "example": "val, _, err := getBool(cfg); if val { out.Flag = ptr(val) } drops explicit false.",
+  "fix_example": "val, set, err := resolver.GetBoolValue(cfg); if set { out.Flag = ptr(val) }",
+  "trap": "Not a bug when the target field only supports enabling and false equals unset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubermatic/machine-controller",
+    "pr_number": 2074,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubermatic/machine-controller/pull/2074#discussion_r3922658295 at pkg/cloudprovider/provider/aws/provider.go:442.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

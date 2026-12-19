@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-alias-switch-returns-unnormalized-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "alias-switch-returns-unnormalized-default",
+  "category": "api-contract",
+  "trigger": "Input string with whitespace or uppercase is passed to normalizer for non-aliased value",
+  "guard_missing": "Default switch branch returns raw input instead of normalized string",
+  "root_cause": "Switching on a normalized string but returning the raw input in the default branch skips normalization.",
+  "example": "Switch normalizes input to match aliases, then returns original unnormalized parameter in default branch",
+  "fix_example": "norm := strings.ToLower(strings.TrimSpace(s)); if norm == \"bsi\" { return \"bsiv21\" }; return norm",
+  "trap": "Normalizer intentionally preserves original casing or whitespace for non-aliased inputs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interlynk-io/sbomqs",
+    "pr_number": 652,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/interlynk-io/sbomqs/pull/652#discussion_r3027531746 at cmd/list.go:385.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

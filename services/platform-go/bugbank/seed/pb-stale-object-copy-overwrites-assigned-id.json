@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-object-copy-overwrites-assigned-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-object-copy-overwrites-assigned-id",
+  "category": "data-integrity",
+  "trigger": "An ID is assigned to an object after a shallow copy was already captured",
+  "guard_missing": "Preserve the assigned ID from the live object when spreading the earlier copy",
+  "root_cause": "Spreading a shallow copy captured before ID assignment overwrites the live object's newly assigned ID.",
+  "example": "A job receives an ID after a copy is taken, and spreading the old copy overwrites it.",
+  "fix_example": "Preserve the live object's assigned ID when spreading or applying updates from an earlier copy.",
+  "trap": "When the copy is made after all IDs and fields are finalized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/buzz-app",
+    "pr_number": 5720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wesbillman (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/buzz-app/pull/5720#discussion_r4985953377 at src/features/agents/runner.ts:4011.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

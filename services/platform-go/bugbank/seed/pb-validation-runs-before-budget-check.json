@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-runs-before-budget-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-runs-before-budget-check",
+  "category": "resource-lifecycle",
+  "trigger": "Expensive key validation runs before checking remaining work budget",
+  "guard_missing": "Check remaining budget before scanning or validating each key",
+  "root_cause": "Running full UTF-8 validation on each key before checking the remaining work budget wastes CPU on rejected keys.",
+  "example": "Thousands of rejected oversized keys trigger full UTF-8 scans",
+  "fix_example": "if len(rawKey) > budget.remaining() { continue }; if !utf8.ValidString(rawKey) { ... }",
+  "trap": "When keys are short or already validated upstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/durabletask-go",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/durabletask-go/pull/254#discussion_r4969329778 at internal/failure/failure.go:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

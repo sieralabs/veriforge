@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-with-suffix-overwrites-existing-extension",
+  "bank": "production",
+  "language": "Python",
+  "class": "with-suffix-overwrites-existing-extension",
+  "category": "api-contract",
+  "trigger": "Output path has a dot-separated suffix before appending extension.",
+  "guard_missing": "Append extension to filename instead of calling Path.with_suffix.",
+  "root_cause": "Path.with_suffix replaces any existing dot-separated suffix instead of appending the required extension.",
+  "example": "Saving my.v2 with path.with_suffix(\".ryp\") overwrites .v2, producing my.ryp.",
+  "fix_example": "Append extension to filename string when path lacks expected suffix.",
+  "trap": "Caller intentionally wants to replace any existing extension with target suffix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayforge-org/rayforge",
+    "pr_number": 971,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by knipknap (MIT); verbatim comment not stored. Source: https://github.com/rayforge-org/rayforge/pull/971#discussion_r4899300622 at rayforge/core/api/builtin/project/v1/operations.py:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

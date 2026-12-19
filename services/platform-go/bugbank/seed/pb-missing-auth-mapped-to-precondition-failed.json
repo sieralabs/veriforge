@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-missing-auth-mapped-to-precondition-failed",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-auth-mapped-to-precondition-failed",
+  "category": "api-contract",
+  "trigger": "Server handler maps missing caller principal to 412 instead of 401.",
+  "guard_missing": "Return Unauthenticated 401 rather than 412 when caller credentials are missing.",
+  "root_cause": "Mapping missing principal to 412 FailedPrecondition breaks client 401 re-auth retry logic.",
+  "example": "RPC handler rejects unauthenticated request with HTTP 412, breaking client 401 retries.",
+  "fix_example": "Return Unauthenticated 401 instead of FailedPrecondition 412 when caller credentials are missing.",
+  "trap": "Endpoint requires stateful precondition header rather than caller authentication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stacklok/mecatl",
+    "pr_number": 3357,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ChrisJBurns (Apache-2.0); verbatim comment not stored. Source: https://github.com/stacklok/mecatl/pull/3357#discussion_r4966668283 at session/server/grpc.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "protocol-spec"
+    ]
+  }
+}

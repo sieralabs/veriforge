@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-range-bounds-bypass-filter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nan-range-bounds-bypass-filter",
+  "category": "api-contract",
+  "trigger": "Numeric range filter compares bounds without checking they are finite",
+  "guard_missing": "Validate both bounds pass Number.isFinite before comparing",
+  "root_cause": "Range comparisons return false for NaN, bypassing filter and returning all",
+  "example": "Passing NaN for from_ms makes comparisons false, returning every record",
+  "fix_example": "Validate Number.isFinite on both bounds before filtering; reject or return empty",
+  "trap": "Range bounds are already validated as finite integers by schema",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "No-Trade-No-Life/Yuan",
+    "pr_number": 2581,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/No-Trade-No-Life/Yuan/pull/2581#discussion_r2899877509 at libraries/signal-trader/src/engine/query-audit-trail.ts:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-synthetic-scope-type-resolution-breaks-links",
+  "bank": "production",
+  "language": "Rust",
+  "class": "synthetic-scope-type-resolution-breaks-links",
+  "category": "api-contract",
+  "trigger": "Renderer resolves type links using AST parsed in an isolated throwaway module.",
+  "guard_missing": "Missing module scope resolution when parsing embedded documentation type expressions.",
+  "root_cause": "Parsing JSDoc type expressions in an empty synthetic module leaves symbols unresolved, breaking anchor links.",
+  "example": "A JSDoc throws tag parsed in an empty synthetic file emits broken anchor links.",
+  "fix_example": "Resolve JSDoc type references against the enclosing module's scope instead of an isolated synthetic file.",
+  "trap": "Not a bug when the synthetic module only needs syntax highlighting without linking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno_doc",
+    "pr_number": 834,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by crowlbot (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno_doc/pull/834#discussion_r3838160375 at src/html/symbols/function.rs:708.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

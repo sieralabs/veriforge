@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-numeric-attribute-stored-as-none",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-numeric-attribute-stored-as-none",
+  "category": "api-contract",
+  "trigger": "An API response returns None for an optional token count field that is later summed.",
+  "guard_missing": "Attribute extraction does not coerce None to zero before recording numeric usage metrics.",
+  "root_cause": "Optional numeric fields from API responses are stored as None without coercion, causing TypeError during later summation.",
+  "example": "Storing usage.input_tokens directly when it is None causes TypeError when summing recorded token counts.",
+  "fix_example": "input_tokens = int(getattr(usage, \"input_tokens\", 0) or 0)",
+  "trap": "The downstream aggregator explicitly filters out None values or uses zero defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arklexai/arksim",
+    "pr_number": 129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by itsarbit (Apache-2.0); verbatim comment not stored. Source: https://github.com/arklexai/arksim/pull/129#discussion_r3134209406 at arksim/llms/chat/providers/anthropic.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

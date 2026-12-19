@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-into-raw-fd-drops-owned-fd",
+  "bank": "production",
+  "language": "Rust",
+  "class": "into-raw-fd-drops-owned-fd",
+  "category": "resource-lifecycle",
+  "trigger": "`into_raw_fd` returns `as_raw_fd()` from an `Arc<OwnedFd>` and lets `self` drop.",
+  "guard_missing": "No ownership transfer or `Arc::into_inner` prevents the `OwnedFd` from closing on drop.",
+  "root_cause": "into_raw_fd returns as_raw_fd() from an Arc<OwnedFd> and drops self, closing the descriptor if last reference.",
+  "example": "Calling `into_raw_fd` drops the last `Arc<OwnedFd>`, closing the descriptor before the caller uses it.",
+  "fix_example": "Unwrap exclusive ownership via Arc::into_inner and call into_raw_fd, or return an error if shared.",
+  "trap": "Another live Arc clone is guaranteed to outlive the returned RawFd.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hannobraun/inotify-rs",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by WhyNotHugo (ISC); verbatim comment not stored. Source: https://github.com/hannobraun/inotify-rs/pull/233#discussion_r1915475704 at src/inotify.rs:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

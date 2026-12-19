@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-ipv6-zone-bypasses-private-ip-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "ipv6-zone-bypasses-private-ip-guard",
+  "category": "security",
+  "trigger": "IPv6 addresses with zone identifiers cause net.ParseIP to return nil and bypass private-IP checks",
+  "guard_missing": "Strip the IPv6 zone identifier or use a zone-aware parser before classifying",
+  "root_cause": "IPv6 addresses with zone identifiers cause net.ParseIP to return nil, bypassing private-IP dialer guards.",
+  "example": "A dialer guard calls net.ParseIP(\"::1%lo\"), gets nil, and allows the loopback connection.",
+  "fix_example": "addr, err := netip.ParseAddr(host); if err != nil { return err }; checkPrivate(addr.Unmap())",
+  "trap": "Not a bug when zone identifiers are already rejected by upstream URL validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gpustack/gguf-parser-go",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gpustack/gguf-parser-go/pull/83#discussion_r4925298836 at util/httpx/transport_options.go:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

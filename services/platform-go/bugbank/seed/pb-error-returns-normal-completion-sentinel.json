@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-returns-normal-completion-sentinel",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-returns-normal-completion-sentinel",
+  "category": "error-handling",
+  "trigger": "A missing lookup or error path returns the same sentinel as normal completion.",
+  "guard_missing": "Return a distinct error sentinel so callers do not count errors as success.",
+  "root_cause": "Missing lookup returns the normal completion sentinel, causing callers to treat errors as success.",
+  "example": "Returning UNKNOWN_PROCEDURE on a missing next-iteration key causes the state machine to report PASS.",
+  "fix_example": "Return a distinct error sentinel from lookup failures so callers record them as failures.",
+  "trap": "The caller inspects a separate error return or flag before checking the sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4457972216 at profile/context/profile.go:497.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

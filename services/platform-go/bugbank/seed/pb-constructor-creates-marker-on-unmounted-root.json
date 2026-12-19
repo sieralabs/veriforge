@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constructor-creates-marker-on-unmounted-root",
+  "bank": "production",
+  "language": "Go",
+  "class": "constructor-creates-marker-on-unmounted-root",
+  "category": "data-integrity",
+  "trigger": "Worker starts with shared filesystem unmounted and local mount writable",
+  "guard_missing": "Verify backing-store identity before creating marker or failing missing files",
+  "root_cause": "Constructor creates marker on unmounted root, making missing-file checks fail permanently",
+  "example": "Creating marker on unmounted root makes temporarily unavailable payloads fail permanently",
+  "fix_example": "Verify store identity before creating marker or treating missing payloads permanent",
+  "trap": "Not a bug when mount is read-only or store-ID verified",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/durabletask-go",
+    "pr_number": 249,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/durabletask-go/pull/249#discussion_r4950061204 at payload/file.go:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

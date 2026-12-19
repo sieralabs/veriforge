@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancellable-context-breaks-saga-compensation",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancellable-context-breaks-saga-compensation",
+  "category": "concurrency",
+  "trigger": "Passing cancellable request context to non-cancellable RPC triggers compensation on disconnect.",
+  "guard_missing": "Use WithoutCancel with bounded timeout for irreversible downstream saga steps.",
+  "root_cause": "Cancellable request context triggers compensation after disconnect, leaving orphaned grants.",
+  "example": "Client disconnect cancels CreateGrants, deleting local app while PDP commits grants.",
+  "fix_example": "rpcCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout); defer cancel()",
+  "trap": "Not a bug if downstream service rolls back when RPC context cancels.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openndx/openndx",
+    "pr_number": 904,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sthanikan2000 (Apache-2.0); verbatim comment not stored. Source: https://github.com/openndx/openndx/pull/904#discussion_r4934567741 at internal/pb/application/service.go:140. Merged near-duplicate pattern: Generalized pattern from public PR review comment by sthanikan2000 (Apache-2.0); verbatim comment not stored. Source: https://github.com/openndx/openndx/pull/904#discussion_r4934567700 at internal/pb/schema/service.go:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

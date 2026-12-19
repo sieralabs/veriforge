@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cf-copy-result-wrapped-under-get-rule",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cf-copy-result-wrapped-under-get-rule",
+  "category": "resource-lifecycle",
+  "trigger": "CoreFoundation Copy/Create function returns non-null object",
+  "guard_missing": "Using wrap_under_create_rule instead of wrap_under_get_rule for owned CFRef",
+  "root_cause": "IOHIDManagerCopyDevices returns an owned +1 reference, so CFSet::wrap_under_get_rule retains it without releasing, leaking memory.",
+  "example": "IOHIDManagerCopyDevices result is wrapped with wrap_under_get_rule, retaining it twice and leaking",
+  "fix_example": "Use CFSet::wrap_under_create_rule(devices) to take ownership of the returned CFSet without an extra retain.",
+  "trap": "C function follows Get rule rather than Copy/Create ownership rule",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mozilla/authenticator-rs",
+    "pr_number": 363,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jschanck (MPL-2.0); verbatim comment not stored. Source: https://github.com/mozilla/authenticator-rs/pull/363#discussion_r3572977091 at src/transport/macos/monitor.rs:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

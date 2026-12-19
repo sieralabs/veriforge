@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-session-state-stale-before-reset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "persisted-session-state-stale-before-reset",
+  "category": "data-integrity",
+  "trigger": "Process-lifetime field is persisted to disk and cleared only after startup initialization.",
+  "guard_missing": "Keep session-scoped state in memory only, or clear it immediately upon load.",
+  "root_cause": "Session-scoped state persists to disk and clears after startup, leaving stale data visible before reset.",
+  "example": "Loading persisted boot patch at init exposes previous run's value until launch resets it.",
+  "fix_example": "Keep session-scoped state in memory only, or clear persisted field on load.",
+  "trap": "Not a bug if field is intentionally durable across restarts and valid before reset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shorebirdtech/updater",
+    "pr_number": 348,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bdero (NOASSERTION); verbatim comment not stored. Source: https://github.com/shorebirdtech/updater/pull/348#discussion_r3174929076 at library/src/cache/patch_manager.rs:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

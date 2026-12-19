@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-saturating-sub-hides-future-timestamp-skew",
+  "bank": "production",
+  "language": "Rust",
+  "class": "saturating-sub-hides-future-timestamp-skew",
+  "category": "data-integrity",
+  "trigger": "Cache age check uses saturating_sub on timestamps when clock skew makes cached_at future",
+  "guard_missing": "Treat cached_at > now as stale instead of clamping age to zero",
+  "root_cause": "saturating_sub evaluates future cached timestamps as zero age, preventing cache entries from ever expiring.",
+  "example": "now_ms.saturating_sub(cached_at_ms) <= MAX_AGE evaluates to 0 <= MAX_AGE forever on clock skew",
+  "fix_example": "Treat cached_at_ms > now_ms as stale instead of clamping age to zero with saturating_sub.",
+  "trap": "Not a bug when timestamps come from a monotonic clock that cannot move backwards.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MTTamurex/MTT-File-Manager-RUST",
+    "pr_number": 29,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/MTTamurex/MTT-File-Manager-RUST/pull/29#discussion_r3214978448 at src/infrastructure/onedrive/mod.rs:536.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

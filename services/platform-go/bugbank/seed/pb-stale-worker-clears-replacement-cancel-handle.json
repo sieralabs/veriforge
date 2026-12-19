@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-worker-clears-replacement-cancel-handle",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-worker-clears-replacement-cancel-handle",
+  "category": "concurrency",
+  "trigger": "Cancelled worker clears shared cancel handle after replacement worker starts.",
+  "guard_missing": "Verify handle still belongs to exiting worker before clearing it.",
+  "root_cause": "Cancelled worker unconditionally clears shared cancel handle after replacement installed its own.",
+  "example": "Exiting retry goroutine sets cancel=nil, un-tracking a newly started replacement loop.",
+  "fix_example": "Compare stored cancel handle against exiting worker's own handle before clearing it.",
+  "trap": "Lock held continuously from cancellation through clearing, blocking replacement.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openconfig/gnmic",
+    "pr_number": 1042,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karimra (Apache-2.0); verbatim comment not stored. Source: https://github.com/openconfig/gnmic/pull/1042#discussion_r4223585572 at pkg/collector/managers/targets/targets_manager.go:521.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

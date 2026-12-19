@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-unmarshal-ignores-mapstructure-json-tags",
+  "bank": "production",
+  "language": "Go",
+  "class": "yaml-unmarshal-ignores-mapstructure-json-tags",
+  "category": "api-contract",
+  "trigger": "Using yaml.Unmarshal on a struct tagged only with mapstructure or json tags.",
+  "guard_missing": "No yaml tags or json/mapstructure-aware decoder used.",
+  "root_cause": "Calling yaml.Unmarshal on a struct with only mapstructure or json tags leaves fields at zero values.",
+  "example": "Calling yaml.Unmarshal on a struct with mapstructure tags leaves fields at zero values.",
+  "fix_example": "Use a decoder that honors the struct's json or mapstructure tags, or add matching yaml tags.",
+  "trap": "When the struct also defines matching yaml tags for every field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openconfig/gnmic",
+    "pr_number": 1026,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karimra (Apache-2.0); verbatim comment not stored. Source: https://github.com/openconfig/gnmic/pull/1026#discussion_r4580814082 at pkg/loaders/consul_loader/consul_loader.go:313.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

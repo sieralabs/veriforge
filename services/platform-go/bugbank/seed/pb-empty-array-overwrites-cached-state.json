@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-array-overwrites-cached-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-array-overwrites-cached-state",
+  "category": "data-integrity",
+  "trigger": "A deleted resource returns an empty array that passes a falsy not-found check.",
+  "guard_missing": "Distinguish missing resources from empty results before overwriting cached state.",
+  "root_cause": "Returning an empty array for a deleted resource passes a falsy check and overwrites cached state.",
+  "example": "A deleted session returns `[]`, passing `if (!rows)`, and overwrites valid cached usage.",
+  "fix_example": "Distinguish missing resources from empty results, preserving cached state when a resource cannot be reconstructed.",
+  "trap": "When the lookup returns null or throws on missing resources instead of `[]`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/buzz-app",
+    "pr_number": 6017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wesbillman (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/buzz-app/pull/6017#discussion_r4985432895 at src/bundled/goose/usage.ts:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

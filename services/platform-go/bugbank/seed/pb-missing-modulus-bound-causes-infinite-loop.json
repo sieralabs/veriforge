@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-modulus-bound-causes-infinite-loop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "missing-modulus-bound-causes-infinite-loop",
+  "category": "api-contract",
+  "trigger": "Rejection sampling loops until a random word is below a small or zero modulus",
+  "guard_missing": "No compile-time or runtime assertion enforces that the modulus exceeds half the word range",
+  "root_cause": "Rejection sampling loops until a random word is below Q, looping forever when Q is zero or too small.",
+  "example": "Instantiating Zq32<0> causes from_xof to loop forever on XOF output",
+  "fix_example": "Add a compile-time const assertion requiring the modulus to exceed half the word range.",
+  "trap": "When a const assertion enforces the minimum modulus bound at compile time",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MystenLabs/fastcrypto",
+    "pr_number": 1104,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mahdi-mysten (Apache-2.0); verbatim comment not stored. Source: https://github.com/MystenLabs/fastcrypto/pull/1104#discussion_r4844673862 at fastcrypto/src/groups/zq.rs:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

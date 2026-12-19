@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quote-skipping-fallback-misclassifies-quoted-literals",
+  "bank": "production",
+  "language": "Go",
+  "class": "quote-skipping-fallback-misclassifies-quoted-literals",
+  "category": "api-contract",
+  "trigger": "Input mixes a single-quoted variable with an unmatched apostrophe.",
+  "guard_missing": "Avoid disabling quote processing in fallback lexer for quoted literals.",
+  "root_cause": "Fallback lexer disables quote processing, misclassifying inactive single-quoted variables as active expansions.",
+  "example": "Fallback SkipProcessQuotes=true on quote error treats ${VAR} in single quotes as active.",
+  "fix_example": "Avoid treating single-quoted text as active expansions during unmatched-quote fallback scanning.",
+  "trap": "The language treats variables inside single quotes as active expansions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "project-dalec/dalec",
+    "pr_number": 1317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cpuguy83 (Apache-2.0); verbatim comment not stored. Source: https://github.com/project-dalec/dalec/pull/1317#discussion_r4970235365 at load.go:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

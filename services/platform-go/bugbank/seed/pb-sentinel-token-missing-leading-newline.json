@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sentinel-token-missing-leading-newline",
+  "bank": "production",
+  "language": "Go",
+  "class": "sentinel-token-missing-leading-newline",
+  "category": "api-contract",
+  "trigger": "Whole-line sentinel token is written to stream lacking trailing newline.",
+  "guard_missing": "Emit a leading newline so the sentinel starts on a fresh line.",
+  "root_cause": "Writing whole-line sentinel with println appends to preceding text lacking trailing newline.",
+  "example": "Writing completion token with println after unbuffered text merges them onto one line.",
+  "fix_example": "Emit a leading newline or frame sentinel on a separate private transport.",
+  "trap": "Stream is private or guaranteed to end with a trailing newline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "samchon/ttsc",
+    "pr_number": 1863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by samchon (MIT); verbatim comment not stored. Source: https://github.com/samchon/ttsc/pull/1863#discussion_r4597720263 at packages/ttsc/utility/host.go:344.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -2257,7 +2257,7 @@ serveBytes(data)`,
 	evalOnly.DefectPattern = "unchecked-error"
 	evalOnly.FileContext = eval.FileContext{
 		Path:    "pkg/evalonly.go",
-		Excerpt: "func evalOnlyDistinctFunc(token string) {\n\tevalOnlyUnsafeSink(token)\n}",
+		Excerpt: "func evalOnlyDistinctFunc(qwix string) {\n\tevalOnlyUnsafeSink(qwix)\n}",
 	}
 
 	for _, e := range []eval.Entry{evalProdMatch, evalMeas, evalOnly} {

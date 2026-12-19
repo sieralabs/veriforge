@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-check-ignores-nested-children-properties",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-check-ignores-nested-children-properties",
+  "category": "ui-state",
+  "trigger": "Empty-state check inspects only top-level item count and root text",
+  "guard_missing": "Also check that the sole root item has no children or properties",
+  "root_cause": "Empty-state check inspects only top-level count and root text, showing the starter hint when nested children exist.",
+  "example": "A blank parent block with populated child blocks still renders the empty-page starter hint",
+  "fix_example": "Require the sole root item to have empty children and properties in addition to blank text.",
+  "trap": "Flat lists where items cannot contain nested children or metadata.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outlmd/outl",
+    "pr_number": 467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/outlmd/outl/pull/467#discussion_r4441825587 at crates/outl-tui/src/view/outline.rs:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

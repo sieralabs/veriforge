@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-goroutine-swallows-precondition-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "async-goroutine-swallows-precondition-error",
+  "category": "error-handling",
+  "trigger": "Handler returns nil and validates session state inside a spawned background goroutine.",
+  "guard_missing": "Missing synchronous precondition check before launching the background worker.",
+  "root_cause": "Handler returns nil before spawning a background goroutine that only logs precondition failures, leaving callers waiting until timeout.",
+  "example": "A disconnected session logs an error in a goroutine while the caller waits until timeout.",
+  "fix_example": "if !session.isConnected() { return errDisconnected }; go func() { ... }()",
+  "trap": "The background worker reports failures back to the caller via an error channel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4555314565 at realue/worker/pdusessworker/handler.go:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

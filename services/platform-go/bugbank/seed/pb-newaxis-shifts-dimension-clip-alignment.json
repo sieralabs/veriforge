@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-newaxis-shifts-dimension-clip-alignment",
+  "bank": "production",
+  "language": "Python",
+  "class": "newaxis-shifts-dimension-clip-alignment",
+  "category": "api-contract",
+  "trigger": "Index shape helper pairs keys with array dimensions by tuple position without skipping None",
+  "guard_missing": "Track array axis separately from key index and skip None newaxis entries",
+  "root_cause": "Index shape helper pairs keys with array dimensions by tuple position without skipping None newaxis entries.",
+  "example": "Leading None shifts key alignment so array indices clip against the wrong axis size",
+  "fix_example": "Track the array axis separately from key position and skip None entries.",
+  "trap": "When None newaxis entries are excluded from dimension counting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 539,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pd-hung (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/539#discussion_r4584479488 at tilelens/core/masked_load_store.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

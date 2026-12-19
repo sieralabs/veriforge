@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusive-end-date-toggled-all-day",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exclusive-end-date-toggled-all-day",
+  "category": "ui-state",
+  "trigger": "An event draft with an exclusive midnight end date is toggled all-day.",
+  "guard_missing": "Adjust exclusive midnight end date even when initialAllDay is false.",
+  "root_cause": "Stepping back exclusive midnight end date only when initialAllDay is true misaligns toggled state.",
+  "example": "Day cell sets next-midnight end with allDay false; toggling all-day adds a day.",
+  "fix_example": "const lastCoveredDay = endsOnMidnight ? end.subtract(1, 'day') : end",
+  "trap": "Not a bug when initial end date already includes last covered day.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kcsujeet/ilamy-calendar",
+    "pr_number": 250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kcsujeet (MIT); verbatim comment not stored. Source: https://github.com/kcsujeet/ilamy-calendar/pull/250#discussion_r3789864597 at packages/calendar/src/features/calendar/components/event-form/event-form.tsx:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-token-read-before-dotenv-load",
+  "bank": "production",
+  "language": "Python",
+  "class": "env-token-read-before-dotenv-load",
+  "category": "api-contract",
+  "trigger": "CLI command reads an auth token from environment before dotenv config is loaded.",
+  "guard_missing": "Loading app config or dotenv before reading environment credentials.",
+  "root_cause": "CLI command calls get_token() before importing app config, so .env credentials are not loaded yet.",
+  "example": "Calling get_token() in a CLI subcommand before importing config misses HF_TOKEN in .env.",
+  "fix_example": "load_dotenv(); token = get_token()",
+  "trap": "Dotenv is loaded at process startup before any subcommand runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pollen-robotics/reachy_mini_conversation_app",
+    "pr_number": 441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andimarafioti (Apache-2.0); verbatim comment not stored. Source: https://github.com/pollen-robotics/reachy_mini_conversation_app/pull/441#discussion_r3500512149 at src/reachy_mini_conversation_app/tool_spaces.py:274.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-enter-confirms-focused-cancel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-enter-confirms-focused-cancel",
+  "category": "ui-state",
+  "trigger": "A modal attaches a global Enter keydown listener that confirms even when Cancel is focused.",
+  "guard_missing": "Handle only Escape globally and let focused buttons handle Enter and Space natively.",
+  "root_cause": "A global Enter keydown listener intercepts Enter and confirms even when focus is on the Cancel button.",
+  "example": "Tab to the Cancel button in a confirmation dialog and press Enter, triggering confirm.",
+  "fix_example": "Handle only Escape globally on the modal and let focused buttons handle Enter natively.",
+  "trap": "When the Enter handler checks event.target or only runs when no button is focused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pollen-robotics/reachy_mini_conversation_app",
+    "pr_number": 439,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alozowski (Apache-2.0); verbatim comment not stored. Source: https://github.com/pollen-robotics/reachy_mini_conversation_app/pull/439#discussion_r3491836475 at src/reachy_mini_conversation_app/static/js/components/confirm-dialog.js:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

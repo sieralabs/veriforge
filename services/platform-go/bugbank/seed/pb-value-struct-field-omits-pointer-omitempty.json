@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-value-struct-field-omits-pointer-omitempty",
+  "bank": "production",
+  "language": "Go",
+  "class": "value-struct-field-omits-pointer-omitempty",
+  "category": "api-contract",
+  "trigger": "An optional nested struct field is unset when serializing to JSON or YAML",
+  "guard_missing": "No pointer type combined with omitempty on the optional struct field",
+  "root_cause": "Declaring an optional struct field as a value without omitempty always serializes an empty struct and makes it required.",
+  "example": "Declaring an optional Affinity field as a value struct without omitempty always serializes an empty object",
+  "fix_example": "Use a pointer type with omitempty on optional struct fields so unset values are omitted.",
+  "trap": "Not a bug when an empty struct must always be present in serialized output",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/rocketmq-operator",
+    "pr_number": 87,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RockteMQ-AI (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/rocketmq-operator/pull/87#discussion_r3902449751 at pkg/apis/rocketmq/v1alpha1/broker_types.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-package-check-fails-open-on-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "package-check-fails-open-on-error",
+  "category": "error-handling",
+  "trigger": "OS package identity query returns an unexpected non-buffer error code.",
+  "guard_missing": "Check explicitly for no-package error instead of treating unknown errors as unpackaged.",
+  "root_cause": "Treating any error other than insufficient-buffer as unpackaged fails open on OS errors.",
+  "example": "GetCurrentPackageFullName returns access-denied; != ERROR_INSUFFICIENT_BUFFER returns false, enabling self-updater.",
+  "fix_example": "Return false only for explicit no-package error; treat unknown errors as packaged.",
+  "trap": "Only a positive sentinel proves package identity and failing closed is unsafe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rayforge-org/rayforge",
+    "pr_number": 815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by knipknap (MIT); verbatim comment not stored. Source: https://github.com/rayforge-org/rayforge/pull/815#discussion_r4907543960 at rayforge/shared/util/platform.py:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

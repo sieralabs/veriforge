@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-after-lock-release-races-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "read-after-lock-release-races-update",
+  "category": "concurrency",
+  "trigger": "A getter reads state under a lock, releases it, then mutates state under another lock.",
+  "guard_missing": "Capture the previous value and apply the new state atomically under one lock.",
+  "root_cause": "Reading state and updating it in separate locked calls allows concurrent writers to race between them.",
+  "example": "Call IsSuspended to read Config().Suspended before calling SetSuspended, racing with concurrent config updates.",
+  "fix_example": "Acquire the mutex once to read the previous value and set the new state atomically.",
+  "trap": "When the caller already holds the protecting mutex or the state is immutable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pelican/wings",
+    "pr_number": 273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pelican/wings/pull/273#discussion_r4798741940 at server/backup.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
