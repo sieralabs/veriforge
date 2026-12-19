@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-clears-handle-on-unconfirmed-stop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "finally-clears-handle-on-unconfirmed-stop",
+  "category": "resource-lifecycle",
+  "trigger": "A finally block clears a tracked resource handle even when termination returned false",
+  "guard_missing": "Clearing the tracked reference only after termination is confirmed",
+  "root_cause": "Unconditionally clearing the tracked process handle in finally discards it even when endVerified returns false.",
+  "example": "A browser stop helper nulls the global handle in finally despite a timeout, orphaning the process",
+  "fix_example": "Clear the tracked handle only when termination succeeds, preserving it for retry on failure.",
+  "trap": "When the resource is guaranteed dead regardless of the helper return value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nubbymong/ai-code-conductor",
+    "pr_number": 715,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nubbymong/ai-code-conductor/pull/715#discussion_r4609543314 at src/main/vision-manager.ts:850.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

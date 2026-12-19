@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-injective-reverse-map-key-collision",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-injective-reverse-map-key-collision",
+  "category": "data-integrity",
+  "trigger": "Two distinct entities serialize to the same string key in a response-wide reverse map.",
+  "guard_missing": "Missing injective key or building counts from original unique IDs before serialization.",
+  "root_cause": "Non-injective string serialization causes distinct tuples to collide and overwrite each other in a reverse map.",
+  "example": "Tuples (lib@2, 3) and (lib, 2@3) both serialize to lib@2@3, overwriting each other.",
+  "fix_example": "Use an injective key format or build reverse maps from original unique IDs.",
+  "trap": "Not a bug if the serialization format is strictly injective with unambiguous escaping.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "savoirfairelinux/vulnscout",
+    "pr_number": 667,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfl-pe-sync (unknown); verbatim comment not stored. Source: https://github.com/savoirfairelinux/vulnscout/pull/667#discussion_r4788329964 at src/routes/dependencies.py:305.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

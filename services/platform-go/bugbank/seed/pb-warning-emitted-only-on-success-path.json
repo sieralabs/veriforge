@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-warning-emitted-only-on-success-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "warning-emitted-only-on-success-path",
+  "category": "error-handling",
+  "trigger": "Retry or requery loop detects anomaly, then exhausts attempts or errors before returning.",
+  "guard_missing": "Emitting warning log on first detection instead of final success branch.",
+  "root_cause": "Logging duplicate-row warnings only in final success branch hides diagnostics when retries exhaust or fail.",
+  "example": "Deduplicating query loop logs dropped duplicates only on success, hiding warnings on exhaustion.",
+  "fix_example": "Emit the duplicate warning once upon first detection rather than gating it on the success return.",
+  "trap": "Caller only wants diagnostics for completed, non-errored operations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smartcontractkit/chainlink-ccip",
+    "pr_number": 2429,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/smartcontractkit/chainlink-ccip/pull/2429#discussion_r4716372516 at pkg/contractreader/extended.go:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

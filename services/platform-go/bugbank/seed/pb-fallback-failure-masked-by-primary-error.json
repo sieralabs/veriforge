@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-failure-masked-by-primary-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-failure-masked-by-primary-error",
+  "category": "error-handling",
+  "trigger": "Both the primary async operation and its synchronous fallback fail.",
+  "guard_missing": "The fallback exception is only logged and the original error is re-raised.",
+  "root_cause": "Re-raising the original async exception after synchronous fallback fails hides the fallback error from callers.",
+  "example": "An out-of-memory error during synchronous fallback is hidden behind the primary async error.",
+  "fix_example": "Raise or chain the synchronous fallback exception alongside the original async error when both fail.",
+  "trap": "Not a bug if the fallback is purely optional and its failure is irrelevant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shadygm/Lichtfeld-Densification-Plugin",
+    "pr_number": 57,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/shadygm/Lichtfeld-Densification-Plugin/pull/57#discussion_r4644414642 at panels/densification/transfer.py:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

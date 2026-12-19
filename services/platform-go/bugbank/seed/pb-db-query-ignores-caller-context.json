@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-db-query-ignores-caller-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "db-query-ignores-caller-context",
+  "category": "concurrency",
+  "trigger": "Function accepts context.Context but executes non-context-aware database query method.",
+  "guard_missing": "Use context-aware query method so cancellation and deadlines propagate.",
+  "root_cause": "Method accepts ctx but calls sqlx.Get, preventing cancellation or deadlines from aborting query.",
+  "example": "Method receives ctx but calls db.Get, blocking indefinitely after request cancellation.",
+  "fix_example": "Use sqlx.GetContext(ctx, f.db, &eid, q, id) so caller cancellation and deadlines propagate.",
+  "trap": "Query is intentionally detached from request cancellation with bounded timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interline-io/transitland-lib",
+    "pr_number": 774,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/interline-io/transitland-lib/pull/774#discussion_r4155084433 at server/finders/rtfinder/lookup.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

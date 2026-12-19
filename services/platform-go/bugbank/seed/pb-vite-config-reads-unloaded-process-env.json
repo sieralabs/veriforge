@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-vite-config-reads-unloaded-process-env",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "vite-config-reads-unloaded-process-env",
+  "category": "api-contract",
+  "trigger": "Vite config reads process.env directly without loading env files",
+  "guard_missing": "Missing loadEnv call or matching VITE_ prefix in Vite config",
+  "root_cause": "Vite config reads `process.env` directly before Vite loads `.env` files, leaving proxy targets undefined.",
+  "example": "Proxy target reads process.env.BACKEND_URL, which is undefined because Vite has not loaded .env",
+  "fix_example": "Use `loadEnv(mode, process.cwd())` in Vite config instead of reading `process.env` directly.",
+  "trap": "Environments where variables are injected externally into process.env.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Oghamark/homebranch-web",
+    "pr_number": 16,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Oghamark/homebranch-web/pull/16#discussion_r2776990663 at vite.config.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

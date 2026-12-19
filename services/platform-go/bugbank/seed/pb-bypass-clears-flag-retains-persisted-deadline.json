@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bypass-clears-flag-retains-persisted-deadline",
+  "bank": "production",
+  "language": "Go",
+  "class": "bypass-clears-flag-retains-persisted-deadline",
+  "category": "data-integrity",
+  "trigger": "Bypass path clears in-memory flag but leaves persisted retry deadline active",
+  "guard_missing": "Clear persisted retry deadline on bypass before applying new hints",
+  "root_cause": "Bypass clears only in-memory flag, leaving persisted deadline blocking listings",
+  "example": "Checkout bypass succeeds, yet old persisted deadline still blocks idle listings",
+  "fix_example": "Clear persisted retry deadline on bypass before applying any new hint",
+  "trap": "Persisted deadline is meant to outlive bypass requests",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "centauri-ai/coslash",
+    "pr_number": 672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by calvintvu (MIT); verbatim comment not stored. Source: https://github.com/centauri-ai/coslash/pull/672#discussion_r4746167745 at collector/internal/syncv4/locations.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

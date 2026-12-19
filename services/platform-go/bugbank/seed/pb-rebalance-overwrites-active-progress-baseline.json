@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rebalance-overwrites-active-progress-baseline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rebalance-overwrites-active-progress-baseline",
+  "category": "data-integrity",
+  "trigger": "Rebalance or recovery unconditionally overwrites an active baseline with durable offset.",
+  "guard_missing": "Initialize the baseline from durable state only when currently unset.",
+  "root_cause": "Rebalance overwrites delivery_gap_baseline with an older cursor, moving active progress backward.",
+  "example": "Overwriting delivery_gap_baseline with an older cursor on rebalance triggers false gap reports.",
+  "fix_example": "Initialize delivery_gap_baseline from the recovered cursor only when current baseline is None.",
+  "trap": "When the entry is newly created and has no active baseline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitdriftlabs/blob-stream",
+    "pr_number": 96,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitdriftlabs/blob-stream/pull/96#discussion_r3919714143 at blob-stream-consumer/src/iterator/driver/reader.rs:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

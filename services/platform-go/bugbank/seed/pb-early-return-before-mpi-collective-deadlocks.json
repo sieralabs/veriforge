@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-before-mpi-collective-deadlocks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-before-mpi-collective-deadlocks",
+  "category": "concurrency",
+  "trigger": "Rank returns early on error before reaching an MPI collective operation",
+  "guard_missing": "Synchronize rank errors before entering the collective or use non-blocking error propagation",
+  "root_cause": "A rank returning early on error skips an MPI collective while other ranks enter it, deadlocking.",
+  "example": "One rank exits via ? on a local failure while other ranks enter an all_equal collective, hanging.",
+  "fix_example": "Synchronize rank errors across the cluster before entering the collective operation.",
+  "trap": "All ranks are guaranteed to fail identically or the collective is skipped on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPolygonHermez/pil2-proofman",
+    "pr_number": 691,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/0xPolygonHermez/pil2-proofman/pull/691#discussion_r4741241690 at proofman/src/proofman.rs:1993.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

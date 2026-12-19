@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-platform-int-overflows-before-size-limit",
+  "bank": "production",
+  "language": "Go",
+  "class": "platform-int-overflows-before-size-limit",
+  "category": "api-contract",
+  "trigger": "Varint size is accumulated into platform-dependent int before comparing against 64-bit limit.",
+  "guard_missing": "Accumulate decoded size in uint64 and compare before converting to int.",
+  "root_cause": "Varint size accumulates into platform-dependent int before comparing against int64 limit, overflowing on 32-bit builds.",
+  "example": "On 32-bit builds, a 32 MiB object overflows the int accumulator before reaching a 64 MiB cap.",
+  "fix_example": "Accumulate decoded varint size in uint64, compare against the limit, then convert to int.",
+  "trap": "Configured size limit is guaranteed to fit within a signed 32-bit integer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/nanogit",
+    "pr_number": 486,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/nanogit/pull/486#discussion_r4024693656 at protocol/packfile.go:634.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

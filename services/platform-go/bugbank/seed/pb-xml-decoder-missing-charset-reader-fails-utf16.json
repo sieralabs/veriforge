@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-xml-decoder-missing-charset-reader-fails-utf16",
+  "bank": "production",
+  "language": "Go",
+  "class": "xml-decoder-missing-charset-reader-fails-utf16",
+  "category": "api-contract",
+  "trigger": "An XML decoder without a CharsetReader fails on valid non-UTF-8 encodings like UTF-16.",
+  "guard_missing": "Configure a CharsetReader or classify charset decode failures as unsupported for fallback.",
+  "root_cause": "XML decoder without CharsetReader fails on valid non-UTF-8 encodings instead of triggering fallback.",
+  "example": "A valid UTF-16 LE worksheet fails XML decoding instead of falling back to the legacy parser.",
+  "fix_example": "Install a CharsetReader on the decoder or classify charset decode failures as unsupported.",
+  "trap": "When all accepted inputs are guaranteed UTF-8 or a CharsetReader is installed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableauio/tableau",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kybxd (MIT); verbatim comment not stored. Source: https://github.com/tableauio/tableau/pull/461#discussion_r4163956688 at internal/importer/xlsx/xml.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

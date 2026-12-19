@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-check-mode-early-return-skips-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "check-mode-early-return-skips-validation",
+  "category": "api-contract",
+  "trigger": "Returning early in dry-run or check mode before validating recreation prerequisites",
+  "guard_missing": "Running read-only prerequisite checks such as image and checksum validation before returning",
+  "root_cause": "Returning early in check_mode skips base-image and checksum validation, so real runs destroy VMs before failing.",
+  "example": "check_mode returns before verifying the base image, so real runs destroy VMs then fail",
+  "fix_example": "if module.check_mode: validate_image_and_checksum(); return result",
+  "trap": "Not a bug when prerequisite checks require destructive side effects to run.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/community.libvirt",
+    "pr_number": 287,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csmart (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/community.libvirt/pull/287#discussion_r4366522198 at plugins/modules/virt_cloud_instance.py:824.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

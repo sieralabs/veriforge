@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relay-stream-ignores-local-shutdown-signal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relay-stream-ignores-local-shutdown-signal",
+  "category": "resource-lifecycle",
+  "trigger": "SSE or replay stream proxying remote instance ignores local shutdown signal.",
+  "guard_missing": "Local shutdown abort signal wired to terminate relayed replay streams.",
+  "root_cause": "Relayed replay SSE streams end only when remote run finishes, ignoring local shutdown during drain.",
+  "example": "Instance A proxies long run from B; A hangs in drain until timeout.",
+  "fix_example": "Race or abort the replay stream against shutdownSignal() so local shutdown closes the connection.",
+  "trap": "Streams that already close on local shutdown or short-lived non-streaming RPCs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1419#discussion_r4756391585 at packages/gemi/ai/AgentController.ts:3457.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

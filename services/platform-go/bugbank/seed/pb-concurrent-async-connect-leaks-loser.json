@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-async-connect-leaks-loser",
+  "bank": "production",
+  "language": "Rust",
+  "class": "concurrent-async-connect-leaks-loser",
+  "category": "resource-lifecycle",
+  "trigger": "Two concurrent connect calls pass an empty-slot check before awaiting connection startup.",
+  "guard_missing": "No in-flight connecting slot or lock serializes concurrent connect calls.",
+  "root_cause": "Two concurrent connect calls pass the empty-slot check before awaiting startup, overwriting and leaking one.",
+  "example": "Two spawn_local connect tasks both see None, start bridges, and the second overwrites and leaks the first.",
+  "fix_example": "Store an in-flight connecting slot or shared future to serialize concurrent connect calls.",
+  "trap": "Connect calls are serialized by a mutex or shared in-flight future.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 953,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/953#discussion_r4475073051 at crates/kumi/src/serve/connection.rs:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

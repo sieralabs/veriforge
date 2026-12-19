@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-arc-pointer-eq-rejects-same-resource",
+  "bank": "production",
+  "language": "Rust",
+  "class": "arc-pointer-eq-rejects-same-resource",
+  "category": "api-contract",
+  "trigger": "Comparing Arc::ptr_eq on wrapper handles when separate factory calls allocate distinct Arcs.",
+  "guard_missing": "Comparing underlying resource identity such as device ordinal instead of Arc pointer equality.",
+  "root_cause": "Comparing Arc pointer identity rejects distinct wrapper handles referencing the same underlying GPU device.",
+  "example": "Two handles to the same GPU created via separate context calls fail Arc::ptr_eq.",
+  "fix_example": "Compare backend identity and device ordinal instead of Arc::ptr_eq when validating same-device operations.",
+  "trap": "Not a bug when handles are guaranteed cloned from a single shared Arc.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/unbounded",
+    "pr_number": 1294,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Azure/unbounded/pull/1294#discussion_r4864775371 at cmd/racer/gpu/src/lib.rs:739.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

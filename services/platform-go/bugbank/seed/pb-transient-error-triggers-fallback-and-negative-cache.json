@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transient-error-triggers-fallback-and-negative-cache",
+  "bank": "production",
+  "language": "Go",
+  "class": "transient-error-triggers-fallback-and-negative-cache",
+  "category": "error-handling",
+  "trigger": "Any primary error triggers fallback and poisons the negative cache.",
+  "guard_missing": "Classify errors to restrict fallback and negative cache to permanent failures.",
+  "root_cause": "Any image-prep error triggers fallback and negative cache, downgrading transient errors.",
+  "example": "Socket timeout during inspect triggers fallback and caches primary as failed.",
+  "fix_example": "Trigger fallback and negative cache only on permanent failures; propagate transient errors.",
+  "trap": "Only NotFound or permanent registry errors trigger fallback and caching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "warpdotdev/oz-agent-worker",
+    "pr_number": 179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Legoben (MIT); verbatim comment not stored. Source: https://github.com/warpdotdev/oz-agent-worker/pull/179#discussion_r4474879091 at internal/worker/docker.go:760.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

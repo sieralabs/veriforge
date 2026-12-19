@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retrier-false-falls-through-to-delegate",
+  "bank": "production",
+  "language": "Go",
+  "class": "retrier-false-falls-through-to-delegate",
+  "category": "api-contract",
+  "trigger": "Retrier returns false for non-replayable request, delegating to permissive policy",
+  "guard_missing": "No explicit rejection in ShouldRetry blocks delegation for non-replayable requests",
+  "root_cause": "Returning false for non-replayable 429 requests falls through to permissive delegate",
+  "example": "Returning false for 429 POST without GetBody falls through to custom retrier",
+  "fix_example": "Explicitly reject non-replayable rate-limited requests in ShouldRetry before delegating",
+  "trap": "Wrapped policy already rejects non-replayable requests or never retries error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/nanogit",
+    "pr_number": 550,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/nanogit/pull/550#discussion_r4492315864 at protocol/client/http_retrier.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

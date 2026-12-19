@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-offset-relies-on-race-margin",
+  "bank": "production",
+  "language": "Go",
+  "class": "timeout-offset-relies-on-race-margin",
+  "category": "concurrency",
+  "trigger": "An outer timeout fires slightly before or concurrently with an inner context deadline.",
+  "guard_missing": "Control flow relies on a fixed one-second offset instead of checking context state.",
+  "root_cause": "Distinguishing visibility grace expiration from waiter failure relies on a +1s offset racing between two timers.",
+  "example": "A state-change waiter returns a timeout error instead of triggering the fallback path.",
+  "fix_example": "Check whether the outer context is still alive instead of relying on a fixed timeout offset.",
+  "trap": "Not a bug if the inner deadline is strictly enforced by a deterministic clock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vk-cs/terraform-provider-vkcs",
+    "pr_number": 735,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gmmephisto (MPL-2.0); verbatim comment not stored. Source: https://github.com/vk-cs/terraform-provider-vkcs/pull/735#discussion_r4614721696 at vkcs/compute/resource_instance_restore.go:213.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-id-sentinel-collides-with-legacy",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-id-sentinel-collides-with-legacy",
+  "category": "data-integrity",
+  "trigger": "Using an empty string for initial creation collides with legacy empty-ID records.",
+  "guard_missing": "Encode operation mode explicitly in the signed token instead of inferring from empty IDs.",
+  "root_cause": "Using an empty string sentinel for initial creation collides with legacy records having empty IDs.",
+  "example": "Re-enrollment token for a legacy empty-ID factor is accepted as initial enrollment after deletion.",
+  "fix_example": "Encode operation mode explicitly in the signed token instead of inferring it from empty IDs.",
+  "trap": "All existing records have non-empty unique identifiers before the token check runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzro/openzro",
+    "pr_number": 227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klinux (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/openzro/openzro/pull/227#discussion_r4332857775 at management/server/mfa_enroll.go:200.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

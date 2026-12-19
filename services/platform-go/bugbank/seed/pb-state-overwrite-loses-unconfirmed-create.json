@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-overwrite-loses-unconfirmed-create",
+  "bank": "production",
+  "language": "Go",
+  "class": "state-overwrite-loses-unconfirmed-create",
+  "category": "data-integrity",
+  "trigger": "Retry overwrites `Unconfirmed` status with `Accepted` and deletes record on failure.",
+  "guard_missing": "Keep a sticky flag preserving prior unconfirmed creation attempts across retries.",
+  "root_cause": "Retrying overwrites `Unconfirmed` with `Accepted`, and failure deletes the record, losing history.",
+  "example": "Dropped create becomes `Unconfirmed`; retry fails `ALREADY_EXISTS` and deletes record.",
+  "fix_example": "Track a sticky `hadUnconfirmed` flag and fall back to `Unconfirmed` instead of deleting.",
+  "trap": "Not a bug if creates are idempotent and leave no partial state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ai-on-gke/substrate-gke",
+    "pr_number": 179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aditya-shantanu (Apache-2.0); verbatim comment not stored. Source: https://github.com/ai-on-gke/substrate-gke/pull/179#discussion_r4877753917 at installer/internal/state/state.go:526.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

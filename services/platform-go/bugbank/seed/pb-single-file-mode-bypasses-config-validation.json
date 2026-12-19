@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-file-mode-bypasses-config-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "single-file-mode-bypasses-config-validation",
+  "category": "api-contract",
+  "trigger": "Single-file override loads entry unit without checking manifest configuration",
+  "guard_missing": "No check ensures override unit name matches configured package name",
+  "root_cause": "Single-file mode loads entry from AST without validating manifest package name",
+  "example": "Single-file mode builds unit from AST without checking manifest config",
+  "fix_example": "Validate AST package name matches configured name, or return compile error",
+  "trap": "Single-file mode intentionally ignores manifest config and runs standalone",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gomlang/goml",
+    "pr_number": 216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/gomlang/goml/pull/216#discussion_r2868547207 at crates/compiler/src/pipeline/packages.rs:392.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-waitgroup-held-during-synchronous-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "waitgroup-held-during-synchronous-callback",
+  "category": "concurrency",
+  "trigger": "A WaitGroup slot remains held while invoking synchronous callbacks that may call Close.",
+  "guard_missing": "Call WaitGroup.Done before invoking external or synchronous callbacks.",
+  "root_cause": "Holding a WaitGroup slot while ending a failed span deadlocks if synchronous OnEnd callbacks call Close.",
+  "example": "Failed enqueue holds WaitGroup slot across Span.End; synchronous OnEnd calls Close and deadlocks.",
+  "fix_example": "Call WaitGroup.Done immediately when enqueue fails, before recording the error and ending the span.",
+  "trap": "When callbacks cannot reentrantly call Close or wait on the WaitGroup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "signalfx/splunk-otel-go",
+    "pr_number": 5035,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pellared (Apache-2.0); verbatim comment not stored. Source: https://github.com/signalfx/splunk-otel-go/pull/5035#discussion_r4891750111 at instrumentation/github.com/confluentinc/confluent-kafka-go/v2/kafka/splunkkafka/producer.go:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

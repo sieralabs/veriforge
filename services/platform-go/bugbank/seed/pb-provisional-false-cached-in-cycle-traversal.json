@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-provisional-false-cached-in-cycle-traversal",
+  "bank": "production",
+  "language": "Go",
+  "class": "provisional-false-cached-in-cycle-traversal",
+  "category": "data-integrity",
+  "trigger": "Storing a provisional false in the result cache before finishing cyclic graph traversal.",
+  "guard_missing": "Track in-progress nodes separately from finalized memoization results during cycle traversal.",
+  "root_cause": "Caching a provisional false during cycle traversal leaves a stale negative result for revisited nodes.",
+  "example": "If A visits B and B points to A, B stays cached as false.",
+  "fix_example": "Track in-progress nodes in a separate visited set and cache results only after traversal finishes.",
+  "trap": "When the graph is guaranteed acyclic or visited-set is separate from result cache.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "temporalio/api-go",
+    "pr_number": 340,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stephanos (MIT); verbatim comment not stored. Source: https://github.com/temporalio/api-go/pull/340#discussion_r4682392206 at cmd/proxygenerator/interceptor.go:783.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

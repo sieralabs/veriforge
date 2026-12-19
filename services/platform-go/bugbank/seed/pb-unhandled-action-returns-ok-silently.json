@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-action-returns-ok-silently",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unhandled-action-returns-ok-silently",
+  "category": "error-handling",
+  "trigger": "An action is routed to an owner without a registered handler or channel.",
+  "guard_missing": "Return an error when no handler exists instead of returning success.",
+  "root_cause": "Returning Ok(()) when owner == 0 has no registered adapter channel silently drops actions as if dispatched.",
+  "example": "A router logs a fallback message for owner zero and returns Ok(()) without dispatching.",
+  "fix_example": "Return an Err when no handler channel exists for the owner instead of returning Ok(()).",
+  "trap": "Not a bug when the action is intentionally a documented no-op for local observers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevVig/microbridge",
+    "pr_number": 84,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/DevVig/microbridge/pull/84#discussion_r3623853831 at crates/microbridged/src/state.rs:665.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

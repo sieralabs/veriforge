@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decoded-path-param-bypasses-url-traversal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "decoded-path-param-bypasses-url-traversal",
+  "category": "security",
+  "trigger": "Percent-encoded dot segments in route parameters are decoded after URL matching.",
+  "guard_missing": "Filesystem driver path containment validation after parameter decoding.",
+  "root_cause": "Percent-encoded dot segments in route parameters decode after URL normalization, enabling path traversal in filesystem reads.",
+  "example": "Requesting ..%2F..%2Fx bypasses normalization, decodes to ../../x, and reads outside root.",
+  "fix_example": "const resolved = path.resolve(root, rel); if (!resolved.startsWith(root + path.sep)) throw new Error('traversal');",
+  "trap": "Drivers that resolve and verify containment within the base directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1306,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1306#discussion_r4627480402 at packages/gemi/services/router/ApiRouteDispatcher.ts:381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

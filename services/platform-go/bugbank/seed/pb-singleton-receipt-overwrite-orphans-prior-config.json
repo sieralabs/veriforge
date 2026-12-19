@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-singleton-receipt-overwrite-orphans-prior-config",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "singleton-receipt-overwrite-orphans-prior-config",
+  "category": "resource-lifecycle",
+  "trigger": "Relocation cleanup is gated to global scope, orphaning prior config on retarget.",
+  "guard_missing": "Clean up prior config or reject retargeting when overwriting singleton receipt.",
+  "root_cause": "Relocation cleanup is gated to global scope, leaving prior project config orphaned.",
+  "example": "Installing into project B overwrites project A's receipt without removing A's config.",
+  "fix_example": "Clean up the previous project's config or reject retargeting when overwriting a singleton receipt.",
+  "trap": "The registry tracks multiple project-scoped receipts independently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "threadnote/threadnote",
+    "pr_number": 760,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/threadnote/threadnote/pull/760#discussion_r4217693060 at apps/threadnote/src/mcp/install.ts:800.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

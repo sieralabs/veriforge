@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-const-pointer-cast-to-mut-ub",
+  "bank": "production",
+  "language": "Rust",
+  "class": "const-pointer-cast-to-mut-ub",
+  "category": "data-integrity",
+  "trigger": "Rust code casts a shared reference or *const pointer to *mut and writes.",
+  "guard_missing": "Wrap shared mutable state in UnsafeCell and obtain *mut via UnsafeCell::get instead.",
+  "root_cause": "Casting a shared reference or `*const` pointer to `*mut` and writing through it violates Rust aliasing rules.",
+  "example": "Casting &T or *const u8 to *mut u8 for mutation causes undefined behavior under aliasing.",
+  "fix_example": "Wrap shared mutable data in `UnsafeCell` and obtain `*mut` via `UnsafeCell::get` instead of casting `*const`.",
+  "trap": "When the pointer originally came from *mut or UnsafeCell::get, casting back is valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sbernauer/breakwater",
+    "pr_number": 55,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bits0rcerer (NOASSERTION); verbatim comment not stored. Source: https://github.com/sbernauer/breakwater/pull/55#discussion_r2053045057 at breakwater-parser/src/framebuffer/shared_memory.rs:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

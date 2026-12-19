@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unfiltered-first-row-lookup-on-nonunique-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unfiltered-first-row-lookup-on-nonunique-key",
+  "category": "data-integrity",
+  "trigger": "Query selects the first matching row by a non-unique key without ordering or state filtering.",
+  "guard_missing": "Filter by active status or provider and order by recency before taking the first row.",
+  "root_cause": "Query selects the first matching row by a non-unique key without ordering or state filtering.",
+  "example": "Two device rows share a serial; taking rows[0] returns an inactive or wrong-provider runtime ID.",
+  "fix_example": "Filter by active status or provider and order by recency before taking the first row.",
+  "trap": "Not a bug when the lookup column has a unique constraint in the database.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DarkRideApp/DarkRide",
+    "pr_number": 23,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/DarkRideApp/DarkRide/pull/23#discussion_r3417096499 at backend/index.ts:321.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

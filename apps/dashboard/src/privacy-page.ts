@@ -86,7 +86,7 @@ export const PRIVACY_MEMORY_CARDS: readonly PrivacyCard[] = [
     bullets: [
       {
         lead: 'Curated-only Bug Bank embeddings: ',
-        body: 'Embedding indexes contain strictly Veriforge’s offline-curated production Bug Bank pattern definitions (7,858 seed entries) — never customer repositories, diffs, file paths, or literals.',
+        body: 'Embedding indexes contain strictly Veriforge’s offline-curated production Bug Bank pattern definitions (8,142 seed entries) — never customer repositories, diffs, file paths, or literals.',
       },
       {
         lead: 'Cross-session memory OFF by default: ',

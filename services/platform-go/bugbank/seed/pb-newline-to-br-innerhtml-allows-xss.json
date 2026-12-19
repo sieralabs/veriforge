@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-newline-to-br-innerhtml-allows-xss",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "newline-to-br-innerhtml-allows-xss",
+  "category": "security",
+  "trigger": "Replacing newlines with br tags in untrusted text and assigning to innerHTML",
+  "guard_missing": "Escaping HTML or splitting lines into text nodes with br elements",
+  "root_cause": "Assigning unescaped message with <br> replacements to innerHTML executes any embedded HTML or script.",
+  "example": "popupMessage.innerHTML = message.replace(/\\n/g, \"<br>\") executes scripts embedded in error messages",
+  "fix_example": "el.textContent = ''; message.split('\\n').forEach((p, i) => { el.append(document.createTextNode(p)); if (i) el.append(document.createElement('br')); })",
+  "trap": "Not a bug when message is strictly a static trusted string literal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SteamServerUI/StationeersServerUI",
+    "pr_number": 148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SteamServerUI/StationeersServerUI/pull/148#discussion_r2736287216 at UIMod/onboard_bundled/assets/js/popup.js:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

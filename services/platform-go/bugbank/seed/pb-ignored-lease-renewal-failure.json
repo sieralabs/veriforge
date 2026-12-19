@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-lease-renewal-failure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ignored-lease-renewal-failure",
+  "category": "concurrency",
+  "trigger": "A distributed lock holder ignores false returns or exceptions from lease renewal.",
+  "guard_missing": "Track lease loss and re-verify or re-acquire the lock before committing work.",
+  "root_cause": "Ignoring false returns or exceptions from lease renewal lets a holder proceed after losing the lock.",
+  "example": "Swallowing an extend() error lets two instances run concurrently after the lease expires.",
+  "fix_example": "Track lease loss and re-verify or re-acquire the lock before committing work.",
+  "trap": "Not a bug if the operation is idempotent or guarded by fencing tokens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1419#discussion_r4756391603 at packages/gemi/ai/store/RunRelay.ts:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exit-analysis-omits-return-expression",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exit-analysis-omits-return-expression",
+  "category": "api-contract",
+  "trigger": "Control-flow exit analysis handles break and continue but omits early return expressions.",
+  "guard_missing": "Exit analysis must treat return expressions as always-exiting control flow.",
+  "root_cause": "expr_always_exits_control_flow handles break and continue but omits return, polluting match type inference.",
+  "example": "expr_always_exits returns false for return arms, so match type inference picks the return type variable.",
+  "fix_example": "Include EReturn in the always-exiting control-flow match arm alongside EBreak and EContinue.",
+  "trap": "Not a bug if return already produces a bottom type ignored by unification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gomlang/goml",
+    "pr_number": 230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/gomlang/goml/pull/230#discussion_r2991832962 at crates/compiler/src/compile_match.rs:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

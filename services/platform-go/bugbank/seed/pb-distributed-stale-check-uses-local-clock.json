@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-distributed-stale-check-uses-local-clock",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "distributed-stale-check-uses-local-clock",
+  "category": "concurrency",
+  "trigger": "Distributed lease staleness check compares remote timestamp against local wall clock.",
+  "guard_missing": "Shared database or monotonic clock for both heartbeat writes and stale checks.",
+  "root_cause": "Heartbeat timestamps use each host's local wall clock, causing clock skew to trigger premature stale-lease detection.",
+  "example": "Instance A writes Date.now(); instance B with 25s skew treats it as expired.",
+  "fix_example": "Use the shared database clock (e.g., NOW()) for both heartbeat writes and staleness comparisons.",
+  "trap": "Single-node deployments or comparisons using a centralized database clock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1419#discussion_r4756391641 at packages/gemi/ai/store/RunRelay.ts:647.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dry-run-omits-error-mapping-wrapper",
+  "bank": "production",
+  "language": "Python",
+  "class": "dry-run-omits-error-mapping-wrapper",
+  "category": "error-handling",
+  "trigger": "A dry-run or planning step invokes a fallible helper without the apply path error wrapper.",
+  "guard_missing": "Dry-run call does not catch and map exceptions into domain errors.",
+  "root_cause": "Dry-run helper calls fallible runtime without error-mapping wrapper, letting raw exceptions escape or mislabel.",
+  "example": "Plan computation calls setup_daw unwrapped, letting TimeoutError escape or misclassify as local I/O.",
+  "fix_example": "Wrap the dry-run runtime call in the same try/except error-mapping handler used by apply.",
+  "trap": "The dry-run helper only performs pure local calculations that cannot raise.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 943,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/943#discussion_r4474777984 at hermes-plugin/setup.py:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

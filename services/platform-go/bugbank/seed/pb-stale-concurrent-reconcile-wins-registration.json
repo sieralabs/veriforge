@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-concurrent-reconcile-wins-registration",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-concurrent-reconcile-wins-registration",
+  "category": "concurrency",
+  "trigger": "Startup scan and live update concurrently reconcile the same resource outside a lock.",
+  "guard_missing": "Registration checks only map absence without comparing generation or version.",
+  "root_cause": "Worker startup runs outside the lock, letting an older reconcile register first and discard newer updates.",
+  "example": "Old-rate startup worker finishes starting first and is retained, silently discarding a newer rate update.",
+  "fix_example": "Compare generation or version numbers during registration under lock and replace stale workers.",
+  "trap": "Reconciler runs single-threaded or uses generation-checked registration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "formancehq/payments",
+    "pr_number": 817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NumaryBot (NOASSERTION); verbatim comment not stored. Source: https://github.com/formancehq/payments/pull/817#discussion_r4035339406 at internal/connectors/engine/workers.go:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

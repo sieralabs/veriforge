@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-weighted-average-includes-null-in-denominator",
+  "bank": "production",
+  "language": "Python",
+  "class": "weighted-average-includes-null-in-denominator",
+  "category": "data-integrity",
+  "trigger": "A weighted SQL average sums weights across all rows while the numerator ignores NULL values",
+  "guard_missing": "Filter out rows where the value column is NULL when summing denominator weights",
+  "root_cause": "Weighted SQL average sums weights across all rows while the numerator ignores NULL value rows.",
+  "example": "SELECT sum(w * val) / sum(w) undercounts the average when some rows have NULL val",
+  "fix_example": "Filter out NULL value rows in the denominator using FILTER (WHERE val IS NOT NULL).",
+  "trap": "The value column has a NOT NULL constraint or NULLs are filtered upstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ProjectASAP/ASAPQuery",
+    "pr_number": 919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by milindsrivastava1997 (MIT); verbatim comment not stored. Source: https://github.com/ProjectASAP/ASAPQuery/pull/919#discussion_r4502795686 at asap-tools/experiments/datasets/google/make_google_replay.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

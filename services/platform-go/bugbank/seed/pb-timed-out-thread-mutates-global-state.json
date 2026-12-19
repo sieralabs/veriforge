@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timed-out-thread-mutates-global-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "timed-out-thread-mutates-global-state",
+  "category": "concurrency",
+  "trigger": "Timing out a thread leaves it running after process-global state like CWD is restored.",
+  "guard_missing": "Run timed-out tasks in a killable subprocess or stop subsequent tasks after timeout.",
+  "root_cause": "Timed-out worker thread keeps running after CWD is restored, polluting subsequent fixtures with wrong CWD.",
+  "example": "A timed-out fixture thread keeps running after chdir exits and pollutes the next fixture.",
+  "fix_example": "Run each task in a killable subprocess or stop subsequent tasks after the first timeout.",
+  "trap": "Not a bug if the thread is cooperative and exits before state restoration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "generative-computing/mellea-skills-compiler",
+    "pr_number": 159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lamoghaighoroje (Apache-2.0); verbatim comment not stored. Source: https://github.com/generative-computing/mellea-skills-compiler/pull/159#discussion_r4843216365 at src/mellea_skills_compiler/compile/smoke_check.py:310.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

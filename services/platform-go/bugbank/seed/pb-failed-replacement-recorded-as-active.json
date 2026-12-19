@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-replacement-recorded-as-active",
+  "bank": "production",
+  "language": "Go",
+  "class": "failed-replacement-recorded-as-active",
+  "category": "data-integrity",
+  "trigger": "Replacement worker fails to start after stopping the previous instance",
+  "guard_missing": "No check prevents recording new instance when startup returns error",
+  "root_cause": "Recording replacement worker after Start fails leaves inactive worker marked active",
+  "example": "Rate update stops old worker, fails Start, yet saves new worker",
+  "fix_example": "Return startup error and omit failed replacement so reconciliation retries",
+  "trap": "Startup is infallible or failed entry is immediately removed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "formancehq/payments",
+    "pr_number": 817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NumaryBot (NOASSERTION); verbatim comment not stored. Source: https://github.com/formancehq/payments/pull/817#discussion_r4024909089 at internal/connectors/engine/workers.go:354.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

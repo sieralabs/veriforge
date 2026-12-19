@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-independent-channel-lookup-mixes-layers",
+  "bank": "production",
+  "language": "Python",
+  "class": "independent-channel-lookup-mixes-layers",
+  "category": "data-integrity",
+  "trigger": "A layered image contains channels from multiple layers or partial AOVs.",
+  "guard_missing": "Missing prefix selection that requires all three RGB channels from the same layer.",
+  "root_cause": "Independent per-channel suffix lookup can combine R, G, and B channels from different image layers.",
+  "example": "Picking R, G, and B independently by suffix combines unlayered R with beauty.G and beauty.B.",
+  "fix_example": "Select a single layer prefix containing all three RGB channels before stacking them.",
+  "trap": "Not a bug if images are guaranteed to have only a single unlayered RGB set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shadygm/Lichtfeld-Densification-Plugin",
+    "pr_number": 50,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/shadygm/Lichtfeld-Densification-Plugin/pull/50#discussion_r4174543831 at core/image_utils.py:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

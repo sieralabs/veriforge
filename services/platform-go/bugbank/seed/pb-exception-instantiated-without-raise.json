@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exception-instantiated-without-raise",
+  "bank": "production",
+  "language": "Python",
+  "class": "exception-instantiated-without-raise",
+  "category": "error-handling",
+  "trigger": "Error handler constructs an exception object without a raise statement",
+  "guard_missing": "Missing raise keyword before instantiating the exception class",
+  "root_cause": "Instantiating ClickException(...) without raise creates and discards the exception object instead of aborting execution.",
+  "example": "An except block calls ClickException(msg) without raise, silently continuing execution",
+  "fix_example": "raise click.ClickException(f\"Failed to replay message: {e}\")",
+  "trap": "Not a bug if the exception is returned, logged, or passed to a callback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fedora-infra/fedora-messaging",
+    "pr_number": 334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abompard (unknown); verbatim comment not stored. Source: https://github.com/fedora-infra/fedora-messaging/pull/334#discussion_r1522949463 at fedora_messaging/cli.py:490.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

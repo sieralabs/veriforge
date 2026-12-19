@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-shares-exhausted-timeout-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-shares-exhausted-timeout-context",
+  "category": "concurrency",
+  "trigger": "A fallback operation reuses a timeout context already exhausted by the primary operation.",
+  "guard_missing": "Create a fresh timeout context for the fallback operation.",
+  "root_cause": "Fallback operation reuses the timeout context already exhausted by primary attempt, causing immediate deadline failure.",
+  "example": "ResumeSession consumes the 30s context, causing fallback StartSession to fail with deadline exceeded.",
+  "fix_example": "Create a fresh context.WithTimeout for the fallback operation instead of reusing the primary context.",
+  "trap": "Not a bug if the caller enforces a strict total budget across both attempts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hrygo/hotplex",
+    "pr_number": 635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hotplex-ai (Apache-2.0); verbatim comment not stored. Source: https://github.com/hrygo/hotplex/pull/635#discussion_r3348935190 at internal/gateway/conn.go:497.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

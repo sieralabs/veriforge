@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonblocking-select-misses-message-during-sleep",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonblocking-select-misses-message-during-sleep",
+  "category": "concurrency",
+  "trigger": "Non-blocking select with default branch then sleep misses messages during sleep.",
+  "guard_missing": "Wait on the channel and timer together in one blocking select.",
+  "root_cause": "Non-blocking select with default followed by sleep misses messages arriving during sleep.",
+  "example": "Retry loop checks channel with default, sleeps one second, and misses messages.",
+  "fix_example": "Wait on the message channel, time.After, and ctx.Done() together in one blocking select.",
+  "trap": "Sleep is only for rate-limiting and missed messages are re-polled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethersphere/beekeeper",
+    "pr_number": 557,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aloknerurkar (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ethersphere/beekeeper/pull/557#discussion_r3889016552 at pkg/check/pss/pss.go:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

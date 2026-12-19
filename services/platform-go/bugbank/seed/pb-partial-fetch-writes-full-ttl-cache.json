@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-fetch-writes-full-ttl-cache",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-fetch-writes-full-ttl-cache",
+  "category": "data-integrity",
+  "trigger": "Failed upstream lookup still writes a full-TTL cache entry from other sources",
+  "guard_missing": "Separate cache or retryable marker when a secondary metadata source fails",
+  "root_cause": "Writing a full-TTL cache entry when a secondary upstream lookup fails suppresses retries and clears known flags.",
+  "example": "A failed registry fetch writes a 30-day entry that clears known flags",
+  "fix_example": "if secondary_fetch_failed: retain_previous_flags(); mark_retryable(entry) else: write_full_ttl_cache(entry)",
+  "trap": "When the failed source is optional and never affects cached fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "savoirfairelinux/vulnscout",
+    "pr_number": 662,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfl-pe-sync (unknown); verbatim comment not stored. Source: https://github.com/savoirfairelinux/vulnscout/pull/662#discussion_r4787303969 at src/controllers/package_health.py:273.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

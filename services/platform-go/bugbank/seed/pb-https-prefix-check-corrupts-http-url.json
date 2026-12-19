@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-https-prefix-check-corrupts-http-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "https-prefix-check-corrupts-http-url",
+  "category": "api-contract",
+  "trigger": "URL normalizer checks only for https:// prefix and prepends https:// when absent.",
+  "guard_missing": "Check for any existing URL scheme such as http:// before prepending https://.",
+  "root_cause": "Checking only for `https://` prepends `https://` to `http://` URLs, producing malformed `https://http://` endpoints.",
+  "example": "Passing http://internal-host to buildBaseUrl produces https://http://internal-host, breaking local HTTP.",
+  "fix_example": "Check for any `http://` or `https://` scheme before prepending `https://` to the base URL.",
+  "trap": "The service strictly forbids plaintext HTTP and rejects non-HTTPS endpoints.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "turbopuffer/turbopuffer-typescript",
+    "pr_number": 79,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pushrax (MIT); verbatim comment not stored. Source: https://github.com/turbopuffer/turbopuffer-typescript/pull/79#discussion_r2089578592 at src/helpers.ts:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-diff-signature-omits-state-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "diff-signature-omits-state-fields",
+  "category": "ui-state",
+  "trigger": "An item changes only state flags such as disabled or skipped while keeping its identity.",
+  "guard_missing": "Change-detection signature omits state flags that affect the rendered tree.",
+  "root_cause": "Change-detection signature omits state flags like disabled or skipped, so toggling them skips the UI refresh.",
+  "example": "Switching a test to skipped keeps the same path and title signature, skipping the UI refresh.",
+  "fix_example": "Include all state flags affecting tree rendering in the change-detection signature.",
+  "trap": "The downstream builder ignores those state flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gemini-testing/html-reporter",
+    "pr_number": 804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KuznetsovRoman (MIT); verbatim comment not stored. Source: https://github.com/gemini-testing/html-reporter/pull/804#discussion_r3980773691 at lib/gui/tool-runner/index.ts:212.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-pipeline-retries-non-idempotent-post",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-pipeline-retries-non-idempotent-post",
+  "category": "api-contract",
+  "trigger": "Shared HTTP retry pipeline retries 5xx responses on a non-idempotent POST creation endpoint.",
+  "guard_missing": "No idempotency key or per-request opt-out disabling retries for non-idempotent POST requests.",
+  "root_cause": "Shared retry pipeline retries 5xx on a non-idempotent POST endpoint, risking duplicate job creation.",
+  "example": "POST /jobs times out after creation and the 5xx retry creates a duplicate job.",
+  "fix_example": "Disable automatic 5xx retries for non-idempotent POST requests or attach an idempotency key.",
+  "trap": "Not a bug when the endpoint is idempotent or uses an idempotency key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MacPaw/ai-sdk-typescript",
+    "pr_number": 104,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wallwhite (MIT); verbatim comment not stored. Source: https://github.com/MacPaw/ai-sdk-typescript/pull/104#discussion_r3459293506 at src/gateway-videos.ts:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

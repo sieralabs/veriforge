@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-resource-returns-empty-nil-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-resource-returns-empty-nil-error",
+  "category": "error-handling",
+  "trigger": "A lookup function returns an empty string and nil error when no matching network exists.",
+  "guard_missing": "No non-nil error returned when the container has no network or IP address.",
+  "root_cause": "Returning an empty string and `nil` error when no network exists causes callers to treat `\"\"` as valid.",
+  "example": "Callers checking only err != nil receive an empty IP string and fail downstream.",
+  "fix_example": "Return an explicit non-nil error when the container has no network or IP information available.",
+  "trap": "When an empty string is an explicit, documented sentinel for an optional IP.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-infra-e2e",
+    "pr_number": 139,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-infra-e2e/pull/139#discussion_r2807035144 at internal/components/setup/compose_provider.go:277.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

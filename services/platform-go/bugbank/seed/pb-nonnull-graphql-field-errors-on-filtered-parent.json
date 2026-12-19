@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonnull-graphql-field-errors-on-filtered-parent",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonnull-graphql-field-errors-on-filtered-parent",
+  "category": "api-contract",
+  "trigger": "Lookup queries non-null GraphQL parent field that becomes nil under permissions",
+  "guard_missing": "Query nullable relation or separate lookup so missing parent yields not-found",
+  "root_cause": "Querying non-null GraphQL parent field fails when permission filter returns nil",
+  "example": "Direct feed-version grant without parent permission triggers non-null GraphQL 500 error",
+  "fix_example": "Query nullable relation or separate lookup so missing parent yields not-found",
+  "trap": "Permission model guarantees child access always includes parent access",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interline-io/transitland-lib",
+    "pr_number": 749,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/interline-io/transitland-lib/pull/749#discussion_r3985544705 at server/rest/feed_version_download.go:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

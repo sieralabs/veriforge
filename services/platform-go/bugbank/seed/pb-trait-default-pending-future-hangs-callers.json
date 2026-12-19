@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trait-default-pending-future-hangs-callers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "trait-default-pending-future-hangs-callers",
+  "category": "concurrency",
+  "trigger": "Default async trait method awaits `pending()` instead of returning an error.",
+  "guard_missing": "Require the trait method or return an unsupported-operation error by default.",
+  "root_cause": "Default async method awaits `pending()`, hanging callers when implementations omit it.",
+  "example": "Implementer overrides `next()` but inherits `next_revocation()` awaiting `pending()`, deadlocking callers.",
+  "fix_example": "Make the trait method required or return an explicit unsupported-operation error.",
+  "trap": "Trait is sealed and all implementations are known to override it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitdriftlabs/blob-stream",
+    "pr_number": 134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitdriftlabs/blob-stream/pull/134#discussion_r4363534157 at blob-stream-consumer/src/iterator/api.rs:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

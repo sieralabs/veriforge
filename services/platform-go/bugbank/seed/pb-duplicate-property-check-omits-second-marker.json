@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-property-check-omits-second-marker",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duplicate-property-check-omits-second-marker",
+  "category": "api-contract",
+  "trigger": "Type guard checks same property twice with `in` without checking null or second marker.",
+  "guard_missing": "Object/non-null guard and checking both distinct marker properties.",
+  "root_cause": "Type guard checks `INTERNAL_START_PROPERTY` twice without guarding `null`/primitives or checking `INTERNAL_END_PROPERTY`.",
+  "example": "Predicate returns PROP_A in obj && PROP_A in obj, missing PROP_B, throwing on primitives.",
+  "fix_example": "Guard `typeof obj === 'object' && obj !== null` and check both `START` and `END`.",
+  "trap": "When the second property is intentionally optional and not part of invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bioleyl/jadis",
+    "pr_number": 20,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/bioleyl/jadis/pull/20#discussion_r2750970638 at packages/core/src/helpers/component.helper.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

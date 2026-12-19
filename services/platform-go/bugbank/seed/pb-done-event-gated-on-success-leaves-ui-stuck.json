@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-done-event-gated-on-success-leaves-ui-stuck",
+  "bank": "production",
+  "language": "Go",
+  "class": "done-event-gated-on-success-leaves-ui-stuck",
+  "category": "ui-state",
+  "trigger": "Command handler emits completion event only on err == nil.",
+  "guard_missing": "Always emit completion event with success flag to clear running state.",
+  "root_cause": "Guarding Done behind cmdErr == nil leaves frontend isRunning stuck true on failure.",
+  "example": "Guarding SendToSession(Done) with cmdErr == nil leaves frontend isRunning stuck true.",
+  "fix_example": "Unconditionally emit Done with Success: cmdErr == nil before returning cmdErr to clear UI state.",
+  "trap": "Error path emits separate terminal error event treated as completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hrygo/hotplex",
+    "pr_number": 626,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hotplex-ai (Apache-2.0); verbatim comment not stored. Source: https://github.com/hrygo/hotplex/pull/626#discussion_r3342689027 at internal/gateway/worker_cmds.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

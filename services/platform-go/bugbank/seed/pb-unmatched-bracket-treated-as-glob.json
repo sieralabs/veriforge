@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmatched-bracket-treated-as-glob",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmatched-bracket-treated-as-glob",
+  "category": "api-contract",
+  "trigger": "A glob detector checks whether a path contains any character from `*?[`.",
+  "guard_missing": "Validation that `[` has a matching closing `]` with non-empty content is missing.",
+  "root_cause": "strings.ContainsAny(path, \"*?[\") treats any unmatched [ as a glob metacharacter instead of a literal character.",
+  "example": "A literal path like `app[1].log` is misclassified as a glob pattern instead of a file.",
+  "fix_example": "Return true for * or ?, or for [ only when a non-empty matching ] follows.",
+  "trap": "The caller intends `[` without `]` to be rejected or treated as a glob.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-infra-e2e",
+    "pr_number": 142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-infra-e2e/pull/142#discussion_r3004887272 at internal/components/collector/kind.go:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

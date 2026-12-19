@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-followup-op-unregistered-from-active-cancel",
+  "bank": "production",
+  "language": "Go",
+  "class": "followup-op-unregistered-from-active-cancel",
+  "category": "concurrency",
+  "trigger": "Follow-up operation is not registered with active-operation cancel handle before returning.",
+  "guard_missing": "Registering follow-up cancel function in active slot and clearing conditionally.",
+  "root_cause": "Follow-up operation is unregistered in daemon's active cancel handle, so stop or replace cannot abort it.",
+  "example": "Daemon starts secondary login wait without updating active cancel handle; stop cannot abort it.",
+  "fix_example": "Register follow-up context cancel func in s.actCancel and clear it only if it still owns the slot.",
+  "trap": "Follow-up operation inherits an already-cancelled parent context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzro/openzro",
+    "pr_number": 231,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klinux (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/openzro/openzro/pull/231#discussion_r4340085666 at client/server/peer_login_mfa.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

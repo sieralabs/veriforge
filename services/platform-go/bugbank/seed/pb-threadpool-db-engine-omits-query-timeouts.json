@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-threadpool-db-engine-omits-query-timeouts",
+  "bank": "production",
+  "language": "Python",
+  "class": "threadpool-db-engine-omits-query-timeouts",
+  "category": "resource-lifecycle",
+  "trigger": "Sync DB engine runs in async threadpool without query or pool timeouts.",
+  "guard_missing": "Configure statement_timeout, pool_timeout, and TCP keepalives, or use async engine.",
+  "root_cause": "Sync DB engine in async threadpool lacks timeouts, blocking workers on hung queries.",
+  "example": "API wraps sync SQLAlchemy engine in run_in_threadpool without timeouts, exhausting workers.",
+  "fix_example": "Configure statement_timeout, pool_timeout, and TCP keepalives on engine, or use create_async_engine with cancellation.",
+  "trap": "Not a bug when DB driver or server enforces short timeouts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ooni/backend",
+    "pr_number": 1336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aagbsn (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ooni/backend/pull/1336#discussion_r4665830847 at ooniapi/common/src/common/apiauth/tokens.py:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

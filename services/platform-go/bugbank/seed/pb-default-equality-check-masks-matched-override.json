@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-equality-check-masks-matched-override",
+  "bank": "production",
+  "language": "Go",
+  "class": "default-equality-check-masks-matched-override",
+  "category": "api-contract",
+  "trigger": "Looping over fields to find an override, then checking equality against the default.",
+  "guard_missing": "Track override discovery with a boolean flag instead of comparing against initial value.",
+  "root_cause": "Fallback checks equality against initial default name, overwriting an external override matching it.",
+  "example": "Loop selects override matching default name, then default-equality check overwrites it with fallback.",
+  "fix_example": "Track foundExternal := true in the loop and fall back only when !foundExternal.",
+  "trap": "Not a bug when the override value can never equal the initial default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PDOK/gokoala",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PDOK/gokoala/pull/499#discussion_r4284131888 at internal/ogc/features/datasources/common/common.go:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

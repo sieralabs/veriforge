@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-lock-expiry",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-skips-lock-expiry",
+  "category": "concurrency",
+  "trigger": "Sequential state persistence before lock release returns early when the first write fails",
+  "guard_missing": "No atomic transaction or pipeline grouping state update and lock expiry together",
+  "root_cause": "Returning early on `store_nonce` failure skips `set_ex`, leaving the lock without its cooldown expiry.",
+  "example": "Awaiting state persistence with early return before setting lock cooldown skips lock expiry on error",
+  "fix_example": "Execute `store_nonce` and `set_ex` together in an atomic Redis pipeline so both succeed or fail.",
+  "trap": "When the lock is automatically released or expired by a separate mechanism on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "avnu-labs/paymaster",
+    "pr_number": 95,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by florian-bellotti (GPL-3.0); verbatim comment not stored. Source: https://github.com/avnu-labs/paymaster/pull/95#discussion_r4292799991 at crates/paymaster-relayer/src/lock/shared/lock.rs:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

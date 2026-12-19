@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-directory-glob-reincludes-excluded-sibling-files",
+  "bank": "production",
+  "language": "Go",
+  "class": "directory-glob-reincludes-excluded-sibling-files",
+  "category": "api-contract",
+  "trigger": "A filtered file walker collects parent directories and globs all matching files inside.",
+  "guard_missing": "Pass the exact filtered file list instead of re-globbing each parent directory.",
+  "root_cause": "Collecting parent directories from a filtered walk and globbing them re-includes excluded sibling files.",
+  "example": "Collecting directories of included proto files and running *.proto glob passes excluded siblings.",
+  "fix_example": "Pass the exact filtered file list directly instead of re-globbing each parent directory.",
+  "trap": "When every directory containing an included file has no excluded sibling files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "temporalio/api-go",
+    "pr_number": 336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stephanos (MIT); verbatim comment not stored. Source: https://github.com/temporalio/api-go/pull/336#discussion_r4674573260 at cmd/protogen/main.go:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

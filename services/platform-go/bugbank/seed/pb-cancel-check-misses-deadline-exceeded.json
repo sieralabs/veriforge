@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-check-misses-deadline-exceeded",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancel-check-misses-deadline-exceeded",
+  "category": "error-handling",
+  "trigger": "Error mapper checks ctx.Err() == context.Canceled, converting context.DeadlineExceeded into a generic error",
+  "guard_missing": "Check ctx.Err() != nil so both cancellation and deadline expiration are preserved",
+  "root_cause": "Checking ctx.Err() == context.Canceled converts context.DeadlineExceeded into a generic database error.",
+  "example": "A timed-out database query has DeadlineExceeded replaced by a generic database error string",
+  "fix_example": "Check ctx.Err() != nil so both cancellation and deadline expiration preserve the context error.",
+  "trap": "Callers intentionally treat timeouts as opaque internal database errors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interline-io/transitland-lib",
+    "pr_number": 801,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/interline-io/transitland-lib/pull/801#discussion_r4264561575 at server/finders/dbfinder/finder.go:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

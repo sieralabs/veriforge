@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-distro-config-precedence-overrides-etc",
+  "bank": "production",
+  "language": "Python",
+  "class": "distro-config-precedence-overrides-etc",
+  "category": "api-contract",
+  "trigger": "A config loader checks the distribution default path before the user override path",
+  "guard_missing": "No precedence check preferring /etc over /usr/etc when resolving configuration files",
+  "root_cause": "Config loader checks distribution default path before /etc, preventing local administrator overrides from taking effect.",
+  "example": "The loader picks /usr/etc/app.conf first so user overrides in /etc/app.conf are never read",
+  "fix_example": "Check /etc/app.conf first and fall back to /usr/etc/app.conf only if missing.",
+  "trap": "Not a bug when the distribution path is intentionally authoritative over local overrides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OSInside/kiwi",
+    "pr_number": 2979,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jsrain (GPL-3.0); verbatim comment not stored. Source: https://github.com/OSInside/kiwi/pull/2979#discussion_r3027186310 at kiwi/runtime_config.py:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-public-interface-changed-to-intersection-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "public-interface-changed-to-intersection-type",
+  "category": "api-contract",
+  "trigger": "An exported TypeScript interface is replaced by a type intersected with a union",
+  "guard_missing": "Keep the public type as an extendable interface and nest union props",
+  "root_cause": "Replacing an exported TypeScript interface with an intersection of a union type breaks downstream `interface extends` declarations.",
+  "example": "Changing exported Props from interface to type A & B breaks downstream interface extends",
+  "fix_example": "Keep the public type as an extendable `interface` and nest union properties under an optional field.",
+  "trap": "When the type is internal and not part of the public API.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigcommerce/big-design",
+    "pr_number": 1862,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chanceaclark (NOASSERTION); verbatim comment not stored. Source: https://github.com/bigcommerce/big-design/pull/1862#discussion_r3597058647 at packages/big-design/src/components/StatefulTree/StatefulTree.tsx:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

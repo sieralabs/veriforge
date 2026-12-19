@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-body-presence-check-blocks-uncommitted-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "body-presence-check-blocks-uncommitted-retry",
+  "category": "data-integrity",
+  "trigger": "Entry point skips processing when body exists even without a commit marker",
+  "guard_missing": "Check commit status instead of body presence before skipping retry",
+  "root_cause": "Entry points skip processing when block body exists, preventing retry of uncommitted blocks after a crash.",
+  "example": "A crash after writing body data blocks all future peer retries",
+  "fix_example": "Check block commit status instead of body presence before skipping incoming block processing.",
+  "trap": "Body write and commit marker are persisted atomically together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "QuarkChain/goquarkchain",
+    "pr_number": 689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qzhodl (LGPL-3.0); verbatim comment not stored. Source: https://github.com/QuarkChain/goquarkchain/pull/689#discussion_r3504134302 at cluster/shard/api_backend.go:370. Merged near-duplicate pattern: Generalized pattern from public PR review comment by qzhodl (LGPL-3.0); verbatim comment not stored. Source: https://github.com/QuarkChain/goquarkchain/pull/689#discussion_r3491108004 at cluster/shard/api_backend.go:505.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

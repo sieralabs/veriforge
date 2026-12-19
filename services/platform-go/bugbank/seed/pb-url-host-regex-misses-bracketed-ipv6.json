@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-host-regex-misses-bracketed-ipv6",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-host-regex-misses-bracketed-ipv6",
+  "category": "api-contract",
+  "trigger": "URL host regex matches only hostnames and IPv4, skipping bracketed IPv6.",
+  "guard_missing": "Matching bracketed IPv6 literals in host pattern or using standard URL parser.",
+  "root_cause": "URL host regex only matches alphanumeric labels and dots, so bracketed IPv6 literals are skipped.",
+  "example": "Rewriting https://[fd00::1]:6443 with alphanumeric host regex leaves IPv6 literal unredacted.",
+  "fix_example": "Extend host regex to match bracketed IPv6 literals like \\[[0-9a-fA-F:]+\\] or parse URLs with net/url.",
+  "trap": "System only supports IPv4 or domain-name hosts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "phenixblue/k8shark",
+    "pr_number": 355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/phenixblue/k8shark/pull/355#discussion_r3902056900 at internal/anonymize/urlmatch.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

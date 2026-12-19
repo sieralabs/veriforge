@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abort-signal-listener-not-cleaned-up",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "abort-signal-listener-not-cleaned-up",
+  "category": "resource-lifecycle",
+  "trigger": "Helper combines AbortSignals via addEventListener without removing listeners on abort",
+  "guard_missing": "Use once option or removeEventListener cleanup when either signal aborts",
+  "root_cause": "Attaching abort listeners without once or cleanup leaks controller references after abort.",
+  "example": "withTimeout attaches abort listeners to both signals without cleanup, leaking controllers",
+  "fix_example": "return AbortSignal.any(signal ? [signal, AbortSignal.timeout(t)] : [AbortSignal.timeout(t)])",
+  "trap": "AbortSignal.any is used or listeners are removed on abort.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalfabrik/integreat-app",
+    "pr_number": 4563,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by steffenkleinle (NOASSERTION); verbatim comment not stored. Source: https://github.com/digitalfabrik/integreat-app/pull/4563#discussion_r4823322050 at shared/src/api/endpoints/analyzeBescheid.ts:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-previous-task-cancelled-after-replacement-publish",
+  "bank": "production",
+  "language": "Python",
+  "class": "previous-task-cancelled-after-replacement-publish",
+  "category": "concurrency",
+  "trigger": "A previous async task completes while a replacement write is running.",
+  "guard_missing": "The previous task is cancelled only after the replacement has already published.",
+  "root_cause": "Cancelling the previous async task only after the synchronous replacement publishes allows the old task to overwrite it.",
+  "example": "A pending preview upload finishes during synchronous retry and overwrites the final payload.",
+  "fix_example": "Cancel or drain the previous task before starting the synchronous replacement write.",
+  "trap": "Not a bug if tasks are serialized by a lock or write to disjoint targets.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shadygm/Lichtfeld-Densification-Plugin",
+    "pr_number": 57,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/shadygm/Lichtfeld-Densification-Plugin/pull/57#discussion_r4644414578 at panels/densification/transfer.py:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-server-omits-graceful-shutdown-and-cancel",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-server-omits-graceful-shutdown-and-cancel",
+  "category": "resource-lifecycle",
+  "trigger": "Server exits on signal without calling Shutdown or canceling root context",
+  "guard_missing": "Missing http.Server.Shutdown call and root context cancellation before exit",
+  "root_cause": "Exiting on signal without Shutdown or root context cancellation aborts in-flight requests and leaks handlers.",
+  "example": "`<-done; return` aborts in-flight requests and sends new requests to closed handlers",
+  "fix_example": "Call `server.Shutdown(ctx)` with a timeout and cancel the root context on exit to drain requests.",
+  "trap": "Not a bug when http.Server.Shutdown drains requests and cancels root context on exit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "veraison/services",
+    "pr_number": 537,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atulfj (Apache-2.0); verbatim comment not stored. Source: https://github.com/veraison/services/pull/537#discussion_r4735006718 at cmd/provisioning-service/main.go:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

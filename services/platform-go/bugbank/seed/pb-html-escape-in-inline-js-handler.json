@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-html-escape-in-inline-js-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "html-escape-in-inline-js-handler",
+  "category": "security",
+  "trigger": "Untrusted data is HTML-escaped and interpolated into a JS string inside inline onclick.",
+  "guard_missing": "Avoid inline event handlers; attach listeners via DOM APIs or JSON-encode in data-* attributes.",
+  "root_cause": "HTML-escaping inside an inline onclick attribute decodes back to quotes before JS parses, enabling XSS.",
+  "example": "Interpolating escapeHtml(val) into onclick=\"fn('${...}')\" allows breaking out of the JS string.",
+  "fix_example": "Create the button via DOM APIs and attach a click listener instead of inline onclick interpolation.",
+  "trap": "The interpolated value is strictly validated as a safe integer or fixed enum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SteamServerUI/StationeersServerUI",
+    "pr_number": 169,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SteamServerUI/StationeersServerUI/pull/169#discussion_r3334741093 at UIMod/onboard_bundled/assets/js/slp.js:467. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SteamServerUI/StationeersServerUI/pull/167#discussion_r3329987529 at UIMod/onboard_bundled/assets/js/slp.js:456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

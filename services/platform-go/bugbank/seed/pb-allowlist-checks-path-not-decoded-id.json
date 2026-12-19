@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-allowlist-checks-path-not-decoded-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "allowlist-checks-path-not-decoded-id",
+  "category": "security",
+  "trigger": "An allowlist validates a URL path segment while dispatch uses a decoded resource ID",
+  "guard_missing": "Verify the decoded ID provider matches the path segment and the allowlist",
+  "root_cause": "Allowlist validates only the URL path provider segment while backend dispatch uses the unvalidated decoded connector ID.",
+  "example": "Pairing an allowed provider path with a disallowed connectorID bypasses the 404 guard",
+  "fix_example": "Validate that the decoded `connectorID` provider matches the path segment and is in the allowed set.",
+  "trap": "When the decoded ID is guaranteed to match or is derived from the validated segment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "formancehq/payments",
+    "pr_number": 755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NumaryBot (NOASSERTION); verbatim comment not stored. Source: https://github.com/formancehq/payments/pull/755#discussion_r3622808998 at internal/api/v2/handler_connectors_webhooks.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

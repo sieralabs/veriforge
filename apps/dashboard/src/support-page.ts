@@ -304,7 +304,7 @@ export function mountSupportPage(
     el('h2', 'Report a missed finding or contact engineering support'),
     el(
       'p',
-      'Confirmed misses help grow Veriforge’s 7,858-pattern Self-Learning Bug Bank once adjudicated by operators.',
+      'Confirmed misses help grow Veriforge’s 8,142-pattern Self-Learning Bug Bank once adjudicated by operators.',
     ),
   )
 

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-ipv4-loopback-misses-ipv6-bind",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-ipv4-loopback-misses-ipv6-bind",
+  "category": "api-contract",
+  "trigger": "An internal callback URL hardcodes 127.0.0.1 when the server binds to ::1",
+  "guard_missing": "Select the loopback host from trusted listener configuration including [::1] for IPv6",
+  "root_cause": "Internal callback URL hardcodes `127.0.0.1`, failing to reach the server when bound to IPv6 `::1`.",
+  "example": "Connecting to http://127.0.0.1 fails when Flask is bound to FLASK_RUN_HOST=::1",
+  "fix_example": "Select the loopback host from trusted listener configuration, using `[::1]` for IPv6 binds.",
+  "trap": "When the server is guaranteed to listen on IPv4 loopback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "savoirfairelinux/vulnscout",
+    "pr_number": 678,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfl-pe-sync (unknown); verbatim comment not stored. Source: https://github.com/savoirfairelinux/vulnscout/pull/678#discussion_r4786860996 at src/routes/agent.py:173.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removing-derivative-drops-public-new-method",
+  "bank": "production",
+  "language": "Rust",
+  "class": "removing-derivative-drops-public-new-method",
+  "category": "api-contract",
+  "trigger": "Replacing derivative Default(new = \"true\") with std derive(Default) removes the public new() method.",
+  "guard_missing": "Provide an explicit pub fn new() delegating to Default::default() on the public type.",
+  "root_cause": "Replacing derivative's new = \"true\" with std::default::Default removes the public new() constructor.",
+  "example": "Removing derivative macro from a public struct breaks external callers invoking Type::new().",
+  "fix_example": "Add an explicit pub fn new() -> Self { Self::default() } method on the public struct.",
+  "trap": "Not a bug when the type is crate-private or never had a public new() constructor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CosmWasm/cw-multi-test",
+    "pr_number": 214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jawoznia (Apache-2.0); verbatim comment not stored. Source: https://github.com/CosmWasm/cw-multi-test/pull/214#discussion_r1773237325 at src/custom_handler.rs:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

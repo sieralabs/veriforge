@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-boxed-any-coerced-to-dyn-any-directly",
+  "bank": "production",
+  "language": "Rust",
+  "class": "boxed-any-coerced-to-dyn-any-directly",
+  "category": "error-handling",
+  "trigger": "Passing a reference to Box<dyn Any> where &dyn Any is expected.",
+  "guard_missing": "Dereference the Box with &* or as_ref() before coercing to &dyn Any.",
+  "root_cause": "Passing &Box<dyn Any> coerces to &dyn Any of the Box rather than its inner payload.",
+  "example": "Downcasting &panic checks for Box instead of the inner string payload.",
+  "fix_example": "Dereference the Box with as_ref() or &* before coercing to &dyn Any.",
+  "trap": "When the argument is already dereferenced via as_ref() or &* before coercion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tetratelabs/built-on-envoy",
+    "pr_number": 735,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nacx (Apache-2.0); verbatim comment not stored. Source: https://github.com/tetratelabs/built-on-envoy/pull/735#discussion_r4626606908 at extensions/switchyard/src/filter.rs:417.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
