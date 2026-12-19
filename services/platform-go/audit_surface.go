@@ -91,6 +91,7 @@ type deterministicAuditFinding struct {
 const (
 	maxSurfaceEntryPoints       = 250
 	maxAccessControlHitsPerKind = 250
+	maxIndexedPHPFunctions      = 2000
 	maxSurfaceSnippetChars      = 240
 	maxAuditDiffContextChars    = 16384
 )
@@ -151,11 +152,17 @@ var (
 )
 
 type phpFunctionInfo struct {
-	name      string
-	file      string
-	startLine int
-	endLine   int
-	body      string
+	name           string
+	file           string
+	startLine      int
+	endLine        int
+	capChecks      []string
+	nonceChecks    []string
+	hasAuthFlow    bool
+	hasIsAdmin     bool
+	hasAdminCap    bool
+	hasStateChange bool
+	hasReturnTrue  bool
 }
 
 func auditEcosystemForFile(path, content string) string {
@@ -243,13 +250,17 @@ func extractPHPHandlerName(raw string) string {
 
 func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 	index := make(map[string][]phpFunctionInfo)
+	indexedTotal := 0
 	for _, f := range files {
+		if indexedTotal >= maxIndexedPHPFunctions {
+			break
+		}
 		ext := strings.ToLower(filepath.Ext(f.Path))
 		if ext != ".php" && ext != ".phtml" && ext != ".inc" {
 			continue
 		}
 		lines := strings.Split(f.Content, "\n")
-		for i := 0; i < len(lines); i++ {
+		for i := 0; i < len(lines) && indexedTotal < maxIndexedPHPFunctions; i++ {
 			m := phpFunctionDefRe.FindStringSubmatch(lines[i])
 			if m == nil {
 				continue
@@ -263,8 +274,15 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 			if limit > len(lines) {
 				limit = len(lines)
 			}
+			var info phpFunctionInfo
+			info.name = name
+			info.file = f.Path
+			info.startLine = start + 1
+			capSeen := make(map[string]bool)
+			nonceSeen := make(map[string]bool)
 			for j := i; j < limit; j++ {
-				for _, ch := range lines[j] {
+				line := lines[j]
+				for _, ch := range line {
 					if ch == '{' {
 						depth++
 						sawBrace = true
@@ -272,19 +290,47 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 						depth--
 					}
 				}
+				if len(info.capChecks) < 5 {
+					for _, hit := range wpCapabilityCheckRe.FindAllString(line, -1) {
+						cleaned := sanitizeSurfaceSnippet(hit)
+						if cleaned != "" && !capSeen[cleaned] && len(info.capChecks) < 5 {
+							capSeen[cleaned] = true
+							info.capChecks = append(info.capChecks, cleaned)
+						}
+					}
+				}
+				if len(info.nonceChecks) < 5 {
+					for _, hit := range wpNonceCheckRe.FindAllString(line, -1) {
+						cleaned := sanitizeSurfaceSnippet(hit)
+						if cleaned != "" && !nonceSeen[cleaned] && len(info.nonceChecks) < 5 {
+							nonceSeen[cleaned] = true
+							info.nonceChecks = append(info.nonceChecks, cleaned)
+						}
+					}
+				}
+				if !info.hasAuthFlow && wpAuthFlowRe.MatchString(line) {
+					info.hasAuthFlow = true
+				}
+				if !info.hasIsAdmin && wpIsAdminCheckRe.MatchString(line) {
+					info.hasIsAdmin = true
+				}
+				if !info.hasAdminCap && wpAdminCapsRe.MatchString(line) {
+					info.hasAdminCap = true
+				}
+				if !info.hasStateChange && phpWPStateChangeRe.MatchString(line) {
+					info.hasStateChange = true
+				}
+				if !info.hasReturnTrue && strings.Contains(strings.ToLower(line), "return true") {
+					info.hasReturnTrue = true
+				}
 				end = j
 				if sawBrace && depth <= 0 {
 					break
 				}
 			}
-			body := strings.Join(lines[start:end+1], "\n")
-			index[strings.ToLower(name)] = append(index[strings.ToLower(name)], phpFunctionInfo{
-				name:      name,
-				file:      f.Path,
-				startLine: start + 1,
-				endLine:   end + 1,
-				body:      body,
-			})
+			info.endLine = end + 1
+			index[strings.ToLower(name)] = append(index[strings.ToLower(name)], info)
+			indexedTotal++
 		}
 	}
 	return index
@@ -582,9 +628,9 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 					if fn, ok := findPHPFunction(phpFuncs, handler, f.Path); ok {
 						fnInfo = fn
 						hasFn = true
-						capChecks = extractUniqueMatches(wpCapabilityCheckRe, fn.body, 5)
-						nonceChecks = extractUniqueMatches(wpNonceCheckRe, fn.body, 5)
-						if wpAuthFlowRe.MatchString(fn.body) {
+						capChecks = append([]string(nil), fn.capChecks...)
+						nonceChecks = append([]string(nil), fn.nonceChecks...)
+						if fn.hasAuthFlow {
 							authGuards = append(authGuards, "wp_auth_flow")
 						}
 						if len(nonceChecks) == 0 {
@@ -593,11 +639,15 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 						if !strings.HasSuffix(kind, "nopriv") && len(capChecks) == 0 {
 							missingGuards = append(missingGuards, "missing_capability_check")
 						}
-						if wpIsAdminCheckRe.MatchString(fn.body) && len(capChecks) == 0 {
+						if fn.hasIsAdmin && len(capChecks) == 0 {
 							missingGuards = append(missingGuards, "is_admin_is_not_authorization")
 						}
 						if !strings.HasSuffix(kind, "nopriv") {
-							exposure = classifyExposureFromText(exposure, fn.body, capChecks, authGuards)
+							if fn.hasAdminCap {
+								exposure = AuditExposureAdmin
+							} else {
+								exposure = classifyExposureFromText(exposure, "", capChecks, authGuards)
+							}
 						}
 					}
 					setFileExposure(f.Path, exposure)
@@ -620,7 +670,7 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 					})
 					// Emit deterministic finding if handler performs state-changing
 					// operations without capability/nonce guards.
-					if hasFn && phpWPStateChangeRe.MatchString(fnInfo.body) && len(nonceChecks) == 0 && len(capChecks) == 0 {
+					if hasFn && fnInfo.hasStateChange && len(nonceChecks) == 0 && len(capChecks) == 0 {
 						sev := "high"
 						if exposure == AuditExposureUnauthenticated {
 							sev = "critical"
@@ -668,13 +718,15 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 						} else {
 							permFnName := extractPHPHandlerName(permExpr)
 							if pfn, ok := findPHPFunction(phpFuncs, permFnName, f.Path); ok {
-								capChecks = extractUniqueMatches(wpCapabilityCheckRe, pfn.body, 5)
-								nonceChecks = extractUniqueMatches(wpNonceCheckRe, pfn.body, 5)
-								if len(capChecks) > 0 {
-									exposure = classifyExposureFromText(AuditExposureAuthenticated, pfn.body, capChecks, authGuards)
-								} else if wpAuthFlowRe.MatchString(pfn.body) {
+								capChecks = append([]string(nil), pfn.capChecks...)
+								nonceChecks = append([]string(nil), pfn.nonceChecks...)
+								if pfn.hasAdminCap {
+									exposure = AuditExposureAdmin
+								} else if len(capChecks) > 0 {
+									exposure = classifyExposureFromText(AuditExposureAuthenticated, "", capChecks, authGuards)
+								} else if pfn.hasAuthFlow {
 									exposure = AuditExposureAuthenticated
-								} else if strings.Contains(strings.ToLower(pfn.body), "return true") {
+								} else if pfn.hasReturnTrue {
 									exposure = AuditExposureUnauthenticated
 									missingGuards = append(missingGuards, "permissive_rest_permission_callback")
 								} else {
@@ -686,8 +738,8 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 						}
 					}
 					if fn, ok := findPHPFunction(phpFuncs, handler, f.Path); ok {
-						capChecks = appendUniqueStrings(capChecks, extractUniqueMatches(wpCapabilityCheckRe, fn.body, 5))
-						nonceChecks = appendUniqueStrings(nonceChecks, extractUniqueMatches(wpNonceCheckRe, fn.body, 5))
+						capChecks = appendUniqueStrings(capChecks, fn.capChecks)
+						nonceChecks = appendUniqueStrings(nonceChecks, fn.nonceChecks)
 						setFileExposure(fn.file, exposure)
 					}
 					setFileExposure(f.Path, exposure)
@@ -725,8 +777,8 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 					handler := extractPHPHandlerName(m[2])
 					var capChecks, nonceChecks []string
 					if fn, ok := findPHPFunction(phpFuncs, handler, f.Path); ok {
-						capChecks = extractUniqueMatches(wpCapabilityCheckRe, fn.body, 5)
-						nonceChecks = extractUniqueMatches(wpNonceCheckRe, fn.body, 5)
+						capChecks = append([]string(nil), fn.capChecks...)
+						nonceChecks = append([]string(nil), fn.nonceChecks...)
 						setFileExposure(fn.file, AuditExposureUnauthenticated)
 					}
 					setFileExposure(f.Path, AuditExposureUnauthenticated)

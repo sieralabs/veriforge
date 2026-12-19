@@ -140,6 +140,7 @@ type auditStoredRecord struct {
 	TerminalCitDrop   *int             `json:"terminal_citations_dropped,omitempty"`
 	TerminalBugBank   *BugBankMetadata `json:"terminal_bug_bank,omitempty"`
 	TerminalWarnings  []string         `json:"terminal_warnings,omitempty"`
+	diskDirty         bool
 }
 
 type authenticatedAuditActor struct {
@@ -169,6 +170,7 @@ type auditService struct {
 	records       map[string]*auditStoredRecord
 	quotaMu       sync.Mutex
 	quotaInFly    map[string]int
+	quotaFallback map[string]int
 }
 
 func auditRateLimitFromEnv() (int, time.Duration) {
@@ -205,16 +207,17 @@ func newAuditService(
 ) *auditService {
 	limit, window := auditRateLimitFromEnv()
 	svc := &auditService{
-		orchestrator: o,
-		authorizer:   authorizer,
-		openReviews:  openReviews,
-		userAccounts: userAccounts,
-		limiter:      newIPRateLimiter(limit, window),
-		allowlist:    openRateAllowlistFromEnv(),
-		storeDir:     auditStoreDirFromEnv(),
-		now:          func() time.Time { return time.Now().UTC() },
-		records:      make(map[string]*auditStoredRecord),
-		quotaInFly:   make(map[string]int),
+		orchestrator:  o,
+		authorizer:    authorizer,
+		openReviews:   openReviews,
+		userAccounts:  userAccounts,
+		limiter:       newIPRateLimiter(limit, window),
+		allowlist:     openRateAllowlistFromEnv(),
+		storeDir:      auditStoreDirFromEnv(),
+		now:           func() time.Time { return time.Now().UTC() },
+		records:       make(map[string]*auditStoredRecord),
+		quotaInFly:    make(map[string]int),
+		quotaFallback: make(map[string]int),
 	}
 	return svc
 }
@@ -578,30 +581,33 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 		}
 
 		// User accounts enforce monthly plan quota matching /v1/open/reviews.
+		// Hold quotaMu across the quota lookup and in-flight reservation so
+		// concurrent submissions cannot race past the monthly cap.
 		quotaReleased := true
 		quotaKey := ""
 		if actor.actorKind == "user" && s.userAccounts != nil && s.userAccounts.store != nil {
 			quotaKey = actor.userID + ":" + s.now().UTC().Format("2006-01")
+			s.quotaMu.Lock()
 			used, limit, plan, qerr := s.userAccounts.store.monthlyReviewQuota(actor.userID)
 			if qerr != nil {
+				s.quotaMu.Unlock()
 				log.Printf("veriforge platform: audit monthly quota lookup failed for user %s: %s", sanitizeForLog(actor.userID), sanitizeForLog(qerr.Error()))
 				writeError(w, http.StatusServiceUnavailable, "quota_unavailable", "could not verify monthly plan quota")
 				return
 			}
 			if limit > 0 {
-				s.quotaMu.Lock()
 				if s.quotaInFly == nil {
 					s.quotaInFly = make(map[string]int)
 				}
-				if used+s.quotaInFly[quotaKey] >= limit {
+				if used+s.quotaInFly[quotaKey]+s.quotaFallback[quotaKey] >= limit {
 					s.quotaMu.Unlock()
 					writeError(w, http.StatusTooManyRequests, "monthly_quota_exceeded", "monthly review quota exceeded for "+plan+" plan")
 					return
 				}
 				s.quotaInFly[quotaKey]++
-				s.quotaMu.Unlock()
 				quotaReleased = false
 			}
+			s.quotaMu.Unlock()
 		}
 		releaseUserQuota := func() {
 			if !quotaReleased && quotaKey != "" {
@@ -692,7 +698,9 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 		s.saveRecord(rec)
 
 		// Record usage for user accounts on accepted submission so audits share the
-		// exact same monthly plan quota accounting as review submissions.
+		// exact same monthly plan quota accounting as review submissions. If durable
+		// upsert fails transiently, preserve the usage count in quotaFallback so
+		// the monthly cap still holds for this process lifetime.
 		if actor.actorKind == "user" && s.userAccounts != nil && s.userAccounts.store != nil {
 			if _, upsertErr := s.userAccounts.store.upsertReview(actor.userID, UserReviewRecord{
 				JobID:      jobID,
@@ -704,6 +712,14 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 			}); upsertErr != nil {
 				log.Printf("veriforge platform: failed to record audit usage for user %s job %s: %s",
 					sanitizeForLog(actor.userID), sanitizeJobIDForLog(jobID), sanitizeForLog(upsertErr.Error()))
+				if quotaKey != "" {
+					s.quotaMu.Lock()
+					if s.quotaFallback == nil {
+						s.quotaFallback = make(map[string]int)
+					}
+					s.quotaFallback[quotaKey]++
+					s.quotaMu.Unlock()
+				}
 			}
 		}
 		releaseUserQuota()
@@ -1123,13 +1139,18 @@ func (s *auditService) evictOldestRecordLocked() {
 func (s *auditService) saveRecord(rec *auditStoredRecord) {
 	s.mu.Lock()
 	s.evictOldestRecordLocked()
+	rec.diskDirty = s.storeDir != ""
 	s.records[rec.JobID] = rec
 	storeDir := s.storeDir
 	snap := *rec
 	s.mu.Unlock()
 
-	if storeDir != "" {
-		s.persistRecordToDisk(storeDir, &snap)
+	if storeDir != "" && s.persistRecordToDisk(storeDir, &snap) {
+		s.mu.Lock()
+		if cur, ok := s.records[rec.JobID]; ok && cur == rec && cur.TerminalStatus == snap.TerminalStatus {
+			cur.diskDirty = false
+		}
+		s.mu.Unlock()
 	}
 }
 
@@ -1164,12 +1185,23 @@ func (s *auditService) cacheTerminalOutcome(
 	rec.TerminalCitDrop = citDrop
 	rec.TerminalBugBank = cloneBugBankMetadata(bugBank)
 	rec.TerminalWarnings = append([]string(nil), warnings...)
+	if changed && s.storeDir != "" {
+		rec.diskDirty = true
+	}
+	shouldPersist := s.storeDir != "" && rec.diskDirty
 	storeDir := s.storeDir
 	snap := *rec
 	s.mu.Unlock()
 
-	if changed && storeDir != "" {
-		s.persistRecordToDisk(storeDir, &snap)
+	if shouldPersist && s.persistRecordToDisk(storeDir, &snap) {
+		s.mu.Lock()
+		if cur, ok := s.records[rec.JobID]; ok && cur == rec &&
+			cur.TerminalStatus == snap.TerminalStatus &&
+			cur.TerminalModelStat == snap.TerminalModelStat &&
+			len(cur.TerminalFindings) == len(snap.TerminalFindings) {
+			cur.diskDirty = false
+		}
+		s.mu.Unlock()
 	}
 }
 
@@ -1207,28 +1239,28 @@ func (s *auditService) loadRecord(jobID string) (*auditStoredRecord, bool) {
 	return &loaded, true
 }
 
-func (s *auditService) persistRecordToDisk(storeDir string, rec *auditStoredRecord) {
+func (s *auditService) persistRecordToDisk(storeDir string, rec *auditStoredRecord) bool {
 	if !auditJobIDPattern.MatchString(rec.JobID) {
-		return
+		return false
 	}
 	if err := os.MkdirAll(storeDir, 0o700); err != nil {
 		log.Printf("veriforge platform: audit store mkdir failed: %s", sanitizeForLog(err.Error()))
-		return
+		return false
 	}
 	data, err := json.Marshal(rec)
 	if err != nil {
 		log.Printf("veriforge platform: audit record marshal failed: %s", sanitizeForLog(err.Error()))
-		return
+		return false
 	}
 	target := filepath.Join(storeDir, rec.JobID+".json")
 	if info, err := os.Lstat(target); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		log.Printf("veriforge platform: refusing to overwrite symlink audit record %s", sanitizeJobIDForLog(rec.JobID))
-		return
+		return false
 	}
 	tmp, err := os.CreateTemp(storeDir, rec.JobID+".*.tmp")
 	if err != nil {
 		log.Printf("veriforge platform: audit record temp file failed: %s", sanitizeForLog(err.Error()))
-		return
+		return false
 	}
 	tmpPath := tmp.Name()
 	cleanup := true
@@ -1240,25 +1272,26 @@ func (s *auditService) persistRecordToDisk(storeDir string, rec *auditStoredReco
 	if err := tmp.Chmod(0o600); err != nil {
 		log.Printf("veriforge platform: audit record chmod failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		_ = tmp.Close()
-		return
+		return false
 	}
 	if _, err := tmp.Write(data); err != nil {
 		log.Printf("veriforge platform: audit record write failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		_ = tmp.Close()
-		return
+		return false
 	}
 	if err := tmp.Sync(); err != nil {
 		log.Printf("veriforge platform: audit record sync failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		_ = tmp.Close()
-		return
+		return false
 	}
 	if err := tmp.Close(); err != nil {
 		log.Printf("veriforge platform: audit record close failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
-		return
+		return false
 	}
 	if err := os.Rename(tmpPath, target); err != nil {
 		log.Printf("veriforge platform: audit record rename failed: %s", sanitizeForLog(err.Error()))
-		return
+		return false
 	}
 	cleanup = false
+	return true
 }
