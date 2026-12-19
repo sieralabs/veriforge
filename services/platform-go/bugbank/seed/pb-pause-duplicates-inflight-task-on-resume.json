@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pause-duplicates-inflight-task-on-resume",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pause-duplicates-inflight-task-on-resume",
+  "category": "concurrency",
+  "trigger": "Pausing only blocks new tasks while resuming reloads persisted state and starts a duplicate.",
+  "guard_missing": "Track or cancel in-flight tasks on pause before allowing resume to spawn new ones.",
+  "root_cause": "`pause()` only blocks new tasks while `resume()` reloads persisted state and starts a duplicate in-flight task.",
+  "example": "Pausing and resuming during transaction signing prompts the user twice and submits duplicate swaps.",
+  "fix_example": "Track or cancel in-flight tasks on pause before allowing `resume()` to spawn new tasks.",
+  "trap": "Not a bug if tasks are idempotent and pause aborts in-flight work.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rango-exchange/rango-sdk",
+    "pr_number": 97,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RyukTheCoder (Apache-2.0); verbatim comment not stored. Source: https://github.com/rango-exchange/rango-sdk/pull/97#discussion_r4498061270 at packages/sdk/src/actions/execute/queue/runTask.ts:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

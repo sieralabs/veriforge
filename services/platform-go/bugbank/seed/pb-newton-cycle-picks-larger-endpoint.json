@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-newton-cycle-picks-larger-endpoint",
+  "bank": "production",
+  "language": "Rust",
+  "class": "newton-cycle-picks-larger-endpoint",
+  "category": "data-integrity",
+  "trigger": "Breaking a two-cycle in Newton iteration by always picking larger endpoint.",
+  "guard_missing": "Compare residuals of both cycle endpoints and return closer approximation.",
+  "root_cause": "Picking larger endpoint in Newton two-cycle returns less accurate rounded root.",
+  "example": "Square root iteration oscillating between two values returns less accurate larger bound.",
+  "fix_example": "When estimate increases due to rounding, compare residuals and return closer value.",
+  "trap": "Picking larger endpoint is acceptable when upper-bound rounding is explicitly required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paupino/rust-decimal",
+    "pr_number": 827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by extremeandy (MIT); verbatim comment not stored. Source: https://github.com/paupino/rust-decimal/pull/827#discussion_r4100285310 at src/maths.rs:326.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

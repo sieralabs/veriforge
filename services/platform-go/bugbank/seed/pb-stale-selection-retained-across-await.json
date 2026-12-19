@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-selection-retained-across-await",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-selection-retained-across-await",
+  "category": "concurrency",
+  "trigger": "Removal handler deletes item from collection but keeps active pointer across await.",
+  "guard_missing": "Clear active pointer before await or verify it remains in collection.",
+  "root_cause": "Removal handler retains stale active pointer across await, blocking concurrent add handler from auto-selecting reconnected device.",
+  "example": "Concurrent add handler sees removed item as still active and skips selecting reconnected item.",
+  "fix_example": "if (items.includes(current) && isPreferred(current)) { ... }",
+  "trap": "No concurrent handler reads active pointer while removal is awaiting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dart-Code/Dart-Code",
+    "pr_number": 6752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DanTupBot (MIT); verbatim comment not stored. Source: https://github.com/Dart-Code/Dart-Code/pull/6752#discussion_r4982089730 at src/shared/vscode/device_manager.ts:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

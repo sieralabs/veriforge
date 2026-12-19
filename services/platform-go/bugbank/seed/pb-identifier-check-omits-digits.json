@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-identifier-check-omits-digits",
+  "bank": "production",
+  "language": "Go",
+  "class": "identifier-check-omits-digits",
+  "category": "api-contract",
+  "trigger": "Lexer checks previous character for identifier start without digits, splitting multi-digit identifiers.",
+  "guard_missing": "Include digits in previous-character identifier check before classifying digit as number.",
+  "root_cause": "Previous-character identifier check omits digits, so multi-digit identifiers like col123 misparse as numbers.",
+  "example": "prevIsIdent excludes digits, so col123 tokenizes as col1 followed by numeric literal 23.",
+  "fix_example": "Include unicode.IsDigit in previous-character identifier check before treating a digit as a number.",
+  "trap": "Language syntax forbids digits inside unquoted identifiers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-go-compile-contrib",
+    "pr_number": 104,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by amazingakai (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-go-compile-contrib/pull/104#discussion_r4736009663 at instrumentation/github.com/jackc/pgx/v5/otelcpgx/sanitize.go:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

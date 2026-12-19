@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-keys-on-nullable-config",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "object-keys-on-nullable-config",
+  "category": "error-handling",
+  "trigger": "Object.keys is called on a parsed config section that can be null or undefined.",
+  "guard_missing": "Verify the value is a plain non-null object before calling Object.keys.",
+  "root_cause": "Calling Object.keys on a nullable config section throws a TypeError when the key is empty or null.",
+  "example": "An empty securitySchemes YAML key parses as null and throws TypeError in Object.keys.",
+  "fix_example": "Verify the value is a plain non-null object before calling Object.keys, returning early otherwise.",
+  "trap": "A prior schema validation step guarantees the section is a non-null object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Redocly/redocly-cli",
+    "pr_number": 3612,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Daryna-del (MIT); verbatim comment not stored. Source: https://github.com/Redocly/redocly-cli/pull/3612#discussion_r4974853953 at packages/core/src/rules/common/utils/undefined-security-schemes.ts:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

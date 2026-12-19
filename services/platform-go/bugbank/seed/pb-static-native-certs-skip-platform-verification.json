@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-native-certs-skip-platform-verification",
+  "bank": "production",
+  "language": "Rust",
+  "class": "static-native-certs-skip-platform-verification",
+  "category": "security",
+  "trigger": "Custom TLS config loads static roots instead of platform verification",
+  "guard_missing": "Use `rustls-platform-verifier` for dynamic OS trust and revocation checks",
+  "root_cause": "Static native roots bypass dynamic OS trust evaluation and revocation checks.",
+  "example": "Custom `CryptoProvider` loads `rustls-native-certs`, skipping macOS/Windows revocation checks.",
+  "fix_example": "Use `rustls-platform-verifier` so dynamic OS trust and revocation checks still run.",
+  "trap": "Safe on platforms without dynamic trust or with static pinning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/tough",
+    "pr_number": 940,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jmt-lab (unknown); verbatim comment not stored. Source: https://github.com/awslabs/tough/pull/940#discussion_r3359077590 at tough/src/http.rs:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

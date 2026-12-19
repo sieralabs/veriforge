@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-update-misses-awaited-race-wakeup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "state-update-misses-awaited-race-wakeup",
+  "category": "concurrency",
+  "trigger": "State setter updates pending promise or values while loop awaits Promise.race",
+  "guard_missing": "Missing wakeup completer signal to interrupt stale Promise.race",
+  "root_cause": "State setters update pending values without signaling a wakeup completer, leaving the awaited Promise.race blocked.",
+  "example": "Loop stays blocked on slow pending promise after newer URLs are set",
+  "fix_example": "Resolve and replace a wakeup completer in each setter and include it in Promise.race.",
+  "trap": "Not a bug when the pending promise is guaranteed to settle before any state update.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dart-Code/Dart-Code",
+    "pr_number": 6760,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DanTupBot (MIT); verbatim comment not stored. Source: https://github.com/Dart-Code/Dart-Code/pull/6760#discussion_r4982708060 at extensions/dart/src/extension/flutter/widget_preview/webviews.ts:406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

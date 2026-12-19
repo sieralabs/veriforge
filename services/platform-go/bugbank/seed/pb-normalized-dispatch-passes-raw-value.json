@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-normalized-dispatch-passes-raw-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "normalized-dispatch-passes-raw-value",
+  "category": "api-contract",
+  "trigger": "A router lowercases a type field for dispatch but passes the unnormalized payload to handlers.",
+  "guard_missing": "Update the forwarded payload with the normalized value before invoking the handler.",
+  "root_cause": "Router lowercases type for dispatch but passes unnormalized payload, breaking handler type checks.",
+  "example": "A message with type \"Track\" routes to track() which checks message.type === \"track\" and fails.",
+  "fix_example": "Update the forwarded payload with the normalized value before invoking the handler.",
+  "trap": "Handlers only log the original value and never branch on it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rudderlabs/rudder-transformer",
+    "pr_number": 5835,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ItsSudip (NOASSERTION); verbatim comment not stored. Source: https://github.com/rudderlabs/rudder-transformer/pull/5835#discussion_r4788164498 at src/v0/destinations/zendesk/routerTransform.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

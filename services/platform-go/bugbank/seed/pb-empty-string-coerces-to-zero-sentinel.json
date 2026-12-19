@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-coerces-to-zero-sentinel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-string-coerces-to-zero-sentinel",
+  "category": "api-contract",
+  "trigger": "An empty or whitespace-only string is passed to Number() where zero disables a feature.",
+  "guard_missing": "Rejecting blank strings before numeric conversion instead of treating Number(\"\") === 0 as valid.",
+  "root_cause": "Converting an empty string with Number('') yields 0, silently triggering the zero sentinel.",
+  "example": "A config parser converts an empty TTL string with Number(), getting 0 and silently disabling eviction.",
+  "fix_example": "Reject blank strings with trim() === '' before calling Number(...).",
+  "trap": "Safe when empty strings are rejected or defaulted before numeric conversion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "brave/brave-search-mcp-server",
+    "pr_number": 356,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/brave/brave-search-mcp-server/pull/356#discussion_r4175755220 at src/config.ts:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

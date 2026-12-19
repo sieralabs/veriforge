@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrapped-parametrize-value-accessed-as-parameterset",
+  "bank": "production",
+  "language": "Python",
+  "class": "unwrapped-parametrize-value-accessed-as-parameterset",
+  "category": "api-contract",
+  "trigger": "Iterating pytest parametrize argvalues accesses .marks without checking for ParameterSet",
+  "guard_missing": "Type check for pytest.ParameterSet or hasattr(item, \"marks\") is missing",
+  "root_cause": "Iterating parametrize argvalues accesses .marks without checking for ParameterSet, failing on raw values.",
+  "example": "Passing plain values like [1, 2] to parametrize raises AttributeError when reading parameter_set.marks.",
+  "fix_example": "Check isinstance(item, ParameterSet) or hasattr(item, \"marks\") before accessing marks.",
+  "trap": "Callers are guaranteed to wrap every parameter in pytest.param.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pytest-dev/pytest-asyncio",
+    "pr_number": 1574,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tjkuson (Apache-2.0); verbatim comment not stored. Source: https://github.com/pytest-dev/pytest-asyncio/pull/1574#discussion_r4169896318 at pytest_asyncio/plugin.py:694.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

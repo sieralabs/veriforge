@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-get-event-loop-returns-closed-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "get-event-loop-returns-closed-loop",
+  "category": "resource-lifecycle",
+  "trigger": "Code calls asyncio.get_event_loop() and reuses it without checking is_closed().",
+  "guard_missing": "Checking existing_loop.is_closed() and creating a new event loop if closed.",
+  "root_cause": "Returning asyncio.get_event_loop() without checking is_closed() hands callers a closed loop.",
+  "example": "Helper returns asyncio.get_event_loop(), causing RuntimeError when a closed loop remains set.",
+  "fix_example": "Check existing.is_closed() after get_event_loop() and create a new loop when closed.",
+  "trap": "Safe when the returned loop is checked with is_closed() before reuse.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fetchai/uAgents",
+    "pr_number": 904,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/fetchai/uAgents/pull/904#discussion_r3356038125 at python/src/uagents/agent.py:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

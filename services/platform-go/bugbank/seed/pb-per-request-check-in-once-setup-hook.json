@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-request-check-in-once-setup-hook",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-request-check-in-once-setup-hook",
+  "category": "api-contract",
+  "trigger": "Per-request validation is placed inside a fixture setup hook that runs only on creation",
+  "guard_missing": "Validation is not run on subsequent cached fixture requests",
+  "root_cause": "Placing per-request validation in pytest_fixture_setup skips cached fixture requests after initial creation.",
+  "example": "A session-scoped fixture triggers a loop-scope mismatch warning only for the first requesting test.",
+  "fix_example": "Run per-request validation on every fixture request rather than only during setup.",
+  "trap": "The fixture is function-scoped and recreated on every request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pytest-dev/pytest-asyncio",
+    "pr_number": 1552,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tjkuson (Apache-2.0); verbatim comment not stored. Source: https://github.com/pytest-dev/pytest-asyncio/pull/1552#discussion_r3889768101 at pytest_asyncio/plugin.py:980.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

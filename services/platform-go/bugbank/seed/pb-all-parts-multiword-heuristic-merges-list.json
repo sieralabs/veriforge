@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-parts-multiword-heuristic-merges-list",
+  "bank": "production",
+  "language": "Python",
+  "class": "all-parts-multiword-heuristic-merges-list",
+  "category": "api-contract",
+  "trigger": "Comma-separated list contains a single-token item alongside multi-word items",
+  "guard_missing": "Split multi-element comma lists without requiring every element to contain multiple words",
+  "root_cause": "Requiring every comma-separated item to have multiple words merges lists containing single-token names.",
+  "example": "Checking all parts have two words merges three-author lists containing a mononym or acronym",
+  "fix_example": "Split multi-item comma lists whenever at least one item has multiple words instead of requiring all.",
+  "trap": "Not a bug when the input is strictly a single two-part reversed name",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Francis1998/scholar-rag-agent",
+    "pr_number": 476,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Francis1998/scholar-rag-agent/pull/476#discussion_r4905964300 at src/retrieval/bibtex_export.py:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

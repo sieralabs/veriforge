@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-ipv6-host-allowlist-omits-bracket-notation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ipv6-host-allowlist-omits-bracket-notation",
+  "category": "security",
+  "trigger": "Adding bare IPv6 address with port to an HTTP Host header allowlist.",
+  "guard_missing": "Format IPv6 host-port entries with square brackets around the address.",
+  "root_cause": "Allowlist formats IPv6 host-port entries as ::1:port instead of [::1]:port, rejecting valid IPv6 Host headers.",
+  "example": "Allowlist pushes ::1:3000 instead of [::1]:3000, rejecting valid IPv6 localhost Host headers.",
+  "fix_example": "Wrap IPv6 addresses in square brackets before appending :port when building Host allowlists.",
+  "trap": "Host header matching normalizes or strips brackets before comparison.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Flux159/mcp-server-kubernetes",
+    "pr_number": 304,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rr-paras-patel (MIT); verbatim comment not stored. Source: https://github.com/Flux159/mcp-server-kubernetes/pull/304#discussion_r3199636339 at src/utils/streamable-http.ts:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

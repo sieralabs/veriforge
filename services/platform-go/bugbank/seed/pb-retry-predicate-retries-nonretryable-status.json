@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-predicate-retries-nonretryable-status",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-predicate-retries-nonretryable-status",
+  "category": "error-handling",
+  "trigger": "A retry predicate returns `true` for a status code documented as non-retryable.",
+  "guard_missing": "No negated condition or `false` return for the non-retryable branch.",
+  "root_cause": "Retry predicate returns true for a 404 status code on non-GET requests despite being non-retryable.",
+  "example": "Returning `true` when `StatusCode == 404` on POST/PUT retries missing-parent errors instead of stopping.",
+  "fix_example": "Return false, nil when StatusCode equals 404 on non-GET requests.",
+  "trap": "Not a bug when 404 is intentionally retried for eventual consistency.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zededa/terraform-provider-zedcloud",
+    "pr_number": 216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xyuria-zededa (Apache-2.0); verbatim comment not stored. Source: https://github.com/zededa/terraform-provider-zedcloud/pull/216#discussion_r3371919836 at v2/resources/provider.go:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

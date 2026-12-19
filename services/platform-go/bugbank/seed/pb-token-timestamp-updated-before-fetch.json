@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-token-timestamp-updated-before-fetch",
+  "bank": "production",
+  "language": "Go",
+  "class": "token-timestamp-updated-before-fetch",
+  "category": "error-handling",
+  "trigger": "Token refresh timestamp is updated before the token fetch call succeeds",
+  "guard_missing": "Update the refresh timestamp only after the fetch succeeds without error",
+  "root_cause": "Updating the token refresh timestamp before GetAuthorizationToken succeeds suppresses retries until TTL expires.",
+  "example": "Setting lastRefresh = time.Now() before FetchToken() causes failed fetches to suppress retries until TTL expires.",
+  "fix_example": "Update the refresh timestamp only after the token fetch returns without error.",
+  "trap": "Not a bug when the timestamp tracks attempt rate-limiting rather than valid token freshness.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/starboard",
+    "pr_number": 1103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chen-keinan (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/starboard/pull/1103#discussion_r851729672 at pkg/plugin/trivy/plugin.go:912.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

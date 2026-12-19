@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tensor-comparison-in-python-bool",
+  "bank": "production",
+  "language": "Python",
+  "class": "tensor-comparison-in-python-bool",
+  "category": "api-contract",
+  "trigger": "Multi-element tensor comparison is evaluated as a Python boolean inside a conditional branch",
+  "guard_missing": "Per-element reduction or masked selection is missing before branching on tensor comparison",
+  "root_cause": "Evaluating a multi-element tensor comparison as a Python boolean raises RuntimeError on batched inputs.",
+  "example": "In an optimization loop, cost < best_cost raises RuntimeError when cost is a batched tensor.",
+  "fix_example": "Reduce per-element costs or use masked tensor selection instead of Python boolean branching.",
+  "trap": "The compared tensor is guaranteed scalar or reduced before branching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pypose/pypose",
+    "pr_number": 369,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anthonymerx (Apache-2.0); verbatim comment not stored. Source: https://github.com/pypose/pypose/pull/369#discussion_r4434352122 at pypose/module/mpc.py:239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

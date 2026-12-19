@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-build-time-cap-limit-exceeds-kernel",
+  "bank": "production",
+  "language": "Go",
+  "class": "build-time-cap-limit-exceeds-kernel",
+  "category": "api-contract",
+  "trigger": "Proc capability limit is unreadable on older kernels with fewer capabilities.",
+  "guard_missing": "Probe runtime kernel capability limit instead of using build-time CAP_LAST_CAP.",
+  "root_cause": "Using build-time CAP_LAST_CAP when proc is unreadable requests unsupported capabilities, causing EINVAL.",
+  "example": "Process spawn requests ambient capabilities up to CAP_LAST_CAP, failing with EINVAL.",
+  "fix_example": "Probe the runtime kernel capability limit when /proc/sys/kernel/cap_last_cap is unreadable.",
+  "trap": "Target kernel is guaranteed to match or exceed build-time capability headers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rootless-containers/rootlesskit",
+    "pr_number": 656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rootless-containers/rootlesskit/pull/656#discussion_r4579119100 at pkg/parent/parent.go:563.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

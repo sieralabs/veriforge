@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-cursor-lacks-source-identity-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "persisted-cursor-lacks-source-identity-check",
+  "category": "data-integrity",
+  "trigger": "A persisted event cursor is reused on restart without verifying upstream node identity.",
+  "guard_missing": "Persisting and validating the upstream node identifier or detecting cursor regression.",
+  "root_cause": "Reusing a persisted cursor across restarts without checking node identity skips events.",
+  "example": "Pointing a payment processor with a persisted index at a restored node skips invoices.",
+  "fix_example": "Persist and validate the upstream node ID on startup, rewinding on mismatch.",
+  "trap": "Safe when the cursor is bound to an immutable, single-instance database.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 3156,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cdk-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/3156#discussion_r4933581308 at crates/cdk-payment-processor/src/bin/payment_processor.rs:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

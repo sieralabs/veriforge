@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-build-script-unconditionally-adds-x64-asm",
+  "bank": "production",
+  "language": "Python",
+  "class": "build-script-unconditionally-adds-x64-asm",
+  "category": "api-contract",
+  "trigger": "A build script adds x86_64 assembly sources without checking the host or target architecture.",
+  "guard_missing": "Gate architecture-specific assembly sources on a 64-bit x86_64/AMD64 platform check.",
+  "root_cause": "Unconditionally selecting x86_64 assembly sources when IPT is enabled breaks builds on 32-bit or non-x86_64 platforms.",
+  "example": "Enabling IPT support on ARM or 32-bit Python fails when assembling ittptmark64.",
+  "fix_example": "if platform.machine().lower() in (\"x86_64\", \"amd64\") and sys.maxsize > 2**32: add_x64_asm()",
+  "trap": "Not a bug when the build target is already gated to 64-bit x86_64 earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intel/ittapi",
+    "pr_number": 232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/intel/ittapi/pull/232#discussion_r3349956468 at python/setup.py:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

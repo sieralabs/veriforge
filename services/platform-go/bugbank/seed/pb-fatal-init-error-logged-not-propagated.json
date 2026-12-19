@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fatal-init-error-logged-not-propagated",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fatal-init-error-logged-not-propagated",
+  "category": "error-handling",
+  "trigger": "An entrypoint logs a fatal initialization error and returns normally instead of aborting.",
+  "guard_missing": "Propagate the error, panic, or exit non-zero when critical initialization fails.",
+  "root_cause": "Catching and logging a fatal initialization error lets the entrypoint return normally instead of aborting.",
+  "example": "android_main catches game::init error with eprintln and returns, leaving the user on a black screen.",
+  "fix_example": "Propagate the initialization error, panic, or exit non-zero when critical startup fails.",
+  "trap": "Not a bug if the caller handles a degraded state without requiring initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "doukutsu-rs/doukutsu-rs",
+    "pr_number": 346,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alula (MIT); verbatim comment not stored. Source: https://github.com/doukutsu-rs/doukutsu-rs/pull/346#discussion_r2641329393 at drsandroid/src/lib.rs:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

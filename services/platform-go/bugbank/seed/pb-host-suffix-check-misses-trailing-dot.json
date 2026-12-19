@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-suffix-check-misses-trailing-dot",
+  "bank": "production",
+  "language": "Go",
+  "class": "host-suffix-check-misses-trailing-dot",
+  "category": "api-contract",
+  "trigger": "Absolute DNS hostname with trailing root dot is compared against zone without one",
+  "guard_missing": "Trim trailing root dots from hostnames before equality and suffix checks",
+  "root_cause": "Direct equality and suffix checks fail when an absolute DNS hostname has a trailing root dot.",
+  "example": "host == zone or HasSuffix(host, \".\"+zone) returns false for \"app.example.com.\" vs \"example.com\"",
+  "fix_example": "Trim optional trailing dots from host and zone before equality and suffix comparisons.",
+  "trap": "Protocol requires strict non-FQDN form or inputs are already canonicalized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k8gb-io/k8gb",
+    "pr_number": 2632,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ytsarev (Apache-2.0); verbatim comment not stored. Source: https://github.com/k8gb-io/k8gb/pull/2632#discussion_r4728954265 at api/v1beta1io/zonedelegation_types.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

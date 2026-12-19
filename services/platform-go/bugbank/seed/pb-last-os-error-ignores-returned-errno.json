@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-last-os-error-ignores-returned-errno",
+  "bank": "production",
+  "language": "Rust",
+  "class": "last-os-error-ignores-returned-errno",
+  "category": "error-handling",
+  "trigger": "A syscall wrapper returns an explicit error, but the handler reads global errno.",
+  "guard_missing": "Formatting or converting the returned error directly instead of calling last_os_error.",
+  "root_cause": "Ignoring explicit Err(e) and reading global Error::last_os_error() can report stale errno.",
+  "example": "rustix mmap_anonymous returns Err(e), but panic formats stale Error::last_os_error().",
+  "fix_example": "Err(e) => panic!(\"mmap failed: {}\", Error::from_raw_os_error(e.raw_os_error()))",
+  "trap": "Not a bug when FFI guarantees setting thread-local errno on every failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inko-lang/inko",
+    "pr_number": 582,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yorickpeterse (MPL-2.0); verbatim comment not stored. Source: https://github.com/inko-lang/inko/pull/582#discussion_r1251912441 at rt/src/memory_map.rs:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-regex-misses-negative-endpoint",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "range-regex-misses-negative-endpoint",
+  "category": "api-contract",
+  "trigger": "A range-parsing regex matches only unsigned digits for the upper bound",
+  "guard_missing": "No optional minus sign in the regex capture group for the range end",
+  "root_cause": "Regex /^\\d+-(\\d+)/ fails to match negative range endpoints like 0--1, so bounds validation misses the negative number.",
+  "example": "Matching `^\\d+-(\\d+)` against `0--1` skips `-1`, so bounds validation never sees the negative value",
+  "fix_example": "Match signed integers in the range regex (e.g. /^-?\\d+-(-?\\d+)/) so negative endpoints are validated.",
+  "trap": "Negative numbers are already rejected before range parsing runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bradymholt/cRonstrue",
+    "pr_number": 432,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bradymholt/cRonstrue/pull/432#discussion_r4336969212 at src/rangeValidator.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subquery-wrap-drops-order-by",
+  "bank": "production",
+  "language": "Python",
+  "class": "subquery-wrap-drops-order-by",
+  "category": "api-contract",
+  "trigger": "A query with ORDER BY is wrapped in a subquery without reapplying ordering.",
+  "guard_missing": "Copy or reapply the original ORDER BY clauses onto the outer query.",
+  "root_cause": "Wrapping a DISTINCT query in a subquery and selecting from it drops the original ORDER BY clauses.",
+  "example": "Wrapping a DISTINCT query in a subquery before LIMIT/OFFSET makes paginated row order nondeterministic.",
+  "fix_example": "Reapply the original query's ORDER BY clauses onto the outer SELECT after wrapping in a subquery.",
+  "trap": "The outer query already specifies its own deterministic ORDER BY clause.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uriyyo/fastapi-pagination",
+    "pr_number": 1876,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/uriyyo/fastapi-pagination/pull/1876#discussion_r3250279756 at fastapi_pagination/ext/sqlalchemy.py:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

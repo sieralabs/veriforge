@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-extension-list-ignores-source-language",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-extension-list-ignores-source-language",
+  "category": "api-contract",
+  "trigger": "A relative import is resolved using a global extension list regardless of source language.",
+  "guard_missing": "Prioritize or restrict candidate extensions based on the importing file language.",
+  "root_cause": "Shared extension list tries other languages first, misresolving relative imports across mixed-language directories.",
+  "example": "A Ruby relative require matches a sibling .js or .ts file before .rb.",
+  "fix_example": "Resolve relative imports using source language extensions first before falling back to shared candidates.",
+  "trap": "Not a bug when the project only contains a single language or extension.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BridgLabs/opencodereview",
+    "pr_number": 105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bpinheiroms (NOASSERTION); verbatim comment not stored. Source: https://github.com/BridgLabs/opencodereview/pull/105#discussion_r4565207886 at backend/src/indexer/imports.rs:304.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

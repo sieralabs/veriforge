@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-accesses-destroyed-thread-local",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-accesses-destroyed-thread-local",
+  "category": "resource-lifecycle",
+  "trigger": "Drop implementation calls thread_local::with during unwinding or thread-local teardown.",
+  "guard_missing": "Use try_with in Drop and handle AccessError without panicking.",
+  "root_cause": "Drop deferral calls .with on thread-locals already destroyed during unwinding or TLS teardown, aborting.",
+  "example": "FiberTask::drop calls SCHEDULER.with and DEFERRED_CANCELS.with, aborting during TLS teardown.",
+  "fix_example": "Use try_with with a forget fallback and avoid touching thread-locals in placeholder.",
+  "trap": "Not a bug if never dropped during thread exit or panic unwinding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "csm/clojurust",
+    "pr_number": 440,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csm (NOASSERTION); verbatim comment not stored. Source: https://github.com/csm/clojurust/pull/440#discussion_r4436418652 at crates/cljrs-async/src/fiber.rs:564.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

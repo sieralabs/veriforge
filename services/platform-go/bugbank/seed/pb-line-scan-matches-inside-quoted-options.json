@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-scan-matches-inside-quoted-options",
+  "bank": "production",
+  "language": "Go",
+  "class": "line-scan-matches-inside-quoted-options",
+  "category": "security",
+  "trigger": "A line-based fallback parser scans for a token anywhere in the line.",
+  "guard_missing": "Parse structured fields with quote-awareness and match only the target field.",
+  "root_cause": "Line-based key parser scans anywhere in the line, matching keys embedded inside quoted options.",
+  "example": "Scanning an authorized_keys line for a key string matches a key embedded inside quoted options.",
+  "fix_example": "fields := parseAuthorizedKeyLine(line); return fields.keyType == wantType && bytes.Equal(fields.blob, wantBlob)",
+  "trap": "The input format forbids quoted metadata or comments containing the target token.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tg123/sshpiper",
+    "pr_number": 891,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tg123/sshpiper/pull/891#discussion_r4795502970 at libplugin/skel/skel.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

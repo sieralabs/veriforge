@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusion-check-uses-canonical-colliding-key",
+  "bank": "production",
+  "language": "Go",
+  "class": "exclusion-check-uses-canonical-colliding-key",
+  "category": "data-integrity",
+  "trigger": "Exclusion predicate checks canonicalized group name instead of actual field key",
+  "guard_missing": "Run exclusion predicates against original uncanonicalized field path",
+  "root_cause": "Exclusion predicate checks canonicalized group name instead of original key, letting colliding names bypass filtering.",
+  "example": "Colliding sibling field changes canonical name, bypassing histogram exclusion and exporting duplicate series",
+  "fix_example": "Evaluate exclusion predicates against original uncanonicalized field path before grouping.",
+  "trap": "Canonicalization is guaranteed injective across all possible input keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "percona/mongodb_exporter",
+    "pr_number": 1330,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ademidoff (Apache-2.0); verbatim comment not stored. Source: https://github.com/percona/mongodb_exporter/pull/1330#discussion_r4742772389 at exporter/metrics.go:362.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

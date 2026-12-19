@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-localecompare-sorts-numeric-strings-lexicographically",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "localecompare-sorts-numeric-strings-lexicographically",
+  "category": "ui-state",
+  "trigger": "A table sorter uses plain localeCompare() on strings containing numeric values.",
+  "guard_missing": "Passing { numeric: true } to localeCompare() or parsing numbers.",
+  "root_cause": "Calling localeCompare() without { numeric: true } sorts 10 and 100 before 9.",
+  "example": "Sorting numeric span attributes with localeCompare() orders 9, 10, 100 as 10, 100, 9.",
+  "fix_example": "sorter: (a, b) => text(a).localeCompare(text(b), undefined, { numeric: true })",
+  "trap": "Not a bug when column values are strictly non-numeric text.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jaegertracing/jaeger-ui",
+    "pr_number": 5057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bhuvan-somisetty (Apache-2.0); verbatim comment not stored. Source: https://github.com/jaegertracing/jaeger-ui/pull/5057#discussion_r4984726889 at packages/jaeger-ui/src/components/TracePage/TraceSpanView/index.tsx:221.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

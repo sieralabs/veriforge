@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-upstream-401-masked-as-retryable-503",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "upstream-401-masked-as-retryable-503",
+  "category": "error-handling",
+  "trigger": "Upstream 401 response falls through generic !response.ok branch into retryable 503.",
+  "guard_missing": "Handle 401 status explicitly before generic error fallback to clear cached credentials.",
+  "root_cause": "Upstream 401 falls through generic !response.ok branch into retryable 503, skipping credential invalidation.",
+  "example": "Revoked token returns 401, maps to 503, and skips onUnauthorized cache invalidation.",
+  "fix_example": "Handle 401 status explicitly before generic error fallback to clear cached credentials.",
+  "trap": "Upstream endpoint never returns 401 or middleware handles credential invalidation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpod-mcp",
+    "pr_number": 244,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by justinwlin (NOASSERTION); verbatim comment not stored. Source: https://github.com/runpod/runpod-mcp/pull/244#discussion_r4892893997 at src/specgen/tools/public-endpoints.ts:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-numeric-arg-unvalidated-bounds",
+  "bank": "production",
+  "language": "Python",
+  "class": "cli-numeric-arg-unvalidated-bounds",
+  "category": "api-contract",
+  "trigger": "CLI int or float arguments are accepted without checking negative, NaN, or infinite values.",
+  "guard_missing": "Validate numeric CLI arguments are non-negative and finite before executing side effects.",
+  "root_cause": "Accepting raw CLI numeric arguments allows negative, NaN, or infinite values to bypass pacing.",
+  "example": "Passing infinite float delay to batch mover raises OverflowError after first batch.",
+  "fix_example": "Validate numeric CLI arguments are non-negative and finite during parsing before executing side effects.",
+  "trap": "Negative or special float values are explicitly handled as sentinel modes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "StuffAnThings/qbit_manage",
+    "pr_number": 1466,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/StuffAnThings/qbit_manage/pull/1466#discussion_r4653256843 at scripts/mover.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

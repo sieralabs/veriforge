@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-silent-importerror-return-aborts-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "silent-importerror-return-aborts-loop",
+  "category": "error-handling",
+  "trigger": "A plugin loader catches ImportError and returns early from the loading function",
+  "guard_missing": "Logging or propagating the import error and continuing to load remaining plugins",
+  "root_cause": "Catching ImportError with bare return inside plugin discovery loop silently aborts loading remaining plugins.",
+  "example": "Catching ImportError in a plugin discovery loop with bare return silently drops plugins",
+  "fix_example": "Log or propagate the ImportError and continue iterating: except ImportError as e: log(e); continue",
+  "trap": "Returning early is not a bug when loading a single optional plugin",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neovim/pynvim",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wookayin (Apache-2.0); verbatim comment not stored. Source: https://github.com/neovim/pynvim/pull/461#discussion_r1333625155 at pynvim/plugin/host.py:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

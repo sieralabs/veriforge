@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-outer-deadline-shorter-than-stage-sum",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "outer-deadline-shorter-than-stage-sum",
+  "category": "concurrency",
+  "trigger": "An outer timeout is shorter than the sum of sequential inner stage timeouts.",
+  "guard_missing": "Set the outer deadline above the combined inner stage budgets or handle partial commits.",
+  "root_cause": "Outer timeout is shorter than sequential inner stages, returning failure before the final write commits.",
+  "example": "A 10s deadline wraps 8s + 2.5s + 5s stages, reporting failure while the write commits.",
+  "fix_example": "const timeoutMs = VERIFY_MS + CONSENT_MS + WRITE_MS + BUFFER_MS; // or return unconfirmed",
+  "trap": "Inner stages run in parallel or share the outer AbortSignal so they abort together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpod-mcp",
+    "pr_number": 234,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by justinwlin (NOASSERTION); verbatim comment not stored. Source: https://github.com/runpod/runpod-mcp/pull/234#discussion_r4850043584 at src/specgen/tools/alp.ts:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

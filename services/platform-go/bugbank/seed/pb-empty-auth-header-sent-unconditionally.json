@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-auth-header-sent-unconditionally",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-auth-header-sent-unconditionally",
+  "category": "api-contract",
+  "trigger": "Setting headers.Authorization from an auth strategy getter without checking if it is empty.",
+  "guard_missing": "Check requiresAuthentication or non-empty token before assigning the Authorization header.",
+  "root_cause": "Authorization header is unconditionally assigned from an auth strategy getter even when it returns empty.",
+  "example": "A NoAuthStrategy returning an empty string still sends an Authorization header that servers reject.",
+  "fix_example": "const auth = await opts.authStrategy.getAuthString(); if (auth) { headers.Authorization = auth; }",
+  "trap": "The strategy is guaranteed to return a non-empty credential string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "twilio/twilio-node",
+    "pr_number": 1049,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/twilio/twilio-node/pull/1049#discussion_r3386958586 at src/base/RequestClient.ts:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

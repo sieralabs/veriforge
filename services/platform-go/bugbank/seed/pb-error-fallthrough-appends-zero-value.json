@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-fallthrough-appends-zero-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-fallthrough-appends-zero-value",
+  "category": "error-handling",
+  "trigger": "Error handler logs a warning and falls through to append the zero-value result",
+  "guard_missing": "Return early or skip appending when the lookup returns an error",
+  "root_cause": "Logging an error without returning falls through and appends an empty path to paths.",
+  "example": "Logging err from resolvePath() without returning appends an empty string to paths.",
+  "fix_example": "Return or skip appending when the path lookup returns an error.",
+  "trap": "Not a bug when the helper guarantees a valid fallback value on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aserto-dev/topaz",
+    "pr_number": 755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aserto-dev/topaz/pull/755#discussion_r3895102964 at internal/runtime/local.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

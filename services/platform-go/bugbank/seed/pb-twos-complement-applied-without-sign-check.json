@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-twos-complement-applied-without-sign-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "twos-complement-applied-without-sign-check",
+  "category": "data-integrity",
+  "trigger": "A big-integer serialization method converts magnitude bytes to two's complement unconditionally.",
+  "guard_missing": "No check restricts the bitwise inversion and carry to negative-sign values.",
+  "root_cause": "Two-complement negation and overflow handling run unconditionally without checking for Sign::Minus.",
+  "example": "Calling to_twos_complement_bytes_le on a positive BigInt flips its bytes instead of returning the magnitude.",
+  "fix_example": "if self.sign == Sign::Minus { apply_twos_complement(&mut bytes); }",
+  "trap": "The input is guaranteed negative or the helper is only called after a negative-sign check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-num/num",
+    "pr_number": 304,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cuviper (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-num/num/pull/304#discussion_r122561720 at bigint/src/bigint.rs:1061.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mmap-cstr-missing-fstat-and-nul-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mmap-cstr-missing-fstat-and-nul-check",
+  "category": "security",
+  "trigger": "File descriptor is mmapped with external length and passed to a C-string parser",
+  "guard_missing": "Verify file size via fstat and trailing NUL byte before C-string parsing",
+  "root_cause": "Memory-mapping an external file descriptor with untrusted length without checking fstat size or trailing NUL.",
+  "example": "Mapping an untrusted FD with caller-supplied length causes SIGBUS or OOB read in C parser",
+  "fix_example": "Validate file size via fstat against len and verify a trailing NUL byte before parsing.",
+  "trap": "File size is verified against mapped length and trailing NUL is checked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "emoon/rust_minifb",
+    "pr_number": 432,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/emoon/rust_minifb/pull/432#discussion_r3886713915 at src/os/posix/wayland.rs:1401.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

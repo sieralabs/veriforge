@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tuple-shape-check-omits-positive-int",
+  "bank": "production",
+  "language": "Python",
+  "class": "tuple-shape-check-omits-positive-int",
+  "category": "api-contract",
+  "trigger": "A 2D block-size checker verifies tuple length without validating element types or positive bounds.",
+  "guard_missing": "Require each block dimension to be a positive integer and exclude booleans.",
+  "root_cause": "Block-size checker validates tuple length without verifying that both dimensions are positive non-boolean integers.",
+  "example": "Accepting group_size=[128, -1] or [0, 0] selects the backend and fails during scale allocation.",
+  "fix_example": "Check all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in size).",
+  "trap": "Not a bug when negative or zero dimensions are valid sentinel values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intel/auto-round",
+    "pr_number": 2794,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/intel/auto-round/pull/2794#discussion_r4975583316 at auto_round/inference/backend.py:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

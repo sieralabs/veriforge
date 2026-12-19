@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-check-misses-wrapped-error-message",
+  "bank": "production",
+  "language": "Rust",
+  "class": "prefix-check-misses-wrapped-error-message",
+  "category": "error-handling",
+  "trigger": "An error classifier checks for a bare status prefix on a wrapped error string.",
+  "guard_missing": "Fallback parser does not strip outer error context before checking the status prefix.",
+  "root_cause": "Fallback error classifier checks full wrapped error string for bare prefix, missing outer error context.",
+  "example": "Checking error.trim().starts_with(\"HTTP \") fails when the CLI error is wrapped with context.",
+  "fix_example": "Strip outer wrapper context per line before checking fallback prefix: afterPrefix.stripPrefix(\"HTTP \")",
+  "trap": "Not a bug when the error string is guaranteed to be unprefixed raw output.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BridgLabs/opencodereview",
+    "pr_number": 119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bpinheiroms (NOASSERTION); verbatim comment not stored. Source: https://github.com/BridgLabs/opencodereview/pull/119#discussion_r4628932219 at backend/src/github/review_batches.rs:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

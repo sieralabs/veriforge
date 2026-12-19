@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timestamp-captured-after-backoff-skews-ttl",
+  "bank": "production",
+  "language": "Python",
+  "class": "timestamp-captured-after-backoff-skews-ttl",
+  "category": "data-integrity",
+  "trigger": "Clock skew or TTL uses timestamp captured after backoff sleep",
+  "guard_missing": "Record response timestamp immediately when the response arrives",
+  "root_cause": "Capturing timestamp after retry backoff adds sleep duration to clock skew.",
+  "example": "Capturing time after 15s backoff shifts skew and TTL 15s early.",
+  "fix_example": "Record response-received timestamp immediately upon arrival before any retry backoff sleep.",
+  "trap": "Safe when backoff occurs before capture or skew excludes backoff.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "boto/botocore",
+    "pr_number": 3909,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexgromero (Apache-2.0); verbatim comment not stored. Source: https://github.com/boto/botocore/pull/3909#discussion_r4890376995 at botocore/endpoint.py:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

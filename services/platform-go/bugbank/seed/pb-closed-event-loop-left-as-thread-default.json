@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-closed-event-loop-left-as-thread-default",
+  "bank": "production",
+  "language": "Python",
+  "class": "closed-event-loop-left-as-thread-default",
+  "category": "resource-lifecycle",
+  "trigger": "Code registers a new asyncio event loop as thread default and later closes it",
+  "guard_missing": "Clear thread default with set_event_loop(None) when closing an owned event loop",
+  "root_cause": "Registering a new event loop as thread default leaves a closed loop behind after teardown.",
+  "example": "Helper calls set_event_loop(new_loop), then runner closes loop without clearing thread default, breaking later get_event_loop",
+  "fix_example": "Clear the thread default with set_event_loop(None) when closing an owned event loop.",
+  "trap": "Owned loop is not registered as thread default or default is cleared on close.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fetchai/uAgents",
+    "pr_number": 904,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/fetchai/uAgents/pull/904#discussion_r3356216366 at python/src/uagents/agent.py:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

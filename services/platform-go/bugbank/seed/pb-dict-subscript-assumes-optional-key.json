@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-subscript-assumes-optional-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-subscript-assumes-optional-key",
+  "category": "api-contract",
+  "trigger": "Code directly subscripts an optional key from a parent method dictionary without a fallback.",
+  "guard_missing": "Use dict.get with a default fallback when the key may be absent or None.",
+  "root_cause": "Directly subscripting an optional dictionary key raises KeyError when the parent method omits it.",
+  "example": "Accessing conn_params[\"cursor_factory\"] raises KeyError when the parent backend omits that optional key.",
+  "fix_example": "Use dict.get with a None check before wrapping the optional cursor factory.",
+  "trap": "Not a bug when the parent method guarantees the key is always present and non-null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "django-commons/django-prometheus",
+    "pr_number": 505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/django-commons/django-prometheus/pull/505#discussion_r2892033338 at django_prometheus/db/backends/postgresql/base.py:9. Merged near-duplicate pattern: Generalized pattern from public PR review comment by cmower (NOASSERTION); verbatim comment not stored. Source: https://github.com/cmower/optas/pull/41#discussion_r1108272248 at optas/solver.py:114. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/django-commons/django-prometheus/pull/505#discussion_r2892033321 at django_prometheus/db/backends/postgis/base.py:9. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/django-commons/django-prometheus/pull/505#discussion_r2892033252 at django_prometheus/db/backends/postgresql/base.py:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-os-path-join-discards-build-dir",
+  "bank": "production",
+  "language": "Python",
+  "class": "os-path-join-discards-build-dir",
+  "category": "api-contract",
+  "trigger": "An absolute source path is passed to os.path.join(build_temp, src) during compilation.",
+  "guard_missing": "Keeping source paths relative or stripping the directory prefix before joining.",
+  "root_cause": "Passing an absolute second argument to os.path.join discards build_temp and writes to source.",
+  "example": "Absolute ITTAPI_ITT_API_SOURCE_DIR makes os.path.join(build_temp, obj) emit .obj into source.",
+  "fix_example": "Keep source paths relative to setup.py or use os.path.basename(src) with build_temp.",
+  "trap": "Not a bug when the joined path is guaranteed relative to package root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intel/ittapi",
+    "pr_number": 232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/intel/ittapi/pull/232#discussion_r3351497771 at python/setup.py:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

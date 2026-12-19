@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stdout-write-expect-panics-on-broken-pipe",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stdout-write-expect-panics-on-broken-pipe",
+  "category": "error-handling",
+  "trigger": "CLI writes to stdout with expect or unwrap when consumer closes pipe.",
+  "guard_missing": "Handling BrokenPipe and write failures gracefully instead of panicking with expect.",
+  "root_cause": "Writing stdout with expect panics with a backtrace when the pipe closes early.",
+  "example": "stdout().write_all(&bytes).expect(...) panics with a backtrace on BrokenPipe.",
+  "fix_example": "Handle stdout errors gracefully: ignore BrokenPipe or log to stderr and exit nonzero.",
+  "trap": "Not a bug in test helpers where panicking on IO failure is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containerd/runwasi",
+    "pr_number": 1120,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/containerd/runwasi/pull/1120#discussion_r3274767414 at crates/containerd-shimkit/src/sandbox/cli.rs:267.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

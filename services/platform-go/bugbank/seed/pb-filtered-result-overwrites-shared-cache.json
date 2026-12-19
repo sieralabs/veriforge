@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-result-overwrites-shared-cache",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "filtered-result-overwrites-shared-cache",
+  "category": "data-integrity",
+  "trigger": "A filtered metadata fetch writes its narrowed result to the shared unfiltered cache key.",
+  "guard_missing": "Check whether query filters are active before overwriting the shared cache entry.",
+  "root_cause": "Filtered metadata fetch overwrites shared unfiltered cache key, causing subsequent lookups for other chains to fail.",
+  "example": "fetchMeta({ region: \"us\" }) overwrites the global meta cache, breaking later eu lookups.",
+  "fix_example": "Skip writing to shared cache when query filters are active, or key cache by filters.",
+  "trap": "Not a bug when cache keys include filter parameters or filtered results are uncached.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rango-exchange/rango-sdk",
+    "pr_number": 96,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RyukTheCoder (Apache-2.0); verbatim comment not stored. Source: https://github.com/rango-exchange/rango-sdk/pull/96#discussion_r4307292749 at packages/sdk/src/actions/metadata/helpers.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

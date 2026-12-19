@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-stringify-corrupts-nonplain-objects",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-stringify-corrupts-nonplain-objects",
+  "category": "api-contract",
+  "trigger": "A JSON validator falls through to JSON.stringify for non-plain objects.",
+  "guard_missing": "Reject or stream iterables, typed arrays, Maps, Sets, and non-finite numbers.",
+  "root_cause": "validate() passes streams, Maps, Sets, and typed arrays to JSON.stringify, corrupting data.",
+  "example": "Passing a stream or Map to JSON.stringify serializes internal state or empty objects.",
+  "fix_example": "Stream async iterables and reject Buffer, TypedArray, Map, Set, and non-finite numbers before JSON.stringify.",
+  "trap": "Not a bug when the API documents standard JSON.stringify semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tediousjs/tedious",
+    "pr_number": 1683,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by arthurschreiber (MIT); verbatim comment not stored. Source: https://github.com/tediousjs/tedious/pull/1683#discussion_r4082384322 at src/data-types/json.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multipart-form-missing-removeall-leaks-tempfiles",
+  "bank": "production",
+  "language": "Go",
+  "class": "multipart-form-missing-removeall-leaks-tempfiles",
+  "category": "resource-lifecycle",
+  "trigger": "An HTTP handler calls ParseMultipartForm without cleaning up temp files.",
+  "guard_missing": "Defer MultipartForm.RemoveAll to delete temp files after request handling.",
+  "root_cause": "ParseMultipartForm spills large uploads to disk temp files never deleted without RemoveAll.",
+  "example": "Repeated large uploads fill disk because ParseMultipartForm temp files remain.",
+  "fix_example": "Defer MultipartForm.RemoveAll after ParseMultipartForm succeeds to clean up temp files.",
+  "trap": "Not a bug when middleware automatically calls RemoveAll after the handler.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perber/leafwiki",
+    "pr_number": 1341,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/perber/leafwiki/pull/1341#discussion_r3652785259 at internal/wiki/restore/routes.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

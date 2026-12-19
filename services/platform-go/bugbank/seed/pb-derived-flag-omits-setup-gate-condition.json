@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-flag-omits-setup-gate-condition",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "derived-flag-omits-setup-gate-condition",
+  "category": "ui-state",
+  "trigger": "A derived boolean omits a gating condition that the setup effect requires to run.",
+  "guard_missing": "Include the gating condition in the derived boolean expression.",
+  "root_cause": "Derived boolean omits a gating condition required by the setup effect, leaving the element unconfigured.",
+  "example": "A player hides native src because isHlsStream is true, while HLS setup skips non-live.",
+  "fix_example": "Include the gating condition in the derived boolean expression.",
+  "trap": "Not a bug when the setup effect and derived flag share the same predicate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "newscorp-ghfb/NewsKit",
+    "pr_number": 946,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rnnuk (NOASSERTION); verbatim comment not stored. Source: https://github.com/newscorp-ghfb/NewsKit/pull/946#discussion_r2872618362 at src/audio-player-composable/use-hls-stream.ts:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

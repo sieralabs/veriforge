@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ssrf-resolver-blocks-private-proxy-host",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ssrf-resolver-blocks-private-proxy-host",
+  "category": "security",
+  "trigger": "An SSRF-safe DNS resolver is attached to an HTTP client that uses an internal proxy.",
+  "guard_missing": "Proxy transport is not separated from target-endpoint SSRF DNS checks.",
+  "root_cause": "Attaching an SSRF-safe DNS resolver to the HTTP client also blocks private-IP proxy hostnames.",
+  "example": "HTTPS_PROXY resolves to a private IP, so the SSRF resolver blocks all public requests.",
+  "fix_example": "Separate trusted proxy transport from target-endpoint SSRF DNS resolution so private proxies are not blocked.",
+  "trap": "Not a bug if proxies are always public or configured via IP literals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb/kingfisher",
+    "pr_number": 592,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb/kingfisher/pull/592#discussion_r4821239215 at crates/kingfisher-scanner/src/validation/validator.rs:396.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

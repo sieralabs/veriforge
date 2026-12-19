@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-format-in-debug-logger",
+  "bank": "production",
+  "language": "Rust",
+  "class": "eager-format-in-debug-logger",
+  "category": "resource-lifecycle",
+  "trigger": "format! is evaluated eagerly as an argument to a debug-only logging method.",
+  "guard_missing": "Guard the debug call with #[cfg(debug_assertions)] or accept a lazy closure.",
+  "root_cause": "Passing format!(...) to a debug method evaluates and allocates strings even in release builds.",
+  "example": "Calling logger.debug(format!(...)) allocates and formats strings even in release builds.",
+  "fix_example": "Guard debug logging with #[cfg(debug_assertions)] or use a lazy closure.",
+  "trap": "The debug method is a macro that compiles away in release builds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ambuda-org/vidyut",
+    "pr_number": 200,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by akprasad (unknown); verbatim comment not stored. Source: https://github.com/ambuda-org/vidyut/pull/200#discussion_r2484028124 at vidyut-prakriya/src/dvitva.rs:352.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
