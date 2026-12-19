@@ -1270,7 +1270,7 @@ describe('true zero-code SaaS product homepage', () => {
       expect(growthPill.textContent).toBe('Curated Patterns')
 
       const previewFooter = findStubElements(main, (el) => el.className.includes('vf-preview-footer'))[0]!
-      expect(previewFooter.textContent).toContain('curated Bug Pattern Bank')
+      expect(previewFooter.textContent).toContain('curated Bug Patterns Bank')
       expect(previewFooter.textContent).not.toContain('6518')
 
       cleanup()

@@ -94,7 +94,7 @@ export const PRIVACY_MEMORY_CARDS: readonly PrivacyCard[] = [
       },
       {
         lead: 'Offline provenance stripped before prompts: ',
-        body: 'Original PR numbers, repository names, and reviewer identities are stripped from curated Bug Bank patterns before injecting up to 5 compressed hints (<= 750 tokens) into any review prompt.',
+        body: 'Original PR numbers, repository names, and reviewer identities are stripped from curated Bug Patterns Bank entries before injecting up to 5 compressed hints (<= 750 tokens) into any review prompt.',
       },
     ],
   },
