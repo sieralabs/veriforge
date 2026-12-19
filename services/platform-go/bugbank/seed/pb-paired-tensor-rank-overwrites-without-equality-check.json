@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-paired-tensor-rank-overwrites-without-equality-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "paired-tensor-rank-overwrites-without-equality-check",
+  "category": "api-contract",
+  "trigger": "A malformed checkpoint has mismatched shapes between paired A and B weight matrices.",
+  "guard_missing": "Validation that an existing entry in the rank map matches the newly computed rank.",
+  "root_cause": "Loading paired A and B tensors overwrites loaded_ranks[kk] without checking that their ranks match.",
+  "example": "Loading lora_A sets loaded_ranks[k], then lora_B overwrites it without checking whether the ranks agree.",
+  "fix_example": "If kk in loaded_ranks and loaded_ranks[kk] != rank, raise ValueError before overwriting.",
+  "trap": "Not a bug if shapes are already validated before populating the map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3004,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3004#discussion_r3731578734 at simpletuner/helpers/training/adapter.py:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

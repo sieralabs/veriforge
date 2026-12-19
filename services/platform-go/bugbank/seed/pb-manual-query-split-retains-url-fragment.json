@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-manual-query-split-retains-url-fragment",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "manual-query-split-retains-url-fragment",
+  "category": "api-contract",
+  "trigger": "A callback URL is parsed with `.split(\"?\")` instead of a URL parser.",
+  "guard_missing": "Strip `#fragment` or parse with `new URL` before reading query parameters.",
+  "root_cause": "Splitting a URL on `?` leaves any `#fragment` attached to the last query parameter value.",
+  "example": "Splitting on `?` leaves `#_=_` attached to the last parameter value in `URLSearchParams`.",
+  "fix_example": "Strip `#fragment` before splitting on `?`, or parse the callback with `new URL()`.",
+  "trap": "The URL is guaranteed to have no fragment and at most one question mark.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/cherry-studio-app",
+    "pr_number": 2528,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhangjiadi225 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/cherry-studio-app/pull/2528#discussion_r4957814300 at src/backend/services/enterprise/account/AccountRuntime.ts:806.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

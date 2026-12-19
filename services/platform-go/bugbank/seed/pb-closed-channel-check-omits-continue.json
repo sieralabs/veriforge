@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-closed-channel-check-omits-continue",
+  "bank": "production",
+  "language": "Go",
+  "class": "closed-channel-check-omits-continue",
+  "category": "concurrency",
+  "trigger": "Go select case detects closed channel and sets it nil without continuing",
+  "guard_missing": "Closed channel branch lacks continue or return before downstream value handling",
+  "root_cause": "Closed channel branch sets channel nil without continuing, so zero-value status falls through to downstream handling.",
+  "example": "Select case checks !ok, assigns ch = nil, then falls through using zero-value item",
+  "fix_example": "if !ok { ch = nil; continue }",
+  "trap": "Zero-value item is intentionally handled as a final sentinel after channel close",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mautrix/signal",
+    "pr_number": 691,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tulir (AGPL-3.0); verbatim comment not stored. Source: https://github.com/mautrix/signal/pull/691#discussion_r4402347796 at pkg/signalmeow/receiving.go:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

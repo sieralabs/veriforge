@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-memory-check-misses-uri-mode",
+  "bank": "production",
+  "language": "Python",
+  "class": "sqlite-memory-check-misses-uri-mode",
+  "category": "resource-lifecycle",
+  "trigger": "In-memory SQLite detection checks only database path against empty string or :memory:.",
+  "guard_missing": "Inspect URI query parameters for mode=memory when identifying in-memory SQLite.",
+  "root_cause": "In-memory SQLite detection checks only database path, missing URI mode=memory and opening an isolated empty database.",
+  "example": "sqlite:///file:memdb?mode=memory&uri=true opens an empty database on a new pool.",
+  "fix_example": "Check `url.query.get(\"mode\") == \"memory\"` alongside empty or `:memory:` database paths.",
+  "trap": "Not a bug when application rejects SQLite URI syntax and accepts only plain paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "privacyidea/privacyidea",
+    "pr_number": 6475,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/privacyidea/privacyidea/pull/6475#discussion_r4886633347 at privacyidea/app.py:456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

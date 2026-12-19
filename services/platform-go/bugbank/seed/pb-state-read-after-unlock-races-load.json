@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-read-after-unlock-races-load",
+  "bank": "production",
+  "language": "Go",
+  "class": "state-read-after-unlock-races-load",
+  "category": "concurrency",
+  "trigger": "A subsequent load starts and mutates controller state before the caller reads the title.",
+  "guard_missing": "The title is read after FinishLoad releases the lock instead of being returned atomically.",
+  "root_cause": "Reading Title() after FinishLoad releases the lock races with concurrent loads that mutate series.",
+  "example": "Calling ctrl.FinishLoad(url) then ctrl.Title() reads a newer or cleared series title.",
+  "fix_example": "Return the loaded title atomically from FinishLoad while holding the lock.",
+  "trap": "When FinishLoad does not unlock or emit until all caller reads complete.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elboletaire/manga-downloader",
+    "pr_number": 550,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by elboletaire (AGPL-3.0); verbatim comment not stored. Source: https://github.com/elboletaire/manga-downloader/pull/550#discussion_r4733563133 at gui/app.go:548.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

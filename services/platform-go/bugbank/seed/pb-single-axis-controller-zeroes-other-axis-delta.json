@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-axis-controller-zeroes-other-axis-delta",
+  "bank": "production",
+  "language": "Rust",
+  "class": "single-axis-controller-zeroes-other-axis-delta",
+  "category": "ui-state",
+  "trigger": "User performs mostly horizontal swipe on widget with vertical-only scroll controller.",
+  "guard_missing": "Enable both axes on controller so dx is preserved for direction checks.",
+  "root_cause": "Vertical-only scroll controller zeroes horizontal delta before emitting events, defeating horizontal swipe filtering.",
+  "example": "VERTICAL scroll controller zeroes dx before emitting scroll, defeating abs(dx) > abs(dy) filtering.",
+  "fix_example": "Enable both axes on scroll controller so dx is preserved for direction checks.",
+  "trap": "Not a bug if controller is meant to ignore horizontal movement completely.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/150#discussion_r4511713211 at app/src/ui/thread_list/pull.rs:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

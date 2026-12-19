@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-init-flag-latched-on-failed-init",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "init-flag-latched-on-failed-init",
+  "category": "data-integrity",
+  "trigger": "Initialization guard sets done flag even when required input is invalid",
+  "guard_missing": "Latch is set unconditionally instead of only when initialization succeeds",
+  "root_cause": "Native bridge latches oneSignalInitDone true even when appId is null, dropping subsequent valid initialize calls.",
+  "example": "Calling initialize with null appId latches oneSignalInitDone true, dropping subsequent valid initialize calls",
+  "fix_example": "if (appId == null || appId.isEmpty()) return; // latch only when non-empty",
+  "trap": "Flag is only latched when appId is non-empty and initialization succeeds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OneSignal/react-native-onesignal",
+    "pr_number": 2017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fadi-george (NOASSERTION); verbatim comment not stored. Source: https://github.com/OneSignal/react-native-onesignal/pull/2017#discussion_r4647047080 at src/index.ts:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

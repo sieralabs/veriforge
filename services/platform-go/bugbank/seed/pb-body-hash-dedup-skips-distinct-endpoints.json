@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-body-hash-dedup-skips-distinct-endpoints",
+  "bank": "production",
+  "language": "Python",
+  "class": "body-hash-dedup-skips-distinct-endpoints",
+  "category": "data-integrity",
+  "trigger": "A scanner deduplicates responses solely by body hash across different endpoints.",
+  "guard_missing": "Include endpoint or parameter identity in the deduplication key.",
+  "root_cause": "Deduplicating attack responses solely by body hash skips distinct endpoints that return identical generic error bodies.",
+  "example": "Two vulnerable endpoints return identical 500 error bodies, so the second is never analyzed.",
+  "fix_example": "Include endpoint and parameter identity in the deduplication key, or deduplicate per finding.",
+  "trap": "Analysis only inspects static body content independent of request target.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wapiti-scanner/wapiti",
+    "pr_number": 815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by devl00p (GPL-2.0); verbatim comment not stored. Source: https://github.com/wapiti-scanner/wapiti/pull/815#discussion_r4122793127 at wapitiCore/attack/passive_scanner.py:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

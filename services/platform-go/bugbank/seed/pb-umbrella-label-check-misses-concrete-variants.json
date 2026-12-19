@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-umbrella-label-check-misses-concrete-variants",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "umbrella-label-check-misses-concrete-variants",
+  "category": "api-contract",
+  "trigger": "Predicate checks only a generic umbrella label instead of concrete dialect or variant values.",
+  "guard_missing": "Match against the full supported dialect set or a semantic resultType flag.",
+  "root_cause": "Checking only a generic umbrella label rejects concrete dialect values like postgresql or mysql.",
+  "example": "Checking dialect === \"sql\" rejects \"postgresql\" and \"mysql\" for SQL display behavior.",
+  "fix_example": "Check resultType === SQL_RESULT || SQL_DIALECTS.has(dialect) instead of dialect === \"sql\".",
+  "trap": "Not a bug when callers normalize concrete variants to the umbrella label beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RamiAwar/dataline",
+    "pr_number": 393,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lindixu6-hash (GPL-3.0); verbatim comment not stored. Source: https://github.com/RamiAwar/dataline/pull/393#discussion_r3798339197 at frontend/src/components/Conversation/CodeBlock.tsx:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

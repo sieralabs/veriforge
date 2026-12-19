@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-private-lan-ip-config",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-private-lan-ip-config",
+  "category": "api-contract",
+  "trigger": "Development or testing configuration hardcodes a private LAN IP address without environment override.",
+  "guard_missing": "Read the base URL from an environment variable with a localhost default.",
+  "root_cause": "Dev and testing configuration hardcodes a private LAN IP address without an environment variable override.",
+  "example": "Setting API_BASE to a developer LAN IP breaks tests and local runs on other machines.",
+  "fix_example": "API_BASE = os.environ.get('API_BASE', 'http://localhost:5000') if (dev or testing) else prod_url",
+  "trap": "Not a bug in a private deployment script bound to a fixed network.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WebODM/WebODM",
+    "pr_number": 1958,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/WebODM/WebODM/pull/1958#discussion_r3417247850 at coreplugins/lightning/plugin.py:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

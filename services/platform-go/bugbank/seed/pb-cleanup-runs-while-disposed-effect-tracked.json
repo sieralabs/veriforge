@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-runs-while-disposed-effect-tracked",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cleanup-runs-while-disposed-effect-tracked",
+  "category": "ui-state",
+  "trigger": "Running an effect cleanup function while the disposed computation remains active for tracking.",
+  "guard_missing": "Clearing the active computation before invoking the cleanup function of a disposed effect.",
+  "root_cause": "Running cleanup while the disposed effect remains active for tracking re-subscribes it to reactive reads.",
+  "example": "A disposed effect restores its computation before calling `result()`, re-subscribing it on cleanup reads.",
+  "fix_example": "const prev = activeEffect; activeEffect = null; try { cleanup() } finally { activeEffect = prev }",
+  "trap": "Cleanup functions are wrapped in an untracked block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "odoo/owl",
+    "pr_number": 2032,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexkuhn (NOASSERTION); verbatim comment not stored. Source: https://github.com/odoo/owl/pull/2032#discussion_r4603485085 at packages/owl-core/src/effect.ts:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

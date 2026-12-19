@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-dictionary-len-presizes-per-item-map",
+  "bank": "production",
+  "language": "Go",
+  "class": "batch-dictionary-len-presizes-per-item-map",
+  "category": "resource-lifecycle",
+  "trigger": "A per-item function pre-sizes its local map using the shared batch dictionary length.",
+  "guard_missing": "Size hint should be omitted or scoped to the item's own entry count.",
+  "root_cause": "Per-item function pre-sizes its local map using the shared batch dictionary length instead of item size.",
+  "example": "Decoding a batch of small profiles allocates a full dictionary-sized map for every profile.",
+  "fix_example": "Omit the batch dictionary size hint or hoist the shared cache to the batch-level caller.",
+  "trap": "Single-item inputs where the batch dictionary only contains that item's entries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "metrico/gigapipe",
+    "pr_number": 956,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 44YHC (AGPL-3.0); verbatim comment not stored. Source: https://github.com/metrico/gigapipe/pull/956#discussion_r3905413298 at writer/utils/unmarshal/otlp_profile.go:430.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

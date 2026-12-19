@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bulk-create-omits-pk-for-fk",
+  "bank": "production",
+  "language": "Python",
+  "class": "bulk-create-omits-pk-for-fk",
+  "category": "data-integrity",
+  "trigger": "Creating related rows immediately after bulk_create using in-memory objects",
+  "guard_missing": "Re-fetching created rows or verifying primary keys are populated before creating foreign keys",
+  "root_cause": "Passing in-memory objects from bulk_create to child creation fails when primary keys are not populated.",
+  "example": "Calling bulk_create on parent objects then passing them to child creation when pk is still None",
+  "fix_example": "Re-fetch created parent rows by unique key after bulk_create before creating related child rows.",
+  "trap": "Database backend always populates primary keys on bulk_create",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wger-project/wger",
+    "pr_number": 2281,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/wger-project/wger/pull/2281#discussion_r3067974625 at wger/nutrition/sync.py:543.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-db-handle-writes-unlinked-inode",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cached-db-handle-writes-unlinked-inode",
+  "category": "resource-lifecycle",
+  "trigger": "A SQLite database file is deleted or replaced on Unix while a handle is cached",
+  "guard_missing": "Verify the backing file still exists at the path before reusing the cached handle",
+  "root_cause": "On Unix, a cached database handle keeps writing to an unlinked inode after the backing file is deleted.",
+  "example": "Reusing a cached SQLite connection after unlinking writes to the deleted inode without erroring",
+  "fix_example": "if slot.is_none_or(|(p, _)| *p != path || !path.exists()) { reopen_handle(path) }",
+  "trap": "The cache key includes inode identity or the file is never deleted while running.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kunkka19xx/look",
+    "pr_number": 802,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dont-wait (GPL-3.0); verbatim comment not stored. Source: https://github.com/kunkka19xx/look/pull/802#discussion_r4986648164 at apps/linows/backend/src/kept_store.rs:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

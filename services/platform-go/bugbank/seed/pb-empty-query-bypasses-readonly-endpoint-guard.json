@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-query-bypasses-readonly-endpoint-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-query-bypasses-readonly-endpoint-guard",
+  "category": "security",
+  "trigger": "A read-only middleware allows requests when an inspected query field is empty",
+  "guard_missing": "Target endpoint or path validation before allowing requests with an empty query",
+  "root_cause": "Returning nil on an empty query field lets Reader requests reach non-query write endpoints.",
+  "example": "A read-only proxy guard unmarshals JSON, sees an empty query, and forwards a write endpoint request",
+  "fix_example": "Validate the target path is a read-only query endpoint and reject empty queries.",
+  "trap": "The middleware is only mounted on a single read-only route with no path parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/chronograf",
+    "pr_number": 6191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/influxdata/chronograf/pull/6191#discussion_r2994417397 at server/flux_reader_guard.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unauthenticated-endpoint-mutates-task-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "unauthenticated-endpoint-mutates-task-state",
+  "category": "security",
+  "trigger": "An API endpoint with AllowAny permissions mutates or aborts background task state by ID.",
+  "guard_missing": "Requiring authentication and ownership authorization before mutating task state.",
+  "root_cause": "Cancel endpoint uses AllowAny permissions, letting unauthenticated callers abort any background task by ID.",
+  "example": "A public POST endpoint marks any Celery task ID as ABORTED without checking user permissions.",
+  "fix_example": "Require authenticated permissions and verify task ownership before storing ABORTED state.",
+  "trap": "The endpoint is intentionally public or protected by an upstream auth gateway.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WebODM/WebODM",
+    "pr_number": 1958,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/WebODM/WebODM/pull/1958#discussion_r3417247660 at app/api/workers.py:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

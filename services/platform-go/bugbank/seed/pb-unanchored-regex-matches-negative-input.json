@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-regex-matches-negative-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unanchored-regex-matches-negative-input",
+  "category": "api-contract",
+  "trigger": "An unanchored currency regex matches digits inside a negative number string.",
+  "guard_missing": "Anchoring the regex or enforcing a minimum value of zero.",
+  "root_cause": "An unanchored currency regex matches digits inside negative strings, allowing negative withholding values.",
+  "example": "An unanchored digit pattern accepts `-150` as valid, allowing negative withholding.",
+  "fix_example": "Anchor the validation regex or enforce a minimum value of zero on the input.",
+  "trap": "Negative values are intentionally permitted for that input field",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ustaxes/UsTaxes",
+    "pr_number": 2754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thegrims (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ustaxes/UsTaxes/pull/2754#discussion_r4892346637 at src/components/income/F1099Info.tsx:361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

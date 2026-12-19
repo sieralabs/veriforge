@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-header-content-length-used-over-buffer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "header-content-length-used-over-buffer",
+  "category": "api-contract",
+  "trigger": "An upload uses a parsed Content-Length header instead of the buffered payload length.",
+  "guard_missing": "Derive ContentLength from buffer.byteLength when the full payload is buffered.",
+  "root_cause": "Upload passes parsed Content-Length header instead of buffer.byteLength, sending 0 or NaN when missing.",
+  "example": "Chunked response lacks Content-Length, so parseInt defaults to 0 for a non-empty buffer.",
+  "fix_example": "const buf = Buffer.from(await res.arrayBuffer()); await putObject(path, buf, { ContentLength: buf.byteLength });",
+  "trap": "The payload is streamed directly without buffering in memory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ChatbotXIO/ChatbotX",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ChatbotXIO/ChatbotX/pull/558#discussion_r3385434190 at packages/filesystem/src/lib/upload.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

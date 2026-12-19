@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-refusal-index-drops-later-successes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "first-refusal-index-drops-later-successes",
+  "category": "data-integrity",
+  "trigger": "A batch operation converts the first item refusal into a contiguous success-prefix count.",
+  "guard_missing": "Track per-item success and failure results instead of assuming prefix-only success.",
+  "root_cause": "Converting the first batch refusal into a success-prefix count marks later succeeded items as failed.",
+  "example": "Item zero is refused while items one and two succeed, yet all three are marked failed.",
+  "fix_example": "Track and reconcile per-item success and failure results instead of assuming prefix-only success.",
+  "trap": "Not a bug if the backend aborts the entire batch at the first failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 77,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DavidSantosCvT (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/77#discussion_r4327152963 at sync/src/services/jmap/writes.rs:222.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

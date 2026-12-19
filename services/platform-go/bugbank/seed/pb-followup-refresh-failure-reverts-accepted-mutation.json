@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-followup-refresh-failure-reverts-accepted-mutation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "followup-refresh-failure-reverts-accepted-mutation",
+  "category": "ui-state",
+  "trigger": "A remote mutation succeeds, then a follow-up refresh fails and triggers UI rollback.",
+  "guard_missing": "Distinguish mutation refusal from follow-up refresh failure before reverting UI state.",
+  "root_cause": "A follow-up refresh failure triggers UI rollback even though the remote mutation already succeeded.",
+  "example": "A subscription request succeeds on the server, LIST fails, and the checkbox flips back.",
+  "fix_example": "Distinguish mutation refusal from follow-up refresh failure before reverting UI state.",
+  "trap": "Not a bug if the server mutation itself was rejected or rolled back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 144,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/144#discussion_r4511348749 at app/src/ui/manage_folders.rs:456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

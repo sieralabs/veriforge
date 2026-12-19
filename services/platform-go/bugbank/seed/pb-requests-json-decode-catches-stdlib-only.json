@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-requests-json-decode-catches-stdlib-only",
+  "bank": "production",
+  "language": "Python",
+  "class": "requests-json-decode-catches-stdlib-only",
+  "category": "error-handling",
+  "trigger": "Code catches stdlib json.JSONDecodeError on requests.Response.json()",
+  "guard_missing": "Catch ValueError or requests.exceptions.JSONDecodeError on response.json()",
+  "root_cause": "Catching stdlib json.JSONDecodeError misses requests.exceptions.JSONDecodeError from response.json()",
+  "example": "except json.JSONDecodeError on resp.json() misses requests.exceptions.JSONDecodeError",
+  "fix_example": "try: data = resp.json() except ValueError: handle_invalid_json()",
+  "trap": "Not a bug when calling json.loads(resp.text) directly",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Qexo/Qexo",
+    "pr_number": 703,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Qexo/Qexo/pull/703#discussion_r3146935484 at hexoweb/libs/image/providers/cfimgbed.py:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

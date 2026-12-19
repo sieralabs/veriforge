@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-path-leaves-resource-stuck-building",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-path-leaves-resource-stuck-building",
+  "category": "error-handling",
+  "trigger": "An async setup step throws and returns an error without resetting the resource status",
+  "guard_missing": "Error handler does not transition the resource out of its in-progress state",
+  "root_cause": "Catch block returns 502 on async setup failure without transitioning the dataset status out of building.",
+  "example": "A catch block returns 502 on failure but leaves the dataset status as building",
+  "fix_example": "Update the resource status to failed in the catch block before returning the 502 response.",
+  "trap": "A background job or cleanup hook reliably resets stuck resources on failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinyfish-io/bigset-oss",
+    "pr_number": 137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MMeteorL (AGPL-3.0); verbatim comment not stored. Source: https://github.com/tinyfish-io/bigset-oss/pull/137#discussion_r3383879310 at backend/src/index.ts:958.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

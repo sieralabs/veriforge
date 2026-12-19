@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-redirect-url-embeds-raw-error-report",
+  "bank": "production",
+  "language": "Rust",
+  "class": "redirect-url-embeds-raw-error-report",
+  "category": "security",
+  "trigger": "Formatting an internal error report directly into a redirect URL query parameter.",
+  "guard_missing": "Mapping internal errors to sanitized public error codes before building redirect URLs.",
+  "root_cause": "Formatting an internal error report directly into a redirect URL query parameter leaks sensitive details.",
+  "example": "A sign-in callback formats `Report<StoreError>` into the login redirect URL, leaking internal details.",
+  "fix_example": "Redirect::to(&format!(\"/error?code={}\", map_error_to_code(&err)))",
+  "trap": "The error value is already a sanitized public code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "meteroid-oss/meteroid",
+    "pr_number": 637,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/meteroid-oss/meteroid/pull/637#discussion_r2278918828 at modules/meteroid/src/api_rest/oauth/router.rs:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

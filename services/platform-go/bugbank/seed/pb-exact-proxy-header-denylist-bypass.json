@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-exact-proxy-header-denylist-bypass",
+  "bank": "production",
+  "language": "Python",
+  "class": "exact-proxy-header-denylist-bypass",
+  "category": "security",
+  "trigger": "Request arrives from loopback reverse proxy with an unlisted forwarding header",
+  "guard_missing": "No prefix or family check on proxy forwarding headers",
+  "root_cause": "Exact proxy-header denylist misses unlisted forwarding headers like X-Envoy-*, granting loopback trust.",
+  "example": "Checking headers against an exact denylist misses X-Forwarded-Client-Cert or X-Envoy-External-Address, granting loopback trust",
+  "fix_example": "Reject any header matching x-forwarded-* or x-envoy-* prefixes alongside the explicit denylist.",
+  "trap": "All proxy headers are normalized to a canonical set before the check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3956,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3956#discussion_r4964549805 at simpletuner/simpletuner_sdk/server/services/cloud/auth/middleware.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python",
+      "http-header-trust"
+    ]
+  }
+}

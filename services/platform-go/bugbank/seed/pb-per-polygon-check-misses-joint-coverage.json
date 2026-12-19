@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-polygon-check-misses-joint-coverage",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-polygon-check-misses-joint-coverage",
+  "category": "api-contract",
+  "trigger": "Boundary coverage is evaluated per individual polygon instead of combined geometry",
+  "guard_missing": "Unioning or merging adjacent and overlapping polygons before checking full-span coverage",
+  "root_cause": "Evaluating edge coverage per individual polygon misses adjacent or overlapping polygons that jointly span a full side.",
+  "example": "Two adjacent rectangles each cover half an edge, so neither triggers full-edge shrink",
+  "fix_example": "Union or merge disallowed polygons before checking whether they span a full edge.",
+  "trap": "Polygons are guaranteed disjoint from each other or already merged beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ultimaker/Cura",
+    "pr_number": 21980,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/Ultimaker/Cura/pull/21980#discussion_r4926280864 at cura/BuildVolume.py:285.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

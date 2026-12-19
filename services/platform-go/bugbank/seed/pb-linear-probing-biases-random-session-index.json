@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-linear-probing-biases-random-session-index",
+  "bank": "production",
+  "language": "Rust",
+  "class": "linear-probing-biases-random-session-index",
+  "category": "security",
+  "trigger": "A random session index collides and the allocator increments linearly to find a free slot.",
+  "guard_missing": "Rejection sampling with fresh random draws is not used on collision.",
+  "root_cause": "Linear probing on session index collision biases allocation toward adjacent slots, easing index prediction.",
+  "example": "Incrementing candidate indices on collision lets an attacker predict adjacent allocated session IDs.",
+  "fix_example": "for _ in 0..MAX_RETRIES { let idx = rng.next_u32(); if set.insert(idx) { return Some(idx); } }",
+  "trap": "Not a bug if session indices are not security-sensitive or are non-secret.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "category-labs/monad-bft",
+    "pr_number": 3401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertkiel (GPL-3.0); verbatim comment not stored. Source: https://github.com/category-labs/monad-bft/pull/3401#discussion_r4768056869 at monad-wireauth/src/state.rs:269.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

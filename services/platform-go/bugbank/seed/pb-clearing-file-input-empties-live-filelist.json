@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clearing-file-input-empties-live-filelist",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "clearing-file-input-empties-live-filelist",
+  "category": "ui-state",
+  "trigger": "Resetting a file input value to empty string mutates its live FileList in place.",
+  "guard_missing": "Copy the FileList into a new array before storing state or clearing the input.",
+  "root_cause": "Clearing the file input value mutates its live FileList in place, emptying the list stored in React state.",
+  "example": "Passing input.files to React state then setting input.value empty leaves stored state with length zero.",
+  "fix_example": "Copy the FileList into a new array before storing it in state or clearing the input.",
+  "trap": "Not a bug when every consumer synchronously copies or reads the FileList before clearing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeremyckahn/chitchatter",
+    "pr_number": 629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeremyckahn (GPL-2.0); verbatim comment not stored. Source: https://github.com/jeremyckahn/chitchatter/pull/629#discussion_r4349062868 at src/components/Room/RoomFileUploadControls.tsx:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

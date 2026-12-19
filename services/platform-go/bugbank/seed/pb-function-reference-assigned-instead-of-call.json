@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-function-reference-assigned-instead-of-call",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "function-reference-assigned-instead-of-call",
+  "category": "api-contract",
+  "trigger": "Function reference assigned to a data field instead of invoking it to produce the value.",
+  "guard_missing": "Invocation parentheses omitted when assigning a zero-argument generator function to a response property.",
+  "root_cause": "Payload assigns uuidv4 function reference instead of calling it to generate a string.",
+  "example": "return { id: generateUuid } returns the function object instead of calling generateUuid().",
+  "fix_example": "Invoke uuidv4() when constructing the empty-response payload.",
+  "trap": "The property is intentionally a callback or factory function.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/chronograf",
+    "pr_number": 6208,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/influxdata/chronograf/pull/6208#discussion_r3159025921 at ui/src/shared/apis/metaQuery.js:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

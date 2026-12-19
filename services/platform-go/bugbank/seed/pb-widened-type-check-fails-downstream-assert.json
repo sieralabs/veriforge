@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-widened-type-check-fails-downstream-assert",
+  "bank": "production",
+  "language": "Python",
+  "class": "widened-type-check-fails-downstream-assert",
+  "category": "api-contract",
+  "trigger": "Caller widens validation to numbers.Real while callee still asserts exact float",
+  "guard_missing": "Consistent type acceptance in downstream callee or matching caller check",
+  "root_cause": "Caller widens validation to `numbers.Real` while downstream callee still asserts exact `float`, causing AssertionError.",
+  "example": "Validator accepts np.float32, which passes caller but triggers AssertionError in downstream function",
+  "fix_example": "Align downstream callee validation with the caller by using the same widened numeric validator.",
+  "trap": "Not a bug when the downstream callee also accepts the widened numeric type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphaelvallat/pingouin",
+    "pr_number": 555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphaelvallat (GPL-3.0); verbatim comment not stored. Source: https://github.com/raphaelvallat/pingouin/pull/555#discussion_r4302739226 at src/pingouin/pairwise.py:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

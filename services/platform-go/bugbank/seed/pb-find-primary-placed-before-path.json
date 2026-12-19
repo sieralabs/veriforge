@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-find-primary-placed-before-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "find-primary-placed-before-path",
+  "category": "api-contract",
+  "trigger": "A find command places test or primary flags like -maxdepth before the target path.",
+  "guard_missing": "Options before paths must be limited to traversal flags; primaries must follow paths.",
+  "root_cause": "Placing find primary -maxdepth before the target path violates find command syntax.",
+  "example": "Running find -L -maxdepth 0 /tmp fails because -maxdepth precedes the path.",
+  "fix_example": "Place traversal flags like -L before the path and primaries like -maxdepth after it.",
+  "trap": "Not a bug for pre-path options like -L, -H, or -P.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dw-0/kiauh",
+    "pr_number": 765,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/dw-0/kiauh/pull/765#discussion_r2702781561 at kiauh/utils/fs_utils.py:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-total-diverges-from-unfiltered-subset",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "filtered-total-diverges-from-unfiltered-subset",
+  "category": "data-integrity",
+  "trigger": "Total count excludes transient items while subset count includes them",
+  "guard_missing": "Subset counter lacks the same exclusion predicate applied to the total",
+  "root_cause": "Total count excludes transient creating items while active subset count includes them, causing negative inactive counts.",
+  "example": "Telemetry filters out creating items from total count but not active count, yielding negative inactive",
+  "fix_example": "Apply the same !isCreating predicate when computing the active subset count for telemetry.",
+  "trap": "Subset items are guaranteed by invariant to satisfy the total filter",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb-js/compass",
+    "pr_number": 8840,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/mongodb-js/compass/pull/8840#discussion_r4976475279 at packages/compass-connections/src/stores/connections-store-redux.ts:1586.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

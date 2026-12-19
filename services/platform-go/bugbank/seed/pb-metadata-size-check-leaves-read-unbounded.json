@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metadata-size-check-leaves-read-unbounded",
+  "bank": "production",
+  "language": "Rust",
+  "class": "metadata-size-check-leaves-read-unbounded",
+  "category": "resource-lifecycle",
+  "trigger": "File size is checked via metadata before an unbounded read from the path.",
+  "guard_missing": "Open one handle and bound the actual read to the maximum allowed bytes.",
+  "root_cause": "Checking file size via metadata before reading allows FIFOs or growing files to allocate unbounded memory.",
+  "example": "A FIFO or growing file passes the stat check and causes unbounded memory allocation.",
+  "fix_example": "Open one handle and read at most max_bytes + 1 bytes, rejecting oversized reads.",
+  "trap": "Not a bug if the read itself enforces a hard byte limit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 88,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DavidSantosCvT (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/88#discussion_r4353537210 at app/src/ui/eml_file.rs:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

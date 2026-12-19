@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-fallback-skips-inflight-abort",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "local-fallback-skips-inflight-abort",
+  "category": "concurrency",
+  "trigger": "UI transitions from an async fetch state to a synchronous local render without aborting",
+  "guard_missing": "Abort the active AbortController before rendering local state when bypassing the network fetch",
+  "root_cause": "Clearing search input takes local render path without aborting in-flight network fetch.",
+  "example": "Clearing a search input renders local rows immediately while an earlier fetch resolves and overwrites them",
+  "fix_example": "Abort any active fetch controller before taking the local empty-query render path.",
+  "trap": "The async fetch callback checks current query state and discards stale responses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/openlibrary",
+    "pr_number": 15286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by openlibrary-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/internetarchive/openlibrary/pull/15286#discussion_r4974528972 at openlibrary/plugins/openlibrary/js/editions-table/index.js:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

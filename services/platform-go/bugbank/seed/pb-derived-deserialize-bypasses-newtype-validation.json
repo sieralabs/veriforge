@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-deserialize-bypasses-newtype-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "derived-deserialize-bypasses-newtype-validation",
+  "category": "api-contract",
+  "trigger": "Deriving Deserialize on a validated newtype struct allows invalid values to be constructed.",
+  "guard_missing": "Implement Deserialize manually to enforce the constructor's validation invariants.",
+  "root_cause": "Deriving Deserialize on a validated newtype lets invalid values construct and panic later.",
+  "example": "UrlString(String) derives Deserialize, letting malformed URLs deserialize and panic on parse().unwrap().",
+  "fix_example": "Implement Deserialize manually to enforce the same URL validation invariants as the constructor.",
+  "trap": "The wrapped type has no validation invariants or accepts any value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "197g/oxide-auth",
+    "pr_number": 136,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 197g (unknown); verbatim comment not stored. Source: https://github.com/197g/oxide-auth/pull/136#discussion_r846279838 at oxide-auth/src/primitives/registrar.rs:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

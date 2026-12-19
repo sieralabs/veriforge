@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-reset-without-watched-channel",
+  "bank": "production",
+  "language": "Go",
+  "class": "timer-reset-without-watched-channel",
+  "category": "concurrency",
+  "trigger": "Resetting a timer whose channel is no longer selected or awaited",
+  "guard_missing": "Await or select on the timer channel before expecting the reset delay",
+  "root_cause": "Resetting a timer whose channel is no longer awaited in select has no effect on execution timing.",
+  "example": "Calling timer.Reset(5s) in a loop where the timer channel is not in select",
+  "fix_example": "Await or select on the timer channel after calling timer.Reset(d), or use time.Sleep(d) directly.",
+  "trap": "Timer channel is actively awaited in a select case on the next iteration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "symfony-cli/symfony-cli",
+    "pr_number": 475,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tucksaun (AGPL-3.0); verbatim comment not stored. Source: https://github.com/symfony-cli/symfony-cli/pull/475#discussion_r2142241182 at local/runner.go:267.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

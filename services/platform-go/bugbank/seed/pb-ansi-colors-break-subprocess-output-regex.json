@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ansi-colors-break-subprocess-output-regex",
+  "bank": "production",
+  "language": "Python",
+  "class": "ansi-colors-break-subprocess-output-regex",
+  "category": "api-contract",
+  "trigger": "Regex parses subprocess stdout containing ANSI color escapes when color is enabled.",
+  "guard_missing": "Disable color output via env flags or strip ANSI escapes first.",
+  "root_cause": "Regex matches raw output with ANSI color escapes, failing to extract run ID.",
+  "example": "A runner outputs colored run IDs in CI, breaking the cleanup regex.",
+  "fix_example": "Strip ANSI escape sequences from subprocess output before regex, or disable color output.",
+  "trap": "The subprocess runs with color disabled or output is stripped of ANSI codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Oleafly/Oleafly",
+    "pr_number": 469,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by prajwal-svm (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Oleafly/Oleafly/pull/469#discussion_r4580262543 at scripts/run-nextest.py:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

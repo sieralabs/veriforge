@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-collector-goroutine-blocks-on-unclosed-channel",
+  "bank": "production",
+  "language": "Go",
+  "class": "collector-goroutine-blocks-on-unclosed-channel",
+  "category": "concurrency",
+  "trigger": "A timeout grace period expires while a collector goroutine ranges over an unclosed channel.",
+  "guard_missing": "Select on ctx.Done() in the collector or ensure the channel closes.",
+  "root_cause": "Collector goroutine ranges over connectChan without selecting on ctx.Done(), leaking if workers never close it.",
+  "example": "After context timeout and 200ms wait, workers leave the channel open, leaking the collector.",
+  "fix_example": "Select on ctx.Done() inside the collector loop so it exits on cancellation.",
+  "trap": "The collector goroutine selects on ctx.Done() and exits immediately on cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lin-snow/Ech0",
+    "pr_number": 124,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lin-snow/Ech0/pull/124#discussion_r2594990661 at internal/service/connect/connect.go:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

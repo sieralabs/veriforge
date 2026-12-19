@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expiry-warning-not-dismissed-on-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "expiry-warning-not-dismissed-on-timeout",
+  "category": "ui-state",
+  "trigger": "Expiry warning notification is cleared only on session extension, not on timeout or stop.",
+  "guard_missing": "No dismissal of active warning when session expires or timers stop.",
+  "root_cause": "Expiry warning is dismissed only on extension, remaining visible alongside the expired message after timeout.",
+  "example": "After session timeout, login page displays both stay-signed-in warning and expired message.",
+  "fix_example": "Dismiss active expiry warning in timeout and timer-stop handlers before showing expired state.",
+  "trap": "Not a bug if notification service replaces all prior warnings automatically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "privacyidea/privacyidea",
+    "pr_number": 6458,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by frankmer (AGPL-3.0); verbatim comment not stored. Source: https://github.com/privacyidea/privacyidea/pull/6458#discussion_r4950530741 at privacyidea/static/src/app/services/session-timer/session-timer.service.ts:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

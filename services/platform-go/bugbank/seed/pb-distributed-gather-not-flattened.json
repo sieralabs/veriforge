@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-distributed-gather-not-flattened",
+  "bank": "production",
+  "language": "Python",
+  "class": "distributed-gather-not-flattened",
+  "category": "api-contract",
+  "trigger": "Gathering per-rank lists across distributed workers without flattening the returned list of lists.",
+  "guard_missing": "Missing comprehension or flatten step after gather_object returns one list per rank.",
+  "root_cause": "Distributed gather_object returns list of per-rank lists, but flattening was removed, breaking downstream iteration.",
+  "example": "Downstream code iterates over gathered result expecting dicts but receives per-rank lists.",
+  "fix_example": "aggregated_payloads = [p for rank_payloads in gather_object(local_payloads) for p in rank_payloads]",
+  "trap": "Not a bug if the gather helper already flattens per-rank collections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3086,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3086#discussion_r3789704165 at simpletuner/helpers/training/validation.py:4204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

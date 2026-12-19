@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-scheme-broader-than-replacement-prefix",
+  "bank": "production",
+  "language": "Go",
+  "class": "regex-scheme-broader-than-replacement-prefix",
+  "category": "api-contract",
+  "trigger": "A URL regex matches both http and https while the rewrite prefix only matches https",
+  "guard_missing": "Restrict the regex to https or rewrite both http and https prefixes",
+  "root_cause": "The URL regex matches both http and https, while the replacement prefix only matches https, leaving http URLs unrewritten.",
+  "example": "A linkPattern matches http:// links, but strings.Replace only replaces https://, leaving http:// unrewritten",
+  "fix_example": "Restrict the regex to https or normalize and rewrite both http and https prefixes.",
+  "trap": "Not a bug if the regex and replacement prefix use the exact same scheme.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "creativeprojects/resticprofile",
+    "pr_number": 651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/creativeprojects/resticprofile/pull/651#discussion_r3463043537 at checklinks/main.go:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

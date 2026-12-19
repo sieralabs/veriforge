@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-grease-bitmask-ignores-byte-equality",
+  "bank": "production",
+  "language": "Go",
+  "class": "grease-bitmask-ignores-byte-equality",
+  "category": "api-contract",
+  "trigger": "A 16-bit value has 0xA in both low nibbles but different high nibbles",
+  "guard_missing": "Verify the high byte equals the low byte in addition to masking nibbles",
+  "root_cause": "Bitmask checks only low nibbles, matching non-GREASE values like 0x0A1A where high nibbles differ.",
+  "example": "Checking value & 0x0f0f == 0x0a0a matches 0x0A1A, stripping valid non-GREASE extension IDs",
+  "fix_example": "return value&0x0f0f == 0x0a0a && (value>>8) == (value&0xff)",
+  "trap": "Not a bug when the protocol only requires matching the low nibbles",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "netgoat-xyz/netgoat",
+    "pr_number": 117,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/netgoat-xyz/netgoat/pull/117#discussion_r3937482869 at internal/fingerprint/grease.go:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "protocol-spec"
+    ]
+  }
+}

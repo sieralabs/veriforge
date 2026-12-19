@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-isolated-tag-slice-bypasses-html-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "isolated-tag-slice-bypasses-html-validation",
+  "category": "security",
+  "trigger": "HTML sanitizer parses full document while converter scans isolated tag slices.",
+  "guard_missing": "Conversion loop lacks full HTML parser context to ignore raw-text tags.",
+  "root_cause": "Validation tokenizes full HTML while conversion scans tag slices, exposing raw-text tags.",
+  "example": "An img tag inside textarea is ignored by validation but matched by slicing.",
+  "fix_example": "Use the same context-aware full-document HTML tokenizer for both validation and conversion.",
+  "trap": "Not a bug if both use the same context-aware HTML tokenizer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/149#discussion_r4528969520 at app/src/compose/html_signature.rs:246.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

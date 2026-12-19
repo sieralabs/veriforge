@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-object-truthiness-defeats-absent-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-object-truthiness-defeats-absent-check",
+  "category": "api-contract",
+  "trigger": "Falsiness check on an API response entry fails when absent entries are empty objects",
+  "guard_missing": "Check specific required fields or non-empty keys instead of object truthiness",
+  "root_cause": "Checking object truthiness fails when the API returns an empty object for absent entries.",
+  "example": "Checking !resp[hash] never triggers because an uncached hash returns an empty object",
+  "fix_example": "Check specific required fields or non-empty keys instead of object truthiness.",
+  "trap": "API returns null or undefined rather than an empty object for absent entries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "debridmediamanager/debrid-media-manager",
+    "pr_number": 262,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yowmamasita (AGPL-3.0); verbatim comment not stored. Source: https://github.com/debridmediamanager/debrid-media-manager/pull/262#discussion_r3644939776 at src/pages/hashlist.tsx:735.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

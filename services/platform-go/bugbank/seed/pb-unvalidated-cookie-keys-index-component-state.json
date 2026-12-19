@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-cookie-keys-index-component-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-cookie-keys-index-component-state",
+  "category": "api-contract",
+  "trigger": "Persisted cookie keys are iterated directly to index state and UI.",
+  "guard_missing": "Validate each restored key against an allowlist before indexing or toggling.",
+  "root_cause": "Iterating unvalidated cookie keys indexes state and refs, throwing on unknown keys.",
+  "example": "A stale cookie key indexes undefined button refs and throws during restoration.",
+  "fix_example": "Check that each restored key exists in known toggles and has a defined button.",
+  "trap": "All keys are validated by a schema parser before the restoration loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FreezingMoon/AncientBeast",
+    "pr_number": 2975,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/FreezingMoon/AncientBeast/pull/2975#discussion_r3025874142 at src/ui/meta-powers.ts:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

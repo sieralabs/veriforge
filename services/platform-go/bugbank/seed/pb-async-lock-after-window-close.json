@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-lock-after-window-close",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-lock-after-window-close",
+  "category": "concurrency",
+  "trigger": "User skips a break and window closes before background screen lock completes",
+  "guard_missing": "Wait for lock completion or use a callback before destroying the overlay window",
+  "root_cause": "Spawning screen lock in a detached thread lets the break window close before the lock completes.",
+  "example": "on_skipped() spawns a detached thread to lock via D-Bus then immediately destroys the break window, briefly exposing desktop.",
+  "fix_example": "Close the break window from a completion callback after the screen lock request finishes.",
+  "trap": "Screen lock is purely advisory and desktop exposure is acceptable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "slgobinath/safeeyes",
+    "pr_number": 928,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/slgobinath/safeeyes/pull/928#discussion_r4790628337 at safeeyes/plugins/screensaver/plugin.py:206.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

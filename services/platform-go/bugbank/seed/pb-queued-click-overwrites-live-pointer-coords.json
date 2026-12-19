@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-queued-click-overwrites-live-pointer-coords",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "queued-click-overwrites-live-pointer-coords",
+  "category": "ui-state",
+  "trigger": "Overwriting live pointer coordinates with queued click coordinates for a picking pass",
+  "guard_missing": "Pass request coordinates to the picking pass or restore live coordinates afterward",
+  "root_cause": "Assigning queued click coordinates directly to live camera state clobbers newer pointer-move coordinates.",
+  "example": "Assigning camera.state.mouseX from selectionRequest clobbers newer mousemove coordinates",
+  "fix_example": "Pass request coordinates directly to the picking pass or restore live pointer coordinates afterward.",
+  "trap": "Live pointer coordinates are saved and restored immediately after the picking pass",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thkruz/keeptrack.space",
+    "pr_number": 1587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/thkruz/keeptrack.space/pull/1587#discussion_r4901354371 at src/engine/input/input-manager.ts:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

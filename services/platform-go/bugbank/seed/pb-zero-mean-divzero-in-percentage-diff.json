@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-mean-divzero-in-percentage-diff",
+  "bank": "production",
+  "language": "Python",
+  "class": "zero-mean-divzero-in-percentage-diff",
+  "category": "error-handling",
+  "trigger": "Percentage difference divides by pair mean without checking for zero",
+  "guard_missing": "Explicit check raising an error or masking when any pair mean equals zero",
+  "root_cause": "Percentage difference divides by pair mean without guarding against zero, producing inf or NaN values.",
+  "example": "Opposite-sign equal values yield zero mean, producing inf or NaN in percentage difference",
+  "fix_example": "Check for any zero pair mean before division and raise a ValueError or mask zeros.",
+  "trap": "Not a bug when inputs are strictly positive or zero means are masked before division.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphaelvallat/pingouin",
+    "pr_number": 513,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/raphaelvallat/pingouin/pull/513#discussion_r3036495117 at src/pingouin/plotting.py:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

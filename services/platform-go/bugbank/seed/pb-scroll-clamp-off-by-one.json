@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scroll-clamp-off-by-one",
+  "bank": "production",
+  "language": "Go",
+  "class": "scroll-clamp-off-by-one",
+  "category": "ui-state",
+  "trigger": "Clamping scroll offset to len(items) - viewportHeight + 1 when list shrinks",
+  "guard_missing": "Clamping scroll to max(0, len(items) - viewportHeight) without adding one",
+  "root_cause": "Adding one to len(items) - viewportHeight sets scroll past maxScroll, rendering one fewer row than the viewport.",
+  "example": "Setting scroll = len(items) - height + 1 exceeds maxScroll, rendering one fewer row than viewport height.",
+  "fix_example": "Clamp scroll to max(0, len(items) - viewportHeight) without adding one.",
+  "trap": "When scroll is 1-indexed or viewport height excludes a fixed header row.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neur0map/glazepkg",
+    "pr_number": 59,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/neur0map/glazepkg/pull/59#discussion_r3254918040 at internal/ui/app.go:1422.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

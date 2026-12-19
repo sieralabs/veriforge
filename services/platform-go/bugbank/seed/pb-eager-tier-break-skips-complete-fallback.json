@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-tier-break-skips-complete-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "eager-tier-break-skips-complete-fallback",
+  "category": "api-contract",
+  "trigger": "A priority selection loop breaks on the first higher-tier match lacking required data.",
+  "guard_missing": "Only break early when the higher-tier match also satisfies completeness checks.",
+  "root_cause": "Priority loop breaks on the first SEMVER range even when it lacks fix-info events, skipping complete fallbacks.",
+  "example": "Selecting an incomplete SEMVER range exits the loop before reaching a complete ECOSYSTEM range.",
+  "fix_example": "Break early only when the higher-tier range has fix info; otherwise keep it as a provisional fallback.",
+  "trap": "When higher-tier entries are guaranteed to contain all required fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/cve-bin-tool",
+    "pr_number": 5503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ossf/cve-bin-tool/pull/5503#discussion_r3006926433 at cve_bin_tool/data_sources/osv_source.py:250.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

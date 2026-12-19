@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unencoded-non-ascii-in-redirect-location",
+  "bank": "production",
+  "language": "Python",
+  "class": "unencoded-non-ascii-in-redirect-location",
+  "category": "api-contract",
+  "trigger": "A redirect Location header uses an unencoded user-derived string containing non-ASCII characters.",
+  "guard_missing": "Percent-encode the path or slug with urllib.parse.quote before building the redirect URL.",
+  "root_cause": "Unencoded non-ASCII characters in redirect Location headers crash when ASGI encodes headers as Latin-1.",
+  "example": "Redirecting to a CJK or Cyrillic slug crashes during ASGI Latin-1 header encoding.",
+  "fix_example": "location = f\"/{urllib.parse.quote(slug)}\" before returning the redirect.",
+  "trap": "Not a bug when the slug generator strips or percent-encodes all non-ASCII bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/openlibrary",
+    "pr_number": 15298,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by openlibrary-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/internetarchive/openlibrary/pull/15298#discussion_r4983070134 at openlibrary/fastapi/lists.py:460.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

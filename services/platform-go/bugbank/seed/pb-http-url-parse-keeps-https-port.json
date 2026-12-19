@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-url-parse-keeps-https-port",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "http-url-parse-keeps-https-port",
+  "category": "api-contract",
+  "trigger": "A bare host:443 string is normalized by prepending http:// and reading URL.host.",
+  "guard_missing": "No explicit stripping of :443 or rejection of default HTTPS port.",
+  "root_cause": "Prepending http:// to host:443 keeps :443 in URL.host, failing exact matches against location.host.",
+  "example": "new URL(\"http://example.com:443\").host keeps :443, failing exact matches against location.host.",
+  "fix_example": "Strip :443 as well as :80, or reject explicit default ports during host normalization.",
+  "trap": "When the normalized host is only used for HTTP connections or preserves explicit ports.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asbplayer/asbplayer",
+    "pr_number": 1603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by killergerbah (AGPL-3.0); verbatim comment not stored. Source: https://github.com/asbplayer/asbplayer/pull/1603#discussion_r4884139402 at common/global-state/generic-pages.ts:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-loop-checks-cancel-after-wait",
+  "bank": "production",
+  "language": "Rust",
+  "class": "blocking-loop-checks-cancel-after-wait",
+  "category": "resource-lifecycle",
+  "trigger": "Worker thread blocks on event dispatch and checks channel closure only after an event.",
+  "guard_missing": "Use timed read or wakeup pipe to interrupt blocking wait when receiver drops.",
+  "root_cause": "Worker blocks on dispatch and checks closure only after an event arrives, leaking idle threads.",
+  "example": "Wayland idle thread blocks in dispatch forever after subscription drops without seat input.",
+  "fix_example": "Poll with a timeout or wakeable eventfd/pipe so dropping receiver interrupts blocking wait.",
+  "trap": "Not a bug if dropping receiver closes the underlying file descriptor or wakes dispatch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MalpenZibo/ashell",
+    "pr_number": 1161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by romanstingler (GPL-3.0); verbatim comment not stored. Source: https://github.com/MalpenZibo/ashell/pull/1161#discussion_r4634108387 at crates/ashell-services/src/keyboard_locks/activity.rs:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-queue-flush-overtaken-by-live-sends",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "queue-flush-overtaken-by-live-sends",
+  "category": "concurrency",
+  "trigger": "A peer is marked ready before async handshake and queue flush complete.",
+  "guard_missing": "Route new messages into the queue until the queued flush completes.",
+  "root_cause": "Listing a peer before flushing its queue lets live sends overtake older queued messages.",
+  "example": "Awaiting history transfer after listing a peer lets live messages arrive before queued ones.",
+  "fix_example": "Keep routing new messages into the peer queue until flush completes.",
+  "trap": "Not a bug when the transport or receiver reorders messages by sequence or timestamp.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeremyckahn/chitchatter",
+    "pr_number": 706,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeremyckahn (GPL-2.0); verbatim comment not stored. Source: https://github.com/jeremyckahn/chitchatter/pull/706#discussion_r4820285218 at src/core/chat/ChatRoom.ts:1685.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

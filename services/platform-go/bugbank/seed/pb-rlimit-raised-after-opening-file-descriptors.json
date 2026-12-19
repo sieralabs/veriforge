@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rlimit-raised-after-opening-file-descriptors",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rlimit-raised-after-opening-file-descriptors",
+  "category": "resource-lifecycle",
+  "trigger": "A service opens a store or notification socket before raising its soft file-descriptor limit.",
+  "guard_missing": "Raise the soft RLIMIT_NOFILE limit before opening new sockets or stores.",
+  "root_cause": "Opening the store before raising RLIMIT_NOFILE fails with EMFILE when startup sockets fill the soft limit.",
+  "example": "When startup sockets fill the soft limit, opening a store fails with EMFILE before raising.",
+  "fix_example": "Raise the soft file-descriptor limit before opening new stores or sockets.",
+  "trap": "The constructor does not open any new file descriptors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "z-galaxy/zbus",
+    "pr_number": 2237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zeenix (NOASSERTION); verbatim comment not stored. Source: https://github.com/z-galaxy/zbus/pull/2237#discussion_r4983417720 at zbus/src/connection/handover/store.rs:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

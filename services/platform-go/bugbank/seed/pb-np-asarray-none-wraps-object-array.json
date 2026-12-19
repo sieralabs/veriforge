@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-np-asarray-none-wraps-object-array",
+  "bank": "production",
+  "language": "Python",
+  "class": "np-asarray-none-wraps-object-array",
+  "category": "api-contract",
+  "trigger": "Optional array value is passed to np.asarray without checking for None first",
+  "guard_missing": "None check before calling np.asarray on optional array inputs",
+  "root_cause": "Passing a missing or None dictionary value to np.asarray produces a 0-d object array.",
+  "example": "np.asarray(state.get(\"comps\")) produces a 0-d object array containing None",
+  "fix_example": "Check that the value is not None before calling np.asarray.",
+  "trap": "Caller guarantees the key is always present with a non-None array.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "compdemocracy/polis",
+    "pr_number": 2640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/compdemocracy/polis/pull/2640#discussion_r3620662363 at delphi/polismath/conversation/conversation.py:641.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

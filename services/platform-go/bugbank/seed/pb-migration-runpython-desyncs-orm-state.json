@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-migration-runpython-desyncs-orm-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "migration-runpython-desyncs-orm-state",
+  "category": "data-integrity",
+  "trigger": "Migration drops indexes or columns via RunPython without updating ORM state.",
+  "guard_missing": "Wrap imperative DB operations with SeparateDatabaseAndState to update state.",
+  "root_cause": "Dropping indexes in RunPython without SeparateDatabaseAndState leaves ORM state out of sync.",
+  "example": "Python migration drops indexes directly, causing future makemigrations to emit failing removals.",
+  "fix_example": "Wrap RunPython index drops in SeparateDatabaseAndState with matching RemoveIndex state_operations.",
+  "trap": "When the RunPython operation only mutates row data without altering schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Qexo/Qexo",
+    "pr_number": 685,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Qexo/Qexo/pull/685#discussion_r2807421082 at hexoweb/migrations/0006_remove_duplicate_indexes_for_mongodb.py:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

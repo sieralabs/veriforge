@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-handler-tracked-in-reactive-computed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-handler-tracked-in-reactive-computed",
+  "category": "ui-state",
+  "trigger": "An error handler runs inside a reactive computed without untracking its signal reads.",
+  "guard_missing": "Wrap error handler invocation in untrack so its reads do not subscribe the computed.",
+  "root_cause": "Error handler runs tracked inside a reactive computed, subscribing the computed to signals read by the handler.",
+  "example": "An onError callback reads theme state, causing theme changes to re-run the failing expression.",
+  "fix_example": "Wrap the error handler invocation in untrack(() => handler(err)) so its signal reads are not tracked.",
+  "trap": "Error handlers that never read any reactive signals or state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "odoo/owl",
+    "pr_number": 2032,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexkuhn (NOASSERTION); verbatim comment not stored. Source: https://github.com/odoo/owl/pull/2032#discussion_r4588809040 at packages/owl-runtime/src/rendering/template_helpers.ts:284.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dataclass-return-breaks-tuple-unpack",
+  "bank": "production",
+  "language": "Python",
+  "class": "dataclass-return-breaks-tuple-unpack",
+  "category": "api-contract",
+  "trigger": "A function changes its return type from a tuple to a non-iterable dataclass",
+  "guard_missing": "Update all callers from tuple unpacking to attribute access on the returned dataclass",
+  "root_cause": "Function returns RevertProgress dataclass instead of tuple, crashing callers that tuple-unpack it.",
+  "example": "A helper returns a progress dataclass while an admin endpoint still unpacks two variables, raising TypeError",
+  "fix_example": "Update callers to access RevertProgress attributes instead of tuple unpacking.",
+  "trap": "The returned dataclass implements __iter__ to preserve backward-compatible tuple unpacking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/openlibrary",
+    "pr_number": 14608,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by openlibrary-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/internetarchive/openlibrary/pull/14608#discussion_r4938748909 at openlibrary/plugins/admin/code.py:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

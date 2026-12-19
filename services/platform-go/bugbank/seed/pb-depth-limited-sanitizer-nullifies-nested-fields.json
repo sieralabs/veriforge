@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-depth-limited-sanitizer-nullifies-nested-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "depth-limited-sanitizer-nullifies-nested-fields",
+  "category": "data-integrity",
+  "trigger": "Depth-limited sanitizer silently replaces nested fields with null when wrapped",
+  "guard_missing": "Reject oversized payloads or raise depth budget for wrapper arguments",
+  "root_cause": "Wrapping array arguments adds depth, causing sanitizer to nullify nested metadata",
+  "example": "Wrapping tracks in [tracks, pos] pushes metadata past depth 6 into null",
+  "fix_example": "Increase sanitizer depth limit for wrappers or reject oversized payloads",
+  "trap": "Not a bug when truncation is intentional and callers handle null",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SPlayer-Dev/SPlayer-Next",
+    "pr_number": 383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/SPlayer-Dev/SPlayer-Next/pull/383#discussion_r4285349027 at electron/main/plugins/host.worker.ts:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

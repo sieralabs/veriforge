@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-error-leaked-in-http-response",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-error-leaked-in-http-response",
+  "category": "security",
+  "trigger": "Returning `err.Error()` directly in an HTTP 500 response body on database or internal failure.",
+  "guard_missing": "Return a generic error message to the client and log the detailed error server-side.",
+  "root_cause": "Returning err.Error() in an HTTP 500 response leaks internal database details to clients.",
+  "example": "`if err := save(); err != nil { return c.String(500, err.Error()) }` exposes internals.",
+  "fix_example": "Log the detailed error server-side and return a generic error message to the client.",
+  "trap": "For internal-only admin endpoints or sanitized user-facing validation errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jovandeginste/workout-tracker",
+    "pr_number": 853,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/jovandeginste/workout-tracker/pull/853#discussion_r3872031913 at pkg/app/self_handlers.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

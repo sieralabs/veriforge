@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-vacuous-all-accepts-empty-collection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "vacuous-all-accepts-empty-collection",
+  "category": "api-contract",
+  "trigger": "Validation uses iterator.all() on a parsed map or slice without checking for non-emptiness.",
+  "guard_missing": "Require the collection to be non-empty or have exact expected length before calling all().",
+  "root_cause": "Calling iterator.all() on a parsed map without checking length vacuously accepts an empty object.",
+  "example": "headers.keys().all(|k| k == \"referer\") returns true for an empty JSON object.",
+  "fix_example": "Require the map to have exact expected length before calling all().",
+  "trap": "Empty collections are intentionally valid according to the specification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "daeuniverse/honk",
+    "pr_number": 319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/daeuniverse/honk/pull/319#discussion_r4228474738 at crates/honk-config/src/share_link/xhttp.rs:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

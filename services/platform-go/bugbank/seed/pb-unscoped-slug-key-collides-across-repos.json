@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscoped-slug-key-collides-across-repos",
+  "bank": "production",
+  "language": "Python",
+  "class": "unscoped-slug-key-collides-across-repos",
+  "category": "data-integrity",
+  "trigger": "Version lookup map keys plugins by slug alone across multiple enabled repositories",
+  "guard_missing": "No repository identifier scoping the lookup key alongside the plugin slug",
+  "root_cause": "Keying a multi-repo lookup map by plugin slug alone overwrites versions when different repos share slugs.",
+  "example": "Two repos with the same slug overwrite each other, showing false update prompts",
+  "fix_example": "Key the lookup map by `(repo_id, slug)` and match each plugin against its own source repo.",
+  "trap": "Slugs are globally unique or keyed by repository and slug together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dispatcharr/Dispatcharr",
+    "pr_number": 1155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dispatcharr/Dispatcharr/pull/1155#discussion_r3006879896 at apps/plugins/loader.py:392.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

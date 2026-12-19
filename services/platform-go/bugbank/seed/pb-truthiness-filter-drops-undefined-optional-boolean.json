@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthiness-filter-drops-undefined-optional-boolean",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthiness-filter-drops-undefined-optional-boolean",
+  "category": "data-integrity",
+  "trigger": "Filtering an optional boolean with `.filter((p) => p.flag)` drops items where `flag` is `undefined`.",
+  "guard_missing": "Checking `p.flag !== false` when `undefined` should default to `true`.",
+  "root_cause": "Filtering an optional boolean by truthiness excludes items where the property is undefined.",
+  "example": "Filtering `realEstate` with `.filter((p) => p.isPassive)` excludes properties with unset `isPassive`.",
+  "fix_example": "Check `item.flag !== false` when undefined should default to true.",
+  "trap": "Undefined is intentionally treated as false for that optional flag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ustaxes/UsTaxes",
+    "pr_number": 2495,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ustaxes/UsTaxes/pull/2495#discussion_r2724777965 at src/forms/Y2023/irsForms/F8960.ts:57. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ustaxes/UsTaxes/pull/2495#discussion_r2724777949 at src/forms/Y2024/irsForms/F8960.ts:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

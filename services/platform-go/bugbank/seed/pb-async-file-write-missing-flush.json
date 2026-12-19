@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-file-write-missing-flush",
+  "bank": "production",
+  "language": "Rust",
+  "class": "async-file-write-missing-flush",
+  "category": "concurrency",
+  "trigger": "Async file write_all returns success before buffered background task flushes bytes to the kernel.",
+  "guard_missing": "Missing flush().await after write_all on async file handle.",
+  "root_cause": "Async write_all buffers data in a background task and returns before flushing bytes to the kernel.",
+  "example": "Writing rfkill event with tokio::fs::File::write_all returns before kernel sees it, racing subsequent toggle.",
+  "fix_example": "await file.write_all(bytes)?; await file.flush()?;",
+  "trap": "Not a bug if the async file wrapper flushes synchronously or ordering does not matter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MalpenZibo/ashell",
+    "pr_number": 1080,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MalpenZibo (GPL-3.0); verbatim comment not stored. Source: https://github.com/MalpenZibo/ashell/pull/1080#discussion_r4345745893 at crates/ashell-services/src/rfkill.rs:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

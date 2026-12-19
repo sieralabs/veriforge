@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonblank-validation-before-unassign-leaves-orphaned",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nonblank-validation-before-unassign-leaves-orphaned",
+  "category": "data-integrity",
+  "trigger": "Form validation accepts any non-blank string before unassign-then-assign workflow.",
+  "guard_missing": "Validation against known valid targets or rollback of prior owner on failure.",
+  "root_cause": "Non-blank validation accepts mistyped targets before unassign-then-assign, leaving tokens orphaned when assign fails.",
+  "example": "Mistyped username passes validation, unassigns current owner, and fails assignment.",
+  "fix_example": "Validate targets against known users when listable, or roll back prior owner on failure.",
+  "trap": "Not a bug when assignment is atomic or caller lacks list permissions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "privacyidea/privacyidea",
+    "pr_number": 6486,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by frankmer (AGPL-3.0); verbatim comment not stored. Source: https://github.com/privacyidea/privacyidea/pull/6486#discussion_r4963669271 at privacyidea/static/src/app/components/token/token-table/token-table-actions/selected-user-attach-dialog/selected-user-attach-dialog.component.ts:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-urlparse-treats-host-port-as-scheme",
+  "bank": "production",
+  "language": "Python",
+  "class": "urlparse-treats-host-port-as-scheme",
+  "category": "api-contract",
+  "trigger": "Checking only for an empty scheme when parsing schemeless URLs that include a port",
+  "guard_missing": "Checking whether parsed.scheme is actually a host followed by a numeric port",
+  "root_cause": "urlparse parses schemeless host:port as scheme=host and path=port, bypassing empty-scheme checks.",
+  "example": "Calling urlparse(\"example.com:8080/path\") sets scheme to \"example.com\" and netloc to \"\".",
+  "fix_example": "Treat parsed URL as schemeless when netloc is empty and path starts with digits.",
+  "trap": "When input URLs are guaranteed to include an explicit scheme prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jarun/buku",
+    "pr_number": 916,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LeXofLeviafan (GPL-3.0); verbatim comment not stored. Source: https://github.com/jarun/buku/pull/916#discussion_r4475035042 at buku.py:4094.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python",
+      "url-allowlist"
+    ]
+  }
+}

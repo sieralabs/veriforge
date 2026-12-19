@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exec-restart-leaks-non-cloexec-fds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exec-restart-leaks-non-cloexec-fds",
+  "category": "resource-lifecycle",
+  "trigger": "Process restarts via exec while third-party libraries hold non-CLOEXEC descriptors",
+  "guard_missing": "File descriptors above stdio are not marked close-on-exec before exec",
+  "root_cause": "Process restarts via exec while third-party libraries hold descriptors opened without O_CLOEXEC, leaking one fd per restart.",
+  "example": "Vulkan driver opens device without O_CLOEXEC, leaking one file descriptor on every process restart",
+  "fix_example": "unsafe { libc::close_range(3, libc::c_uint::MAX, libc::CLOSE_RANGE_CLOEXEC as libc::c_int); }",
+  "trap": "close_range with CLOSE_RANGE_CLOEXEC is called before exec.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MalpenZibo/ashell",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by romanstingler (GPL-3.0); verbatim comment not stored. Source: https://github.com/MalpenZibo/ashell/pull/1053#discussion_r4288672876 at src/app.rs:681.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

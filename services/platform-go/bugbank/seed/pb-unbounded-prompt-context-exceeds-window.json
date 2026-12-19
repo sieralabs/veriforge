@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-prompt-context-exceeds-window",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-prompt-context-exceeds-window",
+  "category": "api-contract",
+  "trigger": "Full message bodies are concatenated into an LLM prompt without size limits",
+  "guard_missing": "No per-message or aggregate character limit truncates oversized inputs before prompting",
+  "root_cause": "Concatenating full message bodies into the prompt without size limits exceeds the model context window on long threads.",
+  "example": "A long newsletter thread exceeds the local model context window and fails",
+  "fix_example": "Enforce per-message and aggregate character limits or chunking before building the prompt, noting any truncation.",
+  "trap": "Not a bug if downstream history trimming truncates the current prompt too.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/119#discussion_r4438347652 at app/src/assistant/mod.rs:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

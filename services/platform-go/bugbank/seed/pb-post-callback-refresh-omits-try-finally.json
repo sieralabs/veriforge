@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-callback-refresh-omits-try-finally",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-callback-refresh-omits-try-finally",
+  "category": "ui-state",
+  "trigger": "Refreshing reactive dependencies after a user callback without a `finally` block.",
+  "guard_missing": "Wrapping the callback in `try/finally` so dependency refresh runs even on throw.",
+  "root_cause": "Refreshing reactive dependencies after a callback without try/finally skips the refresh when the callback throws.",
+  "example": "A hook calls `deps()` after `callback()`, leaving dependencies stale if `callback()` writes and throws.",
+  "fix_example": "try { return untrack(() => callback(...args)) } finally { if (!scope.isDestroyed()) refreshDeps() }",
+  "trap": "The callback cannot throw or is already inside try/finally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "odoo/owl",
+    "pr_number": 2044,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexkuhn (NOASSERTION); verbatim comment not stored. Source: https://github.com/odoo/owl/pull/2044#discussion_r4445066700 at packages/owl-core/src/hooks.ts:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

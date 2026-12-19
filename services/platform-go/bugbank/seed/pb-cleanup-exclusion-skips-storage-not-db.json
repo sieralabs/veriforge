@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-exclusion-skips-storage-not-db",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-exclusion-skips-storage-not-db",
+  "category": "data-integrity",
+  "trigger": "Protected item matches exclusion filter during orphan cleanup",
+  "guard_missing": "Exclusion check only guards storage deletion, not database record deletion",
+  "root_cause": "Cleanup exclusion skips storage deletion for protected files but still deletes their database records.",
+  "example": "Cleanup skips deleting S3 object for avatar URL but still deletes its file table row.",
+  "fix_example": "Skip database record deletion with continue when the file matches protected exclusions.",
+  "trap": "Database record is intentionally pruned when storage is retained externally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lin-snow/Ech0",
+    "pr_number": 198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lin-snow/Ech0/pull/198#discussion_r2998815959 at internal/service/file/file.go:832.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

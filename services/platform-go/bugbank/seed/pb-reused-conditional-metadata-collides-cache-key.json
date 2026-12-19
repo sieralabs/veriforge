@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reused-conditional-metadata-collides-cache-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "reused-conditional-metadata-collides-cache-key",
+  "category": "data-integrity",
+  "trigger": "Unconditional request reuses metadata dict containing prompt-dependent signatures",
+  "guard_missing": "Build a separate metadata dict for the unconditional prompt",
+  "root_cause": "Unconditional request reuses conditional metadata, colliding with conditional cache keys",
+  "example": "Reusing conditional metadata causes unconditional embeddings to hit conditional cache",
+  "fix_example": "Build fresh metadata dict for unconditional prompt before computing cache key",
+  "trap": "Cache key builder ignores metadata signatures for unconditional keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3032,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3032#discussion_r3751629172 at simpletuner/helpers/training/collate.py:1130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-evicted-revision-treated-as-mismatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "evicted-revision-treated-as-mismatch",
+  "category": "data-integrity",
+  "trigger": "Bounded revision map evicts old entries used by a mismatch guard",
+  "guard_missing": "Guard treats missing map entry identically to a mismatched revision",
+  "root_cause": "Bounded revision map evicts old IDs, causing revision guard to treat missing entries as replaced and skip closing.",
+  "example": "Evicting old notification IDs causes close guard to treat missing revision as replaced and skip closing",
+  "fix_example": "Evict closed items at the source or treat missing revision entries as unprotected rather than replaced.",
+  "trap": "Missing entries are treated as unprotected or map is unbounded for active items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MalpenZibo/ashell",
+    "pr_number": 1068,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MalpenZibo (GPL-3.0); verbatim comment not stored. Source: https://github.com/MalpenZibo/ashell/pull/1068#discussion_r4324998701 at src/services/notifications/dbus.rs:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

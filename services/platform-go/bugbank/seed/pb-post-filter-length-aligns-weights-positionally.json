@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-filter-length-aligns-weights-positionally",
+  "bank": "production",
+  "language": "Python",
+  "class": "post-filter-length-aligns-weights-positionally",
+  "category": "data-integrity",
+  "trigger": "An auxiliary vector matches the post-filter row count after dropping missing values.",
+  "guard_missing": "Require original input length or align by index instead of positional matching.",
+  "root_cause": "Matching weights to post-filter rows by length pairs shifted weights with wrong rows when NaNs are dropped.",
+  "example": "A 9-element weights array pairs with 9 complete rows from 10 samples by position.",
+  "fix_example": "Require len(weights) == n_samples before filtering or align weights by index instead of position.",
+  "trap": "Weights are explicitly documented as pre-filtered to complete cases in matching order.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphaelvallat/pingouin",
+    "pr_number": 570,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphaelvallat (GPL-3.0); verbatim comment not stored. Source: https://github.com/raphaelvallat/pingouin/pull/570#discussion_r4817449578 at src/pingouin/regression.py:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

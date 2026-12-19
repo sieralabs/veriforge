@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-headers-append-duplicates-authorization-on-retry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "headers-append-duplicates-authorization-on-retry",
+  "category": "api-contract",
+  "trigger": "A request interceptor calls headers.append for Authorization instead of headers.set",
+  "guard_missing": "Using headers.set to replace any existing Authorization header",
+  "root_cause": "Using headers.append for Authorization duplicates the header on retries instead of replacing stale tokens.",
+  "example": "Retrying a request after token refresh appends a second Authorization header instead of overwriting the stale token",
+  "fix_example": "Use headers.set('Authorization', token) to overwrite any existing Authorization header.",
+  "trap": "A fresh Headers object is always constructed per attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lin-snow/Ech0",
+    "pr_number": 228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lin-snow/Ech0/pull/228#discussion_r3080958810 at web/src/service/request/index.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

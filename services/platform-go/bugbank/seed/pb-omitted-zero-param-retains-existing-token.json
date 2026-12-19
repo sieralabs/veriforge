@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-zero-param-retains-existing-token",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "omitted-zero-param-retains-existing-token",
+  "category": "api-contract",
+  "trigger": "A query builder omits a zero-valued parameter when appending to an existing query string.",
+  "guard_missing": "Strip any prior parameter token or explicitly emit the zero value.",
+  "root_cause": "Omitting skip:0 leaves any pre-existing skip token in the query string active for page one.",
+  "example": "Omitting skip:0 leaves an earlier skip:100 token active in a shared query string.",
+  "fix_example": "Strip existing skip tokens from query or always append skip:${skip} even when zero.",
+  "trap": "The input query string is guaranteed to have no prior pagination tokens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ivre/ivre",
+    "pr_number": 1898,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ivre/ivre/pull/1898#discussion_r3410191713 at web-ui/src/lib/paging.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

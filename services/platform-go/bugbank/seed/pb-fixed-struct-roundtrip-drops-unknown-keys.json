@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-struct-roundtrip-drops-unknown-keys",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-struct-roundtrip-drops-unknown-keys",
+  "category": "api-contract",
+  "trigger": "Incoming JSON is unmarshalled into a fixed struct and re-marshalled for storage",
+  "guard_missing": "No raw map or unknown-field preservation retains unrecognized JSON keys",
+  "root_cause": "Unmarshalling JSON into a fixed struct and re-marshalling silently drops unrecognized keys.",
+  "example": "Decoding into a struct with four fields and re-encoding silently drops extra client keys",
+  "fix_example": "Decode into map[string]json.RawMessage and fill missing defaults without dropping unknown keys.",
+  "trap": "The schema intentionally strips unrecognized keys as a strict allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "luskaner/ageServer",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luskaner (AGPL-3.0); verbatim comment not stored. Source: https://github.com/luskaner/ageServer/pull/687#discussion_r4446297503 at server/internal/routes/game/party/reportMatch.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

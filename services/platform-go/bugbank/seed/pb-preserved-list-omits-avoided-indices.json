@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preserved-list-omits-avoided-indices",
+  "bank": "production",
+  "language": "Go",
+  "class": "preserved-list-omits-avoided-indices",
+  "category": "data-integrity",
+  "trigger": "A filter builds preserved items by excluding removed indices but not avoided indices",
+  "guard_missing": "No exclusion check skips avoided indices when building the preserved list",
+  "root_cause": "Preserved list excludes removed indices but not avoided indices, causing avoided items to be duplicated.",
+  "example": "Filtering `!removed.Contains(i)` writes items in `avoided` twice: once commented and once active",
+  "fix_example": "Exclude both removed and avoided indices when building the preserved list.",
+  "trap": "The avoided set is already a subset of the removed set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "luskaner/ageServer",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luskaner (AGPL-3.0); verbatim comment not stored. Source: https://github.com/luskaner/ageServer/pull/687#discussion_r4446297451 at common/hosts/hosts.go:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

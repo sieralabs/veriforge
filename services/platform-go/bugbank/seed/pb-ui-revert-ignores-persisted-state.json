@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ui-revert-ignores-persisted-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ui-revert-ignores-persisted-state",
+  "category": "ui-state",
+  "trigger": "Local state is persisted before a fallible remote step fails and triggers UI revert.",
+  "guard_missing": "Revert or distinguish persisted state when rolling back UI after downstream failure.",
+  "root_cause": "Local preference is persisted before a fallible reconnect, and failure reverts only the UI switch.",
+  "example": "A toggle saves a setting to SQLite, fails to reconnect, and resets only the switch.",
+  "fix_example": "Roll back the persisted preference on reconnect failure or keep the UI aligned with saved state.",
+  "trap": "Not a bug if the local store is also rolled back on failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 144,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/144#discussion_r4511348754 at app/src/ui/preferences.rs:1605.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

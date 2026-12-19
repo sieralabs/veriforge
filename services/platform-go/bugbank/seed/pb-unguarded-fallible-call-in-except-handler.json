@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-fallible-call-in-except-handler",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-fallible-call-in-except-handler",
+  "category": "error-handling",
+  "trigger": "An except block calls another fallible method without a try/except, leaking exceptions uncaught.",
+  "guard_missing": "Wrap the fallback lookup in its own try/except block.",
+  "root_cause": "An except block calls another fallible lookup without its own try/except, leaking unexpected exceptions past the error wrapper.",
+  "example": "except ClientException calls cls.get_by_email(email) unguarded, propagating ClientException as a 500.",
+  "fix_example": "try: obj = lookup(key) except ClientException: raise ValueError(\"error\")",
+  "trap": "The caller is expected to handle ClientException from the fallback path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/openlibrary",
+    "pr_number": 14441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by openlibrary-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/internetarchive/openlibrary/pull/14441#discussion_r4969907251 at openlibrary/accounts/model.py:669.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

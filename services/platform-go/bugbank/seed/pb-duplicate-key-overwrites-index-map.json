@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-key-overwrites-index-map",
+  "bank": "production",
+  "language": "Go",
+  "class": "duplicate-key-overwrites-index-map",
+  "category": "data-integrity",
+  "trigger": "Input sequence contains duplicate keys when building a key-to-index map",
+  "guard_missing": "Mapping keys to a list of indices instead of overwriting a single integer",
+  "root_cause": "Building a key-to-index map with duplicate keys overwrites earlier entries, causing index-out-of-range panics.",
+  "example": "Building hashToIndex[h] = len(hashToIndex) on [A, B, A] maps A to 2, panicking",
+  "fix_example": "Map each key to a list of indices instead of overwriting a single integer.",
+  "trap": "Keys are guaranteed unique by construction or deduplicated before indexing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethstorage/es-node",
+    "pr_number": 524,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qzhodl (NOASSERTION); verbatim comment not stored. Source: https://github.com/ethstorage/es-node/pull/524#discussion_r4397993428 at ethstorage/archiver/api.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

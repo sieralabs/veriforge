@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-prefix-strip-retains-query-fragment",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-prefix-strip-retains-query-fragment",
+  "category": "api-contract",
+  "trigger": "Stripping only the URL origin prefix before URL-encoding a pasted room link",
+  "guard_missing": "Parsing with new URL and extracting only the pathname without query or fragment",
+  "root_cause": "Stripping only the URL origin leaves query and fragment attached, which get URL-encoded into the room name.",
+  "example": "Pasting https://host/private/room#secret=abc encodes #secret=abc into the room name.",
+  "fix_example": "Parse the pasted string with new URL() and extract only pathname segments.",
+  "trap": "When pasted links never contain query parameters or URL fragments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeremyckahn/chitchatter",
+    "pr_number": 707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeremyckahn (GPL-2.0); verbatim comment not stored. Source: https://github.com/jeremyckahn/chitchatter/pull/707#discussion_r4820499456 at src/pages/Home/useHome.tsx:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

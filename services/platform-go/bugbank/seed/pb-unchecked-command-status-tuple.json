@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-command-status-tuple",
+  "bank": "production",
+  "language": "Python",
+  "class": "unchecked-command-status-tuple",
+  "category": "error-handling",
+  "trigger": "Calling a command wrapper returning (status, out, err) without checking if status is zero.",
+  "guard_missing": "Inspect the returned status code and handle or raise on non-zero exit.",
+  "root_cause": "Command wrapper returns (status, out, err) tuple, but caller never checks non-zero status.",
+  "example": "gitcmds.apply_diff(ctx, tmp_file) is called in undo() without checking status == 0.",
+  "fix_example": "Check that status equals zero after calling apply_diff and handle non-zero failures.",
+  "trap": "The command is purely best-effort and failure is explicitly acceptable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "git-cola/git-cola",
+    "pr_number": 1619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by davvid (GPL-2.0); verbatim comment not stored. Source: https://github.com/git-cola/git-cola/pull/1619#discussion_r3599763962 at cola/cmds.py:2942.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-boundary-guard-omits-trailing-lookahead",
+  "bank": "production",
+  "language": "Python",
+  "class": "regex-boundary-guard-omits-trailing-lookahead",
+  "category": "api-contract",
+  "trigger": "A token-matching regex uses a negative lookbehind on the left but omits a trailing lookahead.",
+  "guard_missing": "Add a negative lookahead after the token group to reject prefix-extended identifiers.",
+  "root_cause": "Agent regex has a leading negative lookbehind but no trailing lookahead, matching prefix-extended token names.",
+  "example": "A bot-matching regex rejects prefixed names but still misclassifies an extended name like BotV2.",
+  "fix_example": "re.compile(r\"(?<![a-z0-9.-])(\" + tokens + r\")(?![a-z0-9])\", re.IGNORECASE)",
+  "trap": "Prefix-extended variants are intentionally meant to match the same base category.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/openlibrary",
+    "pr_number": 15212,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by openlibrary-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/internetarchive/openlibrary/pull/15212#discussion_r4923051131 at openlibrary/utils/request_context.py:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

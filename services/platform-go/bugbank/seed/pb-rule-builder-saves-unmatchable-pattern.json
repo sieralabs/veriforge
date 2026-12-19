@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rule-builder-saves-unmatchable-pattern",
+  "bank": "production",
+  "language": "Go",
+  "class": "rule-builder-saves-unmatchable-pattern",
+  "category": "api-contract",
+  "trigger": "User saves an allow-always rule for a command containing shell substitutions",
+  "guard_missing": "Rule builder does not reject commands that the matcher unconditionally refuses",
+  "root_cause": "Allow-always builder saves rules for commands containing shell substitutions that the matcher unconditionally rejects.",
+  "example": "Saving an allow rule for a command with subshells creates a dead rule",
+  "fix_example": "Reject commands containing shell substitutions in the rule builder before saving an allow-always rule.",
+  "trap": "Not a bug if the rule builder normalizes or rejects unmatchable inputs first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentrq/agentrq",
+    "pr_number": 1172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mustafaturan (AGPL-3.0); verbatim comment not stored. Source: https://github.com/agentrq/agentrq/pull/1172#discussion_r4541656072 at backend/internal/controller/mcp/autoallow.go:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

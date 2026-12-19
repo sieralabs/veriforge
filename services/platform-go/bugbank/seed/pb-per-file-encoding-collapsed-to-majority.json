@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-file-encoding-collapsed-to-majority",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-file-encoding-collapsed-to-majority",
+  "category": "data-integrity",
+  "trigger": "Batch importer detects per-file encoding but collapses all files to one majority encoding.",
+  "guard_missing": "Propagate per-file encoding to downstream metadata or content decoders.",
+  "root_cause": "Collapsing per-file encodings to one batch majority encoding corrupts minority-encoded files downstream.",
+  "example": "Mixed utf8 and latin1 batch uses majority encoding, corrupting minority-encoded file metadata.",
+  "fix_example": "Propagate each file's own detected encoding to downstream decoders instead of a batch majority.",
+  "trap": "All files in the batch share one encoding or downstream ignores encoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ChurchApps/FreeShow",
+    "pr_number": 3841,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ChurchApps/FreeShow/pull/3841#discussion_r4234215448 at src/electron/data/import.ts:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

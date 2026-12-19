@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-react-state-mutation-skips-render",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-react-state-mutation-skips-render",
+  "category": "ui-state",
+  "trigger": "Async handler mutates a nested object on this.state directly before setState",
+  "guard_missing": "No shallow copy or functional setState when updating nested state maps",
+  "root_cause": "Mutating nested this.state objects directly preserves reference equality and can skip React re-renders.",
+  "example": "An autocomplete callback assigns keys directly onto this.state.validUsers, risking stale React renders",
+  "fix_example": "Shallow-copy the map in functional setState(prev => ({ validGroupnames: { ...prev.validGroupnames, ...updates } })).",
+  "trap": "The component force-updates or reads the mutated map outside React render.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WebODM/WebODM",
+    "pr_number": 1896,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/WebODM/WebODM/pull/1896#discussion_r3124360612 at app/static/app/js/components/EditPermissionsPanel.jsx:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

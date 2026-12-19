@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-translated-delimiter-breaks-cross-locale-parse",
+  "bank": "production",
+  "language": "Python",
+  "class": "translated-delimiter-breaks-cross-locale-parse",
+  "category": "api-contract",
+  "trigger": "A string constant used as a serialization delimiter is wrapped in localization.",
+  "guard_missing": "Use a locale-independent marker for serialized sections before applying display translation.",
+  "root_cause": "Localizing a serialization delimiter causes workers and web processes in different locales to mismatch.",
+  "example": "Background worker writes an English delimiter while web process splits using a translated string.",
+  "fix_example": "Keep the stored delimiter untranslated and apply localization only to the displayed heading.",
+  "trap": "Not a bug if the string is only displayed to users and never parsed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FuzzyGrim/Yamtrack",
+    "pr_number": 1366,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FuzzyGrim (AGPL-3.0); verbatim comment not stored. Source: https://github.com/FuzzyGrim/Yamtrack/pull/1366#discussion_r4237460971 at src/integrations/tasks.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

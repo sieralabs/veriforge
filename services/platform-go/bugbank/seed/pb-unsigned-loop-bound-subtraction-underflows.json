@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-loop-bound-subtraction-underflows",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsigned-loop-bound-subtraction-underflows",
+  "category": "data-integrity",
+  "trigger": "A loop bound subtracts a window size from an unsigned counter without checking for underflow.",
+  "guard_missing": "Clamp the subtraction or iterate with a bounded step counter.",
+  "root_cause": "Unsigned nonce subtraction underflows when nonce is smaller than validity, causing an effectively infinite loop.",
+  "example": "Subtracting a validity window from a small unsigned block nonce wraps around, causing an infinite loop.",
+  "fix_example": "steps := min(nonce, validity); for step := uint64(1); step <= steps; step++ { i := nonce - step }",
+  "trap": "The unsigned counter is guaranteed to be at least the subtracted window size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multiversx/mx-chain-go",
+    "pr_number": 7991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/multiversx/mx-chain-go/pull/7991#discussion_r3860985816 at epochStart/shardchain/trigger.go:1677.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

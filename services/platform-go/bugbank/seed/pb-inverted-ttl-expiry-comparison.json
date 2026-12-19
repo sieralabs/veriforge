@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-ttl-expiry-comparison",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inverted-ttl-expiry-comparison",
+  "category": "data-integrity",
+  "trigger": "A cache validity check inverts the timestamp comparison, treating fresh entries as expired.",
+  "guard_missing": "Verify that validity checks compare now < cache_ttl rather than now > cache_ttl.",
+  "root_cause": "Cache validity check inverts timestamp comparison, treating fresh entries as expired and retaining stale ones.",
+  "example": "A robots.txt cache checks now > cache_ttl, evicting fresh entries immediately and retaining expired ones.",
+  "fix_example": "return Instant::now() < self.cache_ttl;",
+  "trap": "When cache_ttl stores a duration elapsed since creation rather than a future deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mwmbl/mwmbl",
+    "pr_number": 645,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daoudclarke (AGPL-3.0); verbatim comment not stored. Source: https://github.com/mwmbl/mwmbl/pull/645#discussion_r4655084751 at rust/crawler/src/robots.rs:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

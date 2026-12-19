@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-observer-notified-before-state-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "observer-notified-before-state-update",
+  "category": "ui-state",
+  "trigger": "Invoking state-change callbacks before updating the state field or completing validation",
+  "guard_missing": "Defer observer notification until after validation and state mutation succeed",
+  "root_cause": "Observer callbacks are invoked before state mutation and validation, notifying listeners of an unapplied or failed change.",
+  "example": "A setter loops over `onChange` callbacks before assigning `p.mode = mode` and validating.",
+  "fix_example": "Defer observer callback invocation until after validation and state mutation succeed.",
+  "trap": "Not a bug when callbacks are intentionally pre-change hooks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supersonic-app/supersonic",
+    "pr_number": 815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/supersonic-app/supersonic/pull/815#discussion_r2809746158 at backend/playbackengine.go:364.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lease-guarded-write-omits-ownership-fencing",
+  "bank": "production",
+  "language": "Go",
+  "class": "lease-guarded-write-omits-ownership-fencing",
+  "category": "concurrency",
+  "trigger": "A worker updates shared state in a transaction without verifying it still owns the lease.",
+  "guard_missing": "Include a lease-ownership predicate in the database update transaction.",
+  "root_cause": "A worker updates shared state in a transaction without verifying it still owns the lease.",
+  "example": "Worker A loses its lease to worker B, then overwrites the rotation record.",
+  "fix_example": "Include a lease-ownership predicate in the database update transaction.",
+  "trap": "Not a bug if the database transaction already checks the current lease holder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/microceph",
+    "pr_number": 897,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by johnramsden (AGPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/microceph/pull/897#discussion_r4895909713 at microceph/ceph/auth_rotate.go:1845.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

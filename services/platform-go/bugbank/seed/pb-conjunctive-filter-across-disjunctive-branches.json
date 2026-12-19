@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conjunctive-filter-across-disjunctive-branches",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conjunctive-filter-across-disjunctive-branches",
+  "category": "api-contract",
+  "trigger": "Query or rule has multiple OR branches with different label filters",
+  "guard_missing": "Filters are ANDed globally instead of ORed across separate selectors",
+  "root_cause": "Label filters from all branches are ANDed globally, rejecting single-branch matches.",
+  "example": "Rule `up{env=\"prod\"} or up{env=\"staging\"}` requires both labels, dropping all clusters.",
+  "fix_example": "AND label filters within each selector block, then OR results across selectors.",
+  "trap": "All extracted filters belong to one conjunctive selector block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "percona/pmm",
+    "pr_number": 6402,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nachodd (AGPL-3.0); verbatim comment not stored. Source: https://github.com/percona/pmm/pull/6402#discussion_r4963452402 at ui/packages/plugins/om/src/fleet-clusters-tab/components/fleet-alerts-card/FleetAlertsCard.utils.ts:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unserialized-shared-sqlite-connection-across-threads",
+  "bank": "production",
+  "language": "Python",
+  "class": "unserialized-shared-sqlite-connection-across-threads",
+  "category": "concurrency",
+  "trigger": "Multiple worker threads concurrently run queries on a shared SQLite connection and cursor.",
+  "guard_missing": "No mutex serializes database operations and no per-call cursor is created.",
+  "root_cause": "Sharing one sqlite3 connection and cursor across threads with check_same_thread=False and no lock causes races.",
+  "example": "Sharing one sqlite3 connection with check_same_thread=False across async workers raises ProgrammingError.",
+  "fix_example": "Protect database operations with threading.RLock or create a fresh cursor per call.",
+  "trap": "Not a bug if all database calls run on a single dedicated thread.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TeamUltroid/Ultroid",
+    "pr_number": 502,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/TeamUltroid/Ultroid/pull/502#discussion_r3046403853 at pyUltroid/startup/_database.py:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-builder-skips-cleanup-on-cancellation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "async-builder-skips-cleanup-on-cancellation",
+  "category": "resource-lifecycle",
+  "trigger": "Cleaning up a connection only in the Err branch of an awaited future",
+  "guard_missing": "Use a drop guard disarmed on success so future cancellation also closes the socket",
+  "root_cause": "Cleaning up a connection only in the `Err` branch leaks the open socket when the future is cancelled.",
+  "example": "An outer timeout drops build() mid-handshake, leaving the socket open and names registered",
+  "fix_example": "Use a drop guard disarmed on success so future cancellation also closes the socket.",
+  "trap": "The future is never polled under a timeout or `select!` cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "z-galaxy/zbus",
+    "pr_number": 2236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zeenix (NOASSERTION); verbatim comment not stored. Source: https://github.com/z-galaxy/zbus/pull/2236#discussion_r4980150399 at zbus/src/connection/builder.rs:1047.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

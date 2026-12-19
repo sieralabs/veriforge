@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-paired-array-recursion-checks-single-length",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "paired-array-recursion-checks-single-length",
+  "category": "api-contract",
+  "trigger": "Recursive function over two parallel arrays checks only one array's length as the base case.",
+  "guard_missing": "Verify both arrays have equal length before recursing or destructuring elements.",
+  "root_cause": "Recursive helper over two parallel arrays checks only one length, yielding undefined elements when lengths mismatch.",
+  "example": "Checking only parts.length === 0 before destructuring primaryAnswers yields undefined when primaryAnswers is shorter.",
+  "fix_example": "if (a.length !== b.length) return []; if (a.length === 0) return [\"\"];",
+  "trap": "Callers statically guarantee equal array lengths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lingdojo/kana-dojo",
+    "pr_number": 25960,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lingdojo/kana-dojo/pull/25960#discussion_r3650066596 at features/Kana/lib/isKanaInputAnswerCorrect.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

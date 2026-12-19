@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-counter-most-common-tie-breaks-by-insertion-order",
+  "bank": "production",
+  "language": "Python",
+  "class": "counter-most-common-tie-breaks-by-insertion-order",
+  "category": "data-integrity",
+  "trigger": "Input keys arrive in different order and two values tie for highest count.",
+  "guard_missing": "Deterministic tie-breaker when selecting mode from Counter.most_common.",
+  "root_cause": "Counter.most_common(1) breaks ties by insertion order, making mode selection non-deterministic across key orders.",
+  "example": "Counter.most_common(1) returns whichever tied rank appeared first, making output order-dependent.",
+  "fix_example": "Sort counts deterministically: max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0].",
+  "trap": "Not a bug if any tied mode is valid or counts are unique.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3004,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3004#discussion_r3731578753 at simpletuner/helpers/training/lora_format.py:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

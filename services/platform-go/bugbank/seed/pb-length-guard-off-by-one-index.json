@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-length-guard-off-by-one-index",
+  "bank": "production",
+  "language": "Go",
+  "class": "length-guard-off-by-one-index",
+  "category": "api-contract",
+  "trigger": "Guarding slice length with len(s) >= N and then indexing s[N].",
+  "guard_missing": "Matching the index to the guarded bound or checking len(s) > N.",
+  "root_cause": "Guarding slice length with len >= N and indexing at N reads out of bounds when length equals N.",
+  "example": "if len(args) >= 4 { read(args, 4) } reads out of bounds when len(args) is 4.",
+  "fix_example": "Use index N - 1 to match the len >= N guard, or guard with len > N.",
+  "trap": "Not a bug when the index is 3 and len >= 4 is checked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "electrikmilk/cherri",
+    "pr_number": 229,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by electrikmilk (GPL-2.0); verbatim comment not stored. Source: https://github.com/electrikmilk/cherri/pull/229#discussion_r4508590442 at actions_std.go:385.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-equality-validation-mismatches-identity-dispatch",
+  "bank": "production",
+  "language": "Python",
+  "class": "equality-validation-mismatches-identity-dispatch",
+  "category": "api-contract",
+  "trigger": "Validator accepts values via == while downstream branch checks identity with `is True`.",
+  "guard_missing": "Type-exact validation or equality check in the downstream dispatch branch.",
+  "root_cause": "Validator accepts values via `==` (`np.True_`, `1`) while downstream branch checks `is True`, silently misrouting.",
+  "example": "`np.True_` or `1` passes `[True, False]` membership check but fails `is True`.",
+  "fix_example": "Validate exact boolean types or coerce to `bool` before the identity dispatch branch.",
+  "trap": "Not a bug when validator checks exact types or dispatch uses `==`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphaelvallat/pingouin",
+    "pr_number": 555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphaelvallat (GPL-3.0); verbatim comment not stored. Source: https://github.com/raphaelvallat/pingouin/pull/555#discussion_r4302739223 at src/pingouin/parametric.py:219.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

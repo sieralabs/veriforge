@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-subparam-guard-rejects-all-types",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-subparam-guard-rejects-all-types",
+  "category": "api-contract",
+  "trigger": "Caller omits a format parameter that only applies to one schema type",
+  "guard_missing": "Scope empty-parameter guard or default to the specific type that uses it",
+  "root_cause": "Empty-format guard rejects all schema types even though format only applies to date/time schemas.",
+  "example": "A schema builder returns nil whenever format is empty, breaking string and integer schemas that do not use format.",
+  "fix_example": "if fieldType == \"date\" && format == \"\" { return nil }",
+  "trap": "All supported types genuinely require a non-empty format parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pydio/cells",
+    "pr_number": 931,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cristianoliveira (AGPL-3.0); verbatim comment not stored. Source: https://github.com/pydio/cells/pull/931#discussion_r3287147385 at idm/meta/json_schema/json_schema.go:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

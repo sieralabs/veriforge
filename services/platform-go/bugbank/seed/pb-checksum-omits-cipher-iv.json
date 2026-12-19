@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-checksum-omits-cipher-iv",
+  "bank": "production",
+  "language": "Rust",
+  "class": "checksum-omits-cipher-iv",
+  "category": "security",
+  "trigger": "An encrypted payload checksum hashes the key and ciphertext while omitting the IV",
+  "guard_missing": "Include the cipher IV in the authenticated checksum or MAC input",
+  "root_cause": "The v3 checksum hashes key and ciphertext while omitting the IV, allowing silent IV tampering.",
+  "example": "AES-CTR ciphertext passes SHA256 verification after an IV bit flip, silently decrypting wrong data",
+  "fix_example": "Include the cipher IV in the checksum or MAC input.",
+  "trap": "The encryption mode is authenticated (AEAD) or the IV is fixed and constant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "category-labs/monad-bft",
+    "pr_number": 3407,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by michael-yxchen (GPL-3.0); verbatim comment not stored. Source: https://github.com/category-labs/monad-bft/pull/3407#discussion_r4878349874 at monad-keystore/src/keystore.rs:318.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-import-resolves-wrong-deprecated-package",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "import-resolves-wrong-deprecated-package",
+  "category": "api-contract",
+  "trigger": "Module imports a package name that resolves to an unrelated deprecated library",
+  "guard_missing": "No verification that the installed package exports the expected API",
+  "root_cause": "Importing an unscoped package name resolves to an unrelated deprecated library lacking the expected API.",
+  "example": "Importing pipeline from transformers resolves to deprecated transformers@3.1.0 without pipeline",
+  "fix_example": "Depend on and import the intended scoped package name rather than the unscoped package.",
+  "trap": "The intended package is explicitly aliased or installed under its scoped name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ChurchApps/FreeShow",
+    "pr_number": 3741,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ChurchApps/FreeShow/pull/3741#discussion_r4006952083 at src/frontend/utils/scriptureAI.ts:1.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

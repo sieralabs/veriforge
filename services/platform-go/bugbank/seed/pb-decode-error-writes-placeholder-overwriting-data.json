@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decode-error-writes-placeholder-overwriting-data",
+  "bank": "production",
+  "language": "Go",
+  "class": "decode-error-writes-placeholder-overwriting-data",
+  "category": "data-integrity",
+  "trigger": "A handler logs a decode error and continues with a default placeholder value",
+  "guard_missing": "No guard prevents the placeholder from overwriting existing stored data on upsert",
+  "root_cause": "Handler logs decode error and continues with a default placeholder, overwriting existing stored data.",
+  "example": "Logging a base64 decode failure and continuing with `\"{}\"` overwrites previously stored records",
+  "fix_example": "Abort or pass an empty sentinel on decode error to preserve existing stored data.",
+  "trap": "The operation is insert-only or the existing field is intentionally cleared on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "luskaner/ageServer",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luskaner (AGPL-3.0); verbatim comment not stored. Source: https://github.com/luskaner/ageServer/pull/687#discussion_r4446297509 at server/internal/routes/game/party/reportMatch.go:175.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

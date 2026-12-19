@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-memory-abort-lost-on-crash",
+  "bank": "production",
+  "language": "Go",
+  "class": "in-memory-abort-lost-on-crash",
+  "category": "data-integrity",
+  "trigger": "An abort handler updates only in-memory state and defers persistence until hook completion.",
+  "guard_missing": "Persist aborted transaction state to storage before returning from the abort handler.",
+  "root_cause": "Aborting only in memory and deferring persistence to hook completion loses the rejection on crash.",
+  "example": "Hook abort marks cached transaction rejected but crashes before OnDone runs, losing rejection.",
+  "fix_example": "Persist aborted transaction state to storage synchronously before returning from the abort handler.",
+  "trap": "Not a bug if the caller persists the transaction synchronously before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/snapd",
+    "pr_number": 18142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/snapd/pull/18142#discussion_r4967872449 at overlord/confdbstate/confdbstate.go:787.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

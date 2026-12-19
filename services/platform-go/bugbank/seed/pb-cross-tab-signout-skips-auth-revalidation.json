@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cross-tab-signout-skips-auth-revalidation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cross-tab-signout-skips-auth-revalidation",
+  "category": "ui-state",
+  "trigger": "Client stands down after detecting superseded credentials without notifying auth state owner.",
+  "guard_missing": "Revalidation trigger sent to auth hook when stored credentials disappear.",
+  "root_cause": "Client stands down on superseded credentials without notifying auth hook, leaving tabs stuck disconnected.",
+  "example": "Another tab signs out and this tab stays authenticated while showing disconnected.",
+  "fix_example": "Trigger auth state revalidation when credentials are superseded so sign-out propagates.",
+  "trap": "Not a bug if storage listener already syncs sign-out across tabs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "preset-io/agor",
+    "pr_number": 2978,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aminghadersohi (NOASSERTION); verbatim comment not stored. Source: https://github.com/preset-io/agor/pull/2978#discussion_r4187783823 at apps/agor-ui/src/hooks/useAgorClient.ts:374.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
