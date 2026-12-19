@@ -3,6 +3,7 @@ import {
   formatAcceptanceRate,
   formatBankCount,
   categoriesWithRemainder,
+  outcomeDispositionRows,
   topBreakdownEntries,
 } from './bank-stats'
 import evalResultsData from './eval-results.json'
@@ -813,7 +814,7 @@ export function mountEvalPage(
     const rows: (readonly [string, string])[] = [
       ['Total patterns', formatBankCount(sec.total)],
       ['Index coverage', sec.coverage || `${sec.indexed}/${sec.index_total}`],
-      ['Curation waves', String(sec.wave_count)],
+      ...(sec.wave_count > 0 ? [['Curation waves', String(sec.wave_count)] as const] : []),
       ['Top categories', ''],
       ...categoriesWithRemainder(sec, 8).map(([cat, n]) => [cat, formatBankCount(n)] as const),
     ]
@@ -841,16 +842,10 @@ export function mountEvalPage(
     const out = stats?.outcome_bank
     if (!out?.available) return
     outcomeTitle.textContent = `${formatBankCount(out.total)} verified outcomes`
-    const byOutcome = out.by_outcome ?? {}
-    const fixed = byOutcome.fixed ?? 0
-    const accepted = byOutcome.accepted ?? 0
-    const fp = byOutcome.false_positive ?? 0
-    const rejected = byOutcome.rejected ?? 0
     const rows: (readonly [string, string])[] = [
       ['Total outcomes', formatBankCount(out.total)],
       ['Acceptance rate', `${formatAcceptanceRate(out)} (${formatBankCount(out.decided_total)} decided)`],
-      ['Fixed / Accepted', `${formatBankCount(fixed)} / ${formatBankCount(accepted)}`],
-      ['False positive / Rejected', `${formatBankCount(fp)} / ${formatBankCount(rejected)}`],
+      ...outcomeDispositionRows(out),
       ['Learning-loop weights', out.weights_enabled ? `ON (${formatBankCount(out.weighted_patterns)} patterns)` : 'OFF (default safe)'],
       ...topBreakdownEntries(out.by_category, 4).map(([cat, n]) => [cat, formatBankCount(n)] as const),
     ]

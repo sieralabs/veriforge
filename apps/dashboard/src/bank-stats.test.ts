@@ -4,6 +4,7 @@ import {
   formatAcceptanceRate,
   formatBankCount,
   isValidOutcomeBankAggregate,
+  outcomeDispositionRows,
   provenanceLabel,
   sourceLabel,
   topBreakdownEntries,
@@ -92,6 +93,23 @@ describe('bank stats helpers', () => {
     expect(isValidOutcomeBankAggregate(out)).toBe(true)
     expect(isValidOutcomeBankAggregate({ total: 5 })).toBe(false)
     expect(isValidOutcomeBankAggregate({ ...out, by_outcome: null })).toBe(false)
+    // Zero dispositions are hidden; nonzero ones appear in fixed order.
+    expect(outcomeDispositionRows(out)).toEqual([
+      ['Fixed', '38'],
+      ['False positive', '7'],
+    ])
+    expect(
+      outcomeDispositionRows({
+        ...out,
+        by_outcome: { accepted: 2, fixed: 38, rejected: 1, false_positive: 7, ignored: 3 },
+      }),
+    ).toEqual([
+      ['Fixed', '38'],
+      ['Accepted', '2'],
+      ['False positive', '7'],
+      ['Rejected', '1'],
+      ['Ignored', '3'],
+    ])
     expect(topBreakdownEntries(out.by_language, 2)).toEqual([
       ['TypeScript', 23],
       ['Go', 18],
