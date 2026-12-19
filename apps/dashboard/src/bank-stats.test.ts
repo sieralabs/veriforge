@@ -41,7 +41,7 @@ describe('bank stats helpers', () => {
     ).toBe('100 human · 23 bot')
     expect(
       provenanceLabel({ ...sec, by_author_kind: { unknown: 6194 } }),
-    ).toBe('6,194 author kind not recorded')
+    ).toBe('6,194 author not recorded')
   })
 
   it('category rows reconcile to total with remainder', () => {
@@ -55,6 +55,16 @@ describe('bank stats helpers', () => {
   })
 
   it('labels sources', () => {
-    expect(sourceLabel(sec)).toBe('616 ghsa · 4 review-comment')
+    expect(sourceLabel(sec)).toBe('616 GHSA advisories · 4 review comments')
+    expect(
+      sourceLabel({
+        ...sec,
+        by_source_type: {
+          'public-github-pr-review-comment': 6133,
+          'veriforge-bug-report': 59,
+          'adjudicated-missed-finding-review': 2,
+        },
+      }),
+    ).toBe('6,133 GitHub PR reviews · 59 bug reports · 2 missed-finding reviews')
   })
 })
