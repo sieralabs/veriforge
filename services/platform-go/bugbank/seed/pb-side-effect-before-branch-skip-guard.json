@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-side-effect-before-branch-skip-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "side-effect-before-branch-skip-guard",
+  "category": "data-integrity",
+  "trigger": "A callback or state mutation runs before the inactive-branch continue check.",
+  "guard_missing": "Check whether the current line belongs to an inactive branch before side effects.",
+  "root_cause": "Side-effect callback runs before inactive-branch skip guard, letting skipped else-branch entries overwrite primary keys.",
+  "example": "Processing include directives before inactive-branch check lets fallback definitions overwrite primary entries.",
+  "fix_example": "if (inInactiveBranch) continue; runSideEffect();",
+  "trap": "Safe when the side effect is intentionally unconditional across all conditional branches.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "versenilvis/IRIS",
+    "pr_number": 103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by versenilvis (0BSD); verbatim comment not stored. Source: https://github.com/versenilvis/IRIS/pull/103#discussion_r3714438252 at integration/shell/adapter.go:320.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

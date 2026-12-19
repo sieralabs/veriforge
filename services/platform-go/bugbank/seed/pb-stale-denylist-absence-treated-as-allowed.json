@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-denylist-absence-treated-as-allowed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-denylist-absence-treated-as-allowed",
+  "category": "security",
+  "trigger": "Deny-set refresh fails and fallback treats absence from stale set as allowed.",
+  "guard_missing": "Fail closed with an error when deny-set is expired and cannot be refreshed.",
+  "root_cause": "Expired catalog refresh preserves stale denylist, treating newly added models absent from it as allowed.",
+  "example": "Newly reclassified endpoint missing from stale deny-set is permitted after refresh failure.",
+  "fix_example": "After expiry, allow only verified entries or caller-owned endpoints; otherwise fail closed with 503.",
+  "trap": "Fallback only serves previously verified allowlisted entries or fails closed on expiry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpod-mcp",
+    "pr_number": 244,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by justinwlin (NOASSERTION); verbatim comment not stored. Source: https://github.com/runpod/runpod-mcp/pull/244#discussion_r4892377229 at src/specgen/tools/public-endpoints.ts:188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

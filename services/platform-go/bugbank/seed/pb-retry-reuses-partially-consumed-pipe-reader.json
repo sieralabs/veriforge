@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-reuses-partially-consumed-pipe-reader",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-reuses-partially-consumed-pipe-reader",
+  "category": "error-handling",
+  "trigger": "Retry wrapper re-executes a streaming write after the pipe reader was partially consumed.",
+  "guard_missing": "Disable retries on unbuffered streams or restart the stream from the source.",
+  "root_cause": "Retry wrapper re-executes streaming COPY after unbuffered pipe reader was partially consumed.",
+  "example": "Retrying failed COPY sends a truncated pipe stream and fails row-count validation.",
+  "fix_example": "Disable retries on unbuffered stream writes or restart entire stream from source on retry.",
+  "trap": "Not a bug when input reader is seekable and rewound before each retry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xataio/pgstream",
+    "pr_number": 1129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tsg (Apache-2.0); verbatim comment not stored. Source: https://github.com/xataio/pgstream/pull/1129#discussion_r3926099083 at pkg/snapshot/generator/postgres/data/pg_snapshot_copy_passthrough.go:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

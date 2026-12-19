@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsubscribe-drops-inflight-subscription-messages",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsubscribe-drops-inflight-subscription-messages",
+  "category": "concurrency",
+  "trigger": "Client removes subscription ID on unsubscribe while frames remain inflight",
+  "guard_missing": "Retain tombstone or ignore unknown errors for recently closed subscriptions",
+  "root_cause": "Immediate ID removal causes inflight frames to trigger unknown-subscription errors.",
+  "example": "Deleting ID on complete makes inflight WebSocket frames emit protocol errors.",
+  "fix_example": "Retain a tombstone for unsubscribed IDs and discard inflight frames without erroring.",
+  "trap": "Safe when protocol guarantees no frames arrive after unsubscribe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Khan/genqlient",
+    "pr_number": 294,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by benjaminjkraft (MIT); verbatim comment not stored. Source: https://github.com/Khan/genqlient/pull/294#discussion_r1493488512 at graphql/client.go:401.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-path-hint-breaks-markdown-link",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-path-hint-breaks-markdown-link",
+  "category": "api-contract",
+  "trigger": "User path hint is interpolated into angle-bracketed markdown link unescaped.",
+  "guard_missing": "Normalize leading slashes to one and percent-escape angle brackets.",
+  "root_cause": "Raw path hints in angle-bracketed links allow protocol-relative URLs and unescaped brackets.",
+  "example": "Leading slash yields protocol-relative <//path>, and angle brackets break markdown parsing.",
+  "fix_example": "Normalize leading slashes to one and percent-escape < and > before building the link.",
+  "trap": "Target is already validated and sanitized against slashes and angle brackets.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perber/leafwiki",
+    "pr_number": 1481,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/perber/leafwiki/pull/1481#discussion_r3889180967 at ui/leafwiki-ui/src/lib/preprocessWikilinks.ts:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

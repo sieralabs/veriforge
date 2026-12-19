@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delete-fallback-uses-unnormalized-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "delete-fallback-uses-unnormalized-key",
+  "category": "data-integrity",
+  "trigger": "A delete expression falls back to an unnormalized key when the map uses normalized keys",
+  "guard_missing": "Use the normalized key as the fallback when deleting from the map",
+  "root_cause": "Delete fallback uses raw groupName instead of normalized studio key when resolveSanitizedKey returns undefined, leaving stale metadata.",
+  "example": "Deleting by display name when lookup returns undefined leaves the normalized entry behind",
+  "fix_example": "Use the normalized key (e.g. ?? toStudioThemeGroupName(groupName)) as the delete fallback.",
+  "trap": "The map is keyed by the raw display name or lookup never returns undefined",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokens-studio/figma-plugin",
+    "pr_number": 4011,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tokens-studio/figma-plugin/pull/4011#discussion_r4333871804 at packages/tokens-studio-for-figma/src/app/store/models/effects/tokenState/deleteTheme.ts:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

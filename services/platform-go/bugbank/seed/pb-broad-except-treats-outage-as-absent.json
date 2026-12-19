@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-except-treats-outage-as-absent",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-except-treats-outage-as-absent",
+  "category": "error-handling",
+  "trigger": "Catching a broad HTTP exception sets the resource null and deletes persisted state.",
+  "guard_missing": "Treat only explicit not-found or forbidden errors as missing, not transient outages.",
+  "root_cause": "Catching broad `HTTPException` sets `channel` to `None` during outages, deleting valid persisted reminders.",
+  "example": "A Discord API outage raises `HTTPException`, causing the bot to delete stored user reminders.",
+  "fix_example": "Catch only `NotFound` and `Forbidden` instead of broad `HTTPException` when checking channel existence.",
+  "trap": "Not a bug if the operation only caches ephemeral, safely refetchable data.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "python-discord/bot",
+    "pr_number": 3509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wookie184 (MIT); verbatim comment not stored. Source: https://github.com/python-discord/bot/pull/3509#discussion_r3240776701 at bot/exts/utils/reminders.py:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

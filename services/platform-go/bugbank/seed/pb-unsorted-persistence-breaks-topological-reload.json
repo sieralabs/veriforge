@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsorted-persistence-breaks-topological-reload",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsorted-persistence-breaks-topological-reload",
+  "category": "data-integrity",
+  "trigger": "Saving a dependency graph in map order when reload assumes parent-first.",
+  "guard_missing": "Topologically sort items before persisting or sort dependencies before reloading.",
+  "root_cause": "Persisting from unordered map breaks parent-first reload assumption, dropping child transactions.",
+  "example": "Persisting transactions from a hash map causes child validation to fail on reload.",
+  "fix_example": "Topologically sort transactions by dependencies before persisting or reloading.",
+  "trap": "Map order is safe when loader buffers orphans until parents arrive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nervosnetwork/ckb",
+    "pr_number": 5265,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chenyukang (MIT); verbatim comment not stored. Source: https://github.com/nervosnetwork/ckb/pull/5265#discussion_r3621418435 at tx-pool/src/persisted.rs:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

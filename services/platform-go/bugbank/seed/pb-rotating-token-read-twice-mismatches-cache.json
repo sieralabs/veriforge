@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rotating-token-read-twice-mismatches-cache",
+  "bank": "production",
+  "language": "Python",
+  "class": "rotating-token-read-twice-mismatches-cache",
+  "category": "data-integrity",
+  "trigger": "A rotating token is loaded separately for cache-key construction and the outbound request.",
+  "guard_missing": "Loading the token once and reusing that value for both cache key and request.",
+  "root_cause": "Reading a rotating web identity token separately for cache key and STS call can mismatch.",
+  "example": "Token rotates between cache-key lookup and STS call, caching credentials under the wrong token.",
+  "fix_example": "Load the token once and pass the same value to both cache key and STS call.",
+  "trap": "Safe when the token source is static or immutable across the credential refresh.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "boto/botocore",
+    "pr_number": 3859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stobrien89 (Apache-2.0); verbatim comment not stored. Source: https://github.com/boto/botocore/pull/3859#discussion_r4461489054 at botocore/credentials.py:1023.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

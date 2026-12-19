@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scroll-adjustment-uses-stale-viewport-height",
+  "bank": "production",
+  "language": "Rust",
+  "class": "scroll-adjustment-uses-stale-viewport-height",
+  "category": "ui-state",
+  "trigger": "Cursor moves to end before render updates cached viewport height after a terminal resize.",
+  "guard_missing": "Recompute scroll offset after layout updates the current viewport height.",
+  "root_cause": "move_to_end() adjusts scroll using cached visible_height before render_with_title() updates it after a terminal resize.",
+  "example": "move_to_end() calls adjust_scroll() using stale visible_height before render_with_title() refreshes it.",
+  "fix_example": "Recompute scroll offset after layout updates the current viewport height during render.",
+  "trap": "Viewport height is already current or scroll is recomputed during render.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ushironoko/octorus",
+    "pr_number": 134,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ushironoko (unknown); verbatim comment not stored. Source: https://github.com/ushironoko/octorus/pull/134#discussion_r2937759306 at src/ui/text_area.rs:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

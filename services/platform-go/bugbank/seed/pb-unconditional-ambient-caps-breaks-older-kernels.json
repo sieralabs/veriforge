@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-ambient-caps-breaks-older-kernels",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-ambient-caps-breaks-older-kernels",
+  "category": "api-contract",
+  "trigger": "Setting AmbientCaps unconditionally fails process startup with EINVAL on older kernels.",
+  "guard_missing": "Probe kernel support for ambient capabilities before setting AmbientCaps.",
+  "root_cause": "Setting AmbientCaps unconditionally causes cmd.Start to fail with EINVAL on old kernels.",
+  "example": "A container tool fails on Linux kernels older than 4.3 despite fallbacks.",
+  "fix_example": "Probe kernel support for ambient capabilities before setting AmbientCaps on SysProcAttr.",
+  "trap": "Not a bug when the minimum supported kernel guarantees ambient capabilities.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rootless-containers/rootlesskit",
+    "pr_number": 656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rootless-containers/rootlesskit/pull/656#discussion_r4361047496 at pkg/parent/parent.go:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

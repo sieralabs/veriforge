@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-registration-counter-leaked-on-async-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "registration-counter-leaked-on-async-rejection",
+  "category": "resource-lifecycle",
+  "trigger": "Async activation rejects and bypasses success or teardown paths that decrement a counter.",
+  "guard_missing": "Decrement the registration counter in rejection and cleanup handlers as well as teardown.",
+  "root_cause": "Registrations release only in _leaveActivating or deactivate, so async attaching rejection leaks the counter.",
+  "example": "If attaching() rejects, _reject runs without releasing bindingRefreshRegistrationCount.",
+  "fix_example": "Release the registration counter in _reject as well as _leaveActivating and deactivate.",
+  "trap": "Counter decrements in a finally block running on fulfillment and rejection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aurelia/aurelia",
+    "pr_number": 2580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Vheissu (MIT); verbatim comment not stored. Source: https://github.com/aurelia/aurelia/pull/2580#discussion_r4487222451 at packages/runtime-html/src/templating/controller.ts:1241.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

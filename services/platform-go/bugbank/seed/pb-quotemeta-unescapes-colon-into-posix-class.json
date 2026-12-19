@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quotemeta-unescapes-colon-into-posix-class",
+  "bank": "production",
+  "language": "Go",
+  "class": "quotemeta-unescapes-colon-into-posix-class",
+  "category": "api-contract",
+  "trigger": "Unescaping a colon inside brackets produces valid POSIX character class syntax.",
+  "guard_missing": "Preserve escaping or encode colons inside brackets without emitting POSIX delimiters.",
+  "root_cause": "QuoteMeta leaves colons unescaped, turning an escaped colon into a POSIX class.",
+  "example": "Calling QuoteMeta on an escaped colon inside a glob character class.",
+  "fix_example": "Preserve escaping or encode colons inside brackets without emitting unescaped POSIX delimiters.",
+  "trap": "Not a bug if the regex engine lacks POSIX character classes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pipe-cd/pipecd",
+    "pr_number": 7770,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/pipe-cd/pipecd/pull/7770#discussion_r4885536835 at pkg/filematcher/filematcher.go:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -68,9 +68,9 @@ describe('pricing-page data and commercial tier guarantees', () => {
     expect(pricingSource).not.toContain('no fake checkout')
     expect(pricingSource).not.toContain('no signup wall')
     expect(pricingSource).not.toContain('Early Access')
-    expect(pricingSource).not.toContain('5774+')
+    expect(pricingSource).not.toContain('6002+')
     expect(pricingSource).not.toContain('4,730')
-    expect(pricingSource).toContain('5,774 curated patterns')
+    expect(pricingSource).toContain('6,002 curated patterns')
     expect(pricingSource).toContain('Dodo Payments')
 
     // Explicit Available now billing status on every tier
@@ -85,7 +85,7 @@ describe('pricing-page data and commercial tier guarantees', () => {
     )
     expect(PRICING_HERO_GUARANTEES).toEqual([
       'Verified code citations',
-      '5,774 curated Bug Bank patterns',
+      '6,002 curated Bug Bank patterns',
       'Isolated per-user dashboard',
       'Cancel anytime via Dodo Portal',
     ])
@@ -258,7 +258,7 @@ describe('pricing-page data and commercial tier guarantees', () => {
         .map((n) => n.textContent)
         .join(' ')
       expect(includedText).toContain('Included in every plan')
-      expect(includedText).toContain('5,774 curated Bug Bank patterns')
+      expect(includedText).toContain('6,002 curated Bug Bank patterns')
 
       const proAvailability = root.findAll((el) => el.dataset.pricingTierAvailability === 'pro')[0]!
       const teamAvailability = root.findAll(

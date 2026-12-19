@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-metric-emitted-on-query-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-metric-emitted-on-query-error",
+  "category": "error-handling",
+  "trigger": "Validation metrics are emitted even when upstream query failed or returned unsupported types.",
+  "guard_missing": "Check err == nil and supported record type before emitting status metrics.",
+  "root_cause": "Expected-IP validation runs without checking err == nil, emitting status_change metrics on DNS failure.",
+  "example": "DNS query times out, yet status_change=0 is emitted as if validation passed.",
+  "fix_example": "Guard validation block with err == nil and supported record type before computing diffs or pushing metrics.",
+  "trap": "Not a bug if an earlier error check returns before reaching the validation block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flashcatcloud/categraf",
+    "pr_number": 1475,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/flashcatcloud/categraf/pull/1475#discussion_r3549978091 at inputs/dns_query/dns_query.go:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

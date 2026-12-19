@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-update-hook-fails-completed-update",
+  "bank": "production",
+  "language": "Rust",
+  "class": "post-update-hook-fails-completed-update",
+  "category": "error-handling",
+  "trigger": "A non-critical post-update hook or notification error propagates and fails an already completed update.",
+  "guard_missing": "Catching and logging post-update hook errors as warnings instead of returning them.",
+  "root_cause": "Propagating post-update hook error with ? aborts success reporting after binaries are already replaced.",
+  "example": "Spawning a post-update helper fails after binaries are replaced, aborting success reporting.",
+  "fix_example": "Log post-update hook failures as warnings instead of returning an error with ?.",
+  "trap": "Not a bug if the post-update hook is required for system consistency.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JuliaLang/juliaup",
+    "pr_number": 1556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fingolfin (MIT); verbatim comment not stored. Source: https://github.com/JuliaLang/juliaup/pull/1556#discussion_r4953163730 at src/command_selfupdate.rs:113.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

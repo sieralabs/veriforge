@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proc-macro-interpolates-bounded-generics-turbofish",
+  "bank": "production",
+  "language": "Rust",
+  "class": "proc-macro-interpolates-bounded-generics-turbofish",
+  "category": "api-contract",
+  "trigger": "A proc-macro interpolates raw syn::Generics directly into a call-site turbofish.",
+  "guard_missing": "Using split_for_impl().1.as_turbofish() to strip trait bounds before emitting turbofish.",
+  "root_cause": "Interpolating raw syn::Generics into a turbofish emits trait bounds, producing invalid Rust.",
+  "example": "Expanding ::#fn_generics on <H: Trait> emits invalid foo::<H: Trait>().",
+  "fix_example": "let (_, ty_generics, _) = fn_generics.split_for_impl(); let turbofish = ty_generics.as_turbofish();",
+  "trap": "Not a bug when generics are already stripped to unbounded type parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "idanarye/rust-typed-builder",
+    "pr_number": 158,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by idanarye (Apache-2.0); verbatim comment not stored. Source: https://github.com/idanarye/rust-typed-builder/pull/158#discussion_r1988943262 at typed-builder-macro/src/struct_info.rs:530.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

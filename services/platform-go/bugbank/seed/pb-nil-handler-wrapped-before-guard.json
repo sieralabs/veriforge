@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-handler-wrapped-before-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-handler-wrapped-before-guard",
+  "category": "error-handling",
+  "trigger": "Instrumentation wrapper wraps a nil handler before checking for nil, emitting telemetry before panicking.",
+  "guard_missing": "Return early when the handler argument is nil before creating or invoking wrappers.",
+  "root_cause": "Wrapping a nil handler emits telemetry spans before the caller's nil check panics.",
+  "example": "beforeAddEventHandlerWithOptions wraps a nil handler, emitting spans before the underlying registration panics.",
+  "fix_example": "Return early if handler == nil before creating or registering the instrumentation wrapper.",
+  "trap": "Wrapper itself is expected to handle nil handlers gracefully without panicking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-go-compile-contrib",
+    "pr_number": 125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by amazingakai (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-go-compile-contrib/pull/125#discussion_r4720337602 at instrumentation/k8s.io/client-go/otelcclientgo/hook.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

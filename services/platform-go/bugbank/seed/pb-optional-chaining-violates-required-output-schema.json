@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-violates-required-output-schema",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-violates-required-output-schema",
+  "category": "api-contract",
+  "trigger": "Optional chaining produces undefined for a field required by the output schema.",
+  "guard_missing": "Making the output schema field optional or handling omitted parent objects.",
+  "root_cause": "Optional chaining on an optional API field produces undefined, failing required output validation.",
+  "example": "Setting field: resp.extra?.flag fails safeParse when resp.extra is omitted.",
+  "fix_example": "Make the schema field optional or provide a boolean default when extra is omitted.",
+  "trap": "Safe when the output schema marks the field optional or provides a default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "brave/brave-search-mcp-server",
+    "pr_number": 352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/brave/brave-search-mcp-server/pull/352#discussion_r4039646941 at src/tools/images/index.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-server-missing-read-header-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-server-missing-read-header-timeout",
+  "category": "security",
+  "trigger": "An HTTP server is instantiated without ReadHeaderTimeout, leaving connections open indefinitely during header reads",
+  "guard_missing": "Configure ReadHeaderTimeout on every http.Server instance",
+  "root_cause": "http.Server is instantiated without ReadHeaderTimeout, leaving connections open indefinitely during slow header reads.",
+  "example": "A newly added metrics HTTP server omits ReadHeaderTimeout, exposing it to slowloris header attacks",
+  "fix_example": "Set ReadHeaderTimeout on every http.Server instance to bound header read duration.",
+  "trap": "An upstream reverse proxy enforces strict header read timeouts before forwarding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perber/leafwiki",
+    "pr_number": 1303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/perber/leafwiki/pull/1303#discussion_r3572016680 at cmd/leafwiki/main.go:550. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/perber/leafwiki/pull/1303#discussion_r3572016615 at cmd/leafwiki/main.go:516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-close-error-returns-oob-index",
+  "bank": "production",
+  "language": "Go",
+  "class": "batch-close-error-returns-oob-index",
+  "category": "error-handling",
+  "trigger": "A batch executor returns `len(queries)` when post-loop `Close()` fails after all queries.",
+  "guard_missing": "No bounds check before indexing `queries[i]` with the returned error index.",
+  "root_cause": "Batch executor returns len(queries) when post-loop Close() fails, causing an out-of-bounds panic when indexing queries[i].",
+  "example": "Indexing `queries[i]` after `ExecBatch` panics when `results.Close()` returns `i == len(queries)`.",
+  "fix_example": "Check that the returned error index is within bounds before indexing the queries slice.",
+  "trap": "Not a bug when the batch executor returns -1 or a bounded index on close errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xataio/pgstream",
+    "pr_number": 1168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kvch (Apache-2.0); verbatim comment not stored. Source: https://github.com/xataio/pgstream/pull/1168#discussion_r3978714581 at pkg/wal/processor/postgres/postgres_batch_writer.go:331.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

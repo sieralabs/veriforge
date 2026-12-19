@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-rate-limit-bucket-starves-peers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-rate-limit-bucket-starves-peers",
+  "category": "security",
+  "trigger": "A single caller sends frequent requests for a target, exhausting the shared rate-limit bucket.",
+  "guard_missing": "Rate-limit key omits caller or source identity, allowing one requester to starve others.",
+  "root_cause": "Rate limiter keyed only by recipient ID lets one noisy sender exhaust tokens for all callers.",
+  "example": "Keying a token bucket only by recipient ID lets one noisy sender exhaust tokens for all callers.",
+  "fix_example": "Scope the rate-limit key per requester or reply path in addition to recipient ID.",
+  "trap": "Global per-target throttling is intentionally shared across all callers to protect the target.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lightningdevkit/ldk-node",
+    "pr_number": 1101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajaysehwal (NOASSERTION); verbatim comment not stored. Source: https://github.com/lightningdevkit/ldk-node/pull/1101#discussion_r4732003308 at src/payment/asynchronous/static_invoice_store.rs:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

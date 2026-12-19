@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-abstractmethod-breaks-existing-subclasses",
+  "bank": "production",
+  "language": "Python",
+  "class": "new-abstractmethod-breaks-existing-subclasses",
+  "category": "api-contract",
+  "trigger": "Adding @abc.abstractmethod to an existing public base class.",
+  "guard_missing": "Providing a default or NotImplementedError method instead of marking it abstract.",
+  "root_cause": "Adding @abc.abstractmethod breaks instantiation of existing subclasses missing the new method.",
+  "example": "Adding @abstractmethod to a transport base class breaks existing user-defined subclasses.",
+  "fix_example": "def execute_batch(self, *args): raise NotImplementedError(\"Implement execute_batch\")",
+  "trap": "Not a bug for a new abstract base class with no external subclasses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphql-python/gql",
+    "pr_number": 431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by leszekhanusz (MIT); verbatim comment not stored. Source: https://github.com/graphql-python/gql/pull/431#discussion_r1315230064 at gql/transport/transport.py:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

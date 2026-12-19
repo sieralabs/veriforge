@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spawned-fiber-drops-caller-execution-context",
+  "bank": "production",
+  "language": "Rust",
+  "class": "spawned-fiber-drops-caller-execution-context",
+  "category": "concurrency",
+  "trigger": "Evaluating a form on a new fiber without copying caller context.",
+  "guard_missing": "Capture and reinstall dynamic bindings, resource meters, and interrupt scope.",
+  "root_cause": "eval_form spawns a fiber with fresh state, dropping bindings, meters, and interrupts.",
+  "example": "eval_form spawns a fiber with fresh state, bypassing sandbox gas limits.",
+  "fix_example": "Capture caller bindings, resource meters, and interrupt scope and reinstall them on the fiber.",
+  "trap": "The spawned task is intentionally isolated from caller bindings and limits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "csm/clojurust",
+    "pr_number": 441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csm (NOASSERTION); verbatim comment not stored. Source: https://github.com/csm/clojurust/pull/441#discussion_r4437971077 at crates/cljrs-async/src/fiber.rs:889.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

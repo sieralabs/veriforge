@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ts-enum-lookup-conflates-string-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ts-enum-lookup-conflates-string-key",
+  "category": "api-contract",
+  "trigger": "Code indexes a TypeScript numeric enum with a value that may be a string",
+  "guard_missing": "Check typeof value === \"number\" before indexing the enum",
+  "root_cause": "Indexing a TypeScript numeric enum with a string value matches enum member names via reverse mapping, misclassifying string inputs.",
+  "example": "A string branch named INDEX matches SpecialRef[\"INDEX\"] and is sent as a numeric enum",
+  "fix_example": "typeof ref === \"number\" ? { special: ref } : { git: ref }",
+  "trap": "Not a bug when the enum is a string enum without reverse mappings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jupyterlab/jupyterlab-git",
+    "pr_number": 1538,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/jupyterlab/jupyterlab-git/pull/1538#discussion_r4205370410 at src/commandsAndMenu.tsx:1307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

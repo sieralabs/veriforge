@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-input-read-outside-validation-try-block",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "input-read-outside-validation-try-block",
+  "category": "error-handling",
+  "trigger": "Indexing an input element occurs before the try block wrapping validation errors.",
+  "guard_missing": "Validate element shape or move property access inside the contextualized try block.",
+  "root_cause": "Row cell access occurs outside validation try block, throwing raw TypeError on null or undefined rows.",
+  "example": "Null row throws uncontextualized TypeError when indexed before entering validation try block.",
+  "fix_example": "Validate row is an array or non-null object before loop, throwing InputError with row context.",
+  "trap": "Input elements are already guaranteed non-null objects or arrays before the loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tediousjs/tedious",
+    "pr_number": 1827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by arthurschreiber (MIT); verbatim comment not stored. Source: https://github.com/tediousjs/tedious/pull/1827#discussion_r4264866200 at src/bulk-load-payload.ts:147.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

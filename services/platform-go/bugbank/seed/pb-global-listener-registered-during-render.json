@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-listener-registered-during-render",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-listener-registered-during-render",
+  "category": "resource-lifecycle",
+  "trigger": "Global shortcut or event listener is registered directly inside a React render body.",
+  "guard_missing": "Move registration into useEffect and return a cleanup function to unregister.",
+  "root_cause": "Registering global shortcut in React render body re-registers every render and leaks on unmount.",
+  "example": "ShortcutRegistrar.register during component render re-registers on every render and leaks on unmount.",
+  "fix_example": "Register and unregister global shortcut inside useEffect with cleanup function and proper dependencies.",
+  "trap": "The registration helper itself is idempotent and tied to component lifecycle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Sharkord/sharkord",
+    "pr_number": 680,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Sharkord/sharkord/pull/680#discussion_r3067871822 at apps/client/src/components/top-bar/server-search.tsx:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

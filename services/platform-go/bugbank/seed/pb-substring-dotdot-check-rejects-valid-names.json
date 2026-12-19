@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-dotdot-check-rejects-valid-names",
+  "bank": "production",
+  "language": "Go",
+  "class": "substring-dotdot-check-rejects-valid-names",
+  "category": "api-contract",
+  "trigger": "Path traversal guard checks for any double-dot substring instead of dot-dot path segments.",
+  "guard_missing": "Split path components and reject only '..' segments rather than arbitrary substrings.",
+  "root_cause": "Substring check for double dots rejects valid filenames containing consecutive dots like report..txt.",
+  "example": "An archive extractor rejects a valid file named 'report..txt' because it contains '..'.",
+  "fix_example": "Split path components and reject only '..' segments rather than arbitrary substrings.",
+  "trap": "Not a bug if the format forbids consecutive dots in all filenames.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-csi/csi-driver-nfs",
+    "pr_number": 1255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-csi/csi-driver-nfs/pull/1255#discussion_r3886104904 at pkg/nfs/tar.go:334.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-wraps-batch-loop-canceling-transaction",
+  "bank": "production",
+  "language": "Rust",
+  "class": "timeout-wraps-batch-loop-canceling-transaction",
+  "category": "resource-lifecycle",
+  "trigger": "An outer timeout wraps a batch loop, cancelling an active database transaction.",
+  "guard_missing": "Checking the deadline between batches instead of cancelling mid-transaction.",
+  "root_cause": "Wrapping the batch loop in a timeout cancels an in-flight SQL transaction mid-execution.",
+  "example": "Shutdown drain wraps its while-loop in tokio::time::timeout, dropping a running SQL transaction.",
+  "fix_example": "Check the deadline between batches so active transactions finish before exiting.",
+  "trap": "Safe when database operations are idempotent, cancellation-safe, and spawn no background tasks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 2924,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thesimplekid (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/2924#discussion_r4954347844 at crates/cdk/src/mint/mod.rs:994.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

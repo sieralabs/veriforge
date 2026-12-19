@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inherited-env-counter-conflated-with-handshake",
+  "bank": "production",
+  "language": "Go",
+  "class": "inherited-env-counter-conflated-with-handshake",
+  "category": "data-integrity",
+  "trigger": "A child treats an inherited retry counter as completed handshake proof.",
+  "guard_missing": "Use a dedicated handshake marker and clear inherited retry counters.",
+  "root_cause": "Child treats inherited retry counter as handshake, skipping UID/GID mapping in nested namespaces.",
+  "example": "Nested PID namespaces reuse PID 1, inheriting the counter and skipping mapping.",
+  "fix_example": "Use a consumed handshake marker on entry and clear the retry counter after capability acquisition.",
+  "trap": "Not a bug if env vars are scrubbed before spawning children.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rootless-containers/rootlesskit",
+    "pr_number": 656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rootless-containers/rootlesskit/pull/656#discussion_r4579119081 at pkg/child/child.go:412.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

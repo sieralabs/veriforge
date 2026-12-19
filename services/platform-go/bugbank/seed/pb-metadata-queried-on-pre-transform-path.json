@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metadata-queried-on-pre-transform-path",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "metadata-queried-on-pre-transform-path",
+  "category": "data-integrity",
+  "trigger": "File metadata is queried on the original path after transforming or compressing the file.",
+  "guard_missing": "Query metadata on the newly written output path instead of the original input path.",
+  "root_cause": "File metadata is queried on the original input URI instead of the newly compressed output URI.",
+  "example": "Image compression writes compressedURI, but getFileInfo is still called with the original uri.",
+  "fix_example": "const { uri: outUri } = await compress(uri); const info = await getFileInfo(fs, outUri);",
+  "trap": "When the transformation intentionally operates in place and overwrites the original path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sendbird/sendbird-uikit-react-native",
+    "pr_number": 273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/sendbird/sendbird-uikit-react-native/pull/273#discussion_r2516425392 at packages/uikit-react-native/src/platform/createMediaService.expo.tsx:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

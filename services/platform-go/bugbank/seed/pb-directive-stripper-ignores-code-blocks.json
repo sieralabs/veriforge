@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-directive-stripper-ignores-code-blocks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "directive-stripper-ignores-code-blocks",
+  "category": "api-contract",
+  "trigger": "Inline directive parsing and stripping runs on text inside fenced or indented code blocks.",
+  "guard_missing": "Skip matches that fall inside markdown code blocks or inline code spans.",
+  "root_cause": "Reply directive stripper does not check code-block boundaries, stripping literal tags inside indented code blocks.",
+  "example": "An indented code example containing [[reply_to:abc123]] is parsed as a live reply directive.",
+  "fix_example": "if (!isInsideCode(text, match.index)) { stripDirective(match); }",
+  "trap": "When the input format has no code block syntax or directives are pre-escaped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "soimy/openclaw-channel-dingtalk",
+    "pr_number": 597,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by soimy (MIT); verbatim comment not stored. Source: https://github.com/soimy/openclaw-channel-dingtalk/pull/597#discussion_r3821881082 at src/inline-directives.ts:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

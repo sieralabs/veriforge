@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-semaphore-shrink-misses-pending-waiters",
+  "bank": "production",
+  "language": "Rust",
+  "class": "semaphore-shrink-misses-pending-waiters",
+  "category": "concurrency",
+  "trigger": "Pool resize shrinks semaphore via try_acquire and forget while waiters hold permits.",
+  "guard_missing": "Track pending waiter permits or update semaphore capacity atomically.",
+  "root_cause": "Shrinking semaphore via try_acquire and forget fails when waiters hold permits, leaving total above max_size.",
+  "example": "resize calls try_acquire returning NoPermits, leaving total permits above max_size.",
+  "fix_example": "Track pending permit reductions or use a resize primitive accounting for in-flight waiters.",
+  "trap": "Not a bug if resize runs only without concurrent acquiring waiters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deadpool-rs/deadpool",
+    "pr_number": 147,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tisonkun (Apache-2.0); verbatim comment not stored. Source: https://github.com/deadpool-rs/deadpool/pull/147#discussion_r1953578861 at src/managed/mod.rs:435.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

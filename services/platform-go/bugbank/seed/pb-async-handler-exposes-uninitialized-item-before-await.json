@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-handler-exposes-uninitialized-item-before-await",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-handler-exposes-uninitialized-item-before-await",
+  "category": "concurrency",
+  "trigger": "Async handler pushes an uninitialized item to a collection before awaiting state setup.",
+  "guard_missing": "Missing synchronization or deferred insertion until async initialization completes.",
+  "root_cause": "Async handler pushes item before await and sets state after, causing concurrent pollers to fire duplicates.",
+  "example": "Poller sees item in collection while currentDevice is still unset during await.",
+  "fix_example": "Guard against duplicate selection after the await, or defer pushing until initialization completes.",
+  "trap": "Not a bug when the collection is never read concurrently while suspended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dart-Code/Dart-Code",
+    "pr_number": 6759,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DanTupBot (MIT); verbatim comment not stored. Source: https://github.com/Dart-Code/Dart-Code/pull/6759#discussion_r4982443970 at src/shared/vscode/device_manager.ts:782.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

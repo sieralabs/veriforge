@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-next-url-replaces-original-query",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pagination-next-url-replaces-original-query",
+  "category": "api-contract",
+  "trigger": "Pagination helper replaces base URL query string with the next link query.",
+  "guard_missing": "Preserve non-pagination filter or expansion parameters from the initial request.",
+  "root_cause": "Pagination helper replaces entire URL query with next link's query, dropping original filters.",
+  "example": "Calling set_query with next cursor drops expand and filter parameters on page two.",
+  "fix_example": "Merge next cursor parameter into original URL query while preserving non-pagination filter parameters.",
+  "trap": "Not a bug if API always echoes all original query parameters in next links.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb/kingfisher",
+    "pr_number": 595,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb/kingfisher/pull/595#discussion_r4899407757 at src/confluence.rs:598.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

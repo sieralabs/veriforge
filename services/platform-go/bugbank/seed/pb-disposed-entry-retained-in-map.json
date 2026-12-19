@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disposed-entry-retained-in-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "disposed-entry-retained-in-map",
+  "category": "resource-lifecycle",
+  "trigger": "A resource is disposed without removing its entry from the tracking map.",
+  "guard_missing": "Delete the key from the map immediately after disposing the associated resource.",
+  "root_cause": "Disposing a resource without deleting its key from the tracking map leaks memory.",
+  "example": "Disposing a kernel execution leaves its reference in this.executions, leaking memory.",
+  "fix_example": "Delete the key from the tracking map immediately after disposing the associated resource.",
+  "trap": "When the map uses weak references or is cleared immediately after the loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-jupyter",
+    "pr_number": 17220,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-jupyter/pull/17220#discussion_r2637585894 at src/kernels/kernelProvider.base.ts:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

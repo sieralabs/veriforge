@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-option-none-conflates-absent-decode-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "option-none-conflates-absent-decode-error",
+  "category": "error-handling",
+  "trigger": "Option populated via `.ok()` is `None` when absent or decode fails",
+  "guard_missing": "Separate presence flag or error propagation distinguishing absence from failure",
+  "root_cause": "`Option.is_none()` conflates absent data with dropped decode errors, triggering fallback.",
+  "example": "Gating font fallback on `is_none()` masks corrupt embedded fonts.",
+  "fix_example": "Track key presence separately and log warnings instead of substituting on decode errors.",
+  "trap": "Safe when fallback is intentionally desired on decode errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yfedoseev/pdf_oxide",
+    "pr_number": 730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yfedoseev (Apache-2.0); verbatim comment not stored. Source: https://github.com/yfedoseev/pdf_oxide/pull/730#discussion_r3389727126 at src/fonts/font_dict.rs:1203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}
