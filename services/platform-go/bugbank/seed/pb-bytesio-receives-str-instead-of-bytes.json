@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bytesio-receives-str-instead-of-bytes",
+  "bank": "production",
+  "language": "Python",
+  "class": "bytesio-receives-str-instead-of-bytes",
+  "category": "api-contract",
+  "trigger": "Passing str(value) directly to io.BytesIO(...) in Python 3.",
+  "guard_missing": "Encoding the string to bytes with .encode(\"utf-8\") before constructing io.BytesIO.",
+  "root_cause": "Passing a Python 3 str to io.BytesIO raises TypeError because BytesIO requires bytes.",
+  "example": "io.BytesIO(str(doc.meta())) raises TypeError in Python 3 because BytesIO requires a bytes-like object.",
+  "fix_example": "io.BytesIO(text.encode(\"utf-8\"))",
+  "trap": "Not a bug when value is already bytes or bytearray and not wrapped in str().",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kovidgoyal/calibre",
+    "pr_number": 1044,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eli-schwartz (GPL-3.0); verbatim comment not stored. Source: https://github.com/kovidgoyal/calibre/pull/1044#discussion_r324961194 at src/calibre/ebooks/metadata/odt.py:246.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

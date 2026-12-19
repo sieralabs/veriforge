@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-recomputes-completed-step-before-progress",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-recomputes-completed-step-before-progress",
+  "category": "data-integrity",
+  "trigger": "Retry loop re-executes earlier pipeline step before checking recorded progress.",
+  "guard_missing": "Progress check not consulted before re-running step or caching output.",
+  "root_cause": "Retry loop re-runs earlier step before checking progress, dead-lettering already-produced records on later failures.",
+  "example": "Retry re-runs enrichment after event produced; enrichment fails, dead-lettering produced record.",
+  "fix_example": "Store completed step output in pending record and reuse it on retry rounds.",
+  "trap": "Step is pure, idempotent, and cannot fail differently on retry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getlago/lago",
+    "pr_number": 894,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vincent-pochet (AGPL-3.0); verbatim comment not stored. Source: https://github.com/getlago/lago/pull/894#discussion_r4755085652 at events-processor/processors/events_processor/processor.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

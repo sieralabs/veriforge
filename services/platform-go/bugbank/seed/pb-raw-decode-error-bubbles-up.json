@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-decode-error-bubbles-up",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-decode-error-bubbles-up",
+  "category": "error-handling",
+  "trigger": "User input fails decoding and the raw parser error is returned directly to the caller",
+  "guard_missing": "Map input decode failures to the domain validation error instead of returning raw parser errors",
+  "root_cause": "Returning raw hex decoder errors on user input leaks parser details as internal errors.",
+  "example": "A hex decoder error on malformed recovery input bubbles up as an internal server error",
+  "fix_example": "Map input decode errors to the domain validation error before returning.",
+  "trap": "The caller explicitly handles or expects raw parser errors from an internal helper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xJacky/nginx-ui",
+    "pr_number": 1684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/0xJacky/nginx-ui/pull/1684#discussion_r3279464924 at internal/user/otp.go:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

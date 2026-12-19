@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-fallback-key-omits-client-identity",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-fallback-key-omits-client-identity",
+  "category": "concurrency",
+  "trigger": "Two clients query the same resolver, hostname, and txid under NAT",
+  "guard_missing": "Preserve per-client lookup associations instead of overwriting a single shared fallback entry",
+  "root_cause": "Shared fallback lookup key omits client identity, letting one NAT reply consume another client's entry.",
+  "example": "The first NAT reply consumes the shared entry, leaving the second reply unhandled",
+  "fix_example": "Preserve per-client lookup associations with coordinated consumption instead of overwriting a single shared entry.",
+  "trap": "Only one client can have an in-flight lookup for a given key at once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DanielLavrushin/b4",
+    "pr_number": 779,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/779#discussion_r4874284933 at src/nfq/dns.go:660. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/779#discussion_r4875105599 at src/nfq/dns.go:664.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

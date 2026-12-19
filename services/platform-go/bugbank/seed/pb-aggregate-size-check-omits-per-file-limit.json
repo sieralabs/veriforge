@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aggregate-size-check-omits-per-file-limit",
+  "bank": "production",
+  "language": "Python",
+  "class": "aggregate-size-check-omits-per-file-limit",
+  "category": "security",
+  "trigger": "Post-extraction validation checks only total directory size before consumers read individual files.",
+  "guard_missing": "No per-file size limit rejects a single oversized file within budget.",
+  "root_cause": "Checking only total directory size lets one oversized file exhaust parser memory.",
+  "example": "Checking only total archive size lets one large manifest exhaust parser memory.",
+  "fix_example": "Enforce per-file and aggregate size limits during validation and remove exceeding outputs.",
+  "trap": "When downstream consumers stream files with bounded buffers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MobSF/Mobile-Security-Framework-MobSF",
+    "pr_number": 2803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/MobSF/Mobile-Security-Framework-MobSF/pull/2803#discussion_r4820204511 at mobsf/StaticAnalyzer/views/android/converter.py:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-pixel-padding-breaks-rem-alignment",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fixed-pixel-padding-breaks-rem-alignment",
+  "category": "ui-state",
+  "trigger": "A UI row uses fixed pixels while sibling headers scale with rem units.",
+  "guard_missing": "Row padding is not expressed in rem units or font-scaled layout metrics.",
+  "root_cause": "Replacing rem-based padding with fixed pixels desynchronizes row alignment from font-scaled sibling headers.",
+  "example": "Replacing rem horizontal padding with a fixed pixel constant misaligns icons on font-size change.",
+  "fix_example": "Express row padding in rem units or derive it from the same font-scaled metric.",
+  "trap": "Not a bug when the entire layout uses fixed pixel units.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kuddev/pebrel",
+    "pr_number": 632,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kuddev (GPL-3.0); verbatim comment not stored. Source: https://github.com/Kuddev/pebrel/pull/632#discussion_r4266634258 at nebula_app/src/gpui_shell/workspace/sidebar.rs:373.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

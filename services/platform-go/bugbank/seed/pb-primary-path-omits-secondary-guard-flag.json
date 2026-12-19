@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-primary-path-omits-secondary-guard-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "primary-path-omits-secondary-guard-flag",
+  "category": "concurrency",
+  "trigger": "Primary start path launches a worker without setting the secondary attach guard flag.",
+  "guard_missing": "Set the shared attachment guard flag in both primary start and secondary attach.",
+  "root_cause": "Primary Start path launches forwarding without setting callerAttached, letting AttachCaller launch a duplicate.",
+  "example": "Start launches a media forwarder without setting callerAttached, so AttachCaller launches a duplicate.",
+  "fix_example": "Set callerAttached under the mutex in Start when launching the forwarder, matching AttachCaller.",
+  "trap": "Not a bug when the primary path never initializes the guarded resource.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 489,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/489#discussion_r3519952014 at internal/calling/bridge.go:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

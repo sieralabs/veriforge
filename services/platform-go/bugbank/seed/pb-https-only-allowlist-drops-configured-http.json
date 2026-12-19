@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-https-only-allowlist-drops-configured-http",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "https-only-allowlist-drops-configured-http",
+  "category": "api-contract",
+  "trigger": "Sanitizer requires HTTPS URLs even when config allows HTTP endpoints.",
+  "guard_missing": "Allow configured HTTP origins or enforce consistent scheme validation.",
+  "root_cause": "Sanitizer rejects HTTP URLs despite HTTP object storage config, blanking valid URLs.",
+  "example": "Sanitizer blanks http:// URLs while local object storage uses http://.",
+  "fix_example": "Allow http:// URLs matching configured storage origins or enforce HTTPS in config validation.",
+  "trap": "The application strictly forbids non-HTTPS endpoints in all environments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZimengXiong/ExcaliDash",
+    "pr_number": 163,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/ZimengXiong/ExcaliDash/pull/163#discussion_r3194554502 at backend/src/security.ts:540.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

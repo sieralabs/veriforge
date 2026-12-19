@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cookie-jar-rejects-malformed-set-cookie",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cookie-jar-rejects-malformed-set-cookie",
+  "category": "api-contract",
+  "trigger": "Enabling a strict cookie jar fails HTTP requests on malformed Set-Cookie headers.",
+  "guard_missing": "Configure the cookie jar to ignore invalid cookies so malformed headers do not abort.",
+  "root_cause": "Enabling default CookieJar without ignoreInvalidCookies causes malformed Set-Cookie headers to fail health-check requests.",
+  "example": "Health-check client enables CookieJar without ignoreInvalidCookies, marking targets down on malformed Set-Cookie.",
+  "fix_example": "Pass `{ ignoreInvalidCookies: true }` when constructing the CookieJar.",
+  "trap": "Not a bug when strict RFC cookie compliance is required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluewave-labs/Checkmate",
+    "pr_number": 4013,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajhollid (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bluewave-labs/Checkmate/pull/4013#discussion_r4210123278 at server/src/service/networkProviders/HttpProvider.ts:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutating-operation-uses-cwd-over-target-dir",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mutating-operation-uses-cwd-over-target-dir",
+  "category": "data-integrity",
+  "trigger": "A function receiving target and working directories passes cwd to a mutating operation.",
+  "guard_missing": "No distinction prevents mutating the invocation directory instead of the target.",
+  "root_cause": "Passing invocation cwd instead of target checkout directory applies patches to unintended trees.",
+  "example": "Passing invocation cwd instead of checkout dir applies patches to wrong tree.",
+  "fix_example": "Pass the target checkout directory rather than invocation working directory to mutating operations.",
+  "trap": "When the operation is intentionally scoped to the invocation directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Morganamilo/paru",
+    "pr_number": 1515,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pfeifferj (GPL-3.0); verbatim comment not stored. Source: https://github.com/Morganamilo/paru/pull/1515#discussion_r4622286122 at src/install.rs:537.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

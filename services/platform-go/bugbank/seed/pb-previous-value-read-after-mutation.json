@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-previous-value-read-after-mutation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "previous-value-read-after-mutation",
+  "category": "data-integrity",
+  "trigger": "Code reads a field for audit or comparison after calling a method that mutates it.",
+  "guard_missing": "Capturing the original field value before invoking the mutating operation.",
+  "root_cause": "Reading a user field for audit logging after mutating it records the new value.",
+  "example": "Reading `user.email` for `previousEmail` after `linkPassword()` overwrites it records the new email.",
+  "fix_example": "const prev = user.email; await updateEmail(newEmail); log({ prev, newEmail });",
+  "trap": "Safe when the mutating call never modifies that field or returns the prior value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monkeytypegame/monkeytype",
+    "pr_number": 8607,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/monkeytypegame/monkeytype/pull/8607#discussion_r4644627246 at frontend/src/ts/auth/actions.ts:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

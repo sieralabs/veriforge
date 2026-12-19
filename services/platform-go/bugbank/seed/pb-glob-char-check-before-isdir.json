@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-char-check-before-isdir",
+  "bank": "production",
+  "language": "Python",
+  "class": "glob-char-check-before-isdir",
+  "category": "api-contract",
+  "trigger": "A path loader checks for '*' in the path before checking os.path.isdir",
+  "guard_missing": "Existing directories are not checked before treating '*' as a glob wildcard",
+  "root_cause": "Checking for '*' before os.path.isdir treats literal directories containing '*' as glob patterns instead of directories.",
+  "example": "A directory named 'data*' is expanded as a glob instead of escaping and listing its files",
+  "fix_example": "Check os.path.isdir(p) before checking '*' in p, and escape the directory path before joining glob patterns.",
+  "trap": "Paths containing '*' are guaranteed to be glob patterns and never literal directory names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/yolov5",
+    "pr_number": 13902,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/yolov5/pull/13902#discussion_r4551832539 at utils/dataloaders.py:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

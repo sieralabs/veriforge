@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-expansion-lacks-cycle-detection",
+  "bank": "production",
+  "language": "Go",
+  "class": "recursive-expansion-lacks-cycle-detection",
+  "category": "error-handling",
+  "trigger": "Variable expansion recursively resolves references when two variables mutually reference each other.",
+  "guard_missing": "Missing visiting-state set to detect and reject cyclic variable dependencies.",
+  "root_cause": "Recursive variable expansion lacks cycle detection, causing infinite recursion on mutual references.",
+  "example": "Expanding `A=${B}` and `B=${A}` recursively without tracking visiting keys.",
+  "fix_example": "Track visiting state per variable and return an error when encountering a visiting variable.",
+  "trap": "Not a bug when expansion depth is bounded or input is acyclic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "air-verse/air",
+    "pr_number": 856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xiantang (GPL-3.0); verbatim comment not stored. Source: https://github.com/air-verse/air/pull/856#discussion_r2682789753 at runner/util.go:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

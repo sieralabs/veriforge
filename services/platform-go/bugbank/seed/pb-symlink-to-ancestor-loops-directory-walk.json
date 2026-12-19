@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-to-ancestor-loops-directory-walk",
+  "bank": "production",
+  "language": "Go",
+  "class": "symlink-to-ancestor-loops-directory-walk",
+  "category": "security",
+  "trigger": "Directory walk follows symlink without checking whether it points to ancestor.",
+  "guard_missing": "No validation that resolved symlink target is child rather than ancestor.",
+  "root_cause": "Following symlinks without target validation lets ancestor symlinks cause exponential walk loops.",
+  "example": "Directory containing symlink to parent causes recursive walk to branch exponentially.",
+  "fix_example": "Validate symlink targets before following to ensure they point to child directories.",
+  "trap": "Walker tracks visited inodes or skips directory symlinks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sablierapp/sablier",
+    "pr_number": 1238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by acouvreur (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sablierapp/sablier/pull/1238#discussion_r4427802242 at pkg/theme/parse.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

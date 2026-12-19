@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-escape-sequence-parser-forwards-trailing-key",
+  "bank": "production",
+  "language": "Rust",
+  "class": "escape-sequence-parser-forwards-trailing-key",
+  "category": "api-contract",
+  "trigger": "User presses Alt+key or multi-bracket function key in raw TTY input handler",
+  "guard_missing": "Escape state machine discards ESC prefix and forwards trailing byte as literal input",
+  "root_cause": "Hand-rolled escape parser discards the ESC prefix on Alt+key or multi-bracket sequences and forwards trailing bytes literally.",
+  "example": "Hand-rolled ESC/CSI parser drops ESC on ESC f and forwards f into passphrase buffer",
+  "fix_example": "Use a full terminal key-decoding library or consume the complete CSI/ESC sequence before forwarding bytes.",
+  "trap": "Not a bug when literal Alt-key passthrough is explicitly desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nohajc/anylinuxfs",
+    "pr_number": 169,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nohajc (GPL-3.0); verbatim comment not stored. Source: https://github.com/nohajc/anylinuxfs/pull/169#discussion_r4810681769 at anylinuxfs/src/utils.rs:1156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-independent-check-nested-under-narrower-branch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "independent-check-nested-under-narrower-branch",
+  "category": "security",
+  "trigger": "An independent pattern check is nested inside another condition with a narrower match set.",
+  "guard_missing": "Missing separate top-level conditional branch for the independent pattern check.",
+  "root_cause": "Nesting an independent pattern check inside a narrower branch drops matches that only satisfy the inner condition.",
+  "example": "Nesting redirect parameter matching inside SSRF parameter matching drops redirect-only parameter names.",
+  "fix_example": "Keep the independent condition as a separate top-level branch rather than nesting it.",
+  "trap": "Not a bug when the nested check is semantically valid only as a sub-case.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yaklang/yakit",
+    "pr_number": 4479,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/yaklang/yakit/pull/4479#discussion_r4522878783 at app/renderer/src/main/src/store/globalHotPatch.ts:879.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-toplevel-cli-flag-placed-after-subcommand",
+  "bank": "production",
+  "language": "Rust",
+  "class": "toplevel-cli-flag-placed-after-subcommand",
+  "category": "api-contract",
+  "trigger": "A global CLI option is appended after a subcommand in an argument list",
+  "guard_missing": "Missing placement of top-level flags before the subcommand",
+  "root_cause": "Top-level CLI flag --session is placed after the action new-tab subcommand, causing the parser to reject it.",
+  "example": "Passing --session after zellij action new-tab fails with unexpected argument",
+  "fix_example": "Place top-level flags like --session before the subcommand in the argument list.",
+  "trap": "Not a bug when the CLI parser accepts global flags anywhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "topgrade-rs/topgrade",
+    "pr_number": 2219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by uwuclxdy (GPL-3.0); verbatim comment not stored. Source: https://github.com/topgrade-rs/topgrade/pull/2219#discussion_r4697128967 at src/zellij.rs:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

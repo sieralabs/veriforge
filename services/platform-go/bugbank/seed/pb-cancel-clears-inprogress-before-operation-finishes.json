@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-clears-inprogress-before-operation-finishes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cancel-clears-inprogress-before-operation-finishes",
+  "category": "ui-state",
+  "trigger": "Cancel action clears UI in-progress flag before in-flight operation completes.",
+  "guard_missing": "Keep in-progress state active until original operation subscription finishes.",
+  "root_cause": "Clearing UI in-progress flag when cancel returns re-enables actions while original operation still runs.",
+  "example": "Clicking cancel sets `addInProgress = false` immediately, allowing overlapping requests.",
+  "fix_example": "Keep `inProgress` true until original operation completes, using separate canceling flag for UI feedback.",
+  "trap": "Backend aborts synchronously before the cancel HTTP response is sent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alexta69/metube",
+    "pr_number": 915,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/alexta69/metube/pull/915#discussion_r2870801748 at ui/src/app/app.ts:439.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

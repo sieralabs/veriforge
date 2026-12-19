@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-logout-deletes-session-allowing-sibling-recreation",
+  "bank": "production",
+  "language": "Go",
+  "class": "logout-deletes-session-allowing-sibling-recreation",
+  "category": "security",
+  "trigger": "Logout deletes the device session record instead of marking it inactive or revoked.",
+  "guard_missing": "Marking the session inactive or revoking all sibling tokens for that device.",
+  "root_cause": "Deleting the device session on logout lets sibling tokens recreate an active session instead of failing revocation checks.",
+  "example": "Deleting a session row on logout lets a second valid token recreate the session as active.",
+  "fix_example": "Mark the device session inactive on logout or revoke all sibling tokens bound to that device.",
+  "trap": "Each device can hold only one active token or missing sessions are rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AlistGo/alist",
+    "pr_number": 9656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by okatu-loli (AGPL-3.0); verbatim comment not stored. Source: https://github.com/AlistGo/alist/pull/9656#discussion_r4090457653 at server/handles/auth.go:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

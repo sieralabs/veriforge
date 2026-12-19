@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-index-drop-omits-shape-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "sqlite-index-drop-omits-shape-check",
+  "category": "data-integrity",
+  "trigger": "A SQLite migration drops an index after checking only column names and uniqueness.",
+  "guard_missing": "Migration does not verify partial predicates, sort directions, or collations before dropping.",
+  "root_cause": "Checking only columns and uniqueness before dropping a SQLite index can delete custom indexes.",
+  "example": "Using PRAGMA index_info without checking partial=0 or index_xinfo drops a custom partial index.",
+  "fix_example": "Verify partial predicates, sort directions, and collations against expected legacy shape before dropping.",
+  "trap": "Not a bug if the index name is reserved and cannot be user-customized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7664,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7664#discussion_r4983077189 at internal/database/db.go:541.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

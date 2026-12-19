@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-notexist-check-ignores-other-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-notexist-check-ignores-other-errors",
+  "category": "error-handling",
+  "trigger": "Directory check only handles os.IsNotExist(err) from os.Stat, ignoring other errors.",
+  "guard_missing": "Explicitly handle non-IsNotExist stat errors like permission denied before using path.",
+  "root_cause": "Checking only os.IsNotExist(err) ignores permission or I/O errors, returning an unusable path.",
+  "example": "os.Stat fails with EACCES; os.IsNotExist returns false, returning unusable directory.",
+  "fix_example": "Handle err != nil from os.Stat, falling back or returning error on non-NotExist failures.",
+  "trap": "Caller intentionally treats non-missing stat errors as fatal elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-musicfox/go-musicfox",
+    "pr_number": 518,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/go-musicfox/go-musicfox/pull/518#discussion_r2631426553 at utils/app/app.go:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

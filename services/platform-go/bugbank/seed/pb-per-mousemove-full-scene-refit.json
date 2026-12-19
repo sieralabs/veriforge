@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-mousemove-full-scene-refit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "per-mousemove-full-scene-refit",
+  "category": "ui-state",
+  "trigger": "Rebuilding all group frames and edge envelopes on every drag mouse-move event",
+  "guard_missing": "No incremental bounding-box update or throttling during interactive drag operations",
+  "root_cause": "Calling refit_group on every drag mouse-move rebuilds all group frames and edge envelopes, stalling the UI thread.",
+  "example": "Calling refit_group on every reshape allocates and recomputes thousands of rects per frame",
+  "fix_example": "Update the existing frame incrementally during drag and run a full refit only on release.",
+  "trap": "Scene size is strictly bounded small or refit only runs on drag end",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ShayanAbbas1/dbdelve",
+    "pr_number": 385,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ShayanAbbas1 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ShayanAbbas1/dbdelve/pull/385#discussion_r4963775924 at src/diagram/index.rs:263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

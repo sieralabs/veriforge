@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-errors-new-called-with-format-args",
+  "bank": "production",
+  "language": "Go",
+  "class": "errors-new-called-with-format-args",
+  "category": "error-handling",
+  "trigger": "Code passes a format string and arguments to errors.New instead of fmt.Errorf.",
+  "guard_missing": "Use fmt.Errorf or errors.Errorf when formatting dynamic values into error messages.",
+  "root_cause": "Standard errors.New accepts only one string argument, so passing format arguments fails compilation.",
+  "example": "Returning errors.New(\"item %s disabled\", name) fails to compile or leaves %s unformatted.",
+  "fix_example": "Use fmt.Errorf(\"Provider %s is disabled\", provider) instead of errors.New when formatting values.",
+  "trap": "A custom errors package defines New as a variadic formatter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getfider/fider",
+    "pr_number": 1377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/getfider/fider/pull/1377#discussion_r2462099120 at app/services/oauth/oauth.go:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

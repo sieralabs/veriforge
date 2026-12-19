@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-key-check-precedes-sequence-bullet",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "yaml-key-check-precedes-sequence-bullet",
+  "category": "api-contract",
+  "trigger": "Line-based YAML parser checks for a colon before checking for a sequence bullet prefix.",
+  "guard_missing": "Handle dash-space bullet prefixes and bare dashes before splitting on colons for keys.",
+  "root_cause": "Checking for a colon before sequence bullet prefixes misparses inline sequence-of-maps lines as keys.",
+  "example": "A line `- key: value` matches `indexOf(\":\") > 0`, highlighting `- key` as a key.",
+  "fix_example": "Handle dash-space bullet prefixes and bare dashes before checking for key-value colons.",
+  "trap": "Not a bug when the input format disallows inline key-value mappings inside sequence items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "refactoringhq/tolaria",
+    "pr_number": 844,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/refactoringhq/tolaria/pull/844#discussion_r3378021804 at src/extensions/frontmatterHighlight.ts:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

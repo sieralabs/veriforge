@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-once-cache-freezes-transient-none",
+  "bank": "production",
+  "language": "Rust",
+  "class": "once-cache-freezes-transient-none",
+  "category": "data-integrity",
+  "trigger": "A one-time cache stores an initial None from an unready dependency",
+  "guard_missing": "Cache only resolved values or retry when the dependency is still unavailable",
+  "root_cause": "One-time cache stores an initial None from an unready dependency, freezing transient unavailability.",
+  "example": "Caching a startup desktop-shell probe before the shell exists locks in None",
+  "fix_example": "Cache only resolved values and retry probing while the dependency remains unavailable.",
+  "trap": "When None is a permanent negative result that never becomes available later.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kuddev/pebrel",
+    "pr_number": 813,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kuddev (GPL-3.0); verbatim comment not stored. Source: https://github.com/Kuddev/pebrel/pull/813#discussion_r4543131857 at nebula_app/src/platform/elevation.rs:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

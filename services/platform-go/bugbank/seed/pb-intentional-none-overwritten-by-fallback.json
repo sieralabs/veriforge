@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-intentional-none-overwritten-by-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "intentional-none-overwritten-by-fallback",
+  "category": "data-integrity",
+  "trigger": "Primary processor returns None for no-op; fallback checks is_none() to fill.",
+  "guard_missing": "Distinguish intentional no-op from missing output before invoking fallback.",
+  "root_cause": "Fallback checks is_none() to fill missing results, overwriting intentional None no-op skips.",
+  "example": "Translator returns null for same-language lines; fallback sees None and overwrites them.",
+  "fix_example": "Represent intentional no-ops with distinct enum variant instead of None before fallback.",
+  "trap": "None is only returned on failure or absence, never as no-op.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grapedjuice/ytm-rs",
+    "pr_number": 541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alfa-reza (GPL-3.0); verbatim comment not stored. Source: https://github.com/grapedjuice/ytm-rs/pull/541#discussion_r4736351251 at src/translate.rs:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

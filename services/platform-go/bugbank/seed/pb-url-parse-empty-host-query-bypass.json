@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-parse-empty-host-query-bypass",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-parse-empty-host-query-bypass",
+  "category": "api-contract",
+  "trigger": "URL validation checks non-empty Host, RawQuery, and Fragment on parsed net/url.URL.",
+  "guard_missing": "Check Hostname() instead of Host and reject ForceQuery or trailing fragments.",
+  "root_cause": "url.Parse accepts empty host with port, ForceQuery, and empty fragment, bypassing checks.",
+  "example": "Inputs like http://:5244 or https://host? pass validation, leaving empty hostnames or trailing delimiters.",
+  "fix_example": "Validate parsed.Hostname() != \"\" and reject parsed.ForceQuery or trailing \"#\" before trimming slashes.",
+  "trap": "URL is display-only and never concatenated into API paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bililive-go/bililive-go",
+    "pr_number": 1191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kira1928 (GPL-3.0); verbatim comment not stored. Source: https://github.com/bililive-go/bililive-go/pull/1191#discussion_r4750692648 at src/configs/config.go:1503.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-scan-truncates-wrapped-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "line-scan-truncates-wrapped-path",
+  "category": "ui-state",
+  "trigger": "Terminal link scanner scans backward only to the left edge of the current row",
+  "guard_missing": "Joining soft-wrapped terminal rows before scanning backward for a file path",
+  "root_cause": "Backward path scan stops at the current row edge, truncating paths wrapped across terminal rows.",
+  "example": "A wrapped path split across two rows resolves only the second half from root",
+  "fix_example": "Continue scanning backward into wrapped preceding rows or suppress emitting a truncated link.",
+  "trap": "Paths are guaranteed never to wrap across terminal row boundaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unstablebuild/rune",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ernestrc (GPL-3.0); verbatim comment not stored. Source: https://github.com/unstablebuild/rune/pull/223#discussion_r4556942754 at internal/term/gui/link.go:409.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

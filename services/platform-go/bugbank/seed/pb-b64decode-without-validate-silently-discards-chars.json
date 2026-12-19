@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-b64decode-without-validate-silently-discards-chars",
+  "bank": "production",
+  "language": "Python",
+  "class": "b64decode-without-validate-silently-discards-chars",
+  "category": "api-contract",
+  "trigger": "Calling base64.b64decode(input) without validate=True on untrusted base64 data.",
+  "guard_missing": "Passing validate=True to base64.b64decode so invalid characters raise binascii.Error.",
+  "root_cause": "base64.b64decode without validate=True silently strips non-alphabet characters instead of raising.",
+  "example": "base64.b64decode(field).decode() strips invalid characters and returns garbage instead of raising.",
+  "fix_example": "base64.b64decode(value, validate=True).decode()",
+  "trap": "Safe when non-base64 whitespace or characters are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lra/mackup",
+    "pr_number": 2154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/lra/mackup/pull/2154#discussion_r2814413974 at src/mackup/utils.py:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

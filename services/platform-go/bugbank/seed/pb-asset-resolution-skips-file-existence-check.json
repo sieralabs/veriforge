@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-asset-resolution-skips-file-existence-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "asset-resolution-skips-file-existence-check",
+  "category": "api-contract",
+  "trigger": "Asset resolution checks manifest membership but not whether the resolved file exists.",
+  "guard_missing": "Verify the resolved file path exists on disk and fail loudly if missing.",
+  "root_cause": "_resolve_music checks asset_lookup membership but not whether the resolved file exists on disk, causing late render failure.",
+  "example": "Returning success for a manifest entry whose file is missing causes mid-render failure.",
+  "fix_example": "if not Path(resolved_path).is_file(): return None, f\"missing asset file: {resolved_path}\"",
+  "trap": "Not a bug if file existence is verified during asset resolution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenMontageInc/OpenMontage",
+    "pr_number": 938,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ppramanik62 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OpenMontageInc/OpenMontage/pull/938#discussion_r4583819314 at tools/video/video_compose.py:908.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

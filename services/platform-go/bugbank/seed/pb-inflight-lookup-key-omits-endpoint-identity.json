@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-lookup-key-omits-endpoint-identity",
+  "bank": "production",
+  "language": "Go",
+  "class": "inflight-lookup-key-omits-endpoint-identity",
+  "category": "security",
+  "trigger": "An unrelated resolver replies with the same txid and name as an in-flight lookup",
+  "guard_missing": "Scope the in-flight lookup key to the socket and resolver endpoints",
+  "root_cause": "In-flight lookup key omits socket and resolver endpoints, letting unrelated replies hijack learner lookups.",
+  "example": "A LAN resolver reply with matching txid and name hijacks an in-flight learner lookup",
+  "fix_example": "Scope the in-flight lookup key to both the socket and resolver endpoints.",
+  "trap": "Transaction IDs are globally unique across all sockets and resolvers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DanielLavrushin/b4",
+    "pr_number": 770,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/770#discussion_r4819365047 at src/nfq/pinalias.go:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

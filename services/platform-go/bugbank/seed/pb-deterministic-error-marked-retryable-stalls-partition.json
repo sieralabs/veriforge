@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deterministic-error-marked-retryable-stalls-partition",
+  "bank": "production",
+  "language": "Go",
+  "class": "deterministic-error-marked-retryable-stalls-partition",
+  "category": "error-handling",
+  "trigger": "Deterministic per-record error defaults to retryable in partition retry loop.",
+  "guard_missing": "Classifier does not separate permanent errors from transient failures.",
+  "root_cause": "All failures default to retryable, so deterministic errors stall partition.",
+  "example": "Invalid SQL fails deterministically, stays retryable, and pauses entire partition.",
+  "fix_example": "Retry only transient connection or serialization errors; dead-letter permanent errors.",
+  "trap": "Retry loop caps attempts or dead-letters failing records quickly.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getlago/lago",
+    "pr_number": 894,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vincent-pochet (AGPL-3.0); verbatim comment not stored. Source: https://github.com/getlago/lago/pull/894#discussion_r4755085635 at events-processor/processors/pipeline/records.go:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

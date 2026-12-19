@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-include-router-omits-subapp-lifespan",
+  "bank": "production",
+  "language": "Python",
+  "class": "include-router-omits-subapp-lifespan",
+  "category": "resource-lifecycle",
+  "trigger": "Composing sub-app into parent ASGI app using only include_router.",
+  "guard_missing": "Compose sub-app lifespan context or mount sub-app directly.",
+  "root_cause": "include_router copies routes without sub-app lifespan, skipping resource hooks.",
+  "example": "include_router(sub_app.router) exposes routes while sub_app hooks never run.",
+  "fix_example": "Mount sub-app directly or compose both lifespan managers into parent lifespan.",
+  "trap": "Sub-app has no lifespan hooks or parent manages its resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xming521/WeClone",
+    "pr_number": 248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/xming521/WeClone/pull/248#discussion_r4114616609 at weclone/server/app.py:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

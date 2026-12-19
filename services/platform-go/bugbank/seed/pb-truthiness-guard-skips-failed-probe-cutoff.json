@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthiness-guard-skips-failed-probe-cutoff",
+  "bank": "production",
+  "language": "Python",
+  "class": "truthiness-guard-skips-failed-probe-cutoff",
+  "category": "error-handling",
+  "trigger": "A probing loop appends None on OOM and checks any(r and ... for r in results)",
+  "guard_missing": "Failed None entries are not treated as exceeding the resource cutoff",
+  "root_cause": "Probing loop appends None on OOM, so truthiness check any(r and ...) skips failed probes and continues.",
+  "example": "A loop profiling larger inputs skips None OOM results and keeps running larger failing probes",
+  "fix_example": "Treat None entries in results as exceeding the resource cutoff: any(r is None or r[2] > max_memory for r in results).",
+  "trap": "Failed probes are transient and larger inputs can still succeed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/ultralytics",
+    "pr_number": 27481,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/ultralytics/pull/27481#discussion_r4759563326 at ultralytics/utils/torch_utils.py:1080.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

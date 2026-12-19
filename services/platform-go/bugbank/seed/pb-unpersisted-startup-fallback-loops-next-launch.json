@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpersisted-startup-fallback-loops-next-launch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unpersisted-startup-fallback-loops-next-launch",
+  "category": "data-integrity",
+  "trigger": "Startup retry flag activates fallback backend in memory without updating persisted config.",
+  "guard_missing": "Persist fallback backend choice when retry flag succeeds or activates.",
+  "root_cause": "Startup retry flag switches backend in memory without saving, causing settings mismatch and restart loops.",
+  "example": "Renderer retry launches Wgpu while settings store OpenGL, causing repeated startup failures.",
+  "fix_example": "Persist fallback backend choice to config when startup retry flag activates it.",
+  "trap": "Fallback is strictly temporary for a single diagnostic run.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grapedjuice/ytm-rs",
+    "pr_number": 320,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ninso112 (GPL-3.0); verbatim comment not stored. Source: https://github.com/grapedjuice/ytm-rs/pull/320#discussion_r4669141419 at src/renderer.rs:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

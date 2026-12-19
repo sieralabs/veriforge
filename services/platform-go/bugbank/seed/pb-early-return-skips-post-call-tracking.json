@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-post-call-tracking",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-skips-post-call-tracking",
+  "category": "data-integrity",
+  "trigger": "Protocol-specific branch calls underlying operation and returns before post-call tracking.",
+  "guard_missing": "Invoke post-call tracking helper in the early-return branch for every item.",
+  "root_cause": "WireGuard branch returns after AddUser without calling recordPossibleUserAdd, omitting peers from servedEmails history.",
+  "example": "WireGuard branch returning directly after AddUser skips recording peers in served history.",
+  "fix_example": "err := api.AddUser(...); l.recordPossibleUserAdd(peerMap, err); if err != nil { return err; }",
+  "trap": "If the early-return branch records each item before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7428,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7428#discussion_r4823075485 at internal/web/runtime/local.go:449.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

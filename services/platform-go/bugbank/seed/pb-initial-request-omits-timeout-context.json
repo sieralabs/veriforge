@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-initial-request-omits-timeout-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "initial-request-omits-timeout-context",
+  "category": "concurrency",
+  "trigger": "First HTTP request executes without the timeout context attached to retry attempts.",
+  "guard_missing": "Bind the initial request to the derived timeout context before sending.",
+  "root_cause": "Initial p.client.Do(req) omits req.WithContext(ctx), so the first request ignores the timeout.",
+  "example": "Proxy creates a timeout context for retries but sends initial request with unbounded context.",
+  "fix_example": "Pass req.WithContext(ctx) to p.client.Do on the initial request so it respects timeout.",
+  "trap": "Not a bug when the HTTP client enforces an equivalent per-request timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "air-verse/air",
+    "pr_number": 803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/air-verse/air/pull/803#discussion_r2510623795 at runner/proxy.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

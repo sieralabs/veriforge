@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-dictionary-keeps-all-null-page",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-dictionary-keeps-all-null-page",
+  "category": "api-contract",
+  "trigger": "A columnar page filter treats an empty dictionary as potentially matching a non-null value predicate.",
+  "guard_missing": "Reject pages with empty dictionaries when the predicate requires matching non-null values.",
+  "root_cause": "StringInPredicate.KeepPage keeps pages with empty dictionaries, forcing full decoding of all-null column chunks.",
+  "example": "An all-null column chunk has an empty dictionary, so KeepPage keeps it and decodes every row.",
+  "fix_example": "Return false in KeepPage when the dictionary is empty and the predicate requires non-null values.",
+  "trap": "The predicate explicitly matches null values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/pyroscope",
+    "pr_number": 6079,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aleks-p (AGPL-3.0); verbatim comment not stored. Source: https://github.com/grafana/pyroscope/pull/6079#discussion_r4556108139 at pkg/querybackend/query_span_presence.go:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

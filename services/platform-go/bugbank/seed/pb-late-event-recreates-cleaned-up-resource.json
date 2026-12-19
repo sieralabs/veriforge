@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-late-event-recreates-cleaned-up-resource",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "late-event-recreates-cleaned-up-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Queued event handler lazily allocates a resource that `cleanup()` already nulled out",
+  "guard_missing": "Active-state check inside the event handler before recreating the resource",
+  "root_cause": "A queued ontrack event firing after cleanup() sees a nulled audio reference and allocates an orphaned Audio element.",
+  "example": "Late `ontrack` event sees `remoteAudioEl` is null after hangup and creates an orphaned `Audio` element",
+  "fix_example": "pc.ontrack = (event) => { if (!isCallActive()) return; ... }",
+  "trap": "Event listeners are detached synchronously before cleanup() nulls the reference.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 489,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/489#discussion_r3519952021 at frontend/src/stores/calling.ts:205.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

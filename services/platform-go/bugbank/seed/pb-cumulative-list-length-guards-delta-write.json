@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cumulative-list-length-guards-delta-write",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cumulative-list-length-guards-delta-write",
+  "category": "data-integrity",
+  "trigger": "Persistence guard checks if a cumulative history array is non-empty instead of tracking additions.",
+  "guard_missing": "Track a boolean flag for newly applied items and guard the write.",
+  "root_cause": "Persistence guard checks cumulative array length instead of whether new items were added.",
+  "example": "Checking appliedMigrations.length > 0 always writes to disk once any migration ran.",
+  "fix_example": "Track a boolean flag for newly applied items and guard the write on it.",
+  "trap": "When the list is freshly built per run with only newly applied items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Heroic-Games-Launcher/HeroicGamesLauncher",
+    "pr_number": 6295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CommandMC (GPL-3.0); verbatim comment not stored. Source: https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/pull/6295#discussion_r4933234613 at src/backend/migration/index.ts:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

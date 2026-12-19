@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-worker-loop-ignores-stop-signal-on-drain",
+  "bank": "production",
+  "language": "Rust",
+  "class": "worker-loop-ignores-stop-signal-on-drain",
+  "category": "concurrency",
+  "trigger": "Worker receive loop drains buffered channel messages without checking stop flag",
+  "guard_missing": "Check the stop signal before processing each queued message",
+  "root_cause": "Server::drop sets stop and closes sender, but the receive loop drains all buffered messages without checking stop.",
+  "example": "Drop sets stop flag and closes sender, but consumer processes all buffered items",
+  "fix_example": "while let Ok(msg) = rx.recv() { if stop.load(Acquire) { break; } handle(msg); }",
+  "trap": "When graceful shutdown intentionally requires draining all queued messages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kuddev/pebrel",
+    "pr_number": 1126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kuddev (GPL-3.0); verbatim comment not stored. Source: https://github.com/Kuddev/pebrel/pull/1126#discussion_r4731798593 at pebrel_app/src/ai_hook/windows.rs:191.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

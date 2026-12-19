@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cmd-exe-quotes-allow-var-expansion",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cmd-exe-quotes-allow-var-expansion",
+  "category": "security",
+  "trigger": "A file path is passed in double quotes through cmd.exe",
+  "guard_missing": "Escape percent and exclamation characters or pass paths without cmd.exe expansion",
+  "root_cause": "Double quotes in cmd.exe prevent space splitting but still allow %VAR% and !VAR! environment variable expansion.",
+  "example": "A temp directory containing %VAR% expands inside double quotes under cmd.exe",
+  "fix_example": "Escape % and ! characters for cmd.exe or pass the literal path directly without shell interpolation.",
+  "trap": "When environment variable expansion in the argument is intentionally desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kuddev/pebrel",
+    "pr_number": 335,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kuddev (GPL-3.0); verbatim comment not stored. Source: https://github.com/Kuddev/pebrel/pull/335#discussion_r4267929804 at nebula_app/src/window_context/welcome.rs:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sibling-paths-disagree-on-enable-gate",
+  "bank": "production",
+  "language": "Go",
+  "class": "sibling-paths-disagree-on-enable-gate",
+  "category": "data-integrity",
+  "trigger": "List reconciliation gates a config field on enable while event inspection parses it unconditionally",
+  "guard_missing": "Apply the same enable gating rule across both list and inspect paths",
+  "root_cause": "List path gates anti-affinity on enable==\"true\" while inspect path parses it unconditionally, causing state oscillation.",
+  "example": "Informer events register anti-affinity when enable is false, then periodic list sync removes it",
+  "fix_example": "Apply the same enable gating rule in both paths via a shared helper.",
+  "trap": "Not a bug when both paths use the same helper to extract configuration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sablierapp/sablier",
+    "pr_number": 1236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by acouvreur (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sablierapp/sablier/pull/1236#discussion_r4401162833 at pkg/provider/kubernetes/deployment_list.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

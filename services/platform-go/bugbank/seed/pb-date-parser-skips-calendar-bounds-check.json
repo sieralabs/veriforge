@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-date-parser-skips-calendar-bounds-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "date-parser-skips-calendar-bounds-check",
+  "category": "api-contract",
+  "trigger": "A date parser validates only regex digit shape without checking month-specific day bounds.",
+  "guard_missing": "Validate that the day is between 1 and the actual days in that month and year.",
+  "root_cause": "Date parser validates only regex digit shape without checking month-specific calendar day bounds.",
+  "example": "Matching a two-digit day regex accepts February 31 or November 00 as valid calendar dates.",
+  "fix_example": "Validate that the parsed day is between 1 and the actual days in that month.",
+  "trap": "When a downstream Date constructor or calendar library rejects or normalizes out-of-range dates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HeyPuter/puter",
+    "pr_number": 4669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/HeyPuter/puter/pull/4669#discussion_r4593871522 at src/docs/src/changelog.js:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

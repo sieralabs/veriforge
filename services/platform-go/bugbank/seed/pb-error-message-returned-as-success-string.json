@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-message-returned-as-success-string",
+  "bank": "production",
+  "language": "Rust",
+  "class": "error-message-returned-as-success-string",
+  "category": "api-contract",
+  "trigger": "Request handler catches a transport error and returns the formatted error message as a string value.",
+  "guard_missing": "Return null or an explicit error variant instead of a plain string on failure.",
+  "root_cause": "Request handler returns a formatted error message as Ok(String) instead of Null or an error.",
+  "example": "An HTTP builtin returns an Ok string containing the error message, so callers treat it as body.",
+  "fix_example": "Return Null or an explicit error variant on transport failure instead of a response string.",
+  "trap": "The caller contract explicitly expects error descriptions encoded as plain response strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "greenbone/openvas-scanner",
+    "pr_number": 2453,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tsurai (GPL-2.0); verbatim comment not stored. Source: https://github.com/greenbone/openvas-scanner/pull/2453#discussion_r4944045381 at rust/src/nasl/builtin/http/mod.rs:422.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

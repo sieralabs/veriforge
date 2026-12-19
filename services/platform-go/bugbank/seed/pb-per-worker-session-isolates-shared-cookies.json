@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-worker-session-isolates-shared-cookies",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-worker-session-isolates-shared-cookies",
+  "category": "api-contract",
+  "trigger": "Parallel workers each create an independent HTTP session instead of sharing one",
+  "guard_missing": "Shared cookie jar or synchronized session state across worker sessions",
+  "root_cause": "Replacing a shared HTTP session with per-worker sessions isolates cookies needed across redirected asset requests.",
+  "example": "Each download worker creates its own requests.Session, dropping auth cookies set by prior redirects",
+  "fix_example": "Share a single cookie jar or synchronized session state across all download workers.",
+  "trap": "Requests are stateless and never rely on cookies set by earlier responses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/ultralytics",
+    "pr_number": 27796,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/ultralytics/pull/27796#discussion_r4956178429 at ultralytics/data/converter.py:1234.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

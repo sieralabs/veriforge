@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stop-flag-checked-only-after-iteration",
+  "bank": "production",
+  "language": "Python",
+  "class": "stop-flag-checked-only-after-iteration",
+  "category": "concurrency",
+  "trigger": "A training loop checks a remote stop flag only at the end of an epoch",
+  "guard_missing": "The stop flag is not checked before entering the epoch body",
+  "root_cause": "Training loop checks the remote stop flag only after an epoch finishes, running a full epoch after startup cancellation.",
+  "example": "A run cancelled at startup still executes a full epoch and validation before stopping",
+  "fix_example": "Check the stop flag before entering the epoch body so startup cancellation takes effect immediately.",
+  "trap": "The stop flag can only be set during the loop body itself.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/yolov5",
+    "pr_number": 13929,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/yolov5/pull/13929#discussion_r4899223803 at train.py:467.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

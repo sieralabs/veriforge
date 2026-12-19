@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-process-not-registered-before-launch",
+  "bank": "production",
+  "language": "Go",
+  "class": "process-not-registered-before-launch",
+  "category": "resource-lifecycle",
+  "trigger": "A child process is started before being registered in the process state tracker.",
+  "guard_missing": "No pre-launch registration ensures failed readiness or stop leaves the process tracked.",
+  "root_cause": "Starting a child process before registering it leaves a live orphan untracked if readiness and stop fail.",
+  "example": "StartFenced fails readiness and Stop cannot reap, returning before replace leaves an orphan.",
+  "fix_example": "Register the candidate process in the state tracker before launch and preserve it if stop fails.",
+  "trap": "When the launch helper synchronously guarantees process termination on any error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7497#discussion_r4873790979 at internal/web/service/xray_checkpoint.go:423.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-size-loop-crashes-partial-batch",
+  "bank": "production",
+  "language": "Python",
+  "class": "batch-size-loop-crashes-partial-batch",
+  "category": "error-handling",
+  "trigger": "Looping over range(batch_size) indexes into a generated batch whose length may be smaller.",
+  "guard_missing": "Missing use of actual batch length len(items) instead of configured batch_size.",
+  "root_cause": "Looping over configured batch_size instead of actual collection length raises IndexError on a smaller final partial batch.",
+  "example": "A final partial batch has fewer items than batch_size, raising IndexError on items[i].",
+  "fix_example": "Iterate over range(len(items)) or enumerate(items) rather than the fixed batch_size.",
+  "trap": "Not a bug when total item count is guaranteed to be a multiple of batch_size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Sygil-Dev/sygil-webui",
+    "pr_number": 790,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cobryan05 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Sygil-Dev/sygil-webui/pull/790#discussion_r965446759 at scripts/webui.py:943.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

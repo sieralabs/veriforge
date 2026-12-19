@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-forward-scan-returns-removed-before-created",
+  "bank": "production",
+  "language": "Go",
+  "class": "forward-scan-returns-removed-before-created",
+  "category": "data-integrity",
+  "trigger": "A slice concatenates removed items before created items and forward scan returns first match.",
+  "guard_missing": "Read created-items slice directly or scan backwards for the newly added entry.",
+  "root_cause": "Forward scan over deletedObjects returns the removed old delete marker instead of newly created.",
+  "example": "Looping forward over [removedMarker, createdMarker] for a delete marker returns stale removed marker.",
+  "fix_example": "Read result.Markers directly or scan deletedObjects backwards to return newly created marker.",
+  "trap": "Slice only contains newly created items or removed items have distinct type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "storj/storj",
+    "pr_number": 7830,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mniewrzal (AGPL-3.0); verbatim comment not stored. Source: https://github.com/storj/storj/pull/7830#discussion_r4773582659 at satellite/metainfo/endpoint_object_delete.go:175.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

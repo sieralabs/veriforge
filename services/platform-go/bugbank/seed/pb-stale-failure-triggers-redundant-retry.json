@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-failure-triggers-redundant-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-failure-triggers-redundant-retry",
+  "category": "data-integrity",
+  "trigger": "Retry logic triggers on recorded failure even after resource state recovered.",
+  "guard_missing": "Clear recorded failure state when inspection observes healthy ready state before scheduling retry.",
+  "root_cause": "Retry logic checks recorded failure state without clearing it when resource recovers to ready.",
+  "example": "Instance times out then becomes ready, yet next request retries start and resets state.",
+  "fix_example": "Clear recorded failure entry when inspection observes the resource in healthy ready state.",
+  "trap": "When recovery transitions always clear or supersede prior failure records atomically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sablierapp/sablier",
+    "pr_number": 1240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by acouvreur (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sablierapp/sablier/pull/1240#discussion_r4402631059 at pkg/sablier/instance_request.go:376.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

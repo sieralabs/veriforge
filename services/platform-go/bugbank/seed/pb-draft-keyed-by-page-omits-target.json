@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-draft-keyed-by-page-omits-target",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "draft-keyed-by-page-omits-target",
+  "category": "ui-state",
+  "trigger": "UI draft state is keyed by page ID without including the target selection.",
+  "guard_missing": "Include the target identifier in the draft key or validate it before restoring.",
+  "root_cause": "Draft storage key uses only page ID, so reopening on another selection restores stale text.",
+  "example": "Reopening a comment dialog on a different text selection loads and posts the previous draft.",
+  "fix_example": "Include targetId in the storage key and validate target match before restoring.",
+  "trap": "When drafts are intentionally shared across the entire page regardless of selection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docmost/docmost",
+    "pr_number": 2570,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/docmost/docmost/pull/2570#discussion_r4275647563 at apps/client/src/features/comment/components/comment-dialog.tsx:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

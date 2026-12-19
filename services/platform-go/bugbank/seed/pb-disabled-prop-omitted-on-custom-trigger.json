@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disabled-prop-omitted-on-custom-trigger",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "disabled-prop-omitted-on-custom-trigger",
+  "category": "ui-state",
+  "trigger": "Component applies disabled attribute only to its default button, ignoring custom trigger slots.",
+  "guard_missing": "Forward disabled state to custom triggers and block opening or input changes.",
+  "root_cause": "Applying disabled only to the default button leaves custom trigger elements clickable and editable.",
+  "example": "A color picker with a custom trigger remains clickable and editable when disabled is true.",
+  "fix_example": "Forward disabled state to custom triggers and block popover opening or changes while disabled.",
+  "trap": "Not a bug when the component only renders its internal trigger.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "documenso/documenso",
+    "pr_number": 3395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/documenso/documenso/pull/3395#discussion_r4100403835 at packages/ui/primitives/color-picker.tsx:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

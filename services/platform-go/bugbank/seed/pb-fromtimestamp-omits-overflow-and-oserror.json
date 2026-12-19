@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fromtimestamp-omits-overflow-and-oserror",
+  "bank": "production",
+  "language": "Python",
+  "class": "fromtimestamp-omits-overflow-and-oserror",
+  "category": "error-handling",
+  "trigger": "Catching only ValueError around datetime.fromtimestamp misses OverflowError and OSError.",
+  "guard_missing": "Catch ValueError, OverflowError, and OSError on untrusted numeric timestamps.",
+  "root_cause": "Catching only ValueError leaves OverflowError and OSError unhandled on extreme timestamps.",
+  "example": "Extreme timestamp to datetime.fromtimestamp raises OverflowError past except ValueError.",
+  "fix_example": "Catch (ValueError, OverflowError, OSError) around datetime.fromtimestamp(timestamp).",
+  "trap": "Timestamps are already validated within platform-supported bounds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ranger/ranger",
+    "pr_number": 2549,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eMPee584 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ranger/ranger/pull/2549#discussion_r2646159707 at ranger/ext/human_readable.py:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

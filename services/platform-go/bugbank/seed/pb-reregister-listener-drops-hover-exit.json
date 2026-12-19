@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reregister-listener-drops-hover-exit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reregister-listener-drops-hover-exit",
+  "category": "ui-state",
+  "trigger": "Re-registering mouse listeners on style or layer updates resets internal enter/leave tracking",
+  "guard_missing": "Keep a stable wrapper listener registered instead of calling off and on during updates",
+  "root_cause": "Calling off and on during layer updates resets MapLibre enter/leave state, dropping pending mouseleave events.",
+  "example": "Re-binding mouseleave on styledata events drops pending leave events and leaves hover state stuck true",
+  "fix_example": "Keep one stable wrapper listener per event and layer ID, swapping only the underlying handler.",
+  "trap": "Not a bug when the listener is only registered once at initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-wanderer/wanderer",
+    "pr_number": 1168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by slothful-vassal (AGPL-3.0); verbatim comment not stored. Source: https://github.com/open-wanderer/wanderer/pull/1168#discussion_r4239151737 at web/src/lib/vendor/maplibre-layer-manager/maplibre-layer-manager.ts:169.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

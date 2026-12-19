@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fragment-retained-when-url-path-unchanged",
+  "bank": "production",
+  "language": "Go",
+  "class": "fragment-retained-when-url-path-unchanged",
+  "category": "data-integrity",
+  "trigger": "A link parser extracts line/col from a URL fragment but only rebuilds when path changes.",
+  "guard_missing": "Strip the parsed position fragment from the stored URL even when path is unchanged.",
+  "root_cause": "Link parser only rebuilds the URL when path changes, retaining #line:col fragments in tab URIs.",
+  "example": "Opening file:///a.go#42:5 keeps the fragment in the tab URI, breaking duplicate-file detection.",
+  "fix_example": "Clear Fragment and RawFragment on parsed file:// links even when path is unchanged.",
+  "trap": "When the fragment is an anchor that must remain part of the target URI.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unstablebuild/rune",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ernestrc (GPL-3.0); verbatim comment not stored. Source: https://github.com/unstablebuild/rune/pull/223#discussion_r4556942737 at internal/term/gui/link.go:708.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

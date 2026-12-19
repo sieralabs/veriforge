@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-waitgroup-add-races-with-wait-exit",
+  "bank": "production",
+  "language": "Go",
+  "class": "waitgroup-add-races-with-wait-exit",
+  "category": "concurrency",
+  "trigger": "Calling WaitGroup.Add concurrently with the final Done and Wait panics on WaitGroup reuse.",
+  "guard_missing": "Reserve the WaitGroup slot before Wait begins or synchronize Add under a stopped-state lock.",
+  "root_cause": "AttachCaller calls wg.Add(1) after Start's wg.Wait() may have observed zero, causing a WaitGroup race panic.",
+  "example": "AttachCaller calls wg.Add(1) while Start exits on read error, panicking in sync.WaitGroup.",
+  "fix_example": "Call wg.Add(1) before Wait or serialize Add and Wait under a mutex/stop check.",
+  "trap": "Not a bug when Add is strictly called before Wait or by a single owner.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 489,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/489#discussion_r3519952007 at internal/calling/bridge.go:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-one-shot-formdata-reused-across-retries",
+  "bank": "production",
+  "language": "Python",
+  "class": "one-shot-formdata-reused-across-retries",
+  "category": "resource-lifecycle",
+  "trigger": "A retry loop reuses a single multipart FormData object created before the loop.",
+  "guard_missing": "Recreate FormData and rewind file streams on each retry attempt.",
+  "root_cause": "Creating multipart FormData before the retry loop reuses a consumed one-shot payload on retry attempts.",
+  "example": "Uploading files with aiohttp fails on the second retry because FormData was already processed.",
+  "fix_example": "Recreate FormData and rewind file streams inside the retry loop on each attempt.",
+  "trap": "When the request body is an immutable bytes buffer or non-multipart payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eternnoir/pyTelegramBotAPI",
+    "pr_number": 2630,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/eternnoir/pyTelegramBotAPI/pull/2630#discussion_r4050754306 at telebot/asyncio_helper.py:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

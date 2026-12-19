@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-index-misses-delimiter-in-prefix",
+  "bank": "production",
+  "language": "Go",
+  "class": "split-index-misses-delimiter-in-prefix",
+  "category": "api-contract",
+  "trigger": "Splitting a delimited string and indexing parts[1] instead of the last element",
+  "guard_missing": "Index the last element parts[len(parts)-1] or use strings.LastIndex when the prefix can contain delimiters",
+  "root_cause": "Indexing parts[1] after splitting on a delimiter fails when the prefix itself contains the delimiter.",
+  "example": "Splitting \"a:b:id\" on colon and taking parts[1] returns \"b\" instead of \"id\"",
+  "fix_example": "Index the last element parts[len(parts)-1] or split from the right with strings.LastIndex.",
+  "trap": "The prefix is guaranteed never to contain the delimiter character.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BishopFox/sliver",
+    "pr_number": 2170,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/BishopFox/sliver/pull/2170#discussion_r2787343349 at server/builder/builder.go:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

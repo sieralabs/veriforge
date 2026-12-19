@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-msg-dontwait-blocks-on-timeout-socket",
+  "bank": "production",
+  "language": "Python",
+  "class": "msg-dontwait-blocks-on-timeout-socket",
+  "category": "error-handling",
+  "trigger": "Calling recv with MSG_DONTWAIT on a socket with a positive timeout.",
+  "guard_missing": "Checking socket readability with zero timeout before non-blocking EOF probing.",
+  "root_cause": "Calling recv(MSG_DONTWAIT) on a positive-timeout socket still blocks in CPython and raises TimeoutError.",
+  "example": "Python recv(MSG_DONTWAIT) on a 3s-timeout socket raises TimeoutError, caught as OSError EOF.",
+  "fix_example": "Check socket readability with a zero-timeout poll before probing for EOF with non-blocking recv.",
+  "trap": "The socket timeout is already zero (non-blocking mode).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jumpserver/jumpserver",
+    "pr_number": 18405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ibuler (GPL-3.0); verbatim comment not stored. Source: https://github.com/jumpserver/jumpserver/pull/18405#discussion_r4907740348 at apps/jumpserver/rewriting/logging.py:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

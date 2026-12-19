@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-handshake-timeout-retained-during-backend-connect",
+  "bank": "production",
+  "language": "Rust",
+  "class": "handshake-timeout-retained-during-backend-connect",
+  "category": "concurrency",
+  "trigger": "A short preread timeout remains armed after routing succeeds while awaiting backend connection.",
+  "guard_missing": "Switch the frontend timer to front_timeout as soon as routing completes.",
+  "root_cause": "Frontend timer keeps short sni_preread_timeout after routing until backend connects, closing slow-backend sessions.",
+  "example": "Keeping sni_preread_timeout armed until backend writable closes valid slow-backend sessions.",
+  "fix_example": "Reset the frontend timer to front_timeout immediately when routing outcome becomes available.",
+  "trap": "Not a bug when preread timeout exceeds the backend connect timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1290,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1290#discussion_r3569126125 at lib/src/tcp.rs:516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

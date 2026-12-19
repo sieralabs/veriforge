@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-celery-task-call-clobbers-eager-request",
+  "bank": "production",
+  "language": "Python",
+  "class": "celery-task-call-clobbers-eager-request",
+  "category": "api-contract",
+  "trigger": "Custom Celery Task.__call__ invokes super().__call__() during eager or managed execution.",
+  "guard_missing": "Calling self.run() instead of pushing a new request context when managed.",
+  "root_cause": "super().__call__() inside Task.__call__ overwrites Celery's active eager request, hiding metadata.",
+  "example": "Task.__call__ calling super().__call__() hides task ID and retries under CELERY_TASK_ALWAYS_EAGER.",
+  "fix_example": "if self.request.called_directly: return super().__call__(*args, **kwargs); return self.run(*args, **kwargs)",
+  "trap": "Safe when __call__ is invoked directly outside Celery task dispatch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paperless-ngx/paperless-ngx",
+    "pr_number": 14765,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/paperless-ngx/paperless-ngx/pull/14765#discussion_r4580501814 at src/paperless/celery.py:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

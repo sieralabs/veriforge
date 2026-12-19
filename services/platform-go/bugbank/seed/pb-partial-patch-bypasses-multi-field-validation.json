@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-patch-bypasses-multi-field-validation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-patch-bypasses-multi-field-validation",
+  "category": "api-contract",
+  "trigger": "A validation guard in a PATCH handler requires multiple fields simultaneously.",
+  "guard_missing": "Validate against merged existing state or require all coupled fields when any is patched.",
+  "root_cause": "PATCH validation requires type and url, so patching only dockerTlsEnabled=true bypasses the key check.",
+  "example": "PATCH sends tlsEnabled=true without type or url, bypassing the tlsKey guard.",
+  "fix_example": "Require coupled fields in PATCH validation or validate against the merged stored record.",
+  "trap": "Not a bug when validation merges the patch with the stored record first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluewave-labs/Checkmate",
+    "pr_number": 4332,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajhollid (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bluewave-labs/Checkmate/pull/4332#discussion_r4877488808 at server/src/domain/monitors/monitor.service.ts:671.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

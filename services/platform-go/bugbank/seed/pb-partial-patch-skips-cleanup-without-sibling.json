@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-patch-skips-cleanup-without-sibling",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-patch-skips-cleanup-without-sibling",
+  "category": "api-contract",
+  "trigger": "Cleanup logic on a PATCH request is gated on a sibling field being present.",
+  "guard_missing": "Run cleanup whenever the toggle field changes, or require the sibling field.",
+  "root_cause": "TLS cleanup is gated on body.url, so PATCHing dockerTlsEnabled=false without url skips cleanup.",
+  "example": "PATCH sets tlsEnabled=false without url; the url !== undefined guard skips TLS cleanup.",
+  "fix_example": "Require type and url in validation whenever dockerTlsEnabled is sent, or run cleanup unconditionally.",
+  "trap": "Not a bug when schema validation requires the sibling field with the toggle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluewave-labs/Checkmate",
+    "pr_number": 4332,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajhollid (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bluewave-labs/Checkmate/pull/4332#discussion_r4877644852 at server/src/domain/monitors/monitor.service.ts:912.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

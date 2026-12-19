@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nonzero-from-unvalidated-capacity",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-nonzero-from-unvalidated-capacity",
+  "category": "api-contract",
+  "trigger": "A constructor passes unvalidated integer capacity to NonZeroUsize::new_unchecked.",
+  "guard_missing": "Validate capacity is nonzero or use NonZeroUsize::new before constructing cache.",
+  "root_cause": "Public constructor passes unvalidated usize to unsafe NonZeroUsize::new_unchecked, causing UB on zero.",
+  "example": "AuthCache::new(0, ttl) invokes NonZeroUsize::new_unchecked(0), causing immediate undefined behavior.",
+  "fix_example": "Validate capacity > 0 or use NonZeroUsize::new(capacity).expect(...) instead of new_unchecked.",
+  "trap": "Caller guarantees nonzero capacity via a NonZeroUsize parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cnosdb/cnosdb",
+    "pr_number": 2344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zipper-meng (AGPL-3.0); verbatim comment not stored. Source: https://github.com/cnosdb/cnosdb/pull/2344#discussion_r1797533094 at main/src/http/auth_cache.rs:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

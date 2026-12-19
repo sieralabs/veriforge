@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-snapshot-error-hides-escaped-children",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ignored-snapshot-error-hides-escaped-children",
+  "category": "error-handling",
+  "trigger": "Process-tree termination helper returns void when OS snapshot creation fails.",
+  "guard_missing": "No error return or combination with the job termination result.",
+  "root_cause": "Returning void when process snapshot creation fails hides enumeration errors and lets terminate report success.",
+  "example": "Returning early on INVALID_HANDLE_VALUE lets the caller report success while escaped descendants remain.",
+  "fix_example": "Return an error from the process-tree termination helper and combine it with the job termination result.",
+  "trap": "Caller does not rely on the helper to detect surviving descendants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vastsa/PI-Desktop",
+    "pr_number": 1863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vastsa (LGPL-3.0); verbatim comment not stored. Source: https://github.com/vastsa/PI-Desktop/pull/1863#discussion_r4369578079 at crates/host-core/src/tools/mod.rs:288.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-protocol-entry-amplifies-allocation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-protocol-entry-amplifies-allocation",
+  "category": "security",
+  "trigger": "A parser accepts zero-length protocol names inside a bounded handshake buffer.",
+  "guard_missing": "Rejecting zero-length entries and bounding the parsed entry count before allocating.",
+  "root_cause": "Accepting zero-length ALPN protocol names lets a small handshake buffer allocate many empty vectors and amplify logs.",
+  "example": "A 16 KiB handshake filled with zero-length ALPN entries allocates 384 KiB of empty vectors.",
+  "fix_example": "Reject zero-length protocol names and bound the entry count before allocating.",
+  "trap": "Protocol specifications explicitly allow empty entries and the outer list count is strictly bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1290,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1290#discussion_r3569126150 at lib/src/protocol/tcp_preread/parser.rs:466.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

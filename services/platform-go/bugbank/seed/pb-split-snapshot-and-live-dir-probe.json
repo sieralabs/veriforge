@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-snapshot-and-live-dir-probe",
+  "bank": "production",
+  "language": "Rust",
+  "class": "split-snapshot-and-live-dir-probe",
+  "category": "data-integrity",
+  "trigger": "One component snapshots a filesystem-dependent directory at startup while another re-probes dynamically.",
+  "guard_missing": "Resolve the directory once in one owner and share that path.",
+  "root_cause": "Startup snapshots data_dir while get_data_dir re-probes filesystem existence, causing read/write paths to diverge.",
+  "example": "Startup snapshots fallback directory, then preferred directory is created mid-session, splitting reads and writes.",
+  "fix_example": "Resolve data directory once in one owner and read cached path everywhere.",
+  "trap": "Resolved directory path is immutable and never depends on existence checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sinelaw/fresh",
+    "pr_number": 3497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sinelaw (GPL-3.0); verbatim comment not stored. Source: https://github.com/sinelaw/fresh/pull/3497#discussion_r4521866834 at crates/fresh-editor-core/src/data_dir.rs:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

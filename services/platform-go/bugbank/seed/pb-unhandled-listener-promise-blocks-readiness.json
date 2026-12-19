@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-listener-promise-blocks-readiness",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unhandled-listener-promise-blocks-readiness",
+  "category": "error-handling",
+  "trigger": "Awaiting a non-critical listener registration promise before signaling component readiness",
+  "guard_missing": "Catching rejections on the listener promise so readiness signaling still runs",
+  "root_cause": "Awaiting a fallible listener registration promise without catching rejections prevents readiness signaling and mounting.",
+  "example": "`await this.listenerReady` throws on rejection, preventing `setReadyStatus()` and `mount()` from running",
+  "fix_example": "await this.listenerReady?.catch(() => undefined);",
+  "trap": "Not a bug if listener registration is strictly required for the component to function.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eythaann/Seelen-UI",
+    "pr_number": 2054,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TYS-88 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/eythaann/Seelen-UI/pull/2054#discussion_r4796526121 at libs/core/src/state/widget/mod.ts:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

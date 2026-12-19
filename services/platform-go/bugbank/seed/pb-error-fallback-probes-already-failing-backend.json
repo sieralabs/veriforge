@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-fallback-probes-already-failing-backend",
+  "bank": "production",
+  "language": "Python",
+  "class": "error-fallback-probes-already-failing-backend",
+  "category": "error-handling",
+  "trigger": "Error handler unconditionally calls stat on the backend for any read failure",
+  "guard_missing": "Restricting the diagnostic stat probe to errors that could indicate a directory",
+  "root_cause": "Exception handler unconditionally probes the failing backend with stat even for timeouts or network errors.",
+  "example": "A network timeout or 503 error triggers an extra stat round trip before re-raising",
+  "fix_example": "Remove the unconditional stat probe or restrict it to errors that indicate a directory.",
+  "trap": "The backend error is always a local misclassification rather than an outage or timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "volcengine/OpenViking",
+    "pr_number": 8247,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qin-ptr (AGPL-3.0); verbatim comment not stored. Source: https://github.com/volcengine/OpenViking/pull/8247#discussion_r4926332498 at openviking/storage/viking_fs/_ops.py:2617.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-query-concat-corrupts-existing-params",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-query-concat-corrupts-existing-params",
+  "category": "api-contract",
+  "trigger": "Appending a query parameter to a base URL via string concatenation with '?'.",
+  "guard_missing": "Parsing the URL and encoding the parameter through a structured query builder.",
+  "root_cause": "Concatenating '?param=' onto a base URL breaks existing query strings and leaves '+' unescaped.",
+  "example": "Concatenating ?user_code= onto a base URI that already contains ?organization=123 or '+'.",
+  "fix_example": "Parse the base URL, set the query parameter via URL.Query(), and re-encode the query.",
+  "trap": "The base URL has no query string and values are pre-escaped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zitadel/zitadel",
+    "pr_number": 13217,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/zitadel/zitadel/pull/13217#discussion_r4769234490 at internal/api/oidc/server.go:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

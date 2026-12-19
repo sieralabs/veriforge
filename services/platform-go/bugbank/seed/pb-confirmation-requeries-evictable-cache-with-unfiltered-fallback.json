@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-confirmation-requeries-evictable-cache-with-unfiltered-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "confirmation-requeries-evictable-cache-with-unfiltered-fallback",
+  "category": "data-integrity",
+  "trigger": "Confirmation dialog computes exclusions at open, then re-queries evictable cache on confirm.",
+  "guard_missing": "Capture filtered or excluded item IDs in dialog state when opening.",
+  "root_cause": "Confirmation handler re-queries evictable cache and falls back to adding all tracks if evicted.",
+  "example": "Playlist dialog re-checks trimmed cache on confirm, adding duplicates when entry is gone.",
+  "fix_example": "Capture excluded or duplicate item IDs in dialog state when opening dialog.",
+  "trap": "Cached state is immutable and guaranteed complete while dialog is open.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grapedjuice/ytm-rs",
+    "pr_number": 344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ninso112 (GPL-3.0); verbatim comment not stored. Source: https://github.com/grapedjuice/ytm-rs/pull/344#discussion_r4684813749 at src/ui/dialogs.rs:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

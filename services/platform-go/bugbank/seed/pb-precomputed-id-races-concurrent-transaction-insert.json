@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-precomputed-id-races-concurrent-transaction-insert",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "precomputed-id-races-concurrent-transaction-insert",
+  "category": "concurrency",
+  "trigger": "An entity ID is precomputed before a transaction and collides with a concurrent insert.",
+  "guard_missing": "Reassign the ID inside the transaction when a conflict is detected.",
+  "root_cause": "Precomputing entity IDs before a transaction causes unique constraint failures when a concurrent insert claims the same ID.",
+  "example": "An import precomputes `finalId` for S3 keys, then fails with a unique constraint error.",
+  "fix_example": "Reassign the ID inside the transaction on conflict and reconcile uploaded storage keys.",
+  "trap": "The precomputed ID is a newly generated UUID with no external collision source.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZimengXiong/ExcaliDash",
+    "pr_number": 164,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/ZimengXiong/ExcaliDash/pull/164#discussion_r3194530089 at backend/src/routes/importExport/legacySqliteImportRoutes.ts:390.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

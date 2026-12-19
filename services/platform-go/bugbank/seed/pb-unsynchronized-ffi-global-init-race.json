@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-ffi-global-init-race",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsynchronized-ffi-global-init-race",
+  "category": "concurrency",
+  "trigger": "Calling an unsynchronized FFI global setter on every resource open.",
+  "guard_missing": "Guard global FFI initialization with OnceLock or std::sync::Once.",
+  "root_cause": "Calling unsafe global FFI setter on every open() mutates shared libgit2 state without synchronization across concurrent threads.",
+  "example": "Invoking a C library global option setter inside open() races under concurrent calls.",
+  "fix_example": "Initialize the global FFI option once using std::sync::OnceLock or Once.",
+  "trap": "The FFI setter is documented thread-safe or guarded by a mutex.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "meta/sapling",
+    "pr_number": 1487,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/meta/sapling/pull/1487#discussion_r4865638961 at eden/scm/lib/gitstore/src/gitstore.rs:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

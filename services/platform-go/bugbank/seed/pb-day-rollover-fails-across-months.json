@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-day-rollover-fails-across-months",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "day-rollover-fails-across-months",
+  "category": "data-integrity",
+  "trigger": "Day rollover is detected by comparing getDate() with greater-than across dates.",
+  "guard_missing": "Compare a monotonic day index or full date string instead of day-of-month.",
+  "root_cause": "Comparing day-of-month from getDate() with > fails on month rollover because 1 is not greater than 31.",
+  "example": "Checking now.getDate() > lastDay fails on month rollover because 1 is not > 31.",
+  "fix_example": "Compare a monotonic day index or full date string instead of day-of-month.",
+  "trap": "Safe only when comparing dates guaranteed to fall within the same calendar month.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monkeytypegame/monkeytype",
+    "pr_number": 8602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/monkeytypegame/monkeytype/pull/8602#discussion_r4640869104 at frontend/src/ts/test/today-tracker.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

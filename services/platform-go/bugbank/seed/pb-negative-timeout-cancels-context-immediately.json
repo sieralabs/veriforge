@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-timeout-cancels-context-immediately",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-timeout-cancels-context-immediately",
+  "category": "api-contract",
+  "trigger": "Config duration is checked only for zero before passing to context.WithTimeout.",
+  "guard_missing": "Check timeout <= 0 or reject negative durations before creating timeout context.",
+  "root_cause": "Timeout check only handles zero, so negative AppStartTimeout values cancel context.WithTimeout immediately.",
+  "example": "if timeout == 0 { timeout = defaultTimeout }; ctx, _ := context.WithTimeout(parent, timeout)",
+  "fix_example": "Check timeout <= 0 to apply default, or reject negative AppStartTimeout during validation.",
+  "trap": "Not a bug when negative durations are rejected during config parsing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "air-verse/air",
+    "pr_number": 803,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/air-verse/air/pull/803#discussion_r2510623866 at runner/proxy.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

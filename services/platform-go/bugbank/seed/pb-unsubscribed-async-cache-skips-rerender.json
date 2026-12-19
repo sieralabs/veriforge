@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsubscribed-async-cache-skips-rerender",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsubscribed-async-cache-skips-rerender",
+  "category": "ui-state",
+  "trigger": "A component reads a module-level variable from an unawaited async load without subscribing.",
+  "guard_missing": "Missing reactive state subscription or pre-render await for the async value.",
+  "root_cause": "Component formats paths using a module-level variable from an unawaited async load without subscription.",
+  "example": "Formatting a path during render before documentDir() resolves leaves stale fallback labels.",
+  "fix_example": "Store the resolved path in reactive state (e.g., useSyncExternalStore) or await it before render.",
+  "trap": "Not a bug when the async value is guaranteed resolved before mount.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tonyantony300/dashbeam",
+    "pr_number": 401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tonyantony300 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/tonyantony300/dashbeam/pull/401#discussion_r4966375724 at frontend/src/lib/receive-save-path.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-layout-effect-omits-remeasure-on-shift",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "layout-effect-omits-remeasure-on-shift",
+  "category": "ui-state",
+  "trigger": "Measuring DOM offsetTop in useLayoutEffect with only a prop dependency.",
+  "guard_missing": "Remeasure after commits when the prop is omitted, using state equality.",
+  "root_cause": "useLayoutEffect depends only on scrollMargin, so omitted scrollMargin never remeasures offsetTop after layout shifts.",
+  "example": "A virtualized list measures offsetTop only on mount when scrollMargin is undefined.",
+  "fix_example": "Omit the dependency array so useLayoutEffect remeasures after commits, relying on state equality.",
+  "trap": "Not a bug if container position is fixed or scrollMargin is always provided.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streetwriters/notesnook",
+    "pr_number": 10602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/streetwriters/notesnook/pull/10602#discussion_r4410036394 at apps/web/src/components/virtualized-list/index.tsx:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

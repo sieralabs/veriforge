@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffmpeg-shortest-truncates-longer-stream",
+  "bank": "production",
+  "language": "Python",
+  "class": "ffmpeg-shortest-truncates-longer-stream",
+  "category": "data-integrity",
+  "trigger": "Muxing video and shorter audio with ffmpeg -shortest when video duration is unknown",
+  "guard_missing": "Fail on unknown duration or pad audio instead of passing -shortest",
+  "root_cause": "Passing -shortest with -c:v copy when video duration is unknown truncates video to shorter audio length.",
+  "example": "Muxing a four-second video with one-second audio using -shortest silently outputs a one-second video",
+  "fix_example": "Return an error when duration is unknown or pad audio instead of passing -shortest.",
+  "trap": "When truncating the longer stream to match the shorter stream is intended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenMontageInc/OpenMontage",
+    "pr_number": 918,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ppramanik62 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OpenMontageInc/OpenMontage/pull/918#discussion_r4583843672 at tools/video/video_compose.py:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

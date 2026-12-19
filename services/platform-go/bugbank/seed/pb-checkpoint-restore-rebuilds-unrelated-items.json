@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-checkpoint-restore-rebuilds-unrelated-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "checkpoint-restore-rebuilds-unrelated-items",
+  "category": "error-handling",
+  "trigger": "Checkpoint restoration rebuilds all enabled items including ones absent from the checkpoint.",
+  "guard_missing": "No filter restricts the rebuild to handlers present in the saved checkpoint.",
+  "root_cause": "Restoring every enabled item lets an unrelated invalid inbound block an authorized checkpoint.",
+  "example": "A newly added invalid inbound blocks restoring an older valid checkpoint subset.",
+  "fix_example": "Filter the rebuild to handlers stored in the checkpoint and their required dependencies.",
+  "trap": "When all enabled items are required dependencies of checkpointed handlers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7497#discussion_r4873791040 at internal/web/service/xray_checkpoint.go:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

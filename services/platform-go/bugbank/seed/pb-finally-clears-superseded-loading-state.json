@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-clears-superseded-loading-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "finally-clears-superseded-loading-state",
+  "category": "ui-state",
+  "trigger": "Clearing a shared loading flag in finally when stale-check returns early",
+  "guard_missing": "Guard the finally cleanup with the same current-request check before clearing loading",
+  "root_cause": "Early stale-query returns inside try still execute finally, clearing the shared loading flag for newer in-flight queries.",
+  "example": "An older search returns early inside try on stale query, but finally calls setLoading(false) anyway.",
+  "fix_example": "Guard the finally block: if (currentQuery.current === query) setLoading(false).",
+  "trap": "Not a bug if each request has its own isolated loading state or is aborted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streetwriters/notesnook",
+    "pr_number": 10504,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thecodrr (GPL-3.0); verbatim comment not stored. Source: https://github.com/streetwriters/notesnook/pull/10504#discussion_r4279540012 at apps/mobile/app/screens/search/index.tsx:116. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/streetwriters/notesnook/pull/10678#discussion_r4560149585 at apps/web/src/stores/editor-store.ts:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

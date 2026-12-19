@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reread-introduces-unlocked-ids",
+  "bank": "production",
+  "language": "Go",
+  "class": "reread-introduces-unlocked-ids",
+  "category": "concurrency",
+  "trigger": "Code re-reads pending items after acquiring locks only for an initial ID subset.",
+  "guard_missing": "Intersect re-read items with locked IDs or re-acquire locks for the expanded set.",
+  "root_cause": "Re-reading pending items after acquiring locks for an initial subset introduces unlocked IDs whose markers get cleared.",
+  "example": "Re-querying pending rows after locking X pulls in Y and clears Y's marker unlocked.",
+  "fix_example": "pending = queryPending(lockedIDs) or re-acquire sorted locks for the expanded ID set.",
+  "trap": "Not a bug if the re-read query is filtered to the already-locked IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7434,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7434#discussion_r4853526143 at internal/web/service/client_attach_subid.go:1160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

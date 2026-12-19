@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ambiguous-rpc-error-skips-state-recording",
+  "bank": "production",
+  "language": "Go",
+  "class": "ambiguous-rpc-error-skips-state-recording",
+  "category": "data-integrity",
+  "trigger": "Local history is recorded only on nil error when RPC can commit ambiguously.",
+  "guard_missing": "Record mutation conservatively on ambiguous errors like Unavailable or mark history incomplete.",
+  "root_cause": "Returning early on ambiguous codes.Unavailable RPC errors skips recording user in servedEmails despite possible commit.",
+  "example": "Returning early on codes.Unavailable skips adding user to servedEmails despite server commit.",
+  "fix_example": "if err == nil || isAmbiguousCommit(err) { l.recordPossibleUserAdd(userMap, err) }",
+  "trap": "If the RPC error guarantees the mutation did not commit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7428,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7428#discussion_r4822716562 at internal/web/runtime/local.go:443.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

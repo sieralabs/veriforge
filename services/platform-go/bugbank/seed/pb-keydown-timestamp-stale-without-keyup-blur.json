@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keydown-timestamp-stale-without-keyup-blur",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "keydown-timestamp-stale-without-keyup-blur",
+  "category": "ui-state",
+  "trigger": "A key-down timestamp map is never cleared on keyup or window blur events.",
+  "guard_missing": "Missing keyup and window blur handlers to delete stale key-down timestamps.",
+  "root_cause": "Key-down timestamps are never cleared on keyup or blur, so refocused repeat events measure against stale timestamps.",
+  "example": "Window loses focus while key is held; upon refocus, repeat keydown measures against stale timestamp.",
+  "fix_example": "Delete the key-down timestamp entry on keyup and clear the map on window blur.",
+  "trap": "Not a bug when repeat events are ignored or hold duration is not computed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Stremio/stremio-web",
+    "pr_number": 1398,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Botsy (GPL-2.0); verbatim comment not stored. Source: https://github.com/Stremio/stremio-web/pull/1398#discussion_r3879962614 at src/common/Shortcuts/Shortcuts.tsx:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

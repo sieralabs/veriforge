@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-generator-omits-upstream-close-finally",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-generator-omits-upstream-close-finally",
+  "category": "resource-lifecycle",
+  "trigger": "Client disconnects while async generator wrapper is paused at yield",
+  "guard_missing": "Forwarding async generator lacks try/finally to close upstream iterator or response",
+  "root_cause": "Forwarding an async generator without a finally block leaves upstream iterators and connections unclosed on client disconnect.",
+  "example": "Async generator yields chunks from upstream stream without finally cleanup, leaking connection on disconnect",
+  "fix_example": "try: async for chunk in upstream: yield chunk finally: await upstream.aclose()",
+  "trap": "Not a bug when upstream iterator is purely in-memory with no open resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paperless-ngx/paperless-ngx",
+    "pr_number": 14850,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/paperless-ngx/paperless-ngx/pull/14850#discussion_r4672614605 at src/paperless_ai/chat.py:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

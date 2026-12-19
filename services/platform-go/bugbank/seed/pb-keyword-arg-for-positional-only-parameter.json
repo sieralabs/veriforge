@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keyword-arg-for-positional-only-parameter",
+  "bank": "production",
+  "language": "Python",
+  "class": "keyword-arg-for-positional-only-parameter",
+  "category": "api-contract",
+  "trigger": "Passing a keyword argument to a built-in or C-API method with positional-only parameters",
+  "guard_missing": "Pass the argument positionally instead of by keyword name",
+  "root_cause": "Passing a keyword argument to a positional-only built-in or C-API method raises TypeError at runtime.",
+  "example": "Calling file.seek(0, whence=os.SEEK_END) raises TypeError because seek accepts only positional arguments",
+  "fix_example": "Pass positional-only arguments positionally without keyword names.",
+  "trap": "When the function signature has no slash and accepts keyword arguments normally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OctoPrint/OctoPrint",
+    "pr_number": 5464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jacopotediosi (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OctoPrint/OctoPrint/pull/5464#discussion_r4170976222 at src/octoprint/plugins/serial_connector/serial_comm.py:6049.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

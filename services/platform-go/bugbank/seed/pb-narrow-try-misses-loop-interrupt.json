@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-try-misses-loop-interrupt",
+  "bank": "production",
+  "language": "Python",
+  "class": "narrow-try-misses-loop-interrupt",
+  "category": "error-handling",
+  "trigger": "Try block wraps only receive call, leaving loop body unprotected against interrupts.",
+  "guard_missing": "Interrupt exception handler does not cover full loop iteration.",
+  "root_cause": "Try block wraps only conn.recv(), leaving message handling unprotected against KeyboardInterrupt.",
+  "example": "Catching KeyboardInterrupt only around conn.recv() lets interrupts during handling crash worker.",
+  "fix_example": "Expand try/except block inside loop to cover both receiving and handling messages.",
+  "trap": "Message handling is intentionally uninterruptible or wrapped by outer handler.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mps-youtube/yewtube",
+    "pr_number": 836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hrnr (GPL-3.0); verbatim comment not stored. Source: https://github.com/mps-youtube/yewtube/pull/836#discussion_r192322446 at mps_youtube/mpris.py:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

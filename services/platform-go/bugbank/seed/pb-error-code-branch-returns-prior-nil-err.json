@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-code-branch-returns-prior-nil-err",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-code-branch-returns-prior-nil-err",
+  "category": "error-handling",
+  "trigger": "API response has non-zero error code after successful JSON unmarshal, and handler returns err",
+  "guard_missing": "err is still nil from unmarshaling instead of constructing a new error from ErrCode",
+  "root_cause": "Error-code branch returns err from prior successful json.Unmarshal, returning nil to callers despite API failure.",
+  "example": "if res.ErrCode != 0 { log.Error(...); return err } returns nil to caller",
+  "fix_example": "if res.ErrCode != 0 { return fmt.Errorf(\"api error: code=%d msg=%s\", res.ErrCode, res.ErrMsg) }",
+  "trap": "When err is reassigned to a non-nil error before the return statement",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chaitin/PandaWiki",
+    "pr_number": 1780,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/chaitin/PandaWiki/pull/1780#discussion_r2993553619 at backend/pkg/bot/wechat_service/wechat.go:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

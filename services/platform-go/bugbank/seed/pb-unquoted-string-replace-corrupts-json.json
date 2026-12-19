@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-string-replace-corrupts-json",
+  "bank": "production",
+  "language": "Python",
+  "class": "unquoted-string-replace-corrupts-json",
+  "category": "data-integrity",
+  "trigger": "A raw string replacement targets a bare token across serialized JSON text before parsing.",
+  "guard_missing": "Restricting replacement to structural positions or parsing with a tolerant parser instead of global replace.",
+  "root_cause": "Global string replacement on serialized JSON mutates matching tokens inside string values, corrupting data.",
+  "example": "Calling `payload.replace('undefined', 'null')` mutates `'undefined'` inside string values, corrupting user data.",
+  "fix_example": "payload.replace('\":undefined', '\":null')",
+  "trap": "Safe when the token cannot appear inside any string value in the payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mikf/gallery-dl",
+    "pr_number": 7821,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mikf (GPL-2.0); verbatim comment not stored. Source: https://github.com/mikf/gallery-dl/pull/7821#discussion_r2203492655 at gallery_dl/extractor/vsco.py:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

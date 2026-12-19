@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-exponentiation-exhausts-memory-and-cpu",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-exponentiation-exhausts-memory-and-cpu",
+  "category": "security",
+  "trigger": "Expression evaluator executes ast.Pow on arbitrary user integers without size limits.",
+  "guard_missing": "No limit on expression length, AST depth, or exponent magnitude.",
+  "root_cause": "Evaluating arbitrary user exponentiation without size or depth limits exhausts memory and CPU.",
+  "example": "Evaluating 10**10000000 in calculator tool allocates huge integers and hangs server.",
+  "fix_example": "Enforce limits on expression length, AST depth, and exponent magnitude before evaluating power.",
+  "trap": "Evaluator rejects large exponents or runs in isolated sandbox.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oobabooga/textgen",
+    "pr_number": 7425,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/oobabooga/textgen/pull/7425#discussion_r2928663053 at user_data/tools/calculate.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

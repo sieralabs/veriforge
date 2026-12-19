@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-absent-optional-field-aborts-collection-parse",
+  "bank": "production",
+  "language": "Rust",
+  "class": "absent-optional-field-aborts-collection-parse",
+  "category": "error-handling",
+  "trigger": "Treating None for an optional entry field as a hard parse error",
+  "guard_missing": "Preserving Option or skipping entries without the optional field",
+  "root_cause": "Treating None on an optional entry text field as a hard parse error aborts parsing the entire collection.",
+  "example": "Parser returns Err when one history entry has text: None, failing whole message",
+  "fix_example": "Preserve Option<String> for optional entry text or skip entries without renderable text.",
+  "trap": "The field is strictly required by the schema for every valid entry",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ReagentX/imessage-exporter",
+    "pr_number": 751,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ReagentX/imessage-exporter/pull/751#discussion_r3314007371 at imessage-database/src/message_types/edited.rs:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

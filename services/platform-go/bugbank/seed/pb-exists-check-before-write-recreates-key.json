@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exists-check-before-write-recreates-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "exists-check-before-write-recreates-key",
+  "category": "concurrency",
+  "trigger": "Key is deleted concurrently between existence check and subsequent write operation.",
+  "guard_missing": "Use atomic check-and-write via transaction, WATCH/retry, or conditional script.",
+  "root_cause": "Non-atomic existence check before write lets concurrent deletion occur, recreating the deleted key.",
+  "example": "Code checks key existence in Redis, then calls HSET, recreating a concurrently deleted key.",
+  "fix_example": "Use WATCH/MULTI/EXEC or a conditional Lua script to check existence and write atomically.",
+  "trap": "Not a bug when write is intended to upsert or deletion cannot occur.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eternnoir/pyTelegramBotAPI",
+    "pr_number": 2656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/eternnoir/pyTelegramBotAPI/pull/2656#discussion_r4669522887 at telebot/asyncio_storage/redis_storage.py:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

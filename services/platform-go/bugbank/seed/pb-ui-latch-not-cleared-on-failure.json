@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ui-latch-not-cleared-on-failure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ui-latch-not-cleared-on-failure",
+  "category": "ui-state",
+  "trigger": "A UI action sets a busy latch before an async call that fails or advances phase",
+  "guard_missing": "Clear the latch when the request fails or when the workflow transitions phases",
+  "root_cause": "UI sets busy latch before async call without clearing it on failure or phase transition.",
+  "example": "Setting asked before onStop leaves the Stop button permanently disabled after a failed request",
+  "fix_example": "Return request outcome and clear the latch on failure or when transitioning workflow phases.",
+  "trap": "The component unmounts immediately or the latch is cleared in a finally block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DanielLavrushin/b4",
+    "pr_number": 772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/772#discussion_r4831453693 at extensions/browser/src/popup/DiscoveryPanel.tsx:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-listener-registered-in-init-leaks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-listener-registered-in-init-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "An initialization function registers a listener on a global emitter without destroy cleanup.",
+  "guard_missing": "Register the global listener once at module level or remove on teardown.",
+  "root_cause": "Registering a global nativeTheme listener inside initTray leaks closures on tray recreation.",
+  "example": "Tray initializer attaches theme-change listener every run, leaking closures after destruction.",
+  "fix_example": "Register the global listener once at module level or remove on tray teardown.",
+  "trap": "When the initializer runs strictly once for the process lifetime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Vencord/Vesktop",
+    "pr_number": 865,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Vendicated (GPL-3.0); verbatim comment not stored. Source: https://github.com/Vencord/Vesktop/pull/865#discussion_r2391880638 at src/main/mainWindow.ts:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

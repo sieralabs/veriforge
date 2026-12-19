@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-delete-error-silently-succeeds",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-delete-error-silently-succeeds",
+  "category": "error-handling",
+  "trigger": "Directory or resource deletion returns an error discarded during cleanup.",
+  "guard_missing": "Propagating deletion errors when non-forced cleanup fails instead of ignoring.",
+  "root_cause": "Discarding directory deletion errors reports cleanup success despite remaining protected paths.",
+  "example": "Loop deletes directories with blank error assignment, reporting success despite permission failures.",
+  "fix_example": "Propagate deletion errors when force is false; ignore only during forced cleanup.",
+  "trap": "Safe when best-effort cleanup is requested via force or non-critical teardown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "1Panel-dev/1Panel",
+    "pr_number": 13492,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/1Panel-dev/1Panel/pull/13492#discussion_r3725729003 at agent/app/service/website_utils.go:647.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

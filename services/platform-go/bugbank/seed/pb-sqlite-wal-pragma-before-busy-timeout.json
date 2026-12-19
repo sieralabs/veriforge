@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-wal-pragma-before-busy-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sqlite-wal-pragma-before-busy-timeout",
+  "category": "concurrency",
+  "trigger": "SQLite enables WAL mode before setting busy_timeout, causing immediate failure if locked.",
+  "guard_missing": "Execute `PRAGMA busy_timeout` before `PRAGMA journal_mode = WAL`.",
+  "root_cause": "Enabling WAL mode before setting busy_timeout uses a zero-millisecond timeout, failing immediately if the database is locked.",
+  "example": "Startup runs `PRAGMA journal_mode = WAL` first with default zero-millisecond busy timeout.",
+  "fix_example": "Execute `PRAGMA busy_timeout = 5000;` before `PRAGMA journal_mode = WAL;`.",
+  "trap": "The database connection is guaranteed exclusive with no concurrent writers at startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZimengXiong/ExcaliDash",
+    "pr_number": 162,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/ZimengXiong/ExcaliDash/pull/162#discussion_r3194507150 at backend/src/db/prisma.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

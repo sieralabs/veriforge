@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-check-config-skips-semantic-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "check-config-skips-semantic-validation",
+  "category": "api-contract",
+  "trigger": "A config-check CLI flag only runs syntax parsing and skips startup validation",
+  "guard_missing": "Run the full startup preparation and semantic validation path before reporting success",
+  "root_cause": "Config-check flag only runs syntax parsing on remote configs, skipping startup semantic validation.",
+  "example": "Checking a remote TOML URL only calls parse(), passing configs that fail startup",
+  "fix_example": "Run the full startup preparation and semantic validation path before reporting config validity.",
+  "trap": "All configuration constraints are purely syntactic and enforced by the parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EasyTier/EasyTier",
+    "pr_number": 2883,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/EasyTier/EasyTier/pull/2883#discussion_r4681068750 at easytier/src/core.rs:1640.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

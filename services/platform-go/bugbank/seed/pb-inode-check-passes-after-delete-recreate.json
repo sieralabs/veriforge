@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inode-check-passes-after-delete-recreate",
+  "bank": "production",
+  "language": "Go",
+  "class": "inode-check-passes-after-delete-recreate",
+  "category": "data-integrity",
+  "trigger": "Checking file identity via SameFile after a path is deleted and recreated.",
+  "guard_missing": "Pinning an open file or directory descriptor before the operation.",
+  "root_cause": "Comparing path stat against saved FileInfo allows reused inodes after delete-recreate to pass os.SameFile.",
+  "example": "Deleted directory inode is reused for a new directory, passing os.SameFile and getting removed.",
+  "fix_example": "Pin an open directory handle before confirmation and unlink via the pinned descriptor rather than re-stating the path.",
+  "trap": "When the parent directory is locked against concurrent modifications.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kovidgoyal/kitty",
+    "pr_number": 10779,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/kovidgoyal/kitty/pull/10779#discussion_r4423778742 at kittens/dnd/drop.go:691.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-commit-skipped-by-retry-filter",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-commit-skipped-by-retry-filter",
+  "category": "data-integrity",
+  "trigger": "Phase 2 commits canonical state, Phase 3 fails, and retry filters out nonblank records.",
+  "guard_missing": "Persist reconciliation-pending marker or include nonblank records in retry reconciliation.",
+  "root_cause": "Phase 2 commits nonblank IDs before Phase 3 fails, and retry queries only blank records.",
+  "example": "Committing client IDs before failing settings sync leaves retries skipping populated records.",
+  "fix_example": "Persist reconciliation-pending marker on Phase 2 commit, or reconcile nonblank IDs on retry.",
+  "trap": "If Phase 2 and Phase 3 commit atomically in one transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7434,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7434#discussion_r4839460809 at internal/web/service/client_attach_subid.go:660.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

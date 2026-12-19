@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-monotonic-revocation-map-masks-readd",
+  "bank": "production",
+  "language": "Go",
+  "class": "monotonic-revocation-map-masks-readd",
+  "category": "security",
+  "trigger": "A user is removed, re-added, and then fails a subsequent removal.",
+  "guard_missing": "No path clears the revocation entry when the credential is re-added.",
+  "root_cause": "A monotonic revocation map never clears entries on re-add, causing later failed removals to miss live credentials.",
+  "example": "AuthorizationLost sees the stale revocation key and keeps a revoked credential alive.",
+  "fix_example": "Track actual runtime authorization grants on both add and remove instead of a one-way tombstone map.",
+  "trap": "When credentials are immutable and can never be re-added after removal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7451#discussion_r4868724740 at internal/xray/process.go:421.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

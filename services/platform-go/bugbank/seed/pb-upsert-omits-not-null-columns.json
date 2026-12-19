@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-upsert-omits-not-null-columns",
+  "bank": "production",
+  "language": "Rust",
+  "class": "upsert-omits-not-null-columns",
+  "category": "api-contract",
+  "trigger": "An upsert form omits NOT NULL columns when updating an existing row",
+  "guard_missing": "Populate all NOT NULL columns in upsert or use an explicit update",
+  "root_cause": "Postgres validates NOT NULL constraints before checking ON CONFLICT, rejecting upserts that omit mandatory columns.",
+  "example": "Postgres checks NOT NULL constraints before ON CONFLICT and rejects the upsert",
+  "fix_example": "Populate all NOT NULL columns in the upsert form or perform an explicit update for existing rows.",
+  "trap": "When the omitted columns have database defaults or are nullable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LemmyNet/lemmy",
+    "pr_number": 6792,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Nutomic (AGPL-3.0); verbatim comment not stored. Source: https://github.com/LemmyNet/lemmy/pull/6792#discussion_r4784134418 at crates/apub/objects/src/objects/community.rs:259.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

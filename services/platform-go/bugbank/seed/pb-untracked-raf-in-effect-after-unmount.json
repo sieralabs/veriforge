@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untracked-raf-in-effect-after-unmount",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "untracked-raf-in-effect-after-unmount",
+  "category": "resource-lifecycle",
+  "trigger": "Effect schedules requestAnimationFrame without cancelling it in cleanup before unmount.",
+  "guard_missing": "Effect omits returning cleanup function calling cancelAnimationFrame on stored frame ID.",
+  "root_cause": "requestAnimationFrame scheduled in useEffect is not cancelled on unmount, mutating destroyed editor state.",
+  "example": "Calling requestAnimationFrame in useEffect without cancelAnimationFrame in cleanup mutates state after unmount.",
+  "fix_example": "const id = requestAnimationFrame(cb); return () => cancelAnimationFrame(id);",
+  "trap": "Not a bug if callback checks mounted state or ref validity before mutating.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chaitin/PandaWiki",
+    "pr_number": 1782,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/chaitin/PandaWiki/pull/1782#discussion_r3025661032 at web/app/src/views/node/index.tsx:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

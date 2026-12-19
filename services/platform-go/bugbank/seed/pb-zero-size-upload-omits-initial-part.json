@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-size-upload-omits-initial-part",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-size-upload-omits-initial-part",
+  "category": "api-contract",
+  "trigger": "Multipart upload computes part count from file size, producing zero parts for empty files.",
+  "guard_missing": "Ensure at least one zero-byte part is generated when total file size is zero.",
+  "root_cause": "Multipart upload computes part count from file size, producing an empty part list for zero-byte files.",
+  "example": "A loop dividing size by partSize produces an empty partInfos slice for 0-byte files, failing upload.",
+  "fix_example": "Ensure at least one zero-byte part entry is generated when file size is zero.",
+  "trap": "The storage API rejects zero-byte uploads or accepts empty part lists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AlistGo/alist",
+    "pr_number": 8243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xrgzs (AGPL-3.0); verbatim comment not stored. Source: https://github.com/AlistGo/alist/pull/8243#discussion_r2035281574 at drivers/139/driver.go:534.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

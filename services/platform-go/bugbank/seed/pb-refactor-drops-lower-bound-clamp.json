@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refactor-drops-lower-bound-clamp",
+  "bank": "production",
+  "language": "Go",
+  "class": "refactor-drops-lower-bound-clamp",
+  "category": "data-integrity",
+  "trigger": "Refactoring a score calculation drops the lower-bound clamp when input dispersion exceeds the median.",
+  "guard_missing": "Missing clamp ensuring the computed score never drops below zero.",
+  "root_cause": "Refactoring score calculation dropped the lower-bound clamp, allowing dispersion exceeding the median to produce negative scores.",
+  "example": "Rewriting `1 - a/b` under `if b >= 1` without preserving `if score < 0 { score = 0 }`.",
+  "fix_example": "Preserve `if score < 0 { score = 0 }` after computing the score.",
+  "trap": "Not a bug when negative values are intentionally valid outputs for the metric.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "activecm/rita-legacy",
+    "pr_number": 745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Zalgo2462 (GPL-3.0); verbatim comment not stored. Source: https://github.com/activecm/rita-legacy/pull/745#discussion_r949636715 at pkg/beacon/analyzer.go:174.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
