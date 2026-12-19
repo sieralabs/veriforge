@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-mutated-before-reentrancy-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "state-mutated-before-reentrancy-guard",
+  "category": "concurrency",
+  "trigger": "Re-entrant callback invocation occurs while a guard flag is set",
+  "guard_missing": "Re-entrancy guard check placed after mutating shared state reference",
+  "root_cause": "Mutating shared state reference before checking the re-entrancy guard lets re-entrant calls overwrite pending callback params.",
+  "example": "Assigning params ref before checking resettingCount lets a re-entrant call overwrite pending callback params.",
+  "fix_example": "Check the re-entrancy guard and return early before mutating the shared params reference.",
+  "trap": "Re-entrant calls are impossible or intended to overwrite the previous state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "plotly/dash-ag-grid",
+    "pr_number": 454,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/plotly/dash-ag-grid/pull/454#discussion_r3125995671 at src/lib/fragments/AgGrid.react.js:849.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

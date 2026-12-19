@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-buffer-cleared-before-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-buffer-cleared-before-lock",
+  "category": "concurrency",
+  "trigger": "Shared trace record list is cleared before acquiring the execution lock",
+  "guard_missing": "Clear or isolate per-invocation records after acquiring the execution lock",
+  "root_cause": "client.records is cleared before acquiring cutile_execution_lock, so concurrent launches clear each other's in-flight records.",
+  "example": "Concurrent thread clears the shared list mid-execution, dropping earlier records and mixing launches",
+  "fix_example": "Reset or isolate per-invocation record buffers only after acquiring the execution lock.",
+  "trap": "Not a bug when executions are strictly single-threaded or use thread-local buffers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mark14wu (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/499#discussion_r4517261332 at tilelens/core/frontend/cutile.py:249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

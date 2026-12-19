@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-end-waits-on-finish-deadlock",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "response-end-waits-on-finish-deadlock",
+  "category": "concurrency",
+  "trigger": "A wrapped response end awaits a session promise that only resolves on finish.",
+  "guard_missing": "The session cleanup fallback relies on finish, which cannot fire until response end completes.",
+  "root_cause": "Wrapped response end awaits a session promise that only resolves on finish, deadlocking when handlers skip next.",
+  "example": "Handler sends a response without calling next, deadlocking wrapped res.end against the finish listener.",
+  "fix_example": "await Promise.race([sessionEnded, timeout(ms)])",
+  "trap": "The session promise resolves before res.end is awaited, or finish is not required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digital-credential-frameworks/credo-ts",
+    "pr_number": 3285,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by genaris (Apache-2.0); verbatim comment not stored. Source: https://github.com/digital-credential-frameworks/credo-ts/pull/3285#discussion_r4920958969 at packages/openid4vc/src/shared/router/context.ts:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

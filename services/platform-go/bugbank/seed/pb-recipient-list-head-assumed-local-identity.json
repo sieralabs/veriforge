@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recipient-list-head-assumed-local-identity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "recipient-list-head-assumed-local-identity",
+  "category": "api-contract",
+  "trigger": "Message receiver looks up the local connection using only the first recipient.",
+  "guard_missing": "Missing iteration over all recipient entries to match a locally owned identity.",
+  "root_cause": "Looking up the local connection using only the first recipient fails when another party is listed first.",
+  "example": "An anoncrypted signed message lists another party at to[0], failing local connection lookup.",
+  "fix_example": "Iterate over all recipient entries in the message to find one matching a locally owned identity.",
+  "trap": "Not a bug when the protocol guarantees a single recipient or local-first ordering.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digital-credential-frameworks/credo-ts",
+    "pr_number": 3429,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rmlearney-digicatapult (Apache-2.0); verbatim comment not stored. Source: https://github.com/digital-credential-frameworks/credo-ts/pull/3429#discussion_r4912209078 at packages/didcomm/src/envelope/DidCommV2Envelope.ts:271.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

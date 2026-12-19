@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-sentinel-accumulated-into-totals",
+  "bank": "production",
+  "language": "Python",
+  "class": "negative-sentinel-accumulated-into-totals",
+  "category": "data-integrity",
+  "trigger": "Usage accumulator adds raw counts from external SDKs without clamping negative sentinels.",
+  "guard_missing": "Lower-bound clamp or validation rejecting negative token counts before adding to totals.",
+  "root_cause": "Usage accumulator adds raw SDK token counts without clamping negative sentinels like -1, corrupting totals.",
+  "example": "An SDK reports -1 for unknown token usage, corrupting cumulative totals into negative numbers.",
+  "fix_example": "Clamp token counts with max(0, int(tokens)) or reject negative values at the tracking boundary.",
+  "trap": "When negative values represent valid credits, refunds, or signed deltas.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arklexai/arksim",
+    "pr_number": 129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by itsarbit (Apache-2.0); verbatim comment not stored. Source: https://github.com/arklexai/arksim/pull/129#discussion_r3134209402 at arksim/llms/chat/base/usage.py:334.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

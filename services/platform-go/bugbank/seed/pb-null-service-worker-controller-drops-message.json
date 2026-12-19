@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-service-worker-controller-drops-message",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-service-worker-controller-drops-message",
+  "category": "concurrency",
+  "trigger": "A page relays a message via serviceWorker.controller?.postMessage before being controlled.",
+  "guard_missing": "No fallback awaits navigator.serviceWorker.ready or controllerchange when controller is null.",
+  "root_cause": "Optional chaining on serviceWorker.controller?.postMessage silently drops messages before control, stalling handoff.",
+  "example": "On first load after install, optional chaining drops the reply and stalls handoff.",
+  "fix_example": "Await navigator.serviceWorker.ready or controllerchange when controller is null before posting.",
+  "trap": "The message is best-effort and callers do not await a response.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/patchwork-system",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/inkandswitch/patchwork-system/pull/499#discussion_r4688029873 at core/bootloader/src/setup.ts:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

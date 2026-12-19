@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-written-paths-leak-on-rollback",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-written-paths-leak-on-rollback",
+  "category": "resource-lifecycle",
+  "trigger": "Caller discards the written-paths slice returned by a helper before a fallible step.",
+  "guard_missing": "Capture and append all written paths to the rollback tracking list.",
+  "root_cause": "Caller discards helper's written paths, so rollback leaves orphaned files when archive processing fails.",
+  "example": "Importer ignores ProcessRegularFiles paths, leaving orphaned files when archive extraction fails.",
+  "fix_example": "paths, err := processFiles(...); if err != nil { return err }; writtenPaths = append(writtenPaths, paths...)",
+  "trap": "Not a bug when rollback unconditionally removes the entire parent directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kipsilabs/altmount",
+    "pr_number": 887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by javi11 (MIT); verbatim comment not stored. Source: https://github.com/kipsilabs/altmount/pull/887#discussion_r3911513082 at internal/importer/processor.go:1186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

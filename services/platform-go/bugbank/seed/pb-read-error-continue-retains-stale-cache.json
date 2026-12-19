@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-error-continue-retains-stale-cache",
+  "bank": "production",
+  "language": "Go",
+  "class": "read-error-continue-retains-stale-cache",
+  "category": "data-integrity",
+  "trigger": "Polling loop skips update on read error while getters return cached value and nil.",
+  "guard_missing": "Clear cached value, record error, or bound transient tolerance on consecutive read failures.",
+  "root_cause": "Polling loop continues on read error while getters return cached value with nil, hiding disconnects.",
+  "example": "Continuing on sensor read error leaves non-zero pressure cached forever, masking disconnection.",
+  "fix_example": "Clear cached value or store read error so getters surface failures to callers.",
+  "trap": "Not a bug if callers check staleness timestamp or transient errors are bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stratux/stratux",
+    "pr_number": 451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cyoung (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/stratux/stratux/pull/451#discussion_r3367677551 at sensors/bmp5xx.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

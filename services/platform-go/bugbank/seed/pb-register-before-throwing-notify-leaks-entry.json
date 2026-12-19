@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-register-before-throwing-notify-leaks-entry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "register-before-throwing-notify-leaks-entry",
+  "category": "resource-lifecycle",
+  "trigger": "A synchronous listener throws after registry insertion before returning cleanup.",
+  "guard_missing": "Isolate listener errors or roll back registry insertion if notification throws.",
+  "root_cause": "Adding to the registry before synchronous notification leaks the entry if a listener throws.",
+  "example": "A plugin registers a handler, a subscriber throws during notification, and the handler leaks.",
+  "fix_example": "Isolate listener errors or roll back registry insertion in a catch block if notification throws.",
+  "trap": "When notification is wrapped in try-catch or registration rolls back on failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/buzz-app",
+    "pr_number": 5722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wesbillman (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/buzz-app/pull/5722#discussion_r4985475064 at src/features/agents/service.ts:2983.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

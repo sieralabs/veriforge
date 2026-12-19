@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slice-trim-panics-on-empty-string",
+  "bank": "production",
+  "language": "Go",
+  "class": "slice-trim-panics-on-empty-string",
+  "category": "error-handling",
+  "trigger": "A loop building a delimited string runs zero times leaving an empty string",
+  "guard_missing": "No emptiness or length check before slicing off the trailing character",
+  "root_cause": "Slicing len(s)-1 to strip a trailing separator panics with out-of-bounds when the string is empty.",
+  "example": "Evaluating s[:len(s)-1] to strip a trailing delimiter panics when the string is empty",
+  "fix_example": "Guard against empty strings or zero count before slicing, or use strings.TrimSuffix.",
+  "trap": "Not a bug when the string is guaranteed non-empty or strings.TrimSuffix is used",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/rocketmq-operator",
+    "pr_number": 87,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RockteMQ-AI (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/rocketmq-operator/pull/87#discussion_r3902449725 at pkg/controller/nameservice/nameservice_controller.go:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

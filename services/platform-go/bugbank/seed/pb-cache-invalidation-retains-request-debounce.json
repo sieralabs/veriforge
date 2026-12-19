@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-invalidation-retains-request-debounce",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cache-invalidation-retains-request-debounce",
+  "category": "data-integrity",
+  "trigger": "Cache invalidation clears entries and loading flags but leaves cooldown intact.",
+  "guard_missing": "Clear or reset per-key debounce timestamp during cache invalidation.",
+  "root_cause": "Cache invalidation clears entries and loading flags but leaves debounce timestamp intact.",
+  "example": "Invalidating preview clears cache, but immediate reload is throttled by stale cooldown.",
+  "fix_example": "Clear or reset the per-key debounce timestamp whenever invalidating the cache entry.",
+  "trap": "Callers want rate limiting preserved across invalidations to prevent request storms.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MTTamurex/MTT-File-Manager-RUST",
+    "pr_number": 25,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/MTTamurex/MTT-File-Manager-RUST/pull/25#discussion_r3177466683 at src/ui/cache.rs:844.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

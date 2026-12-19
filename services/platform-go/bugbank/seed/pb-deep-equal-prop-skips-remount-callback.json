@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deep-equal-prop-skips-remount-callback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deep-equal-prop-skips-remount-callback",
+  "category": "ui-state",
+  "trigger": "Component remounts with identical request parameters passed directly to a deep-equal prop.",
+  "guard_missing": "No unique request nonce or counter to force prop change detection on remount.",
+  "root_cause": "Passing identical request parameters to a deep-equal prop on remount skips triggering the data callback.",
+  "example": "Passing params.request to setProps causes Dash to skip the callback on identical remount.",
+  "fix_example": "Include a unique request counter or nonce in the prop payload to force change detection on remount.",
+  "trap": "Not a bug when the framework triggers on reference identity rather than deep equality.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "plotly/dash-ag-grid",
+    "pr_number": 411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Adir207 (MIT); verbatim comment not stored. Source: https://github.com/plotly/dash-ag-grid/pull/411#discussion_r2840568748 at src/lib/fragments/AgGrid.react.js:844.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

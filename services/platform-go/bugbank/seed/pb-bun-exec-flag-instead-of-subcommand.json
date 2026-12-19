@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bun-exec-flag-instead-of-subcommand",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bun-exec-flag-instead-of-subcommand",
+  "category": "api-contract",
+  "trigger": "Switching from bunx to bun passes --bun flag instead of the x subcommand.",
+  "guard_missing": "Include the x subcommand when invoking package binaries via bun.",
+  "root_cause": "Replacing bunx with bun and --bun passes a runtime flag instead of the x subcommand, failing to invoke vite.",
+  "example": "Running bun --bun vite fails because bun requires bun x vite.",
+  "fix_example": "Use [\"x\", \"vite\", ...] as arguments when invoking bun instead of [\"--bun\", \"vite\", ...].",
+  "trap": "Not a bug when --bun is passed to bun run or a script.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "milady-ai/milady",
+    "pr_number": 2185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/milady-ai/milady/pull/2185#discussion_r3365360727 at scripts/patch-elizaos-app-core-native-browser-package.mjs:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

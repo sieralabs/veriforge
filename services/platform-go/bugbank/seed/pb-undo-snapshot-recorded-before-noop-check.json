@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undo-snapshot-recorded-before-noop-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "undo-snapshot-recorded-before-noop-check",
+  "category": "ui-state",
+  "trigger": "Undo snapshot is pushed unconditionally before running a mutating closure",
+  "guard_missing": "Capture pre-operation state and record undo only if the operation modified the state",
+  "root_cause": "Recording an undo snapshot before running the mutation closure pushes no-op entries and clears redo history.",
+  "example": "Moving the first sibling up is a no-op but still clears redo and pushes an undo entry",
+  "fix_example": "Capture pre-operation state, run the closure, and record the undo snapshot only if the state changed.",
+  "trap": "Operations guaranteed to mutate state whenever invoked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outlmd/outl",
+    "pr_number": 462,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/outlmd/outl/pull/462#discussion_r4441806622 at crates/outl-tui/src/actions/block/backlink_edit.rs:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

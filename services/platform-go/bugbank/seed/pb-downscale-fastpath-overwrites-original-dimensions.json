@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-downscale-fastpath-overwrites-original-dimensions",
+  "bank": "production",
+  "language": "Rust",
+  "class": "downscale-fastpath-overwrites-original-dimensions",
+  "category": "api-contract",
+  "trigger": "Decode fast path scales directly and overwrites original dimensions",
+  "guard_missing": "Query and preserve native pre-scaled dimensions alongside decoded size",
+  "root_cause": "Downscaling fast path stores target size in original-dimension fields",
+  "example": "WIC fast path sets original_width and original_height to downscaled dimensions",
+  "fix_example": "let (rgba, w, h, ow, oh) = decode_scaled(path, max); return Frame { w, h, ow, oh };",
+  "trap": "Caller contract defines those fields as decoded buffer dimensions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MTTamurex/MTT-File-Manager-RUST",
+    "pr_number": 23,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/MTTamurex/MTT-File-Manager-RUST/pull/23#discussion_r3143551903 at src/image_viewer/loader.rs:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

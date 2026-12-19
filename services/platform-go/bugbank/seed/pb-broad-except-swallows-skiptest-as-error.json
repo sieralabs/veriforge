@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-except-swallows-skiptest-as-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-except-swallows-skiptest-as-error",
+  "category": "error-handling",
+  "trigger": "Subtest context manager catches Exception without excluding SkipTest",
+  "guard_missing": "Re-raise SkipTest before general Exception handling in subtest wrapper",
+  "root_cause": "Subtest context manager catches broad Exception without excluding SkipTest, recording skips as errors.",
+  "example": "Calling self.skipTest inside subTest is caught by except Exception and recorded as error",
+  "fix_example": "Re-raise SkipTest explicitly before general Exception handling in the subtest wrapper.",
+  "trap": "Framework intentionally treats SkipTest inside subtests as test failures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "testing-cabal/testtools",
+    "pr_number": 630,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jelmer (NOASSERTION); verbatim comment not stored. Source: https://github.com/testing-cabal/testtools/pull/630#discussion_r3963258210 at testtools/testcase.py:945.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

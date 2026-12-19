@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-match-misses-directory-prefix",
+  "bank": "production",
+  "language": "Go",
+  "class": "glob-match-misses-directory-prefix",
+  "category": "api-contract",
+  "trigger": "Glob matcher checks trailing-slash directory pattern against file paths without wildcard.",
+  "guard_missing": "No prefix check or recursive wildcard suffix applied for directory patterns.",
+  "root_cause": "Passing trailing-slash pattern to doublestar.Match without prefix check misses files inside directories.",
+  "example": "Matching `pkg/header/` with doublestar.Match against `pkg/header/check.go` returns false.",
+  "fix_example": "When pattern ends with `/`, also check `strings.HasPrefix` or append `**` before matching.",
+  "trap": "Patterns require explicit glob wildcards and never match bare directory prefixes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-eyes",
+    "pr_number": 263,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-eyes/pull/263#discussion_r2820125204 at pkg/header/check.go:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

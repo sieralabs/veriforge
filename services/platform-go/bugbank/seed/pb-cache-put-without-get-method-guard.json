@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-put-without-get-method-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-put-without-get-method-guard",
+  "category": "api-contract",
+  "trigger": "A service worker calls cache.put() on a request without checking for GET method.",
+  "guard_missing": "Guard cache.put() with a check that request.method equals GET.",
+  "root_cause": "Calling cache.put() on a request without checking for GET method throws on non-GET requests.",
+  "example": "Caching an immutable response under fetchEvent.request throws when the request is a POST.",
+  "fix_example": "if (fetchEvent.request.method === \"GET\" && isImmutable(response)) { await cache.put(fetchEvent.request, response.clone()); }",
+  "trap": "Not a bug if the caller already filtered out non-GET requests earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/patchwork-system",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/inkandswitch/patchwork-system/pull/499#discussion_r4688029792 at core/bootloader/src/service-worker.ts:530.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

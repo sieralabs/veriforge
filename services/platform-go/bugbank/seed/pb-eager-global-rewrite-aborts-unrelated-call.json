@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-global-rewrite-aborts-unrelated-call",
+  "bank": "production",
+  "language": "Python",
+  "class": "eager-global-rewrite-aborts-unrelated-call",
+  "category": "error-handling",
+  "trigger": "First launch eagerly rewrites all registered functions without error handling.",
+  "guard_missing": "Rewrite lazily per target or catch failures without aborting unrelated calls.",
+  "root_cause": "First launch eagerly rewrites every registered kernel without handling, aborting unrelated launches.",
+  "example": "Unrewritable lambda in another module raises KeyError during unrelated kernel launch.",
+  "fix_example": "Rewrite kernels lazily on first call and catch per-kernel failures without aborting.",
+  "trap": "When all registered functions are guaranteed to have valid, rewritable source.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pd-hung (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/541#discussion_r4590880005 at tilelens/core/simulation/nki.py:1789.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

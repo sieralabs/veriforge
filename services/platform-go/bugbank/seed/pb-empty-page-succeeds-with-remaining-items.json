@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-page-succeeds-with-remaining-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-page-succeeds-with-remaining-items",
+  "category": "data-integrity",
+  "trigger": "A paginated fetch returns an empty or null page while remaining count is positive.",
+  "guard_missing": "No check rejects an empty page when the response metadata indicates more items remain.",
+  "root_cause": "Empty or null paginated response succeeds even when remaining count is positive, causing partial snapshots to prune valid devices.",
+  "example": "A controller reconciles a partial snapshot after an empty page and prunes valid resources.",
+  "fix_example": "if len(items) == 0 && remaining > 0 { return nil, fmt.Errorf(\"incomplete page\") }",
+  "trap": "Not a bug when remaining count is zero or pagination is truly complete.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cisco-open/cisco-virtual-kubelet",
+    "pr_number": 203,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshhalley (Apache-2.0); verbatim comment not stored. Source: https://github.com/cisco-open/cisco-virtual-kubelet/pull/203#discussion_r4360540256 at internal/controlleradapter/nexusdashboard/inventory.go:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

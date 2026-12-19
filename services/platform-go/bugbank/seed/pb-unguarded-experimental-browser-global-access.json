@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-experimental-browser-global-access",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-experimental-browser-global-access",
+  "category": "api-contract",
+  "trigger": "Frontend code calls an experimental browser global API without checking if defined.",
+  "guard_missing": "Runtime typeof check verifying the global API exists before invoking its methods.",
+  "root_cause": "Frontend code accesses an experimental browser global API without checking if defined, throwing ReferenceError.",
+  "example": "Calling Summarizer.availability() directly throws ReferenceError in browsers that do not implement Summarizer.",
+  "fix_example": "Guard global access with typeof GlobalApi !== 'undefined' before invoking its methods.",
+  "trap": "When the code only runs in a guaranteed environment or behind a polyfill.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "callstackincubator/react-native-legal",
+    "pr_number": 79,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mateusz1913 (MIT); verbatim comment not stored. Source: https://github.com/callstackincubator/react-native-legal/pull/79#discussion_r2258174522 at packages/visualizer/src/store/summarizerStore.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

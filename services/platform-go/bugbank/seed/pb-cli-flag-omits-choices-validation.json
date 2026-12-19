@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-omits-choices-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "cli-flag-omits-choices-validation",
+  "category": "api-contract",
+  "trigger": "A CLI option removes a value from help text without restricting accepted parser choices",
+  "guard_missing": "Explicit choices constraint on the CLI argument definition to reject unsupported values",
+  "root_cause": "Removing a value from CLI help text without adding choices validation lets removed flags silently fall back.",
+  "example": "Removing a mode from help text lets callers pass it and fall back to default",
+  "fix_example": "Add choices=[\"local\", \"all\"] to the argument definition so unsupported values fail.",
+  "trap": "When the parser already enforces an allowlist or enum validator elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vast-ai/vast-cli",
+    "pr_number": 541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vast-ai/vast-cli/pull/541#discussion_r4671030492 at vastai/cli/commands/storage.py:511. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vast-ai/vast-cli/pull/541#discussion_r4606520209 at vast.py:6148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

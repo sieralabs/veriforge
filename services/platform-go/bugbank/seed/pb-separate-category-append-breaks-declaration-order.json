@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-separate-category-append-breaks-declaration-order",
+  "bank": "production",
+  "language": "Rust",
+  "class": "separate-category-append-breaks-declaration-order",
+  "category": "ui-state",
+  "trigger": "Renderer appends a second member category after mapping the first category.",
+  "guard_missing": "Missing unified sort or merge by declaration order across both member categories.",
+  "root_cause": "Appending accessors after mapping all properties breaks source declaration order for interleaved members.",
+  "example": "Interface rendering maps properties first and appends accessors afterward, breaking source order.",
+  "fix_example": "Combine properties and accessors into one collection sorted by source position before rendering.",
+  "trap": "Not a bug when the output format intentionally groups members by kind.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno_doc",
+    "pr_number": 844,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by crowlbot (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno_doc/pull/844#discussion_r3838811950 at src/html/symbols/interface.rs:579.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

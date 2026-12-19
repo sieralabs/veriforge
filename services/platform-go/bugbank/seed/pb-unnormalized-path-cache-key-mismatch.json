@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-path-cache-key-mismatch",
+  "bank": "production",
+  "language": "Go",
+  "class": "unnormalized-path-cache-key-mismatch",
+  "category": "data-integrity",
+  "trigger": "Cache lookup or eviction uses uncanonicalized path differing in leading slash.",
+  "guard_missing": "Path normalization cleaning segments and canonicalizing leading slashes before cache key use.",
+  "root_cause": "Uncanonicalized paths leave leading-slash and relative-form keys as separate stale cache entries.",
+  "example": "Normalizer replaces backslashes only, so leading-slash and relative keys miss cache eviction.",
+  "fix_example": "Normalize paths with clean and canonical leading-slash handling before every cache read, write, or delete.",
+  "trap": "Leading slash distinguishes namespaces or callers pass pre-canonicalized paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kipsilabs/altmount",
+    "pr_number": 878,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by javi11 (MIT); verbatim comment not stored. Source: https://github.com/kipsilabs/altmount/pull/878#discussion_r3911565911 at internal/metadata/service.go:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-cache-control-directive-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-sensitive-cache-control-directive-check",
+  "category": "data-integrity",
+  "trigger": "A case-sensitive regex checks Cache-Control for no-store, missing mixed-case directives",
+  "guard_missing": "Match Cache-Control directive names case-insensitively using the regex i flag",
+  "root_cause": "Case-sensitive regex misses mixed-case Cache-Control: No-Store directives, causing non-cacheable responses to be stored.",
+  "example": "Testing Cache-Control with /no-store/ without the i flag caches responses with Cache-Control: No-Store.",
+  "fix_example": "!(^|,)\\\\s*no-store(\\\\s*,|$)/i.test(headers.get(\"cache-control\") ?? \"\")",
+  "trap": "Not a bug when header values are normalized to lowercase before matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/patchwork-system",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/inkandswitch/patchwork-system/pull/499#discussion_r4657723922 at core/bootloader/src/service-worker.ts:530.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "protocol-spec"
+    ]
+  }
+}

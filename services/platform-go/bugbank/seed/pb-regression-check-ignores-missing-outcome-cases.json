@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regression-check-ignores-missing-outcome-cases",
+  "bank": "production",
+  "language": "Rust",
+  "class": "regression-check-ignores-missing-outcome-cases",
+  "category": "error-handling",
+  "trigger": "Pass-loss check counts explicit regressions but ignores cases with no outcome.",
+  "guard_missing": "Reject incomplete outcome sets or count missing-outcome passing cases as losses.",
+  "root_cause": "Pass-loss check inspects explicit regressions, ignoring previously passing cases with no outcome.",
+  "example": "Passing tests move into no_outcome, leaving regression counts zero and passing CI.",
+  "fix_example": "Reject incomplete outcome sets or count previously passing missing-outcome cases as losses.",
+  "trap": "When missing outcomes are already rejected by an earlier required check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aldevtools/BusinessCentral.AL.Runner",
+    "pr_number": 9870,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/aldevtools/BusinessCentral.AL.Runner/pull/9870#discussion_r4752389074 at crates/al-test-cli/src/main.rs:2280.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

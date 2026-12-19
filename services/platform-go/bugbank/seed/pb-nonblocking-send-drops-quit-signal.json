@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonblocking-send-drops-quit-signal",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonblocking-send-drops-quit-signal",
+  "category": "concurrency",
+  "trigger": "A bounded event channel is full when timeout or rollback sends a quit message.",
+  "guard_missing": "Use an independent idempotent cancellation channel or signal instead of a nonblocking bounded-queue send.",
+  "root_cause": "Nonblocking send to a full bounded event queue silently drops the quit signal, leaving workers alive.",
+  "example": "select { case ch <- quit: default: } silently drops the shutdown signal when the queue is full.",
+  "fix_example": "Use a dedicated idempotent cancellation channel or context instead of a nonblocking bounded-queue send.",
+  "trap": "Channel is already closed because the receiver has exited and cleaned up.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4543475502 at simue/simue.go:242. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4545644679 at simue/handler.go:627.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

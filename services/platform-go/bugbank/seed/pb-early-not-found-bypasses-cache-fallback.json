@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-not-found-bypasses-cache-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-not-found-bypasses-cache-fallback",
+  "category": "data-integrity",
+  "trigger": "Returning NotFound on an undelivered cache hit skips the stale-cache API-reader fallback.",
+  "guard_missing": "Check resource-version expectations or route staleness before returning a definitive NotFound.",
+  "root_cause": "Returning NotFound on an undelivered cache hit skips the stale-cache fallback to API server.",
+  "example": "Lagging informer sees an undelivered object and returns 404 instead of using APIReader.",
+  "fix_example": "Check resource-version expectations or staleness and fall back to APIReader before returning NotFound.",
+  "trap": "Not a bug if the cache is guaranteed synchronous with the writer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openkruise/agents",
+    "pr_number": 1384,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by furykerry (Apache-2.0); verbatim comment not stored. Source: https://github.com/openkruise/agents/pull/1384#discussion_r4973979975 at pkg/sandbox-manager/infra/sandboxcr/infra.go:507.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

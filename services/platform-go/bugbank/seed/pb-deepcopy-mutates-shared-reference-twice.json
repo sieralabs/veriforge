@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deepcopy-mutates-shared-reference-twice",
+  "bank": "production",
+  "language": "Python",
+  "class": "deepcopy-mutates-shared-reference-twice",
+  "category": "data-integrity",
+  "trigger": "Code deep-copies a structure with shared sub-objects and mutates fields during traversal",
+  "guard_missing": "No object-identity check before mutating shared sub-objects preserved by deepcopy",
+  "root_cause": "Deep copy preserves shared references, so first-visit deletion breaks second-visit validation.",
+  "example": "Deleting a label mutates the aliased object, breaking validation on second visit.",
+  "fix_example": "Track visited object IDs (seen.add(id(obj))) and skip already-processed shared sub-objects.",
+  "trap": "Not a bug when all sub-objects are distinct without aliasing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pymedphys/pymedphys",
+    "pr_number": 2880,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Matthew-Jennings (Apache-2.0); verbatim comment not stored. Source: https://github.com/pymedphys/pymedphys/pull/2880#discussion_r4929739401 at lib/pymedphys/_dicom/dose_sum.py:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

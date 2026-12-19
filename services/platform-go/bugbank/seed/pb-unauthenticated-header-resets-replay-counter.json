@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unauthenticated-header-resets-replay-counter",
+  "bank": "production",
+  "language": "Go",
+  "class": "unauthenticated-header-resets-replay-counter",
+  "category": "security",
+  "trigger": "An outer header field not covered by the MAC triggers a replay-counter reset.",
+  "guard_missing": "No check that the message is an expected context-switching command with pending keys.",
+  "root_cause": "Unauthenticated outer header resets the replay counter, letting a replayed message pass MAC verification.",
+  "example": "Changing an unauthenticated header type on a recorded packet resets the counter and enables replay.",
+  "fix_example": "Only reset replay counter when message is an authenticated context-switch command with pending keys.",
+  "trap": "When the outer header field is covered by the MAC or authenticated first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/560#discussion_r4557967171 at realue/nas/nas_security.go:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

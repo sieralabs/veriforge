@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-fallback-key-collides-across-instances",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-fallback-key-collides-across-instances",
+  "category": "data-integrity",
+  "trigger": "Multiple instances lack an optional identity tag and fall back to a constant key.",
+  "guard_missing": "Including a unique instance identifier in the fallback key.",
+  "root_cause": "Falling back to a constant string when public_ip is missing causes distinct instances to share one rate-limit bucket.",
+  "example": "Unconfigured workers all return a hardcoded unknown-IP string, sharing one rate-limit bucket.",
+  "fix_example": "Include a unique instance or terminal identifier in the fallback key when the tag is absent.",
+  "trap": "Global rate limits intentionally shared across all unconfigured instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "No-Trade-No-Life/Yuan",
+    "pr_number": 2565,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/No-Trade-No-Life/Yuan/pull/2565#discussion_r2769192651 at apps/vendor-huobi/src/api/public-api.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-duration-bypasses-elapsed-threshold",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-duration-bypasses-elapsed-threshold",
+  "category": "api-contract",
+  "trigger": "User configures a negative duration string parsed by time.ParseDuration for an elapsed threshold.",
+  "guard_missing": "Rejection or fallback when the parsed duration is less than zero.",
+  "root_cause": "ParseDuration accepts negative durations, making elapsed-time checks always true and bypassing eviction.",
+  "example": "Parsing \"-30m\" succeeds and makes every active item immediately exceed the eviction timeout.",
+  "fix_example": "Reject parsed durations below zero using the same fallback as unparseable duration strings.",
+  "trap": "When negative durations are intentionally used as sentinels or rejected upstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubermatic/machine-controller",
+    "pr_number": 2083,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by buraksekili (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubermatic/machine-controller/pull/2083#discussion_r4062060877 at pkg/controller/machine/controller.go:556.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

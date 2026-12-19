@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pool-create-yields-before-pop-race",
+  "bank": "production",
+  "language": "Python",
+  "class": "pool-create-yields-before-pop-race",
+  "category": "concurrency",
+  "trigger": "Async pool awaits connection creation into free list then pops without holding lock",
+  "guard_missing": "Return newly created connection directly to caller instead of pushing to shared free pool",
+  "root_cause": "Awaiting connection creation into the free pool then popping without a lock lets another coroutine steal it.",
+  "example": "Awaiting create_connection then calling pop_connection lets another coroutine steal the new connection",
+  "fix_example": "conn = await self._create_connection(); self._acquired_connections.append(conn)",
+  "trap": "When the pool holds an exclusive lock across both creation and pop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "long2ice/asynch",
+    "pr_number": 145,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nils-borrmann-tacto (Apache-2.0); verbatim comment not stored. Source: https://github.com/long2ice/asynch/pull/145#discussion_r2442520900 at asynch/pool.py:175.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

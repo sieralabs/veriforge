@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removing-omitempty-breaks-optional-api-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "removing-omitempty-breaks-optional-api-field",
+  "category": "api-contract",
+  "trigger": "Existing serialized resources omit a previously optional field during update or deserialization",
+  "guard_missing": "No omitempty tag on an optional API struct field",
+  "root_cause": "Removing omitempty from an existing optional struct field makes it required, breaking existing serialized resources.",
+  "example": "Removing omitempty from a CRD spec field tag breaks existing resources that omit that field",
+  "fix_example": "Keep omitempty on existing optional API fields or provide a documented schema migration.",
+  "trap": "Not a bug when the field is newly introduced and strictly required",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/rocketmq-operator",
+    "pr_number": 63,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RockteMQ-AI (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/rocketmq-operator/pull/63#discussion_r3902468075 at pkg/apis/rocketmq/v1alpha1/broker_types.go:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

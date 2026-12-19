@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-string-delimiter-exceeds-compiler-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-string-delimiter-exceeds-compiler-limit",
+  "category": "api-contract",
+  "trigger": "Code generator emits a Rust raw string literal with more than 255 hash delimiters.",
+  "guard_missing": "Fallback to an ordinary escaped string when the required hash count exceeds 255.",
+  "root_cause": "Generating raw string delimiters without bounding hash count exceeds Rust's 255-hash compiler limit.",
+  "example": "Input containing a quote followed by 255 hashes produces 256 hashes, causing a Rust compile error.",
+  "fix_example": "Fall back to an ordinary escaped string literal when the required hash count exceeds 255.",
+  "trap": "Not a bug if input length or hash runs are bounded below 255 characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dfinity/candid",
+    "pr_number": 811,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dfinity/candid/pull/811#discussion_r4751234997 at rust/candid_parser/src/bindings/rust.rs:1219.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-int32-narrowing-overflows-min-comparison",
+  "bank": "production",
+  "language": "Go",
+  "class": "int32-narrowing-overflows-min-comparison",
+  "category": "data-integrity",
+  "trigger": "Narrowing a large positive int to int32 overflows to negative, winning a minimum-value comparison.",
+  "guard_missing": "Compare values in int or clamp before narrowing to int32.",
+  "root_cause": "Narrowing a large positive int to int32 overflows to negative, beating smaller positive budgets in min comparisons.",
+  "example": "Convert 3,000,000,000 to int32, producing a negative value that beats an explicit budget of one.",
+  "fix_example": "Compare resolved budgets as int before clamping or converting to int32.",
+  "trap": "When inputs are validated to fit within int32 before conversion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sgl-project/rbg",
+    "pr_number": 711,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by diw-zw (Apache-2.0); verbatim comment not stored. Source: https://github.com/sgl-project/rbg/pull/711#discussion_r4976021177 at internal/controller/workloads/rolebasedgroup_controller.go:3141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

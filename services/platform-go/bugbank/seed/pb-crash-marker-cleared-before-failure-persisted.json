@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-crash-marker-cleared-before-failure-persisted",
+  "bank": "production",
+  "language": "Rust",
+  "class": "crash-marker-cleared-before-failure-persisted",
+  "category": "data-integrity",
+  "trigger": "Process crashes after clearing boot breadcrumb but before persisting bad-state marker",
+  "guard_missing": "Persist failure state before clearing the crash-detection breadcrumb",
+  "root_cause": "Clearing the boot breadcrumb before persisting the bad-patch marker leaves a crash window where boot failure is forgotten.",
+  "example": "Clear booting_patch pointer, crash before mark_bad; next boot misses failure",
+  "fix_example": "Persist the bad-state marker first, then clear the boot breadcrumb.",
+  "trap": "Single atomic transaction updates both states together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shorebirdtech/updater",
+    "pr_number": 352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bdero (NOASSERTION); verbatim comment not stored. Source: https://github.com/shorebirdtech/updater/pull/352#discussion_r3205012198 at library/src/cache/lifecycle.rs:581.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-captured-outer-variable-overrides-item-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "captured-outer-variable-overrides-item-field",
+  "category": "concurrency",
+  "trigger": "An async callback uses a captured outer variable instead of the item's own field.",
+  "guard_missing": "Read the target routing field directly from the item struct passed into the goroutine.",
+  "root_cause": "Reading a captured outer variable instead of the item's field routes to the wrong target.",
+  "example": "Announcing a scheduled job with the outer queue parameter instead of job.Queue misroutes jobs.",
+  "fix_example": "Pass the item struct into the goroutine and read item.TargetField directly instead of the outer variable.",
+  "trap": "Not a bug when every item in the collection shares that outer value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "acaloiaro/neoq",
+    "pr_number": 100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by acaloiaro (MIT); verbatim comment not stored. Source: https://github.com/acaloiaro/neoq/pull/100#discussion_r1367073420 at backends/postgres/postgres_backend.go:616.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

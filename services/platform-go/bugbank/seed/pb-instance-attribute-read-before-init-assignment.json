@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-instance-attribute-read-before-init-assignment",
+  "bank": "production",
+  "language": "Python",
+  "class": "instance-attribute-read-before-init-assignment",
+  "category": "api-contract",
+  "trigger": "A method reads an instance attribute never initialized in the class constructor.",
+  "guard_missing": "The constructor does not assign a default value before first use.",
+  "root_cause": "The attribute is initialized in a helper instead of `__init__`, raising `AttributeError` on first read.",
+  "example": "A gRPC handler checks `self._policy_task` on first request, raising `AttributeError` because `__init__` omitted it.",
+  "fix_example": "Initialize the instance attribute to `None` in `__init__` before any method reads it.",
+  "trap": "A class-level default attribute or `__getattr__` fallback provides the initial value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TensorAuto/OpenTau",
+    "pr_number": 530,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shuheng-liu (Apache-2.0); verbatim comment not stored. Source: https://github.com/TensorAuto/OpenTau/pull/530#discussion_r3865646108 at src/opentau/scripts/grpc/server.py:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -458,8 +458,8 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     expect(DOCS_FAQS.length).toBeGreaterThanOrEqual(6)
 
     const limText = JSON.stringify(DOCS_LIMITATIONS)
-    expect(limText).toContain('6,002 seed entries (2 adjudicated Markdown + 5,941 promoted public PR-review patterns + 59 adjudicated bug-report patterns')
-    expect(limText).not.toContain('6002')
+    expect(limText).toContain('6,194 seed entries (2 adjudicated Markdown + 6,133 promoted public PR-review patterns + 59 adjudicated bug-report patterns')
+    expect(limText).not.toContain('6194')
     expect(limText).not.toContain('4,730')
     expect(limText).toContain('qwen3-embedding-8b')
     expect(limText).toContain('0g-embed+hybrid')
@@ -471,7 +471,7 @@ describe('docs-page structure, filtering, and verified Veriforge facts', () => {
     const docsSource = readFileSync(new URL('./docs-page.ts', import.meta.url), 'utf8')
     expect(docsSource).not.toMatch(/\b2911\+?\b/)
     expect(docsSource).not.toContain('4,730')
-    expect(docsSource).toContain('6,002')
+    expect(docsSource).toContain('6,194')
     expect(docsSource).toContain('12 files / 384 KiB')
 
     const faqText = JSON.stringify(DOCS_FAQS)

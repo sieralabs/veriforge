@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resource-replaced-without-stopping-prior-instance",
+  "bank": "production",
+  "language": "Rust",
+  "class": "resource-replaced-without-stopping-prior-instance",
+  "category": "resource-lifecycle",
+  "trigger": "Loader overwrites a managed resource on success without stopping the previous instance.",
+  "guard_missing": "Stop and clear the existing resource before loading or replacing it.",
+  "root_cause": "Loader overwrites managed resource on success without stopping the prior instance, leaking handles on drop.",
+  "example": "Reloading animation data drops the old audio manager without calling stop, leaking browser object URLs.",
+  "fix_example": "if let Some(prev) = self.resource.take() { prev.stop(); } let res = load();",
+  "trap": "The resource type performs full cleanup synchronously inside its Drop implementation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LottieFiles/dotlottie-rs",
+    "pr_number": 582,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/LottieFiles/dotlottie-rs/pull/582#discussion_r3479801496 at dotlottie-rs/src/player.rs:879.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

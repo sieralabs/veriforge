@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-informer-cache-lag-rejects-token",
+  "bank": "production",
+  "language": "Go",
+  "class": "informer-cache-lag-rejects-token",
+  "category": "data-integrity",
+  "trigger": "A handler reads a just-written token from an informer cache before watch events arrive.",
+  "guard_missing": "Backfill the expected token when the cached projection is empty instead of failing.",
+  "root_cause": "Reading a just-written token from a lagging informer cache sees empty and fails convergence.",
+  "example": "Patching an access-token annotation and reading from cache yields an empty token and fails.",
+  "fix_example": "if token == \"\" { token = expectedToken } // backfill when informer cache lags behind write",
+  "trap": "Not a bug if the read bypasses the informer cache and queries the API server.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openkruise/agents",
+    "pr_number": 1344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by furykerry (Apache-2.0); verbatim comment not stored. Source: https://github.com/openkruise/agents/pull/1344#discussion_r4976958241 at pkg/sandbox-manager/infra/sandboxcr/template_upload.go:173. Merged near-duplicate pattern: Generalized pattern from public PR review comment by furykerry (Apache-2.0); verbatim comment not stored. Source: https://github.com/openkruise/agents/pull/1344#discussion_r4976902930 at pkg/sandbox-manager/infra/sandboxcr/template_upload.go:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

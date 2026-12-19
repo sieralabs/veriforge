@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reduction-unsqueezes-wrong-axis-on-1d",
+  "bank": "production",
+  "language": "Python",
+  "class": "reduction-unsqueezes-wrong-axis-on-1d",
+  "category": "data-integrity",
+  "trigger": "Reduction helper appends a trailing size-one axis to any 1-D result from multi-D input",
+  "guard_missing": "Append the trailing axis only when reducing all non-partition axes",
+  "root_cause": "Reduction helper appends a trailing size-one axis to any 1-D result, transposing reductions along axis zero.",
+  "example": "Reducing axis zero on a 2-D tile turns shape (F,) into transposed (F, 1)",
+  "fix_example": "Append the trailing axis only when the reduction covers all non-partition axes.",
+  "trap": "When reduction always targets the free axes rather than axis zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 539,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pd-hung (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/539#discussion_r4584479626 at tilelens/core/simulation/nki.py:367.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

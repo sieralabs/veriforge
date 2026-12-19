@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slice-expansion-ignores-negative-bounds",
+  "bank": "production",
+  "language": "Python",
+  "class": "slice-expansion-ignores-negative-bounds",
+  "category": "data-integrity",
+  "trigger": "Out-of-bounds slice expander converts negative start or stop to arange without normalization.",
+  "guard_missing": "Normalize negative slice bounds against dimension length before expanding to index arrays.",
+  "root_cause": "Out-of-bounds slice expander passes negative bounds to arange, creating wrapping numpy fancy indices.",
+  "example": "Negative-start slice expands to negative indices that wrap in numpy, returning wrong rows.",
+  "fix_example": "Normalize negative slice start and stop against axis length before expanding.",
+  "trap": "When negative slice bounds are normalized against axis length first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 540,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pd-hung (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/540#discussion_r4590879202 at tilelens/core/simulation/nki.py:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
