@@ -213,13 +213,28 @@ function displaySeverityRank(finding: ReviewFinding): number {
   return idx === -1 ? DISPLAY_SEVERITY_ORDER.length : idx;
 }
 
+export function isPartialReview(result: OpenReviewResult): boolean {
+  return result.truncated === true || result.truncation?.partial === true || result.truncation?.truncated === true;
+}
+
 export function formatHumanReport(result: OpenReviewResult): string {
   const lines: string[] = [];
+  if (isPartialReview(result)) {
+    lines.push("PARTIAL REVIEW \u2014 input truncated. Findings cover only the reviewed portion.");
+    if (result.truncation?.summary) {
+      lines.push(sanitizeLine(result.truncation.summary));
+    }
+    lines.push("");
+  }
   const findings = Array.isArray(result.findings) ? result.findings : [];
   const orderedFindings = [...findings].sort((a, b) => displaySeverityRank(a) - displaySeverityRank(b));
 
   if (orderedFindings.length === 0) {
-    lines.push("No findings.");
+    lines.push(
+      isPartialReview(result)
+        ? "No findings in the partially reviewed portion. The dropped portion was not reviewed, so this is not a clean verdict for the whole change."
+        : "No findings.",
+    );
   } else {
     lines.push("Findings:");
     for (const finding of orderedFindings) {
@@ -244,7 +259,9 @@ export function formatHumanReport(result: OpenReviewResult): string {
     .map(([severity, count]) => `${count} ${formatSeverityLabel(severity)}`)
     .join(", ");
   lines.push(
-    findings.length === 0 ? "Summary: no findings" : `Summary: ${findings.length} finding(s)${countText ? ` (${countText})` : ""}`,
+    findings.length === 0
+      ? `Summary: no findings${isPartialReview(result) ? " in the partially reviewed portion (partial review)" : ""}`
+      : `Summary: ${findings.length} finding(s)${countText ? ` (${countText})` : ""}${isPartialReview(result) ? " \u2014 partial review" : ""}`,
   );
   if (result.files_reviewed !== undefined) {
     lines.push(`Files reviewed: ${sanitizeLine(String(result.files_reviewed))}`);
@@ -266,8 +283,21 @@ export function formatHumanReport(result: OpenReviewResult): string {
 
 export function reviewWarnings(result: OpenReviewResult): string[] {
   const warnings: string[] = [];
-  if (result.truncated) {
-    warnings.push("warning: the review was truncated by server input limits; not all of the diff was reviewed");
+  if (isPartialReview(result)) {
+    const truncation = result.truncation;
+    warnings.push(
+      truncation?.summary
+        ? `warning: PARTIAL REVIEW \u2014 ${sanitizeLine(truncation.summary)}`
+        : "warning: PARTIAL REVIEW \u2014 the review was truncated by server input limits (50 files, 2,000,000 characters, 20 chunks); not all of the diff was reviewed and no findings is not proof the dropped portion is clean",
+    );
+    if (truncation && Array.isArray(truncation.dropped_files) && truncation.dropped_files.length > 0) {
+      const more = truncation.dropped_files_omitted > 0 ? ` and ${truncation.dropped_files_omitted} more` : "";
+      warnings.push(`warning: dropped files: ${sanitizeLine(truncation.dropped_files.map(String).join(", "))}${more}`);
+    }
+    if (truncation && Array.isArray(truncation.partial_files) && truncation.partial_files.length > 0) {
+      const more = truncation.partial_files_omitted > 0 ? ` and ${truncation.partial_files_omitted} more` : "";
+      warnings.push(`warning: partially reviewed files: ${sanitizeLine(truncation.partial_files.map(String).join(", "))}${more}`);
+    }
   }
   const coverage = result.coverage;
   if (coverage && !coverage.complete) {

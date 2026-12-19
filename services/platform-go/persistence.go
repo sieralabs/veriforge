@@ -104,6 +104,9 @@ func validateOpenReviewJobMetadata(metadata *openReviewJobMetadata) error {
 	if err := validateBugBankMetadata(metadata.BugBank); err != nil {
 		return err
 	}
+	if err := validateOpenReviewTruncation(metadata.Truncation); err != nil {
+		return err
+	}
 	return validateOpenReviewCoverage(metadata.Coverage)
 }
 

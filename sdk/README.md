@@ -36,3 +36,12 @@ The default base URL is the public Veriforge service.
 Set `VERIFORGE_BASE_URL` (or pass `baseUrl`) when calling from another machine.
 Remote base URLs must use HTTPS; plaintext HTTP is accepted only for loopback
 addresses such as `localhost`, `127.0.0.1`, or `::1`.
+
+## Partial reviews (truncation)
+
+Review limits are 50 files, 2,000,000 characters, and 20 chunks. Input over
+the limits is truncated and the result is a **partial review**: check
+`result.truncation.partial` and `result.truncation.summary` (reasons,
+received-versus-reviewed counts, dropped file names). Findings cover only
+the reviewed portion; no findings there is not proof the dropped portion is
+clean. Never present a partial review as a full or clean review.

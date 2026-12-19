@@ -57,7 +57,7 @@ export function createVeriforgeMcpServer(options: VeriforgeMcpServerOptions = {}
     "veriforge_review_pull_request",
     {
       title: "Review public GitHub pull request",
-      description: "Submit a public GitHub pull request URL to Veriforge and return findings as JSON. No API key, account, or token is required.",
+      description: "Submit a public GitHub pull request URL to Veriforge and return findings as JSON. No API key, account, or token is required. Check the truncation object: when truncation.partial is true the input exceeded the review limits (50 files, 2,000,000 characters, 20 chunks) and findings cover only the reviewed portion; never present a partial review as a full or clean review.",
       inputSchema: {
         pull_request_url: z.string().min(1).describe("Public GitHub pull request URL, for example https://github.com/owner/repo/pull/123"),
         mode: modeSchema.optional(),
@@ -76,7 +76,7 @@ export function createVeriforgeMcpServer(options: VeriforgeMcpServerOptions = {}
     "veriforge_review_diff",
     {
       title: "Review unified diff",
-      description: "Submit a unified diff to Veriforge and return findings as JSON. No API key, account, or token is required.",
+      description: "Submit a unified diff to Veriforge and return findings as JSON. No API key, account, or token is required. Check the truncation object: when truncation.partial is true the input exceeded the review limits (50 files, 2,000,000 characters, 20 chunks) and findings cover only the reviewed portion; never present a partial review as a full or clean review.",
       inputSchema: {
         diff: z.string().min(1).describe("Unified diff text to review"),
         mode: modeSchema.optional(),
@@ -95,7 +95,7 @@ export function createVeriforgeMcpServer(options: VeriforgeMcpServerOptions = {}
     "veriforge_get_review",
     {
       title: "Get open review result",
-      description: "Poll a Veriforge open review job returned by veriforge_review_pull_request or veriforge_review_diff.",
+      description: "Poll a Veriforge open review job returned by veriforge_review_pull_request or veriforge_review_diff. When truncation.partial is true, report the review as partial with its received-versus-reviewed counts, never as a full or clean review.",
       inputSchema: {
         job_id: z.string().regex(/^open-[0-9a-f]{24}$/).describe("Open review job id such as open-0123456789abcdef01234567"),
       },

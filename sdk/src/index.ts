@@ -92,6 +92,40 @@ export interface OpenRateLimit {
   unlimited?: boolean;
 }
 
+export interface OpenReviewTruncation {
+  truncated: boolean;
+  partial: boolean;
+  reasons: string[];
+  limits: { max_files: number; max_characters: number; max_chunks: number };
+  files_received: number;
+  files_reviewed: number;
+  files_dropped: number;
+  dropped_files: string[];
+  dropped_files_omitted: number;
+  partial_files: string[];
+  partial_files_omitted: number;
+  characters_received: number;
+  characters_reviewed: number;
+  characters_dropped: number;
+  chunks_received: number;
+  chunks_reviewed: number;
+  chunks_dropped: number;
+  received_counts_are_lower_bounds: boolean;
+  summary: string;
+}
+
+export interface OpenReviewCoverage {
+  chunks_total: number;
+  chunks_reviewed: number;
+  chunks_failed: number;
+  files_total: number;
+  files_reviewed: number;
+  complete: boolean;
+  failed_chunks: number[];
+  citations_verified?: number;
+  citations_dropped?: number;
+}
+
 export interface OpenReviewResult {
   job_id: string;
   status: ReviewStatus;
@@ -105,7 +139,10 @@ export interface OpenReviewResult {
   mode: ReviewMode;
   files_reviewed: number;
   truncated: boolean;
+  /** Explicit partial-review metadata; always present on open review responses. */
+  truncation: OpenReviewTruncation;
   warnings?: string[];
+  coverage?: OpenReviewCoverage;
   rate_limit: OpenRateLimit;
 }
 

@@ -539,8 +539,48 @@ test("incomplete coverage prints a warning but exit code still follows findings"
   });
   assert.equal(code, 0, `exit code; stderr: ${stderr}`);
   assert.match(stderr, /warning: review coverage is incomplete \(failed chunks: 1\)/);
-  assert.match(stderr, /warning: the review was truncated/);
+  assert.match(stderr, /warning: PARTIAL REVIEW/);
   assert.match(stdout, /Coverage: chunks 2\/3 reviewed, 1 failed; files 3\/4; failed chunks 1 \(incomplete\)/);
+});
+
+test("partial truncation metadata prints a hard warning with dropped files", async (t) => {
+  const dir = await makeRepo(t);
+  await writeFile(path.join(dir, "src/app.py"), "print('changed')\n");
+  const result = completedResult([], {
+    truncated: true,
+    truncation: {
+      truncated: true,
+      partial: true,
+      reasons: ["file_limit"],
+      limits: { max_files: 50, max_characters: 2000000, max_chunks: 20 },
+      files_received: 60,
+      files_reviewed: 50,
+      files_dropped: 10,
+      dropped_files: ["src/dropped.py"],
+      dropped_files_omitted: 9,
+      partial_files: [],
+      partial_files_omitted: 0,
+      characters_received: 100,
+      characters_reviewed: 90,
+      characters_dropped: 10,
+      chunks_received: 2,
+      chunks_reviewed: 1,
+      chunks_dropped: 1,
+      received_counts_are_lower_bounds: true,
+      summary: "Partial review: the input was truncated to the review limits: 50 files, 2,000,000 characters, 20 chunks. Reviewed 50 of 60 files.",
+    },
+  });
+  const { code, stdout, stderr } = await runCliCaptured(["review"], {
+    cwd: dir,
+    fetchImpl: async () => new Response(JSON.stringify(result), { status: 200, headers: { "content-type": "application/json" } }),
+  });
+  assert.equal(code, 0, `exit code; stderr: ${stderr}`);
+  assert.match(stderr, /PARTIAL REVIEW/);
+  assert.match(stderr, /Reviewed 50 of 60 files/);
+  assert.match(stderr, /dropped files: src\/dropped\.py and 9 more/);
+  assert.match(stdout, /PARTIAL REVIEW/);
+  assert.match(stdout, /not a clean verdict/);
+  assert.match(stdout, /Summary: no findings in the partially reviewed portion \(partial review\)/);
 });
 
 test("server warnings are surfaced on stderr", async (t) => {

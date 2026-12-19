@@ -70,6 +70,28 @@ export interface OpenReviewCoverage {
   citations_dropped?: number;
 }
 
+export interface OpenReviewTruncation {
+  truncated: boolean;
+  partial: boolean;
+  reasons: string[];
+  limits: { max_files: number; max_characters: number; max_chunks: number };
+  files_received: number;
+  files_reviewed: number;
+  files_dropped: number;
+  dropped_files: string[];
+  dropped_files_omitted: number;
+  partial_files: string[];
+  partial_files_omitted: number;
+  characters_received: number;
+  characters_reviewed: number;
+  characters_dropped: number;
+  chunks_received: number;
+  chunks_reviewed: number;
+  chunks_dropped: number;
+  received_counts_are_lower_bounds: boolean;
+  summary: string;
+}
+
 export interface OpenRateLimit {
   limit: number;
   remaining: number;
@@ -95,6 +117,7 @@ export interface OpenReviewResult {
   mode?: string;
   files_reviewed?: number;
   truncated?: boolean;
+  truncation?: OpenReviewTruncation;
   warnings?: string[];
   coverage?: OpenReviewCoverage;
   rate_limit?: OpenRateLimit;

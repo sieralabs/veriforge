@@ -33,6 +33,42 @@
       "items": { "type": "string", "minLength": 1 },
       "description": "Response warnings for this result; a citation verification that dropped findings reports it here, so a drop is never silent. Omitted when verification ran without dropping anything or did not run."
     },
+    "truncation": {
+      "type": "object",
+      "description": "Explicit partial-review metadata: truncated/partial are true when the input exceeded the review limits (50 files, 2,000,000 characters, 20 chunks) and was trimmed, with the reasons and received-versus-reviewed counts. A partial review never covers the dropped portion; no findings in the reviewed portion is not proof the dropped portion is clean.",
+      "required": ["truncated", "partial", "reasons", "limits", "files_received", "files_reviewed", "files_dropped", "dropped_files", "dropped_files_omitted", "partial_files", "partial_files_omitted", "characters_received", "characters_reviewed", "characters_dropped", "chunks_received", "chunks_reviewed", "chunks_dropped", "received_counts_are_lower_bounds", "summary"],
+      "properties": {
+        "truncated": { "type": "boolean" },
+        "partial": { "type": "boolean", "description": "Mirrors truncated: true means findings cover only the reviewed portion." },
+        "reasons": { "type": "array", "maxItems": 8, "items": { "type": "string", "enum": ["file_limit", "character_limit", "chunk_limit", "reconstruction_limit", "content_unavailable", "unknown"] } },
+        "limits": {
+          "type": "object",
+          "required": ["max_files", "max_characters", "max_chunks"],
+          "properties": {
+            "max_files": { "type": "integer", "minimum": 0 },
+            "max_characters": { "type": "integer", "minimum": 0 },
+            "max_chunks": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
+        "files_received": { "type": "integer", "minimum": 0 },
+        "files_reviewed": { "type": "integer", "minimum": 0 },
+        "files_dropped": { "type": "integer", "minimum": 0 },
+        "dropped_files": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 512 } },
+        "dropped_files_omitted": { "type": "integer", "minimum": 0 },
+        "partial_files": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 512 } },
+        "partial_files_omitted": { "type": "integer", "minimum": 0 },
+        "characters_received": { "type": "integer", "minimum": 0 },
+        "characters_reviewed": { "type": "integer", "minimum": 0 },
+        "characters_dropped": { "type": "integer", "minimum": 0 },
+        "chunks_received": { "type": "integer", "minimum": 0 },
+        "chunks_reviewed": { "type": "integer", "minimum": 0 },
+        "chunks_dropped": { "type": "integer", "minimum": 0 },
+        "received_counts_are_lower_bounds": { "type": "boolean", "description": "True when some received files were never fetched or reconstructed, so character/chunk received counts are lower bounds. files_received stays exact." },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1024, "description": "Plain-language verdict: a truncated review is always called partial, with received-versus-reviewed numbers." }
+      },
+      "additionalProperties": false
+    },
     "error": {
       "type": "object",
       "required": ["code", "message", "retryable"],

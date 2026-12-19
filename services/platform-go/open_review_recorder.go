@@ -96,6 +96,11 @@ type openReviewRecording struct {
 	// admitted. Nil on recordings written before this field existed; those
 	// fall back to Truncated.
 	AdmissionTruncated *bool `json:"admission_truncated,omitempty"`
+	// Truncation carries the explicit partial-review metadata so a
+	// recording-backed status response keeps the received-versus-reviewed
+	// numbers after lifecycle eviction. Nil on recordings written before
+	// this field existed; those synthesize legacy metadata on read.
+	Truncation *openReviewTruncation `json:"truncation,omitempty"`
 	// Chunked records that the admitted input exceeded the single-pass
 	// limits and took the chunked path, so a fallback without stored
 	// coverage knows the input was chunked-scale even when the excerpts
@@ -1300,6 +1305,7 @@ func (r *openReviewRecorder) recordSubmission(input openReviewInput, job ReviewJ
 		record.Truncated = input.truncated
 		admissionTruncated := input.truncated
 		record.AdmissionTruncated = &admissionTruncated
+		record.Truncation = cloneOpenReviewTruncation(input.truncation)
 		record.Chunked = !isSinglePassContents(input.contents)
 		record.Warnings = append([]string(nil), input.warnings...)
 		if budgetTrimmed {
@@ -1723,6 +1729,7 @@ func (r *openReviewRecorder) recordTerminalAttemptWithCreateAndTiming(job Review
 			record.Truncated = admitted.Truncated
 			admissionTruncated := admitted.Truncated
 			record.AdmissionTruncated = &admissionTruncated
+			record.Truncation = cloneOpenReviewTruncation(admitted.Truncation)
 			record.Chunked = record.Chunked || admitted.Oversized
 			record.Warnings = append([]string(nil), admitted.Warnings...)
 			record.Coverage = cloneOpenReviewCoverage(admitted.Coverage)

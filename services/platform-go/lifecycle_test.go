@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -120,8 +119,11 @@ func TestConcurrentIdempotentSubmitIsSafe(t *testing.T) {
 		} else {
 			originals++
 		}
-		if !reflect.DeepEqual(got.result, ReviewResult{JobID: "job-1", Status: StateQueued, Findings: []ReviewFinding{}}) {
+		if got.result.JobID != "job-1" || got.result.Status != StateQueued || len(got.result.Findings) != 0 {
 			t.Fatalf("unexpected concurrent result: %#v", got.result)
+		}
+		if got.result.Truncation == nil || got.result.Truncation.Partial {
+			t.Fatalf("concurrent result must carry complete truncation metadata: %#v", got.result.Truncation)
 		}
 	}
 	if originals != 1 || duplicates != 31 {

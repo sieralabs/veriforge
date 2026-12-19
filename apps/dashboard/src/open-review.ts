@@ -67,6 +67,27 @@ export type OpenReviewCoverage = Readonly<{
   citations_verified?: number
   citations_dropped?: number
 }>
+export type OpenReviewTruncation = Readonly<{
+  truncated: boolean
+  partial: boolean
+  reasons: readonly string[]
+  limits: Readonly<{ max_files: number; max_characters: number; max_chunks: number }>
+  files_received: number
+  files_reviewed: number
+  files_dropped: number
+  dropped_files: readonly string[]
+  dropped_files_omitted: number
+  partial_files: readonly string[]
+  partial_files_omitted: number
+  characters_received: number
+  characters_reviewed: number
+  characters_dropped: number
+  chunks_received: number
+  chunks_reviewed: number
+  chunks_dropped: number
+  received_counts_are_lower_bounds: boolean
+  summary: string
+}>
 export type OpenReviewBugBank = Readonly<{
   assisted?: boolean
   entries?: readonly Readonly<{ id: string; class?: string; language?: string; similarity?: number }>[]
@@ -84,6 +105,7 @@ export type OpenReviewResult = Readonly<{
   mode: string
   files_reviewed: number
   truncated: boolean
+  truncation?: OpenReviewTruncation
   warnings?: readonly string[]
   rate_limit: Readonly<{ limit: number; remaining: number; reset_at: string; unlimited?: boolean }>
   coverage?: OpenReviewCoverage
@@ -177,6 +199,7 @@ export function mergePolledOpenReview(submitted: OpenReviewResult, polled: OpenR
     pull_request_url: polled.pull_request_url ?? submitted.pull_request_url,
     files_reviewed: polled.files_reviewed || submitted.files_reviewed,
     truncated: polled.truncated || submitted.truncated,
+    truncation: polled.truncation ?? submitted.truncation,
     warnings: polled.warnings?.length ? polled.warnings : submitted.warnings,
     coverage: polled.coverage ?? submitted.coverage,
     bug_bank: polled.bug_bank ?? submitted.bug_bank,
@@ -196,7 +219,35 @@ export function openReviewCoverageSummary(coverage: OpenReviewCoverage): string 
   return `Coverage: ${parts.join(' · ')}`
 }
 
-export function emptyFindingsMessage(modelStatus: string | undefined): string {
+export function isPartialReview(result: Pick<OpenReviewResult, 'truncated' | 'truncation'>): boolean {
+  return result.truncated === true || result.truncation?.partial === true || result.truncation?.truncated === true
+}
+
+export function truncationBannerLines(result: Pick<OpenReviewResult, 'truncated' | 'truncation'>): readonly string[] {
+  if (!isPartialReview(result)) return []
+  const truncation = result.truncation
+  if (!truncation) {
+    return [
+      'Partial review — input truncated.',
+      'The input exceeded the review limits (50 files, 2,000,000 characters, 20 chunks) and was trimmed. Findings cover only the reviewed portion; no findings there is not proof the dropped portion is clean.',
+    ]
+  }
+  const lines = ['Partial review — input truncated.', truncation.summary]
+  if (truncation.dropped_files.length > 0) {
+    const more = truncation.dropped_files_omitted > 0 ? ` and ${truncation.dropped_files_omitted} more` : ''
+    lines.push(`Dropped files: ${truncation.dropped_files.join(', ')}${more}`)
+  }
+  if (truncation.partial_files.length > 0) {
+    const more = truncation.partial_files_omitted > 0 ? ` and ${truncation.partial_files_omitted} more` : ''
+    lines.push(`Partially reviewed files: ${truncation.partial_files.join(', ')}${more}`)
+  }
+  return lines
+}
+
+export function emptyFindingsMessage(modelStatus: string | undefined, partial = false): string {
+  if (partial && modelStatus === 'reviewed') {
+    return 'No findings in the partially reviewed portion. The dropped portion was not reviewed, so this is not a clean verdict for the whole pull request.'
+  }
   if (modelStatus === 'skipped') return 'Analysis was skipped; no model review ran for this pull request.'
   if (modelStatus === 'failed') return 'Model analysis failed before returning findings.'
   if (modelStatus === 'reviewed') return 'No findings returned for this pull request.'
@@ -343,6 +394,9 @@ export function buildOpenReviewFixPrompt(
   }
 
   const lines: string[] = [
+    ...(isPartialReview(result)
+      ? [`Note: this was a partial review. ${result.truncation?.summary ?? 'The input was truncated to the review limits; findings cover only the reviewed portion.'}`, '']
+      : []),
     items.length === 1
       ? `Fix the following verified ${safeMode} finding in ${target}:`
       : `Fix the following ${items.length} verified ${safeMode} findings in ${target}:`,
@@ -402,6 +456,12 @@ export function buildOpenReviewMarkdown(result: OpenReviewResult): string {
   if (result.coverage) {
     lines.push(`- ${collapseLineBreaks(openReviewCoverageSummary(result.coverage))}`)
   }
+  if (isPartialReview(result)) {
+    lines.push('', '> **Partial review — input truncated.**')
+    for (const line of truncationBannerLines(result).slice(1)) {
+      lines.push(`> ${escapeMarkdownInline(line)}`)
+    }
+  }
   if (result.bug_bank?.assisted) {
     lines.push('- Bug bank assisted: yes')
   }
@@ -411,9 +471,9 @@ export function buildOpenReviewMarkdown(result: OpenReviewResult): string {
       lines.push(`- ${escapeMarkdownInline(warning)}`)
     }
   }
-  lines.push('', `## Findings (${result.findings.length})`, '')
+  lines.push('', `## Findings (${result.findings.length})${isPartialReview(result) ? ' — partial review' : ''}`, '')
   if (!result.findings.length) {
-    lines.push(emptyFindingsMessage(result.model_status), '')
+    lines.push(emptyFindingsMessage(result.model_status, isPartialReview(result)), '')
     return `${lines.join('\n').trimEnd()}\n`
   }
 
@@ -518,6 +578,64 @@ function parseOpenReviewBugBank(raw: unknown): OpenReviewBugBank | undefined {
   }
 }
 
+function nonNegativeIntOrZero(value: unknown): number {
+  return isNonNegativeInt(value) ? value : 0
+}
+
+function stringList(value: unknown): readonly string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, 50)
+    : []
+}
+
+function cappedFileList(value: unknown, omitted: unknown): { files: readonly string[]; omitted: number } {
+  const all = Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : []
+  return {
+    files: all.slice(0, 50),
+    omitted: nonNegativeIntOrZero(omitted) + Math.max(0, all.length - 50),
+  }
+}
+
+export function parseOpenReviewTruncation(raw: unknown): OpenReviewTruncation | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const rec = raw as Record<string, unknown>
+  const limitsRaw =
+    rec.limits !== null && typeof rec.limits === 'object' && !Array.isArray(rec.limits)
+      ? (rec.limits as Record<string, unknown>)
+      : {}
+  const summary = typeof rec.summary === 'string' && rec.summary.trim() ? rec.summary.trim() : ''
+  if (!summary) return undefined
+  const dropped = cappedFileList(rec.dropped_files, rec.dropped_files_omitted)
+  const partial = cappedFileList(rec.partial_files, rec.partial_files_omitted)
+  return {
+    truncated: rec.truncated === true,
+    partial: rec.partial === true || rec.truncated === true,
+    reasons: stringList(rec.reasons),
+    limits: {
+      max_files: nonNegativeIntOrZero(limitsRaw.max_files) || 50,
+      max_characters: nonNegativeIntOrZero(limitsRaw.max_characters) || 2_000_000,
+      max_chunks: nonNegativeIntOrZero(limitsRaw.max_chunks) || 20,
+    },
+    files_received: nonNegativeIntOrZero(rec.files_received),
+    files_reviewed: nonNegativeIntOrZero(rec.files_reviewed),
+    files_dropped: nonNegativeIntOrZero(rec.files_dropped),
+    dropped_files: dropped.files,
+    dropped_files_omitted: dropped.omitted,
+    partial_files: partial.files,
+    partial_files_omitted: partial.omitted,
+    characters_received: nonNegativeIntOrZero(rec.characters_received),
+    characters_reviewed: nonNegativeIntOrZero(rec.characters_reviewed),
+    characters_dropped: nonNegativeIntOrZero(rec.characters_dropped),
+    chunks_received: nonNegativeIntOrZero(rec.chunks_received),
+    chunks_reviewed: nonNegativeIntOrZero(rec.chunks_reviewed),
+    chunks_dropped: nonNegativeIntOrZero(rec.chunks_dropped),
+    received_counts_are_lower_bounds: rec.received_counts_are_lower_bounds === true,
+    summary,
+  }
+}
+
 export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error('The review service returned an unexpected response.')
@@ -544,6 +662,7 @@ export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
       ? record.pull_request_url.trim()
       : undefined
   const coverage = parseOpenReviewCoverage(record.coverage)
+  const truncation = parseOpenReviewTruncation(record.truncation)
   const bugBank = parseOpenReviewBugBank(record.bug_bank)
   const rateLimitRaw =
     record.rate_limit !== null && typeof record.rate_limit === 'object' && !Array.isArray(record.rate_limit)
@@ -561,7 +680,8 @@ export function assertOpenReviewPayload(payload: unknown): OpenReviewResult {
     commit_sha: typeof record.commit_sha === 'string' ? record.commit_sha : '',
     mode: typeof record.mode === 'string' && record.mode.trim() ? record.mode : 'review',
     files_reviewed: isNonNegativeInt(record.files_reviewed) ? record.files_reviewed : 0,
-    truncated: Boolean(record.truncated),
+    truncated: record.truncated === true || truncation?.partial === true,
+    ...(truncation ? { truncation } : {}),
     ...(warnings && warnings.length > 0 ? { warnings } : {}),
     rate_limit: {
       limit: isNonNegativeInt(rateLimitRaw.limit) ? rateLimitRaw.limit : 0,
@@ -841,7 +961,7 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
     ...(result.commit_sha ? [shortSha(result.commit_sha)] : []),
     `${result.mode} mode`,
     `${result.files_reviewed} files`,
-    ...(result.truncated ? ['truncated input'] : []),
+    ...(isPartialReview(result) ? ['PARTIAL review — truncated input'] : []),
     `model ${modelSummary(result.model_status, result.model)}`,
   ]
   if (result.rate_limit && !result.rate_limit.unlimited && result.rate_limit.limit > 0) {
@@ -852,6 +972,14 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
   if (result.coverage) summary.append(el('p', openReviewCoverageSummary(result.coverage), 'open-coverage'))
   panel.append(summary)
 
+  if (isPartialReview(result)) {
+    const banner = el('div', undefined, 'open-truncation-banner')
+    banner.setAttribute('role', 'alert')
+    const [title, ...rest] = truncationBannerLines(result)
+    banner.append(el('p', title, 'open-truncation-title'))
+    for (const line of rest) banner.append(el('p', line))
+    panel.append(banner)
+  }
   if (result.warnings?.length) {
     const warnings = el('div', undefined, 'open-warnings')
     result.warnings.forEach((warning) => warnings.append(el('p', warning)))
@@ -871,7 +999,13 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
     return
   }
   if (!result.findings.length) {
-    panel.append(el('p', emptyFindingsMessage(result.model_status), 'open-no-findings'))
+    panel.append(
+      el(
+        'p',
+        emptyFindingsMessage(result.model_status, isPartialReview(result)),
+        isPartialReview(result) ? 'open-no-findings open-no-findings-partial' : 'open-no-findings',
+      ),
+    )
     if (hadFocus) panel.focus()
     return
   }

@@ -10,6 +10,44 @@ from tests.contract_validator import is_valid, validate_instance
 
 ROOT = Path(__file__).resolve().parent
 
+COMPLETE_TRUNCATION = {
+    "truncated": False,
+    "partial": False,
+    "reasons": [],
+    "limits": {"max_files": 50, "max_characters": 2000000, "max_chunks": 20},
+    "files_received": 1,
+    "files_reviewed": 1,
+    "files_dropped": 0,
+    "dropped_files": [],
+    "dropped_files_omitted": 0,
+    "partial_files": [],
+    "partial_files_omitted": 0,
+    "characters_received": 10,
+    "characters_reviewed": 10,
+    "characters_dropped": 0,
+    "chunks_received": 1,
+    "chunks_reviewed": 1,
+    "chunks_dropped": 0,
+    "received_counts_are_lower_bounds": False,
+    "summary": "Complete review input: 1 of 1 files and 10 characters admitted within the review limits: 50 files, 2,000,000 characters, 20 chunks.",
+}
+
+PARTIAL_TRUNCATION = {
+    **COMPLETE_TRUNCATION,
+    "truncated": True,
+    "partial": True,
+    "reasons": ["file_limit"],
+    "files_received": 60,
+    "files_reviewed": 50,
+    "files_dropped": 10,
+    "dropped_files": ["dropped.go"],
+    "dropped_files_omitted": 9,
+    "characters_received": 100,
+    "received_counts_are_lower_bounds": True,
+    "summary": "Partial review: the input was truncated to the review limits: 50 files, 2,000,000 characters, 20 chunks. Reviewed 50 of 60 files.",
+}
+
+
 
 class ContractFixtureTests(unittest.TestCase):
     def assert_fixture_directory(self, schema: str, relative: str, expected: bool) -> None:
@@ -79,6 +117,7 @@ class ContractFixtureTests(unittest.TestCase):
             "mode": "review",
             "files_reviewed": 1,
             "truncated": False,
+            "truncation": COMPLETE_TRUNCATION,
             "rate_limit": {"limit": 30, "remaining": 29, "reset_at": "2026-12-14T00:00:00Z"},
         }
         # A chunked review may report a "+"-joined model label bounded at
@@ -87,6 +126,27 @@ class ContractFixtureTests(unittest.TestCase):
         validate_instance("open-review-result.schema.json", {**base, "model": "x" * 4096})
         self.assertFalse(is_valid("open-review-result.schema.json", {**base, "model": "x" * 4097}))
         self.assertFalse(is_valid("open-review-result.schema.json", {**base, "model": ""}))
+
+    def test_open_review_result_schema_requires_partial_truncation_metadata(self):
+        base = {
+            "job_id": "open-0123456789abcdef01234567",
+            "status": "completed",
+            "findings": [],
+            "model_status": "reviewed",
+            "repository": "org/repo",
+            "commit_sha": "abcdef1234567",
+            "mode": "review",
+            "files_reviewed": 50,
+            "truncated": True,
+            "truncation": PARTIAL_TRUNCATION,
+            "rate_limit": {"limit": 30, "remaining": 29, "reset_at": "2026-12-14T00:00:00Z"},
+        }
+        validate_instance("open-review-result.schema.json", base)
+        # The truncation object is required, closed, and reason-bounded.
+        self.assertFalse(is_valid("open-review-result.schema.json", {k: v for k, v in base.items() if k != "truncation"}))
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "truncation": {**PARTIAL_TRUNCATION, "reasons": ["bogus"]}}))
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "truncation": {**PARTIAL_TRUNCATION, "extra": 1}}))
+        self.assertFalse(is_valid("open-review-result.schema.json", {**base, "truncation": {**PARTIAL_TRUNCATION, "dropped_files": ["x.go"] * 51}}))
 
     def test_open_review_recording_schema_accepts_minimal_terminal_recording(self):
         validate_instance(

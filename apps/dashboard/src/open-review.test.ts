@@ -10,6 +10,7 @@ import {
   buildOpenReviewMarkdown,
   emptyFindingsMessage,
   findingBadges,
+  isPartialReview,
   isSafeHttpUrl,
   isTerminalOpenStatus,
   mergePolledOpenReview,
@@ -19,11 +20,14 @@ import {
   normalizeOpenReviewMode,
   openReviewCoverageSummary,
   openReviewErrorMessage,
+  parseOpenReviewTruncation,
+  truncationBannerLines,
   SAMPLE_PR_URL,
   SAMPLE_UNIFIED_DIFF,
   validateUnifiedDiffInput,
   type OpenReviewCoverage,
   type OpenReviewResult,
+  type OpenReviewTruncation,
 } from './open-review'
 
 const openReviewCss = readFileSync(new URL('./styles/open-review.css', import.meta.url), 'utf-8')
@@ -972,5 +976,79 @@ describe('mountOpenReviewPage streamlined UI & flows', () => {
     expect(openReviewSource).toContain('vf-ds-btn-primary')
     expect(openReviewSource).toContain('vf-ds-btn-outline')
     expect(openReviewSource).toContain('Automate reviews on GitHub or run from CLI')
+  })
+})
+
+describe('truncation hard warning', () => {
+  const partialTruncation: OpenReviewTruncation = {
+    truncated: true,
+    partial: true,
+    reasons: ['file_limit'],
+    limits: { max_files: 50, max_characters: 2_000_000, max_chunks: 20 },
+    files_received: 60,
+    files_reviewed: 50,
+    files_dropped: 10,
+    dropped_files: ['f50.go', 'f51.go'],
+    dropped_files_omitted: 8,
+    partial_files: ['big.go'],
+    partial_files_omitted: 0,
+    characters_received: 100,
+    characters_reviewed: 90,
+    characters_dropped: 10,
+    chunks_received: 3,
+    chunks_reviewed: 2,
+    chunks_dropped: 1,
+    received_counts_are_lower_bounds: true,
+    summary:
+      'Partial review: the input was truncated to the review limits: 50 files, 2,000,000 characters, 20 chunks. Reviewed 50 of 60 files.',
+  }
+  const partialResult: OpenReviewResult = {
+    job_id: 'open-0123456789abcdef01234567',
+    status: 'completed',
+    findings: [],
+    model_status: 'reviewed',
+    repository: 'o/r',
+    commit_sha: 'abcdef1',
+    mode: 'review',
+    files_reviewed: 50,
+    truncated: true,
+    truncation: partialTruncation,
+    rate_limit: { limit: 30, remaining: 29, reset_at: '2026-01-01T00:00:00Z' },
+  }
+
+  it('parses truncation metadata and rejects shapeless values', () => {
+    expect(parseOpenReviewTruncation(partialTruncation)).toEqual(partialTruncation)
+    expect(parseOpenReviewTruncation(undefined)).toBeUndefined()
+    expect(parseOpenReviewTruncation({ truncated: true })).toBeUndefined()
+    const parsed = assertOpenReviewPayload({ ...partialResult, findings: [] })
+    expect(parsed.truncation?.files_dropped).toBe(10)
+    expect(isPartialReview(parsed)).toBe(true)
+  })
+
+  it('renders banner lines with counts and dropped names, none when complete', () => {
+    const lines = truncationBannerLines(partialResult)
+    expect(lines[0]).toContain('Partial review')
+    expect(lines.join('\n')).toContain('50 of 60 files')
+    expect(lines.join('\n')).toContain('Dropped files: f50.go, f51.go and 8 more')
+    expect(lines.join('\n')).toContain('Partially reviewed files: big.go')
+    expect(truncationBannerLines({ truncated: false })).toEqual([])
+    // Legacy truncated results without metadata still warn hard.
+    expect(truncationBannerLines({ truncated: true }).join('\n')).toContain('not proof the dropped portion is clean')
+  })
+
+  it('never calls a partial empty result clean', () => {
+    expect(emptyFindingsMessage('reviewed', true)).toContain('not a clean verdict')
+    expect(emptyFindingsMessage('reviewed', false)).toBe('No findings returned for this pull request.')
+    const markdown = buildOpenReviewMarkdown(partialResult)
+    expect(markdown).toContain('Partial review — input truncated')
+    expect(markdown).toContain('Findings (0) — partial review')
+    expect(markdown).toContain('not a clean verdict')
+  })
+
+  it('ships the hard banner CSS and alert role', () => {
+    expect(openReviewCss).toContain('.open-truncation-banner')
+    expect(openReviewCss).toContain('var(--status-danger)')
+    expect(openReviewSource).toContain("banner.setAttribute('role', 'alert')")
+    expect(openReviewSource).toContain('PARTIAL review — truncated input')
   })
 })
