@@ -45,8 +45,8 @@ var placeholderExact = map[string]bool{
 }
 
 var (
-	placeholderPrefix = regexp.MustCompile(`(?i)^(?:your[-_]|example[-_]|sample[-_]|dummy[-_]|fake[-_]|test[-_]|placeholder[-_]|replace[-_]|insert[-_]|enter[-_]|put[-_]your[-_]|change[-_]?me\b|todo\b|<|\$\{|{{|%[sd]|\{\d+\})`)
-	placeholderWord   = regexp.MustCompile(`(?i)(?:placeholder|changeme|change[-_]me|your[-_](?:api[-_]?key|token|secret|password|key)|replace[-_]with|insert[-_](?:your|api|token|secret|key)|example\.com)`)
+	placeholderPrefix = regexp.MustCompile(`(?i)^(?:your[-_]|example[-_]|placeholder[-_]|replace[-_]|insert[-_]|enter[-_]|put[-_]your[-_]|change[-_]?me\b|todo\b|<|\$\{|{{|%[sd]|\{\d+\})`)
+	placeholderWord   = regexp.MustCompile(`(?i)(?:placeholder|changeme|change[-_]me|(?:fake|dummy|sample|test)[-_](?:api[-_]?key|token|secret|password|key|credential)|your[-_](?:api[-_]?key|token|secret|password|key)|replace[-_]with|insert[-_](?:your|api|token|secret|key)|example\.com)`)
 	onlyXOrStar       = regexp.MustCompile(`^[xX*._-]{3,}$`)
 	envReference      = regexp.MustCompile(`^(?:os\.environ(?:\.get)?\s*(?:\[\s*["'][^"']+["']\s*\]|\(\s*["'][^"']+["']\s*(?:\)|,))|os\.getenv\s*\(\s*["'][^"']+["']\s*(?:\)|,)|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["'][^"']+["']\s*\])|Deno\.env\.get\s*\(\s*["'][^"']+["']\s*(?:\)|,)|System\.getenv\s*\(\s*["'][^"']+["']\s*\)|(?:getenv|env)\s*\(\s*["'][^"']+["']\s*(?:\)|,)|ENV\s*\[\s*["'][^"']+["']\s*\]|\$_ENV\s*\[\s*["'][^"']+["']\s*\]|\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Z][A-Z0-9_]{2,})`)
 	dottedReference   = regexp.MustCompile(`(?i)^(?:settings|config|configuration|self|cls|env|options|opts|props|state|store|vault|secrets|credentials)(?:\.[A-Za-z_][A-Za-z0-9_]*)+$|^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\.(?:[A-Za-z0-9_]*?(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key)[A-Za-z0-9_]*)$`)
@@ -130,10 +130,10 @@ func IsSafeAssignmentValue(value string) bool {
 var (
 	pemBlockPattern    = regexp.MustCompile(`(-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----)([\s\S]*?)(-----END [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----|\z)`)
 	urlUserinfo        = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://[^\s/@:"']*:)([^\s/@"']+)(@)`)
-	knownToken         = regexp.MustCompile(`(?:sk-ant-(?:api03-)?[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]{20,}|(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}|whsec_[A-Za-z0-9_-]{16,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|vf_(?:live|test)_[A-Za-z0-9_-]{12,}|dop_v1_[a-f0-9]{64}|shpat_[a-fA-F0-9]{32}|AGE-SECRET-KEY-1[0-9A-Z]{58}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|https://hooks\.slack\.com/services/[A-Za-z0-9/._-]{20,}|https://(?:discord\.com|discordapp\.com)/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,})`)
+	knownToken         = regexp.MustCompile(`(^|[^A-Za-z0-9_-])(?:sk-ant-(?:api03-)?[A-Za-z0-9_-]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|xapp-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|ya29\.[0-9A-Za-z_-]{20,}|(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}|whsec_[A-Za-z0-9_-]{16,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|pypi-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{20,}|vf_(?:live|test)_[A-Za-z0-9_-]{12,}|dop_v1_[a-f0-9]{64}|shpat_[a-fA-F0-9]{32}|AGE-SECRET-KEY-1[0-9A-Z]{58}|eyJ[A-Za-z0-9_-]{10,256}\.[A-Za-z0-9_-]{10,256}\.[A-Za-z0-9_-]{10,256}|https://hooks\.slack\.com/services/[A-Za-z0-9/._-]{20,}|https://(?:discord\.com|discordapp\.com)/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,})`)
 	bearerValue        = regexp.MustCompile(`(?i)(bearer\s+)\S+`)
 	authorizationValue = regexp.MustCompile(`(?i)(["']?\bauthorization["']?\s*[:=]\s*)(?:Digest\b[^\n;]*|(?:Bearer|Basic|Token|Negotiate|OAuth)\s+\S+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\S+)`)
-	assignmentValue    = regexp.MustCompile(`(?i)(["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd))\b["']?\s*(?::=|[:=])\s*)("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|` + "`(?:\\\\.|[^`\\\\])*`" + `|\S+)`)
+	assignmentValue    = regexp.MustCompile(`(?i)(["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd|Key))\b["']?\s*(?::=|[:=])\s*)("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|` + "`(?:\\\\.|[^`\\\\])*`" + `|\S+)`)
 )
 
 const lineBreaks = "\n\r\v\f\x1c\x1d\x1e\u0085\u2028\u2029"
@@ -143,10 +143,14 @@ func preservedBreaks(text string) string {
 	runes := []rune(text)
 	for i, r := range runes {
 		if r == '\r' && i+1 < len(runes) && runes[i+1] == '\n' {
+			b.WriteString("\r\n")
+			continue
+		}
+		if i > 0 && r == '\n' && runes[i-1] == '\r' {
 			continue
 		}
 		if strings.ContainsRune(lineBreaks, r) {
-			b.WriteByte('\n')
+			b.WriteRune(r)
 		}
 	}
 	return b.String()
@@ -192,10 +196,15 @@ func RedactKnownSecrets(text string) string {
 		return result
 	}
 	return knownToken.ReplaceAllStringFunc(result, func(match string) string {
-		if IsPlaceholderValue(match) {
+		parts := knownToken.FindStringSubmatch(match)
+		if len(parts) != 2 {
 			return match
 		}
-		return Marker
+		token := match[len(parts[1]):]
+		if IsPlaceholderValue(token) {
+			return match
+		}
+		return parts[1] + Marker
 	})
 }
 
@@ -252,12 +261,13 @@ var (
 	pathLike        = regexp.MustCompile(`^(?:[A-Za-z]:)?[./~]?[\w.-]+(?:/[\w.-]+)+/?$|^\.?[\w-]+\.[A-Za-z0-9]{1,8}$`)
 	emailLike       = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 	cssColor        = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
-	envNameContext  = regexp.MustCompile(`(?i)(?:environ|getenv|process\.env|Deno\.env|ENV\s*\[|\$_ENV)\W{0,24}$`)
+	envNameContext  = regexp.MustCompile(`(?i)(?:environ(?:\.get)?|getenv|LookupEnv|process\.env|Deno\.env(?:\.get)?|ENV|\$_ENV|env)\s*(?:\(|\[)\s*$`)
 	authContext     = regexp.MustCompile(`(?i)(?:auth|login|logon|connect|credential|session|cookie|bearer|signing|encrypt|decrypt|vault|passwd|password|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|header)`)
 	genericAssign   = regexp.MustCompile(`(?i)\b(?:const|let|var|val|x|y|z|k|v|s|cfg|config|value|data|item|thing|key|auth|cred|settings|options|opts)\b[^=\n]{0,24}(?:[:=]|:=|=>)\s*$`)
 	secretSubstring = regexp.MustCompile(`(?:secret|password|passwd|credential|apikey|privatekey|accesstoken|authtoken|token)`)
 	identifierOnly  = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 	envNameOnly     = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+	headerNameOnly  = regexp.MustCompile(`^[A-Za-z]+(?:-[A-Za-z]+)+$`)
 )
 
 func isWordLike(value string) bool {
@@ -287,6 +297,9 @@ func IsSecretShapedLiteral(inner, contextBefore, contextAfter string) bool {
 		return false
 	}
 	if envNameContext.MatchString(contextBefore) && envNameOnly.MatchString(value) {
+		return false
+	}
+	if strings.Contains(strings.ToLower(contextBefore), "header") && headerNameOnly.MatchString(value) {
 		return false
 	}
 	if strings.Contains(value, "://") {
@@ -363,7 +376,8 @@ func redactQuotedLiterals(text string) string {
 			continue
 		}
 		// An apostrophe inside a word (don't) never opens a literal.
-		if i > 0 && (isAlnumByte(text[i-1]) || text[i-1] == '_') {
+		// A string prefix (r"...", rb'...', f"...") does open one.
+		if i > 0 && (isAlnumByte(text[i-1]) || text[i-1] == '_') && !isStringPrefix(text, i) {
 			i++
 			continue
 		}
@@ -374,9 +388,14 @@ func redactQuotedLiterals(text string) string {
 		innerStart := i + quoteLen
 		end := findClosingQuote(text, innerStart, quote, quoteLen)
 		if end < 0 {
-			// Unmatched quote: skip it and keep scanning so a later
-			// secret-shaped literal is still masked.
-			i++
+			// Unmatched quote: resume on the next line so a later
+			// secret-shaped literal is still masked without rescanning
+			// the same suffix for every escaped delimiter.
+			next := strings.IndexByte(text[i:], '\n')
+			if next < 0 {
+				break
+			}
+			i += next + 1
 			continue
 		}
 		inner := text[innerStart:end]
@@ -406,6 +425,17 @@ func redactQuotedLiterals(text string) string {
 	}
 	b.WriteString(text[copied:])
 	return b.String()
+}
+
+func isStringPrefix(text string, quoteIndex int) bool {
+	start := quoteIndex
+	for start > 0 && quoteIndex-start < 2 && strings.ContainsRune("rRbBfFuU", rune(text[start-1])) {
+		start--
+	}
+	if start == quoteIndex {
+		return false
+	}
+	return start == 0 || !(isAlnumByte(text[start-1]) || text[start-1] == '_')
 }
 
 // findClosingQuote returns the index of the closing quote run, or -1.
@@ -497,23 +527,60 @@ func redactUnquotedTokens(text string) string {
 	return b.String()
 }
 
-var envFallbackPattern = regexp.MustCompile(`(?i)((?:os\.environ(?:\.get)?|os\.getenv|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["'][^"']+["']\s*\])|Deno\.env\.get|System\.getenv|(?:getenv|env))\s*(?:\(\s*["'][^"']+["']\s*)?(?:\[\s*["'][^"']+["']\s*\]\s*)?(?:,|\|\||\?\?|\bor\b)\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|` + "`(?:\\\\.|[^`\\\\])*`" + `)`)
+var envFallbackPattern = regexp.MustCompile(`(?i)((?:os\.environ(?:\.get)?|os\.getenv|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["'][^"']+["']\s*\])|Deno\.env\.get|System\.getenv|(?:getenv|env))\s*(?:\(\s*["'][^"']+["']\s*\)\s*(?:\|\||\?\?|\bor\b)|(?:\(\s*["'][^"']+["']\s*)?(?:\[\s*["'][^"']+["']\s*\]\s*)?(?:,|\|\||\?\?|\bor\b))\s*)("""(?:\\.|[^\\])*?"""|'''(?:\\.|[^\\])*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|` + "`(?:\\\\.|[^`\\\\])*`" + `)`)
 
 // redactEnvFallbacks masks a literal fallback after an environment
 // lookup whatever its shape, unless it is itself a placeholder. The
 // lookup stays visible so the trap remains recognisable.
+
+var sensitiveKeywordVariants = []string{
+	"secret", "Secret", "SECRET",
+	"token", "Token", "TOKEN",
+	"password", "Password", "PASSWORD",
+	"passwd", "Passwd", "PASSWD",
+	"credential", "Credential", "CREDENTIAL",
+	"auth", "Auth", "AUTH",
+	"apikey", "apiKey", "ApiKey", "APIKey", "api_key", "api-key", "API_KEY",
+	"privatekey", "privateKey", "PrivateKey", "private_key", "private-key",
+	"accesskey", "accessKey", "AccessKey", "access_key", "access-key",
+	"bearer", "Bearer", "BEARER",
+	"key", "Key", "KEY",
+}
+
+// ContainsSensitiveKeyword reports whether text mentions a sensitive
+// assignment keyword in a common casing. It is a cheap precheck so
+// large contents without any credential vocabulary skip the
+// assignment regex scans entirely.
+func ContainsSensitiveKeyword(text string) bool {
+	for _, keyword := range sensitiveKeywordVariants {
+		if strings.Contains(text, keyword) {
+			return true
+		}
+	}
+	return false
+}
+
 func redactEnvFallbacks(text string) string {
+	// Cheap precheck: the fallback pattern is expensive over large
+	// contents and every form contains "env".
+	if !strings.Contains(text, "env") && !strings.Contains(text, "Env") && !strings.Contains(text, "ENV") {
+		return text
+	}
 	return envFallbackPattern.ReplaceAllStringFunc(text, func(match string) string {
 		parts := envFallbackPattern.FindStringSubmatch(match)
 		if len(parts) != 3 {
 			return match
 		}
 		quoted := parts[2]
-		inner := quoted[1 : len(quoted)-1]
+		quoteLen := 1
+		if len(quoted) >= 6 && (strings.HasPrefix(quoted, "\"\"\"") || strings.HasPrefix(quoted, "'''")) {
+			quoteLen = 3
+		}
+		inner := quoted[quoteLen : len(quoted)-quoteLen]
 		if IsPlaceholderValue(inner) {
 			return match
 		}
-		return parts[1] + quoted[:1] + Marker + preservedBreaks(inner) + quoted[:1]
+		return parts[1] + quoted[:quoteLen] + Marker + preservedBreaks(inner) + quoted[:quoteLen]
 	})
 }
 
@@ -528,15 +595,17 @@ func MaskKnownAndLiteralSecrets(text string) string {
 // Redact masks sensitive-name assignments, bearer values, known
 // formats, and secret-shaped literals. Placeholder and env traps are
 // preserved.
-var sensitiveKeywordPrecheck = regexp.MustCompile(`(?i)(?:secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|authorization|bearer)`)
-
 func Redact(text string) string {
-	if !sensitiveKeywordPrecheck.MatchString(text) {
+	if !ContainsSensitiveKeyword(text) {
 		return MaskKnownAndLiteralSecrets(text)
 	}
 	result := authorizationValue.ReplaceAllStringFunc(text, func(match string) string {
 		parts := authorizationValue.FindStringSubmatch(match)
 		if len(parts) != 2 {
+			return match
+		}
+		value := strings.TrimSpace(match[len(parts[1]):])
+		if IsSafeAssignmentValue(value) {
 			return match
 		}
 		return parts[1] + Marker

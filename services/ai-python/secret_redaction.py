@@ -73,13 +73,13 @@ _PLACEHOLDER_EXACT = {
 }
 
 _PLACEHOLDER_PREFIX = re.compile(
-    r"^(?:your[-_]|example[-_]|sample[-_]|dummy[-_]|fake[-_]|test[-_]|"
+    r"^(?:your[-_]|example[-_]|"
     r"placeholder[-_]|replace[-_]|insert[-_]|enter[-_]|put[-_]your[-_]|"
     r"change[-_]?me\b|todo\b|<|\$\{|{{|%[sd]|\{\d+\})",
     re.I,
 )
 _PLACEHOLDER_WORD = re.compile(
-    r"(?:placeholder|changeme|change[-_]me|your[-_](?:api[-_]?key|token|secret|password|key)|"
+    r"(?:placeholder|changeme|change[-_]me|(?:fake|dummy|sample|test)[-_](?:api[-_]?key|token|secret|password|key|credential)|your[-_](?:api[-_]?key|token|secret|password|key)|"
     r"replace[-_]with|insert[-_](?:your|api|token|secret|key)|example\.com)",
     re.I,
 )
@@ -175,7 +175,7 @@ _PEM_BLOCK = re.compile(
     r"(-----END [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----|$)"
 )
 _URL_USERINFO = re.compile(
-    r"([A-Za-z][A-Za-z0-9+.-]{0,31}://[^\s/@:\"']{0,128}:)([^\s/@\"']{1,256})(@)"
+    r"([A-Za-z][A-Za-z0-9+.-]{0,31}://[^\s/@:\"'?#]{0,128}:)([^\s/@\"'?#]{1,256})(@)"
 )
 _KNOWN_TOKEN = re.compile(
     r"(?:"
@@ -200,7 +200,7 @@ _KNOWN_TOKEN = re.compile(
     r"|dop_v1_[a-f0-9]{64}"
     r"|shpat_[a-fA-F0-9]{32}"
     r"|AGE-SECRET-KEY-1[0-9A-Z]{58}"
-    r"|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"
+    r"|eyJ[A-Za-z0-9_-]{10,256}\.[A-Za-z0-9_-]{10,256}\.[A-Za-z0-9_-]{10,256}"
     r"|https://hooks\.slack\.com/services/[A-Za-z0-9/._-]{20,}"
     r"|https://(?:discord\.com|discordapp\.com)/api/webhooks/[0-9]+/[A-Za-z0-9_-]{20,}"
     r")"
@@ -209,7 +209,10 @@ _LINE_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
 def _preserved_breaks(text: str) -> str:
-    return "".join("\n" for _ in _LINE_BREAK.findall(text))
+    return "".join(
+        match.group(0)
+        for match in re.finditer(r"\r\n|[\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]", text)
+    )
 
 
 def redact_known_secrets(text: str) -> str:
@@ -240,7 +243,7 @@ def redact_known_secrets(text: str) -> str:
 # ---------------------------------------------------------------------------
 
 _QUOTED_LITERAL = re.compile(
-    r"(?<![A-Za-z0-9_])"
+    r"(?<![A-Za-z0-9_])(?P<prefix>[rRbBfFuU]{0,2})"
     r"(?P<quote>\"\"\"|'''|\"|'|`)"
     r"(?P<inner>(?:\\[\s\S]|(?!(?P=quote))[^\\])*?)"
     r"(?P=quote)"
@@ -259,7 +262,7 @@ _PATH_LIKE = re.compile(r"^(?:[A-Za-z]:)?[./~]?[\w.-]+(?:/[\w.-]+)+/?$|^\.?[\w-]
 _EMAIL_LIKE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _CSS_COLOR = re.compile(r"^#[0-9a-fA-F]{3,8}$")
 _ENV_NAME_CONTEXT = re.compile(
-    r"(?:environ|getenv|process\.env|Deno\.env|ENV\s*\[|\$_ENV)\W{0,24}$", re.I
+    r"(?:environ(?:\.get)?|getenv|LookupEnv|process\.env|Deno\.env(?:\.get)?|ENV|\$_ENV|env)\s*(?:\(|\[)\s*$", re.I
 )
 _AUTH_CONTEXT = re.compile(
     r'(?:auth|login|logon|connect|credential|session|cookie|bearer|signing|'
@@ -326,6 +329,11 @@ def is_secret_shaped_literal(inner: str, context_before: str = "", context_after
         return False
     # A quoted dict/object key or header name is a label, not a value.
     if context_after.lstrip().startswith(":") and re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        return False
+    # A header name in a header lookup is a label, not a value.
+    if "header" in context_before.lower() and re.fullmatch(
+        r"[A-Za-z]+(?:-[A-Za-z]+)+", value
+    ):
         return False
     # An environment variable name inside a lookup is a label.
     if _ENV_NAME_CONTEXT.search(context_before) and re.fullmatch(r"[A-Z][A-Z0-9_]*", value):
@@ -410,7 +418,7 @@ def redact_secret_literals(text: str) -> str:
         # Unescape only for shape analysis; replacement is wholesale.
         analysis = re.sub(r"\\(.)", r"\1", inner, flags=re.S)
         if is_secret_shaped_literal(analysis, context_before, context_after):
-            return quote + REDACTED + _preserved_breaks(inner) + quote
+            return match.group("prefix") + quote + REDACTED + _preserved_breaks(inner) + quote
         return match.group(0)
 
     result = _QUOTED_LITERAL.sub(mask_quoted, text)
@@ -439,8 +447,9 @@ _ENV_FALLBACK = re.compile(
     r'|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["\'][^"\']+["\']\s*\])'
     r'|Deno\.env\.get|System\.getenv|(?:getenv|env))\s*'
     r'(?:\[\s*["\'][^"\']+["\']\s*\]\s*)?'
-    r'(?:\(\s*["\'][^"\']+["\']\s*)?(?:,|\|\||\?\?|\bor\b)\s*)'
-    r'(?P<quote>["\'`])(?P<inner>(?:\\.|(?!\2)[^\\])*?)(?P=quote)'
+    r'(?:\(\s*["\'][^"\']+["\']\s*\)\s*(?:\|\||\?\?|\bor\b)'
+    r'|(?:\(\s*["\'][^"\']+["\']\s*)?(?:,|\|\||\?\?|\bor\b))\s*)'
+    r'(?P<quote>\"\"\"|' + "'''" + r'|["\'`])(?P<inner>(?:\\.|(?!\2)[^\\])*?)(?P=quote)'
 )
 
 
@@ -451,6 +460,9 @@ def redact_env_fallbacks(text: str) -> str:
     hardcoded secret whatever its shape, unless it is itself a
     placeholder.
     """
+
+    if "env" not in text.lower():
+        return text
 
     def mask(match: re.Match[str]) -> str:
         if is_placeholder_value(match.group('inner')):

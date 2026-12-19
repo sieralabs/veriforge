@@ -78,8 +78,8 @@ _SENSITIVE_KEY = re.compile(
 )
 _SENSITIVE_ASSIGNMENT_KEY = re.compile(
     r'^(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key'
-    r'|[a-z0-9_]+_(?:token|secret|password|passwd)'
-    r'|[a-z0-9_]*?(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|passwd))$',
+    r'|[a-z0-9_]+_(?:token|secret|password|passwd|key)'
+    r'|[a-z0-9_]*?(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|passwd)|(?-i:[a-z0-9_]*?Key))$',
     re.I,
 )
 _CANDIDATE_ASSIGNMENT_PREFIX = re.compile(r"""(["']?)\b([A-Za-z0-9_-]+)\b\1(\s*[:=]\s*)""")

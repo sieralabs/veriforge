@@ -130,3 +130,27 @@ func TestReviewRegressions(t *testing.T) {
 		t.Errorf("CRLF line breaks miscounted: %q", got)
 	}
 }
+
+func TestCodeRabbitRegressions(t *testing.T) {
+	cases := []struct{ in, leaked string }{
+		{`password = "test-RealSecret123"`, "RealSecret123"},
+		{`cfg = os.Getenv("VALUE")`, ""},
+		{`cfg = os.getenv("VALUE") or "correct horse battery"`, "correct horse"},
+		{`x = r"s3cr3tvalue"`, "s3cr3tvalue"},
+		{`encryption_key = "correct horse battery"`, "correct horse"},
+	}
+	for _, tc := range cases {
+		if tc.leaked != "" && strings.Contains(Redact(tc.in), tc.leaked) {
+			t.Errorf("leaked %q in %q", tc.leaked, Redact(tc.in))
+		}
+	}
+	if got := Redact(`const path = "task-processing-background-worker"`); !strings.Contains(got, "task-processing-background-worker") {
+		t.Errorf("ordinary kebab path masked: %q", got)
+	}
+	if got := Redact(`cfg = os.environ.get("DATABASE_PASSWORD_2026")`); !strings.Contains(got, "DATABASE_PASSWORD_2026") {
+		t.Errorf("env name masked: %q", got)
+	}
+	if got := Redact(`Authorization = process.env.API_TOKEN`); !strings.Contains(got, "process.env.API_TOKEN") {
+		t.Errorf("authorization env lookup masked: %q", got)
+	}
+}

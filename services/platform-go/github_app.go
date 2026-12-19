@@ -1608,7 +1608,7 @@ func truncateEscapedMarkdownRunes(s string, maxRunes int) string {
 }
 
 func formatFindingLocationForComment(file string, line int) string {
-	cleanFile := strings.ReplaceAll(sanitizeGitHubInlineText(file), "`", "'")
+	cleanFile := strings.ReplaceAll(sanitizeGitHubPathText(file), "`", "'")
 	if cleanFile == "" {
 		return "(general)"
 	}
@@ -1682,6 +1682,15 @@ func sanitizeGitHubInlineText(s string) string {
 	// Never copy a raw secret into a GitHub comment, even if a finding
 	// title or evidence somehow carried one past earlier redaction.
 	return collapseInlineWhitespace(redactSecretsInText(cleaned))
+}
+
+// sanitizeGitHubPathText is sanitizeGitHubInlineText for file paths:
+// known credential formats are masked, but ordinary filenames keep
+// their names instead of being classified as secret-shaped literals.
+func sanitizeGitHubPathText(s string) string {
+	cleaned := collapseInlineWhitespace(s)
+	cleaned = stripHTMLComments(cleaned)
+	return collapseInlineWhitespace(redactKnownSecretsInText(cleaned))
 }
 
 func truncateRunes(s string, maxRunes int) string {

@@ -247,5 +247,39 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertNotIn(HIGH_ENTROPY, redact_sensitive(f"x = {HIGH_ENTROPY}"))
 
 
+
+class CodeRabbitRegressionTests(unittest.TestCase):
+    def test_placeholder_prefix_does_not_exempt_real_secret(self):
+        self.assertNotIn("RealSecret123", redact_sensitive('password = "test-RealSecret123"'))
+        self.assertIn("test-api-key", redact_sensitive('password = "test-api-key"'))
+
+    def test_env_name_and_header_name_labels_preserved(self):
+        self.assertIn(
+            "DATABASE_PASSWORD_2026",
+            redact_sensitive('cfg = os.environ.get("DATABASE_PASSWORD_2026")'),
+        )
+        self.assertIn(
+            "Content-Type",
+            redact_sensitive('x = response.headers.get("Content-Type")'),
+        )
+
+    def test_completed_env_call_and_triple_quote_fallback_masked(self):
+        self.assertNotIn(
+            "correct horse battery",
+            redact_sensitive('cfg = os.getenv("VALUE") or "correct horse battery"'),
+        )
+        self.assertNotIn(
+            "correct horse battery",
+            redact_sensitive('cfg = os.getenv("API_KEY", """correct horse battery""")'),
+        )
+
+    def test_string_prefix_and_key_suffix(self):
+        self.assertNotIn("s3cr3tvalue", redact_sensitive('x = r"s3cr3tvalue"'))
+        self.assertNotIn(
+            "correct horse battery",
+            redact_sensitive('encryption_key = "correct horse battery"'),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

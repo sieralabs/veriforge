@@ -1478,6 +1478,13 @@ describe('comprehensive secret redaction evidence', () => {
       'correct horse battery',
     )
     expect(redactSecretEvidence(`x = ${highEntropy}`)).not.toContain(highEntropy)
+    expect(redactSecretEvidence('const path = "task-processing-background-worker"')).toContain(
+      'task-processing-background-worker',
+    )
+    expect(redactSecretEvidence('cfg = os.environ.get("DATABASE_PASSWORD_2026")')).toContain(
+      'DATABASE_PASSWORD_2026',
+    )
+    expect(redactSecretEvidence('password = "test-RealSecret123"')).not.toContain('RealSecret123')
   })
 })
 

@@ -122,7 +122,7 @@ var redactedSegmentPattern = regexp.MustCompile(`\[REDACTED[^\]]*\]`)
 // gap is `\s*` and spans line breaks, so a line that ends this way has its
 // value — and the marker that replaces it — on a following line (see
 // lineBeginsRedactedValue).
-var redactionAssignmentOpenerPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd))\b["']?\s*[:=]\s*["']?\s*$`)
+var redactionAssignmentOpenerPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd|Key))\b["']?\s*[:=]\s*["']?\s*$`)
 
 // redactionSensitiveLine reports whether the redaction pipeline would mask
 // part of this raw source line: a secret-bearing assignment or a bearer
@@ -403,12 +403,17 @@ func redactedSegmentsMatch(source, evidence string) bool {
 	}
 	identified := false
 	pos := 0
-	for _, segment := range literalEvidenceSegments(evidence) {
+	for i, segment := range literalEvidenceSegments(evidence) {
 		if utf8.RuneCountInString(segment) >= minIdentifyingSegmentRunes {
 			identified = true
 		}
 		index := strings.Index(source[pos:], segment)
 		if index < 0 {
+			return false
+		}
+		// A marker between segments (or before the first) must cover
+		// actual masked text, not stand in for nothing.
+		if i > 0 && index == 0 {
 			return false
 		}
 		pos += index + len(segment)
@@ -460,12 +465,18 @@ func redactedFullLineMatch(source, evidence string) bool {
 		searchSegments = segments[:len(segments)-1]
 	}
 	pos := 0
-	for _, segment := range searchSegments {
+	for i, segment := range searchSegments {
 		index := strings.Index(searchSource[pos:], segment)
 		if index < 0 {
 			return false
 		}
+		if (i > 0 || startsWithMarker) && index == 0 {
+			return false
+		}
 		pos += index + len(segment)
+	}
+	if endsWithMarker && pos >= len(searchSource) {
+		return false
 	}
 	if !startsWithMarker && !strings.HasPrefix(searchSource, segments[0]) {
 		return false

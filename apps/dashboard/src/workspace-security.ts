@@ -2230,7 +2230,7 @@ const KNOWN_SECRET_TOKEN_PATTERNS: readonly RegExp[] = [
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,}\b/g,
-  /sk-(?:proj-|ant-api03-)?[A-Za-z0-9_-]{20,}/g,
+  /(?<![A-Za-z0-9_-])sk-(?:proj-|ant-api03-)?[A-Za-z0-9_-]{20,}/g,
   /\bxox[baprs]-[0-9A-Za-z-]{15,}\b/g,
   /\bAIza[0-9A-Za-z_-]{35}\b/g,
   /\bglpat-[A-Za-z0-9_-]{16,}\b/g,
@@ -2241,7 +2241,7 @@ const KNOWN_SECRET_TOKEN_PATTERNS: readonly RegExp[] = [
   /\bnpm_[A-Za-z0-9]{30,}\b/g,
   /\bhf_[A-Za-z0-9]{20,}\b/g,
   /\bvf_(?:live|test)_[A-Za-z0-9_-]{12,}\b/g,
-  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{10,256}\.[A-Za-z0-9_-]{10,256}\.[A-Za-z0-9_-]{10,256}(?![A-Za-z0-9_-])/g,
   /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----[^\r\n]*/g,
 ]
 
@@ -2249,7 +2249,7 @@ const SECRET_KEYWORD_PRECHECK =
   /(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)/i
 
 const SECRET_KEY_PATTERN_SOURCE =
-  '(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key)'
+  '(?:password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|access[_-]?token|refresh[_-]?token|client[_-]?secret|bearer[_-]?token|jwt[_-]?secret|signing[_-]?key|encryption[_-]?key|master[_-]?key|session[_-]?key|_key)'
 
 // Match double, single, or backtick-quoted secret literals while allowing other quote styles inside
 // (e.g. apostrophes inside double quotes: "it's-a-real-secret-value") and escaped same-quotes.
@@ -2363,11 +2363,11 @@ const GENERIC_LITERAL_ASSIGNMENT =
 
 function isPlaceholderLiteralValue(value: string): boolean {
   return (
-    /^(?:your[-_]|example[-_]|sample[-_]|dummy[-_]|fake[-_]|test[-_]|placeholder[-_]|replace[-_]|insert[-_]|enter[-_]|change[-_]?me\b|<|\$\{|{{)/i.test(
+    /^(?:your[-_]|example[-_]|placeholder[-_]|replace[-_]|insert[-_]|enter[-_]|change[-_]?me\b|<|\$\{|{{)/i.test(
       value,
     ) ||
     (value.length <= 64 &&
-      /(?:placeholder|changeme|change[-_]me|your[-_](?:api[-_]?key|token|secret|password|key)|replace[-_]with|insert[-_](?:your|api|token|secret|key))/i.test(
+      /(?:placeholder|changeme|change[-_]me|(?:fake|dummy|sample|test)[-_](?:api[-_]?key|token|secret|password|key|credential)|your[-_](?:api[-_]?key|token|secret|password|key)|replace[-_]with|insert[-_](?:your|api|token|secret|key))/i.test(
         value,
       )) ||
     /^[xX*._-]{3,}$/.test(value) ||
@@ -2382,11 +2382,12 @@ function isSecretShapedLiteral(inner: string, contextBefore: string, contextAfte
   if (isPlaceholderLiteralValue(value)) return false
   if (contextAfter.trimStart().startsWith(':') && /^[A-Za-z0-9_-]+$/.test(value)) return false
   if (
-    /(?:environ|getenv|process\.env|Deno\.env|ENV\s*\[)\W{0,24}$/i.test(contextBefore) &&
+    /(?:environ(?:\.get)?|getenv|LookupEnv|process\.env|Deno\.env(?:\.get)?|ENV|env)\s*(?:\(|\[)\s*$/i.test(contextBefore) &&
     /^[A-Z][A-Z0-9_]*$/.test(value)
   ) {
     return false
   }
+  if (/header/i.test(contextBefore) && /^[A-Za-z]+(?:-[A-Za-z]+)+$/.test(value)) return false
   if (
     /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value) ||
     /^v?\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?$/.test(value) ||
@@ -2434,18 +2435,19 @@ const QUOTED_LITERAL_PATTERN =
 const UNQUOTED_TOKEN_PATTERN = /[A-Za-z0-9][A-Za-z0-9_+/=-]{23,}/g
 
 const ENV_FALLBACK_PATTERN =
-  /((?:os\.environ(?:\.get)?|os\.getenv|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["'][^"']+["']\s*\])|Deno\.env\.get|(?:getenv|env))\s*(?:\(\s*["'][^"']+["']\s*)?(?:\[\s*["'][^"']+["']\s*\]\s*)?(?:,|\|\||\?\?|\bor\b)\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g
+  /((?:os\.environ(?:\.get)?|os\.getenv|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["'][^"']+["']\s*\])|Deno\.env\.get|(?:getenv|env))\s*(?:\(\s*["'][^"']+["']\s*\)\s*(?:\|\||\?\?|\bor\b)|(?:\(\s*["'][^"']+["']\s*)?(?:\[\s*["'][^"']+["']\s*\]\s*)?(?:,|\|\||\?\?|\bor\b))\s*)("""(?:\\.|[^\\])*?"""|'''(?:\\.|[^\\])*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g
 
 function redactSecretLiterals(text: string): string {
-  let result = text.replace(
+  let result = /env/i.test(text) ? text.replace(
     ENV_FALLBACK_PATTERN,
     (match: string, prefix: string, quoted: string) => {
-      const inner = quoted.slice(1, -1)
+      const quoteLen = quoted.startsWith('\"\"\"') || quoted.startsWith("'''") ? 3 : 1
+      const inner = quoted.slice(quoteLen, -quoteLen)
       if (isPlaceholderLiteralValue(inner)) return match
-      const quote = quoted[0] ?? '"'
+      const quote = quoted.slice(0, quoteLen)
       return `${prefix}${quote}[REDACTED]${quote}`
     },
-  )
+  ) : text
   result = result.replace(
     QUOTED_LITERAL_PATTERN,
     (match: string, _full: string, dq?: string, sq?: string, bq?: string, offset?: number, whole?: string) => {

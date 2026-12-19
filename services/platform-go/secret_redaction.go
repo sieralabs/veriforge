@@ -25,3 +25,16 @@ func maskKnownAndLiteralSecrets(text string) string {
 func envReferenceSpan(text string) int {
 	return secretredact.EnvReferenceSpan(text)
 }
+
+// containsSensitiveKeyword gates the multiline assignment scan: large
+// contents with no credential vocabulary cannot contain a sensitive
+// assignment, and the prefix regex is expensive over them.
+func containsSensitiveKeyword(text string) bool {
+	return secretredact.ContainsSensitiveKeyword(text)
+}
+
+// redactKnownSecretsInText masks only known credential formats; file
+// paths keep their names while a token embedded in a path is masked.
+func redactKnownSecretsInText(text string) string {
+	return secretredact.RedactKnownSecrets(text)
+}

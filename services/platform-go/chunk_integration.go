@@ -357,7 +357,7 @@ func planJobChunks(contents []ReviewContentItem) []reviewChunk {
 // sensitive key, a colon or equals sign, and whitespace. The masked value
 // handling itself is done below with explicit scanning so multiline values
 // can be masked before the chunk split.
-var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd)|authorization)\b["']?\s*[:=]\s*`)
+var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD|KEY)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd|Key)|authorization)\b["']?\s*[:=]\s*`)
 
 // pemBlockPattern matches a PEM private-key block from its BEGIN marker to
 // its END marker (or to the end of the content when the block is cut off).
@@ -418,7 +418,10 @@ func maskMultilineCredentials(content string) string {
 	if content == "" {
 		return content
 	}
-	masked := maskMultilineCredentialAssignments(content)
+	masked := content
+	if containsSensitiveKeyword(content) {
+		masked = maskMultilineCredentialAssignments(content)
+	}
 	masked = maskPEMPrivateKeys(masked)
 	// Known token formats, URL passwords, and secret-shaped plain
 	// literals carry no sensitive assignment prefix, so the multiline
@@ -473,12 +476,42 @@ func maskMultilineCredentialAssignments(content string) string {
 			// Continuation scanning still masks any fallback literal
 			// after it on the statement.
 			b.WriteString(content[valueStart : valueStart+envEnd])
-			pos = maskContinuationLines(&b, content, valueStart+envEnd, &continuationState{})
+			pos = maskContinuationLines(&b, content, valueStart+envEnd, &continuationState{depth: openBracketDepth(content[valueStart : valueStart+envEnd])})
 			continue
 		}
 		pos = maskCredentialValue(&b, content, valueStart)
 	}
 	return b.String()
+}
+
+// openBracketDepth counts unclosed brackets in a copied span so the
+// continuation scanner knows a call such as os.getenv("NAME", is still
+// open across following comment and default-value lines.
+func openBracketDepth(span string) int {
+	depth := 0
+	var quote byte
+	for i := 0; i < len(span); i++ {
+		c := span[i]
+		if quote != 0 {
+			if c == '\\' {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'', '`':
+			quote = c
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+	return depth
 }
 
 // continuationState carries the scanner state across the lines of one
