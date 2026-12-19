@@ -48,7 +48,15 @@ services:
       # falls back to in-memory jobs and every recreate makes submitted
       # job IDs return 404 on poll.
       VERIFORGE_PLATFORM_STATE_PATH: "/var/lib/veriforge/eval-dataset/platform-state.json"
-      VERIFORGE_PLATFORM_RETENTION: "24h"
+      # Safe storage defaults, explicit so they are visible and tunable:
+      # terminal jobs are pruned after 24h (explicit 0 disables cleanup),
+      # at most 1000 retained records and 128 MiB of retained content.
+      # Under capacity pressure the oldest terminal jobs are evicted
+      # before admission is refused; queued/running jobs are never
+      # evicted. Usage and the 80% warning are on /healthz and /metrics.
+      VERIFORGE_PLATFORM_RETENTION: "${VERIFORGE_PLATFORM_RETENTION:-24h}"
+      VERIFORGE_PLATFORM_MAX_JOBS: "${VERIFORGE_PLATFORM_MAX_JOBS:-1000}"
+      VERIFORGE_PLATFORM_MAX_CONTENT_BYTES: "${VERIFORGE_PLATFORM_MAX_CONTENT_BYTES:-134217728}"
       # Durable Outcome Bank v1 store (0600 JSON, 90d raw metadata pruned into
       # 24-month aggregate rollups). Learning-loop hint weights default OFF until
       # live outcome volumes clear minimum-sample thresholds and are measured safe.

@@ -305,6 +305,7 @@ type Orchestrator struct {
 	memoryRetention         time.Duration
 	maxRetainedContentBytes int64
 	retainedContentBytes    int64
+	capacityWarned          bool
 	clock                   func() time.Time
 	finishListeners         []finishListener
 	openArchiveAcked        func(jobID string, admissionID uint64) bool
@@ -312,15 +313,26 @@ type Orchestrator struct {
 }
 
 const (
-	defaultMemoryMaxJobs           = 10000
-	defaultMemoryRetention         = 30 * time.Minute
+	defaultMemoryMaxJobs   = 10000
+	defaultMemoryRetention = 30 * time.Minute
+	defaultDurableMaxJobs  = 1000
+	// Durable terminal jobs are pruned after 24h by default (matching the
+	// staging Compose value) so a file-backed store that nobody tuned
+	// cannot fill up and start rejecting admissions. Operators can raise
+	// or lower it with VERIFORGE_PLATFORM_RETENTION; an explicit 0 is the
+	// documented opt-out that disables age-based cleanup.
+	defaultDurableRetention        = 24 * time.Hour
 	defaultMaxRetainedContentBytes = int64(128 << 20)
+	// Storage usage at or above this fraction of either cap (job count or
+	// retained content bytes) is surfaced as a warning in logs, /healthz,
+	// and /metrics before the store is actually full.
+	capacityWarningRatio = 0.8
 )
 
 var errTenantQuotaExceeded = errors.New("tenant quota exceeded")
 var errTenantOwnership = errors.New("job belongs to a different tenant")
 var errIdempotencyConflict = errors.New("idempotency key was used with a different request")
-var errLifecycleCapacity = errors.New("lifecycle store capacity exceeded")
+var errLifecycleCapacity = errors.New("lifecycle store capacity exceeded: no terminal jobs available to evict; retry after active jobs finish or raise VERIFORGE_PLATFORM_MAX_CONTENT_BYTES / VERIFORGE_PLATFORM_MAX_JOBS")
 
 func NewOrchestrator(policy RetryPolicy) *Orchestrator {
 	return NewBoundedOrchestrator(policy, defaultMemoryMaxJobs, defaultMemoryRetention)
@@ -377,6 +389,11 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 		return nil, err
 	}
 	o.recomputeRetainedContentBytesLocked()
+	// No startup prune here: the open-review recorder's archive
+	// acknowledgement callback is wired after construction, and pruning
+	// before that could delete a terminal public result whose archive
+	// write was interrupted. Retention runs on the first access or
+	// mutation instead, with the archive guard in place.
 	return o, nil
 }
 
@@ -536,14 +553,13 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 					capacityExceeded := func() bool {
 						return o.retainedContentBytes-oldBytes+newBytes > limit
 					}
-					if o.store == nil {
-						for capacityExceeded() {
-							if !o.evictOldestTerminalExceptLocked(true, existingID) {
-								return ReviewResult{}, false, errLifecycleCapacity
-							}
+					// Prune-before-reject in both backends: evict the oldest
+					// terminal public records (never queued/running work)
+					// before refusing the restart for capacity.
+					for capacityExceeded() {
+						if !o.evictOldestTerminalExceptLocked(true, existingID) {
+							return ReviewResult{}, false, errLifecycleCapacity
 						}
-					} else if capacityExceeded() {
-						return ReviewResult{}, false, errLifecycleCapacity
 					}
 					now := o.now()
 					o.nextGeneration = maxGeneration(o.nextGeneration, r.generation+1)
@@ -656,6 +672,7 @@ func (o *Orchestrator) submitLocked(job ReviewJob, key, fingerprint, tenant stri
 	if key != "" {
 		o.idempotency[storageKey] = storageID
 	}
+	o.checkCapacityWarningLocked()
 	if err := o.persistLocked(); err != nil {
 		if isUncertainPersistence(err) {
 			r.durabilityPending = true
@@ -1259,12 +1276,16 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 func newHandlerWithOrchestratorUsersAndOutcomes(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService, outcomeStore *outcomebank.Store) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
+		writeJSON(w, http.StatusOK, map[string]any{"service": "platform-go", "status": "ok", "storage": o.storageStatus()})
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ready"})
+		writeJSON(w, http.StatusOK, map[string]any{"service": "platform-go", "status": "ready", "storage": o.storageStatus()})
 	})
-	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, platformMetrics.Snapshot()) })
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		snapshot := platformMetrics.Snapshot()
+		snapshot["storage"] = o.storageStatus()
+		writeJSON(w, http.StatusOK, snapshot)
+	})
 	webhookConfig := evalWebhookConfigFromEnv(o)
 	var comparatorRecorder *evalRecorder
 	if recorder, ok := webhookConfig.Recorder.(*evalRecorder); ok {
@@ -1329,7 +1350,7 @@ func orchestratorFromEnv() (*Orchestrator, error) {
 		o.maxRetainedContentBytes = maxContentBytes
 		return o, nil
 	}
-	maxJobs := 1000
+	maxJobs := defaultDurableMaxJobs
 	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_MAX_JOBS")); value != "" {
 		parsed, err := strconv.Atoi(value)
 		if err != nil || parsed < 1 {
@@ -1337,7 +1358,9 @@ func orchestratorFromEnv() (*Orchestrator, error) {
 		}
 		maxJobs = parsed
 	}
-	retention := time.Duration(0)
+	// Retention is ON by default for the durable store; only an explicit
+	// VERIFORGE_PLATFORM_RETENTION=0 disables age-based cleanup.
+	retention := defaultDurableRetention
 	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_RETENTION")); value != "" {
 		parsed, err := time.ParseDuration(value)
 		if err != nil || parsed < 0 {
@@ -1353,6 +1376,9 @@ func orchestratorFromEnv() (*Orchestrator, error) {
 		return nil, err
 	}
 	o.maxRetainedContentBytes = maxContentBytes
+	o.mu.Lock()
+	o.checkCapacityWarningLocked()
+	o.mu.Unlock()
 	return o, nil
 }
 func newHandler() http.Handler {

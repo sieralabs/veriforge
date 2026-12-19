@@ -158,13 +158,16 @@ Design rules enforced in code:
    independently, and submissions that exceed either are rejected while
    public PR/diff inputs are truncated until both hold), timeouts, and a
    tenant quota (100 submissions by default). Because one job can now
-   retain up to roughly 8 MiB of content, operators running in durable
-   mode should size `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES` (default
-   128 MiB, minus the authenticated reserve) or set
-   `VERIFORGE_PLATFORM_RETENTION` so the file-backed store frees terminal
-   records; with retention at the default 0 the content budget is not
-   evicted automatically and admission eventually returns a capacity
-   error.
+   retain up to roughly 8 MiB of content, durable storage ships safe
+   defaults: terminal records are pruned after
+   `VERIFORGE_PLATFORM_RETENTION` (default `24h`; explicit `0` disables
+   cleanup), retained content is capped by
+   `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES` (default 128 MiB, minus the
+   authenticated reserve for public admissions), and under capacity
+   pressure the oldest terminal records are evicted before admission is
+   refused — queued and running jobs are never evicted. Storage usage
+   and an 80%-of-cap warning are exposed as `storage` on `/healthz` and
+   `/metrics`.
 
 ## Quick start
 
