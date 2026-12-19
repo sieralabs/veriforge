@@ -68,14 +68,54 @@ or:
 ```
 
 No bearer token, tenant header, account, API key, signup, or approval flow is
-used. Abuse protection is deliberately limited to a sliding per-IP rate limit:
-30 submissions per hour by default (`VERIFORGE_OPEN_RATE_LIMIT_PER_IP` and
-`VERIFORGE_OPEN_RATE_WINDOW`). Responses and the standard `RateLimit-*`
-headers carry the remaining budget. `VERIFORGE_RATE_LIMIT_ALLOWLIST` accepts
-comma-separated IPs, CIDRs, and the token `localhost`; matching clients bypass
-the public limiter and receive `rate_limit.unlimited: true`. When unset it
-contains `159.89.197.202,localhost`. Invalid entries are ignored. The limiter
-is process-local, as the rest of the platform lifecycle currently is.
+used. Abuse protection is layered, because a per-IP limit alone does not
+bound total model spend when an attacker rotates source IPs:
+
+- **Per-IP rate limit:** a sliding window of 30 submissions per hour by
+  default (`VERIFORGE_OPEN_RATE_LIMIT_PER_IP` and `VERIFORGE_OPEN_RATE_WINDOW`).
+  Responses and the standard `RateLimit-*` headers carry the remaining
+  per-IP budget. Exhaustion returns `429` with code `rate_limited`.
+- **Global anonymous budget:** all unauthenticated submissions share one
+  hourly cap (default 60, `VERIFORGE_OPEN_BUDGET_HOURLY`) and one daily cap
+  (default 300, `VERIFORGE_OPEN_BUDGET_DAILY`), regardless of source IP.
+  Charges are reserved at admission and refunded when a submission never
+  becomes a new review job (invalid body, preparation failure, duplicate of
+  an existing job); a charge stands once a job is admitted. Responses carry
+  `X-Veriforge-Open-Budget-Hourly-Limit`/`-Remaining` and
+  `X-Veriforge-Open-Budget-Daily-Limit`/`-Remaining` headers, and metering
+  records the remaining budget per admitted anonymous review. Exhaustion
+  returns `429` with code `open_budget_exhausted_hourly` or
+  `open_budget_exhausted_daily`, a `Retry-After` header, and a message
+  pointing at sign-in/API keys. Setting a cap to `0` disables that cap.
+- **Anonymous concurrency caps:** at most 8 anonymous reviews in flight
+  globally (`VERIFORGE_OPEN_BUDGET_GLOBAL_CONCURRENCY`) and 2 per IP
+  (`VERIFORGE_OPEN_BUDGET_PER_IP_CONCURRENCY`), counting preparation,
+  queued, and running jobs until they reach a terminal state. Saturation
+  returns `429` with code `open_concurrency_limit` and `Retry-After: 30`.
+
+Authenticated API-key requests bypass the global anonymous budget and
+concurrency caps (they keep the per-IP limit and their monthly plan quota).
+The GitHub App path does not enter this endpoint and keeps its own per-hour
+cap. `VERIFORGE_RATE_LIMIT_ALLOWLIST` accepts comma-separated IPs, CIDRs,
+and the token `localhost`; matching clients bypass the public limiter and
+the anonymous budget and receive `rate_limit.unlimited: true`. When unset
+it contains `159.89.197.202,localhost`. Invalid entries are ignored.
+
+Honest limitations: the per-IP limiter is process-local. The global budget
+persists charge timestamps atomically (mode `0600`) when
+`VERIFORGE_OPEN_BUDGET_STATE_PATH` is set — staging Compose sets it inside
+the persistent dataset volume, so the caps survive container recreates —
+and is process-local otherwise (a restart resets it; local development
+only). A corrupt or unwritable state file fails closed for anonymous
+requests with `503 open_budget_unavailable` instead of silently resetting
+the budget; authenticated traffic is unaffected. In-flight concurrency is
+always process-local, so after a restart, jobs resumed from durable state
+are not counted until they finish. The budget bounds the *number* of
+anonymous reviews, not the cost of each one: a single admitted review can
+still use the full chunked content budget. No proof-of-work or
+Turnstile-style challenge is required, deliberately, because it would
+break the no-signup CLI/API/demo flow; a challenge token can later raise a
+caller's share of the same global budget, never replace the global cap.
 Independently of admission control, input preparation uses a small bounded
 worker pool (`VERIFORGE_OPEN_PREPARATION_CONCURRENCY`, default four, maximum
 32) so concurrent public GitHub downloads cannot exhaust memory; saturation
