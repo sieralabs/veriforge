@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/poc-prove-request.schema.json",
+  "title": "Veriforge PoC prover request",
+  "description": "Authenticated request body for POST /v1/audits/{job_id}/prove. Generates a PoC for one audit finding and executes it exclusively inside an isolated E2B cloud sandbox.",
+  "type": "object",
+  "additionalProperties": false,
+  "oneOf": [
+    { "required": ["finding_id"] },
+    { "required": ["finding_index"] }
+  ],
+  "properties": {
+    "finding_id": {
+      "type": "string",
+      "pattern": "^audf-[0-9a-f]{16}$"
+    },
+    "finding_index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 199
+    },
+    "language": {
+      "type": "string",
+      "enum": ["auto", "python", "node"]
+    },
+    "files": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "content"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 100000
+          }
+        }
+      }
+    }
+  }
+}

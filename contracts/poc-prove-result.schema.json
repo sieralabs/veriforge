@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/poc-prove-result.schema.json",
+  "title": "Veriforge PoC prover result",
+  "description": "Response returned by POST /v1/audits/{job_id}/prove after isolated E2B sandbox execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proof_id",
+    "job_id",
+    "finding_id",
+    "verdict",
+    "verdict_reason",
+    "sandbox",
+    "evidence",
+    "poc",
+    "rate_limit",
+    "created_at"
+  ],
+  "properties": {
+    "proof_id": {
+      "type": "string",
+      "pattern": "^poc-[0-9a-f]{24}$"
+    },
+    "job_id": {
+      "type": "string",
+      "pattern": "^audit-[0-9a-f]{24}$"
+    },
+    "finding_id": {
+      "type": "string",
+      "pattern": "^audf-[0-9a-f]{16}$"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["proven", "unproven", "inconclusive"]
+    },
+    "verdict_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime",
+        "language",
+        "entrypoint",
+        "internet_access",
+        "exit_code",
+        "timed_out",
+        "truncated",
+        "duration_ms"
+      ],
+      "properties": {
+        "runtime": { "type": "string", "const": "e2b" },
+        "language": { "type": "string", "enum": ["python", "node"] },
+        "entrypoint": { "type": "string", "minLength": 1 },
+        "internet_access": { "type": "boolean", "const": false },
+        "exit_code": { "type": ["integer", "null"] },
+        "timed_out": { "type": "boolean" },
+        "truncated": { "type": "boolean" },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stdout", "stderr", "marker_matched", "evidence_hash"],
+      "properties": {
+        "stdout": { "type": "string" },
+        "stderr": { "type": "string" },
+        "marker_matched": { "type": "boolean" },
+        "evidence_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "poc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generator", "execution_mode", "entrypoint", "script", "script_hash"],
+      "properties": {
+        "generator": { "type": "string", "enum": ["deterministic_harness"] },
+        "execution_mode": {
+          "type": "string",
+          "enum": ["python_e2b_harness", "node_e2b_harness", "php_wp_e2b_harness", "generic_e2b_harness"]
+        },
+        "entrypoint": { "type": "string", "minLength": 1 },
+        "script": { "type": "string" },
+        "script_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "rate_limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "remaining", "reset_at", "unlimited"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 0 },
+        "remaining": { "type": "integer", "minimum": 0 },
+        "reset_at": { "type": "string" },
+        "unlimited": { "type": "boolean" }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

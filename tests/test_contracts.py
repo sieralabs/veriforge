@@ -576,6 +576,70 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.validate(over_hints, res_schema)
 
+    def test_poc_prover_contracts_are_closed_and_validate_instances(self):
+        req_schema = self.load("poc-prove-request.schema.json")
+        res_schema = self.load("poc-prove-result.schema.json")
+        jsonschema.Draft202012Validator.check_schema(req_schema)
+        jsonschema.Draft202012Validator.check_schema(res_schema)
+
+        self.assertFalse(req_schema["additionalProperties"])
+        self.assertFalse(res_schema["additionalProperties"])
+
+        jsonschema.validate({"finding_id": "audf-0123456789abcdef"}, req_schema)
+        jsonschema.validate({"finding_index": 0, "language": "python"}, req_schema)
+        for bad_req in (
+            {},
+            {"finding_id": "audf-0123456789abcdef", "finding_index": 0},
+            {"finding_id": "bad-id"},
+            {"finding_index": 0, "language": "ruby"},
+        ):
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(bad_req, req_schema)
+
+        valid_res = {
+            "proof_id": "poc-0123456789abcdef01234567",
+            "job_id": "audit-0123456789abcdef01234567",
+            "finding_id": "audf-0123456789abcdef",
+            "verdict": "proven",
+            "verdict_reason": "Exploit condition reproduced inside isolated E2B sandbox with verified per-run canary",
+            "sandbox": {
+                "runtime": "e2b",
+                "language": "python",
+                "entrypoint": "__veriforge_poc__.py",
+                "internet_access": False,
+                "exit_code": 0,
+                "timed_out": False,
+                "truncated": False,
+                "duration_ms": 1450,
+            },
+            "evidence": {
+                "stdout": "VERIFORGE_POC_VERDICT:PROVEN:VF_POC_CANARY_0123456789abcdef",
+                "stderr": "",
+                "marker_matched": True,
+                "evidence_hash": "a" * 64,
+            },
+            "poc": {
+                "generator": "deterministic_harness",
+                "execution_mode": "php_wp_e2b_harness",
+                "entrypoint": "__veriforge_poc__.py",
+                "script": "print('poc')",
+                "script_hash": "b" * 64,
+            },
+            "rate_limit": {
+                "limit": 30,
+                "remaining": 29,
+                "reset_at": "2026-12-19T18:00:00Z",
+                "unlimited": False,
+            },
+            "created_at": "2026-12-19T17:15:00Z",
+        }
+        jsonschema.validate(valid_res, res_schema)
+
+        bad_net = json.loads(json.dumps(valid_res))
+        bad_net["sandbox"]["internet_access"] = True
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(bad_net, res_schema)
+
 
 if __name__ == "__main__":
     unittest.main()
