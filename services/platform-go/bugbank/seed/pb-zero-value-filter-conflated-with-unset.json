@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-value-filter-conflated-with-unset",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-value-filter-conflated-with-unset",
+  "category": "api-contract",
+  "trigger": "CLI filter flag accepts zero which downstream logic treats as unset",
+  "guard_missing": "No validation rejecting zero when zero is the unset sentinel",
+  "root_cause": "CLI accepts zero for a filter flag that downstream logic treats as unset.",
+  "example": "Passing -clientid 0 parses as a filter but matches ClientID == 0, silently returning all records",
+  "fix_example": "Reject clientID == 0 during flag validation when zero represents an unset filter.",
+  "trap": "Zero is a valid filter value and unset is represented with a pointer or bool.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "XTXMarkets/ternfs",
+    "pr_number": 171,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mcrnic (unknown); verbatim comment not stored. Source: https://github.com/XTXMarkets/ternfs/pull/171#discussion_r4025265039 at go/nfsd/main.go:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

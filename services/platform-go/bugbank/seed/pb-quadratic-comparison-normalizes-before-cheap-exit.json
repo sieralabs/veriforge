@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quadratic-comparison-normalizes-before-cheap-exit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "quadratic-comparison-normalizes-before-cheap-exit",
+  "category": "concurrency",
+  "trigger": "A nested pairwise loop normalizes both items before checking cheap early-exit conditions.",
+  "guard_missing": "Pre-normalize items once outside the loop and filter ineligible items up front.",
+  "root_cause": "Pairwise loop re-normalizes every view before cheap exit checks, blocking the server for minutes.",
+  "example": "Comparing unmatched views re-slugifies every dimension before checking whether any null dimension exists.",
+  "fix_example": "Filter views with null dimensions up front and pre-normalize each remaining view once.",
+  "trap": "Small collections where pairwise normalization cost is negligible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "owid/owid-grapher",
+    "pr_number": 8038,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marcelgerber (NOASSERTION); verbatim comment not stored. Source: https://github.com/owid/owid-grapher/pull/8038#discussion_r4947816603 at adminSiteServer/multiDim.ts:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-marshaljson-without-matching-unmarshaljson",
+  "bank": "production",
+  "language": "Go",
+  "class": "marshaljson-without-matching-unmarshaljson",
+  "category": "api-contract",
+  "trigger": "Custom MarshalJSON formats a core type as hex without a matching UnmarshalJSON",
+  "guard_missing": "No UnmarshalJSON method or report-local wrapper type for custom serialization",
+  "root_cause": "Core type implements custom MarshalJSON as hex without a matching UnmarshalJSON, breaking round-trips.",
+  "example": "A core ID type implements MarshalJSON as a hex string, breaking any future JSON round-trip decode",
+  "fix_example": "Add a matching UnmarshalJSON method or use a report-local wrapper type for hex formatting.",
+  "trap": "The type is a report-only wrapper never intended to be deserialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "XTXMarkets/ternfs",
+    "pr_number": 171,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mcrnic (unknown); verbatim comment not stored. Source: https://github.com/XTXMarkets/ternfs/pull/171#discussion_r4025264987 at go/nfsd/inspect.go:851.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

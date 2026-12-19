@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-space-split-last-token-drops-multiword-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "space-split-last-token-drops-multiword-name",
+  "category": "api-contract",
+  "trigger": "Splitting command input on spaces and matching only the final token",
+  "guard_missing": "Parse the full argument substring after the command key instead of the last token",
+  "root_cause": "Splitting command input on spaces and matching only the final token drops multi-word names.",
+  "example": "Splitting input on spaces and looking up argsList[len-1] fails for names with spaces",
+  "fix_example": "Extract the full argument substring after the command keyword instead of indexing the last space-split token.",
+  "trap": "Identifier grammar strictly forbids whitespace in valid names",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "synfinatic/aws-sso-cli",
+    "pr_number": 1405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/synfinatic/aws-sso-cli/pull/1405#discussion_r3353485817 at cmd/aws-sso/interactive.go:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-future-result-blocks-handler",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-future-result-blocks-handler",
+  "category": "concurrency",
+  "trigger": "Synchronous request handler awaits cross-thread future.result() without a timeout.",
+  "guard_missing": "No timeout argument passed to future.result() to bound handler blocking.",
+  "root_cause": "Calling future.result() without a timeout blocks the synchronous handler thread indefinitely if the coroutine hangs.",
+  "example": "A hanging background coroutine ties up the synchronous web worker thread indefinitely.",
+  "fix_example": "Pass timeout to future.result(timeout=...) and catch TimeoutError to return an error or use async polling.",
+  "trap": "Not a bug if the underlying coroutine enforces a strict internal deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bpwhelan/GameSentenceMiner",
+    "pr_number": 411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/bpwhelan/GameSentenceMiner/pull/411#discussion_r2971870419 at GameSentenceMiner/util/cron/run_crons.py:460.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

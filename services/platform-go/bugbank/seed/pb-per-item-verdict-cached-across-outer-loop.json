@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-item-verdict-cached-across-outer-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-item-verdict-cached-across-outer-loop",
+  "category": "data-integrity",
+  "trigger": "A shared contract has both a multisend spam receipt and a legitimate receipt.",
+  "guard_missing": "Reset the per-transaction verdict cache inside the transaction loop.",
+  "root_cause": "Spam verdict cache lives outside the transaction loop, causing earlier spam to skip legitimate transfers.",
+  "example": "Caching per-receipt spam verdicts outside the transaction loop skips later legitimate transfers.",
+  "fix_example": "Initialize or clear the per-transaction verdict cache inside the transaction loop.",
+  "trap": "The cached verdict is an invariant property of the contract across all transactions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rotki/rotki",
+    "pr_number": 13926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yabirgb (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rotki/rotki/pull/13926#discussion_r4976809081 at rotkehlchen/chain/evm/transactions.py:1584.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

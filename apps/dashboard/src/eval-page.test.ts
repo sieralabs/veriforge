@@ -162,9 +162,9 @@ describe('eval-results.json verified snapshot and invariants', () => {
       { language: 'Python', count: 10 },
     ])
 
-    expect(bank.indexed_entries).toBe(6518)
-    expect(bank.embedded_seed).toBe(6518)
-    expect(bank.promoted_public_pr_review).toBe(6457)
+    expect(bank.indexed_entries).toBe(6828)
+    expect(bank.embedded_seed).toBe(6828)
+    expect(bank.promoted_public_pr_review).toBe(6767)
     expect(bank.adjudicated_pr92_misses).toBe(0)
     expect(bank.embedded_seed - bank.promoted_public_pr_review).toBe(61)
     expect(bank.embedded_seed + bank.adjudicated_pr92_misses).toBe(bank.indexed_entries)
@@ -186,7 +186,7 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(stats[3]?.value).toBe('58')
   })
 
-  it('includes an honest Python scope row in Round 4 table and comma-formats 6,518 without +', () => {
+  it('includes an honest Python scope row in Round 4 table and comma-formats 6,828 without +', () => {
     const rows = buildRound4TableRows(EVAL_RESULTS)
     expect(rows).toHaveLength(4)
     expect(rows.map((r) => r.cells[0])).toEqual(['TypeScript', 'Go', 'Rust', 'Python'])
@@ -199,8 +199,8 @@ describe('eval-results.json verified snapshot and invariants', () => {
     expect(pythonRow.cells[3]).toContain('held-out replay')
     expect(pythonRow.cells[3]).toContain('3 Python entries')
 
-    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('6,518')
-    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.promoted_public_pr_review)).toBe('6,457')
+    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.indexed_entries)).toBe('6,828')
+    expect(formatCount(EVAL_RESULTS.dataset_counts.production_bug_bank.promoted_public_pr_review)).toBe('6,767')
   })
 
   it('enforces unified emerald accents and non-wrapping metric & table cells in eval.css', () => {

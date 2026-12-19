@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-prefix-regex-omits-basename-escaping",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-prefix-regex-omits-basename-escaping",
+  "category": "api-contract",
+  "trigger": "Building a URL prefix RegExp from unescaped window.location.origin without router basename",
+  "guard_missing": "Escaping the origin and including the router basename or parsing with new URL",
+  "root_cause": "Unescaped origin regex without router basename fails to match pasted URLs on subpath deployments.",
+  "example": "Sub-path deployments fail to match pasted links and unescaped dots match any character.",
+  "fix_example": "Escape the origin for RegExp and include router basename, or parse with new URL().",
+  "trap": "When the app is always served at the domain root without sub-paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeremyckahn/chitchatter",
+    "pr_number": 707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeremyckahn (GPL-2.0); verbatim comment not stored. Source: https://github.com/jeremyckahn/chitchatter/pull/707#discussion_r4820500470 at src/pages/Home/useHome.tsx:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

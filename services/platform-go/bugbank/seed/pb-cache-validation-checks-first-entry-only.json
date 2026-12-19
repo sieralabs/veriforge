@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-validation-checks-first-entry-only",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-validation-checks-first-entry-only",
+  "category": "data-integrity",
+  "trigger": "A collection or cache validator inspects only the first element to infer schema validity",
+  "guard_missing": "Check every element in the collection or store an explicit schema version marker",
+  "root_cause": "Cache validator inspects only the first element, accepting mixed arrays missing required fields.",
+  "example": "A cache loader checks `'field' in entries[0]` and accepts mixed arrays missing that field",
+  "fix_example": "return projectList.every(item => 'icon' in item);",
+  "trap": "Not a bug when the collection is guaranteed homogeneous by an atomic write contract.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alefragnani/vscode-project-manager",
+    "pr_number": 876,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/alefragnani/vscode-project-manager/pull/876#discussion_r2673246427 at src/autodetect/abstractLocator.ts:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

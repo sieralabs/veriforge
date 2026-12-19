@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-subset-map-lookup-raises-keyerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-subset-map-lookup-raises-keyerror",
+  "category": "error-handling",
+  "trigger": "User-supplied or persisted item references an ID outside the supported-chain subset",
+  "guard_missing": "Check membership in the supported mapping or use .get() with a fallback",
+  "root_cause": "Direct dictionary lookup assumes every persisted chain ID exists in the supported-chain subset, raising KeyError otherwise.",
+  "example": "A spam detector calls chain_id.to_blockchain() on an unmapped ChainID, raising KeyError and aborting the entire scan.",
+  "fix_example": "chain = SUPPORTED_CHAINS.get(chain_id); if chain is None: return False",
+  "trap": "All callers guarantee the ID is within the supported subset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rotki/rotki",
+    "pr_number": 13901,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yabirgb (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rotki/rotki/pull/13901#discussion_r4949246730 at rotkehlchen/tasks/assets.py:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

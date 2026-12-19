@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-corrupted-init-state-fails-open",
+  "bank": "production",
+  "language": "Python",
+  "class": "corrupted-init-state-fails-open",
+  "category": "security",
+  "trigger": "Parsing a persisted initialization flag catches format errors and falls back to uninitialized",
+  "guard_missing": "Reject requests with an error when an existing initialization value fails to parse",
+  "root_cause": "Catching ValueError when parsing persisted initialization state falls back to uninitialized, failing open on corrupted data.",
+  "example": "A corrupted non-numeric INIT setting parses as 1, letting unauthenticated requests re-run setup",
+  "fix_example": "If stored init value is present but fails int() parsing, raise or return an error.",
+  "trap": "The fallback only runs when the setting is genuinely absent from storage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Qexo/Qexo",
+    "pr_number": 720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Qexo/Qexo/pull/720#discussion_r4597385983 at hexoweb/decorators.py:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

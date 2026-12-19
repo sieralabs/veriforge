@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-cookie-secure-flag-trusts-origin-header",
+  "bank": "production",
+  "language": "Go",
+  "class": "cookie-secure-flag-trusts-origin-header",
+  "category": "security",
+  "trigger": "Setting the cookie Secure flag based on user-controlled Origin or Referer headers.",
+  "guard_missing": "Determine HTTPS only from the TLS connection state or trusted proxy headers.",
+  "root_cause": "Cookie Secure flag is derived from user-controlled Origin or Referer headers, which can be spoofed or absent.",
+  "example": "Checking Referer for https:// marks cookies Secure over plain HTTP, causing browsers to drop them.",
+  "fix_example": "isHTTPS := req.TLS != nil || trustedProxyProto(req) == \"https\"",
+  "trap": "The server only accepts HTTPS traffic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lin-snow/Ech0",
+    "pr_number": 228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lin-snow/Ech0/pull/228#discussion_r3087684112 at internal/util/cookie/cookie.go:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "http-header-trust"
+    ]
+  }
+}

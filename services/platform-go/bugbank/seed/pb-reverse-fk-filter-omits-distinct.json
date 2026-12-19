@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reverse-fk-filter-omits-distinct",
+  "bank": "production",
+  "language": "Python",
+  "class": "reverse-fk-filter-omits-distinct",
+  "category": "data-integrity",
+  "trigger": "ORM queryset filters on a one-to-many reverse relation without calling distinct",
+  "guard_missing": "No .distinct() call to deduplicate parent rows joined against multiple children",
+  "root_cause": "Filtering a queryset on a one-to-many reverse relation without `.distinct()` returns duplicate parent rows.",
+  "example": "Filtering channels by stale streams returns duplicate channel rows per matching stream",
+  "fix_example": "Chain `.distinct()` onto the queryset whenever filtering across a one-to-many reverse relation.",
+  "trap": "The relation is one-to-one or `.distinct()` is applied to the queryset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dispatcharr/Dispatcharr",
+    "pr_number": 1027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dispatcharr/Dispatcharr/pull/1027#discussion_r2879195932 at apps/channels/api_views.py:603.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

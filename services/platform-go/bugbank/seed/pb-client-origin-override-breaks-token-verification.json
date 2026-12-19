@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-origin-override-breaks-token-verification",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "client-origin-override-breaks-token-verification",
+  "category": "security",
+  "trigger": "Client overwrites a null server-minted origin with a client-derived origin.",
+  "guard_missing": "Keep submitted origin aligned with the token mint-time origin when Referer is absent.",
+  "root_cause": "Client overwrites a null server-minted origin with a client-derived origin, causing token verification to fail.",
+  "example": "Token mints with null origin under no-referrer, but client sends query origin and fails verification.",
+  "fix_example": "Keep the submitted origin aligned with the token's mint-time origin when Referer is absent.",
+  "trap": "Server mints the token using the same client-supplied origin parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ChatbotXIO/ChatbotX",
+    "pr_number": 1167,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ChatbotXIO/ChatbotX/pull/1167#discussion_r3998114901 at apps/builder/src/features/integration-webchat/webchat-message-input.tsx:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

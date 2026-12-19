@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-refetch-overwrites-mutation-cache",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-refetch-overwrites-mutation-cache",
+  "category": "data-integrity",
+  "trigger": "Query refetch starts during inflight mutation and resolves after mutation updates cache.",
+  "guard_missing": "Cancel or ignore stale query refetches started before latest mutation cache write.",
+  "root_cause": "Inflight query refetch started before mutation resolves afterward, overwriting updated cache state.",
+  "example": "Background user-info GET started before reorder PUT resolves afterward, overwriting updated cache.",
+  "fix_example": "await queryClient.cancelQueries({ queryKey }); queryClient.setQueryData(queryKey, next);",
+  "trap": "Not a bug if query client cancels inflight refetches on mutation start.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "percona/pmm",
+    "pr_number": 6520,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ademidoff (AGPL-3.0); verbatim comment not stored. Source: https://github.com/percona/pmm/pull/6520#discussion_r4977656212 at ui/apps/pmm/src/hooks/api/useStarredDashboards.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

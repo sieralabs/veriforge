@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-key-lock-map-grows-unboundedly",
+  "bank": "production",
+  "language": "Rust",
+  "class": "per-key-lock-map-grows-unboundedly",
+  "category": "resource-lifecycle",
+  "trigger": "A long-lived server inserts a mutex entry per distinct key into a map without eviction.",
+  "guard_missing": "Removing idle entries when no waiters remain or storing weak references.",
+  "root_cause": "Inserting a mutex per distinct key into a map without eviction causes unbounded memory growth.",
+  "example": "self.builds inserts an entry for every distinct table name and never removes it, leaking memory.",
+  "fix_example": "Store `Weak` mutex references or remove idle entries via a drop guard when no waiters remain.",
+  "trap": "The key space is strictly bounded to a small static set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uwdata/mosaic",
+    "pr_number": 1421,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by derekperkins (NOASSERTION); verbatim comment not stored. Source: https://github.com/uwdata/mosaic/pull/1421#discussion_r4847899935 at packages/server/duckdb-server-rust/src/db.rs:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

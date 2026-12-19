@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-timestamp-subtraction-underflows",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsigned-timestamp-subtraction-underflows",
+  "category": "data-integrity",
+  "trigger": "Subtracting two unsigned timestamps when the subtracted timestamp can exceed the minuend.",
+  "guard_missing": "Comparison ensuring the minuend is at least the subtrahend before subtracting.",
+  "root_cause": "Subtracting unsigned timestamps without ordering validation underflows and wraps around when subtrahend exceeds minuend.",
+  "example": "delta := headerTimestamp - signatureTime wraps to huge uint32 if signatureTime is newer.",
+  "fix_example": "if subtrahend > minuend { delta = 0 } else { delta = minuend - subtrahend }",
+  "trap": "Not a bug if upstream validation guarantees headerTimestamp >= signatureTime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dominant-strategies/go-quai",
+    "pr_number": 2692,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/dominant-strategies/go-quai/pull/2692#discussion_r2724621613 at core/headerchain.go:489.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

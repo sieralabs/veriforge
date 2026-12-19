@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-get-then-create-toctou-race",
+  "bank": "production",
+  "language": "Python",
+  "class": "get-then-create-toctou-race",
+  "category": "concurrency",
+  "trigger": "Code catches a not-found error on lookup and then calls create without handling concurrent creation.",
+  "guard_missing": "Use an atomic get_or_create operation or handle unique constraint violations on create.",
+  "root_cause": "Checking existence with get() before calling create() races with concurrent requests, raising IntegrityError.",
+  "example": "Concurrent requests checking Group.objects.get then calling Group.objects.create raise IntegrityError.",
+  "fix_example": "group, _ = Group.objects.get_or_create(name=group_name)",
+  "trap": "Not a bug when executed under an exclusive lock or single-threaded migration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WebODM/WebODM",
+    "pr_number": 1970,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/WebODM/WebODM/pull/1970#discussion_r3500259774 at app/views/oidc.py:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

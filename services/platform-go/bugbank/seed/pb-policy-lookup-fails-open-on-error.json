@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-policy-lookup-fails-open-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "policy-lookup-fails-open-on-error",
+  "category": "security",
+  "trigger": "Policy lookup returns nil on missing or corrupt records, meaning unrestricted",
+  "guard_missing": "Fail closed by denying access or returning error on invalid records",
+  "root_cause": "Policy lookup returns nil on missing/corrupt records, indistinguishable from unrestricted access",
+  "example": "Corrupted share policy JSON returns nil, allowing public object reads",
+  "fix_example": "Fail closed by denying access or returning error when policy missing/invalid",
+  "trap": "Not a bug when absent policy explicitly means public access",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pydio/cells",
+    "pr_number": 1061,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cristianoliveira (AGPL-3.0); verbatim comment not stored. Source: https://github.com/pydio/cells/pull/1061#discussion_r4976618177 at common/nodes/events/handler-events-read.go:201.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nil-interface-return-deref",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-nil-interface-return-deref",
+  "category": "error-handling",
+  "trigger": "Dereferencing a pointer returned by an interface method without checking for nil.",
+  "guard_missing": "Nil check on the returned pointer before accessing its fields.",
+  "root_cause": "Dereferencing a pointer returned by an interface method without a nil check panics if an implementation returns nil.",
+  "example": "status := b.TxPoolStatus(hash); return status.Pending panics when the backend returns nil.",
+  "fix_example": "Check if status == nil after calling the interface method and return a safe default or error.",
+  "trap": "Not a bug if the interface contract and all implementations guarantee a non-nil pointer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dominant-strategies/go-quai",
+    "pr_number": 2736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/dominant-strategies/go-quai/pull/2736#discussion_r3653154343 at internal/quaiapi/api.go:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

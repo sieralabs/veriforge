@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-range-omitted-after-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "unclosed-range-omitted-after-loop",
+  "category": "api-contract",
+  "trigger": "Range loop only emits entries on closing marker, leaving open-ended start markers unemitted.",
+  "guard_missing": "Post-loop check emitting remaining open-ended range when start marker lacks closing marker.",
+  "root_cause": "Event loop only emits ranges on closing markers, silently dropping open-ended introduced ranges.",
+  "example": "Loop only emits range when fixed version appears, dropping open-ended introduced versions.",
+  "fix_example": "After the loop, emit an open-ended range if introduced is set without fixed.",
+  "trap": "Not a bug if specification requires every range to have a closing marker.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/cve-bin-tool",
+    "pr_number": 5632,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ossf/cve-bin-tool/pull/5632#discussion_r2937464724 at cve_bin_tool/data_sources/osv_source.py:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-user-script-blocks-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-user-script-blocks-loop",
+  "category": "concurrency",
+  "trigger": "A synchronous loop runs user-provided scripts without a timeout or worker isolation.",
+  "guard_missing": "Run untrusted scripts in an isolated worker with an enforced timeout.",
+  "root_cause": "Synchronous in-process execution of arbitrary user scripts lacks timeout or isolation, hanging the caller.",
+  "example": "A text pipeline calls a user filter synchronously, hanging the app on an infinite loop.",
+  "fix_example": "Run user filters in a worker process with an enforced timeout, returning original text on timeout.",
+  "trap": "User scripts are statically verified pure expressions or run in a sandboxed worker with timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bpwhelan/GameSentenceMiner",
+    "pr_number": 465,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/bpwhelan/GameSentenceMiner/pull/465#discussion_r3295147756 at GameSentenceMiner/util/text_processing.py:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

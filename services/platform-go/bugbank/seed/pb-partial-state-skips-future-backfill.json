@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-state-skips-future-backfill",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-state-skips-future-backfill",
+  "category": "data-integrity",
+  "trigger": "Persisting partial state before a backfill fetch completes, then checking that state",
+  "guard_missing": "Tracking backfill completion with a separate flag set only after full fetch succeeds",
+  "root_cause": "Persisting partial state before backfill completes causes subsequent startups to see that state and skip backfill.",
+  "example": "Saving own user role before fetching team members, causing next startup to skip backfill",
+  "fix_example": "Track backfill completion with a dedicated flag set only after the full fetch succeeds.",
+  "trap": "Partial state is rolled back or cleared when the subsequent fetch fails",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wireapp/wire-webapp",
+    "pr_number": 23555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cristianoliveira (GPL-3.0); verbatim comment not stored. Source: https://github.com/wireapp/wire-webapp/pull/23555#discussion_r4975297384 at apps/webapp/src/script/main/app.ts:470. Merged near-duplicate pattern: Generalized pattern from public PR review comment by cristianoliveira (GPL-3.0); verbatim comment not stored. Source: https://github.com/wireapp/wire-webapp/pull/23541#discussion_r4975221369 at apps/webapp/src/script/main/app.ts:700.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

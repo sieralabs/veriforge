@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-to4-nil-return-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-to4-nil-return-panic",
+  "category": "error-handling",
+  "trigger": "Calling net.IP.To4 without a nil check panics when given an IPv6 address.",
+  "guard_missing": "Check that To4() returns non-nil before indexing or dereferencing the result.",
+  "root_cause": "Calling net.IP.To4 without a nil check panics when given an IPv6 address.",
+  "example": "A WireGuard client calls ip.To4() on a peer address and panics on IPv6 input.",
+  "fix_example": "if ip4 := ip.To4(); ip4 == nil { return errors.New(\"ipv4 required\") }",
+  "trap": "When the input IP is already validated to be IPv4.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mysteriumnetwork/node",
+    "pr_number": 5671,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by n10ty (GPL-3.0); verbatim comment not stored. Source: https://github.com/mysteriumnetwork/node/pull/5671#discussion_r1044189897 at services/wireguard/endpoint/dvpnclient/client.go:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

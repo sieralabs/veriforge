@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callback-invoked-with-nil-reader",
+  "bank": "production",
+  "language": "Go",
+  "class": "callback-invoked-with-nil-reader",
+  "category": "api-contract",
+  "trigger": "Shared helper invokes a callback with nil for a reader parameter",
+  "guard_missing": "Helper lacks a non-nil reader or narrowed callback signature without reader",
+  "root_cause": "Shared helper accepts a callback requiring a reader but passes nil, panicking when unadapted callbacks dereference it.",
+  "example": "Function accepts Parser(ctx, io.Reader, db) but calls parser(ctx, nil, db), panicking on unadapted parsers",
+  "fix_example": "Narrow the callback signature to omit the unused reader or pass a valid reader.",
+  "trap": "Callback type explicitly documents the reader parameter as optional and nil-safe",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "metrico/gigapipe",
+    "pr_number": 940,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rita7lopes (AGPL-3.0); verbatim comment not stored. Source: https://github.com/metrico/gigapipe/pull/940#discussion_r3871369458 at writer/controller/builder.go:207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

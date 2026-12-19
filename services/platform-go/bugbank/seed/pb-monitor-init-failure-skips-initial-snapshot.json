@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-monitor-init-failure-skips-initial-snapshot",
+  "bank": "production",
+  "language": "Rust",
+  "class": "monitor-init-failure-skips-initial-snapshot",
+  "category": "error-handling",
+  "trigger": "Reactive stream initializes event monitor before emitting initial snapshot",
+  "guard_missing": "Emit initial state even when monitor creation fails and retries",
+  "root_cause": "Monitor init failure retries loop without emitting initial backlight snapshot",
+  "example": "Brightness stream fails monitor creation and loops without emitting initial state",
+  "fix_example": "Err(e) => { warn!(...); if let Ok(Some(d)) = find_backlight() { send(&d).await; } sleep(RETRY).await; }",
+  "trap": "Initial state emitted before monitor setup or in error branch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MalpenZibo/ashell",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by romanstingler (GPL-3.0); verbatim comment not stored. Source: https://github.com/MalpenZibo/ashell/pull/1076#discussion_r4327595984 at crates/ashell-services/src/brightness/mod.rs:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

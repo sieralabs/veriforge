@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-type-assertion-nil-dereference",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-type-assertion-nil-dereference",
+  "category": "error-handling",
+  "trigger": "A two-value Go type assertion discards ok and immediately dereferences the result",
+  "guard_missing": "Check the ok boolean before dereferencing the asserted pointer",
+  "root_cause": "A two-value Go type assertion discards the ok boolean and immediately dereferences a potentially nil pointer.",
+  "example": "Writing x, _ := o.(*T) then reading x.Spec panics if o is not *T",
+  "fix_example": "val, ok := obj.(*TargetType); if !ok || val == nil { return err }",
+  "trap": "The ok value is checked and handled before accessing fields on the result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/k0smotron",
+    "pr_number": 1743,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juanluisvaladas (NOASSERTION); verbatim comment not stored. Source: https://github.com/k0sproject/k0smotron/pull/1743#discussion_r4524485549 at internal/controller/bootstrap/worker_bootstrap_controller.go:924.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mixed-clocks-cause-zero-sleep",
+  "bank": "production",
+  "language": "Go",
+  "class": "mixed-clocks-cause-zero-sleep",
+  "category": "concurrency",
+  "trigger": "Checking a condition against a logical clock while computing sleep duration with wall clock.",
+  "guard_missing": "Use the same clock source for both the condition check and sleep duration.",
+  "root_cause": "Target time uses consensus clock while sleep duration subtracts skewed local clock.",
+  "example": "registry.Now() < targetTime triggers sleep(time.Until(targetTime)) which returns 0 when local clock leads.",
+  "fix_example": "Compute sleep duration using a single consistent clock source.",
+  "trap": "Both clocks are synchronized or wall-clock sleep is bounded by a minimum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harmony-one/harmony",
+    "pr_number": 5037,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mur-me (LGPL-3.0); verbatim comment not stored. Source: https://github.com/harmony-one/harmony/pull/5037#discussion_r3183064468 at consensus/proposer.go:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

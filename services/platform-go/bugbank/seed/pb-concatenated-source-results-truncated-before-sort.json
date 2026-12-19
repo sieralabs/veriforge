@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concatenated-source-results-truncated-before-sort",
+  "bank": "production",
+  "language": "Rust",
+  "class": "concatenated-source-results-truncated-before-sort",
+  "category": "data-integrity",
+  "trigger": "First mailbox fills result limit with older items while later mailbox has newer items.",
+  "guard_missing": "Merge and sort candidates across all selected mailboxes before applying limit.",
+  "root_cause": "Concatenating multi-source results and truncating at limit before sorting discards newer items.",
+  "example": "Appending All Mail before Trash and truncating at limit discards newer Trash messages.",
+  "fix_example": "Merge and sort candidates across all selected sources before applying result limit.",
+  "trap": "Not a bug if results are already globally ordered before truncation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/146#discussion_r4528898827 at sync/src/services/imap/gmail/listing.rs:304.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

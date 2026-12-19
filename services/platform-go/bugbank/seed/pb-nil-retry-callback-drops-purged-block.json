@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-retry-callback-drops-purged-block",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-retry-callback-drops-purged-block",
+  "category": "concurrency",
+  "trigger": "Concurrent purge deletes a shared DAG block before merge runs with nil callback",
+  "guard_missing": "Pass the DAG resync callback to Merge so missing blocks trigger retry",
+  "root_cause": "Passing a nil resync callback to Merge prevents retrying when a concurrent purge deletes a shared block.",
+  "example": "syncDocumentAndMerge calls p.db.Merge(ctx, evt, nil), so a purged shared block causes merge failure without retry.",
+  "fix_example": "Pass the DAG resync callback to `Merge` so missing blocks trigger a retry.",
+  "trap": "Block purging cannot run concurrently with document sync.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sourcenetwork/defradb",
+    "pr_number": 5384,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tzdybal (unknown); verbatim comment not stored. Source: https://github.com/sourcenetwork/defradb/pull/5384#discussion_r4962570403 at internal/db/p2p/sync_doc.go:262.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

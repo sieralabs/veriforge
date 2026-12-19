@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-discards-normalized-return-value",
+  "bank": "production",
+  "language": "Python",
+  "class": "validation-discards-normalized-return-value",
+  "category": "api-contract",
+  "trigger": "Validator normalizes input type and returns it, but caller ignores return value",
+  "guard_missing": "Normalized return value is not assigned back to the field",
+  "root_cause": "Validator returns a normalized int, but the caller discards it, leaving non-JSON-serializable types.",
+  "example": "Calling parse_int(self.size) without assigning the result leaves numpy.int64 unnormalized, breaking JSON serialization",
+  "fix_example": "self.train_batch_size = parse_positive_train_batch_size(self.train_batch_size, self.id)",
+  "trap": "The validator mutates the object in place or only checks validity without converting types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3089,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3089#discussion_r3790963626 at simpletuner/helpers/data_backend/config/image.py:373.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

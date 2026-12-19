@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonunique-slug-as-selection-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nonunique-slug-as-selection-key",
+  "category": "ui-state",
+  "trigger": "Multiple custom items share a slug used as the selection component value",
+  "guard_missing": "Use a unique identifier such as item ID for the selection value",
+  "root_cause": "Selection component uses non-unique slug as option value, causing ambiguous highlighting and wrong initial selection.",
+  "example": "Two custom models share one slug, so highlighting and initialValue match the wrong option",
+  "fix_example": "value: item.isCustom ? item.id : item.slug",
+  "trap": "Slugs are enforced unique across both built-in and custom items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PaperDebugger/paperdebugger",
+    "pr_number": 150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/PaperDebugger/paperdebugger/pull/150#discussion_r3038354745 at webapp/_webapp/src/views/chat/footer/toolbar/model-selection.tsx:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

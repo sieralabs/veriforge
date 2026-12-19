@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-default-object-leaves-undefined-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-default-object-leaves-undefined-field",
+  "category": "api-contract",
+  "trigger": "Initializer assigns a partial default object, leaving downstream-read fields undefined.",
+  "guard_missing": "Initialize all fields read downstream or omit them when undefined.",
+  "root_cause": "Initializer assigns a partial default object, leaving required fields undefined during downstream request serialization.",
+  "example": "Defaulting config to { voice: 'a' } leaves config.version undefined, producing ?version=undefined in URLs.",
+  "fix_example": "config = { voice: \"default\", version: \"v1\", customvoice: false }",
+  "trap": "Downstream callers default or omit undefined fields before serialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kwaroran/Risuai",
+    "pr_number": 1403,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/kwaroran/Risuai/pull/1403#discussion_r3106941865 at src/ts/process/tts.ts:450.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

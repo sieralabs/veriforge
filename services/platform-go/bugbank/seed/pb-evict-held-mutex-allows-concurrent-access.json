@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-evict-held-mutex-allows-concurrent-access",
+  "bank": "production",
+  "language": "Rust",
+  "class": "evict-held-mutex-allows-concurrent-access",
+  "category": "concurrency",
+  "trigger": "Removing a keyed mutex from a map while held lets new callers create a duplicate mutex.",
+  "guard_missing": "Only remove the map entry when try_lock succeeds or no holder exists.",
+  "root_cause": "Removing a keyed mutex from a map while held lets new callers create a duplicate mutex.",
+  "example": "A crawler removes a domain mutex while a task holds it, allowing a second task to crawl concurrently.",
+  "fix_example": "map.remove_if(key, |m| m.try_lock().is_ok())",
+  "trap": "When the removed mutex is never re-created or concurrent access is safe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mwmbl/mwmbl",
+    "pr_number": 645,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daoudclarke (AGPL-3.0); verbatim comment not stored. Source: https://github.com/mwmbl/mwmbl/pull/645#discussion_r4655084790 at rust/crawler/src/url_queue.rs:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

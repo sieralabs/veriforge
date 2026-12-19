@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-one-sided-window-allows-stale-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "one-sided-window-allows-stale-items",
+  "category": "concurrency",
+  "trigger": "Tip-window filter only checks the upper bound, letting far-behind stale items pass",
+  "guard_missing": "Enforce both upper and lower bounds around the current head",
+  "root_cause": "Tip-window filter checks only the upper bound, letting far-behind stale blocks trigger fast retries.",
+  "example": "scheduleFastRetry rejects blocks ahead of head+window but retries blocks far behind head",
+  "fix_example": "Enforce both upper and lower bounds around the current head.",
+  "trap": "Stale items behind the window are intentionally eligible for fast retry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dominant-strategies/go-quai",
+    "pr_number": 2745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/dominant-strategies/go-quai/pull/2745#discussion_r4126229180 at core/core.go:487.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-csrf-bypass-on-unvalidated-api-key-header",
+  "bank": "production",
+  "language": "Python",
+  "class": "csrf-bypass-on-unvalidated-api-key-header",
+  "category": "security",
+  "trigger": "Request includes an unvalidated API key header alongside a valid session cookie.",
+  "guard_missing": "Middleware does not validate the API key or check for session cookie absence.",
+  "root_cause": "Middleware disables CSRF checks based solely on unvalidated API-key header presence, allowing CSRF on session requests.",
+  "example": "Middleware disables CSRF checks whenever X-API-Key header is present, allowing session-authenticated CSRF bypass.",
+  "fix_example": "Validate the API key or require no session cookie before disabling CSRF enforcement.",
+  "trap": "Not a bug when middleware validates the API key or rejects session cookies.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seanmorley15/AdventureLog",
+    "pr_number": 1094,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seanmorley15/AdventureLog/pull/1094#discussion_r3034923238 at backend/server/adventures/middleware.py:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python",
+      "http-header-trust"
+    ]
+  }
+}

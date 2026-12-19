@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-short-page-stops-cursor-pagination",
+  "bank": "production",
+  "language": "Rust",
+  "class": "short-page-stops-cursor-pagination",
+  "category": "api-contract",
+  "trigger": "A paginated fetcher stops when a page has fewer items than requested, ignoring the next cursor.",
+  "guard_missing": "Continue fetching pages until the API omits the continuation token or next link.",
+  "root_cause": "Pagination stops on a short page instead of checking whether the API returned a continuation link.",
+  "example": "An inbox sync stops after receiving a short page even though the response includes a next-page link.",
+  "fix_example": "while let Some(next) = page.next_link { page = fetch_page(next).await?; }",
+  "trap": "The API guarantees that a short page never has a continuation token.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 75,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DavidSantosCvT (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/75#discussion_r4331058025 at sync/src/read_inbox.rs:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

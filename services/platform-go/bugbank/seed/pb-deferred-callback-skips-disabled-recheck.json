@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-callback-skips-disabled-recheck",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deferred-callback-skips-disabled-recheck",
+  "category": "ui-state",
+  "trigger": "A deferred animation-frame callback opens a component after disabled turned true.",
+  "guard_missing": "Re-check latest disabled state via ref or cancel the pending frame on disable.",
+  "root_cause": "Deferred animation-frame callback opens component without re-checking whether disabled became true meanwhile.",
+  "example": "Tooltip schedules focus check via requestAnimationFrame, then disabled becomes true before frame fires.",
+  "fix_example": "Read latest disabled state from a ref in callback or cancel frame when disabled turns true.",
+  "trap": "Disabled state is immutable or the pending frame is cancelled in an effect.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Nexus-Mods/Vortex",
+    "pr_number": 25191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by r1chm8 (GPL-3.0); verbatim comment not stored. Source: https://github.com/Nexus-Mods/Vortex/pull/25191#discussion_r4948751678 at src/renderer/src/ui/components/tooltip/Tooltip.tsx:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

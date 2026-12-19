@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-set-diff-authz-ignores-order-change",
+  "bank": "production",
+  "language": "Go",
+  "class": "set-diff-authz-ignores-order-change",
+  "category": "security",
+  "trigger": "Authz checks only set differences while persisting caller-supplied list order",
+  "guard_missing": "Preserve existing order for protected items or authorize reordering",
+  "root_cause": "Authz checks set differences of role IDs while persisting caller-supplied order",
+  "example": "Caller reorders existing roles without ID changes, altering last-wins permission evaluation",
+  "fix_example": "Preserve existing order for protected items or authorize reordering when order-dependent",
+  "trap": "Not a bug when permission evaluation is order-independent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pydio/cells",
+    "pr_number": 1056,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/pydio/cells/pull/1056#discussion_r4859803208 at idm/user/rest/rest.go:768.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

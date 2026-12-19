@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-extension-check-omits-resolved-target",
+  "bank": "production",
+  "language": "Python",
+  "class": "symlink-extension-check-omits-resolved-target",
+  "category": "security",
+  "trigger": "A file endpoint validates the requested symlink extension without checking the resolved target extension.",
+  "guard_missing": "Validate the extension of both the requested path and its resolved symlink target.",
+  "root_cause": "Extension check validates the requested symlink name without checking the resolved target path extension.",
+  "example": "A symlink named alias.jpg pointing to a config file passes .jpg validation and leaks secrets.",
+  "fix_example": "Validate extensions on both the requested path and os.path.realpath(path).",
+  "trap": "When symlinks are already rejected or resolved outside the allowed directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "motioneye-project/motioneye",
+    "pr_number": 3577,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/motioneye-project/motioneye/pull/3577#discussion_r4723463612 at motioneye/mediafiles.py:782.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

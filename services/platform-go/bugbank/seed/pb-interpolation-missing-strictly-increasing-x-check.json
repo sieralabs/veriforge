@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interpolation-missing-strictly-increasing-x-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "interpolation-missing-strictly-increasing-x-check",
+  "category": "api-contract",
+  "trigger": "Input x-coordinates contain duplicate adjacent values within endpoint bounds",
+  "guard_missing": "Reject inputs where adjacent x values are not strictly increasing",
+  "root_cause": "Interpolation allows duplicate adjacent x-coordinates, producing zero-width intervals and NaN outputs.",
+  "example": "Fritsch-Carlson interpolation divides by x[1] - x[0] when scores tie, returning Some(NaN) instead of None.",
+  "fix_example": "if xs.windows(2).any(|w| w[1] <= w[0]) { return None }",
+  "trap": "Caller deduplicates or strictly orders x-coordinates before calling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-av/Av1an",
+    "pr_number": 1260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shssoichiro (GPL-3.0); verbatim comment not stored. Source: https://github.com/rust-av/Av1an/pull/1260#discussion_r3799978160 at av1an-core/src/interpol.rs:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-cleanup-leaks-created-named-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-cleanup-leaks-created-named-resource",
+  "category": "resource-lifecycle",
+  "trigger": "A multi-step setup creates a named resource, fails later, and only cleans up secondary files.",
+  "guard_missing": "Removing the created named resource on subsequent step failure to prevent name conflicts.",
+  "root_cause": "When container startup fails, only the security file is removed, leaking the fixed-name container.",
+  "example": "ContainerStart fails and removes the security file, but leaves the fixed-name container behind.",
+  "fix_example": "Remove the created container alongside the security file when `ContainerStart` fails.",
+  "trap": "Created resource uses unique generated names and is garbage-collected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "synfinatic/aws-sso-cli",
+    "pr_number": 1394,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/synfinatic/aws-sso-cli/pull/1394#discussion_r3338776994 at cmd/aws-sso/ecs_docker_cmd.go:170. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/synfinatic/aws-sso-cli/pull/1394#discussion_r3338776981 at cmd/aws-sso/ecs_docker_cmd.go:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

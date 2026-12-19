@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-auth-per-user-lock-starvation",
+  "bank": "production",
+  "language": "Python",
+  "class": "pre-auth-per-user-lock-starvation",
+  "category": "security",
+  "trigger": "An unauthenticated caller submits repeated failed logins using a target user identifier.",
+  "guard_missing": "Acquire per-user locks only after authentication or rate-limit unauthenticated attempts.",
+  "root_cause": "Acquiring per-user lock before credential verification lets attackers starve victim logins.",
+  "example": "Locking on submitted email before password verification lets an attacker block that user.",
+  "fix_example": "if not verify_credentials(user, password): return unauthorized(); with lock(user): sync_account(user)",
+  "trap": "Locking happens after credentials are verified or uses a short non-blocking check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/openlibrary",
+    "pr_number": 14441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by openlibrary-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/internetarchive/openlibrary/pull/14441#discussion_r4970069755 at openlibrary/fastapi/account.py:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

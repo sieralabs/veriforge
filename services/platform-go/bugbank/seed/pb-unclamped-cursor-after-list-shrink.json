@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclamped-cursor-after-list-shrink",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclamped-cursor-after-list-shrink",
+  "category": "ui-state",
+  "trigger": "Filtering shrinks a displayed list without clamping the cursor index to the new length.",
+  "guard_missing": "Clamp the cursor to the valid index range of the filtered list.",
+  "root_cause": "Commenting out cursor clamping leaves the cursor index out of bounds after filtering shrinks the list.",
+  "example": "After filtering removes items, the cursor stays out of bounds, breaking keyboard navigation and scroll percentages.",
+  "fix_example": "if cursor >= len(items) { cursor = max(0, len(items)-1) }",
+  "trap": "Filtering always resets the cursor to zero before updating the list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neur0map/glazepkg",
+    "pr_number": 59,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/neur0map/glazepkg/pull/59#discussion_r3254918053 at internal/ui/app.go:1456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

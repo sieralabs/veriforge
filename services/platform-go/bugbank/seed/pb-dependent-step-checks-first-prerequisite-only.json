@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dependent-step-checks-first-prerequisite-only",
+  "bank": "production",
+  "language": "Python",
+  "class": "dependent-step-checks-first-prerequisite-only",
+  "category": "data-integrity",
+  "trigger": "A dependent sync step runs when secondary prerequisite queries failed.",
+  "guard_missing": "Check that no prerequisite outcome failed instead of checking only outcomes[0].",
+  "root_cause": "Dependent sync step checks only outcomes[0], running even when secondary prerequisite queries failed.",
+  "example": "Token transfer sync checks only txlist outcome, missing internal-tx failures and marking range synced.",
+  "fix_example": "Gate the dependent step on RangeQueryOutcome.FAILED in outcomes rather than checking outcomes[0].",
+  "trap": "Only the first prerequisite query populates data needed by the dependent step.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rotki/rotki",
+    "pr_number": 13926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yabirgb (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rotki/rotki/pull/13926#discussion_r4976809099 at rotkehlchen/chain/evm/transactions.py:425.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-empty-fallback-defeated-by-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "sql-empty-fallback-defeated-by-default",
+  "category": "data-integrity",
+  "trigger": "An upsert SQL CASE checks for empty string to preserve existing column values",
+  "guard_missing": "Upstream normalization always supplies a non-empty placeholder like `{}` instead of empty string",
+  "root_cause": "Upsert SQL CASE checks for empty string, but upstream normalization always supplies non-empty defaults.",
+  "example": "Checking `excluded.col <> \"\"` never falls back because normalization always writes `\"{}\"`",
+  "fix_example": "Pass empty string when data is absent or match the placeholder in SQL.",
+  "trap": "Upstream normalization actually emits empty string or NULL when input is absent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "luskaner/ageServer",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luskaner (AGPL-3.0); verbatim comment not stored. Source: https://github.com/luskaner/ageServer/pull/687#discussion_r4446297539 at server/internal/models/matchHistory.go:439.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

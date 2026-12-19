@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-min-with-zero-sentinel-discards-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "min-with-zero-sentinel-discards-value",
+  "category": "data-integrity",
+  "trigger": "Taking min(x, y) when y uses zero as an absent or caught-up sentinel",
+  "guard_missing": "Ignore zero sentinel values before taking the minimum with an existing bound",
+  "root_cause": "Taking `min(h, lowestUnsealed)` when `0` is a caught-up sentinel discards `h` and drops replay debt.",
+  "example": "When a scan returns 0 for caught-up state, min(h, 0) discards h and drops debt",
+  "fix_example": "Ignore zero sentinel values before taking the minimum with `h`.",
+  "trap": "Zero is a valid domain value rather than an absent sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPolygon/bor",
+    "pr_number": 2700,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/0xPolygon/bor/pull/2700#discussion_r4977256718 at eth/sequencer/buildstart.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-supplied-metadata-bypasses-authz",
+  "bank": "production",
+  "language": "Go",
+  "class": "client-supplied-metadata-bypasses-authz",
+  "category": "security",
+  "trigger": "Authz and persistence use client-supplied metadata on existing referenced entities",
+  "guard_missing": "Overwrite submitted metadata with trusted server values before authz",
+  "root_cause": "Authz trusts client-supplied metadata on existing entities, letting callers forge attributes",
+  "example": "Caller keeps protected role UUID but forges AutoApplies to bypass checks",
+  "fix_example": "Overwrite submitted entity metadata with server-side values before authz and persistence",
+  "trap": "Not a bug when referenced entity fields are immutable or ignored",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pydio/cells",
+    "pr_number": 1056,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/pydio/cells/pull/1056#discussion_r4859803289 at idm/user/rest/rest.go:768.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-count-invariant-assertion",
+  "bank": "production",
+  "language": "Python",
+  "class": "early-return-skips-count-invariant-assertion",
+  "category": "api-contract",
+  "trigger": "A parser returns early when expected count is zero before asserting actual count",
+  "guard_missing": "No assertion verifies the reported count equals zero before returning early",
+  "root_cause": "Returning early when expected count is zero skips asserting that reported count is also zero.",
+  "example": "Returning early when `expected == 0` skips `assert actual == expected`, hiding unexpected non-zero counts",
+  "fix_example": "Assert channel_count == 0 before returning early when expected count is zero.",
+  "trap": "Zero expected count intentionally means the payload field is unused or garbage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "liquidctl/liquidctl",
+    "pr_number": 882,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/liquidctl/liquidctl/pull/882#discussion_r3037291104 at liquidctl/driver/kraken3.py:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

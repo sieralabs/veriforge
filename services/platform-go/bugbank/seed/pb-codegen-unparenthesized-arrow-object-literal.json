@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-codegen-unparenthesized-arrow-object-literal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "codegen-unparenthesized-arrow-object-literal",
+  "category": "api-contract",
+  "trigger": "Code generator emits an arrow function returning an unparenthesized object literal expression.",
+  "guard_missing": "Wrap the generated arrow expression body in parentheses so braces parse as an object.",
+  "root_cause": "Emitting unparenthesized object literals as arrow bodies parses braces as a block with labels.",
+  "example": "Compiling `{ a: x }` into `() => {a: x}` creates a labeled block.",
+  "fix_example": "Wrap generated arrow expression bodies in parentheses: `() => (${expr})`.",
+  "trap": "Generated body is intentionally a block statement with an explicit return.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "odoo/owl",
+    "pr_number": 2032,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexkuhn (NOASSERTION); verbatim comment not stored. Source: https://github.com/odoo/owl/pull/2032#discussion_r4487005738 at packages/owl-compiler/src/code_generator.ts:1186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

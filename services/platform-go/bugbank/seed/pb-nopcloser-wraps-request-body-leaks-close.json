@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nopcloser-wraps-request-body-leaks-close",
+  "bank": "production",
+  "language": "Go",
+  "class": "nopcloser-wraps-request-body-leaks-close",
+  "category": "resource-lifecycle",
+  "trigger": "Middleware replaces a request body with io.NopCloser wrapping io.MultiReader over the original body",
+  "guard_missing": "Closing the original request body or forwarding Close to it",
+  "root_cause": "Wrapping r.Body in io.NopCloser makes Close a no-op, leaking the original request body.",
+  "example": "An HTTP middleware peeks at the body and assigns io.NopCloser(io.MultiReader(buf, r.Body)), leaking connections",
+  "fix_example": "Read and close the original body before assigning io.NopCloser, or forward Close to it.",
+  "trap": "The original body is fully read and closed before assigning io.NopCloser(bytes.NewReader(buf)).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/chronograf",
+    "pr_number": 6191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/influxdata/chronograf/pull/6191#discussion_r2994264468 at server/helpers.go:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

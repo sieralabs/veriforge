@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clear-state-skips-metadata-reset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clear-state-skips-metadata-reset",
+  "category": "ui-state",
+  "trigger": "Playback state is cleared by updating status while skipping metadata and timeline reset.",
+  "guard_missing": "Missing explicit clear of displayed metadata and timeline properties when state becomes cleared.",
+  "root_cause": "Setting playback status to Stopped when cleared without resetting metadata and timeline leaves stale UI.",
+  "example": "Stopping media player sets playback status to Stopped but leaves previous thumbnail and timeline visible.",
+  "fix_example": "Call `ClearAll()` and reset timeline properties whenever the cleared state is entered.",
+  "trap": "Not a bug if the UI hides or ignores metadata when playback status is Stopped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kopuz-org/kopuz",
+    "pr_number": 1270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UMCEKO (EUPL-1.2); verbatim comment not stored. Source: https://github.com/Kopuz-org/kopuz/pull/1270#discussion_r4961264568 at daemon/player/src/systemint/windows.rs:648.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

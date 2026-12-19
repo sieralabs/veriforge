@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recoverable-device-error-propagated-fatal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "recoverable-device-error-propagated-fatal",
+  "category": "error-handling",
+  "trigger": "A device start call returns a transient xrun or recovery error during stream startup.",
+  "guard_missing": "No retry or re-prepare handler intercepts the recoverable error before propagating it.",
+  "root_cause": "Propagating transient EPIPE from pcmdevice.start() aborts capture loops instead of letting recovery retry.",
+  "example": "Calling pcm.start()? propagates EPIPE from a recovering device and aborts both capture loops.",
+  "fix_example": "Intercept EPIPE on start() to re-prepare or retry rather than returning a fatal error.",
+  "trap": "The error is unrecoverable hardware disconnection rather than a transient recovery state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HEnquist/camilladsp",
+    "pr_number": 557,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/HEnquist/camilladsp/pull/557#discussion_r4272282729 at src/alsa_backend/utils.rs:346.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

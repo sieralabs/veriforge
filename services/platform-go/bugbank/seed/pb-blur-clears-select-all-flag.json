@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blur-clears-select-all-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "blur-clears-select-all-flag",
+  "category": "ui-state",
+  "trigger": "User selects all then switches windows, firing blur and resetting the select-all flag",
+  "guard_missing": "Copy handler relies on mutable flag instead of inspecting actual DOM selection state",
+  "root_cause": "Tracking select-all in a boolean cleared on window blur desyncs copy behavior from the visible DOM selection.",
+  "example": "A virtualized list tracks select-all in a boolean cleared on blur, breaking copy after alt-tab",
+  "fix_example": "Inspect the actual DOM selection range in the copy handler instead of relying on a mutable flag.",
+  "trap": "Not a bug if blur intentionally clears the selection in the DOM as well.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arduino/arduino-ide",
+    "pr_number": 2936,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by giacomocusinato (AGPL-3.0); verbatim comment not stored. Source: https://github.com/arduino/arduino-ide/pull/2936#discussion_r4295192274 at arduino-ide-extension/src/browser/serial/monitor/serial-monitor-send-output.tsx:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

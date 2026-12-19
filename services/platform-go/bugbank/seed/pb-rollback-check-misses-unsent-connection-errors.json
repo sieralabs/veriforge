@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rollback-check-misses-unsent-connection-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "rollback-check-misses-unsent-connection-errors",
+  "category": "error-handling",
+  "trigger": "Directory creation fails with dial or connection error before reaching database",
+  "guard_missing": "Rollback predicate omits transport connection errors and server refusal statuses",
+  "root_cause": "Rollback predicate only checks encoding errors, missing dial failures and server refusal statuses.",
+  "example": "ShouldRollbackDirectoryCreate returns false on 503 no_couch dial failure, leaving orphaned folder.",
+  "fix_example": "Include transport connection errors and 4xx/5xx refusal statuses in the rollback predicate.",
+  "trap": "Caller treats 503 as ambiguous and intentionally avoids rollback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linagora/cozy-stack",
+    "pr_number": 5707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shepilov (AGPL-3.0); verbatim comment not stored. Source: https://github.com/linagora/cozy-stack/pull/5707#discussion_r4978389645 at model/vfs/couchdb_indexer.go:364.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

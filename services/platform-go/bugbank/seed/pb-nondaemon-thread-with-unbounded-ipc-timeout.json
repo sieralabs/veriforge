@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nondaemon-thread-with-unbounded-ipc-timeout",
+  "bank": "production",
+  "language": "Python",
+  "class": "nondaemon-thread-with-unbounded-ipc-timeout",
+  "category": "resource-lifecycle",
+  "trigger": "Session D-Bus service hangs during an indefinite-timeout call in a non-daemon thread.",
+  "guard_missing": "Use a bounded IPC timeout or daemon/cancellable worker so shutdown cannot hang.",
+  "root_cause": "A non-daemon worker thread executes an unbounded-timeout IPC call, blocking process exit if the service hangs.",
+  "example": "A non-daemon thread makes a D-Bus call with timeout=-1, blocking exit if the service stalls.",
+  "fix_example": "Use a bounded IPC timeout or a daemon/cancellable worker thread so shutdown cannot hang.",
+  "trap": "Worker must complete before exit and IPC service is guaranteed responsive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "slgobinath/safeeyes",
+    "pr_number": 928,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/slgobinath/safeeyes/pull/928#discussion_r4790628273 at safeeyes/plugins/screensaver/plugin.py:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

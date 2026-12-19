@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-backup-file-not-synced-before-modify",
+  "bank": "production",
+  "language": "Go",
+  "class": "backup-file-not-synced-before-modify",
+  "category": "data-integrity",
+  "trigger": "A backup file is copied without fsync before modifying the primary file",
+  "guard_missing": "No `Sync()` call flushes backup data to disk before primary mutation",
+  "root_cause": "Backup file is copied without fsync before primary mutation, risking a truncated backup on crash.",
+  "example": "Copying `hosts` to `hosts.bak` without `Sync()` risks a zero-byte backup on crash",
+  "fix_example": "Call File.Sync() on the backup file before modifying the primary file.",
+  "trap": "The backup is ephemeral and durability across power loss is not required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "luskaner/ageServer",
+    "pr_number": 687,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luskaner (AGPL-3.0); verbatim comment not stored. Source: https://github.com/luskaner/ageServer/pull/687#discussion_r4446297460 at common/hosts/hosts.go:424.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

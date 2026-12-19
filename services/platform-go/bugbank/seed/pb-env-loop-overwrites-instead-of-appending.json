@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-loop-overwrites-instead-of-appending",
+  "bank": "production",
+  "language": "Go",
+  "class": "env-loop-overwrites-instead-of-appending",
+  "category": "data-integrity",
+  "trigger": "A loop over environment overrides assigns append(os.Environ(), kv) to cmd.Env each iteration.",
+  "guard_missing": "Initialize cmd.Env once before the loop and append each entry to cmd.Env.",
+  "root_cause": "Loop assigns append(os.Environ(), kv) to cmd.Env each iteration, overwriting previously added environment variables.",
+  "example": "Setting multiple variables in a map leaves only the final iteration's variable in cmd.Env.",
+  "fix_example": "Initialize cmd.Env = os.Environ() once before the loop and append each entry to cmd.Env.",
+  "trap": "When the override map has at most one entry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nix-community/nixos-cli",
+    "pr_number": 193,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by water-sucks (GPL-3.0); verbatim comment not stored. Source: https://github.com/nix-community/nixos-cli/pull/193#discussion_r2838590453 at internal/configuration/legacy.go:154. Merged near-duplicate pattern: Generalized pattern from public PR review comment by water-sucks (GPL-3.0); verbatim comment not stored. Source: https://github.com/nix-community/nixos-cli/pull/193#discussion_r2838589826 at internal/configuration/flake.go:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

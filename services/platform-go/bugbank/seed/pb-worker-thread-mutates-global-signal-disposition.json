@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-worker-thread-mutates-global-signal-disposition",
+  "bank": "production",
+  "language": "Rust",
+  "class": "worker-thread-mutates-global-signal-disposition",
+  "category": "concurrency",
+  "trigger": "A spawned worker thread sets a process-wide signal handler and can be detached.",
+  "guard_missing": "Configure process-wide signal disposition only on the main thread with guaranteed restoration.",
+  "root_cause": "A detached worker thread mutates process-wide SIGCHLD disposition, racing with main-thread signal restoration.",
+  "example": "A background thread calls libc::signal(SIGCHLD, SIG_DFL) after its JoinHandle is dropped.",
+  "fix_example": "Configure process-wide signal disposition only on the main thread with guaranteed restoration.",
+  "trap": "The worker thread is always joined before the main thread restores signals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HalFrgrd/flyline",
+    "pr_number": 726,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/HalFrgrd/flyline/pull/726#discussion_r3424006035 at src/app/mod.rs:1411.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

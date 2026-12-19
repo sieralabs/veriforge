@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scientific-notation-formatting-truncates-exact-digits",
+  "bank": "production",
+  "language": "Go",
+  "class": "scientific-notation-formatting-truncates-exact-digits",
+  "category": "data-integrity",
+  "trigger": "Large fixed-point values formatted with float-style formatter before exact parsing",
+  "guard_missing": "Convert fixed-point integers directly or format without scientific notation",
+  "root_cause": "FormatString switches large fixed-point values to scientific notation, truncating lower digits",
+  "example": "FormatString(8) turns 12345678901234560 into 1.23456789e16 before big.Rat parsing",
+  "fix_example": "Convert fixed-point integers directly or format without scientific notation",
+  "trap": "Not a bug if formatter preserves all digits for all magnitudes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9s/bbgo",
+    "pr_number": 2900,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/c9s/bbgo/pull/2900#discussion_r4941894047 at pkg/strategy/autoborrow/interest_budget_repay.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

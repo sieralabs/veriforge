@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preference-guard-skips-state-update",
+  "bank": "production",
+  "language": "Python",
+  "class": "preference-guard-skips-state-update",
+  "category": "ui-state",
+  "trigger": "Opt-out preference guard returns early from update handler before recomputing shared state.",
+  "guard_missing": "Gate only automatic notification display rather than skipping underlying state update.",
+  "root_cause": "Returning early when auto-warnings are disabled skips recomputing warnings for manual views.",
+  "example": "Returning early in change listener when auto-warnings are disabled leaves manual views stale.",
+  "fix_example": "Always recompute warnings in _onChanged and gate only automatic popup display.",
+  "trap": "Not a bug when the feature is disabled with no manual trigger.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ultimaker/Cura",
+    "pr_number": 21952,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/Ultimaker/Cura/pull/21952#discussion_r4784928232 at plugins/ModelChecker/ModelChecker.py:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-batch-timestamp-suppresses-retry-freshness",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-batch-timestamp-suppresses-retry-freshness",
+  "category": "data-integrity",
+  "trigger": "A partially successful batch writes completed rows with fresh timestamps",
+  "guard_missing": "Preserve prior freshness timestamp or schedule shorter retry when batch fails",
+  "root_cause": "Writing completed rows with fresh timestamps makes the newest-row freshness check skip retrying failed batch items.",
+  "example": "Freshness check reads newest row timestamp, skipping retry of failed batch items for seven days",
+  "fix_example": "Preserve the prior freshness timestamp or schedule a shorter retry when a batch partially fails.",
+  "trap": "Freshness is tracked per-row or failed items are retried independently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rotki/rotki",
+    "pr_number": 13921,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yabirgb (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rotki/rotki/pull/13921#discussion_r4976080097 at rotkehlchen/chain/sonic/modules/beets/discovery.py:196.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

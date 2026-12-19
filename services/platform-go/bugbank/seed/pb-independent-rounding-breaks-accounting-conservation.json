@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-independent-rounding-breaks-accounting-conservation",
+  "bank": "production",
+  "language": "Go",
+  "class": "independent-rounding-breaks-accounting-conservation",
+  "category": "data-integrity",
+  "trigger": "Fee components and total converted independently via integer division before refund",
+  "guard_missing": "Derive one component or refund from converted values to conserve totals",
+  "root_cause": "Independent integer division of fees and total loses remainders, breaking conservation",
+  "example": "Converting tip, base, total separately via FromBase loses remainder, unbalancing debit",
+  "fix_example": "Convert components first, then compute total or refund from converted values",
+  "trap": "Not a bug when conversion is exact without truncation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "celo-org/celo-blockchain",
+    "pr_number": 2278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karlb (LGPL-3.0); verbatim comment not stored. Source: https://github.com/celo-org/celo-blockchain/pull/2278#discussion_r1531868476 at core/state_transition.go:605.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

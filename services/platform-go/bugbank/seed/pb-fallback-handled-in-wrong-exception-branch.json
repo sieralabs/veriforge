@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-handled-in-wrong-exception-branch",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-handled-in-wrong-exception-branch",
+  "category": "error-handling",
+  "trigger": "DNS timeout fallback is placed in server-error except block instead of connection-error block",
+  "guard_missing": "No DNS fallback check in connection-error exception handler",
+  "root_cause": "DNS resolution fallback runs only in server-error branch, missing connection-error DNS timeouts.",
+  "example": "Retry loop checks DNS errors only in HTTP-response exceptions, missing connection timeouts",
+  "fix_example": "Check is_dns_resolution_problem(e) and call patch_dns_resolution() inside NodeConnectionError handler.",
+  "trap": "Underlying HTTP client wraps DNS timeouts in the caught server-error exception.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WebODM/WebODM",
+    "pr_number": 1948,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/WebODM/WebODM/pull/1948#discussion_r3295153275 at app/models/task.py:964.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

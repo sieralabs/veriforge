@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-debug-flag-strips-runtime-debug-logging",
+  "bank": "production",
+  "language": "Python",
+  "class": "debug-flag-strips-runtime-debug-logging",
+  "category": "error-handling",
+  "trigger": "Runtime debug logging is gated behind __debug__ in addition to logger level",
+  "guard_missing": "Rely only on logger level check without __debug__ guard",
+  "root_cause": "Gating runtime debug logging behind `__debug__` strips API logs in optimized builds even when DEBUG is enabled.",
+  "example": "Running under PYTHONOPTIMIZE disables debug API logs even when user enables DEBUG logging",
+  "fix_example": "Gate debug logging only on logger level checks rather than Python `__debug__`.",
+  "trap": "Not a bug when debug logs are intentionally stripped from optimized production builds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rotki/rotki",
+    "pr_number": 13905,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kelsos (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rotki/rotki/pull/13905#discussion_r4948992234 at rotkehlchen/api/server.py:736.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

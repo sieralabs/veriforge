@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-length-cast-truncates-wire-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "length-cast-truncates-wire-prefix",
+  "category": "api-contract",
+  "trigger": "Casting a slice or string length directly to u8 when encoding a wire prefix.",
+  "guard_missing": "Bounds check ensuring the length fits within u8::MAX before casting.",
+  "root_cause": "Casting a domain length directly to u8 silently truncates values over 255 into an invalid wire length prefix.",
+  "example": "out.push(domain.len() as u8) silently truncates a 300-byte domain to 44 bytes.",
+  "fix_example": "Validate that domain.len() <= u8::MAX and return an error before casting to u8.",
+  "trap": "Not a bug if constructor invariants guarantee length <= 255 and direct construction is impossible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "daeuniverse/honk",
+    "pr_number": 119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/daeuniverse/honk/pull/119#discussion_r3910300275 at crates/honk-outbound/src/proxy/addr.rs:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

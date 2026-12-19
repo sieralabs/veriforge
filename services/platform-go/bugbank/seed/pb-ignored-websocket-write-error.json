@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-websocket-write-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-websocket-write-error",
+  "category": "error-handling",
+  "trigger": "A helper calls ws.WriteMessage without checking or logging the returned error.",
+  "guard_missing": "Check the error returned by WriteMessage and log or propagate the failure.",
+  "root_cause": "Helper calls ws.WriteMessage without checking or logging the returned error.",
+  "example": "sendCalleeOfflineMessage calls ws.WriteMessage(TextMessage, msg) without capturing err, silently dropping offline notices.",
+  "fix_example": "Check the error returned by ws.WriteMessage and log it via ctx.Logger().",
+  "trap": "The connection is already closing and write errors are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gethopp/hopp",
+    "pr_number": 371,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/gethopp/hopp/pull/371#discussion_r3678014890 at backend/internal/handlers/websocketHandlers.go:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

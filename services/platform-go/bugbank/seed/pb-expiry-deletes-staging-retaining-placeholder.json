@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expiry-deletes-staging-retaining-placeholder",
+  "bank": "production",
+  "language": "Go",
+  "class": "expiry-deletes-staging-retaining-placeholder",
+  "category": "data-integrity",
+  "trigger": "Lease expires during write, deleting staging file while placeholder remains published.",
+  "guard_missing": "Reclaim or expiry must remove the placeholder or preserve staging until reclaim.",
+  "root_cause": "Lease expiry deletes staging while placeholder remains published, causing client reclaim to lose staged writes.",
+  "example": "Lease expiry discards staged data, then client reconnects and reclaims an empty file.",
+  "fix_example": "Remove the published placeholder on lease expiry or preserve staging data until reclaim completes.",
+  "trap": "Not a bug if expired leases always invalidate the placeholder and fail reclaim.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "XTXMarkets/ternfs",
+    "pr_number": 173,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevephodgson (unknown); verbatim comment not stored. Source: https://github.com/XTXMarkets/ternfs/pull/173#discussion_r4045893761 at go/nfsd/server.go:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-from-raw-leaks-heap-allocation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "removed-from-raw-leaks-heap-allocation",
+  "category": "resource-lifecycle",
+  "trigger": "Removing a Box::from_raw call on an error or else branch skips dropping the allocation",
+  "guard_missing": "No ownership reclamation or drop call frees the raw pointer on that path",
+  "root_cause": "Removing Box::from_raw(cbr) on the else branch skips reclaiming and dropping the heap-allocated callback.",
+  "example": "Deleting Box::from_raw(ptr) to silence an unused-value warning leaks the heap allocation",
+  "fix_example": "Reclaim and drop the raw pointer with let _ = Box::from_raw(ptr); on the else branch.",
+  "trap": "Ownership of the raw pointer was already transferred or freed elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "servo/core-foundation-rs",
+    "pr_number": 581,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jdm (NOASSERTION); verbatim comment not stored. Source: https://github.com/servo/core-foundation-rs/pull/581#discussion_r1220494239 at core-graphics/src/event.rs:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

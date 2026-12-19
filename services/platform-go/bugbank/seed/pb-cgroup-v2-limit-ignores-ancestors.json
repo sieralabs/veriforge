@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cgroup-v2-limit-ignores-ancestors",
+  "bank": "production",
+  "language": "Python",
+  "class": "cgroup-v2-limit-ignores-ancestors",
+  "category": "resource-lifecycle",
+  "trigger": "Process runs in an unlimited leaf cgroup under a memory-capped parent slice",
+  "guard_missing": "Walking ancestor cgroup memory.max files up to root and taking the minimum",
+  "root_cause": "Reading only leaf cgroup memory.max ignores tighter memory caps on ancestor cgroups.",
+  "example": "Reading only leaf memory.max returns max even when parent slice caps 200 MiB",
+  "fix_example": "Walk ancestor cgroup memory.max files up to root and return the minimum finite limit.",
+  "trap": "Container runtime mounts only the leaf cgroup without ancestor limits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fatihak/InkyPi",
+    "pr_number": 809,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/fatihak/InkyPi/pull/809#discussion_r4540641827 at src/utils/image_loader.py:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

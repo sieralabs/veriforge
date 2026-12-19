@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-oserror-swallows-directory-creation-errors",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-oserror-swallows-directory-creation-errors",
+  "category": "error-handling",
+  "trigger": "Wrapping `os.makedirs(..., exist_ok=True)` in `except OSError: pass` to ignore existing directories.",
+  "guard_missing": "Catch only `FileExistsError` or rely on `exist_ok=True` so I/O errors propagate.",
+  "root_cause": "Catching broad OSError around os.makedirs silently swallows permission and I/O failures.",
+  "example": "`try: os.makedirs(path, exist_ok=True)` with `except OSError: pass` ignores `PermissionError`.",
+  "fix_example": "Remove broad OSError catch and rely on exist_ok=True or catch only FileExistsError.",
+  "trap": "Directory creation is best-effort and callers handle missing directories.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jjjake/internetarchive",
+    "pr_number": 716,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/jjjake/internetarchive/pull/716#discussion_r2351257834 at internetarchive/files.py:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

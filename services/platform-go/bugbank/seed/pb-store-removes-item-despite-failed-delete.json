@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-store-removes-item-despite-failed-delete",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "store-removes-item-despite-failed-delete",
+  "category": "ui-state",
+  "trigger": "State store removes item locally after calling a delete API that swallows errors",
+  "guard_missing": "No success check or exception propagation before updating local store state",
+  "root_cause": "Updating local store state unconditionally after a delete call that swallows errors desynchronizes UI from backend.",
+  "example": "Failed DELETE request still filters the item out of the UI store",
+  "fix_example": "Have the delete API throw or return success, and update store state only on confirmation.",
+  "trap": "Delete API throws on failure or local state updates only on confirmed success.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dispatcharr/Dispatcharr",
+    "pr_number": 1155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dispatcharr/Dispatcharr/pull/1155#discussion_r3006879938 at frontend/src/store/plugins.jsx:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

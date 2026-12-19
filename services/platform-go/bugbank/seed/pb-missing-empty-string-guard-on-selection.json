@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-empty-string-guard-on-selection",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-empty-string-guard-on-selection",
+  "category": "ui-state",
+  "trigger": "A handler reads a selected URL string and passes it directly to clipboard",
+  "guard_missing": "No empty-string check handles the case where nothing is selected",
+  "root_cause": "Handler passes selected URL directly to clipboard without checking for empty string.",
+  "example": "Calling `clipboard.WriteAll(selectedURL)` when `selectedURL` is `\"\"` overwrites the clipboard",
+  "fix_example": "Return early when the selected URL string is empty.",
+  "trap": "The selection getter never returns an empty string or empty means clear.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "makew0rld/amfora",
+    "pr_number": 225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by makew0rld (GPL-3.0); verbatim comment not stored. Source: https://github.com/makew0rld/amfora/pull/225#discussion_r613632937 at display/display.go:366.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

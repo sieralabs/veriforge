@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spawned-task-result-silently-discarded",
+  "bank": "production",
+  "language": "Rust",
+  "class": "spawned-task-result-silently-discarded",
+  "category": "error-handling",
+  "trigger": "A spawned background task discards its Result with let _ =, hiding server or auth failures.",
+  "guard_missing": "Log or propagate errors returned by the spawned async task.",
+  "root_cause": "Spawned background task discards its Result with let _, hiding server and auth failures.",
+  "example": "A spawned batch submission task ignores its Result, leaving 426 or API key errors completely unlogged.",
+  "fix_example": "if let Err(err) = task().await { log_error(err); }",
+  "trap": "When the spawned operation is truly fire-and-forget and failures are handled internally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mwmbl/mwmbl",
+    "pr_number": 645,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daoudclarke (AGPL-3.0); verbatim comment not stored. Source: https://github.com/mwmbl/mwmbl/pull/645#discussion_r4655084769 at rust/crawler/src/crawler.rs:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

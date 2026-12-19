@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-html-fragment-check-rejects-void-tags",
+  "bank": "production",
+  "language": "Rust",
+  "class": "html-fragment-check-rejects-void-tags",
+  "category": "api-contract",
+  "trigger": "HTML fragment detector requires a closing tag, rejecting standalone void tags like img",
+  "guard_missing": "Check does not recognize valid HTML void or self-closing elements",
+  "root_cause": "HTML fragment detection requires a closing tag, rejecting valid standalone void tags like img and skipping HTML expansion.",
+  "example": "A signature containing only an img tag is treated as plain text",
+  "fix_example": "Recognize valid HTML void or self-closing tags in the fragment check while preserving any token exceptions.",
+  "trap": "Not a bug if void tags are normalized into wrapped elements beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "c9dev/penguin-mail",
+    "pr_number": 149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by g0shed (GPL-3.0); verbatim comment not stored. Source: https://github.com/c9dev/penguin-mail/pull/149#discussion_r4528969535 at app/src/compose/html_signature.rs:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

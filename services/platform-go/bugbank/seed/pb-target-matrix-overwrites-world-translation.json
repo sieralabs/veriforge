@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-target-matrix-overwrites-world-translation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "target-matrix-overwrites-world-translation",
+  "category": "ui-state",
+  "trigger": "Applying an orientation helper that overwrites the matrix translation component",
+  "guard_missing": "Preserve or restore existing translation after computing the orientation matrix",
+  "root_cause": "Routing overridden meshes through an orientation helper overwrites the matrix translation component.",
+  "example": "Routing objects through targetTo replaces shifted-world translation with scaled position.",
+  "fix_example": "Save and restore the matrix translation component after computing the orientation matrix.",
+  "trap": "The transform helper only updates rotation columns and leaves translation untouched.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thkruz/keeptrack.space",
+    "pr_number": 1573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/thkruz/keeptrack.space/pull/1573#discussion_r4891407451 at src/engine/rendering/mesh-manager.ts:302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

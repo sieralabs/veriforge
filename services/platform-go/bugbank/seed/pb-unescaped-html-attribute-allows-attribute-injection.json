@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-html-attribute-allows-attribute-injection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-html-attribute-allows-attribute-injection",
+  "category": "security",
+  "trigger": "Interpolating unescaped user strings into HTML attribute values in generated snippets",
+  "guard_missing": "HTML-escape quotes, ampersands, and angle brackets before interpolating into attribute strings",
+  "root_cause": "Unescaped user strings in HTML attribute values allow quotes to break out and inject attributes.",
+  "example": "Room named my \"room\" breaks generated <chat-room> snippet and injects attributes.",
+  "fix_example": "HTML-escape ampersands, quotes, and angle brackets before interpolating into HTML attributes.",
+  "trap": "Interpolated value is validated to contain only alphanumeric characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jeremyckahn/chitchatter",
+    "pr_number": 707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeremyckahn (GPL-2.0); verbatim comment not stored. Source: https://github.com/jeremyckahn/chitchatter/pull/707#discussion_r4820500564 at src/pages/Home/EmbedCodeDialog.tsx:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

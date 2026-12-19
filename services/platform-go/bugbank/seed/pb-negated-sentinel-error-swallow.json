@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negated-sentinel-error-swallow",
+  "bank": "production",
+  "language": "Go",
+  "class": "negated-sentinel-error-swallow",
+  "category": "error-handling",
+  "trigger": "A negated sentinel error check returns nil and propagates the expected sentinel error instead",
+  "guard_missing": "Positive sentinel error check returning nil only when the expected benign error occurs",
+  "root_cause": "Negating the sentinel error check swallows all real errors and returns only the expected benign error.",
+  "example": "Checking if !errors.Is(err, ErrNotFound) returns nil, silently dropping real errors while surfacing ErrNotFound",
+  "fix_example": "Return nil only when errors.Is(err, ErrExpected) is true, and return all other errors.",
+  "trap": "Caller intentionally treats all errors except one specific sentinel as benign",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinegarhq/vinegar",
+    "pr_number": 284,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sewnie (GPL-3.0); verbatim comment not stored. Source: https://github.com/vinegarhq/vinegar/pull/284#discussion_r1404663998 at internal/bus/bus.go:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

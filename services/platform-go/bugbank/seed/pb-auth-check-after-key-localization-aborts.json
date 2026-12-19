@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-check-after-key-localization-aborts",
+  "bank": "production",
+  "language": "Go",
+  "class": "auth-check-after-key-localization-aborts",
+  "category": "security",
+  "trigger": "An unauthenticated packet with spoofed engine ID fails key localization before discard.",
+  "guard_missing": "Reject unauthenticated packets on authenticated sessions before performing key localization.",
+  "root_cause": "Running key localization before checking the auth flag lets spoofed packets abort valid requests.",
+  "example": "SNMPv3 unmarshalHeader runs USM key localization before checking the received auth bit.",
+  "fix_example": "Check the received authentication bit before USM key localization on authenticated sessions.",
+  "trap": "Not a bug if key localization runs only after verifying the auth flag.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosnmp/gosnmp",
+    "pr_number": 650,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukeod (NOASSERTION); verbatim comment not stored. Source: https://github.com/gosnmp/gosnmp/pull/650#discussion_r4630880643 at marshal.go:400.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

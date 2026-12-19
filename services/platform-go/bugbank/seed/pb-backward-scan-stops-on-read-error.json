@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-backward-scan-stops-on-read-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "backward-scan-stops-on-read-error",
+  "category": "error-handling",
+  "trigger": "A backward scan for the latest boundary breaks on read error and returns the partial position.",
+  "guard_missing": "Fall back to the conservative lower bound when a read error interrupts the backward scan.",
+  "root_cause": "Backward scan breaks on read error and returns partial height, leaving lower unsealed entries unprimed.",
+  "example": "Scanning backward for a sealed generation stops on an unreadable entry, hiding unsealed entries below.",
+  "fix_example": "if err != nil { return floor }",
+  "trap": "Returning an error to the caller instead of a conservative bound is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPolygon/bor",
+    "pr_number": 2700,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/0xPolygon/bor/pull/2700#discussion_r4977152307 at eth/sequencer/buildstart.go:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

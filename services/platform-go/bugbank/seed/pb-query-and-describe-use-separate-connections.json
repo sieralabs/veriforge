@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-query-and-describe-use-separate-connections",
+  "bank": "production",
+  "language": "Rust",
+  "class": "query-and-describe-use-separate-connections",
+  "category": "data-integrity",
+  "trigger": "Query execution and metadata describe acquire separate connections from a database pool",
+  "guard_missing": "Acquiring a single connection for both query execution and prepared-statement metadata lookup",
+  "root_cause": "Query execution and metadata describe acquire separate pool connections, breaking session-scoped or temporary tables.",
+  "example": "An empty query on a temporary table succeeds, then pool.describe() fails on another connection",
+  "fix_example": "Acquire one connection from the pool and run both execution and describe on it.",
+  "trap": "Both operations run on the same checked-out connection or transaction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "org2AI/ORG2",
+    "pr_number": 1748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Chloe-JY (AGPL-3.0); verbatim comment not stored. Source: https://github.com/org2AI/ORG2/pull/1748#discussion_r4002736220 at src-tauri/crates/db-clients/src/commands.rs:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-server-key-embedded-in-client-url",
+  "bank": "production",
+  "language": "Python",
+  "class": "server-key-embedded-in-client-url",
+  "category": "security",
+  "trigger": "Backend constructs external media URLs containing a secret API key and returns them",
+  "guard_missing": "Proxy media requests server-side instead of embedding secret keys in client URLs",
+  "root_cause": "Backend embeds a secret server API key in external media URLs returned to clients, exposing it to theft.",
+  "example": "A geocoding endpoint appends ?key=GOOGLE_MAPS_API_KEY to photo URLs sent to browsers, exposing the server key.",
+  "fix_example": "return f\"/api/media/proxy?name={photo_name}\"",
+  "trap": "Key is a public client-side key restricted by HTTP referrer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seanmorley15/AdventureLog",
+    "pr_number": 1099,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seanmorley15/AdventureLog/pull/1099#discussion_r3036304994 at backend/server/adventures/geocoding.py:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

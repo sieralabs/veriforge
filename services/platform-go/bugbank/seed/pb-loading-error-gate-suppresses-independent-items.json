@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loading-error-gate-suppresses-independent-items",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loading-error-gate-suppresses-independent-items",
+  "category": "ui-state",
+  "trigger": "A shared loading or error flag clears an entire menu or list.",
+  "guard_missing": "Gate only entries that depend on the failing resource instead of returning empty.",
+  "root_cause": "Gating the entire menu on inbox loading or error hides unrelated items that do not depend on inboxes.",
+  "example": "Checking `loading || err ? [] : buildMenu(...)` hides unrelated menu actions during a transient fetch.",
+  "fix_example": "Gate only inbox-dependent menu entries instead of returning an empty menu.",
+  "trap": "Every item in the menu genuinely requires the fetched data to render.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ChatbotXIO/ChatbotX",
+    "pr_number": 1208,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ChatbotXIO/ChatbotX/pull/1208#discussion_r4031911560 at apps/builder/src/features/flows/react-flow/nodes/editor.tsx:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

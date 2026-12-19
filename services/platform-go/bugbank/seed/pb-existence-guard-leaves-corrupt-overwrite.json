@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-existence-guard-leaves-corrupt-overwrite",
+  "bank": "production",
+  "language": "Rust",
+  "class": "existence-guard-leaves-corrupt-overwrite",
+  "category": "data-integrity",
+  "trigger": "Cleanup skips removing output on error because file existed after in-place truncation.",
+  "guard_missing": "Write atomically via a temporary sibling file and rename on success.",
+  "root_cause": "Guarding cleanup with !existed leaves a truncated pre-existing file after mid-stream overwrite failure.",
+  "example": "Transcoder writes directly to existing path, fails mid-stream, and skips cleanup leaving truncated file.",
+  "fix_example": "Write output to a sibling temporary file and atomically rename it onto destination after success.",
+  "trap": "Not a bug if writes use a temporary file and rename after success.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kopuz-org/kopuz",
+    "pr_number": 1270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UMCEKO (EUPL-1.2); verbatim comment not stored. Source: https://github.com/Kopuz-org/kopuz/pull/1270#discussion_r4961264539 at daemon/core/src/url_download.rs:675.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

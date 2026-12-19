@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-error-overwrites-specific-cause",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unconditional-error-overwrites-specific-cause",
+  "category": "error-handling",
+  "trigger": "Caller unconditionally assigns generic error state, overwriting a specific error recorded by callee.",
+  "guard_missing": "Missing check that error state is unset before assigning fallback error.",
+  "root_cause": "Caller unconditionally assigns a generic fallback error, overwriting a more specific error already recorded by callee.",
+  "example": "Session advance fails and overwrites specific offline-mode error with generic unavailable-track error.",
+  "fix_example": "if self.error.is_none() { self.error = Some(fallback_error); }",
+  "trap": "Not a bug if callee never records error state or caller error is more specific.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kopuz-org/kopuz",
+    "pr_number": 1270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UMCEKO (EUPL-1.2); verbatim comment not stored. Source: https://github.com/Kopuz-org/kopuz/pull/1270#discussion_r4961264508 at daemon/core/src/session/reconciler.rs:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

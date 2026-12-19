@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-passed-to-tsquery",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-string-passed-to-tsquery",
+  "category": "api-contract",
+  "trigger": "SQL query builder passes empty string to to_tsquery when input is blank",
+  "guard_missing": "No NULLIF guard converting empty string to NULL before calling to_tsquery",
+  "root_cause": "Passing an empty string to `to_tsquery` triggers a PostgreSQL syntax error instead of returning NULL.",
+  "example": "CASE WHEN trim($1) = '' THEN '' ELSE ... END passed directly to to_tsquery fails",
+  "fix_example": "Wrap the expression in `NULLIF(..., '')` so blank inputs pass `NULL` to `to_tsquery`.",
+  "trap": "`to_tsquery` is never called when input is blank or `NULLIF` wraps the expression.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ChuckHend/pg_vectorize",
+    "pr_number": 250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/ChuckHend/pg_vectorize/pull/250#discussion_r2404089787 at core/src/query.rs:626.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

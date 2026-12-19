@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-send-error-leaks-event-loop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ignored-send-error-leaks-event-loop",
+  "category": "resource-lifecycle",
+  "trigger": "Worker ignores channel send error and enters blocking event loop for a cancelled caller.",
+  "guard_missing": "Missing early return when initial readiness send fails because receiver dropped.",
+  "root_cause": "Worker ignores channel send failure and enters a blocking event loop for a cancelled caller.",
+  "example": "Background thread ignores boot_tx.send error and runs mainloop.run() forever with live connection.",
+  "fix_example": "if tx.send(Ok(())).is_err() { return; } run_event_loop();",
+  "trap": "Not a bug if the event loop has another shutdown signal that terminates it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MalpenZibo/ashell",
+    "pr_number": 1070,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by romanstingler (GPL-3.0); verbatim comment not stored. Source: https://github.com/MalpenZibo/ashell/pull/1070#discussion_r4318464022 at src/services/privacy.rs:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

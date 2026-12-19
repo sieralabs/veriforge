@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rate-limiter-sleep-skips-window-recheck",
+  "bank": "production",
+  "language": "Python",
+  "class": "rate-limiter-sleep-skips-window-recheck",
+  "category": "concurrency",
+  "trigger": "Concurrent tasks check a sliding-window rate limit once, sleep, and send immediately upon waking",
+  "guard_missing": "Re-checking the sliding window and pruning stale timestamps in a loop after waking",
+  "root_cause": "Concurrent tasks check a sliding-window rate limit once, sleep, and burst past the limit upon waking.",
+  "example": "Multiple tasks wake from rate-limit sleep together and burst past the 30-second API request limit",
+  "fix_example": "Re-check the sliding window and prune stale timestamps in a loop after waking.",
+  "trap": "A single-file queue or loop re-evaluates the window after every wakeup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/cve-bin-tool",
+    "pr_number": 5788,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamalkamaladdin (GPL-3.0); verbatim comment not stored. Source: https://github.com/ossf/cve-bin-tool/pull/5788#discussion_r4169525039 at cve_bin_tool/nvd_api.py:239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

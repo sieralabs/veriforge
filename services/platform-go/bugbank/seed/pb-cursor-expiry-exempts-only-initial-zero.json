@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cursor-expiry-exempts-only-initial-zero",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cursor-expiry-exempts-only-initial-zero",
+  "category": "api-contract",
+  "trigger": "Cursor expiration exempts only cursor zero, rejecting subsequent pages below the tombstone floor.",
+  "guard_missing": "Allow full-sync pagination across retained records below the tombstone floor.",
+  "root_cause": "Cursor expiration exempts only zero, causing subsequent full-sync pages below the tombstone floor to fail.",
+  "example": "Page two of a full sync starts at cursor one and fails with expired-cursor.",
+  "fix_example": "Allow full-sync continuation tokens below the tombstone floor while keeping expiration checks for incremental syncs.",
+  "trap": "Full syncs always return all retained records in one unpaginated response.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mattogodoy/nametag",
+    "pr_number": 495,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mattogodoy (AGPL-3.0); verbatim comment not stored. Source: https://github.com/mattogodoy/nametag/pull/495#discussion_r4335058309 at lib/sync/changes.ts:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

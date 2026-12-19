@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metadata-drop-all-leaves-legacy-tables",
+  "bank": "production",
+  "language": "Python",
+  "class": "metadata-drop-all-leaves-legacy-tables",
+  "category": "data-integrity",
+  "trigger": "Schema reset calls metadata drop_all before running migrations on an incomplete database",
+  "guard_missing": "No reflection drops legacy tables absent from current ORM metadata",
+  "root_cause": "Calling metadata.drop_all only drops current ORM tables, leaving legacy tables that break subsequent migrations.",
+  "example": "Calling `metadata.drop_all()` leaves obsolete tables behind, causing subsequent migration `upgrade()` to fail",
+  "fix_example": "Reflect all existing database tables into a fresh MetaData and drop_all before migrating.",
+  "trap": "The database is guaranteed to contain only tables defined in current metadata.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lncrawl/lightnovel-crawler",
+    "pr_number": 2920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/lncrawl/lightnovel-crawler/pull/2920#discussion_r3068408814 at lncrawl/services/db.py:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

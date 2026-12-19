@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-browser-client-hardcodes-localhost-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "browser-client-hardcodes-localhost-url",
+  "category": "api-contract",
+  "trigger": "Browser client instantiates network client with hardcoded localhost default URL",
+  "guard_missing": "No runtime or build-time configuration path for deployed service URL",
+  "root_cause": "Instantiating the browser client with no URL argument defaults to `localhost`, failing in deployed environments.",
+  "example": "Deployed web app contacts each visitor's own localhost instead of the shared server",
+  "fix_example": "Pass a deployment-configured service URL to the client, keeping `localhost` only as development fallback.",
+  "trap": "The client reads a configured endpoint URL and uses localhost only for dev.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FreezingMoon/AncientBeast",
+    "pr_number": 2849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/FreezingMoon/AncientBeast/pull/2849#discussion_r4699461060 at src/script.ts:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

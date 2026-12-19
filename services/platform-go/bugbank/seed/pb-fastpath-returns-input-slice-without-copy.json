@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fastpath-returns-input-slice-without-copy",
+  "bank": "production",
+  "language": "Go",
+  "class": "fastpath-returns-input-slice-without-copy",
+  "category": "api-contract",
+  "trigger": "An early-return fast path returns the input slice directly instead of copying",
+  "guard_missing": "Allocate and copy into a new slice on the fast path",
+  "root_cause": "Early-return fast path returns the input slice directly instead of copying, violating the new-slice contract.",
+  "example": "A helper documented to return a new slice returns `items` directly when `len(items) < 2`.",
+  "fix_example": "Allocate and copy into a new slice on the fast path when input is non-nil.",
+  "trap": "Not a bug when the function is documented to alias the input when unchanged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supersonic-app/supersonic",
+    "pr_number": 815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/supersonic-app/supersonic/pull/815#discussion_r2809746150 at sharedutil/sharedutil.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

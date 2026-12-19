@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-isnan-check-misses-infinite-numeric-values",
+  "bank": "production",
+  "language": "Python",
+  "class": "isnan-check-misses-infinite-numeric-values",
+  "category": "api-contract",
+  "trigger": "Caller passes positive or negative infinity in numeric weights or inputs",
+  "guard_missing": "Validate inputs with isfinite rather than isnan before passing to solver",
+  "root_cause": "Validation uses isnan instead of isfinite, allowing infinite weights to reach the solver and cause convergence failure.",
+  "example": "A regression function rejects NaN weights with np.isnan(w) but lets np.inf reach SVD, causing LinAlgError.",
+  "fix_example": "if not np.all(np.isfinite(weights)): raise ValueError(\"weights must be finite\")",
+  "trap": "Solver explicitly handles infinite weights as zero or infinite.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raphaelvallat/pingouin",
+    "pr_number": 570,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphaelvallat (GPL-3.0); verbatim comment not stored. Source: https://github.com/raphaelvallat/pingouin/pull/570#discussion_r4817449590 at src/pingouin/regression.py:358.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

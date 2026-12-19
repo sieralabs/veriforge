@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-or-fallback-masks-zero-value-python",
+  "bank": "production",
+  "language": "Python",
+  "class": "truthy-or-fallback-masks-zero-value",
+  "category": "api-contract",
+  "trigger": "Numeric config value is 0 or 0.0 and defaulted with `or fallback`",
+  "guard_missing": "No explicit None check before applying the default",
+  "root_cause": "Using or 1.0 treats explicit 0 or 0.0 as falsy and silently substitutes the default.",
+  "example": "Using `val or 1.0` silently replaces an explicit 0.0 with 1.0 instead of preserving or validating 0.0",
+  "fix_example": "Check if val is None: val = 1.0 before converting to float.",
+  "trap": "Zero is intentionally invalid and meant to trigger the fallback default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bghira/SimpleTuner",
+    "pr_number": 3126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bghira/SimpleTuner/pull/3126#discussion_r3830581644 at simpletuner/helpers/models/common.py:4985. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ChurchApps/FreeShow/pull/3697#discussion_r3944150713 at src/frontend/audio/audioFading.ts:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refetch-failure-disables-dependent-query",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "refetch-failure-disables-dependent-query",
+  "category": "ui-state",
+  "trigger": "A background refetch fails on a query whose isSuccess flag gates a dependent query.",
+  "guard_missing": "Gating dependent queries on cached data presence rather than refetch success status.",
+  "root_cause": "Failed background refetch sets capability.isSuccess false, disabling dependent report query and replacing loaded UI with error.",
+  "example": "A 503 on a capability refetch flips isSuccess to false, hiding an already-loaded report.",
+  "fix_example": "Gate dependent query on cached capability data presence rather than refetch isSuccess status.",
+  "trap": "Stale data is invalid after failure and must be hidden immediately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Silo-Server/silo-server",
+    "pr_number": 6431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Quick104 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Silo-Server/silo-server/pull/6431#discussion_r4986531032 at web/src/hooks/queries/admin/insights.ts:440.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
