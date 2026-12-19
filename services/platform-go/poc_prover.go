@@ -963,24 +963,29 @@ if "sql" in title_l or "$wpdb->" in clean_line:
         print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_wpdb_prepare")
         sys.exit(10)
     # Strip safe $wpdb table-name properties before checking for dynamic user variables.
-    sql_args = re.sub(r"\{?\$wpdb->(?:prefix|base_prefix|posts|postmeta|options|users|usermeta|comments|commentmeta|terms|term_taxonomy|term_relationships|links)\}?", "", clean_line)
-    # Reject lines where all dynamic inputs are integer-cast or sanitized via intval/absint/esc_sql.
-    if re.search(r"\b(?:intval|absint|esc_sql)\s*\(", call_window) and not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", re.sub(r"\b(?:intval|absint|esc_sql)\s*\([^)]*\)", "", sql_args)):
-        print("Query input is sanitized via intval/absint/esc_sql.")
-        print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_input_sanitization")
+    sql_args = re.sub(r"\{?\$wpdb->(?:prefix|base_prefix|posts|postmeta|options|users|usermeta|comments|commentmeta|terms|term_taxonomy|term_relationships|links)\}?", "", call_window)
+    # Only pure numeric casts/functions (intval/absint/floatval/(int)/(float)) are safe in unquoted SQL contexts.
+    stripped_num_casts = re.sub(r"\b(?:intval|absint|floatval)\s*\([^)]*\)", "", sql_args)
+    if re.search(r"\b(?:intval|absint|floatval)\s*\(", call_window) and not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", stripped_num_casts):
+        print("Query input is numeric-sanitized via intval/absint/floatval.")
+        print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_numeric_sanitization")
         sys.exit(10)
-    non_wpdb_vars = re.findall(r"\$([A-Za-z_][A-Za-z0-9_]*)", re.sub(r"\$wpdb->[A-Za-z_]+", "", sql_args))
+    non_wpdb_vars = re.findall(r"\$([A-Za-z_][A-Za-z0-9_]*)", re.sub(r"\$wpdb->[A-Za-z_]+", "", stripped_num_casts))
+    pre_sink_body = strip_php_comments("\n".join(lines[fn_start : line_no - 1]))
     unsanitized_var = False
     for v in non_wpdb_vars:
         if v in ("_GET", "_POST", "_REQUEST", "_COOKIE"):
             unsanitized_var = True
             break
-        # Check if $v was assigned via intval/absint/(int)/floatval/esc_sql in the handler body.
-        if re.search(rf"\${re.escape(v)}\s*=\s*(?:\(int\)|\(float\)|intval\s*\(|absint\s*\(|floatval\s*\(|esc_sql\s*\()", clean_body):
-            continue
+        # Inspect the LAST assignment to $v before the sink; .= or non-numeric assignment stays unsanitized.
+        assigns = list(re.finditer(rf"\${re.escape(v)}\s*(\.?=)\s*([^;\n]+)", pre_sink_body))
+        if assigns:
+            last_op, last_rhs = assigns[-1].group(1), assigns[-1].group(2).strip()
+            if last_op == "=" and re.match(r"^(?:\(int\)|\(float\)|intval\s*\(|absint\s*\(|floatval\s*\()", last_rhs):
+                continue
         unsanitized_var = True
         break
-    if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", clean_line) and unsanitized_var:
+    if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", call_window) and unsanitized_var:
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE wp_items (id INTEGER PRIMARY KEY, label TEXT, secret TEXT)")
         conn.execute("INSERT INTO wp_items (id, label, secret) VALUES (1, 'normal', 'pub'), (2, 'target', ?)", (CANARY,))
