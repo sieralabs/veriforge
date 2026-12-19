@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-enum-field-missing-omitempty",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-enum-field-missing-omitempty",
+  "category": "api-contract",
+  "trigger": "A Go struct serializes an unset enum field without omitempty as an empty string.",
+  "guard_missing": "Add omitempty to the JSON tag so unset fields are omitted for server defaulting.",
+  "root_cause": "Omitting omitempty on an enum field causes unset Go structs to serialize empty strings that fail schema validation.",
+  "example": "A Kubernetes CRD spec defines an enum field with a default tag but omits omitempty, failing validation.",
+  "fix_example": "Add omitempty to the struct JSON tag so unset fields are omitted for server defaulting.",
+  "trap": "When empty string is a valid enum member or callers always populate the field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "documentdb/documentdb-kubernetes-operator",
+    "pr_number": 510,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/documentdb/documentdb-kubernetes-operator/pull/510#discussion_r4555912672 at operator/src/api/v1/scheduledbackup_types.go:22. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/documentdb/documentdb-kubernetes-operator/pull/510#discussion_r4555912583 at operator/src/api/v1/backup_types.go:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

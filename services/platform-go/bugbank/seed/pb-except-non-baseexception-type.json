@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-non-baseexception-type",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-non-baseexception-type",
+  "category": "error-handling",
+  "trigger": "An except clause catches None or a type not inheriting from BaseException",
+  "guard_missing": "Catch a valid exception class inheriting from BaseException",
+  "root_cause": "Except clause catches None instead of a BaseException subclass, raising TypeError when an exception occurs.",
+  "example": "Using except None: in a try block raises TypeError at runtime when an exception occurs",
+  "fix_example": "try: do_work() except Exception as exc: handle(exc)",
+  "trap": "Never valid in Python; except targets must inherit from BaseException.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "abinit/abipy",
+    "pr_number": 105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gmatteo (NOASSERTION); verbatim comment not stored. Source: https://github.com/abinit/abipy/pull/105#discussion_r62091353 at abipy/scripts/abiGWsetup.py:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

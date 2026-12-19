@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-writers-use-different-locks",
+  "bank": "production",
+  "language": "Go",
+  "class": "writers-use-different-locks",
+  "category": "concurrency",
+  "trigger": "Two concurrent code paths mutate shared state while holding different mutexes.",
+  "guard_missing": "All writers must acquire the same lock to serialize access to shared state.",
+  "root_cause": "Two concurrent writers mutate shared blockchain state while holding different mutexes, causing a data race.",
+  "example": "One method locks `m.mu` while a sibling method locks `chainmu` before updating `currentBlock`.",
+  "fix_example": "Acquire the same mutex across all writers that modify currentBlock and the canonical index.",
+  "trap": "The two locks protect disjoint fields and never touch the same shared state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "QuarkChain/goquarkchain",
+    "pr_number": 689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by syntrust (LGPL-3.0); verbatim comment not stored. Source: https://github.com/QuarkChain/goquarkchain/pull/689#discussion_r3504531936 at core/minorblockchain_addon.go:1398.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

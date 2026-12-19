@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-borrowed-shared-cache-released-per-call",
+  "bank": "production",
+  "language": "Go",
+  "class": "borrowed-shared-cache-released-per-call",
+  "category": "resource-lifecycle",
+  "trigger": "A function borrows a shared cache and releases all its handles on exit.",
+  "guard_missing": "Skip releasing shared cache handles when the caller does not own the cache.",
+  "root_cause": "Calling Release on a borrowed shared cache closes handles still used by concurrent callers.",
+  "example": "Deferring cache.Release() on a shared Options cache closes handles used by concurrent loaders.",
+  "fix_example": "Skip releasing shared cache handles when not owned, or use reference counting per source.",
+  "trap": "When callers are strictly serialized and never share the cache concurrently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableauio/tableau",
+    "pr_number": 456,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kybxd (MIT); verbatim comment not stored. Source: https://github.com/tableauio/tableau/pull/456#discussion_r4122939692 at load/load.go:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

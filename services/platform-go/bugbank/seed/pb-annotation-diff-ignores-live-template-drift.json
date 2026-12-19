@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-annotation-diff-ignores-live-template-drift",
+  "bank": "production",
+  "language": "Go",
+  "class": "annotation-diff-ignores-live-template-drift",
+  "category": "data-integrity",
+  "trigger": "Controller compares last-applied annotations to skip drain while Apply overwrites live drift.",
+  "guard_missing": "Compare against live template or preserve it on metadata-only patches.",
+  "root_cause": "Comparing only last-applied annotations misses live edits, so Apply reverts them without draining.",
+  "example": "Annotations match, but a label change triggers Apply to revert a live image edit.",
+  "fix_example": "Compare against the live pod template before skipping drain, or preserve it on metadata patches.",
+  "trap": "Not a bug if Apply preserves live template when annotations match.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GreptimeTeam/greptimedb-operator",
+    "pr_number": 383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sunng87 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GreptimeTeam/greptimedb-operator/pull/383#discussion_r4786705742 at controllers/greptimedbcluster/deployers/datanode.go:1479.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-loop-omits-caller-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-loop-omits-caller-context",
+  "category": "concurrency",
+  "trigger": "A retry helper sleeps between attempts without receiving caller cancellation context.",
+  "guard_missing": "Pass caller context to the retry loop so cancellation aborts backoff delays.",
+  "root_cause": "Retry helper sleeps without caller context, blocking the worker after cancellation until retries finish.",
+  "example": "Calling retry.Do(Attempts, Delay) without retry.Context(ctx) blocks workers after cancellation.",
+  "fix_example": "Pass retry.Context(ctx) and bound total retry budget with context.WithTimeout(ctx, budget).",
+  "trap": "Intentional when retries must complete best-effort cleanup regardless of caller cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GreptimeTeam/greptimedb-operator",
+    "pr_number": 388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sunng87 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GreptimeTeam/greptimedb-operator/pull/388#discussion_r4870468081 at controllers/common/drain.go:421.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

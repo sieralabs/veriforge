@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sanitize-before-validate-masks-unsafe-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sanitize-before-validate-masks-unsafe-input",
+  "category": "security",
+  "trigger": "An identifier is sanitized into a fallback string before being passed to a strict validator",
+  "guard_missing": "Validating the raw input first or rejecting unsafe characters before normalization",
+  "root_cause": "Sanitizing skillName before strict validation coerces traversal inputs like .. into a valid fallback directory name.",
+  "example": "Sanitizing path traversal input into a default name causes lookup to target the wrong directory",
+  "fix_example": "Pass the raw input to the strict validator or validate before normalizing.",
+  "trap": "When lossy normalization is explicitly required and collisions are harmless.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kanyun-inc/reskill",
+    "pr_number": 255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kanyun-inc/reskill/pull/255#discussion_r3200617102 at src/core/installer.ts:261.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

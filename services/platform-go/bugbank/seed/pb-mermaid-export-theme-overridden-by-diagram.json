@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mermaid-export-theme-overridden-by-diagram",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mermaid-export-theme-overridden-by-diagram",
+  "category": "ui-state",
+  "trigger": "Export Mermaid config sets a light theme without locking theme keys in secure.",
+  "guard_missing": "Include theme, themeVariables, themeCSS, and darkMode in the Mermaid secure array.",
+  "root_cause": "Export config sets a light theme without locking theme keys in secure, allowing diagram overrides.",
+  "example": "Diagram with %%{init: {\"theme\":\"dark\"}}%% overrides neutral export theme, rendering light text on white.",
+  "fix_example": "Include theme, themeVariables, themeCSS, and darkMode in the secure configuration array.",
+  "trap": "When diagram-level theme directives are intentionally allowed to style the export.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unidoc/isms",
+    "pr_number": 586,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anovik (Apache-2.0); verbatim comment not stored. Source: https://github.com/unidoc/isms/pull/586#discussion_r4945252748 at web/src/composables/useMermaid.js:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

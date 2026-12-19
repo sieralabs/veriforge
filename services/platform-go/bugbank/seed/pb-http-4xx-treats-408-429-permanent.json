@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-http-4xx-treats-408-429-permanent",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-4xx-treats-408-429-permanent",
+  "category": "error-handling",
+  "trigger": "All 4xx HTTP status codes are classified as permanent client errors",
+  "guard_missing": "Missing separate handling for retryable 408 and 429 statuses before the 4xx check",
+  "root_cause": "Broad 4xx status check classifies retryable 408 and 429 responses as permanent client errors.",
+  "example": "A client treats status >= 400 && < 500 as non-retryable, dropping 429 rate-limit retries",
+  "fix_example": "Handle 408 and 429 as transient retryable errors before checking the general 4xx range.",
+  "trap": "Protocol endpoints where 408 or 429 are genuinely non-retryable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GreptimeTeam/greptimedb-operator",
+    "pr_number": 378,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sunng87 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GreptimeTeam/greptimedb-operator/pull/378#discussion_r4752617919 at controllers/common/drain.go:430.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "protocol-spec"
+    ]
+  }
+}

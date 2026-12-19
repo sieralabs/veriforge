@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-destructive-rebuild-deletes-working-install-early",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "destructive-rebuild-deletes-working-install-early",
+  "category": "data-integrity",
+  "trigger": "Transient health-check failure triggers rebuild while offline or fetch fails",
+  "guard_missing": "No staging directory or atomic swap preserves working install during rebuild",
+  "root_cause": "Deleting existing install before rebuilding leaves nothing if rebuild fails offline",
+  "example": "Version check timeout deletes working directory before cloning, leaving no install",
+  "fix_example": "Build in staging directory and swap atomically, or preserve old install",
+  "trap": "Previous install is already corrupted beyond use",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "generative-computing/mellea-skills-compiler",
+    "pr_number": 80,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ingelise (Apache-2.0); verbatim comment not stored. Source: https://github.com/generative-computing/mellea-skills-compiler/pull/80#discussion_r4337597299 at extensions/pi/extensions/lib/bootstrap.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

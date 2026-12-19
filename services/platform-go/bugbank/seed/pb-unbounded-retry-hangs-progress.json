@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-retry-hangs-progress",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-retry-hangs-progress",
+  "category": "error-handling",
+  "trigger": "A persistent error in a window-processing loop triggers an infinite retry.",
+  "guard_missing": "No retry limit or error propagation breaks the loop on persistent failure.",
+  "root_cause": "Persistent failure in enc.Empty retries the same window forever without logging or failing, stalling progress.",
+  "example": "An idle stream acknowledgment fails permanently and retries forever, blocking window advancement.",
+  "fix_example": "Log the error and bound retries or propagate persistent failures to abort the reader loop.",
+  "trap": "Not a bug if the operation is transient and bounded by caller cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "scylladb/scylla-cdc-go",
+    "pr_number": 76,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nikagra (Apache-2.0); verbatim comment not stored. Source: https://github.com/scylladb/scylla-cdc-go/pull/76#discussion_r4206539062 at stream_batch.go:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

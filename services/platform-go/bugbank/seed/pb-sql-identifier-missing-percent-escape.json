@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-identifier-missing-percent-escape",
+  "bank": "production",
+  "language": "Python",
+  "class": "sql-identifier-missing-percent-escape",
+  "category": "security",
+  "trigger": "Quoting SQL identifiers without escaping percent signs before parameterized execution",
+  "guard_missing": "Pass for_params=True or double percent signs in parameterized SQL templates",
+  "root_cause": "Unescaped % in quoted identifiers lets psycopg expand %(comment)s, enabling SQL injection.",
+  "example": "Sequence name with %(comment)s expands the parameter inside the identifier",
+  "fix_example": "query = 'COMMENT ON SEQUENCE %s.%s IS %%(comment)s' % (quote_name(s, for_params=True), quote_name(n, for_params=True))",
+  "trap": "Query executes without parameter substitution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/community.postgresql",
+    "pr_number": 1092,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hunleyd (NOASSERTION); verbatim comment not stored. Source: https://github.com/ansible-collections/community.postgresql/pull/1092#discussion_r4947348997 at plugins/modules/postgresql_sequence.py:475.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

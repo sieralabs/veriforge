@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-continuation-reserves-deleted-entity-pin",
+  "bank": "production",
+  "language": "Rust",
+  "class": "async-continuation-reserves-deleted-entity-pin",
+  "category": "concurrency",
+  "trigger": "Async continuation reserves a resource pin after the owning entity was deleted.",
+  "guard_missing": "Fence pin reservation against active entity definitions and current ownership.",
+  "root_cause": "Async continuation reserves a pin after deletion, leaving an unevictable pin leaking capacity.",
+  "example": "Deleting a job during warm-up releases pins, then continuation leaks a new pin.",
+  "fix_example": "Fence pin reservation and commit against active entity definitions and ownership, rejecting stale work.",
+  "trap": "Not a bug if deletion awaits continuations or pins are generation-scoped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/unbounded",
+    "pr_number": 1314,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Azure/unbounded/pull/1314#discussion_r4918901365 at cmd/racer/src/read/dispatch.rs:969.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

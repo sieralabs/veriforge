@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-place-error-mutation-races-concurrent-wrap",
+  "bank": "production",
+  "language": "Go",
+  "class": "in-place-error-mutation-races-concurrent-wrap",
+  "category": "concurrency",
+  "trigger": "An error wrapper mutates a shared error struct in place when its stack is nil.",
+  "guard_missing": "Allocate a new wrapper struct instead of mutating the underlying error in place.",
+  "root_cause": "Mutating a shared stack-less error struct in place races when wrapped concurrently.",
+  "example": "Concurrent goroutines wrapping the same stackless sentinel error race on its stack field.",
+  "fix_example": "Allocate a new wrapper struct around the cause instead of mutating it in place.",
+  "trap": "When errors are always freshly allocated per call or wrapped immutably.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableauio/tableau",
+    "pr_number": 463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kybxd (MIT); verbatim comment not stored. Source: https://github.com/tableauio/tableau/pull/463#discussion_r4206516902 at internal/x/xerrors/chain.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

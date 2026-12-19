@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflection-switch-omits-pointer-unwrap",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflection-switch-omits-pointer-unwrap",
+  "category": "api-contract",
+  "trigger": "Struct reflection switch handles scalars but omits pointer unwrapping, panicking on pointers.",
+  "guard_missing": "Dereference pointer types with reflect.Ptr before switching on field kind.",
+  "root_cause": "Reflection switch handles scalars but omits reflect.Ptr, panicking on optional pointer fields.",
+  "example": "Schema builder panics in default branch on an optional *uint64 struct field.",
+  "fix_example": "Unwrap reflect.Ptr in the reflection switch before inspecting the underlying field kind.",
+  "trap": "Pointer fields are explicitly unsupported and rejected at registration time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "formancehq/payments",
+    "pr_number": 817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NumaryBot (NOASSERTION); verbatim comment not stored. Source: https://github.com/formancehq/payments/pull/817#discussion_r4105305197 at ee/plugins/routable/config.go:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

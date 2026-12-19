@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-error-code-masks-http-status",
+  "bank": "production",
+  "language": "Python",
+  "class": "generic-error-code-masks-http-status",
+  "category": "error-handling",
+  "trigger": "An exception chain contains a wrapper with a non-HTTP .code attribute such as exit code 1.",
+  "guard_missing": "No range check or exception-type guard restricts .code to valid HTTP status codes.",
+  "root_cause": "Walking an exception chain stops at any integer .code attribute, letting non-HTTP codes hide real HTTP statuses.",
+  "example": "Walking an exception chain stops at a wrapper with code=1, hiding an underlying 401.",
+  "fix_example": "Restrict .code inspection to HTTP error types and validate candidates fall within 100 to 599.",
+  "trap": "The .code attribute is only read from known HTTP error classes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "generative-computing/mellea-skills-compiler",
+    "pr_number": 159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dhavalsalwala (Apache-2.0); verbatim comment not stored. Source: https://github.com/generative-computing/mellea-skills-compiler/pull/159#discussion_r4848132781 at src/mellea_skills_compiler/compile/smoke_check.py:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

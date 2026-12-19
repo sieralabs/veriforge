@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-during-replace-returns-prior-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancel-during-replace-returns-prior-failure",
+  "category": "concurrency",
+  "trigger": "Context cancels after deleting a failed resource during delete-and-recreate retry.",
+  "guard_missing": "Check cancellation before returning prior failure or use uncancelled recreate.",
+  "root_cause": "Cancellation during delete-and-recreate skips recreate and returns prior image-pull error.",
+  "example": "Job fails pull, deletes, cancels, and returns pull error instead of cancelled.",
+  "fix_example": "Check ctx.Err() before returning prior failure, or recreate under context.WithoutCancel.",
+  "trap": "Recreation uses WithoutCancel or cancellation is checked before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "warpdotdev/oz-agent-worker",
+    "pr_number": 179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Legoben (MIT); verbatim comment not stored. Source: https://github.com/warpdotdev/oz-agent-worker/pull/179#discussion_r4474879471 at internal/worker/kubernetes.go:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

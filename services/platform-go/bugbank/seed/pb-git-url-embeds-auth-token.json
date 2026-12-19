@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-git-url-embeds-auth-token",
+  "bank": "production",
+  "language": "Go",
+  "class": "git-url-embeds-auth-token",
+  "category": "security",
+  "trigger": "A subprocess command embeds an authentication token directly inside a repository remote URL.",
+  "guard_missing": "Use a credential helper or environment variable instead of embedding tokens in command-line URLs.",
+  "root_cause": "Formatting an HTTPS git clone URL with an embedded auth token exposes secrets in process listings and error messages.",
+  "example": "Formatting an HTTPS git clone URL with an embedded token exposes secrets in process listings.",
+  "fix_example": "Use a git credential helper or environment variable for auth and sanitize returned git stderr errors.",
+  "trap": "Safe only when the token is a public, non-secret identifier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jfrog/froggit-go",
+    "pr_number": 191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by attiasas (Apache-2.0); verbatim comment not stored. Source: https://github.com/jfrog/froggit-go/pull/191#discussion_r3193672469 at vcsclient/bitbucketcloud.go:1177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-ui-mutation-outside-mutex",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-ui-mutation-outside-mutex",
+  "category": "concurrency",
+  "trigger": "Two goroutines construct and retire UI windows concurrently outside the window reference mutex.",
+  "guard_missing": "Serialize or marshal UI toolkit mutations onto the main thread or under the mutex.",
+  "root_cause": "Two goroutines construct and retire UI windows outside the mutex, racing on shared toolkit state.",
+  "example": "Goroutine A builds widget content before locking while goroutine B tears down the window.",
+  "fix_example": "Serialize or marshal UI window construction and retirement onto the main thread or under the mutex.",
+  "trap": "Not a bug when UI toolkit is thread-safe or mutations run on one thread.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzro/openzro",
+    "pr_number": 232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klinux (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/openzro/openzro/pull/232#discussion_r4341051215 at client/ui/peer_login_mfa.go:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

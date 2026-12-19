@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-printf-logger-called-with-kv-args",
+  "bank": "production",
+  "language": "Go",
+  "class": "printf-logger-called-with-kv-args",
+  "category": "error-handling",
+  "trigger": "A printf-style logging method is called with a plain message and structured key-value arguments.",
+  "guard_missing": "Include format verbs in the message string or call a structured logging method.",
+  "root_cause": "Printf-style logger method is called with key-value pairs instead of format verbs, printing EXTRA output.",
+  "example": "Calling logger.Main.Errorf(\"could not write file\", \"err\", err) prints fmt EXTRA output instead of the error.",
+  "fix_example": "logger.Errorf(\"could not write heap profile: %v\", err)",
+  "trap": "Not a bug when the logger method natively accepts structured key-value pairs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SteamServerUI/StationeersServerUI",
+    "pr_number": 157,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/SteamServerUI/StationeersServerUI/pull/157#discussion_r2805764210 at src/cli/devcommands.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

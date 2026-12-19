@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-held-across-contextless-rpc",
+  "bank": "production",
+  "language": "Go",
+  "class": "lock-held-across-contextless-rpc",
+  "category": "concurrency",
+  "trigger": "Request handler holds lock while making network calls ignoring context cancellation.",
+  "guard_missing": "Propagate request context to remote call to release lock on cancellation.",
+  "root_cause": "Holding lock across contextless RPC prevents cancellation from releasing lock, blocking writers.",
+  "example": "Handler holds read lock during contextless API call, blocking writers on stall.",
+  "fix_example": "Pass request ctx to remote call (getServiceAccountWithContext(ctx, ...)) so cancellation releases lock.",
+  "trap": "Not a bug when remote call respects bounded timeout or context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/vault-plugin-secrets-gcp",
+    "pr_number": 299,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/vault-plugin-secrets-gcp/pull/299#discussion_r4648041671 at plugin/static_account.go:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

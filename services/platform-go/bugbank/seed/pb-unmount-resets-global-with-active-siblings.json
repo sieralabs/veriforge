@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmount-resets-global-with-active-siblings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unmount-resets-global-with-active-siblings",
+  "category": "ui-state",
+  "trigger": "One modal or overlay instance unmounts while other instances remain open.",
+  "guard_missing": "Missing check that active instance count is zero before resetting global document overflow.",
+  "root_cause": "Unmounting one modal resets global document overflow unconditionally without checking for remaining active modal instances.",
+  "example": "Unmounting a modal calls resetDocumentOverflow() unconditionally even when other modals are still open.",
+  "fix_example": "removeInstance(id); if (instanceIds.length === 0) { resetDocumentOverflow(); }",
+  "trap": "Not a bug if only a single modal instance can ever be mounted at once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sheinsight/shineout-next",
+    "pr_number": 1336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sheinsight/shineout-next/pull/1336#discussion_r2313432771 at packages/base/src/modal/modal-content.tsx:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

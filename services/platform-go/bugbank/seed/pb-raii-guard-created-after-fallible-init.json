@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raii-guard-created-after-fallible-init",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raii-guard-created-after-fallible-init",
+  "category": "resource-lifecycle",
+  "trigger": "Fallible init mutates state before creating RAII guard after error check.",
+  "guard_missing": "Create RAII guard before calling fallible init that mutates state.",
+  "root_cause": "RAII guard is created after fallible init, so early error leaks state.",
+  "example": "Function sets device flag then calls init()? before Drop guard, leaking state.",
+  "fix_example": "Construct RAII guard before fallible init so cleanup runs on every exit.",
+  "trap": "Guard cleans post-init resources and init() rolls back on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPolygonHermez/pil2-proofman",
+    "pr_number": 689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/0xPolygonHermez/pil2-proofman/pull/689#discussion_r4751765453 at proofman/src/proofman.rs:2075.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

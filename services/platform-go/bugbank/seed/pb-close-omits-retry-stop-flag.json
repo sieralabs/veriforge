@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-omits-retry-stop-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "close-omits-retry-stop-flag",
+  "category": "resource-lifecycle",
+  "trigger": "A service close method tears down the client without setting the retry-stop flag.",
+  "guard_missing": "Close must set the unsubscribed or closed flag checked by the retry loop.",
+  "root_cause": "close() closes the pool without setting unsubscribed, so _publishWithRetry() keeps retrying on the closed pool.",
+  "example": "close() closes the pool without setting unsubscribed, so publishWithRetry keeps retrying on closed pool.",
+  "fix_example": "Set the closed or unsubscribed flag in close() so the retry loop stops immediately.",
+  "trap": "Not a bug if close cancels an in-flight token checked by every retry attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getAlby/js-sdk",
+    "pr_number": 578,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajaysehwal (unknown); verbatim comment not stored. Source: https://github.com/getAlby/js-sdk/pull/578#discussion_r3774290965 at src/nwc/NWCWalletService.ts:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

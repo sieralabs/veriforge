@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-error-check-with-boolean-result",
+  "bank": "production",
+  "language": "Go",
+  "class": "inverted-error-check-with-boolean-result",
+  "category": "error-handling",
+  "trigger": "Checking err != nil && result after a parse call that returns false on error",
+  "guard_missing": "Check err == nil before using the parsed boolean result",
+  "root_cause": "Checking err != nil alongside a boolean parse result makes the branch unreachable because errors return false.",
+  "example": "Calling strconv.ParseBool and checking err != nil && keep makes the branch unreachable",
+  "fix_example": "Check err == nil before using the parsed boolean result, or ignore the error if false is safe.",
+  "trap": "When the function intentionally returns a fallback true value alongside an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stackitcloud/yawol",
+    "pr_number": 288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dergeberl (Apache-2.0); verbatim comment not stored. Source: https://github.com/stackitcloud/yawol/pull/288#discussion_r1496117477 at controllers/yawol-controller/loadbalancer/loadbalancer_controller.go:1122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

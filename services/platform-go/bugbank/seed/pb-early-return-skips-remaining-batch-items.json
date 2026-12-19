@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-remaining-batch-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-skips-remaining-batch-items",
+  "category": "data-integrity",
+  "trigger": "Loop returns early on an already-processed item instead of continuing",
+  "guard_missing": "Use continue to skip processed items so remaining items run",
+  "root_cause": "Returning nil in a batch loop skips remaining items while reporting success",
+  "example": "Returning nil when first block exists drops subsequent blocks",
+  "fix_example": "Use continue for processed items, or reject unsupported multi-item batches",
+  "trap": "Function is documented to process one item or short-circuit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "QuarkChain/goquarkchain",
+    "pr_number": 689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qzhodl (LGPL-3.0); verbatim comment not stored. Source: https://github.com/QuarkChain/goquarkchain/pull/689#discussion_r3503760803 at core/minorblockchain.go:1163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

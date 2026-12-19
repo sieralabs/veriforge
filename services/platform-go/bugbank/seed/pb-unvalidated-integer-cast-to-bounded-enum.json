@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-integer-cast-to-bounded-enum",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-integer-cast-to-bounded-enum",
+  "category": "api-contract",
+  "trigger": "Configuration loader casts an arbitrary uint8 field into a bounded enum type",
+  "guard_missing": "Range validation rejecting integer values outside the enum's valid bounds",
+  "root_cause": "Casting a uint8 configuration value directly to a bounded enum type allows out-of-range values without validation.",
+  "example": "Casting a uint8 config value directly to a redundancy level enum silently creates invalid values above four.",
+  "fix_example": "Validate that the integer value falls within the enum's valid bounds before casting and return an error.",
+  "trap": "All 256 uint8 values are valid enum variants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethersphere/beekeeper",
+    "pr_number": 556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ethersphere/beekeeper/pull/556#discussion_r2657781896 at pkg/config/check.go:762.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

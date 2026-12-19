@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-selection-walker-skips-fragment-condition-nodes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "selection-walker-skips-fragment-condition-nodes",
+  "category": "api-contract",
+  "trigger": "GraphQL selection walker casts selections to GraphQLField and skips other nodes",
+  "guard_missing": "Recursive traversal into fragment spreads, type conditions, and boolean conditions",
+  "root_cause": "Casting selections to GraphQLField skips fields nested inside fragments and conditions.",
+  "example": "Scalar conversion is skipped for fields inside fragments or type conditions",
+  "fix_example": "Switch on selection kind and recursively traverse fragment spreads, conditions, and type cases.",
+  "trap": "Selection sets are already flattened to leaf fields before walking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-codegen",
+    "pr_number": 991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-codegen/pull/991#discussion_r2883487298 at packages/graphql-types-generator/src/swift/appSyncCompatibilityTypes.ts:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

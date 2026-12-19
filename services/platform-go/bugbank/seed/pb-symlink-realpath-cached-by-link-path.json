@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-realpath-cached-by-link-path",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "symlink-realpath-cached-by-link-path",
+  "category": "data-integrity",
+  "trigger": "A function caches resolved symlink targets keyed only by the symlink path string.",
+  "guard_missing": "Re-resolve the symlink or invalidate the cache when the link target changes.",
+  "root_cause": "Caching resolved symlink targets keyed only by the symlink path serves stale targets after repointing.",
+  "example": "Caching realpath(dir) by dir string serves the old directory after the symlink is repointed.",
+  "fix_example": "Re-resolve the symlink on each read or invalidate the cache when the link target changes.",
+  "trap": "When the symlink target is immutable for the process lifetime or pinned at startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stjude/proteinpaint",
+    "pr_number": 5431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/stjude/proteinpaint/pull/5431#discussion_r4902445559 at server/src/utils.js:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

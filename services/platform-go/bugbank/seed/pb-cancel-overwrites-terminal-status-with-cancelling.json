@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-overwrites-terminal-status-with-cancelling",
+  "bank": "production",
+  "language": "Python",
+  "class": "cancel-overwrites-terminal-status-with-cancelling",
+  "category": "data-integrity",
+  "trigger": "A cancel method unconditionally sets status to cancelling even when the job already finished.",
+  "guard_missing": "Check whether the job is still running before updating status to cancelling.",
+  "root_cause": "Calling cancel unconditionally sets status to cancelling without checking if the job is still running.",
+  "example": "Calling cancel() on a completed job leaves stage as DONE while overwriting status to Cancelling.",
+  "fix_example": "Guard the cancelling status update with an active running check, or transition stage to cancelled.",
+  "trap": "When cancel is only reachable while the job is actively running.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shadygm/Lichtfeld-Densification-Plugin",
+    "pr_number": 28,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/shadygm/Lichtfeld-Densification-Plugin/pull/28#discussion_r2872060099 at panels/densification.py:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

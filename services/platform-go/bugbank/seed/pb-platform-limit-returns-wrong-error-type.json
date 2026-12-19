@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-platform-limit-returns-wrong-error-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "platform-limit-returns-wrong-error-type",
+  "category": "api-contract",
+  "trigger": "Platform word-limit check returns different error type than configured cap check.",
+  "guard_missing": "Return same typed size-limit error so error-type matching handles both uniformly.",
+  "root_cause": "Platform limit returns DeltaSizeError instead of ObjectTooLargeError, breaking errors.As handling.",
+  "example": "32-bit build rejects MaxInt target with delta error, breaking HTTP 413 mapping.",
+  "fix_example": "Return &ObjectTooLargeError{Size: ..., Limit: math.MaxInt} so error-type matching handles both uniformly.",
+  "trap": "Callers only check non-nil error and never inspect concrete type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/nanogit",
+    "pr_number": 486,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/nanogit/pull/486#discussion_r4034618710 at protocol/delta_apply.go:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

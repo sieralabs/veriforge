@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-compile-error-fails-open",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-compile-error-fails-open",
+  "category": "error-handling",
+  "trigger": "Rule compilation error is only logged as a warning, skipping validation and passing",
+  "guard_missing": "Return or record a blocking error when validation rules fail to compile",
+  "root_cause": "Schema rule compilation failure only logs a warning and skips validation, letting the check pass fail-open.",
+  "example": "CompileRules returns an error that is logged with warn, leaving the validation run green.",
+  "fix_example": "Record a blocking error section when rule compilation fails instead of only logging a warning.",
+  "trap": "Validation rules are explicitly optional and user-configured as best-effort.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ArthurVardevanyan/k8s-gitops-ci",
+    "pr_number": 275,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ArthurVardevanyan/k8s-gitops-ci/pull/275#discussion_r3908401026 at pkg/validator/phases.go:836.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

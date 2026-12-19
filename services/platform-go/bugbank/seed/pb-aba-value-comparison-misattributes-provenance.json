@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aba-value-comparison-misattributes-provenance",
+  "bank": "production",
+  "language": "Python",
+  "class": "aba-value-comparison-misattributes-provenance",
+  "category": "data-integrity",
+  "trigger": "Endpoint checks only whether historical after-value equals the current live value",
+  "guard_missing": "Check for intervening writes to the same field after the recorded change",
+  "root_cause": "Comparing only historical after-values to live values misattributes provenance when a field reverts to a prior value.",
+  "example": "A field changed A to B to C to B still credits the first write",
+  "fix_example": "is_current = (live == after) and not exists_later_write(entity_id, field, changed_at)",
+  "trap": "When field writes are strictly monotonic and never revert to prior values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "savoirfairelinux/vulnscout",
+    "pr_number": 696,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfl-pe-sync (unknown); verbatim comment not stored. Source: https://github.com/savoirfairelinux/vulnscout/pull/696#discussion_r4788139009 at src/routes/refresh_runs.py:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

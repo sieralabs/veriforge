@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-returned-errors-omit-diagnostics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ignored-returned-errors-omit-diagnostics",
+  "category": "error-handling",
+  "trigger": "Compiler pass returns resolution errors bound to an unused underscore.",
+  "guard_missing": "Extend active diagnostics with returned errors instead of discarding them.",
+  "root_cause": "Caller binds resolve_constructors errors to _ctor_errors, silently dropping unresolved constructor errors.",
+  "example": "Type checker ignores constructor resolver errors, missing unresolved constructor diagnostics.",
+  "fix_example": "Extend diagnostics with returned constructor resolution errors instead of discarding them.",
+  "trap": "Called function intentionally returns advisory warnings already recorded elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gomlang/goml",
+    "pr_number": 175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/gomlang/goml/pull/175#discussion_r2677083242 at crates/compiler/src/typer/toplevel.rs:694.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

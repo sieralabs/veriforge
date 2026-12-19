@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unshipped-ambient-dts-shim-breaks-consumers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unshipped-ambient-dts-shim-breaks-consumers",
+  "category": "api-contract",
+  "trigger": "An ambient `.d.ts` compatibility shim is added in `src/` for newer dependency types.",
+  "guard_missing": "Copy hand-written `.d.ts` files into the published output directory during build.",
+  "root_cause": "An ambient .d.ts shim in src/ is not emitted by tsc, breaking consumers on older TypeScript.",
+  "example": "Consumers on older TypeScript without `skipLibCheck` fail to compile when importing published declarations.",
+  "fix_example": "Ship the compatibility .d.ts shim in published output or document minimum TypeScript version.",
+  "trap": "The package's minimum supported TypeScript version already includes those global types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-codegen",
+    "pr_number": 1013,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sharonyajain (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-codegen/pull/1013#discussion_r4980306448 at packages/appsync-modelgen-plugin/src/types/disposable-compat.d.ts:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

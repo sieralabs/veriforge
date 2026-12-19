@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-attempt-version-lost-on-restart",
+  "bank": "production",
+  "language": "Go",
+  "class": "attempt-version-lost-on-restart",
+  "category": "data-integrity",
+  "trigger": "Retry runner persists a backoff deadline but stores the attempted version only in memory.",
+  "guard_missing": "Persist the attempted version alongside the backoff deadline before treating stored versions as new.",
+  "root_cause": "Storing attempted versions only in memory loses them on restart, letting unchanged versions bypass backoff holds.",
+  "example": "After a restart during a Retry-After hold, the unchanged version bypasses the persisted hold.",
+  "fix_example": "Persist attempted versions alongside the backoff deadline before treating stored versions as new.",
+  "trap": "The backoff hold applies unconditionally regardless of version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "centauri-ai/coslash",
+    "pr_number": 675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by milanshen (MIT); verbatim comment not stored. Source: https://github.com/centauri-ai/coslash/pull/675#discussion_r4747609310 at collector/internal/syncv4/locations.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

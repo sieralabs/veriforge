@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-slice-first-element-pointer-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-slice-first-element-pointer-panic",
+  "category": "api-contract",
+  "trigger": "Code indexes &slice[0] to pass a C pointer when dimensions are zero",
+  "guard_missing": "No early return or nil pointer fallback when slice length is zero",
+  "root_cause": "Indexing the first element of a zero-length byte slice for FFI panics on zero-sized images.",
+  "example": "ImageBuffer.Set allocates zero-length rawData for 0x0 image and panics on &rawData[0].",
+  "fix_example": "Return early or pass nil when width or height is zero before indexing rawData[0].",
+  "trap": "When zero-sized inputs are rejected before allocating or indexing the slice.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MaaXYZ/maa-framework-go",
+    "pr_number": 32,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/MaaXYZ/maa-framework-go/pull/32#discussion_r2883140092 at internal/buffer/image_buffer.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

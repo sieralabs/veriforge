@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-text-extractor-silently-drops-nontext",
+  "bank": "production",
+  "language": "Go",
+  "class": "text-extractor-silently-drops-nontext",
+  "category": "api-contract",
+  "trigger": "Extracting text from multimodal parts by skipping non-text elements",
+  "guard_missing": "No error or warning when non-text parts are discarded",
+  "root_cause": "Extracting text from multimodal parts silently discards non-text elements, causing downstream scorers to compare empty strings.",
+  "example": "Similarity scorer compares two non-text inputs as empty strings and returns 1.0",
+  "fix_example": "Detect non-text parts in sampleText and return an error or warning instead of silently dropping them.",
+  "trap": "When caller explicitly requests lossy text-only projection of mixed content",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "maragudk/gai",
+    "pr_number": 168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maragubot (MIT); verbatim comment not stored. Source: https://github.com/maragudk/gai/pull/168#discussion_r2919833610 at eval/eval.go:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

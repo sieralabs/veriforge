@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optimistic-placeholder-exposes-unauthorized-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optimistic-placeholder-exposes-unauthorized-state",
+  "category": "ui-state",
+  "trigger": "An unverified item is tracked before its initial fetch or authorization check completes.",
+  "guard_missing": "An optimistic running placeholder is inserted into UI state before the read succeeds.",
+  "root_cause": "Inserting an optimistic running placeholder before the initial fetch succeeds briefly exposes unauthorized jobs on 404 or 502.",
+  "example": "A job from another profile renders as running until a 404 or after a 502.",
+  "fix_example": "Keep pending IDs out of rendered state and insert the job only after a successful read.",
+  "trap": "Not a bug if the item is already authorized for the current user.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 959,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/959#discussion_r4475269809 at hermes-plugin/ui/src/shared/store.ts:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-awaited-close-discards-operation-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "awaited-close-discards-operation-error",
+  "category": "error-handling",
+  "trigger": "An awaited statement close discards the status code returned by the underlying close call.",
+  "guard_missing": "Error propagation from the awaited close call to `rows.Close` and telemetry.",
+  "root_cause": "Discarding the status code from awaited close_statement hides server-side DELETE failures from rows.Close and telemetry.",
+  "example": "A failed `DELETE` reported during `close_statement` is silently ignored and `Close` returns `nil`.",
+  "fix_example": "Return the awaited close error from close(wait) and pass it to OnClose telemetry.",
+  "trap": "The close is non-blocking best-effort cleanup where no server error is expected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "databricks/databricks-sql-go",
+    "pr_number": 610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aakash-saravanan-db (Apache-2.0); verbatim comment not stored. Source: https://github.com/databricks/databricks-sql-go/pull/610#discussion_r4884329466 at internal/backend/kernel/operation.go:453.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

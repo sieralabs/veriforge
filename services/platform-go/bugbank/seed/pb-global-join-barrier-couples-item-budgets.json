@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-join-barrier-couples-item-budgets",
+  "bank": "production",
+  "language": "Rust",
+  "class": "global-join-barrier-couples-item-budgets",
+  "category": "concurrency",
+  "trigger": "Waiting for all uploads before publishing metadata couples independent item budgets.",
+  "guard_missing": "Start each item's metadata publication as soon as its upload completes.",
+  "root_cause": "Collecting all uploads before publishing metadata couples independent items' publication deadlines.",
+  "example": "One slow upload exhausts the remaining budget of prompt uploads waiting in `uploaded_objects`.",
+  "fix_example": "Start each object's metadata publication when its upload completes, keeping per-partition barriers.",
+  "trap": "Metadata publication strictly requires all batch uploads to succeed first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitdriftlabs/blob-stream",
+    "pr_number": 89,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitdriftlabs/blob-stream/pull/89#discussion_r3897654279 at blob-stream-broker/src/write/flush.rs:862.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

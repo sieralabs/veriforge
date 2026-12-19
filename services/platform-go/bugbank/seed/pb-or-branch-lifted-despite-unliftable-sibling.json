@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-or-branch-lifted-despite-unliftable-sibling",
+  "bank": "production",
+  "language": "Python",
+  "class": "or-branch-lifted-despite-unliftable-sibling",
+  "category": "api-contract",
+  "trigger": "A disjunction lifts one matching leaf into a conjunctive filter while a sibling branch is unliftable",
+  "guard_missing": "Require every branch in the disjunction to be liftable before lifting any branch",
+  "root_cause": "Checking only each leaf's own sign lifts a positive OR branch even when a sibling is negated.",
+  "example": "A rule `a or not b` lifts `a` into a pre-filter, dropping events matching `not b`",
+  "fix_example": "Return False for any OR subtree containing ConditionNOT or non-string leaf values.",
+  "trap": "The lifted filter is only a superset hint and never excludes valid matches.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/pySigma-backend-loki",
+    "pr_number": 371,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kelnage (NOASSERTION); verbatim comment not stored. Source: https://github.com/grafana/pySigma-backend-loki/pull/371#discussion_r4602270318 at sigma/pipelines/loki/loki.py:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

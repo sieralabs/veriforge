@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-param-validator-ignores-kind-constraints",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-param-validator-ignores-kind-constraints",
+  "category": "api-contract",
+  "trigger": "Target function defines positional-only or keyword-only parameters.",
+  "guard_missing": "AST parameter validator counts all parameter kinds as compatible with any call style.",
+  "root_cause": "Parameter validator accepts positional-only and keyword-only parameters even though callers invoke the function incompatibly.",
+  "example": "Validator accepts a keyword-only parameter, but the caller invokes it positionally, raising TypeError.",
+  "fix_example": "Reject positional-only and keyword-only parameters in the AST parameter validator.",
+  "trap": "Callers only use the parameter-passing style permitted by that kind.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "generative-computing/mellea-skills-compiler",
+    "pr_number": 148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lamoghaighoroje (Apache-2.0); verbatim comment not stored. Source: https://github.com/generative-computing/mellea-skills-compiler/pull/148#discussion_r4824071602 at src/mellea_skills_compiler/compile/lints.py:2917.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

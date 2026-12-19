@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-terraform-null-check-coerces-unknown-bool",
+  "bank": "production",
+  "language": "Go",
+  "class": "terraform-null-check-coerces-unknown-bool",
+  "category": "api-contract",
+  "trigger": "Update path calls ValueBool after checking only IsNull",
+  "guard_missing": "IsUnknown check before reading ValueBool on a Terraform attribute",
+  "root_cause": "Calling ValueBool() after checking only IsNull() coerces Unknown Terraform boolean attributes to false.",
+  "example": "Calling ValueBool() on an unknown attribute silently coerces it to false",
+  "fix_example": "if !field.IsNull() && !field.IsUnknown() { req.SetFlag(field.ValueBool()) }",
+  "trap": "When the schema marks the boolean attribute as always known.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rundeck/terraform-provider-rundeck",
+    "pr_number": 264,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rundeck/terraform-provider-rundeck/pull/264#discussion_r3466873864 at rundeck/resource_system_runner_framework.go:600. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rundeck/terraform-provider-rundeck/pull/264#discussion_r3466873783 at rundeck/resource_system_runner_framework.go:361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

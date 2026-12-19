@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-flag-reset-clobbers-nested-operation",
+  "bank": "production",
+  "language": "Python",
+  "class": "deferred-flag-reset-clobbers-nested-operation",
+  "category": "concurrency",
+  "trigger": "A nested operation starts before an earlier deferred flag reset runs.",
+  "guard_missing": "Missing nesting counter or token instead of unconditional boolean reset.",
+  "root_cause": "Deferred boolean reset from an earlier call clears active nested suppression.",
+  "example": "exit_file_operation schedules a deferred lambda setting suppressed=False, clobbering new operations.",
+  "fix_example": "Use an integer depth counter, resetting suppression only when count hits zero.",
+  "trap": "Not a bug if operations are serialized and never overlap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shotgunsoftware/tk-maya",
+    "pr_number": 132,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/shotgunsoftware/tk-maya/pull/132#discussion_r3776159354 at engine.py:949.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

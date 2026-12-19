@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-nils-wrapped-handle-without-closing",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-nils-wrapped-handle-without-closing",
+  "category": "resource-lifecycle",
+  "trigger": "Close method sets wrapped database handle to nil without unwrapping and closing it",
+  "guard_missing": "Unwrap the underlying database handle and call Close before clearing the field",
+  "root_cause": "Close sets the wrapped database field to nil without unwrapping and closing the underlying handle.",
+  "example": "PostgresAdapter.Close nils adapter.db wrapped in QueryLogger without closing, leaking connections",
+  "fix_example": "Unwrap the underlying database handle and call Close before clearing the field.",
+  "trap": "The wrapper itself implements Close and is closed elsewhere",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interline-io/transitland-lib",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/interline-io/transitland-lib/pull/713#discussion_r3636953666 at tldb/postgres/postgres.go:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wire-schema-integer-sent-as-string",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wire-schema-integer-sent-as-string",
+  "category": "api-contract",
+  "trigger": "A producer serializes an integer field as a string while the receiver parses integer",
+  "guard_missing": "Align producer serialization and receiver schema validation to the same wire type",
+  "root_cause": "Producer serializes `expected_epoch` as a string while receiver schema requires an integer, causing every request to fail.",
+  "example": "Sending expected_epoch as str() fails integer schema validation or parses as 0",
+  "fix_example": "Accept both decimal strings and integers for `expected_epoch` on the receiver or align producer serialization.",
+  "trap": "When the receiver schema explicitly accepts string-encoded integers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 965,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/965#discussion_r4475366661 at crates/kumi/src/serve/change.rs:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

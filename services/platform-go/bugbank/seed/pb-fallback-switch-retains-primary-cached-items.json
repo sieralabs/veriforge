@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-switch-retains-primary-cached-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-switch-retains-primary-cached-items",
+  "category": "data-integrity",
+  "trigger": "Reader falls back mid-flight to secondary backend while keeping primary cached items.",
+  "guard_missing": "Clearing decoded cache entries and re-reading when switching to fallback backend.",
+  "root_cause": "Switching to fallback reader mid-flight retains previously cached items decoded by primary reader.",
+  "example": "Switching from raw XLSX reader to Excelize on error leaves earlier sheets decoded by XLSX.",
+  "fix_example": "Clear previously decoded cache entries and re-read when switching to the fallback backend.",
+  "trap": "Both backends produce bit-identical outputs for every possible input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tableauio/tableau",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kybxd (MIT); verbatim comment not stored. Source: https://github.com/tableauio/tableau/pull/461#discussion_r4163956894 at internal/importer/cache.go:349.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

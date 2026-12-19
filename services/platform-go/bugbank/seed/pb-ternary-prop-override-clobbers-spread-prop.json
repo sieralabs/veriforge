@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ternary-prop-override-clobbers-spread-prop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ternary-prop-override-clobbers-spread-prop",
+  "category": "ui-state",
+  "trigger": "Component overrides a spread boolean prop using a ternary that evaluates to false.",
+  "guard_missing": "No logical OR composition preserving the caller-supplied true value.",
+  "root_cause": "Spreading `disabled` via ternary after `{...collapse}` overwrites a consumer's `disabled: true` with `false`.",
+  "example": "disabled={enableGate ? !checked : props.disabled} drops props.disabled=true when checked is true.",
+  "fix_example": "Compose disabled state with logical OR: `disabled={collapse?.disabled || (disableWhenUnchecked && !checked)}`.",
+  "trap": "When wrapper intentionally takes exclusive ownership of the prop and documents it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigcommerce/big-design",
+    "pr_number": 1857,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by golcinho (NOASSERTION); verbatim comment not stored. Source: https://github.com/bigcommerce/big-design/pull/1857#discussion_r3413599060 at packages/big-design/src/components/Checkbox/Checkbox.tsx:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

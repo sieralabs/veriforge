@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-windows-mandatory-lock-blocks-pid-read",
+  "bank": "production",
+  "language": "Python",
+  "class": "windows-mandatory-lock-blocks-pid-read",
+  "category": "concurrency",
+  "trigger": "A process on Windows locks byte zero of a lockfile containing owner metadata.",
+  "guard_missing": "Locking a high offset past the data or storing metadata in a separate file.",
+  "root_cause": "Locking byte zero on Windows applies a mandatory lock, blocking other processes from reading owner metadata.",
+  "example": "A second process opens the lockfile to read the owner PID and fails with OSError.",
+  "fix_example": "Lock a high byte offset past the data, or store owner metadata in a separate file.",
+  "trap": "When advisory locks on POSIX allow other processes to read the locked byte range.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 942,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/942#discussion_r4474894341 at hermes-plugin/runtime.py:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

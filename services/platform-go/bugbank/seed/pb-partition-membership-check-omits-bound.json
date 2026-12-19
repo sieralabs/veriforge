@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partition-membership-check-omits-bound",
+  "bank": "production",
+  "language": "Rust",
+  "class": "partition-membership-check-omits-bound",
+  "category": "data-integrity",
+  "trigger": "Shared query uses global lower bound; per-partition filter checks only key membership.",
+  "guard_missing": "Compare each item bound against its own partition-specific threshold.",
+  "root_cause": "Shared query uses global bound while partition filter checks membership, not partition bound.",
+  "example": "Reader queries from min_id and checks contains_key(part) without enforcing part_bounds[part].",
+  "fix_example": "Compare each segment identifier against the partition's stored lower bound before processing.",
+  "trap": "All partitions share the same lower bound or are pre-filtered.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitdriftlabs/blob-stream",
+    "pr_number": 105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitdriftlabs/blob-stream/pull/105#discussion_r3959792841 at blob-stream-consumer/src/consumer/scan/execution.rs:980.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

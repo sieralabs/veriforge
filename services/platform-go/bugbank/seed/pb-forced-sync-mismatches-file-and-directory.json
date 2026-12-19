@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-forced-sync-mismatches-file-and-directory",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "forced-sync-mismatches-file-and-directory",
+  "category": "data-integrity",
+  "trigger": "Forced file sync overwrites path whose local type differs from remote.",
+  "guard_missing": "Removing conflicting local file or directory before writing remote entry.",
+  "root_cause": "Forced sync overwrites path without checking whether local and remote entry types (file versus directory) conflict.",
+  "example": "Reading local folder as file throws EISDIR; writing inside local file throws ENOTDIR.",
+  "fix_example": "if (localStat.isDirectory() !== remoteIsDir) { await fs.rm(path, { recursive: true, force: true }); }",
+  "trap": "Type conflicts are explicitly rejected as user errors before syncing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/vscode-extension",
+    "pr_number": 341,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kpal81xd (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/vscode-extension/pull/341#discussion_r4145020358 at src/disk.ts:280.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-json-decode-in-settings-loader",
+  "bank": "production",
+  "language": "Python",
+  "class": "unhandled-json-decode-in-settings-loader",
+  "category": "error-handling",
+  "trigger": "User settings file contains malformed JSON, is unreadable, or holds a non-object value.",
+  "guard_missing": "Settings loader calls json.load without catching decode/OS errors or checking dict type.",
+  "root_cause": "Settings loader calls json.load without catching decode or OS errors, crashing on malformed or unreadable files.",
+  "example": "Malformed JSON in settings file raises an unhandled JSONDecodeError instead of a structured config error.",
+  "fix_example": "Catch JSONDecodeError and OSError, verify dict type, and return a clear error naming the file.",
+  "trap": "Settings file is guaranteed valid by a prior schema step.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "generative-computing/mellea-skills-compiler",
+    "pr_number": 146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lamoghaighoroje (Apache-2.0); verbatim comment not stored. Source: https://github.com/generative-computing/mellea-skills-compiler/pull/146#discussion_r4696511455 at src/mellea_skills_compiler/compile/backends/pi.py:650.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

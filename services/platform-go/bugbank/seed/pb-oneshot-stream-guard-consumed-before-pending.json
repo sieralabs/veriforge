@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oneshot-stream-guard-consumed-before-pending",
+  "bank": "production",
+  "language": "Rust",
+  "class": "oneshot-stream-guard-consumed-before-pending",
+  "category": "concurrency",
+  "trigger": "One-shot stream guard runs on first poll then returns Pending",
+  "guard_missing": "Re-check invariant on every poll until inner stream starts work",
+  "root_cause": "One-shot `futures::stream::once` guard is consumed on first poll; if it returns `Pending`, later polls inside `atomic` bypass it.",
+  "example": "once().try_flatten() checks transaction escape before pool checkout returns Pending, missing later atomic poll",
+  "fix_example": "Re-check transaction escape on every poll until the inner stream starts pooled work, or check at connection acquisition.",
+  "trap": "Guard is checked inside inner poll_next on every poll.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kent8192/reinhardt-web",
+    "pr_number": 6975,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kent8192 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/kent8192/reinhardt-web/pull/6975#discussion_r4985385376 at crates/reinhardt-db/src/backends/connection.rs:839.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

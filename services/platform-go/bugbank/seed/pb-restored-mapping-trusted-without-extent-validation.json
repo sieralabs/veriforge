@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-restored-mapping-trusted-without-extent-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "restored-mapping-trusted-without-extent-validation",
+  "category": "data-integrity",
+  "trigger": "Persisted index mapping is treated as resident after restart without verifying disk.",
+  "guard_missing": "Validate the backing extent record before serving or acknowledging residency.",
+  "root_cause": "Restored mapping is pinned resident without checking that the disk extent still matches.",
+  "example": "Restored page entry passes lookup even though its disk extent holds another page.",
+  "fix_example": "Validate the backing extent before acknowledging residency, and invalidate or refill stale mappings.",
+  "trap": "Not a bug if index and extent metadata use atomic checksummed checkpoints.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/unbounded",
+    "pr_number": 1331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Azure/unbounded/pull/1331#discussion_r4935082368 at cmd/racer/src/store/page_table.rs:479.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

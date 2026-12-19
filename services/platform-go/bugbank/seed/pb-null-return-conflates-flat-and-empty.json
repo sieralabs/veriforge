@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-return-conflates-flat-and-empty",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-return-conflates-flat-and-empty",
+  "category": "api-contract",
+  "trigger": "Helper returns null for both flat root layout and empty archive",
+  "guard_missing": "Verify expected root marker file exists before treating null as flat",
+  "root_cause": "`getTarballTopDir` returns `null` for both flat root layouts and metadata-only archives, causing empty directory installation.",
+  "example": "Archive with only metadata returns null topDir, causing extractor to install empty directory",
+  "fix_example": "Verify `exists(join(skillDir, 'SKILL.md'))` after resolving `skillDir` and throw an error if missing.",
+  "trap": "Caller validates required files exist in target directory after extraction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kanyun-inc/reskill",
+    "pr_number": 421,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Dawnwangzi (MIT); verbatim comment not stored. Source: https://github.com/kanyun-inc/reskill/pull/421#discussion_r4044372104 at src/core/extractor.ts:307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-search-result-nil-deref",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-search-result-nil-deref",
+  "category": "error-handling",
+  "trigger": "Searching a collection in a loop where no element satisfies the match condition",
+  "guard_missing": "Checking whether the result pointer is nil before dereferencing its methods",
+  "root_cause": "When the loop finds no matching ancestor, bestAncestor remains nil and is dereferenced unconditionally afterward.",
+  "example": "A loop leaves bestAncestor nil when no match exists, then bestAncestor.Hash() panics",
+  "fix_example": "if bestAncestor == nil { return nil, errNotFound }; if !committed(bestAncestor.Hash()) { ... }",
+  "trap": "Not a bug when the loop guarantees a non-nil assignment or returns early.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "QuarkChain/goquarkchain",
+    "pr_number": 689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by blockchaindevsh (LGPL-3.0); verbatim comment not stored. Source: https://github.com/QuarkChain/goquarkchain/pull/689#discussion_r3509727412 at cluster/sync/minor_task.go:234.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

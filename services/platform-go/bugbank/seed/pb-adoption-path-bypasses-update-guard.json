@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-adoption-path-bypasses-update-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "adoption-path-bypasses-update-guard",
+  "category": "resource-lifecycle",
+  "trigger": "A resource adoption path runs before checking the update-in-progress pause guard.",
+  "guard_missing": "Update pause guard is not enforced prior to adopting saved resources.",
+  "root_cause": "Resource adoption checks quitting and live state but omits the update-in-progress guard, letting new tabs adopt saved terminals mid-update.",
+  "example": "A tab starts during update retry and adopts a saved terminal, which cleanup then kills.",
+  "fix_example": "const adopt = this.quitting || this.updating || this.live.has(sid) ? undefined : this.adoptable.get(sid)",
+  "trap": "Paths where adoption is explicitly desired during an active update",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nubbymong/ai-code-conductor",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nubbymong/ai-code-conductor/pull/713#discussion_r4608608700 at src/main/session-helper/manager.ts:588.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

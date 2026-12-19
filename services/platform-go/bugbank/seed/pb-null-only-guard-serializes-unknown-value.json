@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-only-guard-serializes-unknown-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "null-only-guard-serializes-unknown-value",
+  "category": "api-contract",
+  "trigger": "Optional+Computed attribute is Unknown during plan when not explicitly configured.",
+  "guard_missing": "Checking !val.IsUnknown() alongside !val.IsNull() before serializing.",
+  "root_cause": "Checking only !IsNull() on Optional+Computed Terraform attribute serializes Unknown plan values as empty strings.",
+  "example": "Converter checks !v.IsNull() on Optional+Computed string, serializing unknown as empty string.",
+  "fix_example": "if v, ok := attrs[key].(types.String); ok && !v.IsNull() && !v.IsUnknown() { out[apiKey] = v.ValueString() }",
+  "trap": "Attribute is Required or non-Computed, never Unknown during serialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rundeck/terraform-provider-rundeck",
+    "pr_number": 285,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rundeck/terraform-provider-rundeck/pull/285#discussion_r3703504176 at rundeck/resource_job_converters.go:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-grantor-resolved-for-all-targets",
+  "bank": "production",
+  "language": "Python",
+  "class": "single-grantor-resolved-for-all-targets",
+  "category": "api-contract",
+  "trigger": "Batch operation resolves one grantor in initialization and applies it to every target.",
+  "guard_missing": "Resolve grantor per target when targets require distinct direct or inherited admin roles.",
+  "root_cause": "Resolving one grantor in initialization fails when batch targets require distinct direct or inherited admin roles.",
+  "example": "Resolve one grantor for a role list; targets needing an inherited grantor fail permission checks.",
+  "fix_example": "Resolve the effective grantor per target group from role membership rather than once in __init__.",
+  "trap": "All targets share the same direct grantor or run as superuser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/community.postgresql",
+    "pr_number": 944,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hunleyd (NOASSERTION); verbatim comment not stored. Source: https://github.com/ansible-collections/community.postgresql/pull/944#discussion_r3797170060 at plugins/module_utils/postgres.py:406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

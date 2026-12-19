@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-pre-enumeration-misses-concurrent-inserts",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-pre-enumeration-misses-concurrent-inserts",
+  "category": "concurrency",
+  "trigger": "Enumerating child rows unlocked before acquiring parent lock misses concurrent inserts",
+  "guard_missing": "Lock parent before enumerating or re-enumerate under lock after parent acquisition",
+  "root_cause": "Unlocked child enumeration before parent locking misses concurrent inserts, causing lock-order deadlocks.",
+  "example": "Tx A reads children unlocked, locks parent, then locks new child, deadlocking Tx B",
+  "fix_example": "Acquire parent lock before enumerating children, or lock child range against phantom inserts.",
+  "trap": "Child creation acquires the parent lock first, preventing concurrent child insertion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzro/openzro",
+    "pr_number": 236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klinux (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/openzro/openzro/pull/236#discussion_r4344277276 at management/server/account.go:723.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

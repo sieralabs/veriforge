@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dedup-key-omits-unique-entity-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "dedup-key-omits-unique-entity-id",
+  "category": "data-integrity",
+  "trigger": "Two distinct child entities share the same parent, timestamp, and status.",
+  "guard_missing": "Deduplication key omits the unique child entity identifier.",
+  "root_cause": "Composite deduplication key uses parent ID, timestamp, and status without payment ID, causing distinct payments to collide.",
+  "example": "Composite adjustment ID uses parent ID, timestamp, and status without payment ID, dropping colliding upserts.",
+  "fix_example": "Include the unique child payment identifier in the composite deduplication key struct.",
+  "trap": "Parent entity enforces at most one child event per timestamp and status.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "formancehq/payments",
+    "pr_number": 821,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NumaryBot (NOASSERTION); verbatim comment not stored. Source: https://github.com/formancehq/payments/pull/821#discussion_r4103210595 at internal/connectors/engine/workflow/utils.go:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

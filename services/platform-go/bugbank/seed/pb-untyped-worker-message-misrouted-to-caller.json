@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untyped-worker-message-misrouted-to-caller",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "untyped-worker-message-misrouted-to-caller",
+  "category": "concurrency",
+  "trigger": "Background init or patch completes while a search request is awaiting a worker response.",
+  "guard_missing": "Worker posts untyped responses without a message type or request correlation ID.",
+  "root_cause": "Worker posts untyped true on init and patch, which an awaiting search handler can misread as its response.",
+  "example": "Worker posts boolean true for init, and an active search handler treats it as a string array.",
+  "fix_example": "Wrap worker responses in objects with a type field or request correlation ID.",
+  "trap": "Worker operations are strictly serialized or messages are tagged by type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gemini-testing/html-reporter",
+    "pr_number": 804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KuznetsovRoman (MIT); verbatim comment not stored. Source: https://github.com/gemini-testing/html-reporter/pull/804#discussion_r3980828253 at lib/static/modules/search/worker.ts:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

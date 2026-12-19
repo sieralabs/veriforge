@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-placeholder-collides-restored-blocks",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-placeholder-collides-restored-blocks",
+  "category": "data-integrity",
+  "trigger": "Extracted blocks share identical placeholders and are restored with replace-first.",
+  "guard_missing": "Use unique indexed placeholders per block so each restores to position.",
+  "root_cause": "Identical placeholders cause sequential Replace(..., 1) calls to restore content into wrong positions.",
+  "example": "Identical \\x00CODEBLOCK\\x00 placeholders cause Replace(..., 1) to target wrong occurrences.",
+  "fix_example": "Generate unique indexed placeholders (\\x00CODEBLOCK_0\\x00) so each restores to its exact position.",
+  "trap": "Blocks are restored in order using streaming tokenizer, not string search.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hrygo/hotplex",
+    "pr_number": 636,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hotplex-ai (Apache-2.0); verbatim comment not stored. Source: https://github.com/hrygo/hotplex/pull/636#discussion_r3350297976 at internal/messaging/groupchat/sanitize.go:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

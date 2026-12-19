@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-age-bypasses-staleness-cutoff",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-age-bypasses-staleness-cutoff",
+  "category": "data-integrity",
+  "trigger": "Staleness check compares now minus timestamp against max age without bounding future clock skew",
+  "guard_missing": "Reject timestamps further in the future than an allowed clock-skew tolerance",
+  "root_cause": "Future timestamps yield negative age when subtracted from now, keeping stale entries active past cutoff.",
+  "example": "A payload timestamp years in the future yields negative age and stays active for years",
+  "fix_example": "Reject or clamp timestamps further in the future than an allowed clock-skew tolerance.",
+  "trap": "Upstream ingestion already rejects or clamps future timestamps before caching",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interline-io/transitland-lib",
+    "pr_number": 805,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/interline-io/transitland-lib/pull/805#discussion_r4265787521 at server/finders/rtfinder/finder.go:374.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

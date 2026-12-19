@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-pipeline-check-misses-pipe-all",
+  "bank": "production",
+  "language": "Go",
+  "class": "ast-pipeline-check-misses-pipe-all",
+  "category": "api-contract",
+  "trigger": "Walking a shell AST pipeline checks only standard pipe operators and misses combined stdout-stderr pipes.",
+  "guard_missing": "Handle both Pipe and PipeAll operators when traversing pipeline commands.",
+  "root_cause": "Pipeline traversal checks only syntax.Pipe and ignores syntax.PipeAll, missing downstream redirects and causing false positives.",
+  "example": "A linter checks bc.Op == syntax.Pipe and falsely flags secrets redirected via |&.",
+  "fix_example": "Check bc.Op == syntax.Pipe || bc.Op == syntax.PipeAll when walking shell pipeline AST nodes.",
+  "trap": "Not a bug if the target shell syntax does not support |&.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gh-intel/sisakulint",
+    "pr_number": 536,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HikaruEgashira (Apache-2.0); verbatim comment not stored. Source: https://github.com/gh-intel/sisakulint/pull/536#discussion_r3559552704 at pkg/core/secretinlog.go:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

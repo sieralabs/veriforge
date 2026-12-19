@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-orm-snapshot-masks-concurrent-delta",
+  "bank": "production",
+  "language": "Python",
+  "class": "stale-orm-snapshot-masks-concurrent-delta",
+  "category": "data-integrity",
+  "trigger": "Order-insensitive comparison against stale ORM before-state drops concurrent database changes.",
+  "guard_missing": "Compare against fresh persisted state collected at flush time.",
+  "root_cause": "Order-insensitive check against stale ORM before-state masks concurrent writes before flush.",
+  "example": "Concurrent DB change [A, C] is masked comparing stale [A, B] to [B, A].",
+  "fix_example": "Compare new values against fresh persisted state from before-flush hook, not stale ORM snapshot.",
+  "trap": "When optimistic locking or serializable isolation prevents concurrent writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "savoirfairelinux/vulnscout",
+    "pr_number": 696,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sfl-pe-sync (unknown); verbatim comment not stored. Source: https://github.com/savoirfairelinux/vulnscout/pull/696#discussion_r4786813880 at src/models/vulnerability_history.py:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

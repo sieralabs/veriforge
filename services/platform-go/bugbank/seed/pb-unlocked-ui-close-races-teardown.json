@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-ui-close-races-teardown",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-ui-close-races-teardown",
+  "category": "concurrency",
+  "trigger": "Button or native close handlers invoke Window.Close directly without acquiring the UI serialization mutex.",
+  "guard_missing": "Close paths do not acquire the UI lock or route through a serialized helper.",
+  "root_cause": "Button or native close handlers invoke Window.Close directly without acquiring the UI serialization mutex.",
+  "example": "Clicking Cancel calls Window.Close unlocked while background teardown runs, destroying the canvas tree.",
+  "fix_example": "Acquire the UI lock or route close handlers through a serialized teardown helper.",
+  "trap": "Not a bug if the UI toolkit guarantees Close is thread-safe and idempotent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzro/openzro",
+    "pr_number": 232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klinux (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/openzro/openzro/pull/232#discussion_r4341237668 at client/ui/peer_login_mfa.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

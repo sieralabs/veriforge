@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-check-drops-valid-zero",
+  "bank": "production",
+  "language": "Python",
+  "class": "truthy-check-drops-valid-zero",
+  "category": "data-integrity",
+  "trigger": "An integer field with valid value zero is tested with a truthiness check",
+  "guard_missing": "Explicit None or empty-string check instead of boolean truthiness evaluation",
+  "root_cause": "Boolean truthiness check treats valid integer zero as falsy and converts it to null.",
+  "example": "Using `if val` before `int(val)` turns numeric zero into null",
+  "fix_example": "Check version_code is not None and non-empty before converting with int().",
+  "trap": "Zero is an invalid sentinel value rather than a valid domain value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DarkRideApp/DarkRide",
+    "pr_number": 22,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/DarkRideApp/DarkRide/pull/22#discussion_r3392030459 at python/apk_quick_meta.py:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

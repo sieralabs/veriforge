@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ephemeral-proxy-keyed-by-object-identity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ephemeral-proxy-keyed-by-object-identity",
+  "category": "concurrency",
+  "trigger": "Building a fresh stand-in object each loop pass causes object-keyed wait tracking to miss.",
+  "guard_missing": "Key wait and completion tracking by stable string or numeric IDs.",
+  "root_cause": "Creating a fresh proxy object each lock pass makes object-keyed Set.has miss, causing an infinite wait loop.",
+  "example": "Lock loop constructs a new remote-run proxy each pass, so Set.has(proxy) always returns false.",
+  "fix_example": "Key wait tracking by stable runId or reuse a Map<runId, AgentRun> across iterations.",
+  "trap": "Tracked collection stores canonical singleton instances rather than newly allocated proxies.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1419#discussion_r4756391569 at packages/gemi/ai/AgentController.ts:3053.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-identical-ternary-branches-drop-parameter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "identical-ternary-branches-drop-parameter",
+  "category": "api-contract",
+  "trigger": "Ternary expression returns the same string in both branches, ignoring a parameter.",
+  "guard_missing": "Include the parameter in the truthy branch or remove the unused conditional.",
+  "root_cause": "Ternary expression returns identical strings in both branches, silently dropping the optional data parameter.",
+  "example": "Log formatter checks if data is defined, but both branches return prefix and message.",
+  "fix_example": "return data !== undefined ? `${prefix} ${message} ${JSON.stringify(data)}` : `${prefix} ${message}`;",
+  "trap": "Not a bug if the parameter is intentionally ignored and ternary is placeholder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PVAS-Development/whisperdesk",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PVAS-Development/whisperdesk/pull/42#discussion_r2629321977 at src/renderer/services/logger.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

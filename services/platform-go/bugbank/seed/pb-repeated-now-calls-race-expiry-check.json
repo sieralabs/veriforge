@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeated-now-calls-race-expiry-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "repeated-now-calls-race-expiry-check",
+  "category": "concurrency",
+  "trigger": "Expiry check and remaining-TTL calculation call `time.Now()` separately, racing at boundary.",
+  "guard_missing": "Capture `now := time.Now()` once and treat `expiresAt <= now` as expired.",
+  "root_cause": "Calling time.Now() separately for expiry check and TTL calculation can fall through with non-positive RequeueAfter.",
+  "example": "Item expires between `time.Now().After(exp)` and `time.Until(exp)`, scheduling a non-positive requeue.",
+  "fix_example": "now := time.Now(); if !expiresAt.After(now) { return expired }; requeueAfter := expiresAt.Sub(now)",
+  "trap": "Remaining-TTL calculation is only used for logging, not scheduling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infradohq/headscale-operator",
+    "pr_number": 44,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/infradohq/headscale-operator/pull/44#discussion_r2842840837 at internal/controller/headscalepreauthkey_controller.go:261.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

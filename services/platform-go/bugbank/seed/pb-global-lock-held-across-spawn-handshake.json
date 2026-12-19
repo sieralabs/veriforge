@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-lock-held-across-spawn-handshake",
+  "bank": "production",
+  "language": "Python",
+  "class": "global-lock-held-across-spawn-handshake",
+  "category": "concurrency",
+  "trigger": "A manager holds a process-wide mutex while spawning a subprocess and running its handshake.",
+  "guard_missing": "Using a per-key placeholder and performing spawn and handshake outside the global lock.",
+  "root_cause": "Holding a process-wide lock across subprocess spawn and handshake blocks all unrelated operations until timeouts expire.",
+  "example": "All unrelated status and stop calls block for minutes while one instance starts.",
+  "fix_example": "Insert a per-key placeholder under the global lock, then spawn and handshake outside it.",
+  "trap": "The global lock only guards an in-memory map lookup and insertion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 942,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/942#discussion_r4474734415 at hermes-plugin/runtime.py:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-fallback-clobbers-unknown-config-on-roundtrip",
+  "bank": "production",
+  "language": "Rust",
+  "class": "default-fallback-clobbers-unknown-config-on-roundtrip",
+  "category": "data-integrity",
+  "trigger": "Unknown key defaults nested config, then unrelated save overwrites raw JSON.",
+  "guard_missing": "Unknown-key tolerance or skip_serializing on unowned config sections during round-trip.",
+  "root_cause": "Unknown keys fail parsing and default, so unrelated saves overwrite JSON.",
+  "example": "Older binary defaults unknown audioModels key, then overwrites it saving voice.",
+  "fix_example": "Skip serializing unowned sections on unrelated writes and tolerate unknown keys.",
+  "trap": "Unowned config sections are preserved verbatim or skipped on writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "user1303836/kumi",
+    "pr_number": 935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by user1303836 (NOASSERTION); verbatim comment not stored. Source: https://github.com/user1303836/kumi/pull/935#discussion_r4472955097 at crates/kumi/src/config.rs:401.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

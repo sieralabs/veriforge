@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shell-command-interpolation-allows-quote-breakout",
+  "bank": "production",
+  "language": "Go",
+  "class": "shell-command-interpolation-allows-quote-breakout",
+  "category": "security",
+  "trigger": "User-supplied glob pattern is interpolated into a single-quoted shell command string.",
+  "guard_missing": "No argument-array execution or single-quote escaping before running sh -c.",
+  "root_cause": "Interpolating `pattern` into single-quoted `sh -c` lets a single quote break out and inject.",
+  "example": "Pattern containing a single quote breaks out of sh -c and executes host commands.",
+  "fix_example": "Execute `docker exec` with `exec.Command` argument arrays or pass `pattern` as positional parameter.",
+  "trap": "When pattern is strictly validated against a safe character allowlist before interpolation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-infra-e2e",
+    "pr_number": 142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-infra-e2e/pull/142#discussion_r3004870436 at internal/components/collector/compose.go:149. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-infra-e2e/pull/142#discussion_r3004870425 at internal/components/collector/kind.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-match-binding-shadows-outer-id",
+  "bank": "production",
+  "language": "Rust",
+  "class": "match-binding-shadows-outer-id",
+  "category": "error-handling",
+  "trigger": "Recursive or nested call returns a not-found error for a child item's identifier.",
+  "guard_missing": "Match arm binds a fresh variable shadowing the outer target ID without an equality guard.",
+  "root_cause": "Pattern matching binds a fresh variable that shadows the outer ID, catching child not-found errors.",
+  "example": "Matching Err(NotFound(id)) shadows outer id, causing a missing child to trigger the parent fallback.",
+  "fix_example": "Bind a distinct error variable and add a match guard checking equality with the outer target ID.",
+  "trap": "When any descendant's not-found error should trigger the same fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spkenv/spk",
+    "pr_number": 1277,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jrray (Apache-2.0); verbatim comment not stored. Source: https://github.com/spkenv/spk/pull/1277#discussion_r4504033841 at crates/spfs/src/sync.rs:203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

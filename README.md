@@ -610,8 +610,8 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
   tokens; offline provenance is never sent in prompts). The binary/local default
   remains opt-in `false`, while `docker-compose.staging.yml` enables it by
   default (overridable to `false`). When enabled, the platform merges an
-  embedded reviewed seed shipped in the binary (7,858 entries: 2 adjudicated
-  Markdown + 7,797 promoted public PR-review patterns + 59 adjudicated
+  embedded reviewed seed shipped in the binary (8,142 entries: 2 adjudicated
+  Markdown + 8,081 promoted public PR-review patterns + 59 adjudicated
   bug-report patterns) with any optional on-disk entries under
   `<VERIFORGE_EVAL_DATASET_DIR>/production/` (on-disk entries win on ID
   collision). The hosted deployment enables the optional 0G

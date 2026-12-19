@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loading-state-triggers-missing-redirect",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loading-state-triggers-missing-redirect",
+  "category": "ui-state",
+  "trigger": "A component redirects on falsy query data before checking whether the query is still loading",
+  "guard_missing": "Return a loading state while isLoading is true before evaluating missing data redirects",
+  "root_cause": "Component redirects on falsy query data before checking isLoading, breaking the route during initial fetch.",
+  "example": "if (!item) navigate(\"/\") runs on initial render while useQuery is still fetching",
+  "fix_example": "Return a loading state when isLoading is true before checking error or missing data.",
+  "trap": "The route uses a synchronous loader that guarantees item is already resolved.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Oghamark/homebranch-web",
+    "pr_number": 16,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Oghamark/homebranch-web/pull/16#discussion_r2776990656 at src/app/routes/dashboard/read-book.tsx:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

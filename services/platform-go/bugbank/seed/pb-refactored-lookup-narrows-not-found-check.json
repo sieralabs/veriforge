@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refactored-lookup-narrows-not-found-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "refactored-lookup-narrows-not-found-check",
+  "category": "error-handling",
+  "trigger": "Refactored lookup returns parent-not-found instead of the narrower not-found error.",
+  "guard_missing": "Missing check for parent-not-found alongside the narrower not-found error.",
+  "root_cause": "Lookup only handles narrower not-found, propagating parent-not-found instead of returning false.",
+  "example": "TableMetadata checks ErrNotFound only, propagating ErrKeyspaceDoesNotExist as fatal.",
+  "fix_example": "Check both parent-not-found and item-not-found errors so missing parent returns false.",
+  "trap": "Not a bug if the new API normalizes parent errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "scylladb/scylla-cdc-go",
+    "pr_number": 46,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/scylladb/scylla-cdc-go/pull/46#discussion_r2897261026 at topology.go:524.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

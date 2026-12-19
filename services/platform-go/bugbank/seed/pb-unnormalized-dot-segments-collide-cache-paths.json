@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-dot-segments-collide-cache-paths",
+  "bank": "production",
+  "language": "Go",
+  "class": "unnormalized-dot-segments-collide-cache-paths",
+  "category": "data-integrity",
+  "trigger": "Cache path joins raw inputs and only checks root containment.",
+  "guard_missing": "Reject dot and dot-dot segments in each input before joining.",
+  "root_cause": "Root check alone lets non-escaping dot segments collapse distinct keys onto one file.",
+  "example": "Joining `owner/..` and `pkg/../file.go` stays in `cacheDir` and collides.",
+  "fix_example": "Reject any `.` or `..` segments in input components before joining the cache path.",
+  "trap": "Not a bug if inputs are normalized or dot segments rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ArthurVardevanyan/k8s-gitops-ci",
+    "pr_number": 259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ArthurVardevanyan/k8s-gitops-ci/pull/259#discussion_r3898429327 at internal/cmd/verify-upstream-refs/main.go:390.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

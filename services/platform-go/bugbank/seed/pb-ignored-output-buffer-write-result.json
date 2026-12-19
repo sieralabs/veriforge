@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-output-buffer-write-result",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-output-buffer-write-result",
+  "category": "error-handling",
+  "trigger": "Callback writes result to native output buffer and ignores the boolean or error return",
+  "guard_missing": "No check on buffer write return value before returning success from callback",
+  "root_cause": "Callback ignores the boolean return value of native output buffer write, returning success with stale data.",
+  "example": "FFI callback calls SetWithSize on outDetail, ignores false return, and returns ok with stale data.",
+  "fix_example": "Check the boolean result of SetWithSize and return callback failure when the write fails.",
+  "trap": "When the buffer write is best-effort and callers explicitly tolerate missing output.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MaaXYZ/maa-framework-go",
+    "pr_number": 61,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/MaaXYZ/maa-framework-go/pull/61#discussion_r4217018400 at custom_recognition.go:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

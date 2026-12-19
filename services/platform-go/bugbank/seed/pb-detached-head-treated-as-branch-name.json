@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-detached-head-treated-as-branch-name",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "detached-head-treated-as-branch-name",
+  "category": "api-contract",
+  "trigger": "git rev-parse --abbrev-ref HEAD returns literal HEAD in detached HEAD state.",
+  "guard_missing": "Check for literal HEAD before fetching and resetting against origin/<branch>.",
+  "root_cause": "git rev-parse --abbrev-ref HEAD returns literal HEAD when detached, targeting nonexistent origin/HEAD.",
+  "example": "Running rev-parse --abbrev-ref HEAD in detached HEAD returns HEAD, failing reset --hard origin/HEAD.",
+  "fix_example": "Check for literal HEAD and resolve the default remote branch or fall back before fetching.",
+  "trap": "Not a bug when the repository is guaranteed to be on a named branch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elastic/semantic-code-search-indexer",
+    "pr_number": 153,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/elastic/semantic-code-search-indexer/pull/153#discussion_r2950431233 at src/utils/git_helper.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

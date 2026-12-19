@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-dedup-returns-premature-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "inflight-dedup-returns-premature-success",
+  "category": "concurrency",
+  "trigger": "A concurrent caller sees an in-flight status flag and returns success before completion.",
+  "guard_missing": "Wait for the in-flight operation shared result or block on its lock before returning.",
+  "root_cause": "Returning nil on an in-flight status flag reports success before the concurrent operation finishes or fails.",
+  "example": "Fast-pathing `BLOCK_COMMITTING` with `return nil` hides failures if the active goroutine errors.",
+  "fix_example": "Wait on a shared result or block on the mutex instead of returning nil while in-flight.",
+  "trap": "The operation is fire-and-forget and callers do not depend on its outcome.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "QuarkChain/goquarkchain",
+    "pr_number": 689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qzhodl (LGPL-3.0); verbatim comment not stored. Source: https://github.com/QuarkChain/goquarkchain/pull/689#discussion_r3491108005 at cluster/shard/api_backend.go:358.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

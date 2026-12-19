@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-keepalive-pins-clusterip-retries",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-keepalive-pins-clusterip-retries",
+  "category": "error-handling",
+  "trigger": "An HTTP client with keep-alives enabled retries requests against a ClusterIP service.",
+  "guard_missing": "Disable keep-alives on the retry transport so new TCP connections re-select pods.",
+  "root_cause": "Retrying over a keep-alive HTTP client reuses one TCP connection, pinning retries to one ClusterIP pod.",
+  "example": "A client retries 30 times over one keep-alive connection, hitting the same follower pod.",
+  "fix_example": "Clone http.DefaultTransport, set DisableKeepAlives: true, and pass it to the retry http.Client.",
+  "trap": "Not a bug when the service uses L7 load balancing rather than per-connection ClusterIP.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GreptimeTeam/greptimedb-operator",
+    "pr_number": 388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sunng87 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GreptimeTeam/greptimedb-operator/pull/388#discussion_r4870468035 at controllers/common/drain.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

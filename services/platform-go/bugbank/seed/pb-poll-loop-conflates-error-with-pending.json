@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poll-loop-conflates-error-with-pending",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "poll-loop-conflates-error-with-pending",
+  "category": "error-handling",
+  "trigger": "A polling loop catches database or RPC errors and treats them as still pending.",
+  "guard_missing": "Bound consecutive poll failures or propagate errors instead of looping forever.",
+  "root_cause": "Catching poll errors and returning undefined treats persistent failures as pending, causing an infinite loop.",
+  "example": "Turning a rejected DB get() into undefined loops indefinitely while holding locks.",
+  "fix_example": "Bound consecutive poll failures or propagate errors instead of looping forever.",
+  "trap": "Not a bug if the loop has an overall timeout or retry cap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1419#discussion_r4756391670 at packages/gemi/ai/store/RunRelay.ts:479.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

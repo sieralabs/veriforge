@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spa-link-used-for-cross-origin-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "spa-link-used-for-cross-origin-url",
+  "category": "ui-state",
+  "trigger": "An SPA router Link component receives an absolute cross-origin URL instead of an anchor tag.",
+  "guard_missing": "No native anchor element or external-URL check before calling history.pushState.",
+  "root_cause": "Passing a cross-origin URL to an SPA router Link component breaks navigation via history.pushState.",
+  "example": "Replacing href=\"/\" with href=\"https://other.example/\" on a wouter Link breaks cross-origin navigation.",
+  "fix_example": "Use a native anchor element for external cross-origin URLs instead of an SPA router Link.",
+  "trap": "When the router Link component explicitly delegates external URLs to native navigation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tscircuit/tscircuit.com",
+    "pr_number": 3277,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tscircuit/tscircuit.com/pull/3277#discussion_r3155058429 at src/components/Header.tsx:82. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tscircuit/tscircuit.com/pull/3277#discussion_r3155058391 at src/components/Header2.tsx:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

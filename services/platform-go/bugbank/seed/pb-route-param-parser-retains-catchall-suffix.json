@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-route-param-parser-retains-catchall-suffix",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "route-param-parser-retains-catchall-suffix",
+  "category": "api-contract",
+  "trigger": "Route parameter parser strips optionality markers but leaves catch-all suffixes on names.",
+  "guard_missing": "Stripping trailing asterisk and recording catch-all kind separately.",
+  "root_cause": "Route parameter parser strips optionality markers but leaves trailing catch-all asterisks attached to parameter names.",
+  "example": "Parsing /files/:path* produces parameter name path* instead of path with catchAll true.",
+  "fix_example": "const [, name, mod] = /^:([^?*]+)([?*])?$/.exec(part); return { name, optional: mod === '?', catchAll: mod === '*' };",
+  "trap": "Route formats that do not support catch-all parameter syntax.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nstfkc/gemi",
+    "pr_number": 1289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nstfkc (MIT); verbatim comment not stored. Source: https://github.com/nstfkc/gemi/pull/1289#discussion_r4591767583 at packages/gemi/bin/http-client/extract.ts:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

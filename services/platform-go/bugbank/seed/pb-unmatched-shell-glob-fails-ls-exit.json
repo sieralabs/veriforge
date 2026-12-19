@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmatched-shell-glob-fails-ls-exit",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmatched-shell-glob-fails-ls-exit",
+  "category": "error-handling",
+  "trigger": "Shell globbing via ls -d exits non-zero when no files match",
+  "guard_missing": "Missing || true or empty-match handling before checking command exit status",
+  "root_cause": "Running ls -d on an unmatched shell glob exits non-zero, causing zero matches to fail as an error.",
+  "example": "Running sh -c \"ls -d pattern\" and failing on non-zero exit treats zero matches as an error",
+  "fix_example": "Use a POSIX loop with test -e or append || true so unmatched globs return empty output cleanly.",
+  "trap": "Zero matches are genuinely an error condition rather than an empty result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-infra-e2e",
+    "pr_number": 142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-infra-e2e/pull/142#discussion_r3004870429 at internal/components/collector/kind.go:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

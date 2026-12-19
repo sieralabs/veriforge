@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-address-comparison-false-conflict",
+  "bank": "production",
+  "language": "Go",
+  "class": "unnormalized-address-comparison-false-conflict",
+  "category": "data-integrity",
+  "trigger": "Comparing a lowercase stored address against a checksummed cached address.",
+  "guard_missing": "Normalize both addresses with chain normalizer before equality check.",
+  "root_cause": "Unnormalized comparison between lowercase and checksummed addresses causes false retry conflicts.",
+  "example": "Retry fails with conflict because lowercase and checksummed strings differ.",
+  "fix_example": "Normalize both stored and cached addresses with chain normalizer before comparing.",
+  "trap": "When addresses are normalized on write or compared as bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smartcontractkit/chainlink-ccip",
+    "pr_number": 2424,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matYang (NOASSERTION); verbatim comment not stored. Source: https://github.com/smartcontractkit/chainlink-ccip/pull/2424#discussion_r4747065354 at deployment/tokens/deploy_multi_token_pool.go:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-appended-internal-header-not-stripped-inbound",
+  "bank": "production",
+  "language": "Rust",
+  "class": "appended-internal-header-not-stripped-inbound",
+  "category": "security",
+  "trigger": "Appending internal telemetry headers without stripping client values on ingress",
+  "guard_missing": "Strip internal header names from incoming requests before appending proxy values",
+  "root_cause": "Appending internal proxy headers without stripping inbound client values allows header injection.",
+  "example": "Pushing x-switchyard-call without stripping on ingress lets clients inject duplicates",
+  "fix_example": "Strip internal header names from incoming requests before appending proxy-generated values.",
+  "trap": "Proxy overwrites the header with set, or clients are trusted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tetratelabs/built-on-envoy",
+    "pr_number": 724,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nacx (Apache-2.0); verbatim comment not stored. Source: https://github.com/tetratelabs/built-on-envoy/pull/724#discussion_r4561274526 at extensions/switchyard/src/filter.rs:424.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "http-header-trust"
+    ]
+  }
+}

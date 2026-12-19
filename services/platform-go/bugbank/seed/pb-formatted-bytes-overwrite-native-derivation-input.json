@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-formatted-bytes-overwrite-native-derivation-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "formatted-bytes-overwrite-native-derivation-input",
+  "category": "api-contract",
+  "trigger": "Formatted bytes overwrite a variable later passed to native derivation APIs.",
+  "guard_missing": "Keep native bytes separate from formatted bytes before derivation calls.",
+  "root_cause": "Formatted bytes overwrite a field later passed to native derivation APIs.",
+  "example": "Assigning an ASCII strkey to token breaks downstream key derivation.",
+  "fix_example": "Keep native bytes for derivation and assign formatted bytes only to output.",
+  "trap": "When providers return native bytes or no derivation uses it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smartcontractkit/chainlink-ccip",
+    "pr_number": 2434,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/smartcontractkit/chainlink-ccip/pull/2434#discussion_r4772533364 at deployment/tokens/configure_tokens_for_transfers.go:944.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

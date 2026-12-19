@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-special-case-encode-breaks-roundtrip-decode",
+  "bank": "production",
+  "language": "Go",
+  "class": "special-case-encode-breaks-roundtrip-decode",
+  "category": "api-contract",
+  "trigger": "An encoder emits a special-case format that the corresponding decoder does not recognize.",
+  "guard_missing": "Decoder does not handle the special-case format emitted by the encoder.",
+  "root_cause": "Encoder emits a special-case cron format for 24 hours that the decoder does not recognize.",
+  "example": "expandTriggerSchedule emits 0 0 * * * for 24h, but flattenSchedule only parses */N, causing plan diffs.",
+  "fix_example": "Update the decoder to recognize the special-case format and map it back to the original field.",
+  "trap": "The API normalizes the encoded value back to */N before returning it to the decoder.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vk-cs/terraform-provider-vkcs",
+    "pr_number": 735,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gmmephisto (MPL-2.0); verbatim comment not stored. Source: https://github.com/vk-cs/terraform-provider-vkcs/pull/735#discussion_r4630733226 at vkcs/backup/shared.go:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

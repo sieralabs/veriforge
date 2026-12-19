@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-nil-pointer-dereferenced-in-method",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-nil-pointer-dereferenced-in-method",
+  "category": "error-handling",
+  "trigger": "Method dereferences a pointer parameter without checking for nil",
+  "guard_missing": "Missing nil check before calling a method on the pointer argument",
+  "root_cause": "Method dereferences pointer parameter `conf` without checking for nil, panicking on nil input.",
+  "example": "DeleteAssociation calls conf.makeAssociationPath() directly, panicking if caller passes nil",
+  "fix_example": "Check `if conf == nil` at the start of the method and return an error.",
+  "trap": "Internal helpers where callers guarantee non-nil pointers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "belong-inc/go-hubspot",
+    "pr_number": 47,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/belong-inc/go-hubspot/pull/47#discussion_r3298076069 at note.go:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

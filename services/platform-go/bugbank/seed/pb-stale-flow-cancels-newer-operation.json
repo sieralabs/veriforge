@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-flow-cancels-newer-operation",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-flow-cancels-newer-operation",
+  "category": "concurrency",
+  "trigger": "Pending flow is keyed only by target, allowing an older flow to cancel a newer operation.",
+  "guard_missing": "Flow is not bound to an operation generation ID verified before canceling.",
+  "root_cause": "Keying pending flows only by target lets an older flow cancel a newer operation.",
+  "example": "A late WaitMFAApproval for flow A passes claim and cancels newer login B.",
+  "fix_example": "Bind each flow to an operation generation ID and verify it before canceling.",
+  "trap": "Not a bug if starting a new operation invalidates all prior pending flows.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzro/openzro",
+    "pr_number": 231,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klinux (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/openzro/openzro/pull/231#discussion_r4340309229 at client/server/peer_login_mfa.go:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
