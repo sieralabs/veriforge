@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-slack-for-multiple-tokenized-inputs",
+  "bank": "production",
+  "language": "Python",
+  "class": "single-slack-for-multiple-tokenized-inputs",
+  "category": "api-contract",
+  "trigger": "Fast-path length check adds per-input special-token slack once for multiple separately tokenized strings.",
+  "guard_missing": "Missing per-input overhead multiplication when summing byte lengths of independently tokenized prompts.",
+  "root_cause": "Per-input special-token slack is added once when summing byte lengths of multiple separately tokenized",
+  "example": "len(a) + len(b) + SLACK <= limit skips tokenization even though a and b each",
+  "fix_example": "Multiply special-token slack by the number of non-empty inputs: len(a) + len(b) + n *",
+  "trap": "Not a bug when inputs are concatenated into one string before tokenization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zylon-ai/private-gpt",
+    "pr_number": 2400,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zylon-ai/private-gpt/pull/2400#discussion_r4183301369 at private_gpt/server/chat/interceptors/validator_request_interceptor.py:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

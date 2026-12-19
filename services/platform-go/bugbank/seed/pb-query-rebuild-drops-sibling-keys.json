@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-query-rebuild-drops-sibling-keys",
+  "bank": "production",
+  "language": "Python",
+  "class": "query-rebuild-drops-sibling-keys",
+  "category": "api-contract",
+  "trigger": "Rebuilding a query object extracts only one known key and discards any other top-level keys.",
+  "guard_missing": "Preserve or explicitly reject unexpected sibling keys when wrapping a query.",
+  "root_cause": "Rebuilding the query from only $expr silently discards other top-level keys instead of preserving or rejecting them.",
+  "example": "Wrapping only wire_query[\"$expr\"] silently drops a misplaced top-level $and filter, broadening query results.",
+  "fix_example": "Preserve sibling keys when wrapping the query or reject unexpected keys explicitly.",
+  "trap": "The input query is already schema-validated to contain only the extracted key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wandb/weave",
+    "pr_number": 8058,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewtruong (Apache-2.0); verbatim comment not stored. Source: https://github.com/wandb/weave/pull/8058#discussion_r4341659032 at weave/trace/weave_client.py:372.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

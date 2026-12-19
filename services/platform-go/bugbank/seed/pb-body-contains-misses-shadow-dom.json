@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-body-contains-misses-shadow-dom",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "body-contains-misses-shadow-dom",
+  "category": "ui-state",
+  "trigger": "Checking if a DOM element is mounted using document.body.contains(el)",
+  "guard_missing": "Use el.isConnected to handle Shadow DOM trees",
+  "root_cause": "document.body.contains(el) returns false for elements inside a Shadow DOM, skipping valid operations.",
+  "example": "if (!document.body.contains(rootEl)) return;",
+  "fix_example": "if (!el.isConnected) return;",
+  "trap": "Safe when elements are never mounted inside a Shadow DOM",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "didi/LogicFlow",
+    "pr_number": 2339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/didi/LogicFlow/pull/2339#discussion_r2629411316 at packages/core/src/model/GraphModel.ts:1599.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

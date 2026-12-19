@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-django-field-missing-blank",
+  "bank": "production",
+  "language": "Python",
+  "class": "nullable-django-field-missing-blank",
+  "category": "api-contract",
+  "trigger": "A Django model field sets null=True without blank=True and is edited via admin or ModelForm.",
+  "guard_missing": "Add blank=True alongside null=True so forms treat the field as optional.",
+  "root_cause": "Setting null=True without blank=True on a Django model field makes admin and ModelForm validation require it.",
+  "example": "models.ForeignKey(Variant, null=True, on_delete=models.SET_NULL) blocks saving records without a variant.",
+  "fix_example": "Add blank=True alongside null=True on optional Django model fields.",
+  "trap": "When the field is intentionally required in forms and only nullable at the database level.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ballsdex-Team/BallsDex-DiscordBot",
+    "pr_number": 740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by flaree (MIT); verbatim comment not stored. Source: https://github.com/Ballsdex-Team/BallsDex-DiscordBot/pull/740#discussion_r4370589620 at admin_panel/bd_models/models.py:429.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

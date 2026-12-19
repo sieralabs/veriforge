@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-undefined-equality-matches-optional-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-undefined-equality-matches-optional-field",
+  "category": "api-contract",
+  "trigger": "Type guard compares unknown input against optional string field using strict equality.",
+  "guard_missing": "Missing typeof string or undefined check before comparing input with optional field.",
+  "root_cause": "Type guard compares unknown input against optional jsonName with ===, matching when both are undefined.",
+  "example": "Calling isEnum(desc, undefined) returns true when an enum entry has jsonName undefined.",
+  "fix_example": "if (typeof value !== 'string') return false; before comparing against v.name or v.jsonName.",
+  "trap": "Not a bug when the compared property is guaranteed non-undefined by construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bufbuild/protobuf-es",
+    "pr_number": 1546,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timostamm (Apache-2.0); verbatim comment not stored. Source: https://github.com/bufbuild/protobuf-es/pull/1546#discussion_r4103121045 at packages/protobuf/src/from-json.ts:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

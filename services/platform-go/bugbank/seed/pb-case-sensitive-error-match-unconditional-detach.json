@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-error-match-unconditional-detach",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-sensitive-error-match-unconditional-detach",
+  "category": "resource-lifecycle",
+  "trigger": "Case-sensitive error check misses match, and finally unconditionally detaches the resource.",
+  "guard_missing": "Match error case-insensitively and detach only when this call attached.",
+  "root_cause": "Case-sensitive 'Already attached' check misses Chrome's lowercase error; finally detaches DevTools' debugger.",
+  "example": "Catching 'Already attached' misses lowercase error, and finally detaches existing debugger.",
+  "fix_example": "Match 'already attached' case-insensitively and track attachment so finally detaches only its own.",
+  "trap": "Not a bug when function exclusively owns resource lifecycle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coddy-project/coddy-agent",
+    "pr_number": 611,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hijera (MIT); verbatim comment not stored. Source: https://github.com/coddy-project/coddy-agent/pull/611#discussion_r4345688710 at external/browser-extension/input.js:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

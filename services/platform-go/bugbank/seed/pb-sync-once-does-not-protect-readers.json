@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-once-does-not-protect-readers",
+  "bank": "production",
+  "language": "Go",
+  "class": "sync-once-does-not-protect-readers",
+  "category": "concurrency",
+  "trigger": "sync.Once serializes loading while other goroutines read mutated maps",
+  "guard_missing": "guard readers and writers with same mutex/RWMutex, not Once alone",
+  "root_cause": "sync.Once serializes initialization but does not protect concurrent readers from racing with map mutations.",
+  "example": "cert pool maps mutated during load race concurrent verification reads",
+  "fix_example": "mu.RLock(); defer mu.RUnlock() on readers and mu.Lock(); defer mu.Unlock() on writers.",
+  "trap": "Readers only start after Once completes and maps are immutable after.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golang/go",
+    "pr_number": 80374,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 21region (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/golang/go/pull/80374#discussion_r3589327566 at src/crypto/x509/cert_pool.go:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

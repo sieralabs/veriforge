@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reader-eof-breaks-empty-default-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "reader-eof-breaks-empty-default-fallback",
+  "category": "error-handling",
+  "trigger": "Prompt helper switches from Scanner to ReadString, returning io.EOF instead of empty string.",
+  "guard_missing": "Caller does not treat io.EOF with empty input as default-value fallback.",
+  "root_cause": "Switching from Scanner to ReadString returns io.EOF on empty input, breaking empty-string default callers.",
+  "example": "Replacing bufio.Scanner with ReadString makes Ctrl-D at a default prompt fail with EOF.",
+  "fix_example": "Treat io.EOF with an empty read as an empty string in default-supporting callers.",
+  "trap": "Not a bug when callers intentionally abort or distinguish EOF from empty line.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/cli",
+    "pr_number": 743,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pmatseykanets (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/cli/pull/743#discussion_r4390231246 at cmd/kubectl_token.go:913.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

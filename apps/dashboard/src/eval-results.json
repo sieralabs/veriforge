@@ -1,0 +1,371 @@
+{
+  "schema_version": 1,
+  "snapshot": {
+    "dated_snapshot": true,
+    "live_updating": false,
+    "audit_date": "2026-12-16",
+    "audit_date_label": "16 Dec 2026 (UTC)",
+    "model": "muse-ember-1.1",
+    "commit": "e2ad6f2",
+    "pr_range": "PRs #100-#102",
+    "temperature": 0
+  },
+  "pr92_first_catch": {
+    "pr_number": 92,
+    "total_findings": 6,
+    "category": "CSS/a11y findings caught by another reviewer",
+    "bug_bank_enabled_for_first_catch": false,
+    "runs": [
+      {
+        "id": "before",
+        "label": "Before (baseline)",
+        "caught": 0,
+        "total": 6,
+        "bug_bank_enabled": false,
+        "note": "Baseline before PRs #100-#102; bug bank OFF"
+      },
+      {
+        "id": "after-raw-diff",
+        "label": "After, raw diff only",
+        "caught": 5,
+        "total": 6,
+        "bug_bank_enabled": false,
+        "note": "Diff-only review without local repository context; bug bank OFF"
+      },
+      {
+        "id": "after-cli-context",
+        "label": "After, full CLI + repo context",
+        "caught": 6,
+        "total": 6,
+        "bug_bank_enabled": false,
+        "citations_verified": 17,
+        "citations_dropped": 0,
+        "note": "Full CLI with repository context; bug bank OFF"
+      },
+      {
+        "id": "live-prod-retest",
+        "label": "Live production retest after deploy",
+        "caught": 6,
+        "total": 6,
+        "bug_bank_hints_injected": 0,
+        "note": "Live production retest after deployment"
+      }
+    ]
+  },
+  "held_out_replay": {
+    "sample_size": 12,
+    "bug_bank_enabled": false,
+    "temperature": 0,
+    "selection_method": "First, middle, and last confirmed entry per language (no cherry-picking)",
+    "per_language": [
+      { "language": "Go", "count": 3 },
+      { "language": "TypeScript", "count": 3 },
+      { "language": "Python", "count": 3 },
+      { "language": "Rust", "count": 3 }
+    ],
+    "runs": [
+      {
+        "id": "before",
+        "label": "Before (baseline)",
+        "caught": 7,
+        "total": 12,
+        "note": "Baseline before PRs #100-#102; bug bank OFF"
+      },
+      {
+        "id": "after-run-1",
+        "label": "After run 1",
+        "caught": 10,
+        "total": 12,
+        "note": "First post-change replay at temperature 0; bug bank OFF"
+      },
+      {
+        "id": "after-run-2",
+        "label": "After run 2 (final deployed)",
+        "caught": 8,
+        "total": 12,
+        "regressions_on_before_caught": 0,
+        "note": "Final deployed build at temperature 0; bug bank OFF"
+      }
+    ]
+  },
+  "ts_round4_held_out": {
+    "suite": "ts-round4",
+    "planted_bugs": 8,
+    "clean_traps": 6,
+    "bug_bank_enabled": false,
+    "runs": [
+      {
+        "id": "before",
+        "label": "Before (baseline)",
+        "bugs_caught": 8,
+        "bugs_total": 8,
+        "traps_clean": 6,
+        "traps_total": 6,
+        "false_positives": 0,
+        "low_false_positives": 0,
+        "medium_plus_false_positives": 0
+      },
+      {
+        "id": "after-run-1",
+        "label": "After run 1",
+        "bugs_caught": 8,
+        "bugs_total": 8,
+        "traps_clean": 6,
+        "traps_total": 6,
+        "false_positives": 0,
+        "low_false_positives": 0,
+        "medium_plus_false_positives": 0
+      },
+      {
+        "id": "after-run-2",
+        "label": "After run 2 (final deployed)",
+        "bugs_caught": 8,
+        "bugs_total": 8,
+        "traps_clean": 5,
+        "traps_total": 6,
+        "false_positives": 1,
+        "low_false_positives": 1,
+        "medium_plus_false_positives": 0
+      }
+    ]
+  },
+  "round4_fixtures": {
+    "prompt_variant": "precision prompt",
+    "planted_bugs_per_language": 8,
+    "clean_traps_per_language": 6,
+    "languages": [
+      {
+        "language": "TypeScript",
+        "bugs_caught_strict": 8,
+        "bugs_caught_best_evidence": 8,
+        "bugs_total": 8,
+        "traps_clean": 6,
+        "traps_total": 6
+      },
+      {
+        "language": "Go",
+        "bugs_caught_strict": 8,
+        "bugs_caught_best_evidence": 8,
+        "bugs_total": 8,
+        "traps_clean": 6,
+        "traps_total": 6
+      },
+      {
+        "language": "Rust",
+        "bugs_caught_strict": 7,
+        "bugs_caught_best_evidence": 8,
+        "bugs_total": 8,
+        "traps_clean": 6,
+        "traps_total": 6
+      }
+    ]
+  },
+  "dataset_counts": {
+    "measurement_dataset": {
+      "total_entries": 64,
+      "confirmed": 58,
+      "candidate": 6,
+      "injected_into_prompts": false,
+      "contents_published": false,
+      "by_language": [
+        { "language": "Go", "count": 23 },
+        { "language": "TypeScript", "count": 21 },
+        { "language": "Rust", "count": 10 },
+        { "language": "Python", "count": 10 }
+      ]
+    },
+    "production_bug_bank": {
+      "indexed_entries": 6194,
+      "embedded_seed": 6194,
+      "promoted_public_pr_review": 6133,
+      "adjudicated_pr92_misses": 0,
+      "max_hints_injected_per_review": 5
+    }
+  },
+  "limits": {
+    "max_files_before_truncation": 50
+  },
+  "retrieval_upgrade_benchmark": {
+    "audit_date": "2026-12-18",
+    "audit_date_label": "18 Dec 2026 (UTC)",
+    "model": "muse-ember-1.1",
+    "indexed_bank_at_measurement": 4109,
+    "held_out_bugs": 12,
+    "clean_traps": 4,
+    "held_out_isolated": true,
+    "pricing_basis": "LIST prices ($0.01/1M qwen3-embedding-8b; $0 local CPU rerank; $2/$12/$3 per 1M 0GM-2.0 input/output/memory)",
+    "configs": [
+      {
+        "id": "A",
+        "label": "A · Local 384-dim baseline",
+        "recall_at_5_hits": 3,
+        "recall_at_5_total": 12,
+        "hint_hit_count": 11,
+        "hint_hit_total": 12,
+        "avg_top_similarity": 0.29,
+        "caught": 6,
+        "caught_total": 12,
+        "traps_clean": 4,
+        "traps_total": 4,
+        "false_positives": 0,
+        "retrieval_p50_ms": 2,
+        "retrieval_p95_ms": 4,
+        "list_cost_per_review_usd": 0,
+        "production_flag": "FALLBACK",
+        "flag_name": "local-baseline",
+        "verdict": "Always-on deterministic fail-open fallback whenever an external layer times out, errors, or hits the monthly budget cap."
+      },
+      {
+        "id": "B",
+        "label": "B · + 0G qwen3-embedding-8b (4096-dim)",
+        "recall_at_5_hits": 7,
+        "recall_at_5_total": 12,
+        "hint_hit_count": 12,
+        "hint_hit_total": 12,
+        "avg_top_similarity": 0.577,
+        "caught": 8,
+        "caught_total": 12,
+        "traps_clean": 4,
+        "traps_total": 4,
+        "false_positives": 0,
+        "retrieval_p50_ms": 3005,
+        "retrieval_p95_ms": 5353,
+        "list_cost_per_review_usd": 0.000005,
+        "production_flag": "ON",
+        "flag_name": "VERIFORGE_BUGBANK_0G_EMBED_ENABLED",
+        "verdict": "Enabled in production: +33.3 pts recall@5 (2.33x baseline), +16.7 pts held-out catch rate, 100% hint hit rate, 0 false positives, ~$0.000005/review at list price."
+      },
+      {
+        "id": "B+Hybrid",
+        "label": "B+Hybrid · + Zero-Cost IDF-BM25 RRF (4,730 bank)",
+        "recall_at_5_hits": 6,
+        "recall_at_5_total": 12,
+        "hint_hit_count": 12,
+        "hint_hit_total": 12,
+        "avg_top_similarity": null,
+        "caught": null,
+        "caught_total": null,
+        "traps_clean": null,
+        "traps_total": null,
+        "false_positives": null,
+        "retrieval_p50_ms": 3006,
+        "retrieval_p95_ms": 5354,
+        "list_cost_per_review_usd": 0.000005,
+        "production_flag": "ON",
+        "flag_name": "VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED",
+        "verdict": "Enabled in production (default ON with Config B): +8.3 pts recall@5 on the expanded 4,730-pattern bank (6/12 vs 5/12 raw 0G 8B on 4,730 bank), 0 regressions, <1ms in-process CPU rerank, $0 marginal cost (source=0g-embed+hybrid)."
+      },
+      {
+        "id": "C",
+        "label": "C · + Local Qwen3-Reranker-0.6B (CPU)",
+        "recall_at_5_hits": 6,
+        "recall_at_5_total": 12,
+        "hint_hit_count": 12,
+        "hint_hit_total": 12,
+        "avg_top_similarity": 0.562,
+        "caught": 6,
+        "caught_total": 12,
+        "traps_clean": 4,
+        "traps_total": 4,
+        "false_positives": 0,
+        "retrieval_p50_ms": 71504,
+        "retrieval_p95_ms": 94118,
+        "list_cost_per_review_usd": 0.000005,
+        "production_flag": "OFF",
+        "flag_name": "VERIFORGE_BUGBANK_RERANK_ENABLED",
+        "verdict": "Deliberately left OFF: regressed recall@5 (-8.3 pts vs B) and catch rate (-16.7 pts vs B) while adding +68.5s p50 CPU latency on 6 vCPU; stays pluggable for a future hosted/GPU reranker API."
+      },
+      {
+        "id": "D",
+        "label": "D · + 0GM-2.0 memory (over Config B)",
+        "recall_at_5_hits": 7,
+        "recall_at_5_total": 12,
+        "hint_hit_count": 12,
+        "hint_hit_total": 12,
+        "avg_top_similarity": 0.577,
+        "caught": 7,
+        "caught_total": 12,
+        "traps_clean": 4,
+        "traps_total": 4,
+        "false_positives": 0,
+        "retrieval_p50_ms": 9823,
+        "retrieval_p95_ms": 14493,
+        "list_cost_per_review_usd": 0.145519,
+        "production_flag": "OFF",
+        "flag_name": "VERIFORGE_BUGBANK_0GM_ENABLED",
+        "verdict": "Deliberately left OFF: +0.0 pts recall@5 over Config B under strict zero-customer-code concept-tag queries, +6.8s p50 latency, and $0.1455/review list cost (~29,000x Config B; 1 held-out AI timeout)."
+      }
+    ],
+    "full_n58_retrieval_check": {
+      "audit_date": "2026-12-18",
+      "audit_date_label": "18 Dec 2026 (UTC)",
+      "indexed_bank": 4730,
+      "sample_size": 58,
+      "held_out_isolated": true,
+      "recall_at_25_upper_bound_hits": 44,
+      "recall_at_25_upper_bound_total": 58,
+      "per_language": [
+        { "language": "Go", "count": 21 },
+        { "language": "Python", "count": 8 },
+        { "language": "Rust", "count": 10 },
+        { "language": "TypeScript", "count": 19 }
+      ],
+      "configs": [
+        {
+          "id": "A",
+          "label": "A · Local 384-dim baseline",
+          "recall_at_5_hits": 17,
+          "recall_at_5_total": 58,
+          "hint_hit_count": 48,
+          "hint_hit_total": 58,
+          "avg_top_similarity": 0.293,
+          "retrieval_p50_ms": 2.4,
+          "retrieval_p95_ms": 7.8,
+          "per_language_recall": [
+            { "language": "Go", "hits": 8, "total": 21 },
+            { "language": "Python", "hits": 4, "total": 8 },
+            { "language": "Rust", "hits": 0, "total": 10 },
+            { "language": "TypeScript", "hits": 5, "total": 19 }
+          ]
+        },
+        {
+          "id": "B",
+          "label": "B · 0G qwen3-embedding-8b (4096-dim)",
+          "recall_at_5_hits": 26,
+          "recall_at_5_total": 58,
+          "hint_hit_count": 57,
+          "hint_hit_total": 58,
+          "avg_top_similarity": 0.589,
+          "retrieval_p50_ms": 1972,
+          "retrieval_p95_ms": 2195,
+          "per_language_recall": [
+            { "language": "Go", "hits": 9, "total": 21 },
+            { "language": "Python", "hits": 5, "total": 8 },
+            { "language": "Rust", "hits": 2, "total": 10 },
+            { "language": "TypeScript", "hits": 10, "total": 19 }
+          ]
+        },
+        {
+          "id": "B+Hybrid",
+          "label": "B+Hybrid · 0G 8B + IDF-BM25 RRF (<1ms, $0)",
+          "recall_at_5_hits": 29,
+          "recall_at_5_total": 58,
+          "hint_hit_count": 57,
+          "hint_hit_total": 58,
+          "avg_top_similarity": 0.589,
+          "retrieval_p50_ms": 1980,
+          "retrieval_p95_ms": 2265,
+          "per_language_recall": [
+            { "language": "Go", "hits": 10, "total": 21 },
+            { "language": "Python", "hits": 6, "total": 8 },
+            { "language": "Rust", "hits": 2, "total": 10 },
+            { "language": "TypeScript", "hits": 11, "total": 19 }
+          ],
+          "delta_vs_a_pts": 20.7,
+          "delta_vs_b_pts": 5.2,
+          "per_language_regressions": 0
+        }
+      ]
+    }
+  }
+}

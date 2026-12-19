@@ -1,3 +1,5 @@
+import { markOnboardingMilestone } from './onboarding'
+
 export const MAX_CODING_FILES = 50
 export const MAX_CODING_FILE_CHARS = 100_000
 export const MAX_CODING_TOTAL_CHARS = 400_000
@@ -1045,7 +1047,9 @@ async function postSandboxRun(
   if (!response.ok) {
     throw new Error(codingErrorMessage(response.status, payload, response.headers.get('Retry-After')))
   }
-  return parseRunResult(payload)
+  const runResult = parseRunResult(payload)
+  markOnboardingMilestone('securityOrSandboxRun')
+  return runResult
 }
 
 export type CodingAgentBridge = Readonly<{
@@ -1071,15 +1075,25 @@ export function mountCodingAgent(
   const section = el('section', undefined, options.primary ? 'coding-agent-section vf-agent-primary' : 'coding-agent-section')
 
   const header = el('div', undefined, 'coding-agent-header')
-  header.append(
-    el('p', 'VERIFORGE / CODING WORKSPACE', 'coding-eyebrow'),
-    el('h2', 'Conversational coding agent & isolated E2B sandbox'),
-    el(
-      'p',
-      'Project files stay in your browser memory and are sent to Veriforge, the configured model provider (on chat), and E2B (on run). Runs execute in an isolated E2B sandbox with no network access, a 10-second limit, and Python 3.11 or Node 20 standard library only. Do not paste secrets (secret-looking files are rejected). Nothing is stored server-side beyond a 15-minute in-memory job result.',
-      'muted coding-disclosure',
-    ),
-  )
+  if (options.primary) {
+    header.append(
+      el(
+        'p',
+        'Browser-memory workspace: files stay in memory and are sent only to Veriforge, the configured model provider (chat), and E2B (10s limit, no network, Python 3.11 / Node 20 stdlib). Secret-looking files are rejected.',
+        'coding-disclosure-strip',
+      ),
+    )
+  } else {
+    header.append(
+      el('p', 'VERIFORGE / CODING WORKSPACE', 'coding-eyebrow'),
+      el('h2', 'Conversational coding agent & isolated E2B sandbox'),
+      el(
+        'p',
+        'Project files stay in your browser memory and are sent to Veriforge, the configured model provider (on chat), and E2B (on run). Runs execute in an isolated E2B sandbox with no network access, a 10-second limit, and Python 3.11 or Node 20 standard library only. Do not paste secrets (secret-looking files are rejected). Nothing is stored server-side beyond a 15-minute in-memory job result.',
+        'muted coding-disclosure',
+      ),
+    )
+  }
 
   const executeBar = el('div', undefined, 'vf-execute-mode-bar')
   const executeGroup = el('div', undefined, 'vf-execute-mode-group')
@@ -1154,7 +1168,7 @@ export function mountCodingAgent(
 
   // Sandbox runner controls
   const sandboxBox = el('div', undefined, 'coding-sandbox-box')
-  sandboxBox.append(el('h4', 'Run in isolated E2B sandbox', 'coding-sub-heading'))
+  sandboxBox.append(el('h4', 'Run in isolated sandbox', 'coding-sub-heading'))
   const sandboxRow = el('div', undefined, 'coding-sandbox-row')
   const langSelect = el('select', undefined, 'coding-select') as HTMLSelectElement
   langSelect.setAttribute('aria-label', 'Sandbox language')
@@ -1954,66 +1968,5 @@ export function mountCodingAgent(
 }
 
 function installCodingAgentStyle(): void {
-  if (document.querySelector('style[data-veriforge-coding-agent]')) return
-  const style = document.createElement('style')
-  style.dataset.veriforgeCodingAgent = ''
-  style.textContent = [
-    '.coding-agent-section{margin-top:36px;padding-top:28px;border-top:1px solid #223044}',
-    '.coding-agent-section [hidden]{display:none!important}',
-    '.coding-agent-header{max-width:860px;margin-bottom:20px}',
-    '.coding-eyebrow{color:#79d7c5;font-size:.76rem;font-weight:700;letter-spacing:.08em;margin:0 0 8px}',
-    '.coding-agent-header h2{font-size:clamp(1.5rem,3.4vw,2.2rem);margin:0 0 10px;letter-spacing:-.03em}',
-    '.coding-disclosure{line-height:1.55;margin:0}',
-    '.coding-agent-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start}',
-    '.coding-project-panel,.coding-chat-panel{margin-top:0;min-width:0;max-width:100%}',
-    '.coding-panel-title{font-size:1.15rem;margin:0 0 12px}',
-    '.coding-sub-heading{font-size:.92rem;margin:14px 0 8px;color:#d5dfec}',
-    '.coding-file-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
-    '.coding-path-input{flex:1 1 170px;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:.82rem ui-monospace,monospace;padding:7px 10px}',
-    '.coding-meta{margin:8px 0 0;font-size:.8rem}',
-    '.coding-file-list{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto}',
-    '.coding-file-item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0a0e17;border:1px solid #223044;border-radius:8px;padding:6px 8px}',
-    '.coding-file-item.selected{border-color:#79d7c5;background:#112331}',
-    '.coding-file-select{flex:1;min-width:0;text-align:left;background:none;border:0;color:#e8edf5;cursor:pointer;font:.8rem ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.coding-file-remove{background:none;border:1px solid #48303a;border-radius:6px;color:#ff9b9b;cursor:pointer;font-size:.74rem;padding:3px 8px}',
-    '.coding-empty-files,.coding-empty-chat{font-size:.84rem;margin:6px 0}',
-    '.coding-editor-header{margin:10px 0 6px}',
-    '.coding-file-editor{width:100%;min-width:0;height:220px;box-sizing:border-box;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:12.5px/19px ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px;resize:vertical;white-space:pre;overflow:auto}',
-    '.coding-sandbox-box{margin-top:16px;padding-top:12px;border-top:1px solid #223044}',
-    '.coding-sandbox-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
-    '.coding-select{background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font-size:.82rem;padding:7px 10px}',
-    '.coding-entry-select{flex:1 1 160px;min-width:0;font-family:ui-monospace,monospace}',
-    '.coding-sandbox-output{margin-top:12px;padding:10px;background:#0a0e17;border:1px solid #223044;border-radius:8px}',
-    '.coding-run-status-ok{color:#78e2b4;font-weight:700;margin:0 0 8px;font-size:.84rem}',
-    '.coding-run-status-err{color:#ff9b9b;font-weight:700;margin:0 0 8px;font-size:.84rem}',
-    '.coding-history-list{display:flex;flex-direction:column;gap:10px;max-height:280px;overflow:auto;margin-bottom:12px}',
-    '.coding-bubble{border:1px solid #223044;border-radius:8px;padding:10px 12px;background:#0a0e17}',
-    '.coding-bubble-user{border-color:#2a4560;background:#101d2d}',
-    '.coding-bubble-assistant{border-color:#244841;background:#0d1e20}',
-    '.coding-bubble-role{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#79d7c5;margin-bottom:4px}',
-    '.coding-bubble-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:.88rem}',
-    '.coding-status-area{margin:10px 0;padding:10px 12px;border:1px solid #2a3a50;border-radius:8px;background:#0d1422}',
-    '.coding-result-area{margin:10px 0 14px;padding:12px;border:1px solid #26384e;border-radius:10px;background:#0c1320}',
-    '.coding-result-meta{margin:0 0 8px;font-size:.78rem}',
-    '.coding-plan-list{margin:0;padding-left:20px;line-height:1.5;font-size:.86rem}',
-    '.coding-chip-row{display:flex;flex-wrap:wrap;gap:6px}',
-    '.coding-chip{background:#122436;border:1px solid #2d4b6a;color:#c7ddf2;font-size:.74rem}',
-    '.coding-run-proposal{margin:10px 0 0;color:#79d7c5;font:.82rem ui-monospace,monospace}',
-    '.coding-write-card{border:1px solid #223044;border-radius:8px;padding:10px;margin-top:8px;background:#0a0e17}',
-    '.coding-write-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
-    '.coding-action-create{border:1px solid #2c5c4d;color:#78e2b4;background:#12362d}',
-    '.coding-action-update{border:1px solid #5c4d25;color:#f6cd74;background:#262012}',
-    '.coding-diff-counts{font-size:.78rem}',
-    '.coding-compare-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}',
-    '.coding-compare-col{min-width:0}',
-    '.coding-compare-label{margin:0 0 4px;font-size:.74rem}',
-    '.coding-pre{margin:0;padding:10px;background:#070b12;border:1px solid #1e2c3f;border-radius:6px;font:12px/18px ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto;max-height:240px;white-space:pre-wrap;overflow-wrap:anywhere}',
-    '.coding-write-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}',
-    '.coding-composer{margin-top:12px}',
-    '.coding-message-input{width:100%;min-width:0;box-sizing:border-box;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:inherit;padding:10px 12px;resize:vertical}',
-    '.coding-composer-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}',
-    '.coding-draft-notice{border:1px solid #5c4d25;background:#262012;border-radius:8px;color:#f6cd74;font-size:.82rem;line-height:1.45;margin:10px 0 0;padding:8px 12px;overflow-wrap:anywhere}',
-    '@media(max-width:960px){.coding-agent-grid,.coding-compare-wrap{grid-template-columns:minmax(0,1fr)}}',
-  ].join('')
-  document.head.appendChild(style)
+  // Coding agent styles are loaded statically via src/styles/workspace.css in src/main.ts.
 }

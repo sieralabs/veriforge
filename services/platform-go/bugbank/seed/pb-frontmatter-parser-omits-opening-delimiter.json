@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-frontmatter-parser-omits-opening-delimiter",
+  "bank": "production",
+  "language": "Go",
+  "class": "frontmatter-parser-omits-opening-delimiter",
+  "category": "api-contract",
+  "trigger": "markdown frontmatter parser searches for closing delimiter without checking for opening delimiter",
+  "guard_missing": "verifying the document starts with the frontmatter opening delimiter before scanning",
+  "root_cause": "Frontmatter parser searches for `\\n---\\n` without checking for a leading `---\\n` opener, misparsing body horizontal rules.",
+  "example": "splitting on the first \"\\n---\\n\" treats a body horizontal rule as frontmatter",
+  "fix_example": "if !strings.HasPrefix(doc, \"---\\n\") { return defaultVal }",
+  "trap": "Input is already guaranteed to be a valid frontmatter-prefixed document.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Gentleman-Programming/gentle-ai",
+    "pr_number": 6467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Gentleman-Programming/gentle-ai/pull/6467#discussion_r4873274625 at internal/components/reviewassets/codegraph.go:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

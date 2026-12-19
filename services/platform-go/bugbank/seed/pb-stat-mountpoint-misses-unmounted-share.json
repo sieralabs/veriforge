@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-mountpoint-misses-unmounted-share",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-mountpoint-misses-unmounted-share",
+  "category": "error-handling",
+  "trigger": "Stat on mount-point path succeeds when underlying share is unmounted",
+  "guard_missing": "Verify filesystem identity rather than directory existence alone",
+  "root_cause": "os.Stat(s.root) succeeds on an unmounted share's underlying directory, misclassifying transient storage outages as permanent missing files.",
+  "example": "Unmounted network share leaves empty mount directory, misclassifying missing files",
+  "fix_example": "Verify the root directory's filesystem identity before treating ErrNotExist as a permanent payload loss.",
+  "trap": "When the mount-point directory itself is removed on unmount",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/durabletask-go",
+    "pr_number": 249,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by torosent (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/durabletask-go/pull/249#discussion_r4940773727 at payload/file.go:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

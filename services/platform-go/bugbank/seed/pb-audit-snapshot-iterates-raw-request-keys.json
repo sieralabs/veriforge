@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-audit-snapshot-iterates-raw-request-keys",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "audit-snapshot-iterates-raw-request-keys",
+  "category": "data-integrity",
+  "trigger": "Audit snapshots iterate raw request keys instead of applied DB columns.",
+  "guard_missing": "Filter snapshots to allowlisted updated columns and skip unchanged values.",
+  "root_cause": "Snapshotting req.body keys records unapplied fields and phantom diffs.",
+  "example": "Iterating req.body keys records phantom diffs for id or unchanged booleans.",
+  "fix_example": "Iterate only allowlisted updated columns, normalize before/after values, and skip unchanged ones.",
+  "trap": "Safe when the payload is validated and restricted to updated columns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "verifywise-ai/verifywise",
+    "pr_number": 4968,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gorkem-bwl (NOASSERTION); verbatim comment not stored. Source: https://github.com/verifywise-ai/verifywise/pull/4968#discussion_r4273708448 at Servers/extensions/model-lifecycle/modelLifecycle.service.ts:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

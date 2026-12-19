@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fnmatch-os-case-and-glob-collision",
+  "bank": "production",
+  "language": "Python",
+  "class": "fnmatch-os-case-and-glob-collision",
+  "category": "api-contract",
+  "trigger": "Using fnmatch.fnmatch to match identifier names against an exclude list.",
+  "guard_missing": "No exact-match check before globbing and no case-sensitive fnmatchcase.",
+  "root_cause": "fnmatch.fnmatch applies OS-dependent case folding and interprets glob metacharacters in literal exclude names.",
+  "example": "fnmatch.fnmatch(name, pattern) misbehaves on Windows case-insensitivity and literal names with brackets.",
+  "fix_example": "Check exact equality first, then use fnmatch.fnmatchcase for deterministic case-sensitive globbing.",
+  "trap": "Not a bug when OS case-insensitive matching is intended without glob metacharacters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible/molecule",
+    "pr_number": 4613,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ansible/molecule/pull/4613#discussion_r2843692606 at src/molecule/command/base.py:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

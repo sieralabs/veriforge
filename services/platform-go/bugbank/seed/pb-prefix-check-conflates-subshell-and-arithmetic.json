@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-check-conflates-subshell-and-arithmetic",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefix-check-conflates-subshell-and-arithmetic",
+  "category": "api-contract",
+  "trigger": "Treating $(( prefix as arithmetic expansion rejects valid command substitutions starting with a subshell",
+  "guard_missing": "No check balancing parentheses to distinguish $((expr)) from $( (cmd) )",
+  "root_cause": "Checking only the $(( prefix rejects valid command substitutions that begin with a nested subshell.",
+  "example": "Rejecting any token starting with $(( breaks $( (echo a) ) command substitutions",
+  "fix_example": "Balance parentheses to distinguish $((expr)) arithmetic expansion from $( (cmd) ) command substitution.",
+  "trap": "The language grammar strictly reserves $(( exclusively for arithmetic expansion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aakarim/OpenLore",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aakarim/OpenLore/pull/240#discussion_r4491647192 at pkg/shell/parser/parser.go:628.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

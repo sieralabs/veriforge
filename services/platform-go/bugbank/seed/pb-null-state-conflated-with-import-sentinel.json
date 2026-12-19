@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-state-conflated-with-import-sentinel",
+  "bank": "production",
+  "language": "Go",
+  "class": "null-state-conflated-with-import-sentinel",
+  "category": "api-contract",
+  "trigger": "Plan modification skips replacement when state is null, assuming null means imported resource.",
+  "guard_missing": "Track imports via private state instead of inferring import from a null attribute.",
+  "root_cause": "Plan modification skips replacement on null state, conflating omitted creation attributes with imports.",
+  "example": "Adding parameters to a resource created without them plans an ignored in-place update.",
+  "fix_example": "Track import status in private state instead of inferring it from null.",
+  "trap": "Not a bug if the attribute is always populated in state on creation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ovh/terraform-provider-ovh",
+    "pr_number": 1618,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by amstuta (MPL-2.0); verbatim comment not stored. Source: https://github.com/ovh/terraform-provider-ovh/pull/1618#discussion_r4829087539 at ovh/resource_cloud_managed_database_analytics_integration.go:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

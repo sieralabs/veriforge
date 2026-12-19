@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-entry-skips-prerequisite-computation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-entry-skips-prerequisite-computation",
+  "category": "ui-state",
+  "trigger": "A new direct command invokes a view without running the prior UI initialization",
+  "guard_missing": "Compute or refresh required derived statistics inside the public entry point",
+  "root_cause": "A direct command invokes a chart view without running editor initialization, leaving required derived statistics unpopulated.",
+  "example": "Opening a chart via command palette skips editor initialization, leaving derived area statistics unpopulated.",
+  "fix_example": "function openChart() { collectStatistics(); renderChart(); }",
+  "trap": "When the invoked view lazily computes its own prerequisites on demand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azgaar/Fantasy-Map-Generator",
+    "pr_number": 1856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by barrulus (NOASSERTION); verbatim comment not stored. Source: https://github.com/Azgaar/Fantasy-Map-Generator/pull/1856#discussion_r3993235601 at src/components/map-commands.ts:339.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

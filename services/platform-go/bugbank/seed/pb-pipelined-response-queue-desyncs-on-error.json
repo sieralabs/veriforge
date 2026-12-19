@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pipelined-response-queue-desyncs-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "pipelined-response-queue-desyncs-on-error",
+  "category": "api-contract",
+  "trigger": "FIFO tracking pipelined requests only pops entries on success, not error responses.",
+  "guard_missing": "Pop or clear pending queue entries when an error response or sync arrives.",
+  "root_cause": "A FIFO tracking pipelined requests pops only on success, desynchronizing subsequent responses after an error.",
+  "example": "Upstream error skips expected response, leaving a stale entry that misaligns subsequent responses.",
+  "fix_example": "Pop or clear pending request entries when an error response or sync boundary arrives.",
+  "trap": "The protocol guarantees every request produces the same response type even on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "proto-tap/sql-tap",
+    "pr_number": 25,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/proto-tap/sql-tap/pull/25#discussion_r2898606970 at proxy/postgres/conn.go:369.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

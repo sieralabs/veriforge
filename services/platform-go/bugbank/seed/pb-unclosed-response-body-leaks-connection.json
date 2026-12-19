@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-response-body-leaks-connection",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclosed-response-body-leaks-connection",
+  "category": "resource-lifecycle",
+  "trigger": "Reading an HTTP or stream ReadCloser without closing it",
+  "guard_missing": "Missing defer body.Close() after checking the request error",
+  "root_cause": "Reading from an io.ReadCloser response body without closing it leaks HTTP connections on every request.",
+  "example": "Copying from an io.ReadCloser response body without defer body.Close() leaks HTTP connections",
+  "fix_example": "body, err := req(...); if err != nil { return err }; defer body.Close()",
+  "trap": "The helper function already closes the body before returning or transfers ownership",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "m1k1o/neko",
+    "pr_number": 649,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/m1k1o/neko/pull/649#discussion_r3287157546 at server/internal/http/legacy/handler.go:412.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

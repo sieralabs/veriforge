@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-empty-match-drops-missing-literal-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "glob-empty-match-drops-missing-literal-path",
+  "category": "error-handling",
+  "trigger": "User configures a non-existent literal path passed to filepath.Glob",
+  "guard_missing": "Fallback to literal path when glob returns empty slice for non-pattern",
+  "root_cause": "filepath.Glob returns an empty slice and nil error for missing literal paths, silently dropping them.",
+  "example": "matches, err := filepath.Glob(p) returns empty slice, silently dropping missing path",
+  "fix_example": "If len(matches) == 0 and path has no glob metacharacters, fall back to []string{path}.",
+  "trap": "Silently ignoring non-matching configured paths is the intended behavior",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joshmedeski/sesh",
+    "pr_number": 483,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/joshmedeski/sesh/pull/483#discussion_r4145514434 at dashboard/sections/git_section.go:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

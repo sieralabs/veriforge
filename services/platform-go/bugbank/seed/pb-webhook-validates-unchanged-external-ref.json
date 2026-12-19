@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-webhook-validates-unchanged-external-ref",
+  "bank": "production",
+  "language": "Go",
+  "class": "webhook-validates-unchanged-external-ref",
+  "category": "api-contract",
+  "trigger": "Admission webhook validates external secret or certificate on every update, not only spec changes.",
+  "guard_missing": "Skip external reference validation when the relevant spec section is unchanged.",
+  "root_cause": "Admission webhook validates external Secret on every update, blocking scaling and finalizer removal if Secret is deleted.",
+  "example": "Validating a referenced Secret on every update blocks scaling and finalizer removal if deleted.",
+  "fix_example": "Skip external reference validation when the relevant spec section is unchanged.",
+  "trap": "Not a bug when the webhook only runs on CREATE or when the field changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "clastix/kamaji",
+    "pr_number": 1252,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by patrostkowski (Apache-2.0); verbatim comment not stored. Source: https://github.com/clastix/kamaji/pull/1252#discussion_r4945254953 at internal/webhook/handlers/tcp_pki.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

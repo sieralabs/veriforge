@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ambiguous-extension-mapped-unconditionally",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ambiguous-extension-mapped-unconditionally",
+  "category": "api-contract",
+  "trigger": "Shared file extension is unconditionally mapped to one programming language.",
+  "guard_missing": "Content or project-context disambiguation is missing before assigning language.",
+  "root_cause": "Mapping ambiguous extension to one language misparses files from other languages.",
+  "example": "Mapping .m to MATLAB causes Objective-C files to use wrong grammar.",
+  "fix_example": "Disambiguate shared extensions using file content or project context before assigning language.",
+  "trap": "Not a bug when tool explicitly targets only one language ecosystem.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 91,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/91#discussion_r3322670348 at native/src/types.rs:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

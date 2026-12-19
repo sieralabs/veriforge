@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-canceled-context-drops-completion-decrement",
+  "bank": "production",
+  "language": "Go",
+  "class": "canceled-context-drops-completion-decrement",
+  "category": "concurrency",
+  "trigger": "A task increments an active counter on start but selects on a canceled context before decrementing.",
+  "guard_missing": "Guarantee completion accounting executes on exit even when the executor context is canceled.",
+  "root_cause": "Selecting on a canceled context before sending completion drops the decrement, leaving running counts permanently elevated.",
+  "example": "A job runner increments running++ at start, then drops its completion send on ctx.Done().",
+  "fix_example": "defer func() { reportCompletion() }()",
+  "trap": "When the active counter is reset to zero on every restart or cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 1022,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/1022#discussion_r4791889719 at scheduler.go:722.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inconsistent-number-parser-rounds-large-integers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inconsistent-number-parser-rounds-large-integers",
+  "category": "api-contract",
+  "trigger": "Key lookup uses JSON float-rounding parser while definitions use exact integer parser.",
+  "guard_missing": "No shared exact numeric parser between key lookup and definition storage.",
+  "root_cause": "Key lookup parses numbers via JSON, rounding integers above u64::MAX to float unlike exact rule-head parsing.",
+  "example": "Parsing a 64-bit-overflowing integer key via JSON converts it to float, breaking exact-key map lookup.",
+  "fix_example": "Parse numeric path components with the exact Number parser before falling back to JSON.",
+  "trap": "Not a bug if all numeric keys fit within exact IEEE-754 integer precision.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/regorus",
+    "pr_number": 964,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/regorus/pull/964#discussion_r4702321756 at src/utils.rs:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

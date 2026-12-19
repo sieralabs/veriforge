@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-popped-cache-entry-lost-on-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "popped-cache-entry-lost-on-error",
+  "category": "data-integrity",
+  "trigger": "Entry popped from cache before operation is not restored when an exception occurs",
+  "guard_missing": "Restore popped cache entry in except or finally block on failure",
+  "root_cause": "Popping a cache entry before processing without restoring it on exception permanently evicts it.",
+  "example": "entry = cache.pop(key); process(entry); cache.put(key, entry)",
+  "fix_example": "Restore the popped entry to the cache in an except or finally block.",
+  "trap": "When the popped entry is corrupted by the error and must be evicted",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ml-explore/mlx-lm",
+    "pr_number": 1920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ipazarbasi (MIT); verbatim comment not stored. Source: https://github.com/ml-explore/mlx-lm/pull/1920#discussion_r4656812606 at mlx_lm/server.py:952.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

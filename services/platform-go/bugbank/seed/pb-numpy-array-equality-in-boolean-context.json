@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numpy-array-equality-in-boolean-context",
+  "bank": "production",
+  "language": "Python",
+  "class": "numpy-array-equality-in-boolean-context",
+  "category": "api-contract",
+  "trigger": "Grouping or comparison runs value != group_value when value is a NumPy array",
+  "guard_missing": "Array-aware equality helper or scalar/hashable key validation",
+  "root_cause": "Using `!=` in a boolean context raises `ValueError` when a grouping key is or contains a NumPy array.",
+  "example": "if val != prev_val raises ValueError about ambiguous truth value on numpy arrays",
+  "fix_example": "Use an array-aware equality helper (`np.array_equal` / shape-dtype check) or enforce scalar keys.",
+  "trap": "Not a bug if inputs are strictly validated as scalars before comparison",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7272,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ntkathole (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7272#discussion_r4873990212 at sdk/python/feast/context/compress.py:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

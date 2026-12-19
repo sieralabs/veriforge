@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unique-ast-walk-skips-duplicate-nodes",
+  "bank": "production",
+  "language": "Python",
+  "class": "unique-ast-walk-skips-duplicate-nodes",
+  "category": "data-integrity",
+  "trigger": "Expression tree contains two distinct operations sharing object identity or symbol ID.",
+  "guard_missing": "Traversal deduplicates visited nodes before checking if multiple matching nodes exist.",
+  "root_cause": "Deduplicating traversal skips shared expression nodes, hiding multiple distinct integral occurrences.",
+  "example": "Walking AST with `unique=True` skips second shared node, hiding a forbidden pair.",
+  "fix_example": "Use non-unique traversal when counting occurrences; use unique traversal only for existence checks.",
+  "trap": "When traversal only collects distinct node types rather than counting occurrences.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pybamm-team/PyBaMM",
+    "pr_number": 6243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BradyPlanden (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/pybamm-team/PyBaMM/pull/6243#discussion_r4914094864 at packages/pybamm/src/pybamm/solvers/processed_variable_time_integral.py:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

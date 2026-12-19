@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-arbitrary-probe-error-removes-service-label",
+  "bank": "production",
+  "language": "Go",
+  "class": "arbitrary-probe-error-removes-service-label",
+  "category": "error-handling",
+  "trigger": "Any probe error removes a pod service label, including auth, TLS, or transient errors.",
+  "guard_missing": "Restrict label removal to confirmed connectivity or sustained readiness failures.",
+  "root_cause": "Any probe error, including auth or transient failures, immediately strips the serving pod's role label.",
+  "example": "Credential mismatch causes INFO errors that strip role labels from healthy serving pods.",
+  "fix_example": "Remove role label only on confirmed connectivity failures or sustained errors, preserving labels on auth errors.",
+  "trap": "Any probe failure should immediately drain traffic from the pod.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OT-CONTAINER-KIT/redis-operator",
+    "pr_number": 1843,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OT-CONTAINER-KIT/redis-operator/pull/1843#discussion_r3923920573 at internal/controller/common/redis/heal.go:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-macro-generic-param-shadows-enclosing-generic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "macro-generic-param-shadows-enclosing-generic",
+  "category": "api-contract",
+  "trigger": "Proc-macro emits a method generic parameter whose name collides with the struct's generic.",
+  "guard_missing": "Use an anonymous impl-trait parameter or a hygiene-safe generated generic name.",
+  "root_cause": "Proc-macro emits a fixed generic parameter name V that collides with enclosing struct generics.",
+  "example": "Generating fn field<V: Into<T>> inside impl<V> Struct<V> fails compilation with E0403.",
+  "fix_example": "Use an anonymous impl-trait parameter or a hygiene-safe generated generic name.",
+  "trap": "Not a bug when the macro only targets non-generic structs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ccbrown/iocraft",
+    "pr_number": 311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ccbrown/iocraft/pull/311#discussion_r4438257992 at packages/iocraft-macros/src/lib.rs:601.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

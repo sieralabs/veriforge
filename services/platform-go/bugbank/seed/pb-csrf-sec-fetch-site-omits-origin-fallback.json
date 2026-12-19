@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-csrf-sec-fetch-site-omits-origin-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "csrf-sec-fetch-site-omits-origin-fallback",
+  "category": "security",
+  "trigger": "relying only on Sec-Fetch-Site for CSRF protection on plain HTTP non-loopback endpoints",
+  "guard_missing": "falling back to comparing Origin against Host when Sec-Fetch-Site is absent",
+  "root_cause": "Browsers omit Sec-Fetch-Site on plain HTTP non-loopback requests, allowing cross-site POSTs when Origin is unchecked.",
+  "example": "Browsers omit Sec-Fetch-Site on plain HTTP LAN origins, allowing cross-site POSTs when Origin isn't checked.",
+  "fix_example": "If Sec-Fetch-Site is absent and Origin is present, compare Origin hostname against Host header.",
+  "trap": "not a bug when the server only binds to loopback or HTTPS",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "genkit-ai/genkit",
+    "pr_number": 7699,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by genkit-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/genkit-ai/genkit/pull/7699#discussion_r4953251173 at genkit-tools/common/src/server/security.ts:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

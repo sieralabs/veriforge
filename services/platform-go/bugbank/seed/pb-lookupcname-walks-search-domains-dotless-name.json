@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookupcname-walks-search-domains-dotless-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "lookupcname-walks-search-domains-dotless-name",
+  "category": "security",
+  "trigger": "Go LookupCNAME is called on a dotless hostname when resolv.conf search domains exist.",
+  "guard_missing": "Append a trailing dot or avoid LookupCNAME for dotless names with search domains.",
+  "root_cause": "LookupCNAME walks search domains for dotless names, letting wildcard A records redirect TXT-only lookups.",
+  "example": "Wildcard A record in a search domain hijacks LookupCNAME for a dotless TXT-only domain.",
+  "fix_example": "Append a trailing dot before calling LookupCNAME when search-domain expansion is unintended.",
+  "trap": "The hostname already ends with a trailing dot or search-domain expansion is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/cloud-sql-go-connector",
+    "pr_number": 1288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kgala2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/cloud-sql-go-connector/pull/1288#discussion_r4918353104 at internal/cloudsql/resolver.go:113.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-element-match-skips-batched-item",
+  "bank": "production",
+  "language": "Rust",
+  "class": "single-element-match-skips-batched-item",
+  "category": "api-contract",
+  "trigger": "Special-case handler matches only a single-element slice when multiple items can be batched.",
+  "guard_missing": "Search the slice for the special-case item or reject mixed batches.",
+  "root_cause": "Matching pending_tool_calls with a single-element pattern skips the handler whenever tool calls are batched.",
+  "example": "Matching [tool_call] on pending_tool_calls skips durable question handling when another call is batched.",
+  "fix_example": "Search the slice with iter().find(...) for the special-case item instead of matching one element.",
+  "trap": "Not a bug if the protocol forbids batching other items with it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bipa-app/agent-sdk",
+    "pr_number": 398,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/398#discussion_r3616880228 at crates/agent-server/src/worker/root_turn.rs:5016.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

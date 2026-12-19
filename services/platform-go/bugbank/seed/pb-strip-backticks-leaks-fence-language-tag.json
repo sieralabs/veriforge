@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strip-backticks-leaks-fence-language-tag",
+  "bank": "production",
+  "language": "Python",
+  "class": "strip-backticks-leaks-fence-language-tag",
+  "category": "api-contract",
+  "trigger": "Stripping backticks with strip('`') leaves the opening markdown fence language tag as first line.",
+  "guard_missing": "Drop the entire opening fence line when text starts with triple backticks and a",
+  "root_cause": "Calling strip('`') on fenced text removes backticks but leaves the opening fence's language tag",
+  "example": "An LLM response wrapped in ```text fences yields 'text' as the first parsed query item.",
+  "fix_example": "if text.startswith('```') and '\\n' in text: text = text.split('\\n', 1)[1]; return text.strip('`').splitlines()",
+  "trap": "When the input has no markdown code fence or the opening fence has no language",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "run-llama/llama_index",
+    "pr_number": 24969,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (MIT); verbatim comment not stored. Source: https://github.com/run-llama/llama_index/pull/24969#discussion_r4960683327 at llama-index-core/llama_index/core/retrievers/fusion_retriever.py:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

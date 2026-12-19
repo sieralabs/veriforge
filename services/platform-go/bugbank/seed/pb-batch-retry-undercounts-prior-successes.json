@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-retry-undercounts-prior-successes",
+  "bank": "production",
+  "language": "Go",
+  "class": "batch-retry-undercounts-prior-successes",
+  "category": "data-integrity",
+  "trigger": "A batch partially succeeds, failed items are retried, and prior successes are skipped.",
+  "guard_missing": "Retain successful and skipped outcomes across retry attempts and retry only failed items.",
+  "root_cause": "Batch retry recounts only the final attempt, dropping items that succeeded earlier and were skipped.",
+  "example": "Resetting the success counter on each retry undercounts items that succeeded earlier and are skipped.",
+  "fix_example": "Retain successful and skipped outcomes across retry attempts and retry only failed items.",
+  "trap": "Not a bug when retries are idempotent and every item is recounted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/durabletask-go",
+    "pr_number": 244,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by torosent (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/durabletask-go/pull/244#discussion_r4940819111 at exporthistory/orchestrations.go:274.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

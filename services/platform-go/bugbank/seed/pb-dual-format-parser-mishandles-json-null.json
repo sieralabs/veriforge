@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dual-format-parser-mishandles-json-null",
+  "bank": "production",
+  "language": "Go",
+  "class": "dual-format-parser-mishandles-json-null",
+  "category": "api-contract",
+  "trigger": "Dual JSON-or-CSV parser checks only bracket prefixes, treating JSON null as CSV string.",
+  "guard_missing": "Parse valid JSON literals like null and empty arrays before CSV splitting.",
+  "root_cause": "Dual JSON-or-CSV parser only checks bracket prefixes, misclassifying JSON null as CSV and rejecting empty arrays.",
+  "example": "Parser checks HasPrefix(\"[\") or HasPrefix(\"{\"), turning \"null\" into [\"null\"] and rejecting [].",
+  "fix_example": "Attempt JSON unmarshaling for valid JSON literals and empty arrays before falling back to CSV splitting.",
+  "trap": "Input format is strictly CSV and never accepts JSON literals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microcks/microcks-cli",
+    "pr_number": 661,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Harsh4902 (Apache-2.0); verbatim comment not stored. Source: https://github.com/microcks/microcks-cli/pull/661#discussion_r4859132059 at pkg/connectors/microcks_client.go:804.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

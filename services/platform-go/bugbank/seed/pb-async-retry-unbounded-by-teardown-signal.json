@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-retry-unbounded-by-teardown-signal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-retry-unbounded-by-teardown-signal",
+  "category": "concurrency",
+  "trigger": "Component unmounts while an async retry/polling helper is in flight",
+  "guard_missing": "Pass an AbortSignal tied to component teardown into the retryable request",
+  "root_cause": "Checking disposal only after fetchWithRetry() resolves lets retries continue after unmount and trigger global side effects.",
+  "example": "Checking isDisposed only after fetchWithRetry() resolves lets retries continue after unmount and fire global toasts",
+  "fix_example": "fetchWithRetry(url, { signal: teardownController.signal }); // on unmount: teardownController.abort();",
+  "trap": "Not a bug if the helper already accepts and honors a lifecycle AbortSignal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "posthog/posthog",
+    "pr_number": 150359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pauldambra (NOASSERTION); verbatim comment not stored. Source: https://github.com/PostHog/posthog/pull/150359#discussion_r4898835480 at frontend/src/scenes/dashboard/dashboardLogic.tsx:5992.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

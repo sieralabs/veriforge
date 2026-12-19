@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-array-head-yields-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-array-head-yields-undefined",
+  "category": "api-contract",
+  "trigger": "An array-valued header or option is empty, so indexing v[0] yields undefined.",
+  "guard_missing": "Check v.length > 0 before indexing v[0] and fall back to default when empty.",
+  "root_cause": "Indexing v[0] on an empty array yields undefined, overwriting the default string with an invalid value.",
+  "example": "const headerValue = Array.isArray(v) ? v[0] : v passes undefined for [] instead of keeping defaultContentType.",
+  "fix_example": "Check v.length > 0 before reading v[0] and only overwrite the default when headerValue is defined.",
+  "trap": "Not a bug when upstream validation guarantees non-empty arrays.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pact-foundation/pact-js",
+    "pr_number": 1754,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pact-foundation/pact-js/pull/1754#discussion_r3151381507 at src/v3/ffi.ts:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

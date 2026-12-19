@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-permanent-cache-of-transient-failure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "permanent-cache-of-transient-failure",
+  "category": "data-integrity",
+  "trigger": "Failed lookup recorded in permanent negative cache, error may be transient",
+  "guard_missing": "Distinguish transient 5xx/network from permanent negatives; retry or TTL",
+  "root_cause": "Transient errors are recorded in permanent negative cache, disabling future lookups indefinitely.",
+  "example": "Keys added to session failed Set on any error; temporary 5xx disables lookups permanently",
+  "fix_example": "if (isPermanentError(err)) { failedSet.add(key); }",
+  "trap": "Only permanent errors, or cache scoped to one request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana",
+    "pr_number": 140675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/grafana/grafana/pull/140675#discussion_r4949833759 at public/app/features/logs/components/otel/registry.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

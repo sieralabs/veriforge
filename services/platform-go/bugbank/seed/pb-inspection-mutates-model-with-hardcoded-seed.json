@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inspection-mutates-model-with-hardcoded-seed",
+  "bank": "production",
+  "language": "Python",
+  "class": "inspection-mutates-model-with-hardcoded-seed",
+  "category": "data-integrity",
+  "trigger": "An inspection helper initializes lazy model state using a hardcoded seed and stores it on caller.",
+  "guard_missing": "Missing isolation or copy of the model before running seeded setup during inspection.",
+  "root_cause": "Inspection helper initializes lazy model state on the caller's instance using a hardcoded seed.",
+  "example": "Running _setup_prototype with rng_seed=0 on the user guide causes later init(rng_key) calls to ignore rng_key.",
+  "fix_example": "Deep-copy the model before running seeded setup so caller state stays untouched.",
+  "trap": "Inspection helper operates on a cloned or temporary model instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyro-ppl/numpyro",
+    "pr_number": 2437,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juanitorduz (Apache-2.0); verbatim comment not stored. Source: https://github.com/pyro-ppl/numpyro/pull/2437#discussion_r4597037905 at numpyro/infer/inspect.py:309.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

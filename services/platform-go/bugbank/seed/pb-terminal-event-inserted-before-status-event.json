@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-terminal-event-inserted-before-status-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "terminal-event-inserted-before-status-event",
+  "category": "data-integrity",
+  "trigger": "A completion event is inserted into an ordered event stream before the cancellation event",
+  "guard_missing": "inserting the status-specific event before the terminal completion sentinel",
+  "root_cause": "Inserting the terminal completion event before the cancellation event causes polling clients to stop early.",
+  "example": "Inserting completion before cancelled causes polling clients that stop at completion to miss cancellation",
+  "fix_example": "await insertEvent('cancelled', body); await insertEvent('completion', body);",
+  "trap": "Consumers read all events past completion or cancellation is encoded in completion payload",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "backstage/backstage",
+    "pr_number": 37668,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/backstage/backstage/pull/37668#discussion_r4937191081 at plugins/scaffolder-backend/src/scaffolder/tasks/DatabaseTaskStore.ts:770.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

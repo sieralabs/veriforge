@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hook-returns-new-component-per-render",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hook-returns-new-component-per-render",
+  "category": "ui-state",
+  "trigger": "a React hook or render function creates and returns a new component function on every",
+  "guard_missing": "define the component outside the hook or render directly instead of creating a new component",
+  "root_cause": "Creating and returning a new component function inside a hook changes component identity every render, breaking",
+  "example": "returning an inline arrow component from a custom hook changes component identity every render, remounting children",
+  "fix_example": "Define the Provider component outside the hook or render Context.Provider directly in JSX.",
+  "trap": "Hook is only called once at module scope or memoized stably",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react-page/react-page",
+    "pr_number": 919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by macrozone (MIT); verbatim comment not stored. Source: https://github.com/react-page/react-page/pull/919#discussion_r588168579 at packages/editor/src/core/components/hooks/options.tsx:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

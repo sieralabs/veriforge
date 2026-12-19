@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-psutil-cpu-percent-first-sample-zero",
+  "bank": "production",
+  "language": "Python",
+  "class": "psutil-cpu-percent-first-sample-zero",
+  "category": "api-contract",
+  "trigger": "Calling psutil process_iter(['cpu_percent']) without a prior baseline sample or interval",
+  "guard_missing": "Priming cpu_percent(interval=None) in a first pass or specifying a non-zero interval",
+  "root_cause": "psutil.process_iter(['cpu_percent']) returns 0.0 on the first sample because CPU% requires a prior baseline",
+  "example": "A single pass over psutil.process_iter(['cpu_percent']) reports 0.0 for all processes without an earlier measurement.",
+  "fix_example": "Prime p.cpu_percent(interval=None) in a first pass, then collect values in a second pass.",
+  "trap": "When Process objects are cached and sampled repeatedly across ticks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CursorTouch/Windows-MCP",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/CursorTouch/Windows-MCP/pull/254#discussion_r3275405199 at src/windows_mcp/process/service.py:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

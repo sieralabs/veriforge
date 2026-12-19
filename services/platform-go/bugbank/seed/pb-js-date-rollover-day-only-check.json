@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-js-date-rollover-day-only-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "js-date-rollover-day-only-check",
+  "category": "api-contract",
+  "trigger": "Out-of-range month like 2026-13-01 rolls over in JavaScript Date constructor",
+  "guard_missing": "Checking getFullYear() and getMonth() in addition to getDate()",
+  "root_cause": "Validating only getDate() accepts JavaScript Date rollover when month is out of range.",
+  "example": "new Date(2026, 12, 1) rolls to 2027-01-01, passing date.getDate() === 1",
+  "fix_example": "Check getFullYear() === year and getMonth() === month - 1 alongside getDate() === day.",
+  "trap": "When month is already validated to 1..12 before Date construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sadmann7/tablecn",
+    "pr_number": 1168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sadmann7/tablecn/pull/1168#discussion_r4178394557 at src/lib/data-table-utils.ts:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

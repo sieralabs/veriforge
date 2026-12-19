@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-crlf-skip-checks-wrong-offset",
+  "bank": "production",
+  "language": "Go",
+  "class": "crlf-skip-checks-wrong-offset",
+  "category": "api-contract",
+  "trigger": "Scanning a carriage return in a CRLF sequence at index idx",
+  "guard_missing": "Check idx+1 < size and src[idx+1] == '\\n' instead of idx+2",
+  "root_cause": "Checking src[idx+2] instead of src[idx+1] when src[idx] is \\r misses the adjacent \\n in CRLF sequences.",
+  "example": "A scanner handles '\\r' at idx and checks src[idx+2] == '\\n' to skip LF",
+  "fix_example": "Check idx+1 < size && src[idx+1] == \"\\n\" to detect and skip the adjacent LF.",
+  "trap": "Not a bug if idx was already incremented past the carriage return before checking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goccy/go-yaml",
+    "pr_number": 744,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/goccy/go-yaml/pull/744#discussion_r2106215355 at scanner/scanner.go:532.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

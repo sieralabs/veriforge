@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-sri-algorithm-bypass",
+  "bank": "production",
+  "language": "Rust",
+  "class": "case-sensitive-sri-algorithm-bypass",
+  "category": "security",
+  "trigger": "Matching Subresource Integrity hash algorithm prefixes case-sensitively when selecting the strongest algorithm",
+  "guard_missing": "Compare hash algorithm tokens using ASCII case-insensitive matching per the SRI specification",
+  "root_cause": "Case-sensitive matching ignores uppercase stronger SRI algorithm tokens, allowing weaker matching hashes",
+  "example": "A valid sha256 hash paired with an uppercase SHA512-badhash passes because the",
+  "fix_example": "if alg.eq_ignore_ascii_case(\"sha512\") { ... } — compare SRI algorithm tokens with ASCII",
+  "trap": "Not a bug when the input has already been ASCII-lowercased before algorithm matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Y2Z/monolith",
+    "pr_number": 575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (0BSD); verbatim comment not stored. Source: https://github.com/Y2Z/monolith/pull/575#discussion_r4872472131 at src/html.rs:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-compile-error-clears-cached-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "compile-error-clears-cached-fallback",
+  "category": "data-integrity",
+  "trigger": "A resource variant fails to compile and overwrites its cache entry with None.",
+  "guard_missing": "Checking whether a previously compiled valid fallback still exists before clearing the cache.",
+  "root_cause": "A failed variant compilation overwrites the cache entry with None, erasing a valid prior fallback.",
+  "example": "A shader variant fails hot-reload and clears its cache entry instead of keeping the prior pipeline.",
+  "fix_example": "if is_err(state) && cache.get(id).is_none() { map.insert(id, None); }",
+  "trap": "No prior valid version exists in the cache, so clearing prevents repeated failed lookups.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kjk-engine/kjk",
+    "pr_number": 1237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reclaimterrain (MIT); verbatim comment not stored. Source: https://github.com/kjk-engine/kjk/pull/1237#discussion_r4946225622 at crates/game/src/legacy_blend.rs:456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

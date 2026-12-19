@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmapped-range-error-returns-500",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmapped-range-error-returns-500",
+  "category": "error-handling",
+  "trigger": "Client requests an HTTP byte range beyond total content length from backend storage.",
+  "guard_missing": "Missing check to map backend 416 error into HTTP 416 with Content-Range.",
+  "root_cause": "Returning a backend 416 range error directly causes the HTTP handler to emit 500 instead of 416.",
+  "example": "Storage client returns a 416 ResponseError; handler returns raw err, emitting HTTP 500.",
+  "fix_example": "Check for backend 416 ResponseError, copy Content-Range header, and write HTTP 416 status instead of returning err.",
+  "trap": "Not a bug if upstream middleware already translates backend storage errors to HTTP status codes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tus/tusd",
+    "pr_number": 1234,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by quality-leftovers (MIT); verbatim comment not stored. Source: https://github.com/tus/tusd/pull/1234#discussion_r2690108435 at pkg/azurestore/azureservice.go:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

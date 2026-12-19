@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-sanitization-mermaid-loose-security-level",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-sanitization-mermaid-loose-security-level",
+  "category": "security",
+  "trigger": "Untrusted markdown note content is rendered by Mermaid with securityLevel loose after DOMPurify",
+  "guard_missing": "Strict securityLevel or post-render sanitization is not enforced on Mermaid output",
+  "root_cause": "Initializing Mermaid with `securityLevel: \"loose\"` on untrusted note content after DOMPurify enables XSS callbacks.",
+  "example": "mermaid.initialize({ securityLevel: \"loose\" }) enables HTML and click callbacks in preview",
+  "fix_example": "Set Mermaid `securityLevel: \"strict\"` or sanitize rendered SVG output and disable click callbacks.",
+  "trap": "Diagram source is trusted or Mermaid uses strict securityLevel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenOnyx/OpenOnyx",
+    "pr_number": 95,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenOnyx/OpenOnyx/pull/95#discussion_r3829719856 at src/components/editor/MarkdownPreview.tsx:1104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

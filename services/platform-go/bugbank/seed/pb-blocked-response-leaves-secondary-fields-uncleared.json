@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocked-response-leaves-secondary-fields-uncleared",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocked-response-leaves-secondary-fields-uncleared",
+  "category": "security",
+  "trigger": "Moderation replaces primary message content but leaves secondary response fields populated",
+  "guard_missing": "Clear all secondary content fields when redacting a blocked response",
+  "root_cause": "Redacting only primary content on moderation block leaves `Refusal`, `Annotations`, and `Audio` exposed.",
+  "example": "Overwriting message.Content on moderation block while leaving message.Refusal intact leaks blocked text",
+  "fix_example": "Clear `Refusal`, `Annotations`, and `Audio` alongside `Content` and tool calls on blocked choices.",
+  "trap": "Secondary fields hold non-sensitive metadata unaffected by content moderation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenCSGs/csghub-server",
+    "pr_number": 1650,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CementZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenCSGs/csghub-server/pull/1650#discussion_r4748082565 at aigateway/handler/response_writer_wrapper_non_stream.go:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

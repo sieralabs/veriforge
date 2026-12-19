@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readall-error-discards-status-and-body",
+  "bank": "production",
+  "language": "Go",
+  "class": "readall-error-discards-status-and-body",
+  "category": "error-handling",
+  "trigger": "HTTP response body is truncated before Content-Length, causing io.ReadAll to return unexpected EOF",
+  "guard_missing": "Continue handling non-2xx status and partial body instead of returning read error immediately",
+  "root_cause": "Returning io.ReadAll error immediately on truncated non-2xx responses discards HTTP status code and",
+  "example": "body, err := io.ReadAll(resp.Body); if err != nil { return err } drops resp.StatusCode",
+  "fix_example": "Continue handling non-2xx status with partial body, and wrap 2xx read errors with status",
+  "trap": "When only 2xx responses are handled and partial bodies on error are never useful",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "confluentinc/confluent-kafka-go",
+    "pr_number": 1659,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/confluentinc/confluent-kafka-go/pull/1659#discussion_r4916423044 at schemaregistry/internal/rest_service.go:551.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

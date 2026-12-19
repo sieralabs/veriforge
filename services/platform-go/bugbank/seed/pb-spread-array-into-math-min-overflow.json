@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spread-array-into-math-min-overflow",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "spread-array-into-math-min-overflow",
+  "category": "error-handling",
+  "trigger": "Spreading a large array as arguments to Math.min exceeds the JavaScript call stack limit.",
+  "guard_missing": "Iterative loop or reduce to compute the minimum without spreading.",
+  "root_cause": "Spreading a large array into Math.min passes every element as a call argument, exceeding the runtime argument limit.",
+  "example": "Calling Math.min(...indices) throws RangeError when indices grows past the engine argument count limit.",
+  "fix_example": "Compute the minimum iteratively with a loop or reduce instead of spreading the array into Math.min.",
+  "trap": "The array length is strictly bounded below a few thousand elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-pull-request-github",
+    "pr_number": 9273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by connor4312 (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-pull-request-github/pull/9273#discussion_r4861112378 at src/view/treeNodes/structuralChangeNode.ts:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

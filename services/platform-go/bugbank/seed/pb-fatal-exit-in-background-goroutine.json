@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fatal-exit-in-background-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "fatal-exit-in-background-goroutine",
+  "category": "resource-lifecycle",
+  "trigger": "A background goroutine calls log.Fatalf or os.Exit on error, terminating the process.",
+  "guard_missing": "No context cancellation or error channel reporting for graceful shutdown.",
+  "root_cause": "Calling log.Fatalf or os.Exit in a background goroutine terminates the process without draining requests.",
+  "example": "Token renewal goroutine calls log.Fatalf on malformed response, severing in-flight HTTP requests.",
+  "fix_example": "Retry transient errors with backoff and cancel the app context or send on an error channel.",
+  "trap": "Not a bug during startup initialization before any request handlers serve.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algolia/sup3rS3cretMes5age",
+    "pr_number": 175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vincentalindogan (MIT); verbatim comment not stored. Source: https://github.com/algolia/sup3rS3cretMes5age/pull/175#discussion_r4076807666 at internal/vault.go:579.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

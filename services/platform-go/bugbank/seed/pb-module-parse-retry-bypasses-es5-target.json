@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-parse-retry-bypasses-es5-target",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "module-parse-retry-bypasses-es5-target",
+  "category": "api-contract",
+  "trigger": "A syntax checker retries failed script parses in ES module mode even for pre-ES2015 targets.",
+  "guard_missing": "Skip the ES module parse retry when the configured target is older than ES2015.",
+  "root_cause": "Retrying failed script parses in module mode accepts import/export syntax even under pre-ES2015 targets.",
+  "example": "Acorn accepts export declarations in module mode under ecmaVersion 5, suppressing target version errors.",
+  "fix_example": "if (targetVersion >= 2015 && errors.length > prevCount) { retryAsModule(); }",
+  "trap": "When the target ECMAScript version is ES2015 or newer and modules are valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "web-infra-dev/rsdoctor",
+    "pr_number": 2119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/web-infra-dev/rsdoctor/pull/2119#discussion_r4334472810 at packages/core/src/rules/rules/ecma-version-check/index.ts:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

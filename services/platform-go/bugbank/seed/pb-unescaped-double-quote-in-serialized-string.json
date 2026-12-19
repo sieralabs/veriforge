@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-double-quote-in-serialized-string",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unescaped-double-quote-in-serialized-string",
+  "category": "api-contract",
+  "trigger": "Serializing a string containing double quotes into a quoted literal without escaping",
+  "guard_missing": "No quote-escaping helper applied before wrapping the value in double quotes",
+  "root_cause": "Wrapping a string containing unescaped double quotes in quotes produces invalid syntax that fails on re-parse.",
+  "example": "Value say \"hi\" is formatted as (\"say \"hi\"\"), causing a syntax error on re-parse",
+  "fix_example": "value = isIdentifier(val) ? val : quoteAndEscapeString(val)",
+  "trap": "Not a bug if input values are guaranteed not to contain quote characters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhipster/generator-jhipster",
+    "pr_number": 36910,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mraible (Apache-2.0); verbatim comment not stored. Source: https://github.com/jhipster/generator-jhipster/pull/36910#discussion_r4900111436 at lib/jdl/core/models/jdl-enum-value.ts:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

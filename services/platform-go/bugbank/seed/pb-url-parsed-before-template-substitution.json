@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-parsed-before-template-substitution",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-parsed-before-template-substitution",
+  "category": "api-contract",
+  "trigger": "A URL string is passed to a strict URL parser before template variables are expanded.",
+  "guard_missing": "Expand template placeholders before calling the URL parser.",
+  "root_cause": "Calling url.Parse on a base URL before expanding template macros fails on brace characters in hostnames.",
+  "example": "Parsing a base URL containing a host macro fails with an invalid host character error.",
+  "fix_example": "Expand template placeholders with replaceSect before passing the URL string to url.Parse.",
+  "trap": "The URL is already expanded or contains no template delimiters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana-infinity-datasource",
+    "pr_number": 1835,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by adamyeats (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/grafana-infinity-datasource/pull/1835#discussion_r4622731905 at pkg/infinity/request.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

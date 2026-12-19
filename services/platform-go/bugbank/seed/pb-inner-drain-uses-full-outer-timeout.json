@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inner-drain-uses-full-outer-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inner-drain-uses-full-outer-timeout",
+  "category": "concurrency",
+  "trigger": "Task and transport shutdown consumes part of the outer close timeout before routing drain.",
+  "guard_missing": "Inner drain uses the full 10-second duration instead of the remaining close deadline.",
+  "root_cause": "Inner drain waits a full 10 seconds after prior shutdown steps consumed outer budget.",
+  "example": "close_inner awaits stop(10s) under a 10s CloseBuilder timeout, cancelling before fallback.",
+  "fix_example": "Pass the remaining outer close deadline to routing.stop() instead of a fixed 10s.",
+  "trap": "Not a bug when the inner drain timeout is shorter than remaining outer budget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-zenoh/zenoh",
+    "pr_number": 2899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-zenoh/zenoh/pull/2899#discussion_r4422101984 at zenoh/src/net/runtime/mod.rs:1327.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

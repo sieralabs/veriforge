@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poll-callback-ignores-derived-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "poll-callback-ignores-derived-context",
+  "category": "concurrency",
+  "trigger": "Poll callback ignores the derived context parameter and uses the outer context.",
+  "guard_missing": "Pass the callback-scoped context into operations inside the poll function.",
+  "root_cause": "The poll callback discards its derived context parameter and passes the outer context, ignoring per-attempt deadlines.",
+  "example": "Passing outer ctx to GetVolume inside PollUntilContextTimeout ignores per-attempt timeout.",
+  "fix_example": "Accept and pass the callback-scoped context parameter into operations inside the poll function.",
+  "trap": "Not a bug if the outer context already has the desired per-call deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/cluster-api-provider-openstack",
+    "pr_number": 3467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stephenfin (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/cluster-api-provider-openstack/pull/3467#discussion_r4860637248 at pkg/cloud/services/compute/instance.go:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

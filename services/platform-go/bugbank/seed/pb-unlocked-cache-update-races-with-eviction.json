@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-cache-update-races-with-eviction",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unlocked-cache-update-races-with-eviction",
+  "category": "concurrency",
+  "trigger": "Writer updates cached entry without holding eviction collection lock",
+  "guard_missing": "Synchronization between stale check, counter update, and map eviction",
+  "root_cause": "Writer updates cached counters without holding the eviction lock, so concurrent sweep retires the updated entry.",
+  "example": "Thread A checks is_stale() and updates Arc counters while sweep removes entry from map",
+  "fix_example": "Synchronize stale check, counter update, and map eviction under the same lock or epoch.",
+  "trap": "Eviction and counter updates are serialized under the same lock or epoch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mxsm/rocketmq-rust",
+    "pr_number": 13133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mxsm (Apache-2.0); verbatim comment not stored. Source: https://github.com/mxsm/rocketmq-rust/pull/13133#discussion_r4719325900 at rocketmq-store/src/stats/broker_stats_manager.rs:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

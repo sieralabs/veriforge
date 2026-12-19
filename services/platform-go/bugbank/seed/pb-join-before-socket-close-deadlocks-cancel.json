@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-join-before-socket-close-deadlocks-cancel",
+  "bank": "production",
+  "language": "Go",
+  "class": "join-before-socket-close-deadlocks-cancel",
+  "category": "concurrency",
+  "trigger": "Waiting to join worker goroutines on cancellation before closing the underlying network socket",
+  "guard_missing": "Closing the connection before joining workers to unblock pending writes",
+  "root_cause": "Joining worker goroutines on cancellation before closing the underlying socket deadlocks when a worker is blocked in net.Conn.Write.",
+  "example": "Context cancellation waits for a writer goroutine whose blocked net.Conn.Write needs socket close.",
+  "fix_example": "conn.Close(); wg.Wait();",
+  "trap": "When the write operation itself respects context cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wal-g/wal-g",
+    "pr_number": 2693,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by x4m (NOASSERTION); verbatim comment not stored. Source: https://github.com/wal-g/wal-g/pull/2693#discussion_r4357971541 at internal/databases/postgres/wal_send_handler.go:624.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

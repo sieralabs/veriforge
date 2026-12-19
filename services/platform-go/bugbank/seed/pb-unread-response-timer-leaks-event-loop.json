@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unread-response-timer-leaks-event-loop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unread-response-timer-leaks-event-loop",
+  "category": "resource-lifecycle",
+  "trigger": "Fetch timeout wrapper clears timer only after body read, leaving timer active when unread.",
+  "guard_missing": "Call timer.unref() in Node or clear timer when response is discarded.",
+  "root_cause": "Fetch timeout timer is only cleared after reading the body, keeping Node's event loop alive if unread.",
+  "example": "A timeout wrapper around fetch schedules setTimeout and cleans it up in body-read finally; an unread response keeps Node alive.",
+  "fix_example": "if (typeof timer === 'object' && 'unref' in timer) timer.unref();",
+  "trap": "In browsers or when callers always consume or cancel the response body.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snapshot-labs/snapshot.js",
+    "pr_number": 1225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wa0x6e (MIT); verbatim comment not stored. Source: https://github.com/snapshot-labs/snapshot.js/pull/1225#discussion_r3747985039 at src/utils/provider.ts:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

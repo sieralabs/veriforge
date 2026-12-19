@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overload-order-breaks-parameters-utility",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overload-order-breaks-parameters-utility",
+  "category": "api-contract",
+  "trigger": "Widening a single-signature function or placing a wider overload last",
+  "guard_missing": "Place wider overload first and keep the original narrower signature last",
+  "root_cause": "Wider overload placed last or replacing narrow signature breaks Parameters<typeof fn> type inference.",
+  "example": "Replacing Promise<T> with structural thenable breaks callers using Parameters<typeof fn>[0]",
+  "fix_example": "function fn(p: Thenable<T>): void; function fn(p: Promise<T>): void; function fn(p: any) {}",
+  "trap": "Function has no callers using Parameters<typeof fn> or ReturnType<typeof fn>.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DefinitelyTyped/DefinitelyTyped",
+    "pr_number": 76146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewbranch (NOASSERTION); verbatim comment not stored. Source: https://github.com/DefinitelyTyped/DefinitelyTyped/pull/76146#discussion_r4865645842 at types/react/index.d.ts:1621.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

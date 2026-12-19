@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-gpu-resource-leaks-destroy",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "local-gpu-resource-leaks-destroy",
+  "category": "resource-lifecycle",
+  "trigger": "GPU shader or bind-group format is created as a local temporary without retaining a reference",
+  "guard_missing": "Store created GPU resources on the instance and release them in destroy()",
+  "root_cause": "Creating GPU shader and bind-group format as local temporaries prevents destroy() from releasing them on cleanup.",
+  "example": "Creating a Shader and BindGroupFormat inside a helper leaks them on every renderer destroy",
+  "fix_example": "Store this.shader and this.bindGroupFormat on the instance and destroy them in destroy().",
+  "trap": "When the wrapper object takes ownership and destroys child resources automatically",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/supersplat",
+    "pr_number": 1020,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/supersplat/pull/1020#discussion_r3906669159 at src/projected-splat-renderer.ts:425.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

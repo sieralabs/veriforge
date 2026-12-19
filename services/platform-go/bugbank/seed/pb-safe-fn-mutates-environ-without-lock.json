@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-safe-fn-mutates-environ-without-lock",
+  "bank": "production",
+  "language": "Rust",
+  "class": "safe-fn-mutates-environ-without-lock",
+  "category": "concurrency",
+  "trigger": "Safe public function overwrites process environ while another thread reads std::env",
+  "guard_missing": "Mark function unsafe with single-threaded precondition or synchronize with std::env lock",
+  "root_cause": "A safe public function mutates environ without synchronization, racing with concurrent std::env reads",
+  "example": "A safe fn setup_envs reassigns libc environ directly, racing with concurrent std::env::var calls",
+  "fix_example": "pub unsafe fn setup_envs(&self, ...) with single-threaded precondition, or synchronize via std::env lock.",
+  "trap": "Function is only called after fork in a single-threaded child process and marked",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "youki-dev/youki",
+    "pr_number": 3901,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/youki-dev/youki/pull/3901#discussion_r4815366530 at crates/libcontainer/src/workload/mod.rs:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

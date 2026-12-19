@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-presence-check-accepts-negative-count",
+  "bank": "production",
+  "language": "Go",
+  "class": "presence-check-accepts-negative-count",
+  "category": "data-integrity",
+  "trigger": "A pointer presence check accepts a negative count and records it into usage accounting",
+  "guard_missing": "Reject negative values before accepting a present pointer field for usage",
+  "root_cause": "Checking only pointer non-nilness accepts negative token counts and records them into usage accounting.",
+  "example": "Checking ptr != nil without ptr >= 0 stores -1 in quota",
+  "fix_example": "Validate `*count >= 0` before accepting a present pointer field into usage accounting.",
+  "trap": "When negative numbers are valid domain values such as offsets or deltas.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenCSGs/csghub-server",
+    "pr_number": 1666,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CementZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenCSGs/csghub-server/pull/1666#discussion_r4796146478 at aigateway/handler/response_writer_wrapper_audio.go:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

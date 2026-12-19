@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-match-magic-misses-hybrid-format",
+  "bank": "production",
+  "language": "Go",
+  "class": "first-match-magic-misses-hybrid-format",
+  "category": "api-contract",
+  "trigger": "Using a first-match-wins magic detector to test for a specific format misses hybrid files.",
+  "guard_missing": "Probe the target format signature directly instead of relying on first-match detection.",
+  "root_cause": "Using a first-match-wins signature detector misses hybrid archives that carry a secondary disc signature.",
+  "example": "A hybrid image with a ZIP header at offset zero hides its ISO signature.",
+  "fix_example": "Probe the target format signature entries directly instead of relying on first-match detection.",
+  "trap": "Safe when formats are mutually exclusive and cannot share magic-byte regions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golift/xtractr",
+    "pr_number": 244,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/golift/xtractr/pull/244#discussion_r4639064571 at magic.go:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-miss-triggers-premature-resource-release",
+  "bank": "production",
+  "language": "Go",
+  "class": "cache-miss-triggers-premature-resource-release",
+  "category": "data-integrity",
+  "trigger": "Local informer cache returns NotFound for a resource that exists on the server",
+  "guard_missing": "Authoritative server lookup before releasing owned allocations on cache miss",
+  "root_cause": "Informer cache miss is treated as resource absence, releasing IPAM allocation while the CR still exists.",
+  "example": "Controller deletes IPAM allocation when local cache misses an uncached reserved IP",
+  "fix_example": "Fall back to an API server GET on cache miss and release only on confirmed NotFound.",
+  "trap": "Cache is guaranteed synchronized or resource creation always precedes allocation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubeovn/kube-ovn",
+    "pr_number": 8247,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhangzujian (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubeovn/kube-ovn/pull/8247#discussion_r4820249041 at pkg/controller/pod.go:1672.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

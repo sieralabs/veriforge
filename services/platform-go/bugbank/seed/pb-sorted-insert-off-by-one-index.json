@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sorted-insert-off-by-one-index",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sorted-insert-off-by-one-index",
+  "category": "data-integrity",
+  "trigger": "Inserting into a sorted slice at `first_greater_index - 1` instead of `first_greater_index`",
+  "guard_missing": "Insert directly at the index of the first element greater than or equal to target",
+  "root_cause": "Subtracting one from the first-greater element's index inserts the new item before the preceding smaller element.",
+  "example": "Inserting 0.5 into [0.0, 1.0] finds index 1, subtracts 1, and inserts at 0",
+  "fix_example": "`let index = next_index.unwrap_or(items.len());` (insert directly at the first greater-or-equal index).",
+  "trap": "Index was computed as the last smaller element rather than the first greater element",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sharkdp/pastel",
+    "pr_number": 104,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sharkdp (Apache-2.0); verbatim comment not stored. Source: https://github.com/sharkdp/pastel/pull/104#discussion_r334285230 at src/lib.rs:877.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

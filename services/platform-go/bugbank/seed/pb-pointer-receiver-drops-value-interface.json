@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-receiver-drops-value-interface",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-receiver-drops-value-interface",
+  "category": "api-contract",
+  "trigger": "Changing exported struct Error or String methods from value to pointer receivers",
+  "guard_missing": "Value receiver preserved on exported error type implementing error and Stringer",
+  "root_cause": "Changing exported Error methods to pointer receivers removes error and Stringer from value type Error.",
+  "example": "Changing func (e MyError) Error() to func (e *MyError) Error() breaks value error returns",
+  "fix_example": "func (e Error) String() string { ... } func (e Error) Error() string { ... }",
+  "trap": "The error type is unexported or always constructed and passed by pointer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hemilabs/heminetwork",
+    "pr_number": 1238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hemilabs/heminetwork/pull/1238#discussion_r4381789953 at api/protocol/protocol.go:206.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

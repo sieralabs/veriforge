@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-property-getter-ignores-setter-backing-field",
+  "bank": "production",
+  "language": "Python",
+  "class": "property-getter-ignores-setter-backing-field",
+  "category": "api-contract",
+  "trigger": "A property setter writes a backing field while the getter still returns a hardcoded constant.",
+  "guard_missing": "Return the backing field (with default fallback) in the property getter.",
+  "root_cause": "Property setter writes `_print_function`, but the getter still unconditionally returns the hardcoded `print` builtin.",
+  "example": "Setter assigns self._print_function = value while getter still hardcodes return print.",
+  "fix_example": "Return `getattr(self, \"_print_function\", print)` in the property getter to honor setter overrides.",
+  "trap": "The property is intentionally read-only without a setter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MiXaiLL76/faster_coco_eval",
+    "pr_number": 116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MiXaiLL76/faster_coco_eval/pull/116#discussion_r3839231638 at faster_coco_eval/core/faster_eval_api.py:557.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

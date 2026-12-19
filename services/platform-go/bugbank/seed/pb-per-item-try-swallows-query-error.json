@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-item-try-swallows-query-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "per-item-try-swallows-query-error",
+  "category": "error-handling",
+  "trigger": "Pattern matching is placed inside a per-item validation try/catch block.",
+  "guard_missing": "Running pattern compilation or matching outside the per-item exception handler.",
+  "root_cause": "Placing pattern matching inside a per-item validation try/catch silently swallows invalid-pattern errors and reports no matches.",
+  "example": "An invalid glob pattern throws inside the per-entry validation catch, silently returning zero matches.",
+  "fix_example": "Compile or validate the search pattern outside the per-item try/catch block.",
+  "trap": "Pattern is pre-validated before entering the per-item loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/servers",
+    "pr_number": 5962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/servers/pull/5962#discussion_r4902866004 at src/filesystem/lib.ts:1904.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

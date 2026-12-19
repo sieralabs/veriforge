@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-update-rejects-omitted-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-update-rejects-omitted-field",
+  "category": "api-contract",
+  "trigger": "Partial update guards on falsy field value and aborts when optional field is omitted.",
+  "guard_missing": "Check for `undefined` to skip omitted fields rather than rejecting falsy values.",
+  "root_cause": "Guarding `if (!options.content)` aborts partial updates when `content` is omitted as `undefined`.",
+  "example": "`update(options)` warns and returns early when `options.content` is `undefined`, blocking partial modal updates.",
+  "fix_example": "Check `options.content !== undefined` in `updateProps` to skip omitted fields instead of returning early.",
+  "trap": "Not a bug when the field is required on every update call.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WeBankFinTech/fes-design",
+    "pr_number": 782,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ocean-gao (MIT); verbatim comment not stored. Source: https://github.com/WeBankFinTech/fes-design/pull/782#discussion_r1582503230 at components/modal/modalApi.tsx:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

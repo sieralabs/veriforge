@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-container-type-unwrapping-infinite-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "recursive-container-type-unwrapping-infinite-loop",
+  "category": "api-contract",
+  "trigger": "Recursive container type such as type Loop []Loop is inspected",
+  "guard_missing": "Container Elem() unwrapping loop lacks visited-type cycle check",
+  "root_cause": "Unwrapping recursive container types like type Loop []Loop before checking visited types loops infinitely without reaching struct cycle checks.",
+  "example": "Unwrapping slice/ptr Elem() before struct cycle check loops forever on type Loop []Loop",
+  "fix_example": "Track visited container types in a set during Elem() unwrapping before checking the resulting struct.",
+  "trap": "Language forbids recursive type aliases or cycle check runs per step",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/influxdb",
+    "pr_number": 27798,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/influxdata/influxdb/pull/27798#discussion_r4934394542 at pkg/redact/redact.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

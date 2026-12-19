@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-exits-without-killing-child",
+  "bank": "production",
+  "language": "Go",
+  "class": "timeout-exits-without-killing-child",
+  "category": "resource-lifecycle",
+  "trigger": "Parent times out waiting for spawned child readiness and returns error without killing child",
+  "guard_missing": "Kill and reap the spawned child process when readiness wait fails or times out",
+  "root_cause": "Parent times out waiting for child readiness and exits without killing or reaping the spawned",
+  "example": "Parent polls for child PID file with timeout, exits 128 on timeout, leaving orphaned child running",
+  "fix_example": "On readiness wait error or timeout, call cmd.Process.Kill() and cmd.Process.Wait() before returning.",
+  "trap": "Child process is bound to parent lifetime via process group or context cancellation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gvisor/gvisor",
+    "pr_number": 18154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kerumeto (Apache-2.0); verbatim comment not stored. Source: https://github.com/gvisor/gvisor/pull/18154#discussion_r4952312835 at runsc/cmd/exec.go:221.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

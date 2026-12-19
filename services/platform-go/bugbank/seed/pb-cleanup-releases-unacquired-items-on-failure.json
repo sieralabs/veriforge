@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-releases-unacquired-items-on-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-releases-unacquired-items-on-failure",
+  "category": "resource-lifecycle",
+  "trigger": "Acquiring resources in a loop breaks on error and cleanup releases the entire input slice",
+  "guard_missing": "Track the successfully acquired prefix and only release those items on failure",
+  "root_cause": "Loop breaks on acquisition error, then cleanup releases all input items including ones never acquired.",
+  "example": "for _, k := range keys { if err := acquire(k); err != nil { break } }; releaseAll(keys)",
+  "fix_example": "acquired := 0; for _, k := range keys { if err := acquire(k); err != nil { break }; acquired++ }",
+  "trap": "When release is idempotent and safe on items not acquired by this call",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-vgo/robotgo",
+    "pr_number": 804,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-vgo/robotgo/pull/804#discussion_r4184910543 at win/keyboard.go:343.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

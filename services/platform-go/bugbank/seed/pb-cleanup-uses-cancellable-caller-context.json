@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-uses-cancellable-caller-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-uses-cancellable-caller-context",
+  "category": "resource-lifecycle",
+  "trigger": "Resource cleanup/release uses caller context instead of detached context with timeout",
+  "guard_missing": "Use context.WithoutCancel with an explicit bounded timeout for cleanup",
+  "root_cause": "Cleanup uses caller's cancellable context, so caller cancellation aborts resource release prematurely.",
+  "example": "Caller cancels request while Release waits for lock, aborting session cleanup.",
+  "fix_example": "Detach context with timeout: `ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout); defer cancel()`",
+  "trap": "Cleanup is expected to abort immediately when the caller cancels",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vitessio/vitess",
+    "pr_number": 22339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vitessio/vitess/pull/22339#discussion_r4922586027 at go/vt/vttablet/tabletserver/tabletserver.go:1889.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

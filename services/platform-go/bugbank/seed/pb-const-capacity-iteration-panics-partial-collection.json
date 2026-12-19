@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-const-capacity-iteration-panics-partial-collection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "const-capacity-iteration-panics-partial-collection",
+  "category": "error-handling",
+  "trigger": "Function iterates over 0..N const generic capacity instead of the collection actual length.",
+  "guard_missing": "Loop bound does not use slice.len() when indexing a partially filled fixed-capacity structure.",
+  "root_cause": "Iterating `0..N` over const capacity instead of actual length panics on partially filled collections.",
+  "example": "Iterating 0..N on a Graph<N> with fewer than N rows panics with index-out-of-bounds.",
+  "fix_example": "Iterate `0..collection.len()` instead of the const generic capacity `0..N`.",
+  "trap": "Not a bug when the collection invariant guarantees all `N` slots are always populated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "carverauto/longshore",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mfreeman451 (Apache-2.0); verbatim comment not stored. Source: https://github.com/carverauto/longshore/pull/83#discussion_r4831946668 at crates/longshore_statechart/src/counts.rs:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

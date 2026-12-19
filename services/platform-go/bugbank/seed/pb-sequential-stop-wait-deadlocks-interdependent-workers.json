@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequential-stop-wait-deadlocks-interdependent-workers",
+  "bank": "production",
+  "language": "Python",
+  "class": "sequential-stop-wait-deadlocks-interdependent-workers",
+  "category": "concurrency",
+  "trigger": "Shutdown awaits each worker's exit before signaling stop to the remaining workers.",
+  "guard_missing": "Signal all workers to stop before waiting for any worker to finish.",
+  "root_cause": "Waiting for each worker to exit before signaling remaining workers deadlocks when an exiting worker awaits another.",
+  "example": "Worker B waits for an event from worker A, but shutdown awaits B before stopping A.",
+  "fix_example": "Signal all workers to stop first, then await all worker thread cleanups together.",
+  "trap": "Workers are completely independent and never wait on each other during teardown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 843,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/843#discussion_r4851196716 at reme/core/application.py:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

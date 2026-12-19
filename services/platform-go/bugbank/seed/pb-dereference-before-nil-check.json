@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dereference-before-nil-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "dereference-before-nil-check",
+  "category": "error-handling",
+  "trigger": "A nil pointer or message is received from a channel or nullable source",
+  "guard_missing": "Nil check before accessing fields or logging properties of the received value",
+  "root_cause": "Dereferencing msg.Message.Content immediately upon channel receive panics if a nil pointer is sent.",
+  "example": "Logging msg.Message.Content immediately after receiving msg from a channel before checking whether msg is nil.",
+  "fix_example": "Check if msg == nil || msg.Message == nil { continue } before logging or accessing fields.",
+  "trap": "The channel or producer guarantees only non-nil pointers are ever sent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mudler/LocalAGI",
+    "pr_number": 415,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mudler/LocalAGI/pull/415#discussion_r2789233729 at core/agent/agent.go:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

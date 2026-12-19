@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refusal-branch-masks-unconfirmed-batch",
+  "bank": "production",
+  "language": "Go",
+  "class": "refusal-branch-masks-unconfirmed-batch",
+  "category": "error-handling",
+  "trigger": "Multi-operation join returns completed with mixed refusal and uncertain outcomes.",
+  "guard_missing": "Check unconfirmed status before treating completed non-succeeded batch as clean refusal.",
+  "root_cause": "Checking completed && !succeeded before !confirmed lets refusal mask unconfirmed operations.",
+  "example": "Batch join returns completed=true, succeeded=false, confirmed=false; failure branch masks timeout uncertainty.",
+  "fix_example": "Check !confirmed before completed && !succeeded so mixed outcomes preserve uncertainty.",
+  "trap": "Single-operation calls or batches where all operations are confirmed before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/upf",
+    "pr_number": 1478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/upf/pull/1478#discussion_r4938129587 at pfcpiface/bess.go:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relaunch-event-creates-window-before-ready",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relaunch-event-creates-window-before-ready",
+  "category": "ui-state",
+  "trigger": "second-instance event arrives before startup or during shutdown and creates window.",
+  "guard_missing": "Guard window creation against uninitialized or quitting app state.",
+  "root_cause": "second-instance calls createWindow when mainWindow is null, racing with whenReady setup.",
+  "example": "Calling createWindow in second-instance before whenReady finishes IPC setup or during quit.",
+  "fix_example": "Only focus an existing non-destroyed window in second-instance; let whenReady create it.",
+  "trap": "Handler only focuses an existing non-destroyed window after initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenOnyx/OpenOnyx",
+    "pr_number": 61,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rishi-jat (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenOnyx/OpenOnyx/pull/61#discussion_r3810317852 at electron/main.ts:659.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

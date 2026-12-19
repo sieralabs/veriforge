@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-handle-freed-before-guard-detach",
+  "bank": "production",
+  "language": "Rust",
+  "class": "handle-freed-before-guard-detach",
+  "category": "resource-lifecycle",
+  "trigger": "Consuming a wrapper drops its inner handle before its registration guard detaches.",
+  "guard_missing": "Detach or drop the registration guard before consuming or freeing the inner handle.",
+  "root_cause": "Consuming the wrapper drops the inner handle before its registration guard detaches it.",
+  "example": "Calling inner.into_inner() frees a curl easy handle before self.guard drops and removes it from multi.",
+  "fix_example": "self.guard.detach()?; Ok(self.inner.into_inner()) detaches the guard before freeing the inner handle.",
+  "trap": "Inner handle outlives the guard or detaching happens before inner destruction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sagebind/curl-rust",
+    "pr_number": 587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sagebind (MIT); verbatim comment not stored. Source: https://github.com/sagebind/curl-rust/pull/587#discussion_r1845914257 at src/multi.rs:987.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

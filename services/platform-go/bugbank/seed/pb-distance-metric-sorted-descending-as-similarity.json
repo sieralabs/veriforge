@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-distance-metric-sorted-descending-as-similarity",
+  "bank": "production",
+  "language": "Python",
+  "class": "distance-metric-sorted-descending-as-similarity",
+  "category": "data-integrity",
+  "trigger": "Vector search results sort descending by score even for distance metrics.",
+  "guard_missing": "No metric-direction check distinguishing lower-is-better distance from higher-is-better similarity.",
+  "root_cause": "Client sorts all results descending, returning lower-is-better distance metrics worst-first.",
+  "example": "Sorting Euclidean distance descending returns worst-first matches instead of nearest neighbors.",
+  "fix_example": "Preserve server order or sort ascending for distance metrics and descending for similarity.",
+  "trap": "All supported metrics are similarity scores where higher is better.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deven96/ahnlich",
+    "pr_number": 383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wizzywit (MIT); verbatim comment not stored. Source: https://github.com/deven96/ahnlich/pull/383#discussion_r3747876668 at mcp/src/ahnlich_mcp/backends/base.py:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

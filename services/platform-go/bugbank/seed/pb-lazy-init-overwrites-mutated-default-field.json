@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lazy-init-overwrites-mutated-default-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "lazy-init-overwrites-mutated-default-field",
+  "category": "data-integrity",
+  "trigger": "Caller mutates a field on the default singleton before lazy initialization runs",
+  "guard_missing": "Check whether the field is still unset before overwriting it during lazy init",
+  "root_cause": "Lazy initialization only checks whether the singleton pointer changed, overwriting individual fields mutated by callers before first use.",
+  "example": "Lazy init checks Writer != defaultWriter and overwrites user-set Writer.Profile",
+  "fix_example": "Check whether the specific field is still unset before populating it during lazy initialization.",
+  "trap": "Not a bug if callers are required to replace the entire singleton",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "charmbracelet/lipgloss",
+    "pr_number": 759,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrinoff (MIT); verbatim comment not stored. Source: https://github.com/charmbracelet/lipgloss/pull/759#discussion_r4410876281 at writer.go:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

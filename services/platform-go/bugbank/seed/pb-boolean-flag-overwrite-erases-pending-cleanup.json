@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-boolean-flag-overwrite-erases-pending-cleanup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "boolean-flag-overwrite-erases-pending-cleanup",
+  "category": "ui-state",
+  "trigger": "A second cancellation overwrites a pending cleanup boolean instead of preserving it.",
+  "guard_missing": "Combine pending cleanup flags with bitwise OR rather than direct assignment.",
+  "root_cause": "Overwriting focus.ime = ime on a second cancellation clears an earlier pending IME disable flag.",
+  "example": "Canceling, requesting, then re-canceling IME focus overwrites lost_focus.ime with false, skipping disable.",
+  "fix_example": "Combine the pending cleanup flag with bitwise OR (focus.ime |= ime) instead of overwriting.",
+  "trap": "Not a bug when prior pending state is already flushed before re-request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kas-gui/kas",
+    "pr_number": 723,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kas-gui/kas/pull/723#discussion_r4370680960 at crates/kas-core/src/event/cx/key.rs:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

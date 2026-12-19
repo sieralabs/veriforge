@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rpc-error-rewritten-to-permission-denied",
+  "bank": "production",
+  "language": "Go",
+  "class": "rpc-error-rewritten-to-permission-denied",
+  "category": "error-handling",
+  "trigger": "Replacing any RPC error with a fixed PermissionDenied status",
+  "guard_missing": "Preserving the original gRPC status code on non-authorization failures",
+  "root_cause": "Rewriting all RPC errors to PermissionDenied misclassifies transient outages and breaks caller retry handling.",
+  "example": "if err != nil { return status.Error(codes.PermissionDenied, err.Error()) }",
+  "fix_example": "Return the original error or wrap it while preserving status.Code(err).",
+  "trap": "Safe when the RPC can only ever fail due to authorization checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/alibaba-cloud-csi-driver",
+    "pr_number": 1905,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mowangdk (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/alibaba-cloud-csi-driver/pull/1905#discussion_r4489925036 at pkg/substrate/actor_client.go:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

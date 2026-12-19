@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proxied-request-bypasses-destination-ip-blocklist",
+  "bank": "production",
+  "language": "Go",
+  "class": "proxied-request-bypasses-destination-ip-blocklist",
+  "category": "security",
+  "trigger": "Proxied HTTP path skips destination IP checks, allowing internal DNS resolution.",
+  "guard_missing": "Bind proxied requests to validated IPs or enforce blocklist checks.",
+  "root_cause": "Proxied requests only check URL authority, letting DNS reach blocked internal IPs.",
+  "example": "External URL passes authority check, then proxy resolves to metadata IP.",
+  "fix_example": "Bind proxied requests to validated IPs or check blocklist before RoundTrip.",
+  "trap": "Proxy enforces egress IP filtering or connects only to pinned addresses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/model-runner",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/model-runner/pull/1053#discussion_r4692010591 at pkg/distribution/oci/remote/transport.go:405.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

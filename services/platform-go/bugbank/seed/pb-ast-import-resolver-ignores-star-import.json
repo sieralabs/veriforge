@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-import-resolver-ignores-star-import",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-import-resolver-ignores-star-import",
+  "category": "api-contract",
+  "trigger": "An import resolver skips all wildcard aliases when tracking module bindings.",
+  "guard_missing": "Recording star imports from the target module as binding its exported names.",
+  "root_cause": "Skipping all wildcard import aliases prevents recognizing that a star import from the target module binds the name.",
+  "example": "A star import from itertools after a local assignment is ignored by the checker.",
+  "fix_example": "Record star imports from the target module as binding the tracked name.",
+  "trap": "The star import comes from an unrelated module.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 585,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/585#discussion_r4197172018 at bugbear.py:467.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

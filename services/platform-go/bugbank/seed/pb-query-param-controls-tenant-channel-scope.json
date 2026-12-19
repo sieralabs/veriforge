@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-query-param-controls-tenant-channel-scope",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "query-param-controls-tenant-channel-scope",
+  "category": "security",
+  "trigger": "Sensitive endpoint selects target tenant or channel solely from untrusted query param.",
+  "guard_missing": "Bind sensitive operation to authenticated request or session channel, not query input.",
+  "root_cause": "Client locale query param selects channelId without verifying authenticated session channel.",
+  "example": "Authenticated user passes another locale query to mint a different channel's vault token.",
+  "fix_example": "Derive channelId from localized request or session context instead of arbitrary locale query param.",
+  "trap": "Cross-channel token minting is explicitly authorized for the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigcommerce/catalyst",
+    "pr_number": 3206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bigcommerce/catalyst/pull/3206#discussion_r4011399346 at core/app/api/account/vault-token/route.ts:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

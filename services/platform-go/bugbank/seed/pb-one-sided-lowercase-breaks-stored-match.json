@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-one-sided-lowercase-breaks-stored-match",
+  "bank": "production",
+  "language": "Rust",
+  "class": "one-sided-lowercase-breaks-stored-match",
+  "category": "data-integrity",
+  "trigger": "Lowercasing only the incoming value breaks comparison against previously stored mixed-case values.",
+  "guard_missing": "Normalize both sides of the comparison or migrate stored values.",
+  "root_cause": "Lowercasing only the incoming value breaks equality checks against previously stored mixed-case values.",
+  "example": "Checking input.to_lowercase() != stored[\"code\"] rejects valid mixed-case codes issued earlier.",
+  "fix_example": "if code.to_lowercase() != stored[\"code\"].to_lowercase() {",
+  "trap": "Stored values are guaranteed to already be normalized to lowercase.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "portier/portier-broker",
+    "pr_number": 100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by callahad (Apache-2.0); verbatim comment not stored. Source: https://github.com/portier/portier-broker/pull/100#discussion_r86561889 at src/email.rs:None.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

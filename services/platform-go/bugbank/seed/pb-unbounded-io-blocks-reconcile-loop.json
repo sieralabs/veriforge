@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-io-blocks-reconcile-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-io-blocks-reconcile-loop",
+  "category": "concurrency",
+  "trigger": "A best-effort remote I/O call without a timeout runs synchronously inside a shared reconciliation loop.",
+  "guard_missing": "Wrap best-effort I/O in a bounded child context timeout and fall back on expiry.",
+  "root_cause": "Synchronous best-effort remote I/O without a timeout stalls the shared reconciliation loop when a peer hangs.",
+  "example": "A stalled log download blocks the single status loop from reconciling any other pods.",
+  "fix_example": "tCtx, cancel := context.WithTimeout(ctx, limit); defer cancel(); fetchBestEffort(tCtx)",
+  "trap": "The I/O client enforces a strict per-request timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "interlink-hq/interLink",
+    "pr_number": 609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/interlink-hq/interLink/pull/609#discussion_r4679754528 at pkg/virtualkubelet/kept_containers.go:354.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

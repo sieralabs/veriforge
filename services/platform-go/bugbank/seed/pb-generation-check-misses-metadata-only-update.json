@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generation-check-misses-metadata-only-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "generation-check-misses-metadata-only-update",
+  "category": "data-integrity",
+  "trigger": "Reconciling cache with informer using Generation >= when ResourceVersion differs",
+  "guard_missing": "Compare ResourceVersion or track local update versions instead of Generation",
+  "root_cause": "Lagging informer at the same Generation but older ResourceVersion overwrites cached metadata-only updates, causing Update conflicts.",
+  "example": "if current.ResourceVersion != gs.ResourceVersion && current.Generation >= gs.Generation { gs = current }",
+  "fix_example": "if isNewerResourceVersion(current.RV, obj.RV) { obj = current }",
+  "trap": "Not a bug if only Spec fields are ever mutated or tracked",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agones-dev/agones",
+    "pr_number": 4892,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/agones-dev/agones/pull/4892#discussion_r4820200107 at pkg/gameserverallocations/allocation_cache.go:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

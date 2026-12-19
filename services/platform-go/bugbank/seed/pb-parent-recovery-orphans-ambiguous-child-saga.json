@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parent-recovery-orphans-ambiguous-child-saga",
+  "bank": "production",
+  "language": "Rust",
+  "class": "parent-recovery-orphans-ambiguous-child-saga",
+  "category": "error-handling",
+  "trigger": "Error recovery deletes a parent saga on ambiguous child timeout without child recovery.",
+  "guard_missing": "Deferring parent cleanup on ambiguous child errors or recovering the child saga.",
+  "root_cause": "Deleting the parent saga on ambiguous child timeout leaves the child saga unsettled.",
+  "example": "Melt confirm times out on a nested swap; recovery deletes melt without settling swap.",
+  "fix_example": "Defer parent cleanup on ambiguous child errors, or recover the child saga too.",
+  "trap": "Safe when the child operation is guaranteed rolled back before returning the error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 2947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thesimplekid (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/2947#discussion_r4938681178 at crates/cdk/src/wallet/melt/mod.rs:1498.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

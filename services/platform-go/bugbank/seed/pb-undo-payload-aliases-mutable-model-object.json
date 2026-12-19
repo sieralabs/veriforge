@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undo-payload-aliases-mutable-model-object",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undo-payload-aliases-mutable-model-object",
+  "category": "data-integrity",
+  "trigger": "An undo/redo payload stores a reference to a mutable model object that is later edited",
+  "guard_missing": "Deep-clone or snapshot mutable objects before storing them in undo/redo mutation payloads",
+  "root_cause": "Undo/redo payload stores a reference to a mutable model object that later edits mutate in place.",
+  "example": "A redo entry stores a rule object directly; a subsequent edit mutates it, corrupting the saved redo",
+  "fix_example": "Clone mutable objects before storing in undo/redo payloads: payload = structuredClone(rule)",
+  "trap": "Stored objects are immutable or replaced wholesale rather than mutated in place",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dream-num/univer",
+    "pr_number": 8617,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jikkai (Apache-2.0); verbatim comment not stored. Source: https://github.com/dream-num/univer/pull/8617#discussion_r4940327520 at packages/sheets-data-validation/src/controllers/dv-sheet.controller.ts:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

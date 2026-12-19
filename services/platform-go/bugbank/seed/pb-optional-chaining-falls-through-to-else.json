@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-falls-through-to-else",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-falls-through-to-else",
+  "category": "error-handling",
+  "trigger": "Using optional chaining in a ternary where undefined enters the else branch.",
+  "guard_missing": "Filter out or guard against undefined items before the conditional expression.",
+  "root_cause": "Optional chaining in a ternary yields undefined, sending missing-path items to else.",
+  "example": "When treeItem.path is undefined, the else branch builds 'dir/undefined'.",
+  "fix_example": "Filter out items with undefined properties before mapping, or guard before the ternary.",
+  "trap": "Not a bug if the array is already filtered to defined properties.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokens-studio/figma-plugin",
+    "pr_number": 4017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tokens-studio/figma-plugin/pull/4017#discussion_r4316697807 at packages/tokens-studio-for-figma/src/storage/GithubTokenStorage.ts:329.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

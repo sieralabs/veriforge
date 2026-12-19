@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "pb-period-rollover-discards-pending-deltas",
+  "bank": "production",
+  "language": "Go",
+  "class": "period-rollover-discards-pending-deltas",
+  "category": "data-integrity",
+  "trigger": "UTC period rollover clears unsaved pending deltas accrued in the new period",
+  "guard_missing": "Tag pending deltas with period key and discard only prior-period deltas on rollover",
+  "root_cause": "Zeroing pending deltas on prior-period file reload drops usage accrued after rollover.",
+  "example": "if disk.Month != curMonth { g.spent = 0; g.pending = 0 } // wipes new-month pending",
+  "fix_example": "Track pendingMonth; reset disk baseline to 0 on rollover while keeping curMonth pending",
+  "trap": "Pending deltas store period key and rollover clears only prior-period pending values",
+  "base_severity": "high",
+  "elevate_on": [
+    "rollover",
+    "month",
+    "ledger",
+    "budget",
+    "quota",
+    "billing",
+    "pending"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "pr_number": 190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-e74d34c38218e2631e6584fa: adjudicated valid missed-bug (month rollover discarding pending deltas), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "state-machine",
+      "data-integrity",
+      "go"
+    ]
+  }
+}

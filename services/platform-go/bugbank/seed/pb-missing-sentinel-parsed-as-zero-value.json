@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-sentinel-parsed-as-zero-value",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-sentinel-parsed-as-zero-value",
+  "category": "api-contract",
+  "trigger": "A parser maps an uncompleted or absent sentinel string to a zero duration.",
+  "guard_missing": "Return None or raise an error instead of returning a valid zero value.",
+  "root_cause": "Parsing an absent-value sentinel string as a zero duration conflates uncompleted tasks with instant completion.",
+  "example": "Parsing \"-\" into timedelta(0) conflates an incomplete task with instant completion.",
+  "fix_example": "Return None or raise a ValueError when encountering the absent sentinel instead of returning zero.",
+  "trap": "Not a bug when callers explicitly treat zero duration as the absent sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wimglenn/advent-of-code-data",
+    "pr_number": 170,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wimglenn (MIT); verbatim comment not stored. Source: https://github.com/wimglenn/advent-of-code-data/pull/170#discussion_r2605392327 at aocd/models.py:827.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

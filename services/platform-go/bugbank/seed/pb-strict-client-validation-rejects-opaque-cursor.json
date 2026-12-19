@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-client-validation-rejects-opaque-cursor",
+  "bank": "production",
+  "language": "Python",
+  "class": "strict-client-validation-rejects-opaque-cursor",
+  "category": "api-contract",
+  "trigger": "Client validation enforces a rigid format on an opaque server-issued pagination cursor.",
+  "guard_missing": "Validate only non-empty cursor string and let the server validate its format.",
+  "root_cause": "Client validation enforces a 32-hex cursor format while servers may return opaque tokens.",
+  "example": "Requiring a 32-hex cursor on the client rejects opaque server tokens and breaks pagination.",
+  "fix_example": "Validate only that cursor is a non-empty string; let the server validate format.",
+  "trap": "The API contract strictly guarantees cursors are always 32-hex IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/memoria",
+    "pr_number": 362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MatrixAdventurer (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/memoria/pull/362#discussion_r4384069451 at sdk/python/src/memoria/resources/memories.py:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

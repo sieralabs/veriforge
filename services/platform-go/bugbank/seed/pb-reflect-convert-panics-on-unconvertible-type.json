@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-convert-panics-on-unconvertible-type",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-convert-panics-on-unconvertible-type",
+  "category": "error-handling",
+  "trigger": "Calling reflect.Value.Convert on an arbitrary interface value without checking convertibility.",
+  "guard_missing": "Type switch or CanConvert check before calling reflect.Value.Convert.",
+  "root_cause": "Calling reflect.Value.Convert on arbitrary interface values panics on unconvertible types like string.",
+  "example": "Converting map[string]any values to float64 with reflect.ValueOf(v).Convert panics on string.",
+  "fix_example": "Use a type switch or check CanConvert before calling reflect.Value.Convert.",
+  "trap": "Not a bug when the input type is statically guaranteed convertible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/criticality_score",
+    "pr_number": 317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by calebbrown (Apache-2.0); verbatim comment not stored. Source: https://github.com/ossf/criticality_score/pull/317#discussion_r1108231799 at internal/scorer/scorer.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

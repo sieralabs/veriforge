@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "pb-partial-compaction-checkpoints-entire-batch",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-compaction-checkpoints-entire-batch",
+  "category": "data-integrity",
+  "trigger": "Batch compaction checkpoints entire batch when archived_count > 0 instead of full batch",
+  "guard_missing": "Require archived count >= expected batch size before marking batch entries synced",
+  "root_cause": "Checkpointing on partial compaction (archived > 0) permanently skips uncompacted items.",
+  "example": "if resp.NewlyArchivedMessages > 0 { state.MarkBatchSynced(batch.Entries) }",
+  "fix_example": "Track archived IDs or cumulative archived count across retries; checkpoint only at len(batch.Entries)",
+  "trap": "Checkpoint marks only verified archived IDs or requires full batch archived count",
+  "base_severity": "high",
+  "elevate_on": [
+    "checkpoint",
+    "compaction",
+    "flush",
+    "batch",
+    "sync",
+    "watermark"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "pr_number": 190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-ff71e640e2bf7f33102ce19b: adjudicated valid missed-bug (partial compaction checkpointing entire batch), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "state-machine",
+      "data-integrity",
+      "go"
+    ]
+  }
+}

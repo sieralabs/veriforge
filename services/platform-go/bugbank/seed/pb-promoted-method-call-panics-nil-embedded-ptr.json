@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promoted-method-call-panics-nil-embedded-ptr",
+  "bank": "production",
+  "language": "Go",
+  "class": "promoted-method-call-panics-nil-embedded-ptr",
+  "category": "api-contract",
+  "trigger": "Invoking a promoted reflection method on a struct with a nil embedded pointer",
+  "guard_missing": "Verify the method result or receiver type matches the outer struct before calling",
+  "root_cause": "Calling a promoted method on a nil embedded pointer before checking its result type dereferences nil and panics.",
+  "example": "Calling promoted Defaults.Preset() on zero Config dereferences nil *Defaults and panics",
+  "fix_example": "if methodType.Out(0) != targetType { continue } before calling method.Call(nil).",
+  "trap": "Embedded pointer is guaranteed initialized before reflection runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 449,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/449#discussion_r4476588108 at env.go:373.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

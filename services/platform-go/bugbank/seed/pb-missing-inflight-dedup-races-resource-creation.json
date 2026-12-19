@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-inflight-dedup-races-resource-creation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-inflight-dedup-races-resource-creation",
+  "category": "concurrency",
+  "trigger": "Concurrent callers read stale cached state, clear it, and each mints a new resource",
+  "guard_missing": "Deduplicate concurrent resource-creation calls with an in-flight promise",
+  "root_cause": "Concurrent callers read stale cached state, clear it, and each invokes unguarded resource creation separately.",
+  "example": "Parallel session fetches after token clear each mint a separate guest identity ID.",
+  "fix_example": "Wrap the async resource-creation call in an in-flight deduplication guard shared across concurrent callers.",
+  "trap": "Resource creation is idempotent or callers are serialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-js",
+    "pr_number": 14979,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bobbor (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-js/pull/14979#discussion_r4195947948 at packages/auth/src/providers/cognito/credentialsProvider/IdentityIdProvider.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

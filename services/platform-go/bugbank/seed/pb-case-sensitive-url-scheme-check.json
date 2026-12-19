@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-url-scheme-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "case-sensitive-url-scheme-check",
+  "category": "api-contract",
+  "trigger": "URL scheme prefix check uses case-sensitive comparison against lowercase literal",
+  "guard_missing": "Normalize scheme or input to lowercase before checking prefix",
+  "root_cause": "Case-sensitive strings.HasPrefix(line, \"file:\") lets uppercase FILE:///... bypass local-file rejection and be treated as remote.",
+  "example": "Checking strings.HasPrefix(line, \"file:\") allows FILE:///... to bypass local-file rejection.",
+  "fix_example": "strings.HasPrefix(strings.ToLower(line), \"file:\") when checking for disallowed URL schemes.",
+  "trap": "Input URL was already normalized to lowercase by a prior parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "replicate/cog",
+    "pr_number": 3095,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/replicate/cog/pull/3095#discussion_r3707959761 at pkg/requirements/local_artifact.go:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-combined-error-check-masks-not-found",
+  "bank": "production",
+  "language": "Go",
+  "class": "combined-error-check-masks-not-found",
+  "category": "error-handling",
+  "trigger": "A single conditional merges lookup errors with UID mismatch or deletion, returning 503.",
+  "guard_missing": "Distinguish NotFound errors as 404 and wrap or log genuine read failures.",
+  "root_cause": "Merging lookup errors with UID mismatch or deletion swallows the cause and returns 503.",
+  "example": "err != nil || current.UID != parent.UID returns Unavailable even when parent is deleted.",
+  "fix_example": "if apierrors.IsNotFound(err) { return ErrNotFound } else if err != nil { return fmt.Errorf(\"read: %w\", err) }",
+  "trap": "Not a bug if callers treat both missing and unreachable parents as retryable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openkruise/agents",
+    "pr_number": 1384,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by furykerry (Apache-2.0); verbatim comment not stored. Source: https://github.com/openkruise/agents/pull/1384#discussion_r4973979986 at pkg/sessionservice/kubernetes/store.go:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

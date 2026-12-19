@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stop-returns-before-handshake-hooks-finish",
+  "bank": "production",
+  "language": "Go",
+  "class": "stop-returns-before-handshake-hooks-finish",
+  "category": "concurrency",
+  "trigger": "Stop cancels in-progress connection setup and returns before hooks complete",
+  "guard_missing": "Waiting for active setup hooks and handshake goroutines before Stop returns",
+  "root_cause": "Stop cancels opening handshake and returns before dial cleanup or TLS hooks finish",
+  "example": "Calling Stop during slow TLS handshake returns success while VerifyConnection still runs",
+  "fix_example": "Cancel opening handshake and wait for active dial and TLS hooks before Stop returns",
+  "trap": "Stop is documented as best-effort async signaling without lifecycle completion guarantees",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opamp-go",
+    "pr_number": 731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pellared (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opamp-go/pull/731#discussion_r4946990721 at client/wsclient.go:361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

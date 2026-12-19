@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-guard-skips-websocket-close-handshake",
+  "bank": "production",
+  "language": "Rust",
+  "class": "loop-guard-skips-websocket-close-handshake",
+  "category": "api-contract",
+  "trigger": "Connection handler gates its serve loop on a status flag already in terminal state.",
+  "guard_missing": "Send a WebSocket close frame before returning when status is already terminal.",
+  "root_cause": "Loop guard skips the serve loop when bus_status is false, returning without sending a close frame.",
+  "example": "serve_messages checks bus_status != Some(false) at entry, dropping connections without close handshake.",
+  "fix_example": "Send the WebSocket close frame before returning when bus_status is already false on entry.",
+  "trap": "Not a bug if the caller sends a close frame whenever serve returns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 3188,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cdk-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/3188#discussion_r4982113559 at crates/cdk-axum/src/ws/mod.rs:298.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

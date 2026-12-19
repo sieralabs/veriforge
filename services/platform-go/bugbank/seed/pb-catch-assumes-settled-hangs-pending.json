@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-catch-assumes-settled-hangs-pending",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "catch-assumes-settled-hangs-pending",
+  "category": "error-handling",
+  "trigger": "Catch swallows errors assuming earlier failure settled pending requests, another path throws",
+  "guard_missing": "Reject or abort remaining unsettled pending requests in catch",
+  "root_cause": "Catch swallows errors assuming earlier failure settled all pending requests, leaving callers hanging when another path throws.",
+  "example": "try{pump()}catch{} assumes queue cleared; thenable throws, callers hang forever",
+  "fix_example": "Settle remaining requests in catch: `catch (err) { rejectAllPending(err); }`",
+  "trap": "every throwable path guaranteed to settle all pending requests",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/TypeScript",
+    "pr_number": 65973,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/TypeScript/pull/65973#discussion_r4939011040 at packages/typescript/src/wasm/transport.ts:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

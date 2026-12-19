@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-double-ended-iterator-ignores-front-consumed",
+  "bank": "production",
+  "language": "Rust",
+  "class": "double-ended-iterator-ignores-front-consumed",
+  "category": "data-integrity",
+  "trigger": "A double-ended padded iterator advances from both ends and compares remaining length to",
+  "guard_missing": "Remaining element count must subtract elements already consumed from the front.",
+  "root_cause": "Comparing iter.len() against total - back_count - 1 ignores elements already consumed from the",
+  "example": "Calling next() then next_back() on a padded iterator compares iter.len() to total_len - back_count",
+  "fix_example": "let remaining = self.total - total_consumed; if self.iter.len() < remaining { emit_filler() }",
+  "trap": "Single-ended iteration or iterators where front consumption is tracked in remaining length.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-itertools/itertools",
+    "pr_number": 1079,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by phimuemue (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-itertools/itertools/pull/1079#discussion_r2617455281 at src/pad_tail.rs:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

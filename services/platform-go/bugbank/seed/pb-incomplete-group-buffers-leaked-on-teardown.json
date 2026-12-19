@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-incomplete-group-buffers-leaked-on-teardown",
+  "bank": "production",
+  "language": "Python",
+  "class": "incomplete-group-buffers-leaked-on-teardown",
+  "category": "resource-lifecycle",
+  "trigger": "Error or teardown aborts aggregation while partial group buffers remain in memory.",
+  "guard_missing": "Teardown or error path does not clear incomplete group state tables.",
+  "root_cause": "Error or teardown aborts the aggregator without clearing partial group buffers in gathering and parts tables.",
+  "example": "A worker fails mid-group, leaving earlier records pinned in gathering tables until runner exit.",
+  "fix_example": "Clear each pump's gathering and parts tables on exit once it can no longer deposit results.",
+  "trap": "Group buffers are bounded or cleared immediately when the aggregator aborts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datologyai/zephon",
+    "pr_number": 214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a85531506 (Apache-2.0); verbatim comment not stored. Source: https://github.com/datologyai/zephon/pull/214#discussion_r4970928141 at zephon/_internal/runners/concurrent.py:400.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

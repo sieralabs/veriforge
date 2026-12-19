@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-limit-regex-truncates-expression-after-comma",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "limit-regex-truncates-expression-after-comma",
+  "category": "api-contract",
+  "trigger": "SQL query uses LIMIT offset, expr where expr starts with digits",
+  "guard_missing": "Ensure the captured count is not followed by an expression operator",
+  "root_cause": "Regex captures leading digits after LIMIT offset, without checking for trailing operators, misreading 1 + 100 as 1.",
+  "example": "Regex matches LIMIT -1, 1 + 100 as literal count 1, bypassing row limit",
+  "fix_example": "Ensure captured literal count is followed by end-of-clause/whitespace, or exclude negative-offset forms from the literal shortcut.",
+  "trap": "When the second LIMIT argument is a standalone integer literal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytebase/dbhub",
+    "pr_number": 545,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytebase/dbhub/pull/545#discussion_r4682915954 at src/utils/sql-row-limiter.ts:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-position-based-superseded-check-ignores-boundary",
+  "bank": "production",
+  "language": "Go",
+  "class": "position-based-superseded-check-ignores-boundary",
+  "category": "data-integrity",
+  "trigger": "Versioned handler treats non-final segment as superseded before activation boundary arrives",
+  "guard_missing": "Compare current position or block against next segment's activation boundary",
+  "root_cause": "Checking segment slice position instead of activation block ignores pause events on active contract.",
+  "example": "Checking `seg != lastSegment` ignores pause events on active contract once future segment exists.",
+  "fix_example": "if next != nil && next.FromBlock - event.BlockNumber <= graceBlocks { return nil }",
+  "trap": "Not a bug if non-final segments are strictly historical and inactive at startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethersphere/bee",
+    "pr_number": 5713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by martinconic (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ethersphere/bee/pull/5713#discussion_r4708323276 at pkg/postage/listener/listener.go:274.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

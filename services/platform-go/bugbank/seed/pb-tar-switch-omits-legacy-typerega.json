@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tar-switch-omits-legacy-typerega",
+  "bank": "production",
+  "language": "Go",
+  "class": "tar-switch-omits-legacy-typerega",
+  "category": "api-contract",
+  "trigger": "Switching on tar.TypeReg without handling legacy regular-file typeflag tar.TypeRegA",
+  "guard_missing": "Handling both tar.TypeReg and tar.TypeRegA in the regular-file case",
+  "root_cause": "Switching only on tar.TypeReg silently skips tar.TypeRegA regular-file entries from older tar writers.",
+  "example": "An archive from an older tar writer uses TypeRegA, so extraction silently skips its files.",
+  "fix_example": "Handle both tar.TypeReg and tar.TypeRegA in the regular-file switch case.",
+  "trap": "Not a bug when only archives produced by modern tar writers are supported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getporter/porter",
+    "pr_number": 3706,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/getporter/porter/pull/3706#discussion_r4188982288 at pkg/porter/archive_peek.go:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-queue-drops-paired-lifecycle-event",
+  "bank": "production",
+  "language": "Rust",
+  "class": "bounded-queue-drops-paired-lifecycle-event",
+  "category": "data-integrity",
+  "trigger": "Sending paired lifecycle events via non-blocking try_send on a bounded queue.",
+  "guard_missing": "Coalesce paired lifecycle state or track overflow instead of dropping events.",
+  "root_cause": "Non-blocking try_send drops close events when full, leaving paired state permanently open.",
+  "example": "When the 256-entry channel fills, a close event drops, leaving stale state.",
+  "fix_example": "Coalesce paired lifecycle state or track overflow recovery instead of dropping events.",
+  "trap": "Not a bug if events are independent and dropping never corrupts state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tg123/sshpiper",
+    "pr_number": 894,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/tg123/sshpiper/pull/894#discussion_r4814202178 at rust/daemon/src/plugin.rs:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

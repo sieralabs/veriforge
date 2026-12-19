@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-descending-pagination-omits-sort-key-direction",
+  "bank": "production",
+  "language": "Rust",
+  "class": "descending-pagination-omits-sort-key-direction",
+  "category": "api-contract",
+  "trigger": "Descending paginated query leaves a primary sort key in ascending order before LIMIT",
+  "guard_missing": "Apply the requested sort direction to every sort key before pagination",
+  "root_cause": "Descending paginated query leaves a primary sort key ascending before LIMIT, returning the wrong page.",
+  "example": "ORDER BY priority ASC, id DESC LIMIT $1 when asc=false",
+  "fix_example": "Apply the requested sort direction to every sort key before LIMIT.",
+  "trap": "When the omitted sort key is intentionally fixed in one direction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taskforcesh/bullmq",
+    "pr_number": 5328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taskforcesh/bullmq/pull/5328#discussion_r4903052252 at rust/src/postgres/backend.rs:1551.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

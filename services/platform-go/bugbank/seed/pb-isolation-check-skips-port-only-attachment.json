@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-isolation-check-skips-port-only-attachment",
+  "bank": "production",
+  "language": "Go",
+  "class": "isolation-check-skips-port-only-attachment",
+  "category": "security",
+  "trigger": "Listener isolation skips routes whose parent reference specifies only a port.",
+  "guard_missing": "Apply hostname isolation to port-only parent references as well.",
+  "root_cause": "Port-only parent references skip hostname isolation, allowing unfiltered listeners to shadow filtered listeners.",
+  "example": "A route on an unfiltered wildcard listener creates an exact-host server shadowing a filtered listener.",
+  "fix_example": "Apply hostname isolation to port-only parent references instead of skipping when `SectionName` is nil.",
+  "trap": "Not a bug when port-only attachments are rejected by admission policy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nginx/nginx-gateway-fabric",
+    "pr_number": 6333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nginx/nginx-gateway-fabric/pull/6333#discussion_r4961336625 at internal/controller/state/graph/route_common.go:709.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

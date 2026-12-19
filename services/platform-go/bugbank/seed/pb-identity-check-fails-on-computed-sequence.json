@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-identity-check-fails-on-computed-sequence",
+  "bank": "production",
+  "language": "Python",
+  "class": "identity-check-fails-on-computed-sequence",
+  "category": "data-integrity",
+  "trigger": "Elementwise `is` identity check compares normalized items against a lazy or computed",
+  "guard_missing": "Handle computed sequences like `range` explicitly without relying on element object identity",
+  "root_cause": "Elementwise is identity check fails on computed sequences like range that yield",
+  "example": "Re-iterating `range(1000, 1002)` yields fresh ints, failing `is` and converting range to",
+  "fix_example": "if isinstance(original, range): return original before falling back to elementwise identity checks.",
+  "trap": "The sequence stores pre-existing object references rather than generating fresh instances on iteration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "robotframework/robotframework",
+    "pr_number": 5862,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/robotframework/robotframework/pull/5862#discussion_r4634510272 at src/robot/libraries/normalizer.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-read-result-masks-io-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ignored-read-result-masks-io-error",
+  "category": "error-handling",
+  "trigger": "A fallible function discards the Result of reading into a buffer and continues.",
+  "guard_missing": "Propagating or handling the read error instead of discarding the Result.",
+  "root_cause": "Discarding the Result of read_to_end silently treats an I/O error as an empty file.",
+  "example": "A file reader ignores read_to_end errors, silently treating failed reads as empty input.",
+  "fix_example": "file_reader.read_to_end(&mut buf).map_err(|e| e.to_string())?;",
+  "trap": "The read is genuinely best-effort on an optional cache or non-critical stream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Yamato-Security/hayabusa",
+    "pr_number": 1830,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Yamato-Security/hayabusa/pull/1830#discussion_r3522860836 at src/yaml.rs:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

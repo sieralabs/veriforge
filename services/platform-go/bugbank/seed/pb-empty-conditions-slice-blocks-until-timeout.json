@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-conditions-slice-blocks-until-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-conditions-slice-blocks-until-timeout",
+  "category": "concurrency",
+  "trigger": "A wait helper is called with an empty variadic conditions slice",
+  "guard_missing": "Missing early return when len(conditions) == 0",
+  "root_cause": "waitFor checks timeout == 0 but not len(conditions) == 0, blocking until timeout on empty condition slices.",
+  "example": "waitFor(ctx, timeout, conditions...) checks timeout == 0 but not len(conditions) == 0, blocking until timeout",
+  "fix_example": "if len(conditions) == 0 { return true } at the start of waitFor.",
+  "trap": "When waiting on an empty condition set is intentionally treated as a failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes/kubeadm",
+    "pr_number": 3296,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes/kubeadm/pull/3296#discussion_r2958366160 at kinder/pkg/cluster/manager/actions/waiter.go:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

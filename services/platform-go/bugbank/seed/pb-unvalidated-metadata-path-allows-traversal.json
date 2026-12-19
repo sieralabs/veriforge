@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-metadata-path-allows-traversal",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-metadata-path-allows-traversal",
+  "category": "security",
+  "trigger": "Opening file path extracted from HTML/metadata without validating it stays inside root",
+  "guard_missing": "Resolving path and verifying it is relative to checkout root before opening",
+  "root_cause": "Opening a file path read from HTML metadata without root-containment validation allows arbitrary file reads via .. or",
+  "example": "HTML marker with ../ or absolute path lets _article_digest read arbitrary files",
+  "fix_example": "resolved = (root / marker_path).resolve(); if not resolved.is_relative_to(root): raise ValueError(\"invalid path\")",
+  "trap": "Source path is validated against an allowlist or confined with relative_to(root)",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/supervision",
+    "pr_number": 3352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/roboflow/supervision/pull/3352#discussion_r4948826990 at .github/scripts/dedupe_docs_pages.py:279.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

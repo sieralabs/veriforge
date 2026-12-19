@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-mutex-unlock",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-skips-mutex-unlock",
+  "category": "concurrency",
+  "trigger": "Function acquires mutex without defer unlock and returns early on a conditional branch",
+  "guard_missing": "Unlock the mutex before returning or use defer mu.Unlock() at acquisition",
+  "root_cause": "Early return on rate-limited refresh skips mutex unlock after defer unlock was removed, deadlocking the cache.",
+  "example": "Cache lookup acquires c.mu, hits rate-limit branch, and returns c.cached without calling c.mu.Unlock()",
+  "fix_example": "Copy cached value, call mu.Unlock(), and then return the copied value.",
+  "trap": "Mutex is not held on that code path or defer unlock is already registered",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/cloud-sql-go-connector",
+    "pr_number": 1214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kgala2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/cloud-sql-go-connector/pull/1214#discussion_r4879596990 at internal/cloudsql/lazy.go:121.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

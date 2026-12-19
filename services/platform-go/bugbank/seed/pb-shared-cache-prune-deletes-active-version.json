@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-cache-prune-deletes-active-version",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-cache-prune-deletes-active-version",
+  "category": "resource-lifecycle",
+  "trigger": "Pruning a shared tool cache keeping only the current process active version.",
+  "guard_missing": "Check active locks or leases from concurrent processes before deleting cached versions.",
+  "root_cause": "Pruning shared cache to active plus one fallback deletes versions actively used by concurrent processes.",
+  "example": "One IDE window prunes older server binaries while another window still executes them.",
+  "fix_example": "Coordinate cache pruning across processes or retain versions with active locks before deleting directories.",
+  "trap": "Not a bug when the cache directory is strictly private to a single process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-toolkit-vscode",
+    "pr_number": 8856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Zee2413 (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-toolkit-vscode/pull/8856#discussion_r4051233199 at packages/core/src/shared/lsp/utils/cleanup.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

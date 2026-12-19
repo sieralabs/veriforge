@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subarray-clamps-truncated-read",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "subarray-clamps-truncated-read",
+  "category": "api-contract",
+  "trigger": "Truncated binary buffer is sliced with subarray using metadata-declared length.",
+  "guard_missing": "Verify buffer length is at least start plus declared length before calling subarray.",
+  "root_cause": "Calling `subarray(start, end)` without checking `bytes.length >= end` silently clamps truncated buffers instead of failing.",
+  "example": "Protocol decoder calls bytes.subarray(start, end) on truncated input, silently decoding fewer bytes.",
+  "fix_example": "Check `bytes.length < end` and throw an error before slicing with `subarray`.",
+  "trap": "Not a bug when the buffer is guaranteed to be at least end bytes long.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Novage/p2p-media-loader",
+    "pr_number": 565,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Novage/p2p-media-loader/pull/565#discussion_r3369135861 at packages/p2p-media-loader-core/src/p2p/commands/binary-serialization.ts:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

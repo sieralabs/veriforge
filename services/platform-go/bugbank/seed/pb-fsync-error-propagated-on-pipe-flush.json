@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fsync-error-propagated-on-pipe-flush",
+  "bank": "production",
+  "language": "Go",
+  "class": "fsync-error-propagated-on-pipe-flush",
+  "category": "error-handling",
+  "trigger": "Flushing stream calls fsync on pipe/WASI stdout and propagates errors.",
+  "guard_missing": "Ignore unsupported or capability fsync errors when flushing pipes.",
+  "root_cause": "Flushing piped WASI stdout calls h.Sync() and propagates ENOTCAPABLE instead of ignoring.",
+  "example": "Calling flush() on piped WASI stdout fails with Sync() capability error.",
+  "fix_example": "Ignore ENOTCAPABLE, EBADF, EINVAL, and ENOTSUP errors from Sync() when flushing streams.",
+  "trap": "Caller explicitly requires durable disk sync on a regular file.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nooga/let-go",
+    "pr_number": 1085,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dharmatech (MIT); verbatim comment not stored. Source: https://github.com/nooga/let-go/pull/1085#discussion_r4337089008 at pkg/rt/flush_wasip1.go:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-exhaustive-struct-copy-drops-fields",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-exhaustive-struct-copy-drops-fields",
+  "category": "data-integrity",
+  "trigger": "A struct mapper accesses fields individually instead of exhaustive destructuring.",
+  "guard_missing": "No exhaustive destructuring or completeness test enforces mapping new fields.",
+  "root_cause": "Copying fields individually without exhaustive destructuring silently drops new fields.",
+  "example": "Adding a field to an input struct compiles while mapper omits it.",
+  "fix_example": "Use exhaustive struct destructuring so adding fields fails compilation until handled.",
+  "trap": "Not a bug when target intentionally projects a fixed field subset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multikernel/sandlock",
+    "pr_number": 185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by congwang-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/multikernel/sandlock/pull/185#discussion_r3753961161 at crates/sandlock-core/src/profile/canonical.rs:362.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

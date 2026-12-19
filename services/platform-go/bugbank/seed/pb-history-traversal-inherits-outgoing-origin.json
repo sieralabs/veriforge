@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-history-traversal-inherits-outgoing-origin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "history-traversal-inherits-outgoing-origin",
+  "category": "security",
+  "trigger": "History back/forward navigates to an about:blank document without an initiator",
+  "guard_missing": "Store and restore effective origin on history entries instead of falling back to frame",
+  "root_cause": "History traversal without initiatorFrame falls back to the outgoing frame, giving about:blank entries the wrong origin.",
+  "example": "goBack() lacks initiatorFrame and falls back to outgoing frame, inheriting wrong origin",
+  "fix_example": "Store the effective origin on each history entry and restore it during back/forward traversal.",
+  "trap": "When navigating forward with an explicit initiatorFrame",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capricorn86/happy-dom",
+    "pr_number": 2545,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/capricorn86/happy-dom/pull/2545#discussion_r4361657223 at packages/happy-dom/src/browser/utilities/BrowserFrameNavigator.ts:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

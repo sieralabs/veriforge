@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-vec-from-raw-parts-alignment-mismatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "vec-from-raw-parts-alignment-mismatch",
+  "category": "resource-lifecycle",
+  "trigger": "Vec<T> is reinterpreted as Vec<U> via from_raw_parts with different element alignment",
+  "guard_missing": "Copy or allocate with matching alignment instead of transferring ownership via from_raw_parts",
+  "root_cause": "Reinterpreting Vec<T> as Vec<U> via from_raw_parts deallocates memory with the wrong alignment layout.",
+  "example": "Converting Vec<u8> to Vec<u32> with from_raw_parts deallocates with wrong alignment",
+  "fix_example": "Copy or allocate into a new Vec<U> with matching alignment instead of Vec::from_raw_parts.",
+  "trap": "Types T and U have identical size and alignment, or only a slice is borrowed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vulkano-rs/vulkano",
+    "pr_number": 2841,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AustinJ235 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vulkano-rs/vulkano/pull/2841#discussion_r4013484849 at vulkano-shaders/src/lib.rs:809.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

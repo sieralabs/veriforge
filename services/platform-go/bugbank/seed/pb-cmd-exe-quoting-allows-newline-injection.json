@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cmd-exe-quoting-allows-newline-injection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cmd-exe-quoting-allows-newline-injection",
+  "category": "security",
+  "trigger": "Windows shell argument quoting escapes quotes and backslashes but leaves newline characters intact.",
+  "guard_missing": "Strip or reject carriage returns and newlines before quoting for cmd.exe.",
+  "root_cause": "Escaping quotes and backslashes for cmd.exe leaves CR and LF intact, allowing newline command injection.",
+  "example": "Passing multiline user input through cmd.exe quote escaping lets CR/LF split into extra commands.",
+  "fix_example": "Reject or strip CR and LF characters from arguments before quoting for cmd.exe.",
+  "trap": "Not a bug when arguments are passed directly without a shell or newlines are rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jamubc/gemini-mcp-tool",
+    "pr_number": 76,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/jamubc/gemini-mcp-tool/pull/76#discussion_r3328472755 at src/utils/commandExecutor.ts:11.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

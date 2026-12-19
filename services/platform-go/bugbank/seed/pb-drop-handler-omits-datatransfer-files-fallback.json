@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-handler-omits-datatransfer-files-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "drop-handler-omits-datatransfer-files-fallback",
+  "category": "ui-state",
+  "trigger": "A user drops files where dataTransfer.items or webkitGetAsEntry is unavailable.",
+  "guard_missing": "The drop handler does not fall back to dataTransfer.files when items are absent.",
+  "root_cause": "Replacing `dataTransfer.files` with `dataTransfer.items` silently drops files without WebKit entry support.",
+  "example": "A file drop handler checks only dataTransfer.items.length and ignores plain file drops.",
+  "fix_example": "Check `dataTransfer.items` first, then fall back to `dataTransfer.files` when `items` is empty or unsupported.",
+  "trap": "Target browsers always populate dataTransfer.items for drag-and-drop events.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pterodactyl/panel",
+    "pr_number": 5677,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pterodactyl/panel/pull/5677#discussion_r3536662623 at resources/scripts/components/server/files/UploadButton.tsx:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

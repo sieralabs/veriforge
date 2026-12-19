@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonempty-turn-check-allows-blank-content",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonempty-turn-check-allows-blank-content",
+  "category": "api-contract",
+  "trigger": "A conversation turn has nonblank history followed by a blank current message.",
+  "guard_missing": "Verify the current turn contains inspectable content before sending it for inspection.",
+  "root_cause": "Checking only that turn contains a message allows blank current-turn content, causing 400 fail-open.",
+  "example": "Blank user message passes the non-empty check, causing a 400 and fail-open.",
+  "fix_example": "Verify current turn contains inspectable content before sending, mapping assistant output to post_model if needed.",
+  "trap": "Not a bug if the downstream inspector accepts empty current-turn payloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cisco-ai-defense/defenseclaw",
+    "pr_number": 1571,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rucpande (Apache-2.0); verbatim comment not stored. Source: https://github.com/cisco-ai-defense/defenseclaw/pull/1571#discussion_r4967428712 at internal/gateway/agent_inspect_step.go:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

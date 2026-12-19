@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fetch-error-conflated-with-empty-list",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fetch-error-conflated-with-empty-list",
+  "category": "ui-state",
+  "trigger": "Catching a data-fetch error and setting state to an empty array.",
+  "guard_missing": "Distinguish fetch failure state from a genuinely empty result list.",
+  "root_cause": "Catching a fetch error sets state to [], conflating a failed request with no items.",
+  "example": "A failed API call sets providers to [], disabling all options instead of showing an error.",
+  "fix_example": "Set state to null or an error state on fetch failure instead of [].",
+  "trap": "When an empty list is the intended graceful degradation behavior.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wardian-app/Wardian",
+    "pr_number": 311,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wardian-app/Wardian/pull/311#discussion_r3264866302 at src/features/agents/ConfigureAgentPanel.tsx:52. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wardian-app/Wardian/pull/311#discussion_r3264866224 at src/features/agents/SpawnAgentPanel.tsx:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-cron-lookahead-rejects-leap-day",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bounded-cron-lookahead-rejects-leap-day",
+  "category": "api-contract",
+  "trigger": "Cron validation checks if nextRunAtMs within 366 days is defined for a leap-day schedule",
+  "guard_missing": "Syntax validation is coupled to a 366-day lookahead window instead of separate parsing",
+  "root_cause": "Coupling cron validation to a 366-day lookahead rejects valid leap-day schedules (0 0 29 2 *)",
+  "example": "Rejecting cron when nextRunAt(now, +366d) is undefined fails on valid 0 0 29 2 * in",
+  "fix_example": "Validate cron syntax independently of the bounded lookahead window and preserve enabled state when out-of-window.",
+  "trap": "Not a bug if lookahead spans at least 4+ years or syntax is validated independently",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zhu1090093659/dsh-web",
+    "pr_number": 344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhu1090093659 (Apache-2.0); verbatim comment not stored. Source: https://github.com/zhu1090093659/dsh-web/pull/344#discussion_r3792096654 at packages/dsh-task-board/src/core/use-cases/task-schedule.ts:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

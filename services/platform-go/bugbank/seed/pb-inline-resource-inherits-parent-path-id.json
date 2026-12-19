@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inline-resource-inherits-parent-path-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "inline-resource-inherits-parent-path-id",
+  "category": "data-integrity",
+  "trigger": "An inline sub-resource reuses its parent file path as its own path identifier.",
+  "guard_missing": "Assign a unique synthetic path to inline resources while keeping parent directory resolution.",
+  "root_cause": "Inline resources reuse the parent file path as their identifier, causing result cache and tracking map collisions.",
+  "example": "Inline runbooks share the parent path, causing result cache and tracking map collisions.",
+  "fix_example": "Assign each inline resource a unique synthetic path while preserving the parent directory for root resolution.",
+  "trap": "The parent and inline resource are never keyed in the same map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/runn",
+    "pr_number": 1435,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/runn/pull/1435#discussion_r3031051561 at book.go:855.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

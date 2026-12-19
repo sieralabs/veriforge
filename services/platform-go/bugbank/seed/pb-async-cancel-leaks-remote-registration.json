@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-cancel-leaks-remote-registration",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-cancel-leaks-remote-registration",
+  "category": "resource-lifecycle",
+  "trigger": "Caller cancels awaiting an async remote registration that still completes on the remote",
+  "guard_missing": "Track registration to completion and idempotently release its key if caller was cancelled",
+  "root_cause": "Cancelling await put_ref.remote() drops the returned key locally while the remote store still",
+  "example": "Cancelling await store.put_ref.remote(entry) drops the returned key while remote store retains the object",
+  "fix_example": "Track registration to completion and idempotently release its key if the caller was cancelled.",
+  "trap": "Not a bug if the remote operation is transactional and rolls back on client",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "InternLM/lmdeploy",
+    "pr_number": 5331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yidingcheng0206 (Apache-2.0); verbatim comment not stored. Source: https://github.com/InternLM/lmdeploy/pull/5331#discussion_r4940782673 at lmdeploy/pytorch/engine/engine_instance.py:245.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

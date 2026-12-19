@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-go-interface-equality-panics-uncomparable",
+  "bank": "production",
+  "language": "Go",
+  "class": "go-interface-equality-panics-uncomparable",
+  "category": "api-contract",
+  "trigger": "Comparing two interface values with == when callers can pass uncomparable concrete types",
+  "guard_missing": "Comparability check or identity comparison by name/pointer instead of interface ==",
+  "root_cause": "Comparing interface values with == panics at runtime if an external caller passes an uncomparable",
+  "example": "Checking `existing == runtime` on an interface slice panics at runtime if an external caller",
+  "fix_example": "Avoid interface == by deduplicating on a comparable key (e.g., name) or pointer identity instead.",
+  "trap": "All implementations of the interface are pointer types or the interface is unexported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/tracee",
+    "pr_number": 5351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/tracee/pull/5351#discussion_r3615463820 at pkg/ebpf/extension.go:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

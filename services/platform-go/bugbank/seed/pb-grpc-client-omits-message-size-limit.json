@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-grpc-client-omits-message-size-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "grpc-client-omits-message-size-limit",
+  "category": "api-contract",
+  "trigger": "Relay gRPC client omits max_decoding_message_size set on sibling hops",
+  "guard_missing": "No shared client builder or message size limit configuration",
+  "root_cause": "Intermediate gRPC client uses the 4 MiB default decode limit while adjacent hops allow 16 MiB.",
+  "example": "Server accepts 16 MiB, but intermediate gRPC client defaults to 4 MiB and fails",
+  "fix_example": "Configure max_encoding_message_size and max_decoding_message_size on the client builder to match sibling hops.",
+  "trap": "When all payloads on that specific RPC are guaranteed under the default 4 MiB limit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6639,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6639#discussion_r3761211864 at linera-rpc/src/grpc/relay.rs:350.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unaliased-sql-expressions-collapse-duplicate-columns",
+  "bank": "production",
+  "language": "Python",
+  "class": "unaliased-sql-expressions-collapse-duplicate-columns",
+  "category": "api-contract",
+  "trigger": "Generated SQL selects unaliased expressions from a list containing duplicate inputs",
+  "guard_missing": "Assign a unique column alias to each generated SQL expression",
+  "root_cause": "Identical unaliased SQL expressions collapse into one column in ClickHouse, returning fewer types than requested.",
+  "example": "SELECT f(x), f(x) in a subquery collapses into one column in SELECT *",
+  "fix_example": "Assign a unique alias to each generated SQL expression before querying column metadata.",
+  "trap": "Not a bug when the database preserves duplicate unaliased columns or inputs are deduplicated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ClickHouse/dbt-clickhouse",
+    "pr_number": 836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ClickHouse/dbt-clickhouse/pull/836#discussion_r4886178805 at dbt/adapters/clickhouse/impl.py:642.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

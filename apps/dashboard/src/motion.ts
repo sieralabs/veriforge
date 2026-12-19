@@ -72,6 +72,22 @@ export function animateCounter(
   rafId = requestAnimationFrame(step)
 }
 
+const REVEAL_ROOT_MARGIN_PX = 80
+
+function currentViewportHeight(): number {
+  if (typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0) {
+    return window.innerHeight
+  }
+  return 900
+}
+
+function isAtOrAboveRevealFold(el: HTMLElement): boolean {
+  if (typeof el.getBoundingClientRect !== 'function') return false
+  const rect = el.getBoundingClientRect()
+  if (!rect || !Number.isFinite(rect.top)) return false
+  return rect.top <= currentViewportHeight() + REVEAL_ROOT_MARGIN_PX
+}
+
 export function observeReveals(root: ParentNode, signal?: AbortSignal): () => void {
   const targets = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'))
   if (!targets.length) return () => undefined
@@ -79,7 +95,7 @@ export function observeReveals(root: ParentNode, signal?: AbortSignal): () => vo
   const revealElement = (el: HTMLElement): void => {
     if (el.classList.contains('is-visible')) return
     el.classList.add('is-visible')
-    const rawCount = el.dataset.countTarget
+    const rawCount = el.dataset?.countTarget
     if (rawCount !== undefined) {
       const parsed = Number(rawCount)
       if (Number.isFinite(parsed)) {
@@ -97,25 +113,90 @@ export function observeReveals(root: ParentNode, signal?: AbortSignal): () => vo
     return () => undefined
   }
 
+  const remaining = new Set<HTMLElement>()
+  for (const el of targets) {
+    if (isAtOrAboveRevealFold(el)) {
+      revealElement(el)
+    } else {
+      remaining.add(el)
+    }
+  }
+
+  if (!remaining.size) {
+    return () => undefined
+  }
+
+  let scrollRafId = 0
+  let cleanedUp = false
+
+  const cleanup = (): void => {
+    if (cleanedUp) return
+    cleanedUp = true
+    observer.disconnect()
+    if (scrollRafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(scrollRafId)
+      scrollRafId = 0
+    }
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }
+
+  const markRevealed = (el: HTMLElement): void => {
+    revealElement(el)
+    observer.unobserve(el)
+    remaining.delete(el)
+    if (!remaining.size) {
+      cleanup()
+    }
+  }
+
   const observer = new IntersectionObserver(
     (entries) => {
+      const foldY = currentViewportHeight() + REVEAL_ROOT_MARGIN_PX
       for (const entry of entries) {
-        if (entry.isIntersecting && entry.target instanceof HTMLElement) {
-          revealElement(entry.target)
-          observer.unobserve(entry.target)
+        const target = entry.target as HTMLElement
+        if (!remaining.has(target)) continue
+        const top = entry.boundingClientRect?.top
+        if (entry.isIntersecting || (typeof top === 'number' && top <= foldY)) {
+          markRevealed(target)
         }
       }
     },
-    { threshold: 0.08, rootMargin: '0px 0px -32px 0px' },
+    { threshold: 0.01, rootMargin: `0px 0px ${REVEAL_ROOT_MARGIN_PX}px 0px` },
   )
 
-  for (const el of targets) {
+  const checkRemaining = (): void => {
+    scrollRafId = 0
+    if (cleanedUp || signal?.aborted) return
+    for (const el of Array.from(remaining)) {
+      if (isAtOrAboveRevealFold(el)) {
+        markRevealed(el)
+      }
+    }
+  }
+
+  const onScroll = (): void => {
+    if (cleanedUp || !remaining.size) return
+    if (typeof requestAnimationFrame === 'function') {
+      if (!scrollRafId) {
+        scrollRafId = requestAnimationFrame(checkRemaining)
+      }
+    } else {
+      checkRemaining()
+    }
+  }
+
+  for (const el of remaining) {
     observer.observe(el)
   }
 
-  const cleanup = (): void => {
-    observer.disconnect()
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
   }
+
   signal?.addEventListener('abort', cleanup, { once: true })
   return cleanup
 }

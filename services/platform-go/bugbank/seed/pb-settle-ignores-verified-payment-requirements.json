@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-settle-ignores-verified-payment-requirements",
+  "bank": "production",
+  "language": "Go",
+  "class": "settle-ignores-verified-payment-requirements",
+  "category": "security",
+  "trigger": "Settle is called with different network, recipient, or amount than Verify",
+  "guard_missing": "Storing and validating verified payment requirements during settlement",
+  "root_cause": "Verify caches only block hash to order ID, so Settle accepts mismatched network, recipient, or amount.",
+  "example": "Verify caches only block hash to order ID, so Settle accepts mismatched recipient or amount.",
+  "fix_example": "Store verified payment requirements and validate them against Settle inputs before consuming the entry.",
+  "trap": "Settle is unexported and only called with the exact requirements passed to Verify",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "micro/go-micro",
+    "pr_number": 5065,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by asim (Apache-2.0); verbatim comment not stored. Source: https://github.com/micro/go-micro/pull/5065#discussion_r4625510400 at wrapper/x402/nano/facilitator.go:169.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

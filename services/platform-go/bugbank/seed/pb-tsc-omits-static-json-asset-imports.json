@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tsc-omits-static-json-asset-imports",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tsc-omits-static-json-asset-imports",
+  "category": "api-contract",
+  "trigger": "TypeScript source imports a static JSON file, but the build only runs tsc.",
+  "guard_missing": "Build script does not copy JSON assets into the compiled output directory.",
+  "root_cause": "TypeScript compiler does not copy imported JSON assets into dist, causing runtime module-not-found errors.",
+  "example": "Compiled JS in dist fails at runtime because tsc did not copy the imported JSON file.",
+  "fix_example": "Copy static JSON assets into dist during build or bundle them with a module bundler.",
+  "trap": "A bundler or post-build copy step already copies non-TS assets into dist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ThemeParks/parksapi",
+    "pr_number": 211,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ThemeParks/parksapi/pull/211#discussion_r3384075824 at src/parks/enchantedparks/worldsoffun.ts:4.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

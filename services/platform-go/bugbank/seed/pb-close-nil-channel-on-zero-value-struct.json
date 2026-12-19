@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-nil-channel-on-zero-value-struct",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-nil-channel-on-zero-value-struct",
+  "category": "resource-lifecycle",
+  "trigger": "Calling cleanup method on zero-value exported struct before channel initialization",
+  "guard_missing": "Check channel != nil before close inside sync.Once",
+  "root_cause": "Calling cleanup on a zero-value exported struct closes a nil channel and panics.",
+  "example": "Exported struct with Stop() { once.Do(func() { close(s.ch) }) } panics on &T{}.Stop()",
+  "fix_example": "once.Do(func() { if ch != nil { close(ch) } })",
+  "trap": "Struct is unexported or channel is always initialized before any method call",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gofr-dev/gofr",
+    "pr_number": 4631,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Umang01-hash (Apache-2.0); verbatim comment not stored. Source: https://github.com/gofr-dev/gofr/pull/4631#discussion_r4662027409 at pkg/gofr/service/rate_limiter_store.go:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

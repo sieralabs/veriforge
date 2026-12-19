@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-dependency-tracking",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-dependency-tracking",
+  "category": "data-integrity",
+  "trigger": "Fast-path early return emits a variable reference before dependency tracking runs.",
+  "guard_missing": "Invoke the dependency-tracking helper before returning from the fast-path branch.",
+  "root_cause": "Fast-path early return emits a variable before dependency tracking, omitting its definition from output.",
+  "example": "Returning a CSS variable early skips theme detection, omitting its definition from output.",
+  "fix_example": "if (isVar) { trackDependencies(value, ctx); output[prop] = value; return result; }",
+  "trap": "The fast-path output cannot reference any tracked external or theme dependency.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unocss/unocss",
+    "pr_number": 5380,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hannoeru (NOASSERTION); verbatim comment not stored. Source: https://github.com/unocss/unocss/pull/5380#discussion_r4339772021 at packages-presets/preset-wind4/src/utils/utilities.ts:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-zindex-comparison-ignores-paint-order",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-zindex-comparison-ignores-paint-order",
+  "category": "ui-state",
+  "trigger": "A later sibling overlay shares the same explicit z-index as an earlier overlay",
+  "guard_missing": "Equal z-index values are not checked against stack or paint order",
+  "root_cause": "Strict > z-index comparison ignores DOM paint order when a later modal shares the same z-index.",
+  "example": "Comparing overlay zIndex with strict > instead of >= lets an earlier popup raise above an equal-zIndex modal",
+  "fix_example": "Check overlay._zIndex >= this._zIndex with stack order when z-index values are equal.",
+  "trap": "Equal z-index values are disallowed or stack order is checked separately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevExpress/DevExtreme",
+    "pr_number": 37098,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DevExpress/DevExtreme/pull/37098#discussion_r4975909920 at packages/devextreme/js/__internal/ui/popup/popup.ts:1053.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

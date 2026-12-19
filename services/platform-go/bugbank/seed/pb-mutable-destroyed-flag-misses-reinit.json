@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutable-destroyed-flag-misses-reinit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mutable-destroyed-flag-misses-reinit",
+  "category": "resource-lifecycle",
+  "trigger": "Instance is destroyed and re-initialized while an async operation is pending",
+  "guard_missing": "Capture lifecycle generation or scope before await instead of checking mutable destroyed flag",
+  "root_cause": "Re-initializing a destroyed instance resets `this.destroyed` to false, letting an in-flight async operation attach stale",
+  "example": "Checking `this.destroyed` after `await` fails when `init()` resets `destroyed = false`.",
+  "fix_example": "Capture the lifecycle scope or generation before awaiting and abort if that captured scope was",
+  "trap": "Single-use instances that throw on re-initialization after destruction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "katspaugh/wavesurfer.js",
+    "pr_number": 4354,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/katspaugh/wavesurfer.js/pull/4354#discussion_r3917533565 at src/plugins/record.ts:290.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

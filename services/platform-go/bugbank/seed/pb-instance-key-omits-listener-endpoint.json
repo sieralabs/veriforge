@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-instance-key-omits-listener-endpoint",
+  "bank": "production",
+  "language": "Python",
+  "class": "instance-key-omits-listener-endpoint",
+  "category": "resource-lifecycle",
+  "trigger": "Multiple service instances share working directory and config name but bind different ports",
+  "guard_missing": "Include listener port or endpoint in instance directory hash",
+  "root_cause": "Hashing only working directory and config name causes instances on different ports to share the same lock directory.",
+  "example": "Two daemons launched from same directory with different ports collide on lock directory",
+  "fix_example": "Include the listener endpoint or port in the default instance directory hash.",
+  "trap": "Only one service instance is allowed per working directory and config.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 776,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/776#discussion_r4694628361 at reme/daemon/service.py:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-ascii-check-skips-unicode-casefold",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-ascii-check-skips-unicode-casefold",
+  "category": "api-contract",
+  "trigger": "Input starts with non-ASCII character that lowercases to ASCII",
+  "guard_missing": "Unicode case-folding check before skipping ASCII allowlist or denylist",
+  "root_cause": "Fast-path skips stop-word lookup for non-ASCII bytes, missing Kelvin sign",
+  "example": "Skipping non-ASCII leading bytes lets Kelvin sign bypass stop-word k",
+  "fix_example": "Restrict fast-path to case-invariant scripts or case-fold Unicode before checking",
+  "trap": "Text uses case-invariant scripts or is already Unicode-lowercased",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "messense/jieba-rs",
+    "pr_number": 178,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/messense/jieba-rs/pull/178#discussion_r4810046443 at jieba/src/keywords/mod.rs:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

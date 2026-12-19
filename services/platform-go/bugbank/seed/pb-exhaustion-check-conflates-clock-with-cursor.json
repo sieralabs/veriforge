@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exhaustion-check-conflates-clock-with-cursor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exhaustion-check-conflates-clock-with-cursor",
+  "category": "data-integrity",
+  "trigger": "One-shot schedule runs in target second after sub-second truncation.",
+  "guard_missing": "Exhaustion check compares timestamps without checking for explicit traversal cursor.",
+  "root_cause": "Exhaustion check conflates current clock with explicit traversal cursor after sub-second truncation.",
+  "example": "Truncated clock equals target time, causing allowPast one-off job to return null.",
+  "fix_example": "Track whether reference is an explicit cursor and check equality only for cursors.",
+  "trap": "Reference parameter is always an explicit cursor, never current clock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Hexagon/croner",
+    "pr_number": 406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Hexagon/croner/pull/406#discussion_r4354159562 at src/croner.ts:747.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

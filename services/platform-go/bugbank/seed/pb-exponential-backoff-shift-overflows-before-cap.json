@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exponential-backoff-shift-overflows-before-cap",
+  "bank": "production",
+  "language": "Go",
+  "class": "exponential-backoff-shift-overflows-before-cap",
+  "category": "error-handling",
+  "trigger": "computing 1 << attempt for backoff duration before clamping to max",
+  "guard_missing": "cap attempt count or clamp before shifting",
+  "root_cause": "Shifting 1 << attempt before clamping overflows signed duration when attempt >= 63, producing zero or negative sleeps.",
+  "example": "backoff := base * time.Duration(1<<attempt) wraps negative when attempt >= 63",
+  "fix_example": "Clamp attempt to a safe maximum (e.g., min(attempt, 30)) before computing 1 << attempt for backoff.",
+  "trap": "maxRetries is statically bounded below 62",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helmfile/helmfile",
+    "pr_number": 2683,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/helmfile/helmfile/pull/2683#discussion_r3509645051 at pkg/helmexec/exec.go:301.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

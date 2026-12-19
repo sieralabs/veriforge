@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aggregate-mutation-fused-without-select-boundary",
+  "bank": "production",
+  "language": "Python",
+  "class": "aggregate-mutation-fused-without-select-boundary",
+  "category": "data-integrity",
+  "trigger": "Consecutive projections fuse into one SELECT by column deps, ignoring unwindowed aggregates.",
+  "guard_missing": "Force a SELECT boundary before and after any unwindowed aggregate projection.",
+  "root_cause": "Fusing projections by column deps merges unwindowed aggregates into one SELECT, changing cardinality.",
+  "example": "Fusing two count() mutations into one SELECT returns (3, 3) instead of (3, 1).",
+  "fix_example": "Force a SELECT boundary before and after any projection with an unwindowed aggregate.",
+  "trap": "The aggregate is a window function with OVER that preserves row cardinality.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datachain-ai/datachain",
+    "pr_number": 2372,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/datachain-ai/datachain/pull/2372#discussion_r4940107439 at src/datachain/query/dataset.py:2234. Merged near-duplicate pattern: Generalized pattern from public PR review comment by shcheklein (Apache-2.0); verbatim comment not stored. Source: https://github.com/datachain-ai/datachain/pull/2372#discussion_r4940134922 at src/datachain/query/dataset.py:2231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-side-effect-in-match-guard",
+  "bank": "production",
+  "language": "Rust",
+  "class": "side-effect-in-match-guard",
+  "category": "resource-lifecycle",
+  "trigger": "Side-effectful cleanup in match guard succeeds, skipping arm and falling through to later arms",
+  "guard_missing": "Execute side-effectful operation inside match arm body instead of match guard",
+  "root_cause": "Executing `close(fd)` in a match guard skips the arm on `Ok`, falling through to subsequent cleanup arms.",
+  "example": "match state { State::Open if close(fd).is_err() => fallback(fd), _ => other_cleanup(fd) }",
+  "fix_example": "Move the side-effectful `close(fd)` call inside the match arm body so the arm handles the state conclusively.",
+  "trap": "Side-effect-free predicate in match guard or no subsequent matching arms exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monoio-rs/monoio",
+    "pr_number": 386,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/monoio-rs/monoio/pull/386#discussion_r2996381172 at monoio/src/driver/shared_fd.rs:530.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

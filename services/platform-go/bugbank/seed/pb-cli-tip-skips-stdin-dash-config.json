@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-tip-skips-stdin-dash-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "cli-tip-skips-stdin-dash-config",
+  "category": "api-contract",
+  "trigger": "A suggested CLI command copies config flags while omitting the stdin dash argument",
+  "guard_missing": "Suppress the tip or warn when stdin config is present instead of dropping it",
+  "root_cause": "Skipping `-` when building the suggested CLI command drops stdin config, causing fallback to default config.",
+  "example": "Skipping - in --config - makes the printed command fall back to default config",
+  "fix_example": "Suppress the suggested command or warn when `ConfigPaths` contains `-` instead of omitting it.",
+  "trap": "The suggested command does not read configuration files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/k0sctl",
+    "pr_number": 1268,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/k0sproject/k0sctl/pull/1268#discussion_r4510839366 at action/apply.go:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

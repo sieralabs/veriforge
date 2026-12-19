@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pruning-runs-when-leaf-never-existed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pruning-runs-when-leaf-never-existed",
+  "category": "data-integrity",
+  "trigger": "Empty-container pruning executes after attempting to delete a nonexistent leaf property",
+  "guard_missing": "Own-property existence check before deleting and pruning parent containers",
+  "root_cause": "Running empty-container pruning after deleting a nonexistent leaf removes pre-existing empty parent objects.",
+  "example": "Deleting missing models.tiers.fast against models.tiers: {} prunes models.tiers",
+  "fix_example": "Verify the leaf is an own property before deleting it and pruning empty parent containers.",
+  "trap": "Safe when deletion and pruning are skipped for non-own-property leaves.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/squad",
+    "pr_number": 2581,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/squad/pull/2581#discussion_r4791550244 at packages/squad-sdk/src/sharing/conflicts.ts:262.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

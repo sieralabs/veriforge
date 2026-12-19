@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-token-expansion-reads-unexpanded-target-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "token-expansion-reads-unexpanded-target-field",
+  "category": "api-contract",
+  "trigger": "A token expander looks up the target field itself instead of its base fallback value.",
+  "guard_missing": "No check prevents expanding a field using its own unexpanded token-bearing value.",
+  "root_cause": "Expanding `%h` looks up `Hostname` while `Hostname` itself is being expanded, substituting its unexpanded token.",
+  "example": "Expanding Hostname %h.example.com looks up Hostname instead of Host, yielding %h.example.com.example.com.",
+  "fix_example": "Expand `Hostname` against `Host` before expanding dependent fields that reference `%h`.",
+  "trap": "The target field is guaranteed to be literal and never contain tokens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/rig",
+    "pr_number": 505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/k0sproject/rig/pull/505#discussion_r4410781014 at sshconfig/set.go:1140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

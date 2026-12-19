@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-event-unflushed-on-termination-typescript",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deferred-event-unflushed-on-termination",
+  "category": "data-integrity",
+  "trigger": "Completed event is buffered in a pending map until the next event or turn end.",
+  "guard_missing": "Flush pending buffered events when the stream exits, errors, or is cancelled.",
+  "root_cause": "Completed events buffered in a pending map are lost if the stream exits before flushing.",
+  "example": "Completed message is stored in pending.set(runId, complete) and lost if the process is cancelled.",
+  "fix_example": "Flush any pending buffered events in a finally or stream-termination handler before returning.",
+  "trap": "Not a bug when buffered events are intentionally discarded on cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ARSI-LAB/ARSI",
+    "pr_number": 129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FangchengDou (Apache-2.0); verbatim comment not stored. Source: https://github.com/ARSI-LAB/ARSI/pull/129#discussion_r4910015852 at src/plugins/shared/app-server/observations.ts:221. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/mongodb/mongo-tools/pull/1300#discussion_r4901157255 at common/archive/demultiplexer.go:295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

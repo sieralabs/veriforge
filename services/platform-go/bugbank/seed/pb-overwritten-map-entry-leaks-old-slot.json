@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overwritten-map-entry-leaks-old-slot",
+  "bank": "production",
+  "language": "Go",
+  "class": "overwritten-map-entry-leaks-old-slot",
+  "category": "resource-lifecycle",
+  "trigger": "New attempt overwrites map entry by ID, and old attempt's completion skips slot cleanup.",
+  "guard_missing": "Release or decrement the old entry's slot and counters when its identity no longer matches.",
+  "root_cause": "Overwriting a map entry by ID causes the old attempt's completion identity check to skip slot",
+  "example": "Rescued job refetched by same client overwrites activeJobs[id], leaking the old worker's slot.",
+  "fix_example": "Release old entry's slot and counters when overwritten or when completion identity mismatches.",
+  "trap": "Old attempt is guaranteed to have already released its slot before the ID is reused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "riverqueue/river",
+    "pr_number": 1289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bgentry (MPL-2.0); verbatim comment not stored. Source: https://github.com/riverqueue/river/pull/1289#discussion_r4513384583 at producer.go:942.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

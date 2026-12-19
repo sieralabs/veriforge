@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-diff-on-null-stripped-dict-drops-clears",
+  "bank": "production",
+  "language": "Python",
+  "class": "diff-on-null-stripped-dict-drops-clears",
+  "category": "data-integrity",
+  "trigger": "State diffing serializes before and after snapshots with null-omission enabled",
+  "guard_missing": "Diff with nulls preserved or emit explicit unset ops for nulled fields",
+  "root_cause": "Null-stripping omits None fields from post-state dict, so diffing misses cleared fields",
+  "example": "Hook sets field to None, null-stripping omits it, and no update persists",
+  "fix_example": "Diff snapshots with keep_nulls=True and emit unset operations for newly nulled fields",
+  "trap": "Null-omitting serialization only runs on inserts where absent equals null",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BeanieODM/beanie",
+    "pr_number": 1279,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/BeanieODM/beanie/pull/1279#discussion_r2967579790 at beanie/odm/documents.py:741.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

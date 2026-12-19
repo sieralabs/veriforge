@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreadable-dn-placeholder-collides-with-literal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unreadable-dn-placeholder-collides-with-literal",
+  "category": "security",
+  "trigger": "X.509 attribute formatter maps unsupported string encodings to a literal placeholder character.",
+  "guard_missing": "Decode TeletexString/BMPString or reject certificates with unreadable DN attributes.",
+  "root_cause": "Mapping unsupported ASN.1 string encodings to # causes unreadable DNs to collide with literal CN=\\#.",
+  "example": "Mapping unreadable ASN.1 strings to \"#\" lets a client registered as CN=\\# match them.",
+  "fix_example": "Decode additional ASN.1 string types or reject unreadable DN attributes instead of substituting placeholders.",
+  "trap": "Unreadable attributes are rejected instead of matched.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ferriskey/ferriskey",
+    "pr_number": 2140,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NathaelB (Apache-2.0); verbatim comment not stored. Source: https://github.com/ferriskey/ferriskey/pull/2140#discussion_r4876968440 at libs/ferriskey-security/src/certificate.rs:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

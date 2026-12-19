@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-advisory-version-parse-aborts-startup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "advisory-version-parse-aborts-startup",
+  "category": "error-handling",
+  "trigger": "Diagnostic version check in init returns error on unrecognized version format",
+  "guard_missing": "Missing fallback to continue startup when advisory version parse fails",
+  "root_cause": "Diagnostic version check returns an error on unrecognized output, aborting startup unnecessarily.",
+  "example": "Unrecognized CLI version string aborts initialization even though version is only diagnostic",
+  "fix_example": "Log the unrecognized version and return Ok(()) so startup continues.",
+  "trap": "Not a bug when the version check is a hard compatibility gate.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cretezy/lazyjj",
+    "pr_number": 139,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by istudyatuni (Apache-2.0); verbatim comment not stored. Source: https://github.com/Cretezy/lazyjj/pull/139#discussion_r2142119375 at src/commander/mod.rs:212.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bundle-wide-included-flag-leaks-chunk-binding",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "bundle-wide-included-flag-leaks-chunk-binding",
+  "category": "data-integrity",
+  "trigger": "Chunk sourcemap binding check uses bundle-wide included flag instead of verifying",
+  "guard_missing": "Check whether the variable is actually rendered or available in the current",
+  "root_cause": "Using a bundle-wide included flag emits sourcemap bindings for unused imports in chunks where they are absent.",
+  "example": "With preserveModules, an unused import gets a sourcemap binding because dep.js uses",
+  "fix_example": "if (chunk.hasBinding(variable)) emitSourceMapBinding(variable); // instead of variable.included",
+  "trap": "When all modules are bundled into a single chunk where bundle-wide inclusion matches chunk inclusion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rollup/rollup",
+    "pr_number": 6707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/rollup/rollup/pull/6707#discussion_r4855776962 at src/Module.ts:891.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

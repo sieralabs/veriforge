@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-half-close-omits-send-closed-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "half-close-omits-send-closed-guard",
+  "category": "api-contract",
+  "trigger": "Calling Send after CloseSend on a bidirectional stream when send-closed state is not tracked.",
+  "guard_missing": "Record send-closed state in CloseSend and reject subsequent Send calls.",
+  "root_cause": "CloseSend sends the end frame without recording send-closed state, so subsequent SendMsg calls still succeed.",
+  "example": "CloseSend sends an end control frame over WebSocket without setting a sendClosed flag checked by",
+  "fix_example": "Track sendClosed atomically; set in CloseSend() and reject SendMsg() when sendClosed is true.",
+  "trap": "Not a bug if the underlying transport itself rejects writes after half-close with a clear",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-kratos/kratos",
+    "pr_number": 3822,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shenqidebaozi (MIT); verbatim comment not stored. Source: https://github.com/go-kratos/kratos/pull/3822#discussion_r3272654788 at transport/http/stream.go:407.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

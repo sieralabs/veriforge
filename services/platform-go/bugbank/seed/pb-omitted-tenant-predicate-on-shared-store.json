@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-tenant-predicate-on-shared-store",
+  "bank": "production",
+  "language": "Rust",
+  "class": "omitted-tenant-predicate-on-shared-store",
+  "category": "data-integrity",
+  "trigger": "Handler omits tenant WHERE predicate assuming per-tenant isolation when shared-store fallback exists.",
+  "guard_missing": "Verify store isolation is active before issuing an unscoped table-wide update or delete.",
+  "root_cause": "Omitting the tenant predicate assuming per-group DB isolation wipes all users in shared-store mode.",
+  "example": "Group delete skips user_id filter assuming a dedicated DB, wiping all users in single-DB mode.",
+  "fix_example": "Verify store isolation before unscoped updates, or reject group deletion in shared-store mode.",
+  "trap": "Not a bug when the store is guaranteed physically isolated per tenant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixorigin/memoria",
+    "pr_number": 459,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by loveRhythm1990 (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixorigin/memoria/pull/459#discussion_r4571120333 at memoria/crates/memoria-api/src/routes/admin.rs:209.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-state-gated-on-empty-data",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-state-gated-on-empty-data",
+  "category": "ui-state",
+  "trigger": "Rendering a load error only inside the empty-state slot when cached rows are absent",
+  "guard_missing": "Display a non-blocking error banner alongside existing rows when a background refresh fails",
+  "root_cause": "Gating ErrorState on emptyState hides refresh errors whenever cached rows are already present.",
+  "example": "A table component hides fetch errors once initial rows load, leaving users viewing stale data",
+  "fix_example": "Render a non-blocking error banner alongside existing rows when loadError is set.",
+  "trap": "The component clears existing rows on error or displays a separate refresh error banner",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhd3197/ServerKit",
+    "pr_number": 161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jhd3197/ServerKit/pull/161#discussion_r4180743190 at frontend/src/components/workspaces/WorkspaceMembersTab.jsx:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

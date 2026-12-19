@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-config-parameter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-omits-config-parameter",
+  "category": "data-integrity",
+  "trigger": "A shared cache lookup keys only on item ID while ignoring a config parameter",
+  "guard_missing": "Include the configuration parameter or scope in the cache key",
+  "root_cause": "Shared cache key includes rule ID and dirty flag but omits the resource-scoped customizations array.",
+  "example": "Caching rule overrides by rule ID alone leaks one folder's settings to another",
+  "fix_example": "Include the configuration or customization scope in the cache key or maintain a cache per configuration.",
+  "trap": "The configuration parameter is global and immutable across all callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-eslint",
+    "pr_number": 2175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-eslint/pull/2175#discussion_r4269856842 at server/src/eslint.ts:556.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

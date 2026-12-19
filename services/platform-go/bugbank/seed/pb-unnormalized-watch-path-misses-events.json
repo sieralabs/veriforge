@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-watch-path-misses-events",
+  "bank": "production",
+  "language": "Go",
+  "class": "unnormalized-watch-path-misses-events",
+  "category": "resource-lifecycle",
+  "trigger": "Same directory added to file watcher via both relative and absolute paths",
+  "guard_missing": "Canonicalize watch paths before registering and indexing watched files",
+  "root_cause": "Mixing relative and absolute watch paths registers one inotify watch, dropping events for the other prefix.",
+  "example": "Watching . and /abs/cwd causes inotify to keep one prefix, dropping events for the other",
+  "fix_example": "Normalize watched paths with filepath.Abs (falling back to filepath.Clean) before populating watch maps.",
+  "trap": "Safe when watcher normalizes all paths or backend keys events by canonical path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "googleapis/mcp-toolbox",
+    "pr_number": 4818,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Yuan325 (Apache-2.0); verbatim comment not stored. Source: https://github.com/googleapis/mcp-toolbox/pull/4818#discussion_r4921429115 at cmd/root.go:427.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

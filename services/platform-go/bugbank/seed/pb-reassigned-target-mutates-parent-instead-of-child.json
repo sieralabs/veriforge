@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reassigned-target-mutates-parent-instead-of-child",
+  "bank": "production",
+  "language": "Go",
+  "class": "reassigned-target-mutates-parent-instead-of-child",
+  "category": "ui-state",
+  "trigger": "A child object has a non-nil parent when layout fields are updated.",
+  "guard_missing": "Separate variable for parent lookup so mutations still target the child object.",
+  "root_cause": "Reassigning m = m.parent before writing lineNumberWidth mutates the parent, leaving child fields zero.",
+  "example": "m = m.parent to compute width, then m.lineNumberWidth = w mutates parent.",
+  "fix_example": "Use a separate baseDoc variable for parent lookup while assigning lineNumberWidth back to m.",
+  "trap": "Caller intentionally intends to update the parent object rather than the child.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "noborus/ov",
+    "pr_number": 962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/noborus/ov/pull/962#discussion_r2734337745 at oviewer/prepare_draw.go:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

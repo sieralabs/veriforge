@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wsl-opener-missing-linux-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "wsl-opener-missing-linux-fallback",
+  "category": "error-handling",
+  "trigger": "WSL URL opener invokes Windows interop binary without falling back to Linux openers",
+  "guard_missing": "Fall back to xdg-open or wslview if Windows opener fails to start",
+  "root_cause": "WSL URL opener fails when Windows interop is disabled because it lacks a Linux opener fallback.",
+  "example": "Opening a browser in WSL with interop disabled fails on rundll32.exe instead of trying xdg-open.",
+  "fix_example": "if err := exec.Command(\"rundll32.exe\", url).Start(); err != nil { return exec.Command(\"xdg-open\", url).Start() }",
+  "trap": "Windows interop is guaranteed to be enabled in the target environment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/consul",
+    "pr_number": 23739,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bharath-k1999 (NOASSERTION); verbatim comment not stored. Source: https://github.com/hashicorp/consul/pull/23739#discussion_r4247954732 at command/loginutil/browser.go:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

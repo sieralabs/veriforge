@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-leftover-unconditional-import-breaks-version-guard",
+  "bank": "production",
+  "language": "Python",
+  "class": "leftover-unconditional-import-breaks-version-guard",
+  "category": "api-contract",
+  "trigger": "A version-gated fallback import is added while an unconditional import remains.",
+  "guard_missing": "The original top-level import was not removed when adding the version guard.",
+  "root_cause": "Leaving an unconditional top-level import alongside a version-gated import still fails on newer runtimes.",
+  "example": "Adding if sys.version_info < (3, 11): import tomli while leaving top-level import tomli.",
+  "fix_example": "Remove the unconditional top-level import and import the fallback only inside the version guard.",
+  "trap": "Not a bug when the backport package is an unconditional dependency on all versions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schemathesis/schemathesis",
+    "pr_number": 3200,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Stranger6667 (MIT); verbatim comment not stored. Source: https://github.com/schemathesis/schemathesis/pull/3200#discussion_r2455013204 at src/schemathesis/cli/commands/__init__.py:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

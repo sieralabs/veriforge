@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-lookup-passed-without-nil-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "nullable-lookup-passed-without-nil-check",
+  "category": "error-handling",
+  "trigger": "Passing a nullable cache or informer lookup result directly into a helper that dereferences it.",
+  "guard_missing": "Checking the returned pointer for nil before passing it to the readiness helper.",
+  "root_cause": "Passing a nullable informer lookup result directly to isServerReady panics when the pod is missing.",
+  "example": "StatefulSet pod not yet in informer cache returns nil, causing readiness check to panic.",
+  "fix_example": "Check that the looked-up pod pointer is non-nil before calling the readiness helper.",
+  "trap": "The helper function itself checks for nil before dereferencing its argument.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k8ssandra/cass-operator",
+    "pr_number": 982,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rzvoncek (Apache-2.0); verbatim comment not stored. Source: https://github.com/k8ssandra/cass-operator/pull/982#discussion_r4195213756 at pkg/reconciliation/reconcile_racks.go:2156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

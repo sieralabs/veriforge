@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-four-digit-regex-matches-subseconds",
+  "bank": "production",
+  "language": "Python",
+  "class": "unanchored-four-digit-regex-matches-subseconds",
+  "category": "api-contract",
+  "trigger": "Checking for explicit four-digit year using unanchored regex on datetime text",
+  "guard_missing": "Match year boundaries without matching subsecond fractions or numeric timezone offsets",
+  "root_cause": "Unanchored four-digit regex matches subseconds or offsets, falsely assuming explicit year and aborting retry.",
+  "example": "Searching \\d{4} in 'Feb 29 13:06:00.123456' matches fractional seconds as explicit year.",
+  "fix_example": "Remove regex guard or match explicit year boundaries without matching fractional seconds or offsets.",
+  "trap": "Not a bug when input format is pre-validated to contain only date components.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rueckstiess/mtools",
+    "pr_number": 990,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rueckstiess/mtools/pull/990#discussion_r4808132079 at mtools/util/hci.py:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

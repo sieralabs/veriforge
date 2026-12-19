@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonatomic-check-before-map-insert-race",
+  "bank": "production",
+  "language": "Rust",
+  "class": "nonatomic-check-before-map-insert-race",
+  "category": "concurrency",
+  "trigger": "Concurrent writers check map compatibility before acquiring the entry lock to insert.",
+  "guard_missing": "Perform the compatibility check and insertion atomically under the same lock.",
+  "root_cause": "Compatibility check scans map before acquiring entry lock, letting concurrent writers insert incompatible schemas.",
+  "example": "Two initial heartbeats both see no active schema and insert incompatible reports.",
+  "fix_example": "Perform schema compatibility check and map insertion atomically under the same lock.",
+  "trap": "A single writer or external mutex serializes all map insertions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 438,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xiaguan (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/438#discussion_r3826840239 at pegaflow-metaserver/src/store.rs:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

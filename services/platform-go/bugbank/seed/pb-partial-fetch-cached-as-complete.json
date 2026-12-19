@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-fetch-cached-as-complete",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-fetch-cached-as-complete",
+  "category": "data-integrity",
+  "trigger": "A resolver caches composite metadata even when a secondary sub-fetch fails transiently.",
+  "guard_missing": "Missing check that all required sub-fetches succeeded before storing in cache.",
+  "root_cause": "Resolver caches composite metadata with empty SPDXID when secondary license sub-fetch fails transiently.",
+  "example": "Caching repo metadata with an empty license after the license endpoint returns 503.",
+  "fix_example": "Only store metadata in cache when all required sub-fetches succeeded without transient errors.",
+  "trap": "Safe when the secondary field is genuinely absent rather than a transient error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seebom-labs/BOMHort",
+    "pr_number": 772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Daniel-park10 (Apache-2.0); verbatim comment not stored. Source: https://github.com/seebom-labs/BOMHort/pull/772#discussion_r4862100137 at backend/internal/github/resolver.go:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

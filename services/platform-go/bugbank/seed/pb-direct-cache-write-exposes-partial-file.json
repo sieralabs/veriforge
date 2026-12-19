@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-cache-write-exposes-partial-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "direct-cache-write-exposes-partial-file",
+  "category": "data-integrity",
+  "trigger": "A cache writer writes directly to the final cache path instead of a temporary file",
+  "guard_missing": "Missing unique temporary file write followed by atomic rename and failure cleanup",
+  "root_cause": "Writing directly to the final cache path exposes partial files to concurrent readers or future cache hits.",
+  "example": "A failed audio conversion leaves a partial WAV at the cache path for future reads",
+  "fix_example": "Write to a unique temporary sibling file, atomically rename on success, and unlink on failure.",
+  "trap": "Not a bug if the file is exclusively locked or written atomically by the library.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "birdnet-team/BirdNET-Analyzer",
+    "pr_number": 1043,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/birdnet-team/BirdNET-Analyzer/pull/1043#discussion_r4573973314 at birdnet_analyzer/gui/single_file.py:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

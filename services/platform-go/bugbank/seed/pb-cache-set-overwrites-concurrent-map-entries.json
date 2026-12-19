@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-set-overwrites-concurrent-map-entries",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-set-overwrites-concurrent-map-entries",
+  "category": "data-integrity",
+  "trigger": "Each response overwrites the entire shared cache map instead of merging keyed entries.",
+  "guard_missing": "Merge new entries into a bounded or TTL-expiring map by request ID.",
+  "root_cause": "Each `quotes()` call overwrites the entire shared cache map, evicting earlier quotes needed by concurrent `confirm()` calls.",
+  "example": "Concurrent quote requests on a shared client overwrite earlier quotes, breaking subsequent confirmations.",
+  "fix_example": "Merge new quote entries into a bounded or TTL-expiring map keyed by `requestId`.",
+  "trap": "Not a bug if the cache is explicitly single-tenant and last-write-wins.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rango-exchange/rango-sdk",
+    "pr_number": 96,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RyukTheCoder (Apache-2.0); verbatim comment not stored. Source: https://github.com/rango-exchange/rango-sdk/pull/96#discussion_r4307371242 at packages/sdk/src/actions/quotes/helpers.ts:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-child-mount-refetches-errored-query-loop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "child-mount-refetches-errored-query-loop",
+  "category": "ui-state",
+  "trigger": "A shared query errors, mounting a child observer that refetches it on mount",
+  "guard_missing": "No check preventing child observer mount from refetching an already-errored query",
+  "root_cause": "A child observer refetches an errored query on mount, flipping pending true and unmounting itself in a loop.",
+  "example": "Parent renders error state with child component; child mounts, refetches errored query, flips isPending true, unmounting child.",
+  "fix_example": "if (query.isPending && query.errorUpdateCount === 0) return <Loading />;",
+  "trap": "Child observer disables refetchOnMount or parent does not unmount children while pending.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HexamindOrganisation/hexgate",
+    "pr_number": 564,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by victorludvig (MIT); verbatim comment not stored. Source: https://github.com/HexamindOrganisation/hexgate/pull/564#discussion_r4886529786 at platform/dashboard/src/routes/Policies.tsx:361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

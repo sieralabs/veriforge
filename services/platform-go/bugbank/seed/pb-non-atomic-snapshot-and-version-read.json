@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-atomic-snapshot-and-version-read",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-atomic-snapshot-and-version-read",
+  "category": "concurrency",
+  "trigger": "A worker clones shared state and reads its version under separate lock acquisitions.",
+  "guard_missing": "Read both the state snapshot and its version under the same lock.",
+  "root_cause": "Cloning shared state and reading its version under separate locks lets concurrent resets bypass CAS.",
+  "example": "A concurrent reset increments the version in the gap, letting a stale update pass CAS.",
+  "fix_example": "Read both the state snapshot and its version under the same lock.",
+  "trap": "Not a bug when the version is stored inside the immutable snapshot struct.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nervosnetwork/ckb",
+    "pr_number": 5265,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chenyukang (MIT); verbatim comment not stored. Source: https://github.com/nervosnetwork/ckb/pull/5265#discussion_r3543174907 at tx-pool/src/block_assembler/mod.rs:381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

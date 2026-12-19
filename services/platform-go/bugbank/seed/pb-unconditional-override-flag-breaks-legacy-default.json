@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-override-flag-breaks-legacy-default",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-override-flag-breaks-legacy-default",
+  "category": "api-contract",
+  "trigger": "Endpoint unconditionally sets a skip-auto flag even when payload omits fields.",
+  "guard_missing": "Set the override flag only when the request explicitly includes those keys.",
+  "root_cause": "Endpoint unconditionally sets skip-auto flag when payload omits delivery-charge fields, breaking legacy defaults.",
+  "example": "Invoice API sets xpos_skip_auto_delivery_charges even when legacy clients omit delivery fields.",
+  "fix_example": "Set skip-auto flag only when payload explicitly includes delivery-charge keys, preserving legacy defaults.",
+  "trap": "Not a bug if all API callers must supply those fields explicitly.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kodlyft/xpos",
+    "pr_number": 27,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kodlyft/xpos/pull/27#discussion_r3051626370 at xpos/api/invoices.py:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

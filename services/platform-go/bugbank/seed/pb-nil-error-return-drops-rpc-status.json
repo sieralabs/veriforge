@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-error-return-drops-rpc-status",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-error-return-drops-rpc-status",
+  "category": "error-handling",
+  "trigger": "backend returns an application-level gRPC status error over a healthy connection",
+  "guard_missing": "record the gRPC status error on the response context before returning nil",
+  "root_cause": "Returning nil to keep the connection pool healthy drops the backend gRPC status error, turning errors into OK.",
+  "example": "if _, ok := status.FromError(err); ok { return nil }",
+  "fix_example": "Record the gRPC status error on the response context before returning nil: ctx.setErr(err); return nil",
+  "trap": "when the caller inspects a separate response status field already populated",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "easegress-io/easegress",
+    "pr_number": 1518,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xxx7xxxx (Apache-2.0); verbatim comment not stored. Source: https://github.com/easegress-io/easegress/pull/1518#discussion_r3309568135 at pkg/filters/proxies/grpcproxy/pool.go:381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

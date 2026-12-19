@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-consumed-iterable-forwarded-as-empty",
+  "bank": "production",
+  "language": "Python",
+  "class": "consumed-iterable-forwarded-as-empty",
+  "category": "api-contract",
+  "trigger": "Code materializes an iterable field into a list then forwards the original container",
+  "guard_missing": "Write the materialized list back into the forwarded container before sending",
+  "root_cause": "Materializing an iterable field with list() exhausts generators while forwarding the original un-updated container.",
+  "example": "Calling list(params[\"items\"]) exhausts a generator, so forwarding params sends an empty list",
+  "fix_example": "params = {**params, 'items': list(params['items'])}; send(params)",
+  "trap": "The iterable is already a reusable sequence like a list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wandb/weave",
+    "pr_number": 8059,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewtruong (Apache-2.0); verbatim comment not stored. Source: https://github.com/wandb/weave/pull/8059#discussion_r4332406587 at weave/trace_server_bindings/stainless_remote_http_trace_server.py:1174.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

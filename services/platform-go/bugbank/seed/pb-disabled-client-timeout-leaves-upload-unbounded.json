@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disabled-client-timeout-leaves-upload-unbounded",
+  "bank": "production",
+  "language": "Go",
+  "class": "disabled-client-timeout-leaves-upload-unbounded",
+  "category": "resource-lifecycle",
+  "trigger": "Upstream accepts connection but stops reading a large request body.",
+  "guard_missing": "Per-attempt deadline covering connection and upload until response headers arrive.",
+  "root_cause": "Disabling client timeout for streaming leaves request uploads unbounded before headers arrive.",
+  "example": "Disabling Client.Timeout leaves uploads unbounded since ResponseHeaderTimeout starts after write.",
+  "fix_example": "Set context.WithTimeout for uploadTimeout and cancel or disarm after response headers arrive.",
+  "trap": "Request context already carries a caller deadline bounding the upload phase.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go-pixiu",
+    "pr_number": 1111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go-pixiu/pull/1111#discussion_r4908819884 at pkg/filter/llm/proxy/filter.go:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

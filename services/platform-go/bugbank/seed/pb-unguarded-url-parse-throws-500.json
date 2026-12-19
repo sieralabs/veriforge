@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-url-parse-throws-500",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-url-parse-throws-500",
+  "category": "error-handling",
+  "trigger": "An HTTP handler parses a Host header with new URL without catching TypeError.",
+  "guard_missing": "Wrapping URL construction in try/catch to map parse failures to a 400 error.",
+  "root_cause": "Regex allows invalid ports like 99999, causing unguarded new URL to throw TypeError as 500.",
+  "example": "A malformed port like host:99999 passes regex checks but makes new URL throw TypeError.",
+  "fix_example": "Wrap new URL in try/catch and throw a 400 ApiError on parse failure.",
+  "trap": "Upstream framework or middleware already rejects malformed Host headers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TechSquidTV/Cliparr",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TechSquidTV/Cliparr/pull/42#discussion_r3144703794 at apps/server/src/http/requestOrigin.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

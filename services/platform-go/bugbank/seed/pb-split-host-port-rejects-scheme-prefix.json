@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-host-port-rejects-scheme-prefix",
+  "bank": "production",
+  "language": "Go",
+  "class": "split-host-port-rejects-scheme-prefix",
+  "category": "api-contract",
+  "trigger": "Passing a scheme-prefixed address like https://host:port to net.SplitHostPort",
+  "guard_missing": "Strip URL scheme or parse with url.Parse before calling net.SplitHostPort",
+  "root_cause": "Passing a scheme-prefixed URL to net.SplitHostPort fails validation because the scheme adds an extra colon.",
+  "example": "net.SplitHostPort(addr) fails when addr is https://localhost:443 because of the extra colon",
+  "fix_example": "Strip scheme or parse with url.Parse to extract Host before calling net.SplitHostPort.",
+  "trap": "When the address format explicitly forbids URL schemes and only accepts host:port",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oauth2-proxy/oauth2-proxy",
+    "pr_number": 3597,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oauth2-proxy/oauth2-proxy/pull/3597#discussion_r4503678898 at pkg/validation/options.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

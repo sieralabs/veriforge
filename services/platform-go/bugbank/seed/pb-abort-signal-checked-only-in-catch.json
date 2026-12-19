@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abort-signal-checked-only-in-catch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "abort-signal-checked-only-in-catch",
+  "category": "concurrency",
+  "trigger": "AbortSignal is triggered while buffered stream events remain or right as EOF arrives",
+  "guard_missing": "Check signal.throwIfAborted() before yielding each item and after the stream loop",
+  "root_cause": "Checking AbortSignal only in catch misses buffered stream items and concurrent clean EOFs.",
+  "example": "Wrapping a for-await stream loop in try/catch and only checking signal.aborted inside catch",
+  "fix_example": "Call signal?.throwIfAborted() at the top of the stream loop and after the try/catch.",
+  "trap": "The underlying stream reader immediately throws on abort and no buffered items are yielded",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "opensandbox-group/OpenSandbox",
+    "pr_number": 3789,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Pangjiping (Apache-2.0); verbatim comment not stored. Source: https://github.com/opensandbox-group/OpenSandbox/pull/3789#discussion_r4942139992 at sdks/sandbox/javascript/src/adapters/filesystemWatch.ts:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

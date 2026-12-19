@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timestamp-captured-before-lock-acquisition",
+  "bank": "production",
+  "language": "Go",
+  "class": "timestamp-captured-before-lock-acquisition",
+  "category": "concurrency",
+  "trigger": "Two concurrent writers capture timestamps before acquiring the mutex and persist out of order",
+  "guard_missing": "Capture the timestamp only after acquiring the serialization lock",
+  "root_cause": "Capturing time.Now() before acquiring the lock lets concurrent writers persist records out of timestamp order.",
+  "example": "Assigning time.Now() to a record before locking lets another thread acquire the lock and write a later timestamp first",
+  "fix_example": "mu.Lock(); defer mu.Unlock(); now := time.Now(); record.CreatedAt = now",
+  "trap": "When records are ordered by sequence number or timestamp is caller-supplied.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sipeed/picoclaw",
+    "pr_number": 2788,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by afjcjsbx (MIT); verbatim comment not stored. Source: https://github.com/sipeed/picoclaw/pull/2788#discussion_r3197630918 at pkg/memory/jsonl.go:560.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

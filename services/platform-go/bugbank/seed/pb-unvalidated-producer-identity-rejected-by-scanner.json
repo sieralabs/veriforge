@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-producer-identity-rejected-by-scanner",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unvalidated-producer-identity-rejected-by-scanner",
+  "category": "api-contract",
+  "trigger": "Producer writes unvalidated identity metadata that discovery scanner later rejects.",
+  "guard_missing": "Enforce non-empty, single-line, bounded identity validation before launching producer.",
+  "root_cause": "Producer writes unvalidated metadata that scanner rejects, creating undiscoverable orphan processes.",
+  "example": "Monitor launches with multiline or oversized session ID that discovery silently skips.",
+  "fix_example": "Validate non-empty, single-line, bounded identity fields before launching the producer.",
+  "trap": "Producer launch and discovery scanner share the same identity validation function.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/447#discussion_r4415916532 at src-tauri/crates/berd-monitor/src/main.rs:613.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

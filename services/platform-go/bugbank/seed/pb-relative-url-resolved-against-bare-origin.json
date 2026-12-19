@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relative-url-resolved-against-bare-origin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relative-url-resolved-against-bare-origin",
+  "category": "api-contract",
+  "trigger": "Resolving a relative URL against event.origin instead of the full base URL with path",
+  "guard_missing": "No base path preserved when constructing URL from relative path",
+  "root_cause": "Resolving a document-relative URL against `event.origin` drops the host subpath and resolves against root.",
+  "example": "new URL(\"./x\", event.origin) drops the host subpath and resolves against the root",
+  "fix_example": "new URL(value, hostDocumentUrl).href // resolve against full host URL, not bare origin",
+  "trap": "Relative URLs are always intended to resolve against the origin root",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6467#discussion_r4965852445 at webui/src/lib/embeddedContext.ts:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

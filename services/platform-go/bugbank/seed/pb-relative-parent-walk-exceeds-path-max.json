@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relative-parent-walk-exceeds-path-max",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relative-parent-walk-exceeds-path-max",
+  "category": "api-contract",
+  "trigger": "Walking ancestors by prepending parent-directory segments into a growing relative path.",
+  "guard_missing": "Walk step-by-step from current directory or bound path length before stat.",
+  "root_cause": "Prepending parent segments into a growing relative path exceeds OS path-length limits on deep trees.",
+  "example": "Prepending \"../\" in a 1,400-level tree exceeds PATH_MAX and fails with ENAMETOOLONG.",
+  "fix_example": "Walk ancestor directories step-by-step using resolved paths or bounded segments instead of growing ../.. strings.",
+  "trap": "Directory depth is bounded well below OS path-length limits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/servers",
+    "pr_number": 5896,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/servers/pull/5896#discussion_r4868107563 at src/filesystem/pinned-directory.ts:269.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

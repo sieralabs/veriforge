@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typed-wire-struct-drops-partial-event",
+  "bank": "production",
+  "language": "Rust",
+  "class": "typed-wire-struct-drops-partial-event",
+  "category": "api-contract",
+  "trigger": "Deserializing a whole event struct with typed fields and discarding errors drops valid fields.",
+  "guard_missing": "Use per-field lenient deserialization or log when unexpected field types fail.",
+  "root_cause": "Deserializing an entire SSE event into a strictly typed struct drops valid fields on any mismatch.",
+  "example": "JSON stream event with unexpected field type causes .ok() to drop the entire event.",
+  "fix_example": "Deserialize optional fields leniently per field and log skipped payloads instead of silently dropping events.",
+  "trap": "Strict schema conformance is required and partial events must be rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorlakeai/tensorlake",
+    "pr_number": 1025,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by calavera (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorlakeai/tensorlake/pull/1025#discussion_r4234743485 at crates/cli/src/commands/sbx/exec.rs:1008.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

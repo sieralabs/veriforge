@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-inside-traversal-skipped-for-empty-input",
+  "bank": "production",
+  "language": "Rust",
+  "class": "validation-inside-traversal-skipped-for-empty-input",
+  "category": "api-contract",
+  "trigger": "Argument validation lives inside traversal that empty/uninitialized structure never enters",
+  "guard_missing": "Validate range arguments before descending into the structure",
+  "root_cause": "Placing argument validation inside tree traversal skips documented checks when structure is empty.",
+  "example": "BTreeMap::range skips documented panics for inverted ranges when the root node is unallocated",
+  "fix_example": "if start > end { panic(\"invalid range\"); } if self.root.is_none() { return Empty; }",
+  "trap": "When documented behavior explicitly exempts the empty case",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-lang/rust",
+    "pr_number": 167667,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Darksonn (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-lang/rust/pull/167667#discussion_r4943514531 at library/alloc/src/collections/btree/map.rs:1428.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

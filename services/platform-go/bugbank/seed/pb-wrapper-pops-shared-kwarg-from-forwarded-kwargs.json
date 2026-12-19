@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-pops-shared-kwarg-from-forwarded-kwargs",
+  "bank": "production",
+  "language": "Python",
+  "class": "wrapper-pops-shared-kwarg-from-forwarded-kwargs",
+  "category": "api-contract",
+  "trigger": "A wrapper pops a common keyword argument like timeout from **kwargs before forwarding.",
+  "guard_missing": "Use a distinct wrapper-only parameter name or forward the value to the wrapped callee.",
+  "root_cause": "Wrapper pops shared keyword argument like timeout from **kwargs, preventing callers from forwarding it to",
+  "example": "kwargs.pop('timeout', 600) consumes the timeout option so callers can no longer pass it to ChatOpenAI.",
+  "fix_example": "Use a distinct wrapper parameter name or forward the popped value to both wrapper and",
+  "trap": "Not a bug if the wrapped callee does not accept that keyword argument.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenPipe/ART",
+    "pr_number": 673,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenPipe/ART/pull/673#discussion_r3209643125 at src/art/langgraph/llm_wrapper.py:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

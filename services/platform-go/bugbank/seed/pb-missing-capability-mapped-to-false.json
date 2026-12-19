@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-capability-mapped-to-false",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-capability-mapped-to-false",
+  "category": "api-contract",
+  "trigger": "Absent or unknown capability value coerces to definite false instead of undefined.",
+  "guard_missing": "Return undefined when underlying connection type is missing or unknown.",
+  "root_cause": "Missing connection.type coerces to false instead of undefined, turning unknown into inexpensive signal.",
+  "example": "Reporting expensive=false when connection.type is unavailable turns missing reading into inexpensive signal.",
+  "fix_example": "Return undefined for networkExpensive when connection.type is absent or unknown; emit booleans for known types.",
+  "trap": "Not a bug when false is the documented default for unknown capabilities.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "livekit/client-sdk-js",
+    "pr_number": 2109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xianshijing-lk (Apache-2.0); verbatim comment not stored. Source: https://github.com/livekit/client-sdk-js/pull/2109#discussion_r4934421185 at src/telemetry/device.ts:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

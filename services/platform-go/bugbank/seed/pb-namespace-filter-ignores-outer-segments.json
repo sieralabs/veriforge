@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-namespace-filter-ignores-outer-segments",
+  "bank": "production",
+  "language": "Rust",
+  "class": "namespace-filter-ignores-outer-segments",
+  "category": "data-integrity",
+  "trigger": "Qualified reference resolution checks only the immediately preceding namespace segment",
+  "guard_missing": "Missing check for outer namespace segments in qualified path",
+  "root_cause": "Qualified reference resolution checks only the immediately preceding namespace segment, mislinking to local classes with matching inner names.",
+  "example": "Resolving A::B::C checks only B, linking to local B::C instead of A::B::C",
+  "fix_example": "Track all outer namespace segments and require target files to declare every segment.",
+  "trap": "Not a bug when the language or codebase only has flat single-level namespaces.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BridgLabs/opencodereview",
+    "pr_number": 105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bpinheiroms (NOASSERTION); verbatim comment not stored. Source: https://github.com/BridgLabs/opencodereview/pull/105#discussion_r4592858653 at backend/src/indexer/ruby.rs:661.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

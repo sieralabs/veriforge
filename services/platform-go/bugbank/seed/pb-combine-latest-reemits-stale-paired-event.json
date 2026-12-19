@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-combine-latest-reemits-stale-paired-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "combine-latest-reemits-stale-paired-event",
+  "category": "concurrency",
+  "trigger": "combineLatest pairs a changing key stream with an event stream",
+  "guard_missing": "switchMap on the key stream to discard previous key events",
+  "root_cause": "combineLatest pairs a new key emission with the previous key latest event, re-emitting stale paired events.",
+  "example": "combineLatest([id$, update$]) re-emits the previous id's last update whenever id$ changes.",
+  "fix_example": "Use switchMap on the key stream to subscribe to the event stream, discarding prior emissions.",
+  "trap": "Not a bug when both streams represent independent current state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ffxiv-teamcraft/ffxiv-teamcraft",
+    "pr_number": 1840,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Supamiu (MIT); verbatim comment not stored. Source: https://github.com/ffxiv-teamcraft/ffxiv-teamcraft/pull/1840#discussion_r574384286 at apps/client/src/app/core/electron/packet-capture-tracker.service.ts:354.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

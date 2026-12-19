@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-union-with-unknown-widens-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "union-with-unknown-widens-type",
+  "category": "api-contract",
+  "trigger": "Adding unknown to a TypeScript union type collapses the entire union to unknown.",
+  "guard_missing": "Remove unknown from the union so callers are constrained to the intended types.",
+  "root_cause": "Adding unknown to a TypeScript union collapses the entire parameter type to unknown, defeating static type checking.",
+  "example": "Typing a parameter as string | number | Date | unknown allows arbitrary objects.",
+  "fix_example": "convertTime?: (value: string | number | Date | undefined) => string",
+  "trap": "Not a bug if the implementation genuinely accepts and narrows any arbitrary runtime value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "influxdata/influxdb-client-js",
+    "pr_number": 328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MicahZoltu (MIT); verbatim comment not stored. Source: https://github.com/influxdata/influxdb-client-js/pull/328#discussion_r611197561 at packages/core/src/Point.ts:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scroll-anchor-chases-unclamped-offset",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scroll-anchor-chases-unclamped-offset",
+  "category": "ui-state",
+  "trigger": "Anchoring scroll to a requested offset when initial scrollTop was clamped near document end.",
+  "guard_missing": "Record the actual achieved offset after clamping instead of the requested offset.",
+  "root_cause": "Chasing the requested offset after an initially clamped scroll jumps the element when content expands.",
+  "example": "Expanding content below a clamped heading causes resize observer to scroll to unreachable offset.",
+  "fix_example": "Preserve the achieved scroll offset after initial clamping instead of chasing the unclamped target.",
+  "trap": "Not a bug when the element should move to exact offset once space grows.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/mo",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/mo/pull/313#discussion_r4334837648 at internal/frontend/src/utils/scrollAnchor.ts:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

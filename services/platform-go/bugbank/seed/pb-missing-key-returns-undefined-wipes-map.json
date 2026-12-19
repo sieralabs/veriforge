@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-key-returns-undefined-wipes-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-key-returns-undefined-wipes-map",
+  "category": "data-integrity",
+  "trigger": "Helper deleting one key returns undefined when absent, and caller assigns result to map",
+  "guard_missing": "Return the original map unchanged when the target key is not present",
+  "root_cause": "Returning undefined when !(key in current) causes the caller to overwrite and wipe the entire state map.",
+  "example": "if (!(key in map)) return undefined; state.map = cleared;",
+  "fix_example": "if (current === undefined || !(key in current)) return current",
+  "trap": "Caller checks for undefined before overwriting the state map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "liguobao/ds-harness-remote",
+    "pr_number": 939,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dreamfarer-space (MIT); verbatim comment not stored. Source: https://github.com/liguobao/ds-harness-remote/pull/939#discussion_r4898470071 at packages/app-core/src/state/connection-actions.ts:257.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

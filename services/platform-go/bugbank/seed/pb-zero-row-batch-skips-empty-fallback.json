@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-row-batch-skips-empty-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "zero-row-batch-skips-empty-fallback",
+  "category": "data-integrity",
+  "trigger": "Streamed aggregation receives a zero-row batch that initializes accumulator state",
+  "guard_missing": "Check for zero total rows before skipping the empty-input aggregate fallback",
+  "root_cause": "A zero-row batch initializes accumulator state, bypassing empty-input fallback and returning undefined instead of defaults.",
+  "example": "Aggregating count/sum over a stream with one 0-row batch returns undefineds instead of 0/null defaults.",
+  "fix_example": "if (totalRows === 0) return { count: 0, sum: null };",
+  "trap": "When empty batches are filtered out before initializing aggregation state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 10641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by effect-bot (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/10641#discussion_r4574989690 at packages/effect/src/dataframe/internal/stream.ts:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

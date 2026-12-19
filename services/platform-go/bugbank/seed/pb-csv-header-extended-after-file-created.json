@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-csv-header-extended-after-file-created",
+  "bank": "production",
+  "language": "Python",
+  "class": "csv-header-extended-after-file-created",
+  "category": "data-integrity",
+  "trigger": "Appending new columns to in-memory CSV headers after the header row was already written",
+  "guard_missing": "No check preventing header mutation or rewriting the CSV file when columns change",
+  "root_cause": "Extending in-memory CSV headers after the header row is written appends misaligned rows under stale column names.",
+  "example": "First call writes header A,B; second call adds column C in memory and appends misaligned rows",
+  "fix_example": "if file_exists(path): keep_existing_schema() else: write_header(headers)",
+  "trap": "Not a bug if the file is rewritten from scratch or headers are fixed upfront",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/sentence-transformers",
+    "pr_number": 3962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jokasa7 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/sentence-transformers/pull/3962#discussion_r3888213574 at sentence_transformers/sentence_transformer/evaluation/information_retrieval.py:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-after-guest-mutated-shared-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fallback-after-guest-mutated-shared-state",
+  "category": "data-integrity",
+  "trigger": "A host falls back to a default path after untrusted guest code trapped mid-execution.",
+  "guard_missing": "Shared state mutated by the guest before trapping is not rolled back or isolated.",
+  "root_cause": "Trapping after guest code starts falls back to OpenType while keeping guest-mutated buffer state.",
+  "example": "A WASM start function reverses buffer clusters before trapping, and OpenType fallback keeps them.",
+  "fix_example": "Fall back only on pre-execution link/export checks; return an error if guest execution traps.",
+  "trap": "Not a bug when guest execution is transactional or operates on a disposable copy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harfbuzz/harfrust",
+    "pr_number": 654,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by behdad (MIT); verbatim comment not stored. Source: https://github.com/harfbuzz/harfrust/pull/654#discussion_r4686614495 at harfrust/src/wasm/mod.rs:284.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lowercase-capability-fails-psa-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "lowercase-capability-fails-psa-check",
+  "category": "api-contract",
+  "trigger": "Kubernetes SecurityContext drops capability all in lowercase instead of uppercase ALL",
+  "guard_missing": "Use uppercase ALL in Capabilities.Drop to satisfy Kubernetes Pod Security Admission",
+  "root_cause": "Kubernetes Pod Security Admission restricted policy requires uppercase ALL in Capabilities.Drop and rejects lowercase all.",
+  "example": "Setting Drop: []corev1.Capability{\"all\"} fails restricted Pod Security Admission policy validation",
+  "fix_example": "Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{\"ALL\"}}",
+  "trap": "The target cluster does not enforce Pod Security Admission restricted checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "knative-extensions/eventing-rabbitmq",
+    "pr_number": 954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matzew (Apache-2.0); verbatim comment not stored. Source: https://github.com/knative-extensions/eventing-rabbitmq/pull/954#discussion_r1003456924 at pkg/reconciler/broker/resources/dispatcher.go:185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

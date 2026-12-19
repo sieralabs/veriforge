@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dimension-check-misses-intervening-invalidation",
+  "bank": "production",
+  "language": "Go",
+  "class": "dimension-check-misses-intervening-invalidation",
+  "category": "ui-state",
+  "trigger": "State invalidates and returns to matching dimensions during an async query",
+  "guard_missing": "Compare a monotonic generation counter instead of only start and end dimensions",
+  "root_cause": "Comparing only start and end dimensions clears the stale flag after an intervening shrink-and-grow resize.",
+  "example": "Clearing stale flag when before and after sizes match misses an intervening resize",
+  "fix_example": "gen := state.gen; res := query(); if state.gen == gen { state.stale = false }",
+  "trap": "Invalidation cannot occur without changing the final dimensions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "junegunn/fzf",
+    "pr_number": 4981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/junegunn/fzf/pull/4981#discussion_r4897484891 at src/tui/light.go:1333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

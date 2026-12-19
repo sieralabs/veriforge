@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expect-lint-exceeds-cargo-min-version",
+  "bank": "production",
+  "language": "Rust",
+  "class": "expect-lint-exceeds-cargo-min-version",
+  "category": "api-contract",
+  "trigger": "Code uses `#[expect(deprecated)]` on an item deprecated newer than Cargo.toml minimum version.",
+  "guard_missing": "Bump Cargo.toml minimum dependency version to the version introducing the deprecation.",
+  "root_cause": "Using `#[expect(deprecated)]` for newer deprecations fails builds against older allowed `Cargo.toml` versions.",
+  "example": "Building with `-D warnings` against older 0.23.x fails with `unfulfilled_lint_expectations`.",
+  "fix_example": "Bump minimum dependency version in `Cargo.toml` to the version that introduced the deprecation.",
+  "trap": "Not a bug when `Cargo.toml` or `Cargo.lock` pins the deprecating version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "carverauto/longshore",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mfreeman451 (Apache-2.0); verbatim comment not stored. Source: https://github.com/carverauto/longshore/pull/83#discussion_r4831946705 at crates/longshore_tls/src/handshake/setup.rs:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

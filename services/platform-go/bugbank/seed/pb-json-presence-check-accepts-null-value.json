@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-presence-check-accepts-null-value",
+  "bank": "production",
+  "language": "Rust",
+  "class": "json-presence-check-accepts-null-value",
+  "category": "api-contract",
+  "trigger": "A JSON object contains required evidence keys set to explicit null values",
+  "guard_missing": "Presence check only tests key existence without rejecting JSON null values",
+  "root_cause": "Checking map key existence treats explicit JSON `null` as present while typed getters map it to `None`.",
+  "example": "obj.get(\"field\").is_some() passes for {\"field\": null}, while typed getter treats null as None",
+  "fix_example": "Check !matches!(obj.get(key), None | Some(Value::Null)) instead of is_some().",
+  "trap": "When explicit JSON null is semantically valid and handled identically to a present value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/zerocopy",
+    "pr_number": 4647,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshlf (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/zerocopy/pull/4647#discussion_r4743667218 at anneal/trusted/cargo-anneal/src/core/inspect/schema.rs:1361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

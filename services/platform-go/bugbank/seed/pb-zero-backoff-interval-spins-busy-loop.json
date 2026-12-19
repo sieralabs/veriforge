@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-backoff-interval-spins-busy-loop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-backoff-interval-spins-busy-loop",
+  "category": "concurrency",
+  "trigger": "Zero initial backoff interval is doubled in retry loop without a minimum floor",
+  "guard_missing": "No non-zero floor applied to timer interval before sleep_until",
+  "root_cause": "Doubling a zero backoff interval stays zero, causing sleep_until to return immediately in a busy loop.",
+  "example": "interval = 0; next = now + interval; interval = (interval * 2).min(max) spins forever",
+  "fix_example": "Apply a non-zero minimum floor to the timer interval before calling sleep_until.",
+  "trap": "When zero interval means run once without retry or is rejected at config validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6695#discussion_r3991437655 at linera-core/src/client/chain_client/mod.rs:3307.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

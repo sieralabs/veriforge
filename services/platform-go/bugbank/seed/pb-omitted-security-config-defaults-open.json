@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-security-config-defaults-open",
+  "bank": "production",
+  "language": "Python",
+  "class": "omitted-security-config-defaults-open",
+  "category": "security",
+  "trigger": "Partial security config omits a sensitive operation and defaults to False.",
+  "guard_missing": "Default omitted sensitive operations to require approval when policy is configured.",
+  "root_cause": "Defaulting omitted execute key to False disables shell approval.",
+  "example": "Defaulting interrupt_on.get(\"execute\") to False lets shell commands run unattended.",
+  "fix_example": "Default omitted sensitive operations to require approval whenever any policy is configured.",
+  "trap": "Safe when operation is intentionally opt-in and documented unsafe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/123#discussion_r3324816901 at pydantic_deep/agent.py:607.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

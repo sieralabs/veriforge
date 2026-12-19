@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-table-entry-unauthenticated-against-block",
+  "bank": "production",
+  "language": "Rust",
+  "class": "table-entry-unauthenticated-against-block",
+  "category": "data-integrity",
+  "trigger": "Table builder validates entry metadata without checking referenced block header",
+  "guard_missing": "Open referenced block and verify header matches entry fields",
+  "root_cause": "Table builder validates entry metadata without opening referenced blocks to verify matching headers.",
+  "example": "A copied entry with a modified kind or nonexistent digest is accepted into the published table.",
+  "fix_example": "Open each referenced block and verify its header matches the table entry fields.",
+  "trap": "Not a bug when an earlier pipeline stage already authenticated every block header.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2076#discussion_r4731303979 at crates/storage/src/checkpoint_block_publication.rs:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

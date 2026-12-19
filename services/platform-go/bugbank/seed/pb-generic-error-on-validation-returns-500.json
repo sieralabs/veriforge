@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-error-on-validation-returns-500",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "generic-error-on-validation-returns-500",
+  "category": "api-contract",
+  "trigger": "Throwing a generic Error for missing or invalid request parameters in an HTTP controller.",
+  "guard_missing": "Throw an HTTP client-error exception like BadRequestException mapped to 4xx.",
+  "root_cause": "Throwing a generic Error for missing parameters in an HTTP controller surfaces as 500 instead of 400.",
+  "example": "Omitting a required body field throws Error, returning 500 instead of 400.",
+  "fix_example": "Throw BadRequestException instead of Error when required request parameters are missing or invalid.",
+  "trap": "A global exception filter maps generic Error validation messages to 400.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JoeRegnier/retiree-plan",
+    "pr_number": 41,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JoeRegnier/retiree-plan/pull/41#discussion_r2972650873 at apps/api/src/brokerage/brokerage.controller.ts:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

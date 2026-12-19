@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cached-state-not-reset-on-refit",
+  "bank": "production",
+  "language": "Python",
+  "class": "stale-cached-state-not-reset-on-refit",
+  "category": "data-integrity",
+  "trigger": "Cached derived attribute is not cleared when model is refit on new data",
+  "guard_missing": "Reset derived cached attributes to None at the start of every fit() call",
+  "root_cause": "user_frequencies is not cleared at the start of fit(), leaving stale data from a prior fit that causes KeyError.",
+  "example": "user_frequencies from a prior fit remains populated, raising KeyError when refitting on fewer users.",
+  "fix_example": "Reset derived cached attributes (self.user_frequencies = None) unconditionally at the start of every fit() call.",
+  "trap": "Derived attributes are always recomputed unconditionally during fit().",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "recommenders-team/recommenders",
+    "pr_number": 2437,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by miguelgfierro (MIT); verbatim comment not stored. Source: https://github.com/recommenders-team/recommenders/pull/2437#discussion_r4898854393 at recommenders/models/sar/sar_singlenode.py:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

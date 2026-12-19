@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-header-timeout-omits-body-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "response-header-timeout-omits-body-read",
+  "category": "resource-lifecycle",
+  "trigger": "HTTP transport sets ResponseHeaderTimeout without a request deadline or body-read idle timeout.",
+  "guard_missing": "Per-chunk idle timeout or overall request deadline covering the response body stream.",
+  "root_cause": "ResponseHeaderTimeout only bounds header arrival, leaving streaming body reads blocked when the server stalls.",
+  "example": "Server sends headers then stalls mid-body, hanging the client Read call indefinitely.",
+  "fix_example": "Reset a watchdog timer on each read chunk to cancel the context when no bytes arrive.",
+  "trap": "Caller passes a context deadline or wraps body reads with an idle timer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CryptoLabInc/rune",
+    "pr_number": 155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by couragehong (Apache-2.0); verbatim comment not stored. Source: https://github.com/CryptoLabInc/rune/pull/155#discussion_r3353848970 at internal/bootstrap/download.go:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

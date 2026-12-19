@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-presence-check-allows-missing-payload",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inverted-presence-check-allows-missing-payload",
+  "category": "api-contract",
+  "trigger": "Validation rejects command mode only when its required payload is present",
+  "guard_missing": "Missing negation so mode is rejected when payload is absent",
+  "root_cause": "Checking `is_some()` instead of `is_none()` inverts validation and allows an action mode without its required payload.",
+  "example": "Checking is_some() instead of is_none() lets an approval action without payload route live.",
+  "fix_example": "Reject the command when the action mode is set and its required payload is `None`.",
+  "trap": "Not a bug when the intent is specifically to forbid that payload combination.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wardian-app/Wardian",
+    "pr_number": 356,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wardian-app/Wardian/pull/356#discussion_r3292279859 at src-tauri/src/control.rs:844.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

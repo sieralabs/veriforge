@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-parse-bom-strip-breaks-quoted-header",
+  "bank": "production",
+  "language": "Go",
+  "class": "post-parse-bom-strip-breaks-quoted-header",
+  "category": "api-contract",
+  "trigger": "Input starts with UTF-8 BOM before a quoted first CSV header",
+  "guard_missing": "Strip BOM bytes from raw input before passing it to the CSV parser",
+  "root_cause": "Stripping UTF-8 BOM after CSV parsing fails when BOM precedes an opening quote on the first header.",
+  "example": "Trimming BOM from parsed headers[0] fails when BOM precedes opening quote",
+  "fix_example": "csv.NewReader(bytes.NewReader(bytes.TrimPrefix(content, []byte(\"\\xef\\xbb\\xbf\")))) before parsing.",
+  "trap": "Input is guaranteed BOM-free or BOM is stripped prior to parsing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vllm-project/semantic-router",
+    "pr_number": 9022,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by guan404ming (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/semantic-router/pull/9022#discussion_r4939972071 at src/semantic-router/pkg/vectorstore/parser.go:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

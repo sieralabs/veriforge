@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-watcher-misses-retargeted-updates",
+  "bank": "production",
+  "language": "Go",
+  "class": "symlink-watcher-misses-retargeted-updates",
+  "category": "data-integrity",
+  "trigger": "Watched symlinked file is repointed to a new target or lives in a",
+  "guard_missing": "File watcher fails to track canonical parent directory or refresh resolved symlink targets on",
+  "root_cause": "Resolving symlink targets only at startup misses events under canonical parent directories or after",
+  "example": "Resolve watched symlink targets only at startup; repointing symlink to new config file misses",
+  "fix_example": "Watch canonical parent directories, refresh resolved symlink targets on reload, and continue on add",
+  "trap": "Watched paths are regular files without symlinks or watcher re-resolves targets on every event",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "googleapis/mcp-toolbox",
+    "pr_number": 4818,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wangauone (Apache-2.0); verbatim comment not stored. Source: https://github.com/googleapis/mcp-toolbox/pull/4818#discussion_r4955006788 at cmd/root.go:442.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

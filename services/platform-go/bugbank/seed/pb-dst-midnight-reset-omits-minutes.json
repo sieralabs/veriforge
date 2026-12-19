@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dst-midnight-reset-omits-minutes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dst-midnight-reset-omits-minutes",
+  "category": "api-contract",
+  "trigger": "Date stepping crosses a timezone transition that shifts midnight to a nonzero minute",
+  "guard_missing": "Resetting hours, minutes, seconds, and milliseconds to zero instead of only hours",
+  "root_cause": "Resetting only hours after a non-hour DST transition leaves nonzero minutes on all subsequent stepped days.",
+  "example": "date.setHours(0) after a 00:15 DST transition leaves subsequent days at 00:15",
+  "fix_example": "date.setHours(0, 0, 0, 0)",
+  "trap": "Timezone transitions only ever shift by whole hours",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/echarts",
+    "pr_number": 21832,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TARUNTEjjjj (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/echarts/pull/21832#discussion_r4604451739 at src/scale/Time.ts:516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

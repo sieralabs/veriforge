@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-config-write-breaks-subsequent-load",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-config-write-breaks-subsequent-load",
+  "category": "data-integrity",
+  "trigger": "A config setter persists an unvalidated or unnormalized field value to disk.",
+  "guard_missing": "Apply the same validation used by the loader before persisting values.",
+  "root_cause": "Persisting an unvalidated scheme string allows invalid values that break subsequent Load calls.",
+  "example": "SetDomain writes an invalid scheme string directly, causing subsequent Load() calls to fail.",
+  "fix_example": "normalized, err := parseScheme(scheme); if err != nil { return err }; sections[domain]['scheme'] = normalized",
+  "trap": "Safe when the loader accepts any string or inputs are pre-validated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "git-pkgs/forge",
+    "pr_number": 147,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/git-pkgs/forge/pull/147#discussion_r3760167951 at internal/config/config.go:385.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

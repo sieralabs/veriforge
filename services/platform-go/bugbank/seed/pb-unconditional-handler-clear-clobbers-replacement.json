@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-handler-clear-clobbers-replacement",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-handler-clear-clobbers-replacement",
+  "category": "concurrency",
+  "trigger": "Timeout cleanup nulls socket event handlers after concurrent close() replaced them",
+  "guard_missing": "Compare handler reference identity before nulling (if socket.onclose === ownHandler)",
+  "root_cause": "Timeout cleanup unconditionally nulls socket handlers, erasing a replacement handler installed by a concurrent close() call and hanging its promise.",
+  "example": "Unconditionally setting socket.onclose = null on timeout removes close()'s resolver and hangs its promise",
+  "fix_example": "if (socket.onclose === ownOnClose) socket.onclose = null;",
+  "trap": "When no other code path replaces the socket's event handlers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-js",
+    "pr_number": 15027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by osama-rizk (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-js/pull/15027#discussion_r4709523170 at packages/api-graphql/src/Providers/AWSWebSocketProvider/index.ts:1097.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

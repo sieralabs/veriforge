@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-session-published-before-proxy-ready",
+  "bank": "production",
+  "language": "Go",
+  "class": "session-published-before-proxy-ready",
+  "category": "concurrency",
+  "trigger": "session is stored in active map before its proxy listener is started",
+  "guard_missing": "missing startup completion before publishing session to concurrent lookup map",
+  "root_cause": "Storing a session in the concurrent map before starting its proxy listener lets concurrent callers observe an unready session.",
+  "example": "HandleWebSocket stores session before StartDockerProxy, causing concurrent requests to see empty proxy addr",
+  "fix_example": "Start the proxy listener first and publish the session to the map only after StartDockerProxy() succeeds.",
+  "trap": "not a bug if proxy listener is started before storing or callers retry",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "StyxWorks/charon",
+    "pr_number": 1031,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/StyxWorks/charon/pull/1031#discussion_r3268985647 at backend/internal/orthrus/server.go:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

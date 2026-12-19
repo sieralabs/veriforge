@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-concat-matches-bare-affix",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-concat-matches-bare-affix",
+  "category": "api-contract",
+  "trigger": "An optional name is concatenated with a prefix or suffix before matching filenames",
+  "guard_missing": "Non-empty check on the name before building affix patterns",
+  "root_cause": "Concatenating an unchecked empty name with a prefix or suffix matches unintended bare affix filenames.",
+  "example": "Empty name produces Prefix. or .Suffix and matches unintended files",
+  "fix_example": "if name != \"\" { /* compare prefixed and suffixed filenames */ }",
+  "trap": "When the name is validated non-empty before reaching the matcher.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeabur/zbpack",
+    "pr_number": 480,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/zeabur/zbpack/pull/480#discussion_r2302809937 at internal/dockerfile/finder.go:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

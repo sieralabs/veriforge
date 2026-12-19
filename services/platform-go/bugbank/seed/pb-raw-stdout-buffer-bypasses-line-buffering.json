@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-stdout-buffer-bypasses-line-buffering",
+  "bank": "production",
+  "language": "Python",
+  "class": "raw-stdout-buffer-bypasses-line-buffering",
+  "category": "api-contract",
+  "trigger": "Writing to sys.stdout.buffer via a wrapper bypasses TextIOWrapper line buffering",
+  "guard_missing": "Explicitly flush the wrapped stream or sys.stdout.buffer after writing",
+  "root_cause": "Wrapping sys.stdout.buffer with codecs.getwriter bypasses TextIOWrapper line buffering, leaving CSV output buffered until exit or flush.",
+  "example": "Wrapping sys.stdout.buffer with codecs.getwriter('utf-8') leaves CSV rows buffered until process exit",
+  "fix_example": "Flush the wrapped stream or sys.stdout.buffer immediately after writing.",
+  "trap": "Not a bug if the caller flushes the underlying buffer immediately after writing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kaggle/kaggle-cli",
+    "pr_number": 1274,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevemessick (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kaggle/kaggle-cli/pull/1274#discussion_r4949118245 at src/kaggle/api/kaggle_api_extended.py:9536.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-nonatomic-allow-record-budget-cap-overrun",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonatomic-allow-record-budget-cap-overrun",
+  "category": "concurrency",
+  "trigger": "Budget guard checks Allow() before an API call and records spend separately in Record() after",
+  "guard_missing": "Atomically Reserve() a conservative upper bound under lock, then Settle()/Release() after",
+  "root_cause": "Separate Allow/Record calls let concurrent requests and optimistic estimates overrun the hard cap.",
+  "example": "if !guard.Allow(est) { return err }; resp := call(); guard.Record(resp.Tokens)",
+  "fix_example": "res, err := guard.Reserve(upperBound); defer res.Release(); resp := call(); res.Settle(actual)",
+  "trap": "Spend is reserved atomically under lock before dispatch and reconciled with actual usage",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-5eb2ca45090069de0c4506c4: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 187,
+    "commit_sha": "diff-d815a41bc9e5708f"
+  }
+}

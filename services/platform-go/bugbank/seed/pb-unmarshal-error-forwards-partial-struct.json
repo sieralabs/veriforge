@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmarshal-error-forwards-partial-struct",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmarshal-error-forwards-partial-struct",
+  "category": "error-handling",
+  "trigger": "Unmarshaling an event payload fails, but the zero/partial struct is still forwarded downstream",
+  "guard_missing": "Drop the event or return early when unmarshaling fails",
+  "root_cause": "Logging an unmarshal error without returning early forwards a mostly empty struct downstream, causing ghost entries or failed matching.",
+  "example": "json.Unmarshal error is logged but empty api.Domain is sent to informer as Deleted event",
+  "fix_example": "Return early or drop the event when unmarshaling fails instead of forwarding the partial struct.",
+  "trap": "Downstream consumer explicitly handles partial or uninitialized structs on error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubevirt/kubevirt",
+    "pr_number": 19383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fossedihelm (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubevirt/kubevirt/pull/19383#discussion_r4948017260 at pkg/virt-handler/notify-manager/notifyv2-manager.go:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rounding-key-breaks-fractional-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "rounding-key-breaks-fractional-lookup",
+  "category": "api-contract",
+  "trigger": "Rounding a numeric timestamp or coordinate before looking up an unrounded fractional key.",
+  "guard_missing": "Preserve fractional numeric values without rounding when keys are not integer-quantized.",
+  "root_cause": "Rounding numeric keys with Math.round turns fractional values into integers that miss unrounded index entries.",
+  "example": "Applying Math.round to a sub-second timestamp turns 100.5 into 101, missing the 100.5 entry.",
+  "fix_example": "Pass numeric keys through unchanged (typeof t === 'number' ? t : convert(t)), converting only non-numeric inputs.",
+  "trap": "The target index or map itself integer-quantizes all keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tradingview/lightweight-charts",
+    "pr_number": 2161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SlicedSilver (Apache-2.0); verbatim comment not stored. Source: https://github.com/tradingview/lightweight-charts/pull/2161#discussion_r4231843535 at packages/lwc-plugin-session-highlighting/src/highlights.ts:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

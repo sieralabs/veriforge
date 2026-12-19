@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timegm-timetuple-ignores-timezone-offset",
+  "bank": "production",
+  "language": "Python",
+  "class": "timegm-timetuple-ignores-timezone-offset",
+  "category": "api-contract",
+  "trigger": "Calling calendar.timegm on dt.timetuple() ignores timezone offset of aware datetimes.",
+  "guard_missing": "Call dt.utctimetuple() or dt.timestamp() so aware datetimes normalize to UTC.",
+  "root_cause": "timetuple() drops timezone offsets on aware datetimes, causing calendar.timegm() to miscompute UTC timestamps.",
+  "example": "calendar.timegm(parsedate_to_datetime(header).timetuple()) shifts non-GMT timestamps by the offset.",
+  "fix_example": "Call dt.utctimetuple() or dt.timestamp() on aware datetimes before converting to Unix timestamp.",
+  "trap": "Not a bug when datetime is guaranteed to be naive UTC or GMT.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mapproxy/mapproxy",
+    "pr_number": 1424,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mapproxy/mapproxy/pull/1424#discussion_r3569082179 at mapproxy/cache/s3.py:139.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

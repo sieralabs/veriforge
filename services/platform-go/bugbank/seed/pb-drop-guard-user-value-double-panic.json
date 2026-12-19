@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-guard-user-value-double-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-guard-user-value-double-panic",
+  "category": "resource-lifecycle",
+  "trigger": "Drop guard drops user-provided value during stack unwinding",
+  "guard_missing": "Guard against panic in user Drop or move drop outside unwind",
+  "root_cause": "Dropping a user-provided value inside a Drop guard during stack unwinding risks a double-panic abort.",
+  "example": "A Drop guard calls set_waker(None), dropping a user Waker during unwind and risking double-panic.",
+  "fix_example": "let old = self.waker.take(); drop(guard); drop(old);",
+  "trap": "Not a bug when the dropped type cannot panic on Drop or is not user-supplied.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokio-rs/tokio",
+    "pr_number": 8867,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ADD-SP (MIT); verbatim comment not stored. Source: https://github.com/tokio-rs/tokio/pull/8867#discussion_r4771725890 at tokio/src/runtime/task/harness.rs:506.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

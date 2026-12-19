@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eval-syntax-error-loses-source-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eval-syntax-error-loses-source-url",
+  "category": "error-handling",
+  "trigger": "Dynamic code evaluation fails to parse a module with a SyntaxError",
+  "guard_missing": "Catching parse-time SyntaxError and annotating it with the module path",
+  "root_cause": "V8 ignores //# sourceURL when eval fails to parse, leaving a loader-only stack without the module path.",
+  "example": "V8 ignores //# sourceURL when eval throws a SyntaxError, leaving a loader-only stack",
+  "fix_example": "try { eval(code); } catch (e) { if (e instanceof SyntaxError) e.message = moduleId + ': ' + e.message; throw e; }",
+  "trap": "When code is compiled via a loader API that accepts filename directly.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "utooland/utoo",
+    "pr_number": 3505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fireairforce (MIT); verbatim comment not stored. Source: https://github.com/utooland/utoo/pull/3505#discussion_r4868246117 at packages/utoo-web/src/webpackLoaders/cjs.ts:212.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

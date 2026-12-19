@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-max-retries-breaks-range",
+  "bank": "production",
+  "language": "Python",
+  "class": "float-max-retries-breaks-range",
+  "category": "api-contract",
+  "trigger": "Passing finite float max_retries directly into integer range()",
+  "guard_missing": "Convert or validate max_retries as an integer before calling range()",
+  "root_cause": "Passing a finite float max_retries directly into range() raises TypeError because range() requires integer arguments.",
+  "example": "Async retry loop computes range(max_retries + 1) with float max_retries, raising TypeError.",
+  "fix_example": "for attempt in range(int(max_retries) + 1):",
+  "trap": "max_retries is strictly typed and validated as int at entry",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/anthropic-sdk-python",
+    "pr_number": 1282,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/anthropics/anthropic-sdk-python/pull/1282#discussion_r2975370572 at src/anthropic/_base_client.py:1695.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

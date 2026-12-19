@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-flock-in-best-effort-lock",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocking-flock-in-best-effort-lock",
+  "category": "concurrency",
+  "trigger": "Best-effort file lock calls flock with blocking LOCK_EX instead of non-blocking LOCK_NB.",
+  "guard_missing": "Pass non-blocking LOCK_NB flag and handle EWOULDBLOCK in the flock call.",
+  "root_cause": "Best-effort lock calls blocking LOCK_EX without LOCK_NB, stalling startup if another process holds it.",
+  "example": "syscall.Flock(fd, LOCK_EX) in best-effort startup locking stalls indefinitely when held elsewhere.",
+  "fix_example": "Pass LOCK_EX|LOCK_NB to flock and return a no-op unlock function on EWOULDBLOCK.",
+  "trap": "Not a bug when caller intentionally requires blocking mutual exclusion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/kubelogin",
+    "pr_number": 744,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/kubelogin/pull/744#discussion_r2956849168 at pkg/internal/token/persistentcache_unix.go:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

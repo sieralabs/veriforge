@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-unmarshal-pointer-to-interface",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-unmarshal-pointer-to-interface",
+  "category": "api-contract",
+  "trigger": "Unmarshaling JSON into the address of an interface variable holding a concrete struct",
+  "guard_missing": "Passing the interface value directly rather than &interfaceVar to json.Unmarshal.",
+  "root_cause": "Passing &ifaceVar to json.Unmarshal overwrites the concrete struct pointer with a generic map[string]any.",
+  "example": "json.Unmarshal(data, &segment.writer) replaces the concrete struct with map[string]any, breaking type assertions.",
+  "fix_example": "Pass the interface value directly (json.Unmarshal(data, ifaceVar)) when it already holds a concrete",
+  "trap": "Not a bug if the target is a concrete struct pointer rather than an",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JanDeDobbeleer/oh-my-posh",
+    "pr_number": 7655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7655#discussion_r3554618804 at src/config/segment.go:402.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

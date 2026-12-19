@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-context-hook-drops-default-handler",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-context-hook-drops-default-handler",
+  "category": "error-handling",
+  "trigger": "Global client warning handler runs when no collector is attached to context",
+  "guard_missing": "Fallback delegation to default warning logger when context collector is nil",
+  "root_cause": "HandleWarningHeaderWithContext silently drops warnings when WarningCollectorFromContext(ctx) is nil instead of delegating.",
+  "example": "Installing context-based warning hook globally without fallback silently drops warnings for non-capturing operations",
+  "fix_example": "if collector != nil { collector.Add(c, a, t) } else { defaultWarningHandler(c, a, t) }",
+  "trap": "Not a bug when non-capturing operations are intentionally muted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kyverno/chainsaw",
+    "pr_number": 2319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kyverno/chainsaw/pull/2319#discussion_r4835887342 at pkg/engine/clusters/cluster.go:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

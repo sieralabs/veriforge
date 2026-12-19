@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapped-eof-conflated-with-clean-eof",
+  "bank": "production",
+  "language": "Go",
+  "class": "wrapped-eof-conflated-with-clean-eof",
+  "category": "error-handling",
+  "trigger": "A parser wraps io.EOF inside a syntax error, and the caller checks errors.Is for EOF.",
+  "guard_missing": "Use a distinct sentinel or avoid wrapping io.EOF when premature EOF is an error.",
+  "root_cause": "skipShebang wraps io.EOF in ReaderError, so compileMultiple mistakes an unterminated shebang for a clean end-of-stream.",
+  "example": "A shebang reader wraps io.EOF in ReaderError, so CompileMultiple treats unterminated shebangs as clean EOF.",
+  "fix_example": "Return a distinct non-EOF error or avoid wrapping io.EOF when premature EOF is a syntax error.",
+  "trap": "Premature EOF at that point is genuinely a valid end-of-stream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nooga/let-go",
+    "pr_number": 967,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mparrett (MIT); verbatim comment not stored. Source: https://github.com/nooga/let-go/pull/967#discussion_r4118612370 at pkg/compiler/reader.go:203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

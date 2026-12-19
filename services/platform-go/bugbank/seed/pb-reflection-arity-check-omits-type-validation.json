@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflection-arity-check-omits-type-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflection-arity-check-omits-type-validation",
+  "category": "api-contract",
+  "trigger": "A function with matching arity but incompatible parameter or return types is passed.",
+  "guard_missing": "Reflection check validates `NumIn`/`NumOut` but not parameter or return types.",
+  "root_cause": "Reflection check validates `NumIn` and `NumOut` arity but omits parameter and return type validation, causing",
+  "example": "Checking `ft.Kind() == reflect.Func && ft.NumIn() == 2 && ft.NumOut() == 2` accepts wrong types that",
+  "fix_example": "if ft.Kind() == reflect.Func && ft.NumIn() == 2 && ft.In(0) == ctxType && ft.Out(1) == errType",
+  "trap": "All callers are statically typed or type-checked elsewhere before registration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "99designs/gqlgen",
+    "pr_number": 4334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/99designs/gqlgen/pull/4334#discussion_r4051727627 at graphql/input_deprecated.go:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

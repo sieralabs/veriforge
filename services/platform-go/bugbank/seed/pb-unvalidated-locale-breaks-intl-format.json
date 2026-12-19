@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-locale-breaks-intl-format",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-locale-breaks-intl-format",
+  "category": "error-handling",
+  "trigger": "Stored locale string passed directly to Intl formatters.",
+  "guard_missing": "Validate BCP-47 tag or fall back to a default locale.",
+  "root_cause": "Unvalidated localStorage locale causes Intl.DateTimeFormat to throw RangeError.",
+  "example": "Passing corrupted localStorage locale to Intl.DateTimeFormat throws RangeError.",
+  "fix_example": "Validate stored locale with Intl.getCanonicalLocales; fall back to defaultLocale if invalid.",
+  "trap": "Safe when locale is validated or wrapped in error handling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sipcapture/homer",
+    "pr_number": 768,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/sipcapture/homer/pull/768#discussion_r3335211470 at src/ui/src/components/locale/locale-provider.tsx:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

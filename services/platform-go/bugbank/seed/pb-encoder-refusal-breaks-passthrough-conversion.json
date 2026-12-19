@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-encoder-refusal-breaks-passthrough-conversion",
+  "bank": "production",
+  "language": "Rust",
+  "class": "encoder-refusal-breaks-passthrough-conversion",
+  "category": "api-contract",
+  "trigger": "Conversion path re-encodes a parsed message after an encoder rejects a new variant.",
+  "guard_missing": "Preserving raw input bytes for passthrough conversion instead of re-encoding through partial encoder.",
+  "root_cause": "Refusing to encode a new variant breaks passthrough conversion that re-encodes parsed attributes.",
+  "example": "Refusing to encode a newly decoded protocol family breaks message-to-record conversion.",
+  "fix_example": "Preserve original raw attribute bytes for passthrough conversion instead of re-encoding.",
+  "trap": "Conversion path intentionally rejects unsupported protocol variants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bgpkit/bgpkit-parser",
+    "pr_number": 355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bgpkit/bgpkit-parser/pull/355#discussion_r4396184970 at src/parser/bgp/attributes/attr_14_15_nlri.rs:403.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

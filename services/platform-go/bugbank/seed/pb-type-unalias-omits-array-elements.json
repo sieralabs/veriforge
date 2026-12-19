@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-unalias-omits-array-elements",
+  "bank": "production",
+  "language": "Go",
+  "class": "type-unalias-omits-array-elements",
+  "category": "api-contract",
+  "trigger": "A recursive type-unaliasing helper handles pointers and slices but skips fixed-length arrays",
+  "guard_missing": "No *types.Array case to recursively unalias the element type",
+  "root_cause": "The recursive unalias helper handles pointers and slices but skips fixed-length arrays, leaving element type aliases unresolved.",
+  "example": "Comparing Row[[4]Key] and Row[[4]int64] fails when Key is a type alias",
+  "fix_example": "Add a *types.Array case that returns types.NewArray(unalias(t.Elem()), t.Len()).",
+  "trap": "Not a bug when array element types cannot contain type aliases.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skudra-go/ant",
+    "pr_number": 18,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/skudra-go/ant/pull/18#discussion_r4486408049 at tools/antvet/analyzer/analyzer.go:761.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

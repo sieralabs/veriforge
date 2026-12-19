@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-checking-star-import-omits-runtime",
+  "bank": "production",
+  "language": "Python",
+  "class": "type-checking-star-import-omits-runtime",
+  "category": "api-contract",
+  "trigger": "Consumer uses wildcard import on module exposing names via TYPE_CHECKING and __getattr__",
+  "guard_missing": "Module does not define __all__ or runtime bindings for wildcard-imported names",
+  "root_cause": "Gating star-imports under TYPE_CHECKING with __getattr__ hides names from runtime import *, causing NameError.",
+  "example": "Module gates star-import under TYPE_CHECKING and delegates to __getattr__, causing NameError on runtime star-import.",
+  "fix_example": "__all__ = [*_common.__all__, *_generated_names]",
+  "trap": "Module defines __all__ including lazy names or consumers only use explicit attribute imports.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "plotly/plotly.py",
+    "pr_number": 5920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by camdecoster (MIT); verbatim comment not stored. Source: https://github.com/plotly/plotly.py/pull/5920#discussion_r4950788531 at plotly/types/__init__.py:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

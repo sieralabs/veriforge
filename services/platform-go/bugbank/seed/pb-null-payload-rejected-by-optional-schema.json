@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-payload-rejected-by-optional-schema",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-payload-rejected-by-optional-schema",
+  "category": "api-contract",
+  "trigger": "An edit form sends null to clear an optional field to an endpoint expecting string.",
+  "guard_missing": "Omit empty optional fields from the request payload or accept nullable values on the server",
+  "root_cause": "Sending null for an empty optional field fails server z.string().optional() validation with 400.",
+  "example": "Editing a provider with an empty URL sends baseUrl: null, failing z.string().optional() validation with 400.",
+  "fix_example": "Omit the optional field from the request payload when its trimmed value is empty.",
+  "trap": "Endpoint schema explicitly uses .nullable() to accept null clears.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "traceroot-ai/traceroot",
+    "pr_number": 2797,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dark-sorceror (NOASSERTION); verbatim comment not stored. Source: https://github.com/traceroot-ai/traceroot/pull/2797#discussion_r4974771350 at frontend/ui/src/features/settings/workspace/components/ModelProvidersTab.tsx:264.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

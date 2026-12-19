@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-auth-failure-clears-rotated-cookies",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-auth-failure-clears-rotated-cookies",
+  "category": "concurrency",
+  "trigger": "Concurrent session-restore requests share a cookie jar using single-use rotating tokens.",
+  "guard_missing": "Coordinating restores or verifying the failed token still matches the current cookie.",
+  "root_cause": "Concurrent session restore with rotating tokens lets a late 401 response clear newly rotated cookies.",
+  "example": "A losing 401 response arrives last and calls clearCookie, erasing the winning response credentials.",
+  "fix_example": "Serialize restore requests or verify the failed token still matches the current cookie before clearing.",
+  "trap": "Token rotation is serialized or stale failures skip clearing cookies.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TechSquidTV/Cliparr",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TechSquidTV/Cliparr/pull/221#discussion_r4173592956 at apps/server/src/routes/session.ts:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

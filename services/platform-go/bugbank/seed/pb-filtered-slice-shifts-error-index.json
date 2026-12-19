@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-slice-shifts-error-index",
+  "bank": "production",
+  "language": "Go",
+  "class": "filtered-slice-shifts-error-index",
+  "category": "api-contract",
+  "trigger": "Callers filter out nil elements before passing a slice to an indexed validator",
+  "guard_missing": "Preserve original indices or pass the unfiltered slice and skip nil entries inside",
+  "root_cause": "Filtering nil elements before indexed validation shifts subsequent slice indices in reported error paths.",
+  "example": "Dropping nil-source items causes an error on item 1 to report index 0",
+  "fix_example": "Preserve original element indices or pass the unfiltered slice and skip nil entries inside validation.",
+  "trap": "Not a bug if the validator does not include slice indices in its error paths.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kaito-project/kaito",
+    "pr_number": 2586,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhuangqh (NOASSERTION); verbatim comment not stored. Source: https://github.com/kaito-project/kaito/pull/2586#discussion_r4748939904 at api/internal/loraadapter/loraadapter.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

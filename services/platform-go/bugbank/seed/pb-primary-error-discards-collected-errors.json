@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-primary-error-discards-collected-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "primary-error-discards-collected-errors",
+  "category": "error-handling",
+  "trigger": "early return on primary error bypasses aggregation of independently recorded errors",
+  "guard_missing": "join or append secondary errors into every error return path",
+  "root_cause": "Early return on primary error skips aggregating independently recorded secondary errors, hiding them from callers.",
+  "example": "cancelling failure returns before independent removal errors are read, hiding them from the user",
+  "fix_example": "return errors.Join(primaryErr, secondaryErrs...) on every error return path instead of returning primaryErr alone.",
+  "trap": "Secondary errors are pure consequences of the primary cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14626,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14626#discussion_r4948709590 at pkg/compose/executor.go:352.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

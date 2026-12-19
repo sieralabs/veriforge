@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pairwise-comparator-prefers-ambiguous-priority-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "pairwise-comparator-prefers-ambiguous-priority-flag",
+  "category": "data-integrity",
+  "trigger": "Pairwise comparator prefers a priority flag when multiple candidates have it set.",
+  "guard_missing": "Apply priority flag preference only when one eligible candidate has it set.",
+  "root_cause": "Pairwise comparator unconditionally prefers PromotedReplica, so ambiguous promotion still beats higher-offset replicas.",
+  "example": "Election prefers either promoted replica over a higher-offset replica despite ambiguous promotion.",
+  "fix_example": "if promotedCount == 1 && a.PromotedReplica != b.PromotedReplica { return a.PromotedReplica }",
+  "trap": "At most one candidate can ever have the priority flag set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflydb/dragonfly-operator",
+    "pr_number": 622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflydb/dragonfly-operator/pull/622#discussion_r4842286335 at internal/controller/util.go:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

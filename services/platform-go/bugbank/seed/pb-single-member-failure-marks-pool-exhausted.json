@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-member-failure-marks-pool-exhausted",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-member-failure-marks-pool-exhausted",
+  "category": "data-integrity",
+  "trigger": "One account reports quota exhaustion while other active accounts remain unchecked.",
+  "guard_missing": "Check that all active pool members are exhausted before marking pool.",
+  "root_cause": "Monitor promotes one account's quota error to provider exhaustion without checking others.",
+  "example": "Provider monitor promotes latest single-account quota error directly to provider exhausted state.",
+  "fix_example": "Aggregate per-account quota states and mark provider exhausted only when all active accounts fail.",
+  "trap": "Safe when only one active account exists in the pool.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astaxie/TokenHub",
+    "pr_number": 427,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by astaxie (Apache-2.0); verbatim comment not stored. Source: https://github.com/astaxie/TokenHub/pull/427#discussion_r4578014564 at backend/internal/server/provider_monitoring.go:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

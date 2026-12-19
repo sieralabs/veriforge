@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-modal-overlay-omits-focus-trap-escape",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "modal-overlay-omits-focus-trap-escape",
+  "category": "ui-state",
+  "trigger": "Full-screen modal overlay renders without moving focus, trapping Tab, or handling Escape.",
+  "guard_missing": "Dialog lacks initial focus, focus containment, background inertness, and Escape key dismissal.",
+  "root_cause": "Modal dialog overlay renders without moving focus, trapping Tab, or handling Escape key dismissal.",
+  "example": "Keyboard user opens notice overlay, presses Tab, and navigates obscured background controls instead.",
+  "fix_example": "Use shared accessible modal shell with initial focus, focus trap, and Escape handler.",
+  "trap": "Component uses a shared accessible modal shell that manages focus and Escape.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-sphere/sphere",
+    "pr_number": 564,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/unicity-sphere/sphere/pull/564#discussion_r4773999002 at src/components/network/InspectorNotice.tsx:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

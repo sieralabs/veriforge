@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eof-check-ignores-pending-cancel-promise",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eof-check-ignores-pending-cancel-promise",
+  "category": "concurrency",
+  "trigger": "Stream reaches EOF after abort is requested but before the async cancel request resolves.",
+  "guard_missing": "Await the in-flight cancel promise before evaluating whether EOF was caused by cancellation.",
+  "root_cause": "Stream EOF handler checks cancelSent before the async cancel request resolves, misclassifying an aborted",
+  "example": "Client sends async cancel() on abort, stream ends immediately, and EOF handler sees cancelSent=false",
+  "fix_example": "if not ended and not cancelSent and pendingCancel: await pendingCancel",
+  "trap": "When cancellation is synchronous or cancelSent is set before the cancel request starts",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ag-ui-protocol/ag-ui",
+    "pr_number": 3670,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by contextablemark (MIT); verbatim comment not stored. Source: https://github.com/ag-ui-protocol/ag-ui/pull/3670#discussion_r4938757054 at integrations/langgraph/typescript/src/agent.ts:1689.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

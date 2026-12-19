@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "pb-single-candidate-rpc-error-aborts-reconcile-loop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "single-candidate-rpc-error-aborts-reconcile-loop",
+  "category": "error-handling",
+  "trigger": "Reconcile loop over candidate txs propagates ? on one RPC error, aborting remaining candidates",
+  "guard_missing": "Record per-candidate lookup error and continue scanning remaining candidates",
+  "root_cause": "Propagating ? on one candidate RPC error skips valid later candidates and stalls recovery.",
+  "example": "for h in candidates { let tx = rpc.get_tx(&h).await?; if ok(&tx) { return Ok(Found); } }",
+  "fix_example": "On Err(_), set had_err = true and continue; return Incomplete if none matched",
+  "trap": "Loop handles Err per candidate without aborting and returns Incomplete if any erred",
+  "base_severity": "high",
+  "elevate_on": [
+    "reconcile",
+    "settle",
+    "payment",
+    "rpc",
+    "candidate",
+    "recovery"
+  ],
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "pr_number": 4,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T10:55:00Z",
+    "note": "Bug report bug-65cfdc41e7bb9f243a740763 part 2: adjudicated valid missed-bug (single candidate lookup RPC error aborts remaining candidates), reachable failing scenario verified from report excerpt.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "error-handling",
+      "rust"
+    ]
+  }
+}

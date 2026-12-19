@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-debug-assert-skips-release-invariant-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "debug-assert-skips-release-invariant-check",
+  "category": "error-handling",
+  "trigger": "Completion invariant checked only with debug_assert in release builds.",
+  "guard_missing": "No runtime assert or error return enforces the invariant.",
+  "root_cause": "debug_assert! is stripped in release builds, allowing silent invalid state.",
+  "example": "Guarding final-slice completion with debug_assert lets release builds return Ok(None) and stall.",
+  "fix_example": "Replace debug_assert! with assert! or return an error when completion state disagrees.",
+  "trap": "The invariant is already enforced by types or checked earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qkniep/alpenglow",
+    "pr_number": 477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/qkniep/alpenglow/pull/477#discussion_r3321682610 at src/consensus/block_producer.rs:395.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

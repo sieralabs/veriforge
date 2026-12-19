@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-event-loop-timer-preempts-socket-poll",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "event-loop-timer-preempts-socket-poll",
+  "category": "concurrency",
+  "trigger": "Timeout timer fires after event-loop stall before socket poll phase reads already-arrived reply.",
+  "guard_missing": "Deferring timeout rejection with setImmediate so pending socket I/O resolves first.",
+  "root_cause": "After an event-loop stall, Node runs expired timeout timers before polling sockets, falsely timing out replies.",
+  "example": "A Node.js client rejects a healthy Redis call as timed out after a synchronous stall.",
+  "fix_example": "Defer timeout rejection with setImmediate so pending socket I/O in the poll phase resolves first.",
+  "trap": "When the remote server genuinely did not reply before the event loop resumed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dydxprotocol/v4-chain",
+    "pr_number": 3481,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mario-dydx (NOASSERTION); verbatim comment not stored. Source: https://github.com/dydxprotocol/v4-chain/pull/3481#discussion_r4698157525 at indexer/services/comlink/src/caches/rate-limiters.ts:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

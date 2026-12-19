@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-dedup-drops-legitimate-repeats",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "substring-dedup-drops-legitimate-repeats",
+  "category": "data-integrity",
+  "trigger": "A streaming consumer drops any chunk whose text appears anywhere in previously received",
+  "guard_missing": "Deduplicate using sequence numbers or replay markers rather than substring matching",
+  "root_cause": "Deduplicating streamed chunks via substring search against prior text silently drops legitimate repeated",
+  "example": "Dropping any streamed chunk >= 24 chars found in prior text silently cuts",
+  "fix_example": "Deduplicate using sequence numbers or server-side replay markers instead of substring matching against",
+  "trap": "When the protocol guarantees unique non-repeating chunks or tags replayed history explicitly",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TencentCloud/Octop",
+    "pr_number": 2457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dangzitou (MIT); verbatim comment not stored. Source: https://github.com/TencentCloud/Octop/pull/2457#discussion_r4426507319 at dashboard/src/pages/Chat/hooks/chatStore.ts:1739.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

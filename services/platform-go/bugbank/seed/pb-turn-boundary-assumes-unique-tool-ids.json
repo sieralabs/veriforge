@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-turn-boundary-assumes-unique-tool-ids",
+  "bank": "production",
+  "language": "Rust",
+  "class": "turn-boundary-assumes-unique-tool-ids",
+  "category": "data-integrity",
+  "trigger": "Turn-boundary detection keys on tool call IDs that a recovery driver reuses across turns.",
+  "guard_missing": "Mint globally unique tool IDs or anchor turn boundaries on message structure rather than IDs.",
+  "root_cause": "Turn-boundary detection assumes unique tool IDs, but a recovery path reuses IDs across turns.",
+  "example": "A reused recovered tool ID causes the current turn results to be folded as prior.",
+  "fix_example": "Mint globally unique tool IDs or anchor turn boundaries on message structure rather than IDs.",
+  "trap": "All drivers and recovery paths are guaranteed to generate globally unique tool IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "librefang/librefang",
+    "pr_number": 8731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houko (MIT); verbatim comment not stored. Source: https://github.com/librefang/librefang/pull/8731#discussion_r4523548014 at crates/librefang-runtime/src/agent_loop/end_turn.rs:517.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

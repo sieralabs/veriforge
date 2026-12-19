@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pid-file-kill-without-identity-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "pid-file-kill-without-identity-check",
+  "category": "resource-lifecycle",
+  "trigger": "Signaling a PID read from a PID file after process exit and PID reuse",
+  "guard_missing": "Verify process identity or command line before sending kill signals",
+  "root_cause": "Signaling a PID from a stale PID file without verifying identity can kill an unrelated reused process.",
+  "example": "pid = read_pid(); if pid_alive(pid): os.kill(pid, SIGTERM) without checking process name",
+  "fix_example": "if pid_alive(pid) and matches_expected_cmd(pid): os.kill(pid, SIGTERM)",
+  "trap": "Not a bug if an exclusive file lock or socket probe guarantees ownership",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MemTensor/MemOS",
+    "pr_number": 1546,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MemTensor/MemOS/pull/1546#discussion_r3153890410 at apps/memos-local-plugin/adapters/hermes/memos_provider/daemon_manager.py:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

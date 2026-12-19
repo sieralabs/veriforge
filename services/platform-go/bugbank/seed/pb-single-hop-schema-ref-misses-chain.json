@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-hop-schema-ref-misses-chain",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-hop-schema-ref-misses-chain",
+  "category": "api-contract",
+  "trigger": "Schema reference resolution follows only one hop before checking target properties",
+  "guard_missing": "Follow reference chains iteratively with a cycle guard before inspecting target type",
+  "root_cause": "Resolving only one schema reference hop misses chained references, leaving pointers to indirectly scalar schemas",
+  "example": "A pointer to schema A which references scalar schema B fails nullability check because A has",
+  "fix_example": "for seen := map[string]bool{}; cur.Ref != \"\" && !seen[cur.Ref]; { seen[cur.Ref] = true; cur = resolve(cur.Ref)",
+  "trap": "Schema references are guaranteed to be normalized to direct targets",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielgtaylor/huma",
+    "pr_number": 1163,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielgtaylor/huma/pull/1163#discussion_r4485982168 at schema.go:988.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

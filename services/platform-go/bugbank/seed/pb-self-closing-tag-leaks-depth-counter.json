@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-self-closing-tag-leaks-depth-counter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "self-closing-tag-leaks-depth-counter",
+  "category": "api-contract",
+  "trigger": "Incrementing a tag nesting depth counter on self-closing tags like <code/>",
+  "guard_missing": "Exclude self-closing tags ending in /> from incrementing the depth counter",
+  "root_cause": "Regex /^<(pre|code)[\\s/>]/ matches self-closing <code/>, incrementing codeDepth without a closing tag to decrement it.",
+  "example": "/^<(pre|code)[\\s/>]/ matches <code/>, incrementing codeDepth with no closing tag",
+  "fix_example": "Anchor the opening tag regex to exclude self-closing />, e.g. /^<(pre|code)(\\s[^>]*)?>$/.",
+  "trap": "Input is guaranteed to be normalized HTML without self-closing tags",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a-ghorbani/pocketpal-ai",
+    "pr_number": 622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a-ghorbani (MIT); verbatim comment not stored. Source: https://github.com/a-ghorbani/pocketpal-ai/pull/622#discussion_r3767856767 at src/components/MarkdownView/MarkdownView.tsx:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

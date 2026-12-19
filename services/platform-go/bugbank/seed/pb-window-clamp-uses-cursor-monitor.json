@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-window-clamp-uses-cursor-monitor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "window-clamp-uses-cursor-monitor",
+  "category": "ui-state",
+  "trigger": "Window clamping runs while the mouse cursor is on a different monitor than the window",
+  "guard_missing": "determining the target monitor from the window's own position rather than cursor position",
+  "root_cause": "Window clamping queries the cursor's monitor instead of the window's own display, jumping across screens.",
+  "example": "clampToMonitor calls getCursorMonitor() instead of currentMonitor(), jumping the window across displays",
+  "fix_example": "const monitor = await currentMonitor(); instead of getCursorMonitor().",
+  "trap": "The action is explicitly intended to move the window to the cursor's active monitor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ayangweb/BongoCat",
+    "pr_number": 904,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ayangweb/BongoCat/pull/904#discussion_r3074154914 at src/composables/useWindowState.ts:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

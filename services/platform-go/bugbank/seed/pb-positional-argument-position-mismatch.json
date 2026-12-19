@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positional-argument-position-mismatch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "positional-argument-position-mismatch",
+  "category": "api-contract",
+  "trigger": "A function call passes arguments in positions that do not match the callee definition.",
+  "guard_missing": "Match argument positions to the callee parameter list or use named options.",
+  "root_cause": "Positional argument bypassScopeCheck is passed in the wrong parameter slot of updateExtension.",
+  "example": "Passing bypassScopeCheck in the wrong positional slot causes the API to misinterpret the argument.",
+  "fix_example": "Pass arguments in the exact parameter order required by updateExtension, or use an options object.",
+  "trap": "The callee signature was overloaded or updated to accept that parameter at that position.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/tfs-cli",
+    "pr_number": 494,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tarunramsinghani (MIT); verbatim comment not stored. Source: https://github.com/microsoft/tfs-cli/pull/494#discussion_r1961515588 at app/exec/extension/_lib/publish.ts:367.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

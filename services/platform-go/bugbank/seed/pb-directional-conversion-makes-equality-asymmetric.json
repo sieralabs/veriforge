@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-directional-conversion-makes-equality-asymmetric",
+  "bank": "production",
+  "language": "Go",
+  "class": "directional-conversion-makes-equality-asymmetric",
+  "category": "api-contract",
+  "trigger": "Equality check converts second operand to first operand's type using directional or",
+  "guard_missing": "Use symmetric range-aware comparison instead of directional type conversion for cross-type equality.",
+  "root_cause": "Converting the second operand to the first operand's type makes cross-type equality checks asymmetric.",
+  "example": "Converting int64 to float64 in Eq(a, b) makes Eq(f, i) true but",
+  "fix_example": "func Eq(a, b Number) bool { return compareSymmetric(a, b) == 0 }",
+  "trap": "Not a bug if both operands have identical types or conversion is strictly",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gohugoio/hugo",
+    "pr_number": 15325,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gohugoio/hugo/pull/15325#discussion_r3989876240 at tpl/compare/compare.go:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

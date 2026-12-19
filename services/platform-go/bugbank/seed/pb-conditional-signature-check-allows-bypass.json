@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-signature-check-allows-bypass",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conditional-signature-check-allows-bypass",
+  "category": "security",
+  "trigger": "Signature and expiry verification only runs when signature or expiry query parameters",
+  "guard_missing": "Require signature and expiry parameters unconditionally on the protected download endpoint",
+  "root_cause": "Signature and expiry checks only run when query parameters are present, so",
+  "example": "Stripping ?expires=...&sig=... from a signed URL skips HMAC verification and grants unauthenticated",
+  "fix_example": "Require signature and expiry parameters unconditionally on protected downloads, returning 401/403 when",
+  "trap": "When missing signature parameters are rejected with 401/403 unless an authenticated session is",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opengame",
+    "pr_number": 1202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opengame/pull/1202#discussion_r4963562680 at gateway/scenario-http.ts:179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

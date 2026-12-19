@@ -25,6 +25,8 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["mode"]["enum"], ["review", "security", "qa"])
         self.assertEqual(schema["properties"]["pull_request"]["minimum"], 1)
         self.assertEqual(schema["properties"]["commit_sha"]["minLength"], 7)
+        self.assertEqual(schema["properties"]["context_files"]["maxItems"], 20)
+        self.assertEqual(schema["properties"]["diff_context"]["maxLength"], 65536)
 
     def test_review_result_contract_is_closed_and_has_expected_statuses(self):
         schema = self.load("review-result.schema.json")
@@ -161,7 +163,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["bank"]["const"], "production")
         self.assertEqual(
             schema["properties"]["language"]["enum"],
-            ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown"],
+            ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML"],
         )
         self.assertEqual(schema["properties"]["class"]["minLength"], 1)
         self.assertEqual(schema["properties"]["class"]["maxLength"], 120)
@@ -190,9 +192,10 @@ class ContractTests(unittest.TestCase):
         }
         jsonschema.validate(minimal, schema)
         jsonschema.validate({**minimal, "language": "Markdown"}, schema)
+        jsonschema.validate({**minimal, "language": "CSS"}, schema)
         seed_dir = ROOT / "services" / "platform-go" / "bugbank" / "seed"
         seed_files = sorted(seed_dir.glob("*.json"))
-        self.assertEqual(len(seed_files), 2)
+        self.assertEqual(len(seed_files), 6194)
         for seed_path in seed_files:
             with self.subTest(seed=seed_path.name):
                 with seed_path.open("r", encoding="utf-8-sig") as handle:
@@ -219,6 +222,7 @@ class ContractTests(unittest.TestCase):
             {**minimal, "id": "vb-wrong-prefix"},
             {**minimal, "bank": "eval"},
             {**minimal, "language": "Java"},
+            {**minimal, "language": "css"},
             {**minimal, "class": ""},
             {**minimal, "class": "c" * 121},
             {**minimal, "trigger": "t" * 241},
@@ -289,6 +293,17 @@ class ContractTests(unittest.TestCase):
                 }
             ],
         }
+        valid_css_bug_bank = {
+            "assisted": True,
+            "entries": [
+                {
+                    "id": "pb-css-focus-outline-suppressed",
+                    "class": "css-focus-outline-removed-without-fallback",
+                    "language": "CSS",
+                    "similarity": 0.51,
+                }
+            ],
+        }
         empty_bug_bank = {"assisted": False, "entries": []}
         invalid_bug_banks = [
             {"assisted": True},
@@ -298,6 +313,7 @@ class ContractTests(unittest.TestCase):
             {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "similarity": 1.1}]},
             {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "similarity": -0.01}]},
             {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "language": "Ruby"}]},
+            {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "language": "css"}]},
             {"assisted": True, "entries": [{**valid_bug_bank["entries"][0], "provenance": "nope"}]},
         ]
 
@@ -347,6 +363,7 @@ class ContractTests(unittest.TestCase):
                 jsonschema.validate(base, schema)
                 jsonschema.validate({**base, "bug_bank": valid_bug_bank}, schema)
                 jsonschema.validate({**base, "bug_bank": valid_markdown_bug_bank}, schema)
+                jsonschema.validate({**base, "bug_bank": valid_css_bug_bank}, schema)
                 jsonschema.validate({**base, "bug_bank": empty_bug_bank}, schema)
                 for bad in invalid_bug_banks:
                     with self.assertRaises(jsonschema.ValidationError):

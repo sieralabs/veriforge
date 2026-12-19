@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-filename-base-creates-dotfile",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-filename-base-creates-dotfile",
+  "category": "api-contract",
+  "trigger": "Filename expression evaluates to empty string before appending extension",
+  "guard_missing": "Reject empty base filename before opening or creating output file",
+  "root_cause": "Missing empty-string check on evaluated split filename appends .ext to \"\", silently creating and overwriting .ext dotfiles.",
+  "example": "Evaluated split name is \"\", so name + \".yml\" opens \".yml\" and overwrites it.",
+  "fix_example": "if name == \"\" { return nil, errors.New(\"empty filename\") } before appending extension.",
+  "trap": "Intentional dotfile creation where an empty stem is expected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mikefarah/yq",
+    "pr_number": 2838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mikefarah/yq/pull/2838#discussion_r3839986401 at pkg/yqlib/printer_writer.go:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chain-read-unguarded-write",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chain-read-unguarded-write",
+  "category": "error-handling",
+  "trigger": "Optional chaining guards property read, but subsequent write assumes parent object is defined",
+  "guard_missing": "Initialize parent object if missing before assigning nested property",
+  "root_cause": "Optional chaining guards property read, but subsequent property write throws TypeError when parent object is undefined.",
+  "example": "const v = normalize(node.properties?.href); if (v) node.properties.href = v;",
+  "fix_example": "Initialize parent object before assigning property: node.properties = node.properties ?? {}; node.properties.href = v.",
+  "trap": "When normalize() only returns truthy if node.properties was already an object",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conventional-changelog/conventional-changelog",
+    "pr_number": 1496,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (ISC); verbatim comment not stored. Source: https://github.com/conventional-changelog/conventional-changelog/pull/1496#discussion_r3521368659 at website/rehype.js:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

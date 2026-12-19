@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-suffix-match-collides-with-longer-prefix",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "suffix-match-collides-with-longer-prefix",
+  "category": "api-contract",
+  "trigger": "Matching an item by checking whether formatted string ends with delimiter plus description.",
+  "guard_missing": "Match full expected prefix and description string instead of an unanchored suffix.",
+  "root_cause": "Matching failures by unanchored suffix collides when one interaction description is a suffix of another.",
+  "example": "Failure for `admin - get user` matches suffix `- get user` and attaches to `get user`.",
+  "fix_example": "Match the full expected prefix and description string instead of checking only `endsWith`.",
+  "trap": "Descriptions are guaranteed unique and never appear as suffixes of other descriptions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pact-foundation/pact-js",
+    "pr_number": 1947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by YOU54F (NOASSERTION); verbatim comment not stored. Source: https://github.com/pact-foundation/pact-js/pull/1947#discussion_r4554879371 at src/dsl/verifier/result/parse.ts:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

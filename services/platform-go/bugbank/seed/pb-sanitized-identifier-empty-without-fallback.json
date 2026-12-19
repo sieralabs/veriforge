@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sanitized-identifier-empty-without-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sanitized-identifier-empty-without-fallback",
+  "category": "api-contract",
+  "trigger": "Stripping non-alphanumeric chars from punctuation-only input to build an identifier.",
+  "guard_missing": "Provide a non-empty fallback when sanitization yields an empty string.",
+  "root_cause": "toAlias returns empty string for punctuation-only names, breaking tool name prefixing.",
+  "example": "toAlias(\"!!!\") returns \"\", breaking downstream tool name prefixing.",
+  "fix_example": "Provide a non-empty fallback when empty: return sanitized || 'source'.",
+  "trap": "Not a bug if callers reject empty sanitized identifiers before use.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "geek-fun/dockit",
+    "pr_number": 437,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/geek-fun/dockit/pull/437#discussion_r3278290832 at src/store/dataStudioStore.ts:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

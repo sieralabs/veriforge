@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-rule-shadows-ordered-matcher",
+  "bank": "production",
+  "language": "Python",
+  "class": "duplicate-rule-shadows-ordered-matcher",
+  "category": "api-contract",
+  "trigger": "Defining two entries with identical patterns and priorities in a first-match-wins list.",
+  "guard_missing": "Enforce unique pattern-priority pairs or disambiguate matching rules.",
+  "root_cause": "Two allowlist entries share identical regex and priority in a first-match-wins list, shadowing the second.",
+  "example": "Two identical regex entries in an allowlist make the second organization entry unreachable.",
+  "fix_example": "Remove duplicate pattern-priority entries or disambiguate their matching rules.",
+  "trap": "When the second entry is intentionally a deprecated fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "3cn-ecn/nantralPlatform",
+    "pr_number": 1474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/3cn-ecn/nantralPlatform/pull/1474#discussion_r3505558316 at backend/apps/account/validators.py:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-chdir-crashes-on-missing-dir",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-chdir-crashes-on-missing-dir",
+  "category": "error-handling",
+  "trigger": "Persisted or external directory path no longer exists or is inaccessible",
+  "guard_missing": "try/catch or existence check around process.chdir with fallback directory",
+  "root_cause": "Calling chdir on a persisted directory without error handling throws ENOENT and aborts when that directory is missing.",
+  "example": "process.chdir(savedCwd) throws ENOENT and aborts when the recorded directory was deleted",
+  "fix_example": "try { process.chdir(savedDir); } catch { process.chdir(fallbackDir); }",
+  "trap": "When failing fast on a missing working directory is the intended behavior",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielmiessler/LifeOS",
+    "pr_number": 737,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielmiessler/LifeOS/pull/737#discussion_r2825590611 at Releases/v3.0/.claude/skills/PAI/Tools/pai.ts:457.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

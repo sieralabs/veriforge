@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsupported-api-stub-resolves-instead-of-rejecting",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsupported-api-stub-resolves-instead-of-rejecting",
+  "category": "api-contract",
+  "trigger": "Unsupported platform stub returns Promise.resolve() instead of rejecting",
+  "guard_missing": "Return Promise.reject(new Error('Unsupported')) for platform-specific APIs on unsupported platforms",
+  "root_cause": "Returning Promise.resolve() from an unsupported platform stub makes callers' .catch() fallbacks treat a",
+  "example": "Callers using .catch() fallback for unsupported platforms treat the resolved no-op as success.",
+  "fix_example": "sendIntent(action, extras): Promise<void> { return Promise.reject(new Error('Unsupported')); }",
+  "trap": "The API is documented as a no-op success on that platform rather than",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2919#discussion_r4326905908 at packages/react-native-web/src/exports/Linking/index.js:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

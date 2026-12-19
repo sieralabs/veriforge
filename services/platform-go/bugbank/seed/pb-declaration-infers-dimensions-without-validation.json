@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-declaration-infers-dimensions-without-validation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "declaration-infers-dimensions-without-validation",
+  "category": "api-contract",
+  "trigger": "A declaration helper infers type dimensions from unvalidated input.",
+  "guard_missing": "Validate value type and bounds before inferring dimensions.",
+  "root_cause": "Declaration helper infers dimensions from unvalidated input, emitting invalid SQL.",
+  "example": "Parameter builder reads array.length on empty or non-array value, emitting invalid SQL.",
+  "fix_example": "if (!(val instanceof Float32Array) || val.length === 0) throw new Error(\"EPARAM\");",
+  "trap": "Callers always run full schema validation before calling the formatter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tediousjs/tedious",
+    "pr_number": 1841,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cheenamalhotra (MIT); verbatim comment not stored. Source: https://github.com/tediousjs/tedious/pull/1841#discussion_r4851384342 at src/data-types/vector.ts:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

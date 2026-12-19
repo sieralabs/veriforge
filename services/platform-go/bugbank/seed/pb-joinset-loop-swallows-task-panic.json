@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-joinset-loop-swallows-task-panic",
+  "bank": "production",
+  "language": "Rust",
+  "class": "joinset-loop-swallows-task-panic",
+  "category": "error-handling",
+  "trigger": "Draining a `JoinSet` with `while join_next().await.is_some()` discards `Err(JoinError)`.",
+  "guard_missing": "Inspecting each `join_next()` result and logging or propagating `JoinError` panics.",
+  "root_cause": "Draining `JoinSet` with `while join_next().await.is_some() {}` discards `Err(JoinError)` from panicked tasks.",
+  "example": "A background pump panics inside a `JoinSet`, but the empty loop ignores the failure.",
+  "fix_example": "`while let Some(res) = pumps.join_next().await { if let Err(e) = res { log_or_propagate(e); } }`",
+  "trap": "Task panics are intentionally ignored during best-effort shutdown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bug-ops/mcpls",
+    "pr_number": 203,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bug-ops/mcpls/pull/203#discussion_r3647704687 at crates/mcpls-core/src/lib.rs:452.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

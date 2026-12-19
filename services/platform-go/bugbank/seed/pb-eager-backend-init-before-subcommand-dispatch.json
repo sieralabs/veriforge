@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-backend-init-before-subcommand-dispatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "eager-backend-init-before-subcommand-dispatch",
+  "category": "api-contract",
+  "trigger": "CLI initializes fallible backend or client before matching subcommand",
+  "guard_missing": "Deferring backend initialization to subcommand arms that require it",
+  "root_cause": "Initializing the fallible storage backend before matching subcommands breaks commands that need no storage.",
+  "example": "run() creates storage backend before matching subcommand, failing prompt-only commands when unconfigured.",
+  "fix_example": "Move create_backend(&config)? inside the subcommand match arms that require storage.",
+  "trap": "Not a bug if every subcommand requires the initialized backend.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stakpak/agent",
+    "pr_number": 746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ahmedhesham6 (Apache-2.0); verbatim comment not stored. Source: https://github.com/stakpak/agent/pull/746#discussion_r3355132756 at cli/src/commands/ak/mod.rs:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

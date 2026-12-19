@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-page-survives-scope-change",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagination-page-survives-scope-change",
+  "category": "ui-state",
+  "trigger": "User paginates to page two, then switches to a smaller folder or filter scope.",
+  "guard_missing": "Selection handler does not reset currentPage to one when changing the active scope.",
+  "root_cause": "Folder selection handler omits resetting currentPage, leaving the user on an out-of-range page.",
+  "example": "onSelectFolder resets search text but omits handleReset, leaving page two empty with two items.",
+  "fix_example": "Call handleReset() in onSelectFolder to reset currentPage to one on scope change.",
+  "trap": "Not a bug when the pagination hook automatically clamps currentPage to total pages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-ui",
+    "pr_number": 7218,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by osama-rizk (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-ui/pull/7218#discussion_r4741815360 at packages/react-storage/src/components/StorageBrowser/views/LocationActionView/CopyView/useFolders.ts:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

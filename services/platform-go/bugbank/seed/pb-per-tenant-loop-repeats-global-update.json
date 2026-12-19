@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-tenant-loop-repeats-global-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-tenant-loop-repeats-global-update",
+  "category": "data-integrity",
+  "trigger": "Querying default DB and updating shared counter inside a per-tenant iteration callback",
+  "guard_missing": "Move global DB query and shared counter update outside the per-tenant loop",
+  "root_cause": "Per-tenant loop queries global DB and updates shared counter N times per tick, causing redundant work.",
+  "example": "DoOnAllDBs runs healthCheck per org, repeating DefaultDB query and stateCounter update N times",
+  "fix_example": "Move global DB query and shared counter update outside the per-tenant loop, or guard with `if db == defaultDB`.",
+  "trap": "The callback only reads and updates per-tenant state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepflowio/deepflow",
+    "pr_number": 11600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/deepflowio/deepflow/pull/11600#discussion_r3061747621 at server/controller/monitor/analyzer.go:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

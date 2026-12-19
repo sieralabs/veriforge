@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drag-state-keyed-by-visible-slot",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drag-state-keyed-by-visible-slot",
+  "category": "ui-state",
+  "trigger": "Active drag state stores a visible slot index while scrolling or tab switches shift rows.",
+  "guard_missing": "Missing logical item key or clearing drag state on scroll and tab change.",
+  "root_cause": "Active drag state tracks a visible slot index, so scrolling or switching tabs shifts another setting underneath.",
+  "example": "Holding mouse button and scrolling moves another setting into the tracked slot.",
+  "fix_example": "Clear drag state on scroll and tab changes, or key drag state by logical item ID.",
+  "trap": "When scrolling and tab switches are disabled while a drag is active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kjk-engine/kjk",
+    "pr_number": 1085,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reclaimterrain (MIT); verbatim comment not stored. Source: https://github.com/kjk-engine/kjk/pull/1085#discussion_r4818165474 at crates/ui/src/screens/graphics/mod.rs:925.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

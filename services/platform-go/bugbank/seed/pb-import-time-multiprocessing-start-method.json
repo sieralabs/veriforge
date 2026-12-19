@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-import-time-multiprocessing-start-method",
+  "bank": "production",
+  "language": "Python",
+  "class": "import-time-multiprocessing-start-method",
+  "category": "concurrency",
+  "trigger": "Calling set_start_method at import time mutates global multiprocessing policy",
+  "guard_missing": "Use explicit multiprocessing.get_context instead of mutating global start method at import",
+  "root_cause": "Calling set_start_method at import mutates global policy, risking deadlocks in multithreaded embedders",
+  "example": "Top-level code calls set_start_method(\"fork\") on macOS, risking deadlocks in embedders",
+  "fix_example": "Use explicit multiprocessing.get_context for workers instead of mutating global start method",
+  "trap": "Standalone CLI entrypoint before any threads or libraries initialize",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "owtf/owtf",
+    "pr_number": 1472,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/owtf/owtf/pull/1472#discussion_r3997583118 at owtf/core.py:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

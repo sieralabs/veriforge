@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raii-guard-roots-dropped-temporary-vec",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raii-guard-roots-dropped-temporary-vec",
+  "category": "resource-lifecycle",
+  "trigger": "An RAII guard borrows a temporary Vec created inline in the same let statement.",
+  "guard_missing": "Bind the temporary Vec to a local variable before passing its slice to the guard.",
+  "root_cause": "Passing a temporary Vec reference to root_values drops the Vec immediately, leaving the guard with a dangling pointer.",
+  "example": "let _roots = root_values(&alts_roots(...)) drops the Vec immediately, leaving a dangling pointer.",
+  "fix_example": "Bind the Vec to a local variable before passing its slice to root_values.",
+  "trap": "Not a bug if the guard copies the elements instead of storing a borrowed pointer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "csm/clojurust",
+    "pr_number": 441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csm (NOASSERTION); verbatim comment not stored. Source: https://github.com/csm/clojurust/pull/441#discussion_r4438358678 at crates/cljrs-async/src/builtins.rs:658.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

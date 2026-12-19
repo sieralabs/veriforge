@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-absent-hides-server-apply-drift",
+  "bank": "production",
+  "language": "Go",
+  "class": "null-absent-hides-server-apply-drift",
+  "category": "data-integrity",
+  "trigger": "Null-as-absent drift suppression runs unconditionally, even on server-side apply responses.",
+  "guard_missing": "Gate null-as-absent handling to client-side apply, not server-side apply.",
+  "root_cause": "collectAnyDrift suppresses desired == nil over live collections, hiding explicit server-side nullifications.",
+  "example": "Drift detection ignores desired == nil over a live map, hiding server-side nullification.",
+  "fix_example": "Only return nil, false for desired == nil over collections when mode == ClientMode.",
+  "trap": "Not a bug for client-side manifests where YAML null means omitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alekc/terraform-provider-kubectl",
+    "pr_number": 402,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/alekc/terraform-provider-kubectl/pull/402#discussion_r4447030495 at kubernetes/drift.go:188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

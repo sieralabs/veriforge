@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-modifier-key-timeout-expires-while-held",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "modifier-key-timeout-expires-while-held",
+  "category": "ui-state",
+  "trigger": "A user holds a modifier key longer than a fixed timeout before pressing the chord",
+  "guard_missing": "Track explicit keyDown and keyUp state instead of a fixed window from initial keyDown",
+  "root_cause": "Gating a key chord on a fixed timeout from initial keyDown expires if the modifier is held longer.",
+  "example": "Holding Alt for over 1000ms before pressing Space expires the timestamp check and misses the hotkey.",
+  "fix_example": "Track an explicit isDown boolean set on keyDown and cleared on keyUp instead of a timeout.",
+  "trap": "When the check tracks an isDown boolean cleared on keyUp.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bwendell/gemini-desktop",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bwendell/gemini-desktop/pull/253#discussion_r2999687804 at src/main/windows/baseWindow.ts:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

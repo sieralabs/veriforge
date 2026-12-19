@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-import-meta-dirname-cwd-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "import-meta-dirname-cwd-fallback",
+  "category": "api-contract",
+  "trigger": "ESM code falls back from import.meta.dirname to current working directory on older runtimes.",
+  "guard_missing": "Derive module directory from import.meta.url via fileURLToPath instead of falling back.",
+  "root_cause": "ESM config uses import.meta.dirname ?? \".\", falling back to process.cwd() on Node 18 and missing .env.",
+  "example": "import.meta.dirname ?? \".\" fails to load .env on Node 18 from another directory.",
+  "fix_example": "Resolve via fileURLToPath(new URL(\"../.env\", import.meta.url)) instead of import.meta.dirname.",
+  "trap": "Not a bug if the runtime version guarantees import.meta.dirname support.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eth-easl/OpenTela",
+    "pr_number": 36,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/eth-easl/OpenTela/pull/36#discussion_r2880196225 at tools/ownership/src/config.ts:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

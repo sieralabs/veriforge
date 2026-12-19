@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sparse-array-created-by-indexed-assignment",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sparse-array-created-by-indexed-assignment",
+  "category": "data-integrity",
+  "trigger": "Assigning to an index of a copied array that may be empty or shorter",
+  "guard_missing": "Normalizing array length and validating the target index before assignment",
+  "root_cause": "Assigning to an index of a copied array that may be shorter leaves undefined holes instead of explicit nulls.",
+  "example": "const updated = [...value]; updated[idx] = null leaves undefined holes when value is []",
+  "fix_example": "Validate target index and normalize array slots (`[arr[0] ?? null, arr[1] ?? null]`) before indexed assignment.",
+  "trap": "The source array is guaranteed to be pre-populated to the full expected length",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uber/baseweb",
+    "pr_number": 5391,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/uber/baseweb/pull/5391#discussion_r3030630025 at src/datepicker/datepicker.tsx:328.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-connect-ignores-disable-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eager-connect-ignores-disable-flag",
+  "category": "resource-lifecycle",
+  "trigger": "Service initialization unconditionally starts an uninterruptible connection retry loop.",
+  "guard_missing": "Check the opt-out flag and pass an abort signal.",
+  "root_cause": "Service initialization starts an uninterruptible connection retry loop, ignoring opt-out flags and lacking a cancellation signal.",
+  "example": "createService() starts an infinite reconnect timer even when startup recovery is disabled.",
+  "fix_example": "Check the opt-out flag before starting retries and pass an AbortSignal cancelled during teardown.",
+  "trap": "Connection is mandatory and teardown hooks cancel the retry loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paradigmxyz/centaur",
+    "pr_number": 1214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james-saint (NOASSERTION); verbatim comment not stored. Source: https://github.com/paradigmxyz/centaur/pull/1214#discussion_r4603981027 at services/slackbotv2/src/index.ts:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

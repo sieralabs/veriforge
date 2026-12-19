@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-async-fallback-ignores-call-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-async-fallback-ignores-call-id",
+  "category": "concurrency",
+  "trigger": "An older async call rejects after a newer call starts and still runs its fallback",
+  "guard_missing": "Recheck the monotonic call ID after awaiting before running the fallback branch",
+  "root_cause": "An older async call rejects after a newer call starts and runs its fallback, overwriting newer state.",
+  "example": "An earlier `copy()` catches after `lastCopyId` incremented and overwrites state with stale data",
+  "fix_example": "`if (useFallback && callId === latestCallId) { runFallback(); }`",
+  "trap": "When concurrent calls are serialized or cancelled before the fallback runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vueuse/vueuse",
+    "pr_number": 5750,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ytahirkose (MIT); verbatim comment not stored. Source: https://github.com/vueuse/vueuse/pull/5750#discussion_r4843316575 at packages/core/useClipboard/index.ts:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

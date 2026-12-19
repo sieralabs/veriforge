@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-codegen-interpolates-unsanitized-identifier",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "codegen-interpolates-unsanitized-identifier",
+  "category": "api-contract",
+  "trigger": "Codegen interpolates an unvalidated external name into a target identifier position.",
+  "guard_missing": "No identifier sanitization or validation rejects hyphens or dots before interpolation.",
+  "root_cause": "Interpolating unvalidated external names into TypeScript identifiers emits invalid syntax.",
+  "example": "Interpolating 'my-service.v1' into 'backend.${name}.lambda' emits invalid TypeScript that fails compilation.",
+  "fix_example": "Validate or sanitize external names against legal identifier rules before interpolating into generated code.",
+  "trap": "Input name is already validated as a legal identifier upstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-cli",
+    "pr_number": 14981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by soberm (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-cli/pull/14981#discussion_r3949412088 at packages/amplify-cli/src/commands/gen2-migration/generate/amplify/auth/auth.renderer.ts:853.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

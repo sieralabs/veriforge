@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-markdown-regex-misses-ast-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "raw-markdown-regex-misses-ast-context",
+  "category": "api-contract",
+  "trigger": "Regex scans raw markdown token content for link syntax",
+  "guard_missing": "Inspect parsed AST/token nodes instead of raw markdown text",
+  "root_cause": "Scanning raw markdown with regex flags inline code as links and truncates URLs containing parentheses.",
+  "example": "Matching [text](url) via regex on raw text flags inline code and truncates URLs with parentheses",
+  "fix_example": "Walk parsed markdown AST/tokens and inspect each link token's href attribute instead of raw text.",
+  "trap": "When input is plain text without markdown inline code or nested parentheses",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "markdoc/markdoc",
+    "pr_number": 624,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yue-stripe (MIT); verbatim comment not stored. Source: https://github.com/markdoc/markdoc/pull/624#discussion_r3311728460 at src/tokenizer/plugins/link.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

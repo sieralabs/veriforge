@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-directory-only-getter-rejects-single-file",
+  "bank": "production",
+  "language": "Go",
+  "class": "directory-only-getter-rejects-single-file",
+  "category": "api-contract",
+  "trigger": "A file-scheme getter implementation that requires IsDir fails when given a single local file.",
+  "guard_missing": "No fallback to file copying when the source path is a regular file.",
+  "root_cause": "Requiring fi.IsDir() in CopyFileGetter.Get rejects valid single-file file:// sources on Windows.",
+  "example": "Pulling a single local file on Windows fails with an error requiring a directory source.",
+  "fix_example": "Handle regular files by copying the single file or delegating to FileGetter with copy mode.",
+  "trap": "Not a bug when the getter is explicitly documented to support directories only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-policy-agent/conftest",
+    "pr_number": 1227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/open-policy-agent/conftest/pull/1227#discussion_r3035046589 at downloader/file_getter_copy.go:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

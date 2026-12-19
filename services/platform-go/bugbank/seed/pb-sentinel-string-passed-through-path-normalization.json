@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sentinel-string-passed-through-path-normalization",
+  "bank": "production",
+  "language": "Python",
+  "class": "sentinel-string-passed-through-path-normalization",
+  "category": "api-contract",
+  "trigger": "A special sentinel string like NONE is passed to a path-normalization helper.",
+  "guard_missing": "Check for the sentinel value before invoking path resolution or normalization.",
+  "root_cause": "Passing sentinel string 'NONE' through portable_filepath() resolves it as a path relative to cwd.",
+  "example": "Normalizing a NONE icon sentinel resolves it against cwd and breaks when the target base differs.",
+  "fix_example": "Check for the 'NONE' sentinel before calling path normalization and preserve it unchanged.",
+  "trap": "Not a bug when the value is always a real filesystem path, never a sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyinstaller/pyinstaller",
+    "pr_number": 8116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rokm (NOASSERTION); verbatim comment not stored. Source: https://github.com/pyinstaller/pyinstaller/pull/8116#discussion_r3650800523 at PyInstaller/building/makespec.py:715.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

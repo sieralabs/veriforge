@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-parser-exits-server-process",
+  "bank": "production",
+  "language": "Python",
+  "class": "cli-parser-exits-server-process",
+  "category": "error-handling",
+  "trigger": "Long-lived server handler passes unvalidated user input to a CLI argument parser",
+  "guard_missing": "Pre-validation of allowed values or catching SystemExit before calling parse_args",
+  "root_cause": "Server handler passes unvalidated input to argparse.parse_args, which calls sys.exit and terminates the server.",
+  "example": "MCP tool handler calls argparse.parse_args on untrusted parameter, exiting the server process",
+  "fix_example": "Validate inputs against allowed values before calling parse_args, returning an error dict instead of exiting.",
+  "trap": "CLI entrypoint where exiting on invalid arguments is the intended behavior",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "snarktank/ralph",
+    "pr_number": 72,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/snarktank/ralph/pull/72#discussion_r2749402334 at ralphython.py:252.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

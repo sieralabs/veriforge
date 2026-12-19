@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-goroutine-repanic-loses-stack",
+  "bank": "production",
+  "language": "Go",
+  "class": "goroutine-repanic-loses-stack",
+  "category": "error-handling",
+  "trigger": "Worker goroutine recovers panic, saves value only, coordinator re-panics",
+  "guard_missing": "Capture debug.Stack() in worker recover before re-panicking",
+  "root_cause": "Recovering a panic without its stack trace makes re-panicking report the coordinator's stack instead.",
+  "example": "Workgroup stores recover(), re-panics in Wait(); trace points to Wait(), not worker",
+  "fix_example": "`if r := recover(); r != nil { err = fmt.Errorf(\"%v\\n%s\", r, debug.Stack()) }`",
+  "trap": "Worker logs or includes stack in stored error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/TypeScript",
+    "pr_number": 65935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/TypeScript/pull/65935#discussion_r4893491651 at tsc/internal/core/workgroup.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

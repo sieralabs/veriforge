@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inner-pattern-scan-preempts-outer-token",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inner-pattern-scan-preempts-outer-token",
+  "category": "api-contract",
+  "trigger": "Inline delimiter scan runs before checking whether cursor lies inside a higher-precedence token.",
+  "guard_missing": "Resolve outer tokenizer spans before scanning for inner bracketed or delimited patterns.",
+  "root_cause": "Inline bracket scan runs before outer autolink lookup, matching inner link syntax inside a URL.",
+  "example": "Cursor lookup matches a bracketed markdown link inside an autolink URL instead of the outer URL.",
+  "fix_example": "if let Some(url) = autolink_at(text, &tokens, cursor) { return Some(url); }",
+  "trap": "The inner construct genuinely takes precedence over the outer token in the grammar.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outlmd/outl",
+    "pr_number": 673,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/outlmd/outl/pull/673#discussion_r4771489463 at crates/outl-md/src/cursor.rs:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

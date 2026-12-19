@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delete-destination-before-copy-completes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "delete-destination-before-copy-completes",
+  "category": "data-integrity",
+  "trigger": "Replacing a directory deletes the existing destination before copying the new contents.",
+  "guard_missing": "The copy is not staged to a temporary sibling before removing the original.",
+  "root_cause": "Deleting the destination directory before copying new files leaves data lost if the transfer is interrupted.",
+  "example": "An interrupted folder replace leaves the old folder deleted and the new one partial.",
+  "fix_example": "Copy into a temporary sibling directory and swap it into place only after the transfer succeeds.",
+  "trap": "The replacement is atomic or the destination is only swapped after copy succeeds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rajivm1991/DroidDock",
+    "pr_number": 65,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rajivm1991 (MIT); verbatim comment not stored. Source: https://github.com/rajivm1991/DroidDock/pull/65#discussion_r4595838389 at src/hooks/transfer/useTransferQueue.ts:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

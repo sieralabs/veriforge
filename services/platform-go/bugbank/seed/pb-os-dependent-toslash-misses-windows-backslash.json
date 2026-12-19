@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-os-dependent-toslash-misses-windows-backslash",
+  "bank": "production",
+  "language": "Go",
+  "class": "os-dependent-toslash-misses-windows-backslash",
+  "category": "api-contract",
+  "trigger": "OS-dependent ToSlash is called on POSIX to normalize a Windows backslash path",
+  "guard_missing": "Replace backslashes explicitly instead of relying on host OS separator",
+  "root_cause": "`filepath.ToSlash` only replaces the host OS separator, leaving Windows backslashes intact when run on POSIX.",
+  "example": "Calling filepath.ToSlash on Linux leaves C:\\proj\\main.jsonnet backslashes unreplaced",
+  "fix_example": "strings.ReplaceAll(path, \"\\\\\", \"/\") // normalize backslashes regardless of host OS",
+  "trap": "Input paths always originate from the host OS filesystem",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/tanka",
+    "pr_number": 1989,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dblinkhorn (Apache-2.0); verbatim comment not stored. Source: https://github.com/grafana/tanka/pull/1989#discussion_r3112318120 at pkg/tanka/evaluators.go:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

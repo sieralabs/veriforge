@@ -1096,15 +1096,39 @@ func missedExportBlockReason(record openReviewRecording, comment openComparatorC
 }
 
 func missedExportBlockReasonIndexed(record openReviewRecording, comment openComparatorComment, itemID string, index *missedCoverageIndex) string {
-	return missedPromotionBlockReasonIndexed(record, comment, itemID, index, eval.LanguageFromPath, "Unsupported file type for export")
+	return missedPromotionBlockReasonIndexed(record, comment, itemID, index, eval.LanguageFromPath, "Unsupported file type for export", false)
 }
 
 // missedProductionBlockReason reports why a confirmed candidate cannot be
 // promoted into the production bug bank from this recording. It shares all
 // recording evidence checks with eval export while using
-// bugbank.LanguageFromPath (which also supports .mts/.cts TypeScript modules).
+// bugbank.LanguageFromPath (which also supports .mts/.cts TypeScript modules,
+// Markdown, and CSS) and permitting different-head comments that carry
+// non-empty diff_hunk evidence.
 func missedProductionBlockReason(record openReviewRecording, comment openComparatorComment, itemID string) string {
-	return missedPromotionBlockReasonIndexed(record, comment, itemID, nil, bugbank.LanguageFromPath, "Unsupported file type for production bug bank")
+	return missedPromotionBlockReasonIndexed(record, comment, itemID, nil, bugbank.LanguageFromPath, "Unsupported file type for production bug bank", true)
+}
+
+var missedCommitSHAPattern = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+
+func isValidMissedCommitSHA(sha string) bool {
+	return missedCommitSHAPattern.MatchString(sha)
+}
+
+func hasUsableDiffHunk(hunk string) bool {
+	trimmed := strings.TrimSpace(hunk)
+	if trimmed == "" {
+		return false
+	}
+	firstLine := trimmed
+	if nl := strings.IndexByte(trimmed, '\n'); nl >= 0 {
+		firstLine = trimmed[:nl]
+	}
+	if !diffHunkStart.MatchString(firstLine) {
+		return false
+	}
+	excerpt, _ := excerptFromDiffHunk(trimmed)
+	return strings.TrimSpace(excerpt) != ""
 }
 
 func missedPromotionBlockReasonIndexed(
@@ -1114,6 +1138,7 @@ func missedPromotionBlockReasonIndexed(
 	index *missedCoverageIndex,
 	langFromPath func(string) (string, bool),
 	unsupportedLangReason string,
+	allowDifferentHeadWithDiffHunk bool,
 ) string {
 	if record.Status != StateCompleted || record.ModelStatus != "reviewed" {
 		return "Model review did not complete"
@@ -1145,14 +1170,22 @@ func missedPromotionBlockReasonIndexed(
 	if ambiguous {
 		return "A finding with an ambiguous path may cover this candidate"
 	}
-	if comment.CommitSHA == "" || record.CommitSHA == "" || comment.CommitSHA != record.CommitSHA {
+	if !isValidMissedCommitSHA(comment.CommitSHA) || !isValidMissedCommitSHA(record.CommitSHA) {
 		return "Posted on a different head"
 	}
+	if !allowDifferentHeadWithDiffHunk && comment.CommitSHA != record.CommitSHA {
+		return "Posted on a different head"
+	}
+	sameHead := strings.EqualFold(comment.CommitSHA, record.CommitSHA)
 	if _, ok := langFromPath(comment.Path); !ok {
 		return unsupportedLangReason
 	}
-	if _, _, err := missedExportExcerpt(record, comment); err != nil {
-		return "Line was not in the reviewed excerpt"
+	if sameHead {
+		if _, _, err := missedExportExcerpt(record, comment); err != nil {
+			return "Line was not in the reviewed excerpt"
+		}
+	} else if !hasUsableDiffHunk(comment.DiffHunk) {
+		return "Posted on a different head without diff hunk evidence"
 	}
 	return ""
 }

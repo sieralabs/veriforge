@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-custom-exception-unpickleable-in-multiprocessing",
+  "bank": "production",
+  "language": "Python",
+  "class": "custom-exception-unpickleable-in-multiprocessing",
+  "category": "api-contract",
+  "trigger": "Custom exception with extra constructor arguments is raised inside a multiprocessing worker",
+  "guard_missing": "Missing __reduce__ or super().__init__ forwarding all required constructor arguments for pickling",
+  "root_cause": "Custom exception with extra __init__ args lacks __reduce__, so unpickling fails when rebuilt from message alone.",
+  "example": "class MyError(Exception): def __init__(self, msg, key): super().__init__(msg); self.key = key",
+  "fix_example": "def __reduce__(self): return (type(self), (self.msg, self.key))",
+  "trap": "Not a bug when the exception is never sent across process boundaries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wandb/wandb",
+    "pr_number": 13352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicholaspun-wandb (MIT); verbatim comment not stored. Source: https://github.com/wandb/wandb/pull/13352#discussion_r4922926397 at wandb/apis/public/registries/huggingface.py:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

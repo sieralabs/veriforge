@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-pointer-leaked-on-ffi-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-pointer-leaked-on-ffi-error",
+  "category": "resource-lifecycle",
+  "trigger": "Box::into_raw allocates memory passed to an FFI call that returns an error",
+  "guard_missing": "Reclaiming and freeing the raw pointer on the FFI error path",
+  "root_cause": "Box::into_raw allocates memory before an FFI call that returns early via ?, leaking the allocation on error.",
+  "example": "Allocate Box::into_raw(val) for C callback data, call FFI setter with ?, leak on error",
+  "fix_example": "if let Err(e) = ffi_call(ptr) { unsafe { drop(Box::from_raw(ptr)) }; return Err(e); }",
+  "trap": "FFI function invokes the destructor callback itself even when returning an error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusqlite/rusqlite",
+    "pr_number": 1791,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rusqlite/rusqlite/pull/1791#discussion_r3838364225 at src/inner_connection.rs:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

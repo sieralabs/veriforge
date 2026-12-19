@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-message-omits-error-status",
+  "bank": "production",
+  "language": "Python",
+  "class": "error-message-omits-error-status",
+  "category": "error-handling",
+  "trigger": "Tool returns an error message object without setting its structured status field to error",
+  "guard_missing": "Explicit status='error' on error-path message construction",
+  "root_cause": "Error-path ToolMessage omits status=\"error\", defaulting to \"success\" so status-checking clients miss the failure.",
+  "example": "Returning ToolMessage('Error reading file: ...') without status='error' emits status='success' to callers",
+  "fix_example": "return ToolMessage(content=f\"Error: {err}\", tool_call_id=id, status=\"error\")",
+  "trap": "Callers only inspect message text prefix or status defaults to error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/deer-flow",
+    "pr_number": 9140,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by WillemJiang (MIT); verbatim comment not stored. Source: https://github.com/bytedance/deer-flow/pull/9140#discussion_r4954884161 at backend/packages/harness/deerflow/tools/builtins/view_image_tool.py:427.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

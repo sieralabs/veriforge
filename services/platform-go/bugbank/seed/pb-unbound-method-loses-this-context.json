@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbound-method-loses-this-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbound-method-loses-this-context",
+  "category": "api-contract",
+  "trigger": "An instance method is passed directly as a callback without binding this",
+  "guard_missing": "Missing .bind(instance) or arrow-function wrapper when registering the method",
+  "root_cause": "Passing an instance method directly as a callback loses its this context, causing undefined access at runtime.",
+  "example": "Passing obj.method to registerCommand loses this, causing undefined access at runtime",
+  "fix_example": "registerCommand(id, instance.method.bind(instance))",
+  "trap": "Method is defined as a bound arrow-function property",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "willcrichton/flowistry",
+    "pr_number": 30,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by connorff (MIT); verbatim comment not stored. Source: https://github.com/willcrichton/flowistry/pull/30#discussion_r805126455 at ide/src/extension.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

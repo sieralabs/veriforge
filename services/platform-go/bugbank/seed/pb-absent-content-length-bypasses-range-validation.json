@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-absent-content-length-bypasses-range-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "absent-content-length-bypasses-range-validation",
+  "category": "api-contract",
+  "trigger": "HTTP 206 Partial Content response omits Content-Length header (e.g. chunked transfer encoding)",
+  "guard_missing": "validate Content-Range completeness independently of Content-Length for 206 responses",
+  "root_cause": "Setting expected size to None when Content-Length is absent skips 206 Content-Range",
+  "example": "setting expected_size to None when Content-Length is absent skips Content-Range check and accepts",
+  "fix_example": "Validate Content-Range completeness independently of Content-Length for HTTP 206 responses.",
+  "trap": "full-file download with 200 OK and chunked encoding where no Content-Range applies",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelscope/modelscope",
+    "pr_number": 1802,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alcholiclg (Apache-2.0); verbatim comment not stored. Source: https://github.com/modelscope/modelscope/pull/1802#discussion_r4513338042 at modelscope/hub/file_download.py:343.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

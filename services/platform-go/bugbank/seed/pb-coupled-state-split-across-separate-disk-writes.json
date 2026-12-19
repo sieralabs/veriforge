@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-coupled-state-split-across-separate-disk-writes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "coupled-state-split-across-separate-disk-writes",
+  "category": "data-integrity",
+  "trigger": "Process crashes or second write fails between two dependent disk writes",
+  "guard_missing": "Update coupled state fields in a single atomic write",
+  "root_cause": "Updating coupled recovery fields in two separate disk writes leaves inconsistent state if a crash occurs between them.",
+  "example": "Write current_boot_patch then record_boot_start; crash leaves inconsistent recovery state",
+  "fix_example": "Update both coupled state fields together in a single atomic disk write.",
+  "trap": "Second field is purely derived and recomputed on startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shorebirdtech/updater",
+    "pr_number": 348,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bdero (NOASSERTION); verbatim comment not stored. Source: https://github.com/shorebirdtech/updater/pull/348#discussion_r3174929084 at library/src/updater.rs:821.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

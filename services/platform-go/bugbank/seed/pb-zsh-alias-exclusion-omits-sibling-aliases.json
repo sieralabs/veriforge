@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zsh-alias-exclusion-omits-sibling-aliases",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zsh-alias-exclusion-omits-sibling-aliases",
+  "category": "api-contract",
+  "trigger": "Generating zsh completion exclusion groups per flag alias in a loop",
+  "guard_missing": "Include all synonymous long aliases in each flag's mutual-exclusion group",
+  "root_cause": "Each long flag alias generates an exclusion group with only itself and the short flag, omitting sibling aliases.",
+  "example": "Looping over flag aliases emits (-c --color) and (-c --colour) without excluding --color from --colour",
+  "fix_example": "Include all synonymous long flags and the short flag in every alias's mutual-exclusion group.",
+  "trap": "Not a bug when aliases are intentionally repeatable or non-exclusive in the CLI parser",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "facet-rs/facet",
+    "pr_number": 2411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/facet-rs/facet/pull/2411#discussion_r3501207163 at figue/src/completions.rs:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

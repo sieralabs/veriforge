@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-fallback-in-partition-filters",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duplicate-fallback-in-partition-filters",
+  "category": "ui-state",
+  "trigger": "An item has an omitted or falsy discriminator when partitioning a list into multiple buckets",
+  "guard_missing": "Assign the fallback condition to at most one partition instead of both filters",
+  "root_cause": "Both partition filters include !c.position, so items without a position are placed into both buckets.",
+  "example": "Both before and after filters check `|| !c.position`, rendering unpositioned items twice",
+  "fix_example": "Remove || !c.position from at least one filter so unpositioned items appear once.",
+  "trap": "Items are intentionally duplicated into both buckets when the discriminator is omitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jackyzha0/quartz",
+    "pr_number": 2273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jackyzha0/quartz/pull/2273#discussion_r2677276787 at quartz/components/Explorer.tsx:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

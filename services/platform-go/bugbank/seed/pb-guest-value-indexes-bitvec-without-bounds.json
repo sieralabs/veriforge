@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-guest-value-indexes-bitvec-without-bounds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "guest-value-indexes-bitvec-without-bounds",
+  "category": "security",
+  "trigger": "Guest-written register value indexes a bitvector without bounds checking.",
+  "guard_missing": "Check guest-supplied interrupt ID is within valid bounds before indexing.",
+  "root_cause": "Guest register value indexes fixed-size bitvector directly without checking maximum interrupt bounds.",
+  "example": "Guest writes 0xffffffff to interrupt complete register, panicking hypervisor on out-of-bounds index.",
+  "fix_example": "if irq_id == 0 || irq_id > self.max_interrupts { return; } if inner.hw[irq_id] { ... }",
+  "trap": "Register value is masked or clamped to bitvector capacity before indexing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "syswonder/hvisor",
+    "pr_number": 438,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by li041 (MulanPSL-2.0); verbatim comment not stored. Source: https://github.com/syswonder/hvisor/pull/438#discussion_r4689425959 at src/device/irqchip/plic/vplic.rs:321.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numeric-range-check-accepts-float",
+  "bank": "production",
+  "language": "Python",
+  "class": "numeric-range-check-accepts-float",
+  "category": "api-contract",
+  "trigger": "Range check validates lower bound on integer-typed config field without checking integral type",
+  "guard_missing": "Verify value is an integer (not float or bool) before using as slice bound",
+  "root_cause": "Range check only tests lower bound, allowing floats to pass and fail later as integer slice indices.",
+  "example": "Config checks expert_drop_min_k < 1, allowing 1.5 to pass and crash tensor slicing later",
+  "fix_example": "Verify isinstance(val, int) and not isinstance(val, bool) before checking the lower bound.",
+  "trap": "Field is strictly typed and validated at deserialization or used only in float arithmetic",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EfficientMoE/MoE-Infinity",
+    "pr_number": 257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/EfficientMoE/MoE-Infinity/pull/257#discussion_r4143200836 at moe_infinity/utils/config.py:628.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constructor-panics-on-transport-init-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "constructor-panics-on-transport-init-error",
+  "category": "error-handling",
+  "trigger": "http2.ConfigureTransport returns an error during resolver construction",
+  "guard_missing": "Return error from constructor or fall back instead of panicking",
+  "root_cause": "Panicking inside a non-Must constructor on transport configuration error crashes the entire process at startup.",
+  "example": "Panicking on http2.ConfigureTransport error in NewHTTPSResolver crashes the process at startup",
+  "fix_example": "Return `(*Resolver, error)` from the constructor or log and fall back to HTTP/1.1 on error.",
+  "trap": "When constructor is Must-prefixed and intended to panic on misconfiguration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xvzc/spoofdpi",
+    "pr_number": 364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/xvzc/spoofdpi/pull/364#discussion_r2956377438 at internal/dns/https.go:54. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/xvzc/spoofdpi/pull/364#discussion_r2950637386 at internal/dns/https.go:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

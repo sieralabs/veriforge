@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-etag-omits-secondary-config-dependency",
+  "bank": "production",
+  "language": "Python",
+  "class": "etag-omits-secondary-config-dependency",
+  "category": "data-integrity",
+  "trigger": "Computing an HTTP ETag from only the primary data file while response depends on config",
+  "guard_missing": "No config file mtime or hash included in the ETag calculation",
+  "root_cause": "Computing an ETag solely from the primary data file ignores config changes, serving stale 304 responses.",
+  "example": "ETag hashes only conversation.jsonl, so changing config.toml returns stale 304 Not Modified",
+  "fix_example": "Include config file mtime or hash alongside primary data when computing the ETag.",
+  "trap": "Response fields are derived solely from the primary file hashed in the ETag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6307#discussion_r4963456744 at gptme/server/api_v2.py:2626.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

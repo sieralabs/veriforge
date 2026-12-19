@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dependency-bump-ignores-package-overrides",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dependency-bump-ignores-package-overrides",
+  "category": "api-contract",
+  "trigger": "Migrating a pinned dependency version when manifest also defines package overrides.",
+  "guard_missing": "Update matching override entries or skip bumping overridden packages.",
+  "root_cause": "Bumping a pinned dependency without updating matching overrides causes install conflicts or silent override precedence.",
+  "example": "Migration updates dependencies.pkg without overrides.pkg, causing npm EOVERRIDE install failures.",
+  "fix_example": "Skip bumping packages with matching overrides, or update the override version alongside the dependency.",
+  "trap": "Package manager ignores overrides or the manifest has no overrides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coralogix/ng-native",
+    "pr_number": 2193,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by francesco-agnoletto (MIT); verbatim comment not stored. Source: https://github.com/coralogix/ng-native/pull/2193#discussion_r4930651867 at packages/migrate/sync-app-versions.cjs:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-capability-flag-replaces-element-presence-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "capability-flag-replaces-element-presence-check",
+  "category": "ui-state",
+  "trigger": "A UI render guard checks a capability flag instead of verifying the target item exists.",
+  "guard_missing": "Check that the target element is defined alongside the capability flag before rendering.",
+  "root_cause": "Checking only a capability flag allows rendering preview with undefined when no file exists.",
+  "example": "A file uploader checks canTriggerUpload without checking displayFiles[0], passing undefined to the preview renderer.",
+  "fix_example": "Guard preview rendering with both the capability flag and a non-empty target element check.",
+  "trap": "The capability flag itself guarantees the target element is non-empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent/tdesign-vue",
+    "pr_number": 3614,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Tencent/tdesign-vue/pull/3614#discussion_r2134998818 at src/upload/themes/dragger-file.tsx:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

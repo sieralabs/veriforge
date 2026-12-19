@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-disabled-demo-fault-forwards-to-real-settle",
+  "bank": "production",
+  "language": "Rust",
+  "class": "disabled-demo-fault-forwards-to-real-settle",
+  "category": "security",
+  "trigger": "Disabled demo fault header forwards skip-upstream request to real settle",
+  "guard_missing": "Reject demo fault requests when fault header disabled, never forward",
+  "root_cause": "Fail-open mode resolution turns a negative-control demo call into real settlement.",
+  "example": "ENCORE_ALLOW_DEMO_FAULT_HEADER=false, skip-upstream resolves None, forwarded upstream",
+  "fix_example": "if fault header present and disabled { return 403 } before proxying",
+  "trap": "Upstream is a mock, or forwarded request cannot settle without valid payment",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-86d7452b3ccf143ba515b538: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

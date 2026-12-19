@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-context-ignores-caller-cancellation-bounds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "default-context-ignores-caller-cancellation-bounds",
+  "category": "concurrency",
+  "trigger": "Preflight traversal uses a fresh default context, ignoring caller bounds.",
+  "guard_missing": "Propagate caller bounded work context into preflight traversal and encoding.",
+  "root_cause": "Preflight traversal uses a fresh default context, ignoring cancellation, deadlines, and limits.",
+  "example": "A large store continues reading after cancellation because preflight uses a default context.",
+  "fix_example": "Propagate the caller's bounded work context into preflight traversal and record encoding.",
+  "trap": "Not a bug when preflight is intentionally detached and bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2113#discussion_r4750912347 at crates/storage/src/store/graph_checkpoint/canonical_preparation.rs:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

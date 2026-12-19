@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-task-spawned-before-backoff-sleep",
+  "bank": "production",
+  "language": "Python",
+  "class": "retry-task-spawned-before-backoff-sleep",
+  "category": "concurrency",
+  "trigger": "Worker spawns the retry task asynchronously before awaiting the backoff delay.",
+  "guard_missing": "Missing backoff await before dispatching or scheduling the retry task.",
+  "root_cause": "Spawning the retry task before awaiting the backoff sleep runs the retry immediately without delay.",
+  "example": "Calling asyncio.create_task(retry()) and then await backoff() runs the retry immediately without delay.",
+  "fix_example": "Await the backoff delay before spawning or dispatching the retry task.",
+  "trap": "Not a bug when the backoff delay is awaited inside the spawned task.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "typedef-ai/fenic",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cpard (Apache-2.0); verbatim comment not stored. Source: https://github.com/typedef-ai/fenic/pull/392#discussion_r4189008599 at src/fenic/_inference/model_client.py:1023.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

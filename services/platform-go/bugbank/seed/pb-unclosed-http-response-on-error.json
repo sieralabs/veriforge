@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-http-response-on-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "unclosed-http-response-on-error",
+  "category": "resource-lifecycle",
+  "trigger": "session.get called without context manager or finally close when raise_for_status raises.",
+  "guard_missing": "Use with statement or finally response.close around HTTP request and status check.",
+  "root_cause": "Calling session.get without a context manager or finally leaks the connection when raise_for_status raises.",
+  "example": "response = session.get(url); response.raise_for_status() leaks the pooled connection on 4xx/5xx.",
+  "fix_example": "Use with session.get(url, timeout=...) as response so the connection closes on error.",
+  "trap": "Not a bug if response is always closed in finally or context manager.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Medical-Event-Data-Standard/MIMIC_IV_MEDS",
+    "pr_number": 48,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS/pull/48#discussion_r3138315756 at src/MIMIC_IV_MEDS/download.py:263. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Medical-Event-Data-Standard/MIMIC_IV_MEDS/pull/44#discussion_r3126318772 at src/MIMIC_IV_MEDS/download.py:207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

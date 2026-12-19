@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retired-flag-set-after-async-recv",
+  "bank": "production",
+  "language": "Go",
+  "class": "retired-flag-set-after-async-recv",
+  "category": "concurrency",
+  "trigger": "Timeout cancels a stream, but the retired flag is set only after Recv returns.",
+  "guard_missing": "No synchronous retirement marking when the timeout or cancellation fires.",
+  "root_cause": "Stream cancellation fires on timeout before Recv returns to mark connection retired, letting parked tasks grab freed slots.",
+  "example": "A parked task grabs a freed slot between stream cancellation and Recv returning.",
+  "fix_example": "conn.markRetired(); cancelStream()",
+  "trap": "The stream cancellation itself atomically marks the connection retired before waking waiters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/durabletask-go",
+    "pr_number": 243,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by torosent (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/durabletask-go/pull/243#discussion_r4940754428 at client/grpc_worker_processor.go:316.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

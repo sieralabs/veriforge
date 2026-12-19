@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parsed-field-omitted-in-model-conversion",
+  "bank": "production",
+  "language": "Go",
+  "class": "parsed-field-omitted-in-model-conversion",
+  "category": "api-contract",
+  "trigger": "A new AST node field is omitted when building the schema model.",
+  "guard_missing": "Map the parsed field into the downstream model struct and comparison logic.",
+  "root_cause": "AST TypeModifier is parsed but omitted during schema model conversion, so DDL and comparison ignore it.",
+  "example": "Adding TypeModifier to ColumnType without copying it into Column drops constraints in generated DDL.",
+  "fix_example": "Copy TypeModifier from AST node to schema Column, then include it in DDL formatting and equality checks.",
+  "trap": "Safe when the parsed field is only used during parsing and excluded from models.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sqldef/sqldef",
+    "pr_number": 1397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by moznion (NOASSERTION); verbatim comment not stored. Source: https://github.com/sqldef/sqldef/pull/1397#discussion_r4145233270 at parser/node.go:860.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

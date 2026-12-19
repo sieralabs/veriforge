@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-token-check-ignores-parse-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "trailing-token-check-ignores-parse-error",
+  "category": "api-contract",
+  "trigger": "Advancing a streaming parser for trailing data only checks for no error",
+  "guard_missing": "Check for non-EOF parse errors after advancing past the expected value",
+  "root_cause": "WhatIsNext only checks iter.Error == nil, ignoring non-EOF parse errors on malformed trailing tokens.",
+  "example": "iter.WhatIsNext() failing only when iter.Error == nil lets malformed trailing tokens pass",
+  "fix_example": "Advance parser; return error if iter.Error != io.EOF or iter.Error == nil.",
+  "trap": "The parser guarantees malformed trailing input sets iter.Error == nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/structured-merge-diff",
+    "pr_number": 328,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liggitt (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/structured-merge-diff/pull/328#discussion_r3283705461 at fieldpath/serialize-pe.go:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

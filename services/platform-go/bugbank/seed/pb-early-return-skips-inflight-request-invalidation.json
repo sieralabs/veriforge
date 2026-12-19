@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-inflight-request-invalidation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-inflight-request-invalidation",
+  "category": "concurrency",
+  "trigger": "User clears or invalidates form input while an async preview request is in flight.",
+  "guard_missing": "Early validation return in effect does not cancel or invalidate the prior request token.",
+  "root_cause": "Early validation returns in effect skip incrementing request token, letting stale in-flight response overwrite",
+  "example": "if (!valid) return; requestTokenRef.current++; // stale response for A still resolves",
+  "fix_example": "useEffect(() => { const token = ++tokenRef.current; if (!valid) return; ... }, [deps])",
+  "trap": "When an effect cleanup or input-change handler invalidates the token before early returns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openclaw/clawhub",
+    "pr_number": 2947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Patrick-Erichsen (MIT); verbatim comment not stored. Source: https://github.com/openclaw/clawhub/pull/2947#discussion_r3660362920 at src/routes/plugins/publish.tsx:532.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

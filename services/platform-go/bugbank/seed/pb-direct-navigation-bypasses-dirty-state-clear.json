@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-navigation-bypasses-dirty-state-clear",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-navigation-bypasses-dirty-state-clear",
+  "category": "ui-state",
+  "trigger": "A UI button calls the low-level navigation function directly instead of the wrapper handler",
+  "guard_missing": "Route the action through the shared handler that clears dirty input state",
+  "root_cause": "Button onClick calls low-level navigateTo directly, bypassing the wrapper handler that clears dirty input state.",
+  "example": "Clicking Go Root calls navigateTo() directly, leaving edited pathInputDirty stale for the next action",
+  "fix_example": "Route the button click through the shared navigation handler that clears dirty input state.",
+  "trap": "Not a bug if navigateTo() itself clears the dirty input state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NeuralNomadsAI/CodeNomad",
+    "pr_number": 724,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pascalandr (MIT); verbatim comment not stored. Source: https://github.com/NeuralNomadsAI/CodeNomad/pull/724#discussion_r4057011997 at packages/ui/src/components/directory-browser-dialog.tsx:433.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

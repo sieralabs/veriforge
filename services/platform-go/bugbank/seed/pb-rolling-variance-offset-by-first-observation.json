@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rolling-variance-offset-by-first-observation",
+  "bank": "production",
+  "language": "Python",
+  "class": "rolling-variance-offset-by-first-observation",
+  "category": "data-integrity",
+  "trigger": "Rolling variance or covariance offsets all values by the first observation.",
+  "guard_missing": "Center values using the window mean or Welford recurrence instead.",
+  "root_cause": "Offsetting rolling variance by the first observation inflates rounding error when a[0] is an outlier.",
+  "example": "Moving variance subtracts initial outlier a[0] from every window, inflating rounding error.",
+  "fix_example": "Center rolling values using the window mean or non-NaN series mean instead of the first element.",
+  "trap": "Series is guaranteed constant-scale without outliers relative to the first element.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "numbagg/numbagg",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by numbagg-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/numbagg/numbagg/pull/758#discussion_r3841591761 at numbagg/moving.py:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

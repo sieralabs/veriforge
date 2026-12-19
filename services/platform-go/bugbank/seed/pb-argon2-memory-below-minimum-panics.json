@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-argon2-memory-below-minimum-panics",
+  "bank": "production",
+  "language": "Go",
+  "class": "argon2-memory-below-minimum-panics",
+  "category": "error-handling",
+  "trigger": "Argon2 memory parameter m below 8*p is accepted at parse time and passed to Key/IDKey.",
+  "guard_missing": "Validate that memory is at least 8 * threads when parsing Argon2 parameters.",
+  "root_cause": "Argon2 memory parameter m below 8*p is accepted at parse time, causing a panic during authentication.",
+  "example": "Parsing an htpasswd entry with m=0 or m<8*p succeeds, then panics inside argon2.IDKey during authentication.",
+  "fix_example": "Validate that memory is at least 8 * threads after parsing p and return a parse error.",
+  "trap": "Not a bug if the Argon2 wrapper itself validates parameters and returns an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coupergateway/couper",
+    "pr_number": 1018,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/coupergateway/couper/pull/1018#discussion_r4027080202 at accesscontrol/basic_auth_algos.go:301.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

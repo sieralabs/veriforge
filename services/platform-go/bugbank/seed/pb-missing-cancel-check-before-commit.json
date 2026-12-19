@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-cancel-check-before-commit",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-cancel-check-before-commit",
+  "category": "concurrency",
+  "trigger": "A cancellation check runs before blocking I/O but is not rechecked before committing state",
+  "guard_missing": "Recheck context cancellation after blocking I/O and before installing or committing the result",
+  "root_cause": "Context cancellation is checked before blocking I/O, not rechecked before committing state, so canceled requests",
+  "example": "After os.Stat(tmp) finishes, installCompacted runs even if the caller canceled while stat blocked",
+  "fix_example": "if err := context.Cause(ctx); err != nil { return err }; commit()",
+  "trap": "When the commit step itself is atomic and context-aware or cancellation is intentionally ignored",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moby/buildkit",
+    "pr_number": 7455,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/moby/buildkit/pull/7455#discussion_r4840148675 at util/db/boltutil/compact.go:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

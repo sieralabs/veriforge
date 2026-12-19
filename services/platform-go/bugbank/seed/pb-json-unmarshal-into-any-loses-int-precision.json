@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-unmarshal-into-any-loses-int-precision",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-unmarshal-into-any-loses-int-precision",
+  "category": "api-contract",
+  "trigger": "Go json.Unmarshal decodes into map[string]any without UseNumber(), converting JSON integers to float64",
+  "guard_missing": "Use json.NewDecoder with UseNumber() to preserve exact numeric representation",
+  "root_cause": "json.Unmarshal into map[string]any decodes JSON numbers as float64, losing precision on large integers.",
+  "example": "json.Unmarshal(data, &m) converts a 64-bit integer timestamp to float64, losing precision",
+  "fix_example": "dec := json.NewDecoder(strings.NewReader(s)); dec.UseNumber(); dec.Decode(&obj)",
+  "trap": "Safe when all numeric fields are small enough for exact float64 representation or",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stern/stern",
+    "pr_number": 239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tksm (Apache-2.0); verbatim comment not stored. Source: https://github.com/stern/stern/pull/239#discussion_r1118433504 at cmd/cmd.go:369.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

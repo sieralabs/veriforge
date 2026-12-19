@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-errors-as-followed-by-type-assertion",
+  "bank": "production",
+  "language": "Go",
+  "class": "errors-as-followed-by-type-assertion",
+  "category": "error-handling",
+  "trigger": "An error is wrapped, so errors.As matches the target type but direct type assertion fails.",
+  "guard_missing": "Binding the matched error via errors.As target variable instead of asserting err directly.",
+  "root_cause": "errors.As succeeds on a wrapped error, but a subsequent direct type assertion err.(T) panics on the wrapper.",
+  "example": "Checking errors.As(err, new(MyErr)) then executing err.(MyErr) panics when err wraps MyErr.",
+  "fix_example": "Bind the matched error into a target variable via errors.As(err, &target) and use target instead of err.(T).",
+  "trap": "errors.As is given a pointer to a target variable that is used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mochi-mqtt/server",
+    "pr_number": 543,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mochi-mqtt/server/pull/543#discussion_r3960349657 at server.go:1063.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

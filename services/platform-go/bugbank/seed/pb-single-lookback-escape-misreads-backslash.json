@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-lookback-escape-misreads-backslash",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-lookback-escape-misreads-backslash",
+  "category": "api-contract",
+  "trigger": "Checking only str[i-1] for backslash treats escaped backslash as escaping quote",
+  "guard_missing": "Count consecutive backslashes: odd escaped, even unescaped",
+  "root_cause": "Checking only str[i-1] for backslash treats an escaped backslash as escaping the following quote.",
+  "example": "Quote scanner after \\\\ sees closing quote as escaped, quoted=true forever",
+  "fix_example": "let bs = 0; while (str[i - 1 - bs] === \"\\\\\") bs++; const escaped = bs % 2 === 1;",
+  "trap": "backslashes not escapes in grammar",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "expressjs/express",
+    "pr_number": 7479,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamalkamaladdin (MIT); verbatim comment not stored. Source: https://github.com/expressjs/express/pull/7479#discussion_r4128579415 at lib/utils.js:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

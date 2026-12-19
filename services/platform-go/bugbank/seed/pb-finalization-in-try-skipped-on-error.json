@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finalization-in-try-skipped-on-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "finalization-in-try-skipped-on-error",
+  "category": "error-handling",
+  "trigger": "An operation inside a try block raises an exception that is caught and logged.",
+  "guard_missing": "The finalization call is inside the try block instead of a finally clause.",
+  "root_cause": "Placing _report_sweep_trial inside try/except skips reporting the trial metric whenever an earlier flush step raises.",
+  "example": "A finish method flushes pending data inside try/except, skipping the trailing report call on error.",
+  "fix_example": "Move the finalization report call into a finally block so it runs even when flushing raises.",
+  "trap": "When the finalization call must only run if all preceding steps succeeded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/trackio",
+    "pr_number": 669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by znation (MIT); verbatim comment not stored. Source: https://github.com/gradio-app/trackio/pull/669#discussion_r3827037861 at trackio/run.py:1757.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-helper-reads-stale-field-before-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "helper-reads-stale-field-before-update",
+  "category": "data-integrity",
+  "trigger": "A helper reads a struct field before the caller updates it with fresh results",
+  "guard_missing": "Update the field before calling the helper and reset per-iteration slices",
+  "root_cause": "Calling a helper that reads a struct field before updating it indexes stale data.",
+  "example": "getDeviceInfoNew calls getInterfaces before updating api.devices, indexing stale devices",
+  "fix_example": "Update the struct field before calling the helper and reset per-iteration ID slices.",
+  "trap": "Not a bug if the helper intentionally operates on the previous snapshot rather than new results.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kentik/ktranslate",
+    "pr_number": 914,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kentik/ktranslate/pull/914#discussion_r3532584660 at pkg/api/api.go:574.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

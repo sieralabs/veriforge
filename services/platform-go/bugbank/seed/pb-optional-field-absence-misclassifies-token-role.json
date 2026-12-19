@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-field-absence-misclassifies-token-role",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-field-absence-misclassifies-token-role",
+  "category": "security",
+  "trigger": "An auth token without an optional refresh token is stored at the top level.",
+  "guard_missing": "No version or explicit role field distinguishes legacy operator tokens from user logins.",
+  "root_cause": "Inferring operator role when an optional refresh token is absent misclassifies normal user logins.",
+  "example": "Inferring operator role when refreshToken is absent misclassifies normal logins missing offline_access.",
+  "fix_example": "Require an explicit version or role field instead of inferring role from missing refresh tokens.",
+  "trap": "The identity provider guarantees refresh tokens for all non-operator logins.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skmtc/skmtc",
+    "pr_number": 719,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dmitrigrabov (Apache-2.0); verbatim comment not stored. Source: https://github.com/skmtc/skmtc/pull/719#discussion_r4912019759 at deno/cli/lib/hub-token.ts:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-terminal-state-update-skips-failure-signal",
+  "bank": "production",
+  "language": "Python",
+  "class": "terminal-state-update-skips-failure-signal",
+  "category": "error-handling",
+  "trigger": "Code path marks a task as terminal FAILURE without emitting the failure",
+  "guard_missing": "Emit task_failure signal when transitioning a cancelled/lost task to terminal FAILURE",
+  "root_cause": "Transitioning a task to terminal FAILURE without emitting task_failure signal leaves monitoring hooks unaware.",
+  "example": "Cancelled early-ack task is marked FAILURE in backend, but monitoring hooks on task_failure",
+  "fix_example": "backend.mark_as_failure(task_id); signals.task_failure.send(sender=task, task_id=task_id)",
+  "trap": "Caller intentionally suppresses failure notifications for cancellations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "celery/celery",
+    "pr_number": 11136,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MehrazRumman (NOASSERTION); verbatim comment not stored. Source: https://github.com/celery/celery/pull/11136#discussion_r4640130765 at celery/worker/request.py:469.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

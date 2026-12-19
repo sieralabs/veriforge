@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-masks-missing-write-metadata",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-masks-missing-write-metadata",
+  "category": "error-handling",
+  "trigger": "Reading write-response metadata with optional chaining before returning success",
+  "guard_missing": "Check write-confirmation metadata is defined before returning success",
+  "root_cause": "Optional chaining on write metadata masks missing updates, returning empty success.",
+  "example": "response.updates?.count in JSON.stringify returns empty object, masking write failure.",
+  "fix_example": "Validate response.data.updates is defined before building success response, or throw.",
+  "trap": "Metadata object is optional and absence does not mean failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gemini-cli-extensions/workspace",
+    "pr_number": 342,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by allenhutchison (Apache-2.0); verbatim comment not stored. Source: https://github.com/gemini-cli-extensions/workspace/pull/342#discussion_r3364064149 at workspace-server/src/services/SheetsService.ts:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

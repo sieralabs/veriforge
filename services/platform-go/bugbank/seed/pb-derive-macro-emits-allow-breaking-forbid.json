@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derive-macro-emits-allow-breaking-forbid",
+  "bank": "production",
+  "language": "Rust",
+  "class": "derive-macro-emits-allow-breaking-forbid",
+  "category": "api-contract",
+  "trigger": "Downstream crate has crate-level `#![forbid(lint)]` and uses a derive macro emitting `#[allow(lint)]`",
+  "guard_missing": "Avoid emitting `#[allow(lint)]` in macro-generated code or avoid using the linted API",
+  "root_cause": "Derive macro emits `#[allow(lint)]` into caller's crate, failing compilation with E0453 when",
+  "example": "A derive macro emits `#[allow(deprecated)]` on a match arm, failing compilation in `#![forbid(deprecated)]`",
+  "fix_example": "Remove `#[allow(lint)]` from macro expansion and use a non-deprecated internal API or helper",
+  "trap": "Macro only targets internal crates known not to use `#![forbid(...)]`",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokio-rs/prost",
+    "pr_number": 1464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anlonely (Apache-2.0); verbatim comment not stored. Source: https://github.com/tokio-rs/prost/pull/1464#discussion_r4840101644 at prost-derive/src/lib.rs:483.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

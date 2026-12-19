@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-falsy-check-drops-zero-react-child",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "falsy-check-drops-zero-react-child",
+  "category": "ui-state",
+  "trigger": "A React component uses !children to check for empty content when children is 0.",
+  "guard_missing": "Check children === null || children === undefined || typeof children === \"boolean\".",
+  "root_cause": "Using !children to check for empty content treats valid numeric 0 as empty and hides it.",
+  "example": "if (!children) return null; hides valid numeric 0 passed as step content.",
+  "fix_example": "if (children === null || children === undefined || typeof children === 'boolean') return null;",
+  "trap": "When children is guaranteed to be a non-primitive element or string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mantinedev/mantine",
+    "pr_number": 9076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mantinedev/mantine/pull/9076#discussion_r3631242883 at packages/@mantine/core/src/components/Stepper/StepperContent/StepperContent.tsx:46. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mantinedev/mantine/pull/9076#discussion_r3631242915 at packages/@mantine/core/src/components/Stepper/StepperCompleted/StepperCompleted.tsx:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

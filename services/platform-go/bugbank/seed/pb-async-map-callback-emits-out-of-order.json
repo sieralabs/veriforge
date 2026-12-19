@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-map-callback-emits-out-of-order",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-map-callback-emits-out-of-order",
+  "category": "concurrency",
+  "trigger": "Concurrent async tasks finish out of order while emitting results inside Promise.all map",
+  "guard_missing": "Callback invocation is not deferred until Promise.all resolves in configured list order",
+  "root_cause": "Invoking the output hook inside Promise.all(items.map(...)) fires callbacks in completion order instead of config order.",
+  "example": "Calling onPluginOutput inside items.map(async ...) fires hooks in completion order instead of config order",
+  "fix_example": "const results = await Promise.all(...); for (const r of results) onOutput(r);",
+  "trap": "Downstream consumers treat emitted outputs as unordered and independent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dotansimha/graphql-code-generator",
+    "pr_number": 11161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eddeee888 (MIT); verbatim comment not stored. Source: https://github.com/dotansimha/graphql-code-generator/pull/11161#discussion_r4962177854 at packages/graphql-codegen-core/src/codegen.ts:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

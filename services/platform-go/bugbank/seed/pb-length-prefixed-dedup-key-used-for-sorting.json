@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-length-prefixed-dedup-key-used-for-sorting",
+  "bank": "production",
+  "language": "Go",
+  "class": "length-prefixed-dedup-key-used-for-sorting",
+  "category": "api-contract",
+  "trigger": "Length-prefixed serialization key used for deduplication is also used as the sort key.",
+  "guard_missing": "Sorting does not compare raw values separately from the length-prefixed identity key.",
+  "root_cause": "Using a length-prefixed deduplication key for sorting orders values by byte length instead of collation.",
+  "example": "Length-prefixed keys sort \"z\" (len 1) before \"aa\" (len 2), violating lexicographical order.",
+  "fix_example": "Keep the length-prefixed key for deduplication and sort using raw values.",
+  "trap": "Not a bug if sort order is arbitrary and only grouping/deduplication matters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trickstercache/trickster",
+    "pr_number": 1109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/trickstercache/trickster/pull/1109#discussion_r3827867317 at pkg/backends/mysql/cache.go:802.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

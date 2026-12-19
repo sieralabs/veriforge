@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-coercion-throws-on-null-proto",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "string-coercion-throws-on-null-proto",
+  "category": "error-handling",
+  "trigger": "String(err) in cleanup path, err may be null-prototype object",
+  "guard_missing": "Wrap String(err) in try/catch or inspect before coercing",
+  "root_cause": "Calling String(err) on a null-prototype object throws TypeError in cleanup, aborting cleanup and leaving requests unresolved.",
+  "example": "Object.create(null) thrown: String(error) throws, cleanup aborts, requests unresolved",
+  "fix_example": "let msg; try { msg = String(err); } catch { msg = 'unknown error'; }",
+  "trap": "Error is guaranteed to be an Error instance or primitive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/TypeScript",
+    "pr_number": 65973,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/TypeScript/pull/65973#discussion_r4939471034 at packages/typescript/src/wasm/transport.ts:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

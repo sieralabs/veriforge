@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-ascii-range-url-scheme-regex",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unanchored-ascii-range-url-scheme-regex",
+  "category": "api-contract",
+  "trigger": "A URL scheme check uses unanchored /[A-z]+:\\/\\// which matches non-letters and mid-string substrings.",
+  "guard_missing": "Anchor the regex at start and use valid scheme characters like /^[a-zA-Z][a-zA-Z0-9+.-]*:/.",
+  "root_cause": "An unanchored /[A-z]+:\\/\\// regex matches non-letters, mid-string colons, and misses non-slash schemes like mailto.",
+  "example": "/[A-z]+:\\/\\/.test(url) matches underscores or mid-string colons and misses schemes like mailto:.",
+  "fix_example": "const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)",
+  "trap": "Not a bug if input is pre-validated to only contain standard http or https URLs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vuepress/core",
+    "pr_number": 1647,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vuepress/core/pull/1647#discussion_r2965031441 at packages/markdown/src/plugins/assetsPlugin/resolveLink.ts:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

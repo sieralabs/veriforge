@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-anchor-target-blank-missing-noopener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "anchor-target-blank-missing-noopener",
+  "category": "security",
+  "trigger": "An anchor element opens a new tab with target=_blank without rel=noopener noreferrer.",
+  "guard_missing": "Missing rel=noopener noreferrer attribute on external target=_blank anchor.",
+  "root_cause": "External anchor uses target=\"_blank\" without rel=\"noopener noreferrer\", exposing window.opener to the opened page.",
+  "example": "<a href=url target=_blank> without rel lets the opened page access window.opener.",
+  "fix_example": "Add rel=\"noopener noreferrer\" to every external anchor element using target=\"_blank\".",
+  "trap": "Internal same-origin links or modern browsers where opener is already null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "marmelab/shadcn-admin-kit",
+    "pr_number": 142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/marmelab/shadcn-admin-kit/pull/142#discussion_r2923305288 at website/src/components/Hero.tsx:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

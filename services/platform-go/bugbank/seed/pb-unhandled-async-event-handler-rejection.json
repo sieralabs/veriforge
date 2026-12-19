@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-async-event-handler-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unhandled-async-event-handler-rejection",
+  "category": "error-handling",
+  "trigger": "Async UI event handler awaits a fallible network or serialization call without try/catch",
+  "guard_missing": "try/catch around awaited call in async UI callback to surface error",
+  "root_cause": "Awaiting sendEvent without try/catch causes unhandled promise rejections.",
+  "example": "const onClick = useCallback(async () => { const res = await client.send(payload); }, []);",
+  "fix_example": "Wrap the awaited sendEvent call in try/catch and surface failures via toast or error state.",
+  "trap": "Caller attaches .catch() to the returned promise or an error boundary handles async rejections",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openagents-org/openagents",
+    "pr_number": 428,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openagents-org/openagents/pull/428#discussion_r3334528504 at sdk/studio/src/pages/messaging/MessagingView.tsx:591.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

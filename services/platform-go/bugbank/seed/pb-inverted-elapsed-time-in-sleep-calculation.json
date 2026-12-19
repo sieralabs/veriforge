@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-elapsed-time-in-sleep-calculation",
+  "bank": "production",
+  "language": "Python",
+  "class": "inverted-elapsed-time-in-sleep-calculation",
+  "category": "concurrency",
+  "trigger": "Periodic timer computes sleep duration as (now - last_tick) + interval instead",
+  "guard_missing": "Subtract current time from next scheduled deadline: (last_tick + interval) - now.",
+  "root_cause": "Adding elapsed time `(now - last_tick)` to `interval` increases sleep duration instead of compensating.",
+  "example": "await asyncio.sleep(now - last_ping + interval) instead of (last_ping + interval - now).",
+  "fix_example": "`await asyncio.sleep(max(0, (last_ping + interval) - now))`",
+  "trap": "Intentional backoff or delay that adds elapsed time rather than targeting a fixed cadence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tornadoweb/tornado",
+    "pr_number": 3513,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by oliver-sanders (Apache-2.0); verbatim comment not stored. Source: https://github.com/tornadoweb/tornado/pull/3513#discussion_r2156728272 at tornado/websocket.py:1374.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

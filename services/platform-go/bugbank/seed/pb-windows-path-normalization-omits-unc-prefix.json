@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-windows-path-normalization-omits-unc-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "windows-path-normalization-omits-unc-prefix",
+  "category": "api-contract",
+  "trigger": "Comparing Windows paths when one source includes an extended-length or UNC prefix.",
+  "guard_missing": "Strip Windows extended-length and UNC prefixes before normalizing or comparing paths.",
+  "root_cause": "Windows path normalizer does not strip \\\\?\\ or \\\\?\\UNC\\ prefixes before comparing paths.",
+  "example": "A path from current_exe starts with \\\\?\\C:\\app, failing equality against C:\\app.",
+  "fix_example": "Strip \\\\?\\ and \\\\?\\UNC\\ prefixes before normalizing and comparing Windows paths.",
+  "trap": "When both paths are guaranteed to come from the same normalized API.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wardian-app/Wardian",
+    "pr_number": 436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wardian-app/Wardian/pull/436#discussion_r3325871899 at src-tauri/src/commands/settings.rs:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sse-decode-skip-ignores-error-event",
+  "bank": "production",
+  "language": "Go",
+  "class": "sse-decode-skip-ignores-error-event",
+  "category": "error-handling",
+  "trigger": "Skipping SSE frames that fail JSON decoding without checking the event type.",
+  "guard_missing": "Check whether the SSE event type is error before skipping undecodable payloads.",
+  "root_cause": "Skipping SSE frames on JSON decode failure silently ignores explicit event: error frames with non-JSON payloads.",
+  "example": "SSE stream sends event: error with plain-text data, skipped on JSON failure instead of aborting.",
+  "fix_example": "Check whether the SSE event type is error and terminate the stream before skipping undecodable JSON.",
+  "trap": "Error events are always valid JSON or handled before decoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-go",
+    "pr_number": 2873,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bytethm (Apache-2.0); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-go/pull/2873#discussion_r4958432452 at model/openai/sdkv3/responses/stream.go:88. Merged near-duplicate pattern: Generalized pattern from public PR review comment by liuzengh (Apache-2.0); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-go/pull/2881#discussion_r4940197386 at model/openai/sse_decoder.go:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

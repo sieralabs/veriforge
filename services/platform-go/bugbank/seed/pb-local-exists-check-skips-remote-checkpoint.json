@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-exists-check-skips-remote-checkpoint",
+  "bank": "production",
+  "language": "Python",
+  "class": "local-exists-check-skips-remote-checkpoint",
+  "category": "data-integrity",
+  "trigger": "Checkpoint loader gates read with os.path.exists on remote or required path.",
+  "guard_missing": "Use filesystem-agnostic existence check or fail closed when required.",
+  "root_cause": "os.path.exists returns False for remote URIs, skipping checkpoint load and resetting state.",
+  "example": "os.path.exists returns False for remote URIs, silently skipping checkpoint load.",
+  "fix_example": "Use a filesystem-agnostic loader supporting remote URIs; fail closed if required.",
+  "trap": "Path is strictly local and missing file is intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "verl-project/verl-omni",
+    "pr_number": 1038,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhtmike (Apache-2.0); verbatim comment not stored. Source: https://github.com/verl-project/verl-omni/pull/1038#discussion_r4960704325 at verl_omni/workers/engine/fsdp/diffusers_impl.py:891.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

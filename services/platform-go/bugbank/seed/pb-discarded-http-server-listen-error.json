@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-http-server-listen-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-http-server-listen-error",
+  "category": "error-handling",
+  "trigger": "HTTP server ListenAndServe error is discarded while TLS branch logs and exits",
+  "guard_missing": "check non-nil error from ListenAndServe and log or propagate failure",
+  "root_cause": "Discarding the error from ListenAndServe silently ignores port-bind or startup failures in non-TLS mode.",
+  "example": "Calling _ = server.ListenAndServe() silently ignores port-bind failures instead of failing startup",
+  "fix_example": "Capture and check the error returned by ListenAndServe and log or fatal on failure.",
+  "trap": "Not a bug when server shutdown is intentionally ignored during teardown after context cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudfoundry/cloud-service-broker",
+    "pr_number": 1084,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zucchinidev (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudfoundry/cloud-service-broker/pull/1084#discussion_r1743718533 at cmd/serve.go:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

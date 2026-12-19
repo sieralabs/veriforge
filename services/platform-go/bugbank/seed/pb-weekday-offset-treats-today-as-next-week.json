@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-weekday-offset-treats-today-as-next-week",
+  "bank": "production",
+  "language": "Go",
+  "class": "weekday-offset-treats-today-as-next-week",
+  "category": "api-contract",
+  "trigger": "Target weekday equals current weekday with \"this\" selector, yielding zero day difference.",
+  "guard_missing": "Condition uses <= 0 instead of < 0, adding seven days for today.",
+  "root_cause": "Using <= 0 instead of < 0 shifts today's weekday forward by seven days for 'this'.",
+  "example": "Computing next occurrence with daysDiff <= 0 shifts today's weekday forward by seven days.",
+  "fix_example": "Check daysDifference < 0 for the 'this' selector so today's weekday stays at zero offset.",
+  "trap": "When the 'this' selector intentionally means next week if the weekday is today.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "naggie/dstask",
+    "pr_number": 207,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/naggie/dstask/pull/207#discussion_r2262635005 at date_util.go:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

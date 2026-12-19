@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-sign-word-defaults-positive",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unvalidated-sign-word-defaults-positive",
+  "category": "api-contract",
+  "trigger": "A binary numeric decoder receives a special or unknown sign word such as NaN or Infinity.",
+  "guard_missing": "Validating that the sign word is one of the supported positive or negative values.",
+  "root_cause": "Decoder only checks sign == 0x4000 for negative, mapping NaN, Infinity, and unknown signs to positive.",
+  "example": "Checking only sign == 0x4000 for negative and mapping all other values to positive.",
+  "fix_example": "match sign { 0x0000 => Sign::Positive, 0x4000 => Sign::Negative, _ => return Err(ParseError) }",
+  "trap": "Not a bug when the format only has two valid sign values enforced earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alloy-rs/core",
+    "pr_number": 1271,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tempoxyz-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/alloy-rs/core/pull/1271#discussion_r4500650813 at crates/primitives/src/postgres.rs:341.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

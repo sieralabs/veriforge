@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-remote-mirror-mutated-before-local-commit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "remote-mirror-mutated-before-local-commit",
+  "category": "data-integrity",
+  "trigger": "A batch operation commits changes to a remote mirror before the local transaction.",
+  "guard_missing": "Remote mirroring is not deferred until after the local commit succeeds.",
+  "root_cause": "Committing changes to the remote mirror before the local transaction leaves both stores inconsistent on local failure.",
+  "example": "Postgres is updated first, then SQLite fails to commit, leaving both stores out of sync.",
+  "fix_example": "Commit the local transaction first before applying mutations to the remote mirror store.",
+  "trap": "Not a bug when remote writes are idempotent and retried or rolled back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitloops/bitloops",
+    "pr_number": 292,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bitloops/bitloops/pull/292#discussion_r3234457442 at bitloops/src/daemon/enrichment/semantic_writer/commit.rs:268.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

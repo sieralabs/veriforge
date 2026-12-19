@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-coerced-to-string-key-match",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-coerced-to-string-key-match",
+  "category": "api-contract",
+  "trigger": "possibly-undefined value used directly as object lookup key",
+  "guard_missing": "no undefined check before coercing lookup key",
+  "root_cause": "Undefined lookup key coerces to 'undefined', accidentally matching a map's 'undefined' entry.",
+  "example": "missing Content-Type looks up key 'undefined', matching a schema's accidental undefined entry",
+  "fix_example": "if (key !== undefined) { return map[key]; }",
+  "trap": "lookup map cannot contain keys produced by coercing undefined or null",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fastify/fastify",
+    "pr_number": 7095,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/fastify/fastify/pull/7095#discussion_r4663542876 at lib/validation.js:360.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

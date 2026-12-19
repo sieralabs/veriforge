@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-pipe-reader-blocks-producer",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclosed-pipe-reader-blocks-producer",
+  "category": "resource-lifecycle",
+  "trigger": "A streaming copy exits early on destination disconnect without closing the pipe reader.",
+  "guard_missing": "Close the pipe reader when the copy goroutine exits to unblock the producer.",
+  "root_cause": "Buffering the error channel lets copy exit without closing pipe reader, blocking producer.",
+  "example": "Return from io.Copy on network error while producer goroutine blocks writing to pw.",
+  "fix_example": "Defer closing the pipe reader inside the copy goroutine to unblock the producer.",
+  "trap": "When producer selects on context cancellation or caller closes the pipe reader.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pelican/wings",
+    "pr_number": 274,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pelican/wings/pull/274#discussion_r4798760040 at server/transfer/source.go:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

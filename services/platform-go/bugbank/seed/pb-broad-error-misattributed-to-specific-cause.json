@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-error-misattributed-to-specific-cause",
+  "bank": "production",
+  "language": "Go",
+  "class": "broad-error-misattributed-to-specific-cause",
+  "category": "error-handling",
+  "trigger": "error handler covering whole-structure decode reports failures as one specific cause",
+  "guard_missing": "narrow the error attribution or use a generic message for non-specific failures",
+  "root_cause": "A broad error handler attributes any decode failure to one specific cause, misleading users debugging other errors.",
+  "example": "any state-file decode error is reported as a version mismatch, misleading users debugging corruption",
+  "fix_example": "if errors.Is(err, ErrVersionMismatch) { return ... } return fmt.Errorf(\"decode failed: %w\", err)",
+  "trap": "when the checked condition truly is the only possible failure cause",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform",
+    "pr_number": 39519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jbardin (BUSL-1.1); verbatim comment not stored. Source: https://github.com/hashicorp/terraform/pull/39519#discussion_r4525783091 at internal/states/statefile/read.go:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

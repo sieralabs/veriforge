@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-http-status-panics-writeheader",
+  "bank": "production",
+  "language": "Go",
+  "class": "unvalidated-http-status-panics-writeheader",
+  "category": "api-contract",
+  "trigger": "External or configured HTTP status code outside valid 200-599 range passed to response writer",
+  "guard_missing": "Range check ensuring HTTP status code is within valid 200-599 bounds before writing",
+  "root_cause": "Checking only status != 0 allows out-of-range HTTP status codes to reach WriteHeader and panic.",
+  "example": "Passing status 99 or 1000 from config to WriteHeader panics instead of falling back",
+  "fix_example": "Validate that the HTTP status code is within the 200-599 range before passing it to WriteHeader.",
+  "trap": "Status code is a compile-time constant or already validated by the parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "maxlerebourg/crowdsec-bouncer-traefik-plugin",
+    "pr_number": 436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mathieuHa (Apache-2.0); verbatim comment not stored. Source: https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/436#discussion_r4574738151 at bouncer.go:563.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-command-env-passed-as-executable-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "command-env-passed-as-executable-name",
+  "category": "api-contract",
+  "trigger": "Passing an environment command string with arguments as executable name to process spawn.",
+  "guard_missing": "Split the command string into executable and arguments before invoking process spawn.",
+  "root_cause": "Environment command string is passed directly as executable name to exec, failing when arguments are included.",
+  "example": "Passing BROWSER='firefox -P dev' to exec.Command(b, url) fails looking up a literal binary.",
+  "fix_example": "parts := strings.Fields(envCmd); cmd := exec.Command(parts[0], append(parts[1:], url)...)",
+  "trap": "Variable is documented to hold only a raw binary path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rest-sh/restish",
+    "pr_number": 359,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rest-sh/restish/pull/359#discussion_r3345631955 at internal/auth/oauth_authcode.go:835.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

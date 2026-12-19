@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-registration-error-without-rollback",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-registration-error-without-rollback",
+  "category": "resource-lifecycle",
+  "trigger": "Multi-handler registration returns an error on partial failure without detaching registered handlers.",
+  "guard_missing": "Roll back or track succeeded registrations before returning a partial failure error.",
+  "root_cause": "Returning an error on partial registration without detaching already-registered handlers leaks probes.",
+  "example": "Detach previously attached probes on partial failure or return partial success state.",
+  "fix_example": "Roll back attached handlers on partial failure or report partial success to callers.",
+  "trap": "Not a bug when registration is idempotent or callers handle partial attachment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-rover",
+    "pr_number": 230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mrproliu (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-rover/pull/230#discussion_r4882525460 at pkg/tools/ssl/ssl.go:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-enum-validation-rejects-optional-empty-string",
+  "bank": "production",
+  "language": "Go",
+  "class": "enum-validation-rejects-optional-empty-string",
+  "category": "api-contract",
+  "trigger": "field allows empty string to mean all but struct tag uses strict enum allowlist",
+  "guard_missing": "omitempty or optional modifier before enum validation rule",
+  "root_cause": "Strict enum tag `in:...` rejects empty string `\"\"` even though the field contract allows empty for all.",
+  "example": "Level string with validate:\"in:DEBUG,INFO,WARN,ERROR\" rejects default empty string \"\"",
+  "fix_example": "Add `omitempty` (or include empty in the enum) when empty string is a valid default.",
+  "trap": "when the field is required and empty string is genuinely invalid",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "acepanel/panel",
+    "pr_number": 1830,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/acepanel/panel/pull/1830#discussion_r4205049003 at internal/request/log.go:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

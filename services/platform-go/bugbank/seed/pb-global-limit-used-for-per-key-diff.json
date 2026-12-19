@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-limit-used-for-per-key-diff",
+  "bank": "production",
+  "language": "Rust",
+  "class": "global-limit-used-for-per-key-diff",
+  "category": "api-contract",
+  "trigger": "A global maximum limit across all partitions is passed to a per-partition diff.",
+  "guard_missing": "No per-partition limit lookup bounds the diff for each partition.",
+  "root_cause": "Passing the global maximum `max_send` across all families to `drop_n` emits extra changes for smaller-limit families.",
+  "example": "Computing top-N drop changes with a global max emits extra updates for smaller-limit families.",
+  "fix_example": "Pass per-family `max_send` limits to `drop_n` or use a conservative per-NLRI bound.",
+  "trap": "Not a bug when all partitions share the same effective limit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "osrg/rustybgp",
+    "pr_number": 283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/osrg/rustybgp/pull/283#discussion_r2898357197 at daemon/src/event.rs:3291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

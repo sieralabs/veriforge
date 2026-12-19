@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-comparison-allows-scheme-downgrade",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "host-comparison-allows-scheme-downgrade",
+  "category": "security",
+  "trigger": "Validating a redirect or referrer URL by comparing host instead of full",
+  "guard_missing": "Comparing url.origin === ctxUrl.origin to enforce matching scheme as well as host",
+  "root_cause": "Comparing only URL host instead of origin allows HTTP scheme downgrades on HTTPS requests.",
+  "example": "HTTPS request with Referer http://example.com/x passes host === host check and redirects",
+  "fix_example": "`if (url.origin !== ctxUrl.origin) throw new Error(\"Origin mismatch\");`",
+  "trap": "Plain HTTP-to-HTTP or behind a TLS-terminating proxy where protocol is intentionally http.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "koajs/koa",
+    "pr_number": 2086,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jonathanong (MIT); verbatim comment not stored. Source: https://github.com/koajs/koa/pull/2086#discussion_r4852562653 at lib/response.js:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

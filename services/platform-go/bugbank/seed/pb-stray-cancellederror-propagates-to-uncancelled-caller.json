@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stray-cancellederror-propagates-to-uncancelled-caller",
+  "bank": "production",
+  "language": "Python",
+  "class": "stray-cancellederror-propagates-to-uncancelled-caller",
+  "category": "concurrency",
+  "trigger": "Background task awaits an externally cancelled future and its result() is awaited",
+  "guard_missing": "Check if current task is cancelling before propagating CancelledError from child task",
+  "root_cause": "Awaiting a task that hit an externally cancelled future propagates CancelledError to an uncancelled caller, aborting",
+  "example": "Awaiting remaining_batches_task.result() propagates a stray CancelledError, causing an uncancelled caller to abort",
+  "fix_example": "try: await process_batch()\nexcept CancelledError as e: raise as_error_unless_cancelled(e)",
+  "trap": "When the caller itself initiated the cancellation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apify/crawlee-python",
+    "pr_number": 2742,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vdusek (Apache-2.0); verbatim comment not stored. Source: https://github.com/apify/crawlee-python/pull/2742#discussion_r4943671472 at src/crawlee/storages/_request_queue.py:283.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

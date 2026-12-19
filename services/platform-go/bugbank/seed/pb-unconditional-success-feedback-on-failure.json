@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-success-feedback-on-failure",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-success-feedback-on-failure",
+  "category": "error-handling",
+  "trigger": "Async save returns null on failure but caller ignores return value",
+  "guard_missing": "Check save result before showing success notification",
+  "root_cause": "Caller awaits async save that returns null on failure and shows success toast unconditionally.",
+  "example": "Awaiting createItem() and calling toast.success() unconditionally even when createItem() returns null on error.",
+  "fix_example": "const ok = await saveItem(data); if (ok) toast.success(msg); else toast.error(errMsg);",
+  "trap": "Not a bug when the save function throws on failure instead of returning null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eigent-ai/eigent",
+    "pr_number": 1351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/eigent-ai/eigent/pull/1351#discussion_r3025997990 at src/components/AddWorker/index.tsx:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

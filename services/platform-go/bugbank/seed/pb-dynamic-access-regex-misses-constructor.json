@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-access-regex-misses-constructor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dynamic-access-regex-misses-constructor",
+  "category": "api-contract",
+  "trigger": "Regex detecting dynamic global access omits constructor-based function creation",
+  "guard_missing": "Include .constructor alongside eval and Function when detecting dynamic code evaluation",
+  "root_cause": "Dynamic-access regex omits .constructor, so constructor-created functions skip scope retention and return empty.",
+  "example": "/\\b(eval|Function)\\b/ misses (() => {}).constructor(\"return global\")() and drops required scope",
+  "fix_example": "Include .constructor alongside eval and Function in dynamic-evaluation regex to retain full scope.",
+  "trap": "Not a bug when constructor property access is already blocked by sandbox.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openops-cloud/openops",
+    "pr_number": 2648,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/openops-cloud/openops/pull/2648#discussion_r4412609510 at packages/engine/src/lib/variables/property-path.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

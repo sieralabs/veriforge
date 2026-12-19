@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hasattr-guard-ignores-explicit-kwarg-override",
+  "bank": "production",
+  "language": "Python",
+  "class": "hasattr-guard-ignores-explicit-kwarg-override",
+  "category": "api-contract",
+  "trigger": "Using hasattr before setting an attribute from an explicit keyword argument.",
+  "guard_missing": "Apply the explicit keyword argument whenever it is provided and not None.",
+  "root_cause": "Guarding with `hasattr(config, 'dtype')` skips explicit `dtype` kwargs when `config.dtype` exists, even if `None`.",
+  "example": "from_pretrained passes dtype, but hasattr(config, dtype) skips it because config.dtype is None.",
+  "fix_example": "Apply `kwargs.get('dtype')` whenever not `None`, and initialize `config.dtype = None` only if missing.",
+  "trap": "When existing config attributes are intended to take precedence over caller kwargs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OliBomby/Mapperatorinator",
+    "pr_number": 96,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/OliBomby/Mapperatorinator/pull/96#discussion_r3059758915 at osuT5/osuT5/model/modeling_mapperatorinator.py:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

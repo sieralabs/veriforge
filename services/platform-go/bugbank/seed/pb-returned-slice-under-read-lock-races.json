@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-returned-slice-under-read-lock-races",
+  "bank": "production",
+  "language": "Go",
+  "class": "returned-slice-under-read-lock-races",
+  "category": "concurrency",
+  "trigger": "A method acquires a read lock, releases it via defer, and returns an internal slice.",
+  "guard_missing": "Copy the slice into a newly allocated slice before releasing the read lock.",
+  "root_cause": "Method returns an internal slice after releasing RLock via defer, exposing callers to data races.",
+  "example": "func (s *Store) Items() []Item { s.mu.RLock(); defer s.mu.RUnlock(); return s.items }",
+  "fix_example": "Allocate and return a copy of the slice before releasing the read lock.",
+  "trap": "Not a bug if the underlying slice is immutable after initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sigstore/sigstore-go",
+    "pr_number": 695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kommendorkapten (Apache-2.0); verbatim comment not stored. Source: https://github.com/sigstore/sigstore-go/pull/695#discussion_r4598692017 at pkg/root/trusted_root.go:591.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

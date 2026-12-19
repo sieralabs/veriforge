@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strip-before-unquote-bypasses-path-guard",
+  "bank": "production",
+  "language": "Python",
+  "class": "strip-before-unquote-bypasses-path-guard",
+  "category": "security",
+  "trigger": "Control characters are stripped from a URL path before percent-decoding.",
+  "guard_missing": "Strip control characters after unquote() when checking for path traversal segments.",
+  "root_cause": "Stripping control characters before percent-decoding lets encoded tabs/newlines like %09 evade the dot-segment path guard.",
+  "example": "Path a/.%09./b passes pre-decode tab strip, then unquotes to a/.\\t./b.",
+  "fix_example": "decoded = re.sub(r\"[\\t\\r\\n]\", \"\", unquote(path)); return any(s in (\".\", \"..\") for s in decoded.split(\"/\"))",
+  "trap": "When the downstream HTTP client rejects or does not normalize control characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlflow/mlflow",
+    "pr_number": 28993,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mlflow/mlflow/pull/28993#discussion_r4952803472 at mlflow/gateway/providers/utils.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

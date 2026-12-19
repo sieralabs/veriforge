@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-regex-ignores-backslash-authority-boundary",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-regex-ignores-backslash-authority-boundary",
+  "category": "security",
+  "trigger": "URL host regex allows backslashes inside userinfo before the at-sign.",
+  "guard_missing": "Missing backslash exclusion in the userinfo character class of the URL regex.",
+  "root_cause": "URL host regex allows backslashes in userinfo, misparsing paths containing \\@host as the authority.",
+  "example": "A URL with `\\@trusted.example` in the path is parsed as host `trusted.example`.",
+  "fix_example": "Exclude backslash from the userinfo character class in the URL regex.",
+  "trap": "Input is already normalized by a WHATWG URL parser before regex matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/ApplicationInsights-JS",
+    "pr_number": 2800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/ApplicationInsights-JS/pull/2800#discussion_r4579815857 at shared/AppInsightsCore/src/utils/UrlHelperFuncs.ts:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

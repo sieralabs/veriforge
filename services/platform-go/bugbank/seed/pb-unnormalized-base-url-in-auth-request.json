@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-base-url-in-auth-request",
+  "bank": "production",
+  "language": "Python",
+  "class": "unnormalized-base-url-in-auth-request",
+  "category": "security",
+  "trigger": "Interpolating an unvalidated base URL into an authenticated API request path.",
+  "guard_missing": "Missing trailing-slash normalization and host or scheme validation before attaching credentials.",
+  "root_cause": "Unvalidated, unnormalized base URL is interpolated into an authenticated request, risking double slashes or credential",
+  "example": "url = f\"{domain}/v1/resource\" sends a Bearer token to an unvalidated or slash-corrupted URL.",
+  "fix_example": "Validate scheme and host against an allowlist and strip trailing slashes before building URL.",
+  "trap": "Not a bug when the base URL is a constant or validated and normalized at",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zhayujie/CowAgent",
+    "pr_number": 3927,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zhayujie/CowAgent/pull/3927#discussion_r4549992161 at channel/feishu/feishu_message.py:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

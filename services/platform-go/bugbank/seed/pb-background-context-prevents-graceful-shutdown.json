@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-background-context-prevents-graceful-shutdown",
+  "bank": "production",
+  "language": "Go",
+  "class": "background-context-prevents-graceful-shutdown",
+  "category": "concurrency",
+  "trigger": "Long-running server is started with context.Background() instead of a signal-cancelled context",
+  "guard_missing": "Pass a cancellable context tied to OS signals or parent lifecycle",
+  "root_cause": "Starting a long-running server with context.Background() prevents ctx.Done() shutdown logic from",
+  "example": "CLI entrypoint calls server.Start(context.Background()), so ctx.Done() shutdown logic never runs on",
+  "fix_example": "ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM); defer stop(); server.Start(ctx)",
+  "trap": "Server has an explicit separate Stop() method wired to signal handling",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schollz/croc",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/schollz/croc/pull/1076#discussion_r2914069797 at src/cli/cli.go:835.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

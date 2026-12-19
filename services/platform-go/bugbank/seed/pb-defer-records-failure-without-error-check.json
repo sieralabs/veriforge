@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-records-failure-without-error-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-records-failure-without-error-check",
+  "category": "error-handling",
+  "trigger": "Function returns normally with a nil error into an unguarded defer block",
+  "guard_missing": "Nil check on the named return error before formatting and recording failure",
+  "root_cause": "Deferred cleanup formats err.Error() and records failure unconditionally, even when the function returns a nil error.",
+  "example": "Deferred cleanup calls err.Error() and sets failure status without checking err != nil",
+  "fix_example": "defer func() { if retErr != nil { recordFailure(retErr.Error()) } }()",
+  "trap": "Function only reaches the defer after assigning a non-nil error",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "earthly/earthly",
+    "pr_number": 4180,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexcb (MPL-2.0); verbatim comment not stored. Source: https://github.com/earthly/earthly/pull/4180#discussion_r1626526161 at earthfile2llb/with_docker_run_local_reg.go:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ssrf-dns-rebinding-double-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ssrf-dns-rebinding-double-lookup",
+  "category": "security",
+  "trigger": "URL validation resolves DNS to check for private IPs, then fetch re-resolves the hostname",
+  "guard_missing": "Pin the validated IP address on the HTTP client connection or dispatcher",
+  "root_cause": "Validating DNS before fetching lets a low-TTL domain rebind to a private IP during fetch.",
+  "example": "An attacker domain with low TTL resolves to a public IP during validation and 127.0.0.1 during fetch",
+  "fix_example": "Pin the validated IP on the HTTP client connection/dispatcher and revalidate every redirect target.",
+  "trap": "When the HTTP client connects directly to the validated IP with a pinned Host header",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opengame",
+    "pr_number": 1202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opengame/pull/1202#discussion_r4963562719 at gateway/product-url-extract.ts:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

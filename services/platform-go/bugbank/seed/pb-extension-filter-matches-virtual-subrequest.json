@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-extension-filter-matches-virtual-subrequest",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "extension-filter-matches-virtual-subrequest",
+  "category": "api-contract",
+  "trigger": "Unanchored file-extension filter matches bundler virtual sub-requests with query parameters.",
+  "guard_missing": "Exclude virtual sub-request query identifiers before applying single-file component transforms.",
+  "root_cause": "Unanchored extension filter matches virtual sub-requests, appending style tags to generated TypeScript.",
+  "example": "Regex matching .vue matches App.vue?vue&type=script&lang.ts, appending style tags to TypeScript.",
+  "fix_example": "const isSubRequest = id => /[?&]vue\\b/.test(id); filterSFC = id => !isSubRequest(id) && matchesSFC(id);",
+  "trap": "Not a bug when the filter anchors to the path end.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unocss/unocss",
+    "pr_number": 5053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jungzl (NOASSERTION); verbatim comment not stored. Source: https://github.com/unocss/unocss/pull/5053#discussion_r4959268577 at packages-integrations/vite/src/modes/vue-scoped.ts:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

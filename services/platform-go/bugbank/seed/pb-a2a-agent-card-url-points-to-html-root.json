@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "pb-a2a-agent-card-url-points-to-html-root",
+  "bank": "production",
+  "language": "Rust",
+  "class": "a2a-agent-card-url-points-to-html-root",
+  "category": "api-contract",
+  "trigger": "A2A Agent Card sets url to GET-only HTML root '/' instead of the JSON-RPC POST endpoint",
+  "guard_missing": "Set AgentCard.url to the mounted POST JSON-RPC route (e.g. /a2a or /rpc)",
+  "root_cause": "A2A clients POST JSON-RPC requests to AgentCard.url; pointing at GET HTML '/' fails with 405.",
+  "example": "AgentCard { url: format!(\"{}/\", origin), .. } while POST JSON-RPC lives at /a2a",
+  "fix_example": "Set AgentCard.url to format!(\"{}/a2a\", origin) matching the POST JSON-RPC handler",
+  "trap": "Root '/' mounts a POST JSON-RPC handler, or AgentCard.url targets the actual POST RPC route",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-0d72ce8ac77d18cf8596b36e: adjudicated valid missed-bug (websec/protocol-spec), reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "websec",
+      "protocol-spec",
+      "rust"
+    ],
+    "commit_sha": "diff-b154e74bd9bcaa06"
+  }
+}

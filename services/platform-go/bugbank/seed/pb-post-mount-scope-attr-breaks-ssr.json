@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-mount-scope-attr-breaks-ssr",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-mount-scope-attr-breaks-ssr",
+  "category": "ui-state",
+  "trigger": "Applying scoped style attributes imperatively in a post-mount effect instead of vnode props.",
+  "guard_missing": "Spread scope attributes directly onto the rendered root vnode.",
+  "root_cause": "Applying scope attributes in a post-mount effect omits them from SSR HTML, causing unstyled content flash.",
+  "example": "SSR HTML lacks scope attributes, causing unstyled content flash until hydration.",
+  "fix_example": "Spread scopeIdAttrs directly onto the root element in JSX instead of using a post-mount effect.",
+  "trap": "Not a bug for client-only components without server-side rendering.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdv-next/antdv-next",
+    "pr_number": 1179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yanyubot (MIT); verbatim comment not stored. Source: https://github.com/antdv-next/antdv-next/pull/1179#discussion_r4722574836 at packages/antdv-next/src/anchor/Anchor.tsx:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

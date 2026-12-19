@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-validation-stale-live-store-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-validation-stale-live-store-fallback",
+  "category": "concurrency",
+  "trigger": "Options are validated against a snapshot before async steps, then resolved from a newer store.",
+  "guard_missing": "Bind validation and target resolution to one snapshot and revalidate before creation.",
+  "root_cause": "Mode is validated against one snapshot before async steps, then resolved from a newer live store.",
+  "example": "A concurrent config reload removes a validated mode, causing creation to silently fall back.",
+  "fix_example": "Pass the validated config snapshot through async steps and revalidate revision before creation.",
+  "trap": "The same immutable config snapshot is passed through all async steps to creation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/431#discussion_r4466864665 at src/features/berdctl/commands/impl/createSession.ts:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cumulative-proxy-allowlist-bypasses-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "cumulative-proxy-allowlist-bypasses-validation",
+  "category": "security",
+  "trigger": "Direct request targets same host and port as a previously used proxy",
+  "guard_missing": "Per-request or per-dial proxy decision instead of transport-wide address allowlist",
+  "root_cause": "Recording used proxy addresses in a shared allowlist lets later direct requests bypass validation.",
+  "example": "Recording proxy addresses in a shared set lets later NO_PROXY requests to that host",
+  "fix_example": "if (shouldUseProxy(req)) { dialViaProxy(req); } else { dialDirect(req); }",
+  "trap": "Proxy address is never reachable as a direct destination or direct dials use a separate",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gohugoio/hugo",
+    "pr_number": 15305,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gohugoio/hugo/pull/15305#discussion_r3950100787 at resources/resource_factories/create/create.go:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

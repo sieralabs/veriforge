@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-name-lookup-uses-wrong-database",
+  "bank": "production",
+  "language": "Go",
+  "class": "bare-name-lookup-uses-wrong-database",
+  "category": "data-integrity",
+  "trigger": "Resolved entity is looked up later by bare name in caller-supplied scope",
+  "guard_missing": "Lookup does not use the resolved entity's own database or schema",
+  "root_cause": "Storing m.Database() while looking up the resolved table by bare name targets the wrong schema on qualified statements.",
+  "example": "Schema-qualified ALTER TABLE stores caller database name, causing RowIter lookup to miss or hit wrong table",
+  "fix_example": "Derive the lookup database or schema from the resolved table rather than the caller current database.",
+  "trap": "Caller explicitly intends to resolve the bare name against a different target database.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dolthub/doltgresql",
+    "pr_number": 3672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dolthub/doltgresql/pull/3672#discussion_r4381205306 at server/node/alter_table_column_type_using.go:505.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

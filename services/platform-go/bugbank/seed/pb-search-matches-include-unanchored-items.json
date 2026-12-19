@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-search-matches-include-unanchored-items",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "search-matches-include-unanchored-items",
+  "category": "ui-state",
+  "trigger": "Search match list includes items that render without the target DOM anchor or return null.",
+  "guard_missing": "Match list is not filtered to items that actually render the scroll target element.",
+  "root_cause": "Search match list includes items that render without the target DOM anchor, causing scroll lookups to fail.",
+  "example": "System banner and hidden handoff items enter matchingIds, causing getElementById to return null.",
+  "fix_example": "Filter the match list to items that render the target anchor, or add anchors to all items.",
+  "trap": "Every item in the filtered match list renders the expected DOM anchor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timwuhaotian/the-pair",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timwuhaotian (Apache-2.0); verbatim comment not stored. Source: https://github.com/timwuhaotian/the-pair/pull/12#discussion_r4302063067 at src/renderer/src/components/PairConsole.tsx:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-incomplete-snapshot-triggers-live-item-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "incomplete-snapshot-triggers-live-item-cleanup",
+  "category": "data-integrity",
+  "trigger": "Snapshot builder skips failed items without marking snapshot incomplete",
+  "guard_missing": "Propagate incomplete flag or abort cleanup when any item lookup fails",
+  "root_cause": "Snapshot builder skips failed item lookups without setting Incomplete flag, causing reconciliation to delete live items.",
+  "example": "A transient lookup error omits a live peer from the snapshot, causing reconciliation to delete its routes.",
+  "fix_example": "Set Incomplete=true when any item lookup fails, or fail and retry before running cleanup.",
+  "trap": "Not a bug when cleanup is skipped or deferred whenever the snapshot is partial.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flannel-io/flannel",
+    "pr_number": 2649,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flannel-io/flannel/pull/2649#discussion_r4886319940 at pkg/subnet/subnet.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

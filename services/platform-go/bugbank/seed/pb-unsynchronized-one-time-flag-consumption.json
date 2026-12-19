@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-one-time-flag-consumption",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-one-time-flag-consumption",
+  "category": "concurrency",
+  "trigger": "Concurrent callers read and clear a one-time boolean flag without synchronization",
+  "guard_missing": "Use an atomic swap or mutex around reading and clearing the flag",
+  "root_cause": "Reading and clearing a one-time boolean flag without synchronization lets concurrent callers both observe true.",
+  "example": "Two concurrent startup calls both read true before either sets the flag to false",
+  "fix_example": "Use an atomic swap or mutex around reading and clearing the one-time boolean flag.",
+  "trap": "Not a bug when the method is only called during single-threaded initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "orneryd/NornicDB",
+    "pr_number": 1863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orneryd (MIT); verbatim comment not stored. Source: https://github.com/orneryd/NornicDB/pull/1863#discussion_r4629128596 at pkg/storage/badger_maintenance_state.go:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

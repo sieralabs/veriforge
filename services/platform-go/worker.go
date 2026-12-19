@@ -95,12 +95,22 @@ type reviewWorker struct {
 	// false (the safe default). Workers constructed from env also retain
 	// bugBankCfg and the last loaded directory signature under bugBankMu
 	// so newly promoted production entries are picked up without restart.
-	bugBankMu          sync.Mutex
-	bugBank            *bugbank.Retriever
-	bugBankCfg         bugbank.Config
-	bugBankDirSig      string
-	bugBankDirSigKnown bool
-	bugBankReloadCount int
+	bugBankMu            sync.Mutex
+	bugBank              *bugbank.Retriever
+	bugBankCfg           bugbank.Config
+	bugBankDirSig        string
+	bugBankDirSigKnown   bool
+	bugBankIndexPath     string
+	bugBankIndexSig      string
+	bugBankIndexSigKnown bool
+	bugBankReloadCount   int
+	retrievalCostGuard   *bugbank.CostGuard
+	autoIndexRunning     bool
+	autoIndexLastAttempt time.Time
+	autoIndexLastKey     string
+	autoIndexCooldown    time.Duration
+	autoIndexHTTPClient  *http.Client
+	autoIndexDoneCh      chan struct{}
 }
 
 // pendingFinish is a finished outcome (completed findings or a failure
@@ -113,12 +123,13 @@ type reviewWorker struct {
 // every kept finding's citation was verified against the dispatched content,
 // and Dropped counts the findings whose citation did not verify.
 type analysisOutcome struct {
-	findings    []ReviewFinding
-	modelStatus string
-	model       string
-	coverage    *openReviewCoverage
-	citations   citationStats
-	bugBank     *BugBankMetadata
+	findings       []ReviewFinding
+	modelStatus    string
+	model          string
+	coverage       *openReviewCoverage
+	citations      citationStats
+	bugBank        *BugBankMetadata
+	bugBankEntries []bugbank.RetrievedEntry
 }
 
 type pendingFinish struct {
@@ -447,14 +458,30 @@ func (w *reviewWorker) finishWithOutcome(claimed claimedJob, finalState JobState
 // scan, and a cancellation aborts it with the context error so the job
 // fails instead of completing with partially verified findings.
 func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
-	jobWithHints, bugBankMeta := w.attachBugBankHints(job)
+	jobWithHints, bugBankMeta, bugBankEntries := w.attachBugBankHintsWithEntries(ctx, job)
+	if len(jobWithHints.ContextFiles) > 0 {
+		jobWithHints.ContextFiles = maskedReviewContents(jobWithHints.ContextFiles)
+	}
+	if jobWithHints.DiffContext != "" {
+		jobWithHints.DiffContext = maskMultilineCredentials(jobWithHints.DiffContext)
+	}
 	body, err := encodeReviewJobForAI(jobWithHints)
+	if err != nil && (len(jobWithHints.ContextFiles) > 0 || jobWithHints.DiffContext != "") {
+		// Shed optional context_files / diff_context before failing a near-cap review.
+		jobWithHints.ContextFiles = nil
+		jobWithHints.DiffContext = ""
+		body, err = encodeReviewJobForAI(jobWithHints)
+	}
 	if err != nil && len(jobWithHints.BugBankHints) > 0 {
 		// If optional hints would push an otherwise-valid near-cap job past
 		// maxAIForwardedBytes, drop the hints safely rather than failing the
 		// review.
 		bugBankMeta = nil
-		body, err = encodeReviewJobForAI(job)
+		bugBankEntries = nil
+		jobFallback := job
+		jobFallback.ContextFiles = nil
+		jobFallback.DiffContext = ""
+		body, err = encodeReviewJobForAI(jobFallback)
 	}
 	if err != nil {
 		return analysisOutcome{}, err
@@ -492,7 +519,7 @@ func (w *reviewWorker) analyzeOnce(ctx context.Context, job ReviewJob) (analysis
 		// analyze call.
 		return analysisOutcome{}, err
 	}
-	return analysisOutcome{findings: findings, modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model), citations: citations, bugBank: bugBankMeta}, nil
+	return analysisOutcome{findings: findings, modelStatus: analysis.ModelStatus, model: normalizeModelName(analysis.Model), citations: citations, bugBank: bugBankMeta, bugBankEntries: bugBankEntries}, nil
 }
 
 // decodeAIAnalysisResponse reads at most maxAIResponseBytes+1 bytes,
@@ -634,6 +661,9 @@ func cloneReviewJob(job ReviewJob) ReviewJob {
 	}
 	if job.Contents != nil {
 		out.Contents = append([]ReviewContentItem(nil), job.Contents...)
+	}
+	if job.ContextFiles != nil {
+		out.ContextFiles = append([]ReviewContentItem(nil), job.ContextFiles...)
 	}
 	out.BugBankHints = cloneBugBankHints(job.BugBankHints)
 	out.openInput = cloneOpenReviewJobMetadata(job.openInput)

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeof-function-rejects-memo-forwardref-component",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "typeof-function-rejects-memo-forwardref-component",
+  "category": "api-contract",
+  "trigger": "Checking typeof prop === 'function' to validate a React component prop",
+  "guard_missing": "Check for boolean or nullish flags explicitly instead of rejecting object-wrapped components",
+  "root_cause": "Checking `typeof prop === 'function'` rejects `React.memo`, `lazy`, and `forwardRef` components, which are",
+  "example": "typeof ErrorBoundary === 'function' silently drops React.memo or React.forwardRef components",
+  "fix_example": "Check `typeof prop === 'boolean'` or nullish explicitly instead of rejecting object-wrapped React components.",
+  "trap": "Only plain function or class components are ever accepted by the API",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ant-design/pro-components",
+    "pr_number": 9831,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ant-design/pro-components/pull/9831#discussion_r4904565126 at src/layout/WrapContent.tsx:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

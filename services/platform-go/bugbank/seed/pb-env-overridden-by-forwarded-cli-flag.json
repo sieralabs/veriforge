@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-overridden-by-forwarded-cli-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "env-overridden-by-forwarded-cli-flag",
+  "category": "security",
+  "trigger": "Exporting an authoritative env var in a wrapper script before forwarding caller arguments.",
+  "guard_missing": "Stripping or rejecting CLI flags that override the exported env var.",
+  "root_cause": "Forwarding caller arguments after exporting an authoritative environment variable lets CLI flags override the binding.",
+  "example": "Forwarding \"$@\" lets a caller pass --result-file and bypass the wrapper-exported sink path.",
+  "fix_example": "Strip or reject overriding CLI flags in the wrapper, or enforce the env var in the binary.",
+  "trap": "Caller arguments are trusted or intended to override the wrapper default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-aw-threat-detection",
+    "pr_number": 1105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-aw-threat-detection/pull/1105#discussion_r4049936891 at pkg/engine/tool.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

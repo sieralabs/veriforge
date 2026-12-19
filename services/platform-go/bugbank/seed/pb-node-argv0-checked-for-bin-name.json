@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-node-argv0-checked-for-bin-name",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "node-argv0-checked-for-bin-name",
+  "category": "api-contract",
+  "trigger": "CLI inspects process.argv[0] or process.execPath to detect which bin alias was invoked.",
+  "guard_missing": "Check process.argv[1] or use a dedicated entrypoint script instead of process.argv[0].",
+  "root_cause": "process.argv[0] and process.execPath point to the Node binary under npx, not the invoked bin alias.",
+  "example": "Checking process.argv[0] for a legacy bin name fails under npx because argv[0] is node.",
+  "fix_example": "Inspect process.argv[1] or use a dedicated wrapper script for the legacy bin alias.",
+  "trap": "Not a bug when the binary is a standalone compiled executable without a Node runtime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 87,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/87#discussion_r3255012262 at src/cli.ts:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-conflict-reload-overwrites-other-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-conflict-reload-overwrites-other-fields",
+  "category": "ui-state",
+  "trigger": "Conflict reload updates only a subset of form fields, leaving others at opening revision.",
+  "guard_missing": "Rebasing all untouched fields from the latest server revision on reload.",
+  "root_cause": "Conflict reload refreshes only a subset of form fields, leaving other fields at the opening revision.",
+  "example": "Reloading after a save conflict refreshes only LLM fields, so retry overwrites concurrent trigger changes.",
+  "fix_example": "Rebase all untouched form fields from the latest server revision on conflict reload.",
+  "trap": "All untouched form fields are rebased from the latest revision.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wanaku-ai/wanaku",
+    "pr_number": 2399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orpiske (Apache-2.0); verbatim comment not stored. Source: https://github.com/wanaku-ai/wanaku/pull/2399#discussion_r4855678748 at ui/admin/src/Pages/Evaluators/EvaluatorModal.tsx:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

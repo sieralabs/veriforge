@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-probe-in-watcher-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocking-probe-in-watcher-callback",
+  "category": "concurrency",
+  "trigger": "Watcher callback runs slow network probe synchronously on event thread",
+  "guard_missing": "Offload slow probes to bounded async worker with coalesced queue",
+  "root_cause": "Running a slow network probe synchronously inside a watcher callback blocks event polling, leaving profiles stale during",
+  "example": "Calling a multi-second upstream health check inside a network-interface watch callback blocks interface-change polling.",
+  "fix_example": "Enqueue probe requests into a coalesced channel consumed by a separate cancellable worker with a bounded timeout.",
+  "trap": "Probe is fast, non-blocking, or dispatched to a separate worker",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nextdns/nextdns",
+    "pr_number": 1205,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nextdns/nextdns/pull/1205#discussion_r4885390573 at run.go:516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

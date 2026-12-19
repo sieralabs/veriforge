@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-commonjs-dirname-in-esm-module",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "commonjs-dirname-in-esm-module",
+  "category": "api-contract",
+  "trigger": "ES module references CommonJS __dirname global at module load time",
+  "guard_missing": "import.meta.dirname or path derived from import.meta.url",
+  "root_cause": "ES module references CommonJS __dirname global, throwing ReferenceError at module load time.",
+  "example": "ESM config calls path.resolve(__dirname, 'common'), throwing ReferenceError on load",
+  "fix_example": "path.resolve(import.meta.dirname, 'subpath') instead of __dirname.",
+  "trap": "not a bug when file is compiled and executed as CommonJS",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolling-scopes/rsschool-app",
+    "pr_number": 2947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rolling-scopes/rsschool-app/pull/2947#discussion_r2924392143 at vitest.shared.ts:11.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

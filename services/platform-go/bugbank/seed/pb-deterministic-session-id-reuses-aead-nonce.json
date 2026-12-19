@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deterministic-session-id-reuses-aead-nonce",
+  "bank": "production",
+  "language": "Go",
+  "class": "deterministic-session-id-reuses-aead-nonce",
+  "category": "security",
+  "trigger": "Server restarts and derives the same session subkey while resetting nonce counter to zero",
+  "guard_missing": "Generate random per-session server IDs instead of deterministic derivation from client session ID",
+  "root_cause": "Deriving server session IDs deterministically from client IDs reuses the same AEAD subkey with nonce 0 after restart.",
+  "example": "Server derives session ID from client ID, reusing AEAD subkey with nonce 0 after restart",
+  "fix_example": "serverSessionID := cryptoRandBytes(8) // fresh random ID per server session",
+  "trap": "Nonce is persisted or derived uniquely per restart so key-nonce pairs never repeat.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "v2fly/v2ray-core",
+    "pr_number": 2770,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by database64128 (MIT); verbatim comment not stored. Source: https://github.com/v2fly/v2ray-core/pull/2770#discussion_r1399981435 at proxy/shadowsocks2022/udp_aes.go:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

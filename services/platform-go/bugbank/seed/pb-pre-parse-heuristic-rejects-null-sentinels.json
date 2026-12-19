@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-parse-heuristic-rejects-null-sentinels",
+  "bank": "production",
+  "language": "Python",
+  "class": "pre-parse-heuristic-rejects-null-sentinels",
+  "category": "api-contract",
+  "trigger": "Applying a content heuristic to all elements before parsing rejects columns containing missing-value sentinel",
+  "guard_missing": "Filtering to non-null parsed values before applying the digit or format heuristic.",
+  "root_cause": "Running a digit heuristic on all raw strings before parsing rejects columns containing null-sentinel strings.",
+  "example": "Checking series.str.contains(r'\\d').all() before datetime parsing rejects a date column containing 'NaT' or ''.",
+  "fix_example": "parsed = to_datetime(s); check_digits(s[parsed.notna()])",
+  "trap": "When null sentinels are already stripped or converted to NaN before the check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Data-Centric-AI-Community/fg-data-profiling",
+    "pr_number": 1887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Data-Centric-AI-Community/fg-data-profiling/pull/1887#discussion_r4471140087 at src/data_profiling/model/typeset_relations.py:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

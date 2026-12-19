@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-form-concatenation-skips-percent-encoding",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-form-concatenation-skips-percent-encoding",
+  "category": "api-contract",
+  "trigger": "Form body built from key-value params via raw string concatenation",
+  "guard_missing": "Percent-encode parameter names/values and emit key= for missing values",
+  "root_cause": "Rebuilding form bodies via raw string concatenation skips percent-encoding and omits = for missing values.",
+  "example": "Rebuilding form body with raw concatenation corrupts &, =, spaces, and drops = on empty values.",
+  "fix_example": "Use a standard form-urlencoded serializer that percent-encodes keys/values and emits key=.",
+  "trap": "Form serializer uses URLSearchParams or url::form_urlencoded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hahwul/dalfox",
+    "pr_number": 1101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hahwul/dalfox/pull/1101#discussion_r3360259858 at src/target_parser/har.rs:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

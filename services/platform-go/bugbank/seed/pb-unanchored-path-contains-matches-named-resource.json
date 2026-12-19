@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unanchored-path-contains-matches-named-resource",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unanchored-path-contains-matches-named-resource",
+  "category": "api-contract",
+  "trigger": "A resource or parent entity is named identically to a reserved path segment",
+  "guard_missing": "Anchor path matching to the expected resource prefix instead of substring contains",
+  "root_cause": "Substring contains(\"/network/\") matches user-named resources like /sandboxes/network/..., skipping their fields.",
+  "example": "Checking path.contains(\"/network/\") skips questions under /spec/sandboxes/network/image/ref",
+  "fix_example": "Anchor check with field.path.starts_with(resource_prefix + \"/network/\") instead of contains",
+  "trap": "Segment is guaranteed unique and cannot appear as a user-chosen resource name",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/NemoClaw",
+    "pr_number": 15354,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kaofelix (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/NemoClaw/pull/15354#discussion_r4944688139 at crates/nemoclaw-authoring/src/journey_state/resolver/deployment_questions.rs:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

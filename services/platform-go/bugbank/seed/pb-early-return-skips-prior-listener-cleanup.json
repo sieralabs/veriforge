@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-prior-listener-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-prior-listener-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "register helper called with null target after prior registration returns early before cleanup",
+  "guard_missing": "removing previously registered listener before early null-target return",
+  "root_cause": "Returning early when the new target is null skips removing the previously registered event listener, leaking it.",
+  "example": "if (!target) return; cleanupOldListener(); leaves old window listener attached when target becomes null",
+  "fix_example": "removePriorListener(); if (!target) { return; } registerListener(target);",
+  "trap": "when prior listener is always cleaned up separately before re-registration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xyflow/xyflow",
+    "pr_number": 5764,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/xyflow/xyflow/pull/5764#discussion_r3162572978 at packages/system/src/xydrag/XYDrag.ts:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

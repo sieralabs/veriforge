@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-compare-digest-rejects-non-ascii-str",
+  "bank": "production",
+  "language": "Python",
+  "class": "compare-digest-rejects-non-ascii-str",
+  "category": "api-contract",
+  "trigger": "secrets.compare_digest called with str arguments containing non-ASCII characters",
+  "guard_missing": "Encoding both strings to UTF-8 bytes before calling compare_digest",
+  "root_cause": "secrets.compare_digest raises TypeError on non-ASCII str inputs, turning valid non-ASCII credentials into 401 failures.",
+  "example": "secrets.compare_digest(user, expected) raises TypeError on Arabic credentials, causing 401",
+  "fix_example": "secrets.compare_digest(user.encode(\"utf-8\"), expected.encode(\"utf-8\"))",
+  "trap": "Inputs are guaranteed ASCII-only (e.g. hex digests or base64 tokens)",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/markitdown",
+    "pr_number": 2933,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/markitdown/pull/2933#discussion_r4724715204 at webui/app.py:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

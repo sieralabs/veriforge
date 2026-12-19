@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-user-writable-label-trusted-for-ownership",
+  "bank": "production",
+  "language": "Go",
+  "class": "user-writable-label-trusted-for-ownership",
+  "category": "security",
+  "trigger": "Deletion checks user-writable label on shared resource to infer controller ownership.",
+  "guard_missing": "Verify ownership via controller-trusted record or UID before deleting resource.",
+  "root_cause": "Trusting user-writable label for ownership lets controller deletion remove user-created resources with matching names.",
+  "example": "User creates PV with syncer label and PVC deletion deletes it.",
+  "fix_example": "Verify ownership against controller-trusted record or UID rather than user-writable label before deleting.",
+  "trap": "When admission control prevents users from setting or modifying ownership label.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rancher/k3k",
+    "pr_number": 1467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rancher/k3k/pull/1467#discussion_r4913646519 at k3k-kubelet/controller/syncer/persistentvolumeclaims.go:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

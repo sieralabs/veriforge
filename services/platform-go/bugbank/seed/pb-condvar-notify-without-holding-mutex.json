@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-condvar-notify-without-holding-mutex",
+  "bank": "production",
+  "language": "Rust",
+  "class": "condvar-notify-without-holding-mutex",
+  "category": "concurrency",
+  "trigger": "Thread sets stop flag and calls condvar notify_all without locking the condvar mutex",
+  "guard_missing": "Acquire the condvar mutex before mutating the stop predicate and notifying",
+  "root_cause": "Setting the stop flag and calling notify_all without holding the condvar mutex allows lost wakeups and hangs.",
+  "example": "Stopper sets atomic flag then calls notify_all while worker is between predicate check and wait",
+  "fix_example": "let _guard = self.mutex.lock(); self.stop.store(true, Ordering::Release); self.condvar.notify_all();",
+  "trap": "Notify is called while holding the mutex or using a lock-free wait-free queue.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "notify-rs/notify",
+    "pr_number": 933,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JohnTitor (unknown); verbatim comment not stored. Source: https://github.com/notify-rs/notify/pull/933#discussion_r3329855034 at notify-debouncer-full/src/lib.rs:580.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

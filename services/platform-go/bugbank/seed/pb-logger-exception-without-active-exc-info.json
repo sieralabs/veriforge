@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-logger-exception-without-active-exc-info",
+  "bank": "production",
+  "language": "Python",
+  "class": "logger-exception-without-active-exc-info",
+  "category": "error-handling",
+  "trigger": "Calling logger.exception on a returned exception object outside an active except block.",
+  "guard_missing": "Missing exc_info=result when logging exceptions returned by asyncio.gather(..., return_exceptions=True).",
+  "root_cause": "Calling logger.exception on a returned exception outside an except block has no active",
+  "example": "if isinstance(res, Exception): logger.exception(\"failed\") logs NoneType: None instead of the traceback.",
+  "fix_example": "Pass exc_info=result to logger.error or logger.exception when logging a returned exception object.",
+  "trap": "Not a bug when called directly inside an except block with an active",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zylon-ai/private-gpt",
+    "pr_number": 2373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zylon-ai/private-gpt/pull/2373#discussion_r4017443158 at private_gpt/components/chat/processors/chat_history/multimodality/multimodality_preprocessor.py:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

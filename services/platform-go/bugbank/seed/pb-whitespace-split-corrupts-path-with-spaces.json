@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-whitespace-split-corrupts-path-with-spaces",
+  "bank": "production",
+  "language": "Go",
+  "class": "whitespace-split-corrupts-path-with-spaces",
+  "category": "api-contract",
+  "trigger": "Command output containing a filesystem path with spaces is split with strings.Fields",
+  "guard_missing": "Use machine-readable porcelain output or parse from right-hand side",
+  "root_cause": "Splitting git worktree list output with strings.Fields and taking parts[0] truncates paths containing spaces.",
+  "example": "parts := strings.Fields(line); path := parts[0] truncates paths with spaces",
+  "fix_example": "Use git worktree list --porcelain and parse the worktree <path> line instead of splitting on whitespace.",
+  "trap": "Input format guarantees paths are escaped or never contain spaces",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "joshmedeski/sesh",
+    "pr_number": 373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/joshmedeski/sesh/pull/373#discussion_r3127099578 at namer/git.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

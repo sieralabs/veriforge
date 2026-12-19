@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-assertion-on-pre-unwrap-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "type-assertion-on-pre-unwrap-value",
+  "category": "error-handling",
+  "trigger": "Code unwraps a wrapper, switches on its type, then type-asserts the original variable.",
+  "guard_missing": "Use the unwrapped typed switch variable instead of asserting the original pre-unwrap variable.",
+  "root_cause": "Switching on unwrapped `d` while type-asserting original `item` panics when `item` and `d` differ.",
+  "example": "Switching on unwrapped data as `*T`, then asserting `item.(*T)` panics when wrapped.",
+  "fix_example": "Use unwrapped typed switch variable `d` instead of type-asserting original pre-unwrap `item`.",
+  "trap": "The original variable is guaranteed to be identical to the unwrapped value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lf-edge/ekuiper",
+    "pr_number": 4195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lf-edge/ekuiper/pull/4195#discussion_r4236746601 at internal/topo/node/lookup_node.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

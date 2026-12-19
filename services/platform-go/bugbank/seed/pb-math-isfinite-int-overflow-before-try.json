@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-math-isfinite-int-overflow-before-try",
+  "bank": "production",
+  "language": "Python",
+  "class": "math-isfinite-int-overflow-before-try",
+  "category": "error-handling",
+  "trigger": "math.isfinite is called on a huge Python int before entering try/except OverflowError",
+  "guard_missing": "try/except OverflowError wrapping math.isfinite or float conversion",
+  "root_cause": "Calling math.isfinite on an oversized Python int before try/except converts it to float and raises uncaught OverflowError.",
+  "example": "Checking math.isfinite(10**400) in an if guard before try: float(val) raises OverflowError uncaught",
+  "fix_example": "Convert val to float inside try/except OverflowError first, then check math.isfinite(val) afterwards.",
+  "trap": "Not a bug when the input is already a float or a bounded integer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/iceberg-python",
+    "pr_number": 4852,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Fokko (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/iceberg-python/pull/4852#discussion_r4950833631 at pyiceberg/conversions.py:733.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

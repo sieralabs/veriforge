@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unready-default-config-treated-as-authoritative",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unready-default-config-treated-as-authoritative",
+  "category": "error-handling",
+  "trigger": "Unloaded or fallback default config is treated as authoritative, rejecting valid items.",
+  "guard_missing": "Distinguish ready config from unavailable default state and return retryable error.",
+  "root_cause": "Ignoring refresh failure treats empty default config as authoritative, marking modes unknown.",
+  "example": "During config outage, store exposes empty defaults and rejects valid modes.",
+  "fix_example": "Check refresh status and return a retryable config-unavailable error when config is not ready.",
+  "trap": "Store is guaranteed to be loaded and authoritative before lookup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/431#discussion_r4466864655 at src/features/berdctl/commands/impl/createSession.ts:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

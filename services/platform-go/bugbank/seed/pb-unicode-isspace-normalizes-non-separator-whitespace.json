@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unicode-isspace-normalizes-non-separator-whitespace",
+  "bank": "production",
+  "language": "Python",
+  "class": "unicode-isspace-normalizes-non-separator-whitespace",
+  "category": "api-contract",
+  "trigger": "Using str.isspace() or str.strip() to normalize shell command whitespace",
+  "guard_missing": "Restricting whitespace normalization to ASCII separators like space, tab, and newlines",
+  "root_cause": "Unicode strip and isspace normalize nonbreaking spaces into ASCII spaces, splitting single arguments during shell tokenization.",
+  "example": "Replacing U+00A0 via ch.isspace() turns a single filename argument into two tokens for shlex.split.",
+  "fix_example": "Use command.strip(' \\t\\r\\n') and ch in ' \\t\\r\\n' instead of isspace().",
+  "trap": "Not a bug when downstream tokenization also splits on all Unicode whitespace.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rueckstiess/mtools",
+    "pr_number": 954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rueckstiess/mtools/pull/954#discussion_r4291644779 at mtools/mlaunch/mlaunch.py:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

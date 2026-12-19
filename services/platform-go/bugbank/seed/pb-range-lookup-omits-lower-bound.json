@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-lookup-omits-lower-bound",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "range-lookup-omits-lower-bound",
+  "category": "ui-state",
+  "trigger": "Position precedes the start of the first range item in a list",
+  "guard_missing": "Range search predicate only checks pos <= item.end without item.start <= pos",
+  "root_cause": "Checking only line <= s.end matches the first item even when cursor precedes s.start.",
+  "example": "const item = ranges.find(r => pos <= r.end);",
+  "fix_example": "const item = items.find(s => s.start <= line && line <= s.end);",
+  "trap": "Ranges are contiguous starting at 0 with no leading gap before the first item",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "slidevjs/slidev",
+    "pr_number": 2390,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/slidevjs/slidev/pull/2390#discussion_r2576667425 at packages/vscode/src/composables/useFocusedSlide.ts:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

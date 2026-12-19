@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefilter-ufffd-rejects-invalid-utf8",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefilter-ufffd-rejects-invalid-utf8",
+  "category": "api-contract",
+  "trigger": "Regex literal prefilter scans bytes for U+FFFD on invalid UTF-8 input",
+  "guard_missing": "Excluding literals containing U+FFFD from byte-level prefiltering",
+  "root_cause": "Regex engine maps invalid UTF-8 bytes to U+FFFD, whereas byte-level prefilter requires literal U+FFFD bytes, rejecting valid matches.",
+  "example": "A byte-based literal prefilter searches for U+FFFD, rejecting invalid UTF-8 bytes that the regex engine matches.",
+  "fix_example": "if strings.ContainsRune(lit, '\\ufffd') { continue } when collecting prefilter literals.",
+  "trap": "When the regex engine itself operates on raw bytes without U+FFFD replacement",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crowdsecurity/crowdsec",
+    "pr_number": 4731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/crowdsecurity/crowdsec/pull/4731#discussion_r4167942567 at pkg/grok/literals.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

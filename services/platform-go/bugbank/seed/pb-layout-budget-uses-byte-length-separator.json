@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-layout-budget-uses-byte-length-separator",
+  "bank": "production",
+  "language": "Go",
+  "class": "layout-budget-uses-byte-length-separator",
+  "category": "ui-state",
+  "trigger": "Width budgeter adds raw separator byte length instead of rendered column width",
+  "guard_missing": "Account for the actual visual column width of the joined separator",
+  "root_cause": "Width budgeter adds raw 1-byte separator length instead of 3-column rendered width, causing status bar overflow.",
+  "example": "A status bar allocator budgets 1 byte per separator while joining with 3-column glyphs",
+  "fix_example": "need += visualSepWidth // match rendered column width of joined separator",
+  "trap": "The rendered separator is single-width ASCII matching its byte length.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "genai-io/san",
+    "pr_number": 216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yanmxa (Apache-2.0); verbatim comment not stored. Source: https://github.com/genai-io/san/pull/216#discussion_r3417241050 at internal/app/conv/status_bar.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

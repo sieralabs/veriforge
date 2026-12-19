@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-paired-cache-field-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-paired-cache-field-update",
+  "category": "concurrency",
+  "trigger": "Two paired cache fields update under separate locks or critical sections.",
+  "guard_missing": "Update both the cached value and metadata flag under one lock.",
+  "root_cause": "Updating paired value and flag in separate critical sections lets lookups interleave.",
+  "example": "Concurrent lookups interleave, pairing one guessed value with another's exact=true flag.",
+  "fix_example": "Store both the cached value and its metadata flag together under one lock.",
+  "trap": "Callers serialize all lookups externally or fields are immutable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-ebpf-instrumentation",
+    "pr_number": 4612,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/pull/4612#discussion_r4949278788 at pkg/kube/informer_provider.go:179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

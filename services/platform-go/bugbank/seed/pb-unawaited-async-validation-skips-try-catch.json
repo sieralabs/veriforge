@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-async-validation-skips-try-catch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unawaited-async-validation-skips-try-catch",
+  "category": "concurrency",
+  "trigger": "An async validation function is called without await inside a try/catch block",
+  "guard_missing": "await keyword before the async validation call",
+  "root_cause": "Calling an async validation function without await lets execution proceed and bypasses the surrounding try-catch.",
+  "example": "Calling validateRequest() without await inside try, so rejected promises bypass catch and execution continues",
+  "fix_example": "`await this.validateRequest(params)` inside the try block so rejections are caught before proceeding.",
+  "trap": "The validation function is synchronous or its rejection is intentionally handled elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WalletConnect/walletconnect-monorepo",
+    "pr_number": 7254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/WalletConnect/walletconnect-monorepo/pull/7254#discussion_r3339782527 at packages/sign-client/src/controllers/engine.ts:2327.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

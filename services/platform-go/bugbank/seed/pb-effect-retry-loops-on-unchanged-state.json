@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-effect-retry-loops-on-unchanged-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "effect-retry-loops-on-unchanged-state",
+  "category": "ui-state",
+  "trigger": "Effect retries whenever condition holds and failure resets the same state dependency",
+  "guard_missing": "Edge-trigger retry on state transition (e.g. via ref) or enforce a retry limit",
+  "root_cause": "Effect retries whenever a boolean condition holds, and failure resets the same dependency, causing an infinite",
+  "example": "Refusal updates state which re-runs effect; cached entitlement stays true causing infinite requests",
+  "fix_example": "Track previous condition value in a ref and trigger retry only on false-to-true transition, or enforce a",
+  "trap": "When the effect only fires on a one-way transition or has a retry counter",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OrchestratorInc/agent-orchestrator",
+    "pr_number": 11663,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ronishrohan (Apache-2.0); verbatim comment not stored. Source: https://github.com/OrchestratorInc/agent-orchestrator/pull/11663#discussion_r4960955350 at packages/mobile/lib/cloud/CloudSessionScreen.tsx:209.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

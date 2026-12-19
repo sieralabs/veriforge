@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-comparison-swallows-non-coercion-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "comparison-swallows-non-coercion-errors",
+  "category": "error-handling",
+  "trigger": "Equality or inequality helper catches any comparison error and returns a boolean",
+  "guard_missing": "Distinguishing expected type-coercion failures from context cancellation or runtime errors before returning",
+  "root_cause": "Equality helpers swallow all comparison errors as booleans, hiding context cancellation and runtime",
+  "example": "A comparison function returns false, nil on any error, silently swallowing context deadlines",
+  "fix_example": "if errors.Is(err, ErrInvalidType) { return false, nil }; return false, err",
+  "trap": "When the underlying comparison only returns pure type-mismatch errors and cannot fail for",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MontFerret/ferret",
+    "pr_number": 977,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/MontFerret/ferret/pull/977#discussion_r3698221269 at pkg/vm/cmp.go:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

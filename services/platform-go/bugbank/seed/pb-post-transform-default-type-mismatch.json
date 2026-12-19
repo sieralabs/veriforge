@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-transform-default-type-mismatch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-transform-default-type-mismatch",
+  "category": "api-contract",
+  "trigger": "Schema applies .default() with an input-type value after a type-changing transform or pipe.",
+  "guard_missing": "Match post-transform output type for default value or place it before transform.",
+  "root_cause": "Applying .default() with an input-type value after a type-changing transform fails type-checking.",
+  "example": "z.string().transform(Number).pipe(z.number()).default(\"8080\") fails type-checking because default expects number.",
+  "fix_example": "Place .default(\"5300\") before .transform(), or use a number default after the pipe.",
+  "trap": "Default precedes .transform(), or already matches the transformed output type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hoangsonww/WealthWise-Finance-Tracker",
+    "pr_number": 31,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hoangsonww/WealthWise-Finance-Tracker/pull/31#discussion_r2956340811 at context-engineering/src/config/env.ts:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

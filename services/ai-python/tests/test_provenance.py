@@ -195,5 +195,21 @@ class ProvenanceTests(unittest.TestCase):
         self.assertEqual(record.output_digest, sha256_digest({"message": "clean", "findings": []}))
 
 
+    def test_redact_handles_adjacent_and_triple_quoted_credentials_in_linear_time(self):
+        import time
+        from veriforge_provenance.record import redact
+
+        self.assertNotIn("real_secret", redact('password=""real_secret'))
+        self.assertNotIn("part2", redact('password="part1""part2"'))
+        self.assertNotIn("multiline_tok", redact('token="""line1\nmultiline_tok"""'))
+        self.assertNotIn("opt_secret", redact('--token ""opt_secret'))
+        self.assertNotIn("opt_part2", redact('--password="a""opt_part2"'))
+
+        pathological = "secret_" * 8000
+        started = time.monotonic()
+        self.assertEqual(redact(pathological), pathological)
+        self.assertLess(time.monotonic() - started, 1.0)
+
+
 if __name__ == "__main__":
     unittest.main()

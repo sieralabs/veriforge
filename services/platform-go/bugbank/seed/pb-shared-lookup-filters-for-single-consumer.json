@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-lookup-filters-for-single-consumer",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-lookup-filters-for-single-consumer",
+  "category": "resource-lifecycle",
+  "trigger": "Shared lookup filters entries for one consumer, hiding them from finalizer.",
+  "guard_missing": "Filter at the publication site, not in the shared lookup.",
+  "root_cause": "Shared IP lookup strips IPv6 for glue records, leaving finalizer seeing empty IPs.",
+  "example": "Shared IP lookup strips IPv6 for glue records, stalling finalizer cleanup indefinitely.",
+  "fix_example": "Keep shared lookup unfiltered; apply IPv4-only filtering in a glue-record helper.",
+  "trap": "All callers strictly require the filtered subset and never check raw presence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k8gb-io/k8gb",
+    "pr_number": 2655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ytsarev (Apache-2.0); verbatim comment not stored. Source: https://github.com/k8gb-io/k8gb/pull/2655#discussion_r4759156856 at controllers/ipresolver/ipresolver.go:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-qualname-accessed-on-instance",
+  "bank": "production",
+  "language": "Python",
+  "class": "qualname-accessed-on-instance",
+  "category": "api-contract",
+  "trigger": "Accessing __qualname__ on an object instance instead of its class",
+  "guard_missing": "Use type(obj).__qualname__ instead of obj.__qualname__",
+  "root_cause": "Accessing __qualname__ on an object instance instead of its class raises AttributeError at runtime.",
+  "example": "Accessing self._mapping.__qualname__ on a dict instance raises AttributeError at runtime",
+  "fix_example": "name = type(obj).__qualname__",
+  "trap": "The attribute is a class or function object defining __qualname__",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vega/altair",
+    "pr_number": 4114,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joelostblom (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/vega/altair/pull/4114#discussion_r3988881296 at tools/vega_expr.py:387.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

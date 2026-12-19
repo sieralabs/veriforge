@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-directive-inserted-inside-block-comment",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "line-directive-inserted-inside-block-comment",
+  "category": "api-contract",
+  "trigger": "Multiline code contains a block comment spanning lines before an expression",
+  "guard_missing": "Track multiline block-comment state so line directives are not placed inside comments",
+  "root_cause": "Line-by-line directive insertion only checks single-line comments, placing @ts-ignore inside multiline block comments where it has no effect.",
+  "example": "Codegen prepends // @ts-ignore to each line, placing one inside /* ... */",
+  "fix_example": "Track multiline block-comment state across lines and emit line directives only outside open block comments.",
+  "trap": "When comments are single-line // comments only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vuejs/language-tools",
+    "pr_number": 6371,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vuejs/language-tools/pull/6371#discussion_r4644648119 at packages/language-core/lib/codegen/template/element.ts:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

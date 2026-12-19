@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-notfound-race-fails-idempotent-batch-op",
+  "bank": "production",
+  "language": "Go",
+  "class": "notfound-race-fails-idempotent-batch-op",
+  "category": "concurrency",
+  "trigger": "Resource deleted between planning and execution of idempotent operation",
+  "guard_missing": "Treat not-found as benign when absence matches operation goal",
+  "root_cause": "Concurrent deletion between planning and execution causes an idempotent batch operation to fail on not-found.",
+  "example": "Container removed between plan and restart aborts whole batch instead of skipping",
+  "fix_example": "if err != nil && !errors.Is(err, ErrNotFound) { return err }",
+  "trap": "Absence indicates failure or the resource must exist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14573#discussion_r4766501090 at pkg/compose/executor_ops.go:360. Merged near-duplicate pattern: Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14573#discussion_r4766522188 at pkg/compose/executor_ops.go:361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

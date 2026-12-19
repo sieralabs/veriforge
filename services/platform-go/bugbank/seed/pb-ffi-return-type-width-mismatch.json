@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-return-type-width-mismatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-return-type-width-mismatch",
+  "category": "api-contract",
+  "trigger": "An extern FFI declaration specifies a wider return type than the underlying ABI function returns",
+  "guard_missing": "Match the FFI return type width to the target ABI specification",
+  "root_cause": "Extern FFI declaration specifies a 64-bit return type while the underlying LLVM intrinsic returns 32 bits, violating ABI.",
+  "example": "Declaring extern \"C\" fn intrinsic(x: u64) -> u64 when the LLVM intrinsic returns i32",
+  "fix_example": "Match the extern \"C\" fn return type to the ABI specification: fn intrinsic(mask: u32, val: u64) -> u32;",
+  "trap": "When the underlying ABI function actually returns the declared wider type",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Rust-GPU/rust-cuda",
+    "pr_number": 322,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nnethercote (Apache-2.0); verbatim comment not stored. Source: https://github.com/Rust-GPU/rust-cuda/pull/322#discussion_r2574996588 at crates/cuda_std/src/warp.rs:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

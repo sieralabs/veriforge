@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-map-from-peer-supplied-ids",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-map-from-peer-supplied-ids",
+  "category": "resource-lifecycle",
+  "trigger": "Remote peer sends messages with distinct arbitrary IDs inserted into an unbounded map.",
+  "guard_missing": "No per-peer entry cap, eviction on disconnect, or validation before map insertion.",
+  "root_cause": "Inserting peer-supplied IDs into an unbounded map without validation or eviction lets one peer exhaust memory.",
+  "example": "Peer sends updates with random resource IDs, growing the tracking map until memory exhausts.",
+  "fix_example": "Bound tracked entries per peer, validate IDs, and skip allocating entries for rejected reports.",
+  "trap": "Not a bug if resource IDs are validated against known entities or bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/subduction",
+    "pr_number": 370,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/inkandswitch/subduction/pull/370#discussion_r4492896066 at subduction_core/src/remote_heads.rs:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

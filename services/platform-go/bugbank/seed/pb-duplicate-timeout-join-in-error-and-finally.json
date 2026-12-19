@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-timeout-join-in-error-and-finally",
+  "bank": "production",
+  "language": "Python",
+  "class": "duplicate-timeout-join-in-error-and-finally",
+  "category": "concurrency",
+  "trigger": "Child process inherits stdin pipe and times out, leaving writer thread blocked",
+  "guard_missing": "Use a single cleanup path with one shared timeout budget",
+  "root_cause": "Calling join(timeout) in both timeout handler and finally doubles the hang on a blocked thread.",
+  "example": "Joining stdin_writer.join(timeout=1) in both handle_timeout() and finally doubles the hang duration",
+  "fix_example": "Remove join(timeout) from handle_timeout() and run a single thread.join(timeout) in finally.",
+  "trap": "Not a bug if the thread is guaranteed to exit before finally runs",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pytest-dev/pytest",
+    "pr_number": 15478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Y2XNishan (MIT); verbatim comment not stored. Source: https://github.com/pytest-dev/pytest/pull/15478#discussion_r4731089358 at src/_pytest/pytester.py:1510.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

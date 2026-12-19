@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-option-missing-skip-serializing",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-option-missing-skip-serializing",
+  "category": "api-contract",
+  "trigger": "New Option fields omit skip_serializing_if, emitting null properties in API responses.",
+  "guard_missing": "Add serde skip_serializing_if = Option::is_none to optional fields on wire-format structs.",
+  "root_cause": "New Option fields omit serde skip_serializing_if, adding unexpected null properties to serialized API responses.",
+  "example": "Adding Option fields without skip_serializing_if serializes unexpected null keys for legacy items.",
+  "fix_example": "Add #[serde(skip_serializing_if = \"Option::is_none\")] to each new optional struct field.",
+  "trap": "API contract explicitly expects null for unset optional fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "next-hat/nanocl",
+    "pr_number": 1490,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/next-hat/nanocl/pull/1490#discussion_r4029752741 at crates/nanocl_stubs/src/proxy.rs:624.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

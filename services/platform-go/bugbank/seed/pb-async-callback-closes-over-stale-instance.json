@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-callback-closes-over-stale-instance",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-callback-closes-over-stale-instance",
+  "category": "ui-state",
+  "trigger": "Async callback captures instance reference from outer scope before promise resolves",
+  "guard_missing": "Stabilize or re-read current active instance before applying async result",
+  "root_cause": "Async upload .then callback closes over editor from context, applying replaceRange to a stale instance if recreated.",
+  "example": "Upload promise resolves after editor is recreated, calling replaceRange on the stale editor.",
+  "fix_example": "Stabilize or re-read current active editor ref/state inside the async callback before mutating.",
+  "trap": "Instance is immutable or single-lived for the component lifetime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/answer",
+    "pr_number": 1527,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/answer/pull/1527#discussion_r3262881120 at ui/src/components/Editor/ToolBars/file.tsx:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

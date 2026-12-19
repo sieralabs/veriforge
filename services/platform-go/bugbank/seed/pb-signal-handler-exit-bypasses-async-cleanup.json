@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-handler-exit-bypasses-async-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "signal-handler-exit-bypasses-async-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "A SIGINT or SIGTERM handler calls process.exit(0) immediately.",
+  "guard_missing": "Closing servers, flushing streams, and exiting naturally without forcing process.exit(0).",
+  "root_cause": "Calling process.exit(0) in a signal handler bypasses async server cleanup and flushes.",
+  "example": "A dev server signal handler calls process.exit(0), skipping server.close() and masking signal termination.",
+  "fix_example": "const shutdown = async () => { clearInterval(keepAlive); await server.close(); resolveDone(); };",
+  "trap": "A second forced signal triggers immediate exit after graceful shutdown has timed out.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "YunYouJun/valaxy",
+    "pr_number": 707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/YunYouJun/valaxy/pull/707#discussion_r3353178454 at packages/valaxy/node/cli/dev.ts:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

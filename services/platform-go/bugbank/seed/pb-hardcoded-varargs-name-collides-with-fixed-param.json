@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-varargs-name-collides-with-fixed-param",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-varargs-name-collides-with-fixed-param",
+  "category": "api-contract",
+  "trigger": "Appending a hardcoded varargs parameter name to a dynamic signature that",
+  "guard_missing": "Pick a varargs name not present in the fixed parameter names.",
+  "root_cause": "Appending a hardcoded varargs name to a dynamic signature collides with an identical fixed parameter.",
+  "example": "Building inspect.Signature([param(\"inputs\"), *varargs(\"inputs\")]) raises ValueError: duplicate parameter name.",
+  "fix_example": "`name = \"args\"; while name in fixed_names: name = f\"_{name}\"`",
+  "trap": "Fixed parameter names are validated or guaranteed disjoint.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/gradio",
+    "pr_number": 14115,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gradio-app/gradio/pull/14115#discussion_r4764933909 at gradio/webrtc/transport.py:1218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

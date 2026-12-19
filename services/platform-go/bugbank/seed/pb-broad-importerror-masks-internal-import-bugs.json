@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-importerror-masks-internal-import-bugs",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-importerror-masks-internal-import-bugs",
+  "category": "error-handling",
+  "trigger": "Try-except ImportError wraps internal module imports alongside an optional third-party dependency.",
+  "guard_missing": "Catch ModuleNotFoundError and verify e.name matches only the optional dependency.",
+  "root_cause": "Catching broad ImportError around internal imports masks genuine import bugs as missing optional dependencies.",
+  "example": "Genuine ImportError in an exporter submodule is downgraded to a missing-optional-dep warning.",
+  "fix_example": "Catch ModuleNotFoundError and re-raise unless e.name matches the optional dependency.",
+  "trap": "Try block contains only the single optional third-party import.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nv-tlabs/3dgrut",
+    "pr_number": 227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nv-tlabs/3dgrut/pull/227#discussion_r3046773551 at threedgrut/export/usd/__init__.py:38. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nv-tlabs/3dgrut/pull/227#discussion_r3046773592 at threedgrut/export/importers/__init__.py:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

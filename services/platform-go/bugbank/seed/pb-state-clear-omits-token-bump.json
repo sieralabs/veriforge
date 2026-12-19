@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-clear-omits-token-bump",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "state-clear-omits-token-bump",
+  "category": "concurrency",
+  "trigger": "Mutable target reference is set to null without incrementing the async cancellation token",
+  "guard_missing": "Increment generation token when clearing state so queued tasks exit before dereferencing",
+  "root_cause": "Clearing the mutable target to null without incrementing the cancellation token lets queued async tasks dereference null.",
+  "example": "Clearing selection to null leaves a queued update task passing its token check and crashing",
+  "fix_example": "Increment pendingToken++ in the branch that sets target = null so queued tasks abort.",
+  "trap": "When no async task can be queued or in flight against the cleared reference",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/supersplat",
+    "pr_number": 1027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/supersplat/pull/1027#discussion_r3927108607 at src/ui/data-panel.ts:649.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

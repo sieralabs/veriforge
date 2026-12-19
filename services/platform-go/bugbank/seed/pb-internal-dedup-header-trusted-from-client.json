@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-internal-dedup-header-trusted-from-client",
+  "bank": "production",
+  "language": "Rust",
+  "class": "internal-dedup-header-trusted-from-client",
+  "category": "security",
+  "trigger": "Server honors internal deduplication header on all incoming client traffic.",
+  "guard_missing": "Gate deduplication on an internal forwarding header or trusted-peer check.",
+  "root_cause": "Trusting internal dedup headers from untrusted clients lets them retain server memory.",
+  "example": "External client sending forward-id triggers server deduplication and retains per-id state.",
+  "fix_example": "Require an internal proxy authentication header before honoring the forwarding dedup header.",
+  "trap": "Endpoint is only reachable behind a proxy stripping untrusted headers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agnesoft/agdb",
+    "pr_number": 2235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/agnesoft/agdb/pull/2235#discussion_r4805010757 at agdb_server/src/forward.rs:344.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "http-header-trust"
+    ]
+  }
+}

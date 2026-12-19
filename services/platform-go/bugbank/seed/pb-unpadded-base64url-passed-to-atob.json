@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpadded-base64url-passed-to-atob",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unpadded-base64url-passed-to-atob",
+  "category": "api-contract",
+  "trigger": "Base64url string without trailing = padding is converted and passed to atob()",
+  "guard_missing": "Pad base64 string with = to a multiple of four before calling atob()",
+  "root_cause": "Passing unpadded base64url strings directly to atob() fails when length is not a multiple of four.",
+  "example": "const b64 = token.replace(/-/g, \"+\").replace(/_/g, \"/\"); return atob(b64);",
+  "fix_example": "const padded = b64 + \"=\".repeat((4 - (b64.length % 4)) % 4); return atob(padded);",
+  "trap": "Input is guaranteed padded or decoded with a base64url-aware decoder",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mingrammer/diagrams",
+    "pr_number": 1240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mingrammer/diagrams/pull/1240#discussion_r3781611835 at playground/src/share/codec.ts:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

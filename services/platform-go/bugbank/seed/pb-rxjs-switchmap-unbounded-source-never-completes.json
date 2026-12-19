@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rxjs-switchmap-unbounded-source-never-completes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "rxjs-switchmap-unbounded-source-never-completes",
+  "category": "resource-lifecycle",
+  "trigger": "RxJS stream pipes unbounded ReplaySubject into switchMap without first() or take(1).",
+  "guard_missing": "Missing first() or take(1) completion operator before switchMap.",
+  "root_cause": "Omitting first() on an unbounded ReplaySubject piped into switchMap prevents the outer observable from completing.",
+  "example": "rpc$.pipe(switchMap(...)) never completes because rpc$ is an unbounded ReplaySubject.",
+  "fix_example": "rpc$.pipe(first(), switchMap(...)) completes the outer observable for unary calls.",
+  "trap": "Callers intentionally expect a long-lived stream re-emitting on outer emissions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streamich/json-joy",
+    "pr_number": 1016,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/streamich/json-joy/pull/1016#discussion_r3069666170 at packages/rpc-calls/src/caller/RxPersistentCaller.ts:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

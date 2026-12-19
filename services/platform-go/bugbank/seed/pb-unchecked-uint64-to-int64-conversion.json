@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-uint64-to-int64-conversion",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-uint64-to-int64-conversion",
+  "category": "data-integrity",
+  "trigger": "Converting uint64 value >= 1<<63 to int64 without range check",
+  "guard_missing": "Check uint64 <= math.MaxInt64 before casting to int64",
+  "root_cause": "Casting uint64 values >= 1<<63 to int64 without a range check silently wraps negative.",
+  "example": "return int64(val) silently wraps values >= 1<<63 to negative numbers",
+  "fix_example": "if val > math.MaxInt64 { return errors.New(\"overflow\") }; return int64(val)",
+  "trap": "Caller guarantees value fits in signed int64",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rs/zerolog",
+    "pr_number": 796,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rs/zerolog/pull/796#discussion_r3952862657 at internal/cbor/decode_stream.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

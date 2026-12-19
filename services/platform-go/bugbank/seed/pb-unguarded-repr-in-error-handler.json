@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-repr-in-error-handler",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-repr-in-error-handler",
+  "category": "error-handling",
+  "trigger": "An error or traceback formatter calls repr on arbitrary objects without exception handling.",
+  "guard_missing": "Wrapping repr formatting in try/except with a safe fallback string.",
+  "root_cause": "Calling bare repr on arbitrary objects without try-except crashes the error handler when formatting fails.",
+  "example": "A traceback serializer calls repr(value), crashing the error handler when __repr__ raises.",
+  "fix_example": "Wrap repr formatting in try/except and fall back to object.__repr__(value) or a safe placeholder.",
+  "trap": "Not a bug when the formatter only receives primitive types whose repr cannot raise.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "atopile/atopile",
+    "pr_number": 1689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nickkrstevski (MIT); verbatim comment not stored. Source: https://github.com/atopile/atopile/pull/1689#discussion_r2897050223 at src/atopile/errors.py:807.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

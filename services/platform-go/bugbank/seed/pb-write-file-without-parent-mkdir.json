@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-file-without-parent-mkdir",
+  "bank": "production",
+  "language": "Go",
+  "class": "write-file-without-parent-mkdir",
+  "category": "error-handling",
+  "trigger": "Writing a file into a config or state directory that has not been created",
+  "guard_missing": "Ensure the parent directory exists with MkdirAll before calling os.WriteFile",
+  "root_cause": "Calling os.WriteFile on a path inside DefaultConfigDir fails with ENOENT when the parent directory does not exist.",
+  "example": "Calling os.WriteFile on a nested config path fails with ENOENT when the parent directory does not exist.",
+  "fix_example": "Ensure the parent directory exists with os.MkdirAll(dir, 0755) before calling os.WriteFile.",
+  "trap": "The parent directory is guaranteed to be created by an earlier initialization step.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorchord/envd",
+    "pr_number": 2084,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tensorchord/envd/pull/2084#discussion_r2780493889 at pkg/autocomplete/zsh.go:108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

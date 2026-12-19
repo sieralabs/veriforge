@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-defaults-computed-before-cli-override",
+  "bank": "production",
+  "language": "Go",
+  "class": "derived-defaults-computed-before-cli-override",
+  "category": "api-contract",
+  "trigger": "Derived defaults are computed from config or env before higher-precedence CLI flags apply.",
+  "guard_missing": "Re-apply CLI flag overrides before computing derived defaults from the selected option.",
+  "root_cause": "Derived defaults are computed from config or env before CLI flags apply, using the wrong product.",
+  "example": "CLI reads env vars, initializes product URLs and paths, then parses CLI flags later.",
+  "fix_example": "Parse or re-apply CLI flags before computing derived defaults so higher-precedence options finalize first.",
+  "trap": "CLI flags are already parsed before derived defaults are computed or used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "warrensbox/terraform-switcher",
+    "pr_number": 790,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by warrensbox (MIT); verbatim comment not stored. Source: https://github.com/warrensbox/terraform-switcher/pull/790#discussion_r4732909283 at lib/param_parsing/parameters.go:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

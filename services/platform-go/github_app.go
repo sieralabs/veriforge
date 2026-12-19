@@ -75,6 +75,7 @@ type githubAppConfig struct {
 	Concurrency       int
 	QueueSize         int
 	ReviewTimeout     time.Duration
+	ContextConfig     *githubContextConfig
 }
 
 type githubAppCachedToken struct {
@@ -91,6 +92,7 @@ type githubAppService struct {
 	apiBaseURL      *url.URL
 	publicBaseURL   string
 	client          *http.Client
+	contextFetcher  *githubContextFetcher
 	limiter         *ipRateLimiter
 	concurrency     int
 	queueSize       int
@@ -227,6 +229,9 @@ func githubAppConfigFromEnv() githubAppConfig {
 		}
 	}
 
+	ctxCfg := githubContextConfigFromEnv()
+	cfg.ContextConfig = &ctxCfg
+
 	return cfg
 }
 
@@ -293,6 +298,13 @@ func newGitHubAppService(openReviews *openReviewService, cfg githubAppConfig) *g
 		svc.waitForResult = openReviews.waitForResult
 	}
 	svc.client = newGitHubAppHTTPClient(parsedBase)
+	ctxCfg := githubContextConfigFromEnv()
+	if cfg.ContextConfig != nil {
+		ctxCfg = cfg.ContextConfig.normalize()
+	}
+	if validatedBase != "" {
+		svc.contextFetcher = newGitHubContextFetcher(validatedBase, ctxCfg)
+	}
 	return svc
 }
 
@@ -898,6 +910,9 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
 		return
 	}
+	if metaAfter.Private {
+		req.Private = true
+	}
 	if metaAfter.HeadSHA != req.HeadSHA {
 		log.Printf("github app review skipped moved head repo=%s pr=%d delivered=%s current=%s",
 			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(req.HeadSHA), sanitizeForLog(metaAfter.HeadSHA))
@@ -905,7 +920,21 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	}
 	prepCancel()
 
-	input, err := inputFromDiff(diff, "review")
+	var fullFiles, contextFiles []ReviewContentItem
+	if s.contextFetcher != nil {
+		repoCtx := s.contextFetcher.FetchForDiff(context.Background(), token, req.Owner, req.Repo, req.HeadSHA, diff)
+		fullFiles = repoCtx.FullFiles
+		contextFiles = repoCtx.ContextFiles
+	}
+
+	input, err := inputFromDiffWithContext(diff, "review", fullFiles, contextFiles)
+	if err != nil && (len(fullFiles) > 0 || len(contextFiles) > 0) {
+		log.Printf("github app review context fallback repo=%s pr=%d: %s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+		fullFiles = nil
+		contextFiles = nil
+		input, err = inputFromDiff(diff, "review")
+	}
 	if err != nil || len(input.contents) == 0 {
 		diffFiles := parseUnifiedDiff(diff)
 		commentBody := formatGitHubAppNoContentComment(successMarker, req, len(diffFiles) == 0)
@@ -918,17 +947,44 @@ func (s *githubAppService) runPullRequestReview(req githubAppReviewRequest) {
 	input.pullRequest = &prNum
 	input.pullRequestURL = fmt.Sprintf("https://github.com/%s/pull/%d", req.FullName, req.PullRequest)
 	input.commitSHA = req.HeadSHA
-	input.identity = fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", req.FullName, req.PullRequest, req.HeadSHA, diffHash(diff))
-	input.warnings = append(input.warnings, "review input was reconstructed from pull request diff excerpts via the GitHub App")
+	input.private = req.Private
+	if req.Private {
+		input.identity = fmt.Sprintf("private-pull\x00%s\x00%d\x00%s\x00%s", req.FullName, req.PullRequest, req.HeadSHA, diffHash(diff))
+	} else {
+		input.identity = fmt.Sprintf("pull\x00%s\x00%d\x00%s\x00%s", req.FullName, req.PullRequest, req.HeadSHA, diffHash(diff))
+	}
+	if len(fullFiles) > 0 || len(contextFiles) > 0 {
+		input.warnings = append(input.warnings, "review input was prepared with full modified files and repository context via the GitHub App")
+	} else {
+		input.warnings = append(input.warnings, "review input was reconstructed from pull request diff excerpts via the GitHub App")
+	}
 
 	job, idempotencyKey := openJobFor(input)
-	if err := validateReviewJob(job); err != nil {
+	valErr := validateReviewJob(job)
+	if valErr != nil && (len(fullFiles) > 0 || len(contextFiles) > 0) {
+		log.Printf("github app review context validation fallback repo=%s pr=%d: %s",
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(valErr.Error()))
+		if fallbackInput, fallbackErr := inputFromDiff(diff, "review"); fallbackErr == nil && len(fallbackInput.contents) > 0 {
+			fallbackInput.repository = input.repository
+			fallbackInput.pullRequest = input.pullRequest
+			fallbackInput.pullRequestURL = input.pullRequestURL
+			fallbackInput.commitSHA = input.commitSHA
+			fallbackInput.private = input.private
+			fallbackInput.identity = input.identity
+			fallbackInput.warnings = append(fallbackInput.warnings, "review input was reconstructed from pull request diff excerpts via the GitHub App")
+			input = fallbackInput
+			job, idempotencyKey = openJobFor(input)
+			valErr = validateReviewJob(job)
+		}
+	}
+	if valErr != nil {
 		log.Printf("github app review invalid job repo=%s pr=%d: %s",
-			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(err.Error()))
+			sanitizeForLog(req.FullName), req.PullRequest, sanitizeForLog(valErr.Error()))
 		return
 	}
 
 	metadata := openReviewJobMetadata{
+		Private:   req.Private,
 		Truncated: input.truncated,
 		Warnings:  capOpenWarnings(input.warnings),
 		Oversized: !isSinglePassContents(input.contents),
@@ -1491,16 +1547,16 @@ func normalizeGitHubFindingSeverity(raw string) string {
 	switch strings.ToLower(sanitizeGitHubInlineText(raw)) {
 	case "critical":
 		return "CRITICAL"
-	case "high":
-		return "HIGH"
-	case "medium":
-		return "MEDIUM"
-	case "low":
-		return "LOW"
-	case "info":
-		return "INFO"
+	case "high", "major":
+		return "MAJOR"
+	case "medium", "minor":
+		return "MINOR"
+	case "low", "trivial":
+		return "TRIVIAL"
+	case "info", "nitpick":
+		return "NITPICK"
 	default:
-		return "INFO"
+		return "NITPICK"
 	}
 }
 

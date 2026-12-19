@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-window-truncates-tag-attribute-scan",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-window-truncates-tag-attribute-scan",
+  "category": "api-contract",
+  "trigger": "An HTML tag exceeds the fixed byte lookahead window before its target attribute",
+  "guard_missing": "Scan up to the closing tag delimiter instead of a fixed byte cap",
+  "root_cause": "Scanning a fixed 1 KiB window from `<meta` truncates closed tags with long attributes, dropping `charset`.",
+  "example": "Slicing 1 KiB from `<meta` drops `charset=gbk` when earlier attributes exceed 1 KiB",
+  "fix_example": "Slice up to the closing `>` delimiter (or end of input) and advance `rest` past the tag.",
+  "trap": "Input is malformed with no closing `>` and a bounded scan is intentionally required",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "projectdiscovery/httpx",
+    "pr_number": 2876,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dwisiswant0 (MIT); verbatim comment not stored. Source: https://github.com/projectdiscovery/httpx/pull/2876#discussion_r4915438541 at common/httpx/encodings.go:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-on-fallible-packet-parse",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-on-fallible-packet-parse",
+  "category": "error-handling",
+  "trigger": "Transport event handler unwraps a fallible byte-deserialization call on incoming packet data.",
+  "guard_missing": "Propagate or match deserialization errors instead of unwrapping malformed packet bytes.",
+  "root_cause": "Transport event handler unwraps fallible packet deserialization, panicking on truncated or malformed packets.",
+  "example": "A controller loop calls unwrap on packet deserialization, panicking on truncated incoming packets.",
+  "fix_example": "Propagate the deserialization error with ? or handle it with match instead of unwrap().",
+  "trap": "Not a bug when the byte slice was already validated against the exact schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "embassy-rs/bt-hci",
+    "pr_number": 58,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexmoon (Apache-2.0); verbatim comment not stored. Source: https://github.com/embassy-rs/bt-hci/pull/58#discussion_r2356012613 at src/controller.rs:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glyph-wrap-compares-adjacent-not-baseline",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "glyph-wrap-compares-adjacent-not-baseline",
+  "category": "ui-state",
+  "trigger": "Text line-wrapping compares each glyph rect against the previous glyph instead of line baseline",
+  "guard_missing": "Compare glyph top against a stable line baseline anchor rather than adjacent glyph",
+  "root_cause": "Comparing each glyph rect to the previous glyph causes subscript/superscript vertical-align shifts to trigger",
+  "example": "Subscript or superscript glyph shifts top/bottom, causing the next character to trigger a false",
+  "fix_example": "Track a stable line baseline anchor and start a new line only when rect.top",
+  "trap": "All glyphs share identical baseline metrics without vertical-align shifts or mixed font sizes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2987,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2987#discussion_r4719750476 at packages/react-native-web/src/modules/useTextLayout/index.ts:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

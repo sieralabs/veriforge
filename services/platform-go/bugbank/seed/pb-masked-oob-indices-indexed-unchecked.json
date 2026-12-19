@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-masked-oob-indices-indexed-unchecked",
+  "bank": "production",
+  "language": "Python",
+  "class": "masked-oob-indices-indexed-unchecked",
+  "category": "api-contract",
+  "trigger": "Out-of-range indices are masked off but passed directly to an indexing operation",
+  "guard_missing": "Replace or clamp masked-off invalid indices before indexing the target array",
+  "root_cause": "Tracer passes raw masked-off out-of-bounds indices to masked_load, causing an IndexError when indexing offsets.",
+  "example": "gather(arr, indices - 6) passes -6 to masked_load which indexes offsets[-6] and crashes",
+  "fix_example": "Clamp or replace masked-off indices with valid in-bounds values before passing them to masked_load.",
+  "trap": "Not a bug when the indexing operation checks the mask before reading the index.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mark14wu (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/499#discussion_r4517261295 at tilelens/core/frontend/cutile.py:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

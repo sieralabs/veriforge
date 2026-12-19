@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strip-prefix-unwrap-panics-without-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "strip-prefix-unwrap-panics-without-prefix",
+  "category": "error-handling",
+  "trigger": "Code calls strip_prefix followed by unwrap on an unvalidated string",
+  "guard_missing": "No fallback to the original string when the prefix is absent",
+  "root_cause": "Calling `strip_prefix(\".\").unwrap()` panics whenever the configured key string lacks a leading dot.",
+  "example": "Calling key.strip_prefix(\".\").unwrap() panics if the configured key lacks a leading dot",
+  "fix_example": "Use `strip_prefix(\".\").unwrap_or(key)` or handle the missing-prefix case without panicking.",
+  "trap": "Strings guaranteed by an earlier check or invariant to have the prefix cannot panic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Yamato-Security/suzaku",
+    "pr_number": 109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Yamato-Security/suzaku/pull/109#discussion_r2328743105 at src/core/scan.rs:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

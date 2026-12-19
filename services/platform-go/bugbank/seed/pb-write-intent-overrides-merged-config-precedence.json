@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-intent-overrides-merged-config-precedence",
+  "bank": "production",
+  "language": "Go",
+  "class": "write-intent-overrides-merged-config-precedence",
+  "category": "data-integrity",
+  "trigger": "User-level write disables feature while higher-precedence project config keeps it enabled.",
+  "guard_missing": "Check effective merged setting after reload before demoting live state.",
+  "root_cause": "Demoting mode from write intent ignores higher-precedence config layers keeping feature enabled.",
+  "example": "Handler sees msg.Allowed false, drops live mode, though project config allows bypass.",
+  "fix_example": "Check effective merged setting after reload before demoting live state or persisting fallback.",
+  "trap": "Modified scope has highest precedence and cannot be overridden.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "genai-io/san",
+    "pr_number": 470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hchenxa (Apache-2.0); verbatim comment not stored. Source: https://github.com/genai-io/san/pull/470#discussion_r3763349923 at internal/app/update.go:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

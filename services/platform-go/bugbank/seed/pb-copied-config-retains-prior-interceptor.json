@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-copied-config-retains-prior-interceptor",
+  "bank": "production",
+  "language": "Go",
+  "class": "copied-config-retains-prior-interceptor",
+  "category": "data-integrity",
+  "trigger": "Copying a client config retains the prior client's stateful interceptor.",
+  "guard_missing": "Replace or reinitialize existing interceptors on the copied config.",
+  "root_cause": "Copied config keeps prior stateful interceptor, leaking its endpoint and version state.",
+  "example": "installInterceptors keeps old producerInterceptor, so copied clients report the first broker.",
+  "fix_example": "Replace any existing interceptor when installing on a config so each client gets fresh state.",
+  "trap": "Interceptor is stateless and safe to share across distinct clients.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-go-compile-contrib",
+    "pr_number": 164,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kakkoyun (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-go-compile-contrib/pull/164#discussion_r4855039626 at instrumentation/github.com/IBM/sarama/otelcsarama/hook.go:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

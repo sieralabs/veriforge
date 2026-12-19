@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-default-violates-not-null",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallback-default-violates-not-null",
+  "category": "api-contract",
+  "trigger": "Validator supplies None as fallback default for omitted optional field that is non-nullable",
+  "guard_missing": "Check that fallback default is not None when field disallows null",
+  "root_cause": "Using get_default() for non-nullable blank fields can return None, passing validation then failing database insertion.",
+  "example": "Serializer uses field.get_default() returning None for non-nullable blank field, passing validation then failing DB insert",
+  "fix_example": "default = field.get_default(); if default is None and not field.null: skip_default()",
+  "trap": "Storage layer allows NULL or field has a non-null default value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "encode/django-rest-framework",
+    "pr_number": 10137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by browniebroke (NOASSERTION); verbatim comment not stored. Source: https://github.com/encode/django-rest-framework/pull/10137#discussion_r4900338707 at rest_framework/serializers.py:1570.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

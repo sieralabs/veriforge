@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ambiguous-transport-error-treated-as-rejection",
+  "bank": "production",
+  "language": "Go",
+  "class": "ambiguous-transport-error-treated-as-rejection",
+  "category": "error-handling",
+  "trigger": "Client treats EOF or 502/503/504 as rejection on mutating requests",
+  "guard_missing": "Separate ambiguous transport failures from explicit server rejections",
+  "root_cause": "Treating EOF or 502/503/504 as rejections discards in-flight transactions that may succeed",
+  "example": "Proxy drops connection after forwarding, causing client to discard and double-spend",
+  "fix_example": "Classify explicit protocol errors as rejections; treat ambiguous transport failures as in-flight",
+  "trap": "Strictly read-only or idempotent operations with safe server deduplication",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethersphere/bee",
+    "pr_number": 5718,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gacevicljubisa (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ethersphere/bee/pull/5718#discussion_r4718584506 at pkg/transaction/send_error.go:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-weak-type-scalar-array-drops-precision",
+  "bank": "production",
+  "language": "Python",
+  "class": "weak-type-scalar-array-drops-precision",
+  "category": "data-integrity",
+  "trigger": "Creating a JAX array with jnp.full from a Python scalar produces a weakly typed array.",
+  "guard_missing": "Missing explicit dtype or strong-typed array construction to preserve default float precision.",
+  "root_cause": "Creating an array from a Python scalar with full produces a weakly typed array that adopts low-precision operand dtypes.",
+  "example": "Using jnp.full with a Python float scalar causes downstream math with bfloat16 inputs to lose precision.",
+  "fix_example": "Construct the array from a list or specify an explicit dtype for strong typing.",
+  "trap": "Matching the input operand dtype is the intended behavior.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyro-ppl/numpyro",
+    "pr_number": 2447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by juanitorduz (Apache-2.0); verbatim comment not stored. Source: https://github.com/pyro-ppl/numpyro/pull/2447#discussion_r4964506106 at numpyro/contrib/hsgp/laplacian.py:217.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-orphaned-lock-file-blocks-acquirer-forever",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "orphaned-lock-file-blocks-acquirer-forever",
+  "category": "concurrency",
+  "trigger": "crashed holder leaves lock file, acquirer retries EEXIST indefinitely",
+  "guard_missing": "no stale-lock detection via dead PID or expiry",
+  "root_cause": "Crashed lock holder leaves lock file behind, causing subsequent acquirers to retry EEXIST forever.",
+  "example": "SIGKILLed process leaves lock, subsequent typegen runs hang forever",
+  "fix_example": "if (err.code === 'EEXIST' && isStaleLock(lockPath)) { fs.unlinkSync(lockPath); retry(); }",
+  "trap": "When lock holders cannot die without cleanup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/react-router",
+    "pr_number": 15293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/remix-run/react-router/pull/15293#discussion_r3552306882 at packages/react-router-dev/typegen/lock.ts:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-join-on-request-id-cross-products",
+  "bank": "production",
+  "language": "Python",
+  "class": "batch-join-on-request-id-cross-products",
+  "category": "data-integrity",
+  "trigger": "Batched request rows share one request_id and are joined on request_id",
+  "guard_missing": "Unique per-row identifier in join key and one-to-one join validation",
+  "root_cause": "Joining online and replay rows on a batch-wide `request_id` creates a Cartesian product across entities in the same batch.",
+  "example": "Joining online and replay dataframes on request_id cross-products two entities in one batch",
+  "fix_example": "Carry a unique per-row identifier through replay and validate a one-to-one join.",
+  "trap": "Not a bug if each request_id is guaranteed to contain at most one row",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7356,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7356#discussion_r4898245743 at sdk/python/feast/monitoring/consistency_service.py:579.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

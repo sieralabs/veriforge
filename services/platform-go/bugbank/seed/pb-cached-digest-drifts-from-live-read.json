@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-digest-drifts-from-live-read",
+  "bank": "production",
+  "language": "Go",
+  "class": "cached-digest-drifts-from-live-read",
+  "category": "data-integrity",
+  "trigger": "Manifest digests are cached indefinitely while file bytes are read live on each request.",
+  "guard_missing": "Invalidate or rehash the cached manifest entry when live file contents change.",
+  "root_cause": "Manifest digests are cached indefinitely while file bytes are read live, causing digest and content to drift.",
+  "example": "A cached catalog reports an old SHA-256 digest while a live file read returns updated bytes.",
+  "fix_example": "Hash live-read bytes and invalidate or rebuild the cached catalog when the digest mismatches.",
+  "trap": "Immutable content-addressed files or caches with short TTLs where drift is acceptable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/go-sdk",
+    "pr_number": 1240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ryancurrah (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/go-sdk/pull/1240#discussion_r4866641252 at extensions/skills/directory.go:295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

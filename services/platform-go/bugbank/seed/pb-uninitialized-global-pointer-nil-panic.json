@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uninitialized-global-pointer-nil-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "uninitialized-global-pointer-nil-panic",
+  "category": "error-handling",
+  "trigger": "A request handler dereferences a package-level pointer before initialization completes",
+  "guard_missing": "Nil check on the global pointer returning a not-running error",
+  "root_cause": "Dereferencing a package-level pointer before initialization completes panics instead of returning ErrNotRunning.",
+  "example": "Calling globalState.server.ServeHTTP() panics when globalState is nil before Init()",
+  "fix_example": "if globalPtr == nil { return ErrNotRunning }; return globalPtr.ServeHTTP(w, r)",
+  "trap": "Global pointer is guaranteed initialized before the handler can be registered",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "php/frankenphp",
+    "pr_number": 2700,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dunglas (MIT); verbatim comment not stored. Source: https://github.com/php/frankenphp/pull/2700#discussion_r4236692526 at frankenphp.go:520.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

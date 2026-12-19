@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decimal-arithmetic-before-precision-context",
+  "bank": "production",
+  "language": "Python",
+  "class": "decimal-arithmetic-before-precision-context",
+  "category": "data-integrity",
+  "trigger": "Decimal addition or subtraction runs before entering widened precision context.",
+  "guard_missing": "Local high-precision decimal context wrapping arithmetic before rounding.",
+  "root_cause": "Default 28-digit precision runs before rounding widens precision, dropping small fractions.",
+  "example": "Calling round_result(Decimal(a) + Decimal(b)) drops small fractions when a exceeds 28 digits.",
+  "fix_example": "Run decimal addition and subtraction inside a widened local precision context before calling rounding.",
+  "trap": "Safe when 28-digit precision is intentionally desired for intermediate arithmetic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RDFLib/rdflib",
+    "pr_number": 3847,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by edmondchuc (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/RDFLib/rdflib/pull/3847#discussion_r4873670976 at rdflib/term.py:936.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-gate-released-before-resume-setup-completes",
+  "bank": "production",
+  "language": "Go",
+  "class": "gate-released-before-resume-setup-completes",
+  "category": "concurrency",
+  "trigger": "A concurrent reader processes input in the window between releasing the gate and",
+  "guard_missing": "Releasing the concurrency gate only after terminal setup and state invalidation complete.",
+  "root_cause": "Releasing the concurrency gate before terminal setup and state invalidation lets input goroutines",
+  "example": "Calling handOver(false) before setupTerminal() lets input goroutines read stale state during resume.",
+  "fix_example": "Keep the gate held until terminal setup, state invalidation, and mode-enabling flush complete, then",
+  "trap": "Setup methods themselves require the gate to be released to avoid deadlocking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "junegunn/fzf",
+    "pr_number": 4981,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/junegunn/fzf/pull/4981#discussion_r4901883195 at src/tui/light.go:1426.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

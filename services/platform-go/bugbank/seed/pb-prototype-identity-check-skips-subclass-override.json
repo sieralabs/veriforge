@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prototype-identity-check-skips-subclass-override",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prototype-identity-check-skips-subclass-override",
+  "category": "error-handling",
+  "trigger": "Base class compares this.method === Base.prototype.method to gate error-wrapping.",
+  "guard_missing": "Unconditional wrapping or per-call state tracking instead of prototype identity checks.",
+  "root_cause": "Comparing a method against base prototype skips error-wrapping whenever a subclass overrides it.",
+  "example": "Subclass overriding method and calling super fails identity check and skips wrapping.",
+  "fix_example": "Remove prototype identity check and track per-call error state unconditionally via WeakMap or wrapper.",
+  "trap": "Not a bug when subclasses are forbidden or replace all error handling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/adk-js",
+    "pr_number": 1661,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ScottMansfield (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/adk-js/pull/1661#discussion_r4958421434 at core/src/agents/llm_agent.ts:2877.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

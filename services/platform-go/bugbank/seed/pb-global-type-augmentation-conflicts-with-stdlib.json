@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-type-augmentation-conflicts-with-stdlib",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-type-augmentation-conflicts-with-stdlib",
+  "category": "api-contract",
+  "trigger": "Consumer compiles with newer TypeScript lib.dom.d.ts or another package declaring the",
+  "guard_missing": "matching standard property nullability and parameter types or using local type",
+  "root_cause": "declare global interface augmentations use incompatible optionality and parameter types that conflict",
+  "example": "declare global augmenting ShadowRoot with optional property conflicts with readonly nullable lib.dom.d.ts",
+  "fix_example": "Match standard lib.dom.d.ts property nullability and parameter types in declare global, or",
+  "trap": "The augmented property is not defined in standard lib.dom.d.ts or external types",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lit/lit",
+    "pr_number": 5260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by elematic-bot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/lit/lit/pull/5260#discussion_r4831567249 at packages/labs/scoped-registry-mixin/src/scoped-registry-mixin.ts:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

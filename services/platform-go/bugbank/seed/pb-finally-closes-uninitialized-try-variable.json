@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-closes-uninitialized-try-variable",
+  "bank": "production",
+  "language": "Python",
+  "class": "finally-closes-uninitialized-try-variable",
+  "category": "error-handling",
+  "trigger": "A resource variable assigned inside try raises before assignment and is closed in finally",
+  "guard_missing": "Initialize the resource variable to None before try and check before closing",
+  "root_cause": "Resource variable assigned inside try raises before assignment, causing finally close to raise UnboundLocalError.",
+  "example": "pdf = open_pdf() raises, then finally: pdf.close() raises UnboundLocalError masking the original error",
+  "fix_example": "Initialize the resource variable to None before try and guard close with `if var is not None:`.",
+  "trap": "Not a bug if initialized before try or managed by a context manager.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zai-org/GLM-OCR",
+    "pr_number": 76,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zai-org/GLM-OCR/pull/76#discussion_r2780443848 at glmocr/utils/image_utils.py:340.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

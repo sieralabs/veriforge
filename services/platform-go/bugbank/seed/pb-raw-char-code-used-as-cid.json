@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-char-code-used-as-cid",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-char-code-used-as-cid",
+  "category": "api-contract",
+  "trigger": "A non-Identity CMap font is decoded by treating raw character codes as CIDs.",
+  "guard_missing": "Translate character codes to CIDs via CMap lookup before indexing the collection.",
+  "root_cause": "Non-Identity CMap font decoding treats raw character codes as CIDs without lookup, producing wrong glyphs.",
+  "example": "Assigning cid = char_code for Shift-JIS CMap skips mapping and produces wrong glyphs.",
+  "fix_example": "Translate character codes through CMap lookup before indexing collection, or restrict to Identity CMaps.",
+  "trap": "Not a bug when font uses Identity-H or Identity-V where codes equal CIDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yfedoseev/pdf_oxide",
+    "pr_number": 730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yfedoseev (Apache-2.0); verbatim comment not stored. Source: https://github.com/yfedoseev/pdf_oxide/pull/730#discussion_r3389727130 at src/rendering/text_rasterizer.rs:1621.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

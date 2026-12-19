@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-parse-omits-scheme-and-host-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-parse-omits-scheme-and-host-check",
+  "category": "api-contract",
+  "trigger": "Parsing a URL string and checking only err == nil before using it",
+  "guard_missing": "Validate that the parsed URL has an allowed scheme and non-empty host",
+  "root_cause": "`url.Parse` returns `err == nil` for strings like `localhost:8080` or `ftp://host` without validating scheme or host.",
+  "example": "url.Parse(\"localhost:8080\") returns nil error with scheme \"localhost\" and empty host",
+  "fix_example": "Verify `(proxyURL.Scheme == \"http\" || proxyURL.Scheme == \"https\") && proxyURL.Host != \"\"` after `url.Parse`.",
+  "trap": "Relative URLs or custom schemes without hosts are intentionally accepted",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asobti/kube-monkey",
+    "pr_number": 291,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/asobti/kube-monkey/pull/291#discussion_r4057598580 at internal/pkg/notifications/client.go:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

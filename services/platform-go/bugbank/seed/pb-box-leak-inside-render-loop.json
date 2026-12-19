@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-box-leak-inside-render-loop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "box-leak-inside-render-loop",
+  "category": "resource-lifecycle",
+  "trigger": "Calling Box::leak on freshly allocated vectors inside a UI render function leaks memory.",
+  "guard_missing": "No reuse of app-owned buffers or bounded lifetime storage.",
+  "root_cause": "Leaking heap-allocated point slices on every render frame permanently leaks memory throughout the UI lifecycle.",
+  "example": "Leaking cool_points, warm_points, and hot_points on every TUI frame permanently grows heap memory.",
+  "fix_example": "Store point buffers in long-lived state and pass borrowed slices to the renderer.",
+  "trap": "When Box::leak is called once during process-wide static initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jordond/jolt",
+    "pr_number": 101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jordond/jolt/pull/101#discussion_r2687711789 at cli/src/ui/graphs.rs:166. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jordond/jolt/pull/101#discussion_r2687711807 at cli/src/ui/battery_details.rs:272.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

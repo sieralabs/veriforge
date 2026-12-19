@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-sentinel-used-in-threshold-arithmetic",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "negative-sentinel-used-in-threshold-arithmetic",
+  "category": "ui-state",
+  "trigger": "Unset speed variable initialized to -1 is multiplied into a skip threshold before first assignment",
+  "guard_missing": "Use configured default speed or check for sentinel before multiplying",
+  "root_cause": "normalSpeed starts at -1 before the first skip, making skipThreshold negative so every gap triggers speed-0",
+  "example": "Multiplying threshold by -1 sentinel makes every gap pass, dividing small gap to speed 0.",
+  "fix_example": "Use this.config.speed (or guard against the -1 sentinel) when computing skipThreshold.",
+  "trap": "The variable is guaranteed to be initialized to a positive value before threshold calculation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rrweb-io/rrweb",
+    "pr_number": 2037,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by roggernaut (MIT); verbatim comment not stored. Source: https://github.com/rrweb-io/rrweb/pull/2037#discussion_r4705868466 at packages/rrweb/src/replay/index.ts:901.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

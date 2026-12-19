@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-decode-error-misses-value-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "json-decode-error-misses-value-error",
+  "category": "error-handling",
+  "trigger": "Untrusted JSON input contains an integer literal exceeding Python's 4300-digit limit.",
+  "guard_missing": "Catch ValueError alongside JSONDecodeError when parsing untrusted JSON.",
+  "root_cause": "Exception handler catches JSONDecodeError but not ValueError from oversized integer literals, returning 500 instead of 400.",
+  "example": "except JSONDecodeError: return 400; json.loads(user_input) with 5000-digit int raises ValueError and 500s.",
+  "fix_example": "except (UnicodeDecodeError, JSONDecodeError, RecursionError, ValueError) as err: return 400",
+  "trap": "Not a bug when sys.set_int_max_str_digits(0) is set or input is trusted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/superset",
+    "pr_number": 47568,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mikebridge (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/superset/pull/47568#discussion_r4957874040 at superset/security/api.py:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

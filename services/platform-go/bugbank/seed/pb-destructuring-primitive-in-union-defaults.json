@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-destructuring-primitive-in-union-defaults",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "destructuring-primitive-in-union-defaults",
+  "category": "api-contract",
+  "trigger": "Value can be a primitive number instead of a config object",
+  "guard_missing": "Type check or branch handling primitive before object destructuring",
+  "root_cause": "Object destructuring with defaults on a primitive number reads undefined properties and silently yields default values.",
+  "example": "let {left = 0, right = 0} = padding silently yields 0 when padding is a number.",
+  "fix_example": "const { left, right } = typeof val === 'number' ? { left: val, right: val } : val;",
+  "trap": "Input is guaranteed to be an object or null/undefined is handled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "naver/billboard.js",
+    "pr_number": 2042,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stof (MIT); verbatim comment not stored. Source: https://github.com/naver/billboard.js/pull/2042#discussion_r613857084 at src/ChartInternal/Axis/Axis.ts:740.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

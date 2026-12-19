@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-limit-splits-grouped-entity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sql-limit-splits-grouped-entity",
+  "category": "data-integrity",
+  "trigger": "SQL LIMIT and OFFSET applied to query grouped by finer-grained columns than paged entity",
+  "guard_missing": "Page parent entity keys in a subquery before joining or fetching detail rows",
+  "root_cause": "Applying LIMIT/OFFSET to rows grouped by (username, product, ...) splits a single user's rows across pages.",
+  "example": "Query groups by user and product with LIMIT, splitting one user's rows across pages",
+  "fix_example": "Select the paged username keys in a CTE or subquery first, then join detail rows for those users.",
+  "trap": "Not a bug when each paged entity maps to at most one result row.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github-copilot-resources/copilot-metrics-viewer",
+    "pr_number": 444,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github-copilot-resources/copilot-metrics-viewer/pull/444#discussion_r3674300932 at server/services/billing-credit-reader.ts:358.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

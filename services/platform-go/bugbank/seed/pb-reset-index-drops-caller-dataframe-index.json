@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reset-index-drops-caller-dataframe-index",
+  "bank": "production",
+  "language": "Python",
+  "class": "reset-index-drops-caller-dataframe-index",
+  "category": "data-integrity",
+  "trigger": "A DataFrame processing pipeline calls reset_index(drop=True) and returns the reindexed frame.",
+  "guard_missing": "Preserve or restore the input DataFrame index and index name on the output.",
+  "root_cause": "Calling `reset_index(drop=True)` replaces caller record-ID or filtered indices with `0..n-1`, silently corrupting index joins.",
+  "example": "Returning frame.reset_index(drop=True) replaces record-ID labels with 0..n-1, breaking caller joins.",
+  "fix_example": "Restore the input DataFrame's original index and index name onto the returned output frames.",
+  "trap": "Callers never join output rows back to the input index.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA-NeMo/Anonymizer",
+    "pr_number": 319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lipikaramaswamy (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA-NeMo/Anonymizer/pull/319#discussion_r4845895690 at src/anonymizer/interface/anonymizer.py:1336.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

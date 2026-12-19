@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-error-message-in-catch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-error-message-in-catch",
+  "category": "error-handling",
+  "trigger": "A catch block receives a non-Error value such as null, undefined, or a string",
+  "guard_missing": "Check err instanceof Error before reading err.message or stringify defensively",
+  "root_cause": "Interpolating err.message in catch throws a TypeError if a non-Error null or undefined value is thrown.",
+  "example": "catch (err) logs `${err.message}`, throwing a TypeError if err is null or undefined",
+  "fix_example": "const msg = err instanceof Error ? err.message : String(err)",
+  "trap": "The try block only throws guaranteed Error instances and cannot reject with primitives.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jackyzha0/quartz",
+    "pr_number": 2523,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jackyzha0/quartz/pull/2523#discussion_r3786934051 at quartz/bootstrap-postinstall.mjs:77. Merged near-duplicate pattern: Generalized pattern from public PR review comment by eddeee888 (MIT); verbatim comment not stored. Source: https://github.com/dotansimha/graphql-code-generator/pull/11100#discussion_r4446481207 at packages/graphql-codegen-core/src/execute-plugin.ts:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

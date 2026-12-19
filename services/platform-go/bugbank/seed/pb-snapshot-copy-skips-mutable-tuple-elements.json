@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-snapshot-copy-skips-mutable-tuple-elements",
+  "bank": "production",
+  "language": "Python",
+  "class": "snapshot-copy-skips-mutable-tuple-elements",
+  "category": "data-integrity",
+  "trigger": "Snapshot copies mutable containers but skips tuples that hold mutable elements",
+  "guard_missing": "Recurse into tuples during snapshot copying when they contain mutable containers",
+  "root_cause": "Snapshot copying skips tuples, leaving mutable containers inside tuples aliased so in-place edits mutate both.",
+  "example": "copy_containers copies list, dict, and set, leaving a tuple holding a set aliased",
+  "fix_example": "if isinstance(val, tuple): return tuple(copy_containers(x) for x in val)",
+  "trap": "Tuple contains only immutable values or snapshot is never compared after mutation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flet-dev/flet",
+    "pr_number": 7185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FeodorFitsner (Apache-2.0); verbatim comment not stored. Source: https://github.com/flet-dev/flet/pull/7185#discussion_r4818543537 at sdk/python/packages/flet/src/flet/utils/snapshots.py:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

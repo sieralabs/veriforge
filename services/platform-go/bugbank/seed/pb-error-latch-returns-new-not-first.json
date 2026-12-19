@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-latch-returns-new-not-first",
+  "bank": "production",
+  "language": "Rust",
+  "class": "error-latch-returns-new-not-first",
+  "category": "error-handling",
+  "trigger": "A reader latches the first rejection but returns the newly constructed error.",
+  "guard_missing": "No return of the cloned latched error preserves the original rejection across calls.",
+  "root_cause": "Error-latching helper stores the first rejection in self.rejected but returns the newly constructed error.",
+  "example": "Subsequent field errors return FieldNotExpected instead of the latched ReceiverMismatch from field zero.",
+  "fix_example": "let first = self.rejected.get_or_insert_with(|| DecodeError::new(pos, rej)).clone(); Err(first)",
+  "trap": "Not a bug when callers only inspect the latched error field after decoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dfinity/candid",
+    "pr_number": 812,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dfinity/candid/pull/812#discussion_r4768796415 at crates/candid_binary/src/reader.rs:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

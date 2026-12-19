@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-dropna-permits-null-inputs",
+  "bank": "production",
+  "language": "Python",
+  "class": "validation-dropna-permits-null-inputs",
+  "category": "api-contract",
+  "trigger": "Validation drops null or NaN values before checking allowed values",
+  "guard_missing": "Reject or handle null values explicitly before downstream processing",
+  "root_cause": "Calling dropna() before validating unique values lets null-containing inputs pass validation and reach fitting.",
+  "example": "Column validation uses dropna().unique(), letting NaN rows reach model fitting",
+  "fix_example": "Check for nulls explicitly before unique-value validation and raise a ValueError if present.",
+  "trap": "Downstream consumer intentionally ignores or imputes null values",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "py-why/dowhy",
+    "pr_number": 1795,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/py-why/dowhy/pull/1795#discussion_r3999195315 at dowhy/causal_estimators/propensity_score_estimator.py:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

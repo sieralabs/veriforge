@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-export-inserted-before-conditional-mappings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-export-inserted-before-conditional-mappings",
+  "category": "api-contract",
+  "trigger": "Converting string export to { default } before adding conditional keys.",
+  "guard_missing": "No ordering guard placing default after specific conditional export keys.",
+  "root_cause": "Expanding string export to { default } first puts default before conditions, shadowing them.",
+  "example": "Expanding export to { default: path } then adding types shadows types.",
+  "fix_example": "Insert default after specific conditional export keys instead of initializing with default first.",
+  "trap": "Not a bug when no conditional keys follow default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ng-packagr/ng-packagr",
+    "pr_number": 3288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by soda0289 (MIT); verbatim comment not stored. Source: https://github.com/ng-packagr/ng-packagr/pull/3288#discussion_r3125347031 at src/lib/ng-package/entry-point/write-package.transform.ts:338.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

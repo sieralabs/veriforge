@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-c-port-addition-panics-on-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "c-port-addition-panics-on-overflow",
+  "category": "api-contract",
+  "trigger": "Large operand causes (a << 32) + b to overflow",
+  "guard_missing": "Use wrapping_add instead of + to match C unsigned arithmetic",
+  "root_cause": "Using + instead of wrapping_add when porting C unsigned bit-packing panics on overflow in debug mode.",
+  "example": "Porting C bit-packing macro (sym << 32) + t panics in Rust debug mode on overflow.",
+  "fix_example": "Replace (sym << 32) + t with (sym << 32).wrapping_add(t) to match C wrapping.",
+  "trap": "Inputs are validated or masked so addition cannot overflow.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-lang/libc",
+    "pr_number": 5825,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JohnTitor (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-lang/libc/pull/5825#discussion_r4895642119 at src/unix/linux_like/linux_l4re_shared.rs:1558.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

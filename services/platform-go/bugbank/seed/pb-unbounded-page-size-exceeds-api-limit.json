@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-page-size-exceeds-api-limit",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-page-size-exceeds-api-limit",
+  "category": "api-contract",
+  "trigger": "Callers pass unbounded user page-size directly to an API that rejects values over 100",
+  "guard_missing": "Clamp or validate user-supplied page size against the API maximum before calling",
+  "root_cause": "Callers pass unbounded user page-size directly to an API rejecting values over 100.",
+  "example": "Passing --page-size 200 to List fails because the backend rejects sizes above 100",
+  "fix_example": "Clamp page size to the API maximum (e.g. if size > 100 { size = 100 }).",
+  "trap": "When the API silently clamps oversized page sizes on the server.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kong/kongctl",
+    "pr_number": 3011,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rspurgeon (Apache-2.0); verbatim comment not stored. Source: https://github.com/Kong/kongctl/pull/3011#discussion_r4965374127 at internal/declarative/state/policy_acl.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

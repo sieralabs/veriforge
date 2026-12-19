@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pg-relkind-filter-omits-views-and-partitioned",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pg-relkind-filter-omits-views-and-partitioned",
+  "category": "data-integrity",
+  "trigger": "Postgres catalog query filters pg_class by relkind = r, omitting views and partitioned tables.",
+  "guard_missing": "Include all trigger-capable relation kinds or join against the selected classes.",
+  "root_cause": "Filtering pg_class by relkind='r' excludes views and partitioned tables, silently omitting their triggers from catalog",
+  "example": "Trigger query filters relkind = r, silently dropping INSTEAD OF triggers on views.",
+  "fix_example": "Include all trigger-capable relation kinds or join against the selected classes instead of filtering to",
+  "trap": "Only regular heap tables can own the queried catalog objects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphile/crystal",
+    "pr_number": 3226,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/graphile/crystal/pull/3226#discussion_r4392726799 at utils/pg-introspection/src/introspection.ts:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

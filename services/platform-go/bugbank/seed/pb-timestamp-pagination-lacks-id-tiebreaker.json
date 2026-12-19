@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timestamp-pagination-lacks-id-tiebreaker",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timestamp-pagination-lacks-id-tiebreaker",
+  "category": "data-integrity",
+  "trigger": "Page-size or more items share the same timestamp in timestamp-only pagination",
+  "guard_missing": "Paginate using a composite (timestamp, id) cursor instead of timestamp alone",
+  "root_cause": "Timestamp-only pagination lacks an ID tie-breaker, stalling forever when a full page shares one timestamp.",
+  "example": "Query filters by timestamp >= cursor without id tie-break, stalling when 50 items share one second.",
+  "fix_example": "Paginate with a composite (timestamp, id) cursor instead of timestamp alone.",
+  "trap": "Not a bug if timestamps are strictly unique per record.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "polytope-labs/hyperbridge",
+    "pr_number": 1500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dharjeezy (Apache-2.0); verbatim comment not stored. Source: https://github.com/polytope-labs/hyperbridge/pull/1500#discussion_r4912715269 at sdk/packages/simplex/src/data/escrow-redemptions.ts:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-extension-treated-as-current-format",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-extension-treated-as-current-format",
+  "category": "data-integrity",
+  "trigger": "A non-empty URL lacks a file extension during format migration staleness checks.",
+  "guard_missing": "Extensionless URLs return false for staleness instead of triggering migration.",
+  "root_cause": "Extensionless non-empty URLs return false from staleness check, treating legacy URLs as current and skipping migration.",
+  "example": "An extensionless URL is treated as current, skipping upload and creating a dead link.",
+  "fix_example": "Return true for non-empty URLs lacking an extension so legacy entries trigger migration.",
+  "trap": "Extensionless URLs are guaranteed to already point to the current format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Afilmory/afilmory",
+    "pr_number": 298,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Afilmory/afilmory/pull/298#discussion_r4260555643 at packages/builder/src/plugins/og-image-storage/index.ts:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

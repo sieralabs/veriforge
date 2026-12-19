@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-wrapper-omits-id-bounds-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-wrapper-omits-id-bounds-check",
+  "category": "security",
+  "trigger": "Safe Rust FFI wrapper passes arbitrary user-constructed ID to C without bounds checking.",
+  "guard_missing": "Validate the ID against collection length in the safe wrapper before calling FFI.",
+  "root_cause": "Passing an arbitrary user-constructed ID to C without bounds checking causes NULL dereference and segfault.",
+  "example": "Safe wrapper passes out-of-range u32 TypeId to C function that dereferences NULL.",
+  "fix_example": "Validate the ID against collection length in the safe wrapper before calling FFI.",
+  "trap": "Not a bug when the C FFI function validates the ID or the ID is sealed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "libbpf/libbpf-rs",
+    "pr_number": 1477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by danielocfb (NOASSERTION); verbatim comment not stored. Source: https://github.com/libbpf/libbpf-rs/pull/1477#discussion_r4404540842 at libbpf-rs/src/btf/dump.rs:221.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

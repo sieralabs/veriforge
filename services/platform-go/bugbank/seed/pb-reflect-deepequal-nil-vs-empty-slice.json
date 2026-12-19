@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-deepequal-nil-vs-empty-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-deepequal-nil-vs-empty-slice",
+  "category": "data-integrity",
+  "trigger": "Reconciliation compares a nil slice against an empty slice with DeepEqual.",
+  "guard_missing": "Treat nil and zero-length slices as equal when diffing resource fields.",
+  "root_cause": "Comparing nil and empty slices with reflect.DeepEqual triggers endless no-op updates.",
+  "example": "Controller compares nil server slice with empty desired slice, causing endless no-op updates.",
+  "fix_example": "Treat nil and zero-length slices as equal before DeepEqual, or normalize empty slices to nil.",
+  "trap": "Target API or serialization distinguishes an omitted field from an empty array.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fluid-cloudnative/fluid",
+    "pr_number": 6288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cheyang (Apache-2.0); verbatim comment not stored. Source: https://github.com/fluid-cloudnative/fluid/pull/6288#discussion_r4714586651 at pkg/ddc/alluxio/sync_runtime.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

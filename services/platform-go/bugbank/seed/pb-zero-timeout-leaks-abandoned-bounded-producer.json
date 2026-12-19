@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-timeout-leaks-abandoned-bounded-producer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-timeout-leaks-abandoned-bounded-producer",
+  "category": "resource-lifecycle",
+  "trigger": "Client disconnects without draining results while query timeout is zero and spilling is disabled",
+  "guard_missing": "Idle cap on unpolled full-buffer producers when timeout is disabled",
+  "root_cause": "With timeout=0 and spilling disabled, a bounded producer blocks forever if the client disconnects, leaking",
+  "example": "Bounded channel sender blocks forever waiting for receiver when timeout=0 skips expiration",
+  "fix_example": "Enforce an idle cap on unpolled full-buffer producers even when query timeout is set to zero.",
+  "trap": "Client reliably drains results or spilling is enabled so producer never blocks",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "databendlabs/databend",
+    "pr_number": 21490,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sundy-li (Apache-2.0); verbatim comment not stored. Source: https://github.com/databendlabs/databend/pull/21490#discussion_r4946003548 at src/query/service/src/servers/http/v1/query/http_query.rs:1306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

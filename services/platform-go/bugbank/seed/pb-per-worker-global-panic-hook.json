@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-worker-global-panic-hook",
+  "bank": "production",
+  "language": "Rust",
+  "class": "per-worker-global-panic-hook",
+  "category": "resource-lifecycle",
+  "trigger": "Each worker thread installs a process-global panic hook to replenish the pool.",
+  "guard_missing": "Use per-thread Drop guards with thread::panicking() instead of a global panic hook.",
+  "root_cause": "Installing a process-global panic hook per worker causes unrelated thread panics to spawn pool workers.",
+  "example": "Spawning workers that call std::panic::set_hook causes any unrelated thread panic to spawn pool workers.",
+  "fix_example": "Replace the global panic hook with a per-thread Drop guard checking thread panicking state.",
+  "trap": "Not a bug when the application installs a single global hook at startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pingcap/talent-plan",
+    "pr_number": 138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brson (unknown); verbatim comment not stored. Source: https://github.com/pingcap/talent-plan/pull/138#discussion_r290508142 at rust/projects/parallelism/src/thread_pool/shared_queue.rs:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

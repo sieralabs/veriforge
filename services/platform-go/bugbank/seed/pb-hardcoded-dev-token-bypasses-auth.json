@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-dev-token-bypasses-auth",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-dev-token-bypasses-auth",
+  "category": "security",
+  "trigger": "Authentication check accepts a static hardcoded string as a valid token",
+  "guard_missing": "Removing static bypass or gating behind explicit disabled-by-default dev flag",
+  "root_cause": "A hardcoded static token check bypasses authentication in production, acting as a universal master credential.",
+  "example": "if token == \"admin123\": return admin_user",
+  "fix_example": "Remove static token bypass, or gate behind an explicit disabled-by-default dev env flag.",
+  "trap": "Test-only mock auth provider that is never bundled in production",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/qlib",
+    "pr_number": 2178,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/qlib/pull/2178#discussion_r3008612281 at backend/app/api/deps.py:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

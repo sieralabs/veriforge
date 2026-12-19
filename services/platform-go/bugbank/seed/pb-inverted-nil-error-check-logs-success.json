@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-nil-error-check-logs-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "inverted-nil-error-check-logs-success",
+  "category": "error-handling",
+  "trigger": "Checking err == nil instead of err != nil before logging or handling an error",
+  "guard_missing": "Verify the error check uses != nil on the failure branch",
+  "root_cause": "Checking err == nil instead of err != nil logs an error on success and silently skips logging actual failures.",
+  "example": "Logging an error message when ReadResponse returns e == nil and skipping it on failure",
+  "fix_example": "Invert the condition to if err != nil before logging or handling the error.",
+  "trap": "Not a bug when the branch intentionally logs or handles the success case.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "darkweak/souin",
+    "pr_number": 455,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vejipe (MIT); verbatim comment not stored. Source: https://github.com/darkweak/souin/pull/455#discussion_r1495893663 at pkg/storage/storage.go:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

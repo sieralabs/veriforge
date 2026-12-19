@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yearday-comparison-breaks-across-year-boundary",
+  "bank": "production",
+  "language": "Go",
+  "class": "yearday-comparison-breaks-across-year-boundary",
+  "category": "api-contract",
+  "trigger": "Comparing due and current dates near December 31 and January 1.",
+  "guard_missing": "Code checks same year and YearDay difference instead of elapsed duration.",
+  "root_cause": "Comparing YearDay within the same calendar year fails for dates spanning a year boundary.",
+  "example": "due.Year() == now.Year() && due.YearDay() < now.YearDay() + 7 misses Jan 2 from Dec 30.",
+  "fix_example": "Compare elapsed duration with due.After(now) && due.Sub(now) < 7*24*time.Hour instead of YearDay.",
+  "trap": "When dates are guaranteed to be in the same calendar year.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "naggie/dstask",
+    "pr_number": 207,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/naggie/dstask/pull/207#discussion_r2262634980 at task.go:382.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

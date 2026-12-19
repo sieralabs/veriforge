@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-manifest-published-without-verifying-referenced-artifacts",
+  "bank": "production",
+  "language": "Rust",
+  "class": "manifest-published-without-verifying-referenced-artifacts",
+  "category": "data-integrity",
+  "trigger": "Publishing a manifest accepts external digests without checking existence.",
+  "guard_missing": "No existence check for referenced spill namespaces before completing generation.",
+  "root_cause": "Manifest publication accepts spill digests without verifying referenced artifacts exist.",
+  "example": "Block referencing a missing spill namespace is published as complete.",
+  "fix_example": "Verify referenced artifact closures exist or reject nonempty external dependencies before publishing.",
+  "trap": "Safe when referenced artifacts are guaranteed published and verified beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2103#discussion_r4738343786 at crates/storage/src/checkpoint_block_publication.rs:379.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-exhaustion-drops-diagnostic-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-exhaustion-drops-diagnostic-error",
+  "category": "error-handling",
+  "trigger": "A retry loop only records diagnostics on non-retryable errors, dropping the final error.",
+  "guard_missing": "Recording a fallback diagnostic error after the retry loop when err != nil.",
+  "root_cause": "Retryable errors skip diagnostic recording, leaving resp.Diagnostics empty after retries exhaust.",
+  "example": "RetryableError exhausts timeout, returning err != nil while resp.Diagnostics stays empty.",
+  "fix_example": "if err != nil && !resp.Diagnostics.HasError() { resp.Diagnostics.AddError(\"Client Error\", err.Error()) }",
+  "trap": "Not a bug if the caller inspects err directly instead of Diagnostics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infobloxopen/terraform-provider-bloxone",
+    "pr_number": 314,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vchandrajha (Apache-2.0); verbatim comment not stored. Source: https://github.com/infobloxopen/terraform-provider-bloxone/pull/314#discussion_r4374541373 at internal/service/fw/api_network_list_resource.go:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

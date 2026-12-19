@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-handler-reclaims-without-version-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "error-handler-reclaims-without-version-check",
+  "category": "concurrency",
+  "trigger": "An error handler re-claims an operation by state alone without checking its held version.",
+  "guard_missing": "Verify the held version matches or skip cleanup on concurrent-update errors.",
+  "root_cause": "Error handler reclaims a saga by state without checking the claimed version or ConcurrentUpdate.",
+  "example": "A saga confirm that loses a race with ConcurrentUpdate re-claims the row and runs compensation anyway.",
+  "fix_example": "Pass the held claimed.version to compensation and skip reclaiming on Error::ConcurrentUpdate.",
+  "trap": "Safe when compensation is only invoked by the single owner holding the latest version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 2947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thesimplekid (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/2947#discussion_r4938681192 at crates/cdk/src/wallet/send/saga/resume.rs:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

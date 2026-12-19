@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-drops-explicit-parameter",
+  "bank": "production",
+  "language": "Python",
+  "class": "wrapper-drops-explicit-parameter",
+  "category": "api-contract",
+  "trigger": "Wrapper method accepts an optional parameter and delegates without forwarding it.",
+  "guard_missing": "Pass the explicit parameter through to the underlying call instead of omitting it.",
+  "root_cause": "Wrapper method accepts an explicit scopes parameter but omits it when calling request_token.",
+  "example": "authenticate(scopes=None) calls request_token(None) without forwarding requested_scopes=scopes.",
+  "fix_example": "return self.con.request_token(None, requested_scopes=scopes) to forward the caller's explicit parameter.",
+  "trap": "Not a bug if the inner method no longer accepts or needs that parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "O365/python-o365",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alejcas (Apache-2.0); verbatim comment not stored. Source: https://github.com/O365/python-o365/pull/313#discussion_r326138103 at O365/account.py:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

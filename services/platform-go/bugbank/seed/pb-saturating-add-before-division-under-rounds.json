@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-saturating-add-before-division-under-rounds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "saturating-add-before-division-under-rounds",
+  "category": "data-integrity",
+  "trigger": "Rounding integer division on values near `u64::MAX`.",
+  "guard_missing": "`saturating_add(unit / 2)` clamps at `MAX` before dividing instead of using quotient and remainder.",
+  "root_cause": "`saturating_add(unit / 2)` clamps at `u64::MAX` before division, under-rounding values near `u64::MAX` by one.",
+  "example": "`u64::MAX.saturating_add(unit / 2) / unit` under-rounds `u64::MAX` by 1.",
+  "fix_example": "q=count/unit; r=count%unit; if r>=unit/2 {q+1} else {q}",
+  "trap": "Inputs are bounded well below `u64::MAX - unit / 2`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3394,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3394#discussion_r4604867768 at crates/rig-core/src/completion/request.rs:1193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

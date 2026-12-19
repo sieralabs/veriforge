@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fast-path-return-bypasses-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "fast-path-return-bypasses-validation",
+  "category": "api-contract",
+  "trigger": "A fast-path early return runs before a required lightweight validation check",
+  "guard_missing": "Run the lightweight validation check before taking the fast-path early return",
+  "root_cause": "A size-based fast-path early return runs before the missing-first-volume check, queuing incomplete archive sets prematurely.",
+  "example": "A size-based fast path returns early before checking whether the required first volume exists",
+  "fix_example": "Run the lightweight missing-volume check before taking the size-based fast-path early return.",
+  "trap": "When the fast-path condition guarantees the skipped validation is already satisfied.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Unpackerr/unpackerr",
+    "pr_number": 887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Unpackerr/unpackerr/pull/887#discussion_r4662085812 at pkg/unpackerr/syncgate.go:239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

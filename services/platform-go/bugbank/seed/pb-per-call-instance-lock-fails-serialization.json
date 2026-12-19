@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-call-instance-lock-fails-serialization",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-call-instance-lock-fails-serialization",
+  "category": "concurrency",
+  "trigger": "Each request constructs a new store/wrapper instance with its own lock before read-modify-write.",
+  "guard_missing": "Shared lock keyed by target resource or atomic backend update.",
+  "root_cause": "Each request instantiates a new store object with its own instance lock, failing to serialize concurrent read-modify-write.",
+  "example": "Handler instantiates new Store() per request; each acquires its own self._lock, causing lost updates.",
+  "fix_example": "Acquire a shared lock keyed by target resource or use an atomic backend combine operation.",
+  "trap": "Store instance is a singleton or lock is stored in a shared registry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7358,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7358#discussion_r4928400300 at sdk/python/feast/aggregation/tiling/tile_store.py:177.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

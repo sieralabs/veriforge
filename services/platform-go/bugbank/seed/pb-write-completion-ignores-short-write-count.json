@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-completion-ignores-short-write-count",
+  "bank": "production",
+  "language": "Rust",
+  "class": "write-completion-ignores-short-write-count",
+  "category": "data-integrity",
+  "trigger": "A write completion handler checks for Err but ignores Ok(n) when n is short.",
+  "guard_missing": "Verify the written byte count equals the expected block size before advancing state.",
+  "root_cause": "Write completion handler checks Err but ignores short Ok(n) counts, proceeding to sync as Ready.",
+  "example": "A settle handler ignores a partial write count and proceeds to sync as ready.",
+  "fix_example": "Verify written byte count equals block size before advancing state, failing with Short otherwise.",
+  "trap": "The underlying I/O abstraction guarantees full-buffer writes or retries short writes internally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "carverauto/longshore",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mfreeman451 (Apache-2.0); verbatim comment not stored. Source: https://github.com/carverauto/longshore/pull/83#discussion_r4831946519 at crates/longshore_wal/src/judge/settle.rs:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

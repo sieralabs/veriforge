@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inline-fit-check-omits-line-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inline-fit-check-omits-line-prefix",
+  "category": "ui-state",
+  "trigger": "An inline collection follows a long line prefix and exceeds the line length limit",
+  "guard_missing": "Line-fit check adds indentation width but omits preceding text already on the line",
+  "root_cause": "Inline-fit calculation adds indentation width but omits preceding text already on the current line.",
+  "example": "Checking if an array fits on one line using indent plus array length overflows after long assignments",
+  "fix_example": "Include the current line prefix width alongside indentation when checking if a collection fits.",
+  "trap": "Not a bug when the collection always starts on a new line with only indentation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nushell/nufmt",
+    "pr_number": 269,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdncred (MIT); verbatim comment not stored. Source: https://github.com/nushell/nufmt/pull/269#discussion_r4963210472 at src/formatting/expressions.rs:577.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

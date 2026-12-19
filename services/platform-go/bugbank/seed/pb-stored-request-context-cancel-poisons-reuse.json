@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stored-request-context-cancel-poisons-reuse",
+  "bank": "production",
+  "language": "Go",
+  "class": "stored-request-context-cancel-poisons-reuse",
+  "category": "concurrency",
+  "trigger": "request-scoped context stored for long-lived reuse across future operations",
+  "guard_missing": "no context.WithoutCancel or detachment of deadline before storing",
+  "root_cause": "Storing a request-scoped context for long-lived reuse causes cancellation of that request to fail all future operations.",
+  "example": "pool keeps constructor ctx; once it is cancelled every future connection refill fails",
+  "fix_example": "pool.ctx = context.WithoutCancel(ctx) when storing context for long-lived background operations.",
+  "trap": "Stored context is genuinely application-scoped and outlives the consumer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jackc/pgx",
+    "pr_number": 2546,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abrightwell (MIT); verbatim comment not stored. Source: https://github.com/jackc/pgx/pull/2546#discussion_r3177117654 at pgxpool/pool.go:254.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

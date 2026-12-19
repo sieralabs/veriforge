@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ref-undefined-type-incompatible-with-ref",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ref-undefined-type-incompatible-with-ref",
+  "category": "api-contract",
+  "trigger": "A public hook returns RefObject<T | undefined> instead of RefObject<T | null>.",
+  "guard_missing": "Type the ref as RefObject<T | null> to match component ref props.",
+  "root_cause": "Public hook returns `RefObject<TextInput | undefined>`, which is incompatible with React Native's `ref` prop without casting.",
+  "example": "Strict TypeScript callers must use unsafe casts to pass the returned ref to TextInput.",
+  "fix_example": "Type the returned ref as `RefObject<TextInput | null>` to match component `ref` props.",
+  "trap": "Not a bug if the consumer uses a custom callback ref rather than `RefObject`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sendbird/sendbird-uikit-react-native",
+    "pr_number": 301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bang9 (unknown); verbatim comment not stored. Source: https://github.com/sendbird/sendbird-uikit-react-native/pull/301#discussion_r3014281005 at packages/uikit-react-native/src/hooks/useMentionTextInput.ts:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

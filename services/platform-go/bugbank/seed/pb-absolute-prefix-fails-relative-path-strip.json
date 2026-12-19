@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-absolute-prefix-fails-relative-path-strip",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "absolute-prefix-fails-relative-path-strip",
+  "category": "api-contract",
+  "trigger": "A directory variable becomes absolute before string prefix stripping runs.",
+  "guard_missing": "Strip using the relative root instead of the absolute directory.",
+  "root_cause": "Absolute directory causes options.main.replace to fail stripping relative prefixes like apps/myapp/.",
+  "example": "Replacing an absolute cwd prefix on a relative path leaves prefix intact.",
+  "fix_example": "Strip relative project root from extractProjectRoot(context) or use path.relative.",
+  "trap": "Not a bug if input path is absolute or already stripped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nx-go/nx-go",
+    "pr_number": 155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nx-go/nx-go/pull/155#discussion_r2725507259 at packages/nx-go/src/executors/serve/executor.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

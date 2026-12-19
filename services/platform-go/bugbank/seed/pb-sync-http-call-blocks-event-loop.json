@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-http-call-blocks-event-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "sync-http-call-blocks-event-loop",
+  "category": "concurrency",
+  "trigger": "async function calls synchronous blocking HTTP client directly",
+  "guard_missing": "await async HTTP client or offload to worker thread",
+  "root_cause": "Calling a synchronous blocking HTTP client inside an async function stalls the event loop.",
+  "example": "In async def start(), calling httpx.get() blocks the asyncio event loop for the probe timeout.",
+  "fix_example": "await asyncio.to_thread(sync_probe) or await async_client.get(url)",
+  "trap": "Safe if the called function is async or already offloaded via asyncio.to_thread.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jundot/omlx",
+    "pr_number": 2719,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/jundot/omlx/pull/2719#discussion_r3792058213 at omlx/engine/distributed.py:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

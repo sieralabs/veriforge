@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rewrapped-oserror-loses-subclass-and-errno",
+  "bank": "production",
+  "language": "Python",
+  "class": "rewrapped-oserror-loses-subclass-and-errno",
+  "category": "error-handling",
+  "trigger": "Catching OSError and raising a new base OSError erases subclass type, errno, and filename",
+  "guard_missing": "Re-raise the original exception or preserve errno and filename when wrapping OSError",
+  "root_cause": "Catching OSError and raising a new base OSError erases subclass type, errno, and filename.",
+  "example": "Catching FileNotFoundError and raising OSError(msg) prevents callers from matching FileNotFoundError",
+  "fix_example": "Re-raise the original OSError or reconstruct it preserving e.errno and e.filename.",
+  "trap": "Callers only catch base OSError and never inspect errno, filename, or subclasses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DougTrajano/pydantic-ai-skills",
+    "pr_number": 44,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/DougTrajano/pydantic-ai-skills/pull/44#discussion_r3211945171 at pydantic_ai_skills/local.py:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

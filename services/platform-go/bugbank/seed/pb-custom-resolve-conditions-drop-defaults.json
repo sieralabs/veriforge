@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-custom-resolve-conditions-drop-defaults",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "custom-resolve-conditions-drop-defaults",
+  "category": "api-contract",
+  "trigger": "Bundler config sets custom resolve conditions without default environment conditions.",
+  "guard_missing": "No spread or append of bundler default conditions alongside custom ones.",
+  "root_cause": "Setting custom resolve.conditions replaces defaults, loading wrong-environment bundles.",
+  "example": "Setting resolve.conditions omits browser defaults and loads server-only bundles.",
+  "fix_example": "Use ['custom-condition', ...defaultClientConditions] to preserve default resolution.",
+  "trap": "Not a bug when bundler merges defaults automatically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seek-oss/capsize",
+    "pr_number": 246,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by askoufis (MIT); verbatim comment not stored. Source: https://github.com/seek-oss/capsize/pull/246#discussion_r2529637856 at site/vite.config.ts:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

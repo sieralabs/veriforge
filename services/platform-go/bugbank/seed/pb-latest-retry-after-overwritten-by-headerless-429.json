@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-latest-retry-after-overwritten-by-headerless-429",
+  "bank": "production",
+  "language": "Python",
+  "class": "latest-retry-after-overwritten-by-headerless-429",
+  "category": "data-integrity",
+  "trigger": "A 429 with Retry-After is followed by a headerless 429 in the same attempt",
+  "guard_missing": "Track the maximum Retry-After delay seen rather than overwriting with latest",
+  "root_cause": "Overwriting _latest on every 429 lets a headerless 429 erase an earlier Retry-After delay.",
+  "example": "Storing only the latest throttle event lets a headerless 429 erase an earlier Retry-After",
+  "fix_example": "Track the maximum retry_after seen in the current attempt instead of overwriting with _latest.",
+  "trap": "Not a bug if only one request is issued per attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stickerdaniel/linkedin-mcp-server",
+    "pr_number": 1635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shbernal (Apache-2.0); verbatim comment not stored. Source: https://github.com/stickerdaniel/linkedin-mcp-server/pull/1635#discussion_r4960640208 at linkedin_mcp_server/core/throttle.py:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

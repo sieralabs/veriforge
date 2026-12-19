@@ -179,6 +179,48 @@ func TestCompressedEntryFormatAndNoProvenanceInPrompt(t *testing.T) {
 	}
 }
 
+func TestCurationFieldsValidationAndHintRendering(t *testing.T) {
+	legacy := testOnlyGoPathTraversalEntry()
+	if err := legacy.Validate(); err != nil {
+		t.Fatalf("legacy entry without curation fields must stay valid: %v", err)
+	}
+	if strings.Contains(legacy.ToPromptHint().FormatCompressed(), "category:") {
+		t.Fatalf("legacy hint must not render curation lines")
+	}
+
+	curated := legacy
+	curated.Category = "security"
+	curated.RootCause = "user-controlled path is joined without containment check"
+	curated.FixExample = "clean path, then verify strings.HasPrefix(resolved, baseDir+separator)"
+	if err := curated.Validate(); err != nil {
+		t.Fatalf("curated entry Validate() unexpected error: %v", err)
+	}
+	formatted := curated.ToPromptHint().FormatCompressed()
+	for _, want := range []string{"category: security", "root-cause: user-controlled", "fix: clean path"} {
+		if !strings.Contains(formatted, want) {
+			t.Fatalf("curated hint missing %q:\n%s", want, formatted)
+		}
+	}
+	if tokens := EstimateTokens(formatted); tokens > MaxEntryPromptTokens {
+		t.Fatalf("curated hint tokens = %d > max %d", tokens, MaxEntryPromptTokens)
+	}
+	if !strings.Contains(curated.EmbeddingText(), "security") ||
+		!strings.Contains(curated.EmbeddingText(), "containment check") {
+		t.Fatalf("embedding text must include category and root cause")
+	}
+
+	partial := legacy
+	partial.Category = "security"
+	if err := partial.Validate(); err == nil {
+		t.Fatalf("partial curation (category only) must be rejected")
+	}
+	freeText := curated
+	freeText.Category = "performance"
+	if err := freeText.Validate(); err == nil {
+		t.Fatalf("free-text category outside taxonomy must be rejected")
+	}
+}
+
 func TestLoadProductionDirEmptyMissingAndIsolation(t *testing.T) {
 	// Missing production directory is valid and returns empty safely.
 	missingDir := filepath.Join(t.TempDir(), "does-not-exist", "production")
@@ -398,7 +440,7 @@ func TestRetrieverLanguageFilterThresholdDedupeAndCaps(t *testing.T) {
 		t.Fatalf("expected 1 deduplicated entry for same class, got %d: %+v", len(resDedupe.Entries), resDedupe.Entries)
 	}
 
-	// 4. Cap at 5 entries AND <= 450 tokens max.
+	// 4. Cap at 5 entries AND <= 750 tokens max.
 	var many []Entry
 	classes := []string{"class-a", "class-b", "class-c", "class-d", "class-e", "class-f", "class-g"}
 	for i, cls := range classes {
@@ -496,7 +538,7 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 	}
 
 	// Out-of-range values for MAX_ENTRIES and MAX_TOKENS fall back to defaults
-	// (5 and 450), not clamped to 1.
+	// (5 and 750), not clamped to 1.
 	for _, raw := range []string{"0", "-1", "6", "999"} {
 		badEntriesCfg := ConfigFromEnv(func(k string) string {
 			if k == "VERIFORGE_BUGBANK_MAX_ENTRIES" {
@@ -508,7 +550,7 @@ func TestConfigFromEnvDefaultsSafe(t *testing.T) {
 			t.Fatalf("VERIFORGE_BUGBANK_MAX_ENTRIES=%q: got MaxEntries=%d, want default %d", raw, badEntriesCfg.MaxEntries, MaxInjectedEntries)
 		}
 	}
-	for _, raw := range []string{"0", "-1", "451", "999"} {
+	for _, raw := range []string{"0", "-1", "751", "999"} {
 		badTokensCfg := ConfigFromEnv(func(k string) string {
 			if k == "VERIFORGE_BUGBANK_MAX_TOKENS" {
 				return raw
@@ -1199,8 +1241,22 @@ func TestLanguageFromPathMarkdownAndUnknown(t *testing.T) {
 		{path: "docs/configuration.md#chunk0-seg0-L1-50", wantLang: "Markdown", wantOK: true},
 		{path: "docs/configuration.markdown-dup2#chunk1-seg0-L10-80", wantLang: "Markdown", wantOK: true},
 		{path: "docs/#chunk-notes/setup.md", wantLang: "Markdown", wantOK: true},
+		{path: "styles/app.css", wantLang: "CSS", wantOK: true},
+		{path: "APP.CSS", wantLang: "CSS", wantOK: true},
+		{path: "styles/Theme.Css", wantLang: "CSS", wantOK: true},
+		{path: "styles/app.css#chunk0-seg0-L1-50", wantLang: "CSS", wantOK: true},
+		{path: "styles/app.css-dup2#chunk1-seg0-L10-80", wantLang: "CSS", wantOK: true},
+		{path: "styles/#chunk-tokens/app.css", wantLang: "CSS", wantOK: true},
+		{path: "styles/app.scss", wantLang: "", wantOK: false},
+		{path: "styles/app.less", wantLang: "", wantOK: false},
+		{path: "styles/app.css.bak", wantLang: "", wantOK: false},
 		{path: "docs/notes.txt", wantLang: "", wantOK: false},
-		{path: "docker-compose.staging.yml", wantLang: "", wantOK: false},
+		{path: "docker-compose.staging.yml", wantLang: "YAML", wantOK: true},
+		{path: "compose.yaml", wantLang: "YAML", wantOK: true},
+		{path: "sdk/js/encore402.mjs", wantLang: "TypeScript", wantOK: true},
+		{path: "apps/demo/landing-motion.js", wantLang: "TypeScript", wantOK: true},
+		{path: "web/Widget.jsx", wantLang: "TypeScript", wantOK: true},
+		{path: "scripts/build.cjs", wantLang: "TypeScript", wantOK: true},
 		{path: "contracts/bug-bank-entry.schema.json", wantLang: "", wantOK: false},
 		{path: "docs/noext", wantLang: "", wantOK: false},
 	}
@@ -1217,8 +1273,9 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SeedEntries() failed: %v", err)
 	}
-	if len(seeds) != 2 {
-		t.Fatalf("len(SeedEntries()) = %d, want 2", len(seeds))
+	const wantTotalSeeds = 6194
+	if len(seeds) != wantTotalSeeds {
+		t.Fatalf("len(SeedEntries()) = %d, want %d", len(seeds), wantTotalSeeds)
 	}
 
 	wantCommentIDs := map[string]string{
@@ -1229,6 +1286,17 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		"pb-md-webhook-tenant-identity":    "docs/configuration.md:32",
 		"pb-md-tls-proxy-external-network": "docs/configuration.md:36",
 	}
+	wantLangCounts := map[string]int{
+		"Markdown":   2,
+		"TypeScript": 1852,
+		"Python":     1202,
+		"Go":         2031,
+		"Rust":       1103,
+		"TOML":       1,
+		"YAML":       3,
+	}
+	gotLangCounts := make(map[string]int, len(wantLangCounts))
+	curatedCount := 0
 	seenIDs := make(map[string]bool, len(seeds))
 
 	for _, entry := range seeds {
@@ -1236,6 +1304,13 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 			t.Fatalf("duplicate seed ID %q", entry.ID)
 		}
 		seenIDs[entry.ID] = true
+		gotLangCounts[entry.Language]++
+		if entry.Category != "" {
+			curatedCount++
+			if !Categories[entry.Category] || entry.RootCause == "" || entry.FixExample == "" {
+				t.Errorf("%s: curated entry must carry taxonomy category, root_cause, and fix_example", entry.ID)
+			}
+		}
 
 		if entry.Version != EntryVersion {
 			t.Errorf("%s: Version = %d, want %d", entry.ID, entry.Version, EntryVersion)
@@ -1243,58 +1318,99 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 		if entry.Bank != BankProduction {
 			t.Errorf("%s: Bank = %q, want %q", entry.ID, entry.Bank, BankProduction)
 		}
-		if entry.Language != "Markdown" {
-			t.Errorf("%s: Language = %q, want Markdown", entry.ID, entry.Language)
-		}
 		if err := entry.Validate(); err != nil {
 			t.Errorf("%s: Validate() failed: %v", entry.ID, err)
 		}
 
-		// Verify offline provenance carries PR #58 + comparator comment IDs.
+		// Verify offline provenance on every embedded seed entry.
 		if entry.Provenance == nil {
 			t.Fatalf("%s: Provenance is nil", entry.ID)
 		}
-		if entry.Provenance.Repository != "sieralabs/veriforge" {
-			t.Errorf("%s: Provenance.Repository = %q, want sieralabs/veriforge", entry.ID, entry.Provenance.Repository)
+		if entry.Provenance.Source == "" {
+			t.Errorf("%s: Provenance.Source is empty", entry.ID)
 		}
-		if entry.Provenance.CommitSHA != "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee" {
-			t.Errorf("%s: Provenance.CommitSHA = %q", entry.ID, entry.Provenance.CommitSHA)
+		if entry.Provenance.Repository == "" {
+			t.Errorf("%s: Provenance.Repository is empty", entry.ID)
 		}
-		if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber != 58 {
-			t.Errorf("%s: Provenance.PRNumber = %v, want 58", entry.ID, entry.Provenance.PRNumber)
+		if (entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber < 1) && entry.Provenance.CommitSHA == "" {
+			t.Errorf("%s: Provenance needs PRNumber >= 1 or a CommitSHA, got PRNumber=%v CommitSHA=%q", entry.ID, entry.Provenance.PRNumber, entry.Provenance.CommitSHA)
 		}
 		if entry.Provenance.HeldOut {
 			t.Errorf("%s: Provenance.HeldOut = true, want false", entry.ID)
 		}
-		wantComment, ok := wantCommentIDs[entry.ID]
-		if !ok {
-			t.Fatalf("unexpected seed ID %q", entry.ID)
+		if entry.Provenance.Note == "" {
+			t.Errorf("%s: Provenance.Note is empty", entry.ID)
 		}
-		if !strings.Contains(entry.Provenance.Note, wantComment) {
-			t.Errorf("%s: Provenance.Note %q missing comment ID %s", entry.ID, entry.Provenance.Note, wantComment)
-		}
-		if !strings.Contains(entry.Provenance.Note, wantLines[entry.ID]) {
-			t.Errorf("%s: Provenance.Note %q missing %s", entry.ID, entry.Provenance.Note, wantLines[entry.ID])
+
+		wantComment, isMarkdownSeed := wantCommentIDs[entry.ID]
+		if isMarkdownSeed {
+			if entry.Language != "Markdown" {
+				t.Errorf("%s: Language = %q, want Markdown", entry.ID, entry.Language)
+			}
+			if entry.Provenance.Repository != "sieralabs/veriforge" {
+				t.Errorf("%s: Provenance.Repository = %q, want sieralabs/veriforge", entry.ID, entry.Provenance.Repository)
+			}
+			if entry.Provenance.CommitSHA != "5fc5722344e3d8c58014dacfcc9c71b9d1aef7ee" {
+				t.Errorf("%s: Provenance.CommitSHA = %q", entry.ID, entry.Provenance.CommitSHA)
+			}
+			if entry.Provenance.PRNumber == nil || *entry.Provenance.PRNumber != 58 {
+				t.Errorf("%s: Provenance.PRNumber = %v, want 58", entry.ID, entry.Provenance.PRNumber)
+			}
+			if !strings.Contains(entry.Provenance.Note, wantComment) {
+				t.Errorf("%s: Provenance.Note %q missing comment ID %s", entry.ID, entry.Provenance.Note, wantComment)
+			}
+			if !strings.Contains(entry.Provenance.Note, wantLines[entry.ID]) {
+				t.Errorf("%s: Provenance.Note %q missing %s", entry.ID, entry.Provenance.Note, wantLines[entry.ID])
+			}
+		} else {
+			if entry.Provenance.Source != "public-github-pr-review-comment" && entry.Provenance.Source != "veriforge-bug-report" {
+				t.Errorf("%s: Provenance.Source = %q, want public-github-pr-review-comment or veriforge-bug-report", entry.ID, entry.Provenance.Source)
+			}
+			if entry.Provenance.AdjudicatedBy == "" {
+				t.Errorf("%s: Provenance.AdjudicatedBy is empty", entry.ID)
+			}
+			if entry.Provenance.AdjudicatedAt == nil {
+				t.Errorf("%s: Provenance.AdjudicatedAt is nil", entry.ID)
+			}
+			hasPublicTag := false
+			hasLangTag := false
+			wantLangTag := strings.ToLower(entry.Language)
+			for _, tag := range entry.Provenance.Tags {
+				if tag == "public-pr-review" || tag == "bug-report" {
+					hasPublicTag = true
+				}
+				if tag == wantLangTag {
+					hasLangTag = true
+				}
+			}
+			if !hasPublicTag || !hasLangTag {
+				t.Errorf("%s: Provenance.Tags = %v, want tags public-pr-review or bug-report and %q", entry.ID, entry.Provenance.Tags, wantLangTag)
+			}
 		}
 
 		// Prompt hint and embedding text MUST NOT contain provenance, comment ID, PR marker, or entry ID.
 		hint := entry.ToPromptHint()
 		formatted := hint.FormatCompressed()
 		tokens := EstimateTokens(formatted)
-		t.Logf("seed %s: estimated_tokens=%d\n%s", entry.ID, tokens, formatted)
+		t.Logf("seed %s (%s): estimated_tokens=%d\n%s", entry.ID, entry.Language, tokens, formatted)
 		if tokens > MaxEntryPromptTokens {
 			t.Errorf("%s: estimated tokens = %d > max %d", entry.ID, tokens, MaxEntryPromptTokens)
 		}
-		for _, secret := range []string{
+		secrets := []string{
 			entry.ID,
 			entry.Provenance.Source,
 			entry.Provenance.Repository,
 			entry.Provenance.CommitSHA,
-			wantComment,
-			"docs/configuration.md",
-			"PR #58",
+			entry.Provenance.AdjudicatedBy,
 			"pr_number",
-		} {
+		}
+		if isMarkdownSeed {
+			secrets = append(secrets, wantComment, "docs/configuration.md", "PR #58")
+		}
+		for _, secret := range secrets {
+			if secret == "" {
+				continue
+			}
 			if strings.Contains(formatted, secret) {
 				t.Errorf("%s: provenance marker %q leaked into FormatCompressed():\n%s", entry.ID, secret, formatted)
 			}
@@ -1303,8 +1419,22 @@ func TestEmbeddedSeedEntriesValidAndNoProvenanceInPrompt(t *testing.T) {
 			}
 		}
 	}
-	if len(seenIDs) != len(wantCommentIDs) {
-		t.Fatalf("seen seed IDs = %v, want %v", seenIDs, wantCommentIDs)
+	for id := range wantCommentIDs {
+		if !seenIDs[id] {
+			t.Fatalf("missing expected Markdown seed ID %q in seen seed IDs", id)
+		}
+	}
+	if len(gotLangCounts) != len(wantLangCounts) {
+		t.Fatalf("seed language counts = %v, want %v", gotLangCounts, wantLangCounts)
+	}
+	for lang, wantCount := range wantLangCounts {
+		if gotLangCounts[lang] != wantCount {
+			t.Errorf("seed language %q count = %d, want %d", lang, gotLangCounts[lang], wantCount)
+		}
+	}
+	// Every embedded seed entry is curated after the legacy backfill pass.
+	if curatedCount != 6194 {
+		t.Errorf("curated seed count = %d, want 6194", curatedCount)
 	}
 }
 
@@ -1367,8 +1497,8 @@ func TestEmbeddedSeedMarkdownRetrievalMatchesAndRejectsWeakDiffs(t *testing.T) {
 	}
 	emb := NewHashedNGramEmbedder()
 	retriever := NewRetriever(emb, seeds, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
-	if retriever.EntryCount() != 2 {
-		t.Fatalf("EntryCount() = %d, want 2", retriever.EntryCount())
+	if retriever.EntryCount() != len(seeds) {
+		t.Fatalf("EntryCount() = %d, want %d", retriever.EntryCount(), len(seeds))
 	}
 
 	// 1. Realistic Markdown diff about webhook secret/allowlist/tenant docs missing identity requirement.
@@ -1438,13 +1568,16 @@ func TestEmbeddedSeedMarkdownRetrievalMatchesAndRejectsWeakDiffs(t *testing.T) {
 	if len(resChangelog.Entries) != 0 {
 		t.Fatalf("unrelated changelog Markdown diff unexpectedly injected entries: %+v", resChangelog.Entries)
 	}
-	// Log raw cosine similarities against both seeds for reporting honesty.
+	// Log raw cosine similarities against Markdown seeds for reporting honesty.
 	changelogChunks := SplitContentChunksWithKind(changelogDiff, ContentKindDiff)
 	if len(changelogChunks) == 0 {
 		t.Fatalf("SplitContentChunksWithKind returned 0 chunks for changelog diff")
 	}
 	changelogVec := emb.Embed(changelogChunks[0])
 	for _, s := range seeds {
+		if s.Language != "Markdown" {
+			continue
+		}
 		sim := CosineSimilarity(changelogVec, emb.Embed(s.EmbeddingText()))
 		t.Logf("weak changelog diff vs %s: similarity=%.4f", s.ID, sim)
 		if sim >= DefaultMinSimilarity {
@@ -1491,6 +1624,11 @@ func TestMergeEntriesRejectsMeasurementHeldOutAndMarkdownHeldOut(t *testing.T) {
 		{name: "markdown held-out flag", entry: makeBad("pb-md-bad-heldout", "Markdown", BankProduction, "", &Provenance{HeldOut: true})},
 		{name: "markdown pr 52 note", entry: makeBad("pb-md-bad-pr52", "Markdown", BankProduction, "", &Provenance{Note: "held-out from PR #52"})},
 		{name: "markdown measurement tag", entry: makeBad("pb-md-bad-meas", "Markdown", BankProduction, "", &Provenance{Tags: []string{"measurement"}})},
+		{name: "css measurement bank", entry: makeBad("pb-css-bad-meas-bank", "CSS", "measurement", "", nil)},
+		{name: "css held-out flag", entry: makeBad("pb-css-bad-heldout", "CSS", BankProduction, "", &Provenance{HeldOut: true})},
+		{name: "css pr 51", entry: makeBad("pb-css-bad-pr51", "CSS", BankProduction, "", &Provenance{PRNumber: &pr51})},
+		{name: "css pr 52 note", entry: makeBad("pb-css-bad-pr52", "CSS", BankProduction, "", &Provenance{Note: "held-out from PR #52"})},
+		{name: "css measurement tag", entry: makeBad("pb-css-bad-meas", "CSS", BankProduction, "", &Provenance{Tags: []string{"measurement"}})},
 	}
 
 	for _, tc := range cases {
@@ -1529,13 +1667,13 @@ func TestMergeEntriesOnDiskWinsOnIDCollision(t *testing.T) {
 	}
 
 	merged := MergeEntries([]Entry{override}, seeds)
-	if len(merged) != 2 {
-		t.Fatalf("len(merged) = %d, want 2 (deduplicated)", len(merged))
+	if len(merged) != len(seeds) {
+		t.Fatalf("len(merged) = %d, want %d (deduplicated)", len(merged), len(seeds))
 	}
 
 	r := NewRetriever(NewHashedNGramEmbedder(), merged, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
-	if r.EntryCount() != 2 {
-		t.Fatalf("EntryCount() = %d, want 2", r.EntryCount())
+	if r.EntryCount() != len(seeds) {
+		t.Fatalf("EntryCount() = %d, want %d", r.EntryCount(), len(seeds))
 	}
 
 	res := r.Retrieve([]QueryItem{{
@@ -1547,5 +1685,299 @@ func TestMergeEntriesOnDiskWinsOnIDCollision(t *testing.T) {
 	}
 	if res.Entries[0].ID != override.ID || res.Entries[0].Class != override.Class {
 		t.Fatalf("expected on-disk override class %q, got %+v", override.Class, res.Entries[0])
+	}
+}
+
+func TestCSSProductionEntryValidationAndRetrieval(t *testing.T) {
+	prNum := 92
+	cssEntry := Entry{
+		Version:      EntryVersion,
+		ID:           "pb-css-focus-outline-suppressed",
+		Bank:         BankProduction,
+		Language:     "CSS",
+		Class:        "css-focus-outline-suppressed",
+		Trigger:      "Selector sets outline: none on :focus without :focus-visible outline or box-shadow",
+		GuardMissing: "Keep visible :focus-visible outline, outline-offset, or box-shadow focus ring",
+		Example:      ".nav-link:focus, button:focus { outline: none; }",
+		Trap:         "Skip when :focus:not(:focus-visible) hides mouse rings while :focus-visible keeps outline",
+		Provenance: &Provenance{
+			Source:     "adjudicated-missed-finding-review",
+			Repository: "veriforgeai/veriforge",
+			PRNumber:   &prNum,
+			Note:       "CSS keyboard focus ring regression",
+			HeldOut:    false,
+		},
+	}
+	if err := cssEntry.Validate(); err != nil {
+		t.Fatalf("valid CSS entry failed Validate(): %v", err)
+	}
+	formatted := cssEntry.ToPromptHint().FormatCompressed()
+	if tokens := EstimateTokens(formatted); tokens > MaxEntryPromptTokens {
+		t.Fatalf("CSS entry tokens = %d > max %d", tokens, MaxEntryPromptTokens)
+	}
+	for _, secret := range []string{cssEntry.ID, cssEntry.Provenance.Source, cssEntry.Provenance.Repository, cssEntry.Provenance.Note} {
+		if strings.Contains(formatted, secret) {
+			t.Fatalf("provenance/id %q leaked into FormatCompressed(): %s", secret, formatted)
+		}
+		if strings.Contains(cssEntry.EmbeddingText(), secret) {
+			t.Fatalf("provenance/id %q leaked into EmbeddingText()", secret)
+		}
+	}
+
+	for _, badLang := range []string{"css", "Css", "SCSS"} {
+		bad := cssEntry
+		bad.Language = badLang
+		if err := bad.Validate(); err == nil {
+			t.Fatalf("Validate() succeeded for invalid CSS language casing %q, want error", badLang)
+		}
+	}
+
+	goEntry := Entry{
+		Version:      EntryVersion,
+		ID:           "pb-go-path-traversal",
+		Bank:         BankProduction,
+		Language:     "Go",
+		Class:        "path-traversal",
+		Trigger:      "filepath.Join with untrusted request path passed directly to os.ReadFile",
+		GuardMissing: "Verify filepath.Rel containment under base directory before os.ReadFile",
+		Example:      "data, err := os.ReadFile(filepath.Join(baseDir, reqPath))",
+		Trap:         "Skip when path is already validated against baseDir with filepath.Rel",
+	}
+
+	emb := NewHashedNGramEmbedder()
+	retriever := NewRetriever(emb, []Entry{cssEntry, goEntry}, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	if retriever.EntryCount() != 2 {
+		t.Fatalf("EntryCount() = %d, want 2", retriever.EntryCount())
+	}
+
+	// 1. Realistic matching CSS diff clears DefaultMinSimilarity honestly.
+	matchingCSSDiff := `diff --git a/apps/dashboard/src/styles/theme.css b/apps/dashboard/src/styles/theme.css
+--- a/apps/dashboard/src/styles/theme.css
++++ b/apps/dashboard/src/styles/theme.css
+@@ -18,4 +18,9 @@
++.nav-link:focus,
++button:focus {
++  outline: none;
++  border-color: transparent;
++}
+`
+	for _, path := range []string{
+		"apps/dashboard/src/styles/theme.css",
+		"apps/dashboard/src/styles/theme.css#chunk0-seg0-L1-50",
+	} {
+		res := retriever.Retrieve([]QueryItem{{
+			Path:    path,
+			Content: matchingCSSDiff,
+			Kind:    ContentKindDiff,
+		}})
+		if len(res.Entries) != 1 || res.Entries[0].ID != cssEntry.ID {
+			t.Fatalf("Retrieve(%q) = %+v, want [%s]", path, res.Entries, cssEntry.ID)
+		}
+		if res.Entries[0].Language != "CSS" {
+			t.Fatalf("Retrieve(%q) language = %q, want CSS", path, res.Entries[0].Language)
+		}
+		if res.Entries[0].Similarity < DefaultMinSimilarity {
+			t.Fatalf("Retrieve(%q) similarity = %.4f < %.2f", path, res.Entries[0].Similarity, DefaultMinSimilarity)
+		}
+		t.Logf("CSS match (%s): similarity=%.4f", path, res.Entries[0].Similarity)
+	}
+
+	// 2. Language isolation: verbatim CSS text in a .go diff must NOT inject the CSS hint,
+	//    and Go text in a .css diff must NOT inject the Go hint.
+	goWithCSSDiff := `diff --git a/pkg/ui/styles.go b/pkg/ui/styles.go
+--- a/pkg/ui/styles.go
++++ b/pkg/ui/styles.go
+@@ -1,3 +1,5 @@
++const rawCSS = ".nav-link:focus, button:focus { outline: none; }"
+`
+	resGoWithCSS := retriever.Retrieve([]QueryItem{{
+		Path:    "pkg/ui/styles.go",
+		Content: goWithCSSDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resGoWithCSS.Entries) != 0 {
+		t.Fatalf("CSS hint leaked into Go diff: %+v", resGoWithCSS.Entries)
+	}
+
+	cssWithGoText := `diff --git a/apps/dashboard/src/styles/theme.css b/apps/dashboard/src/styles/theme.css
+--- a/apps/dashboard/src/styles/theme.css
++++ b/apps/dashboard/src/styles/theme.css
+@@ -1,3 +1,5 @@
++/* filepath.Join(baseDir, reqPath) os.ReadFile filepath.Rel */
+`
+	resCSSWithGo := retriever.Retrieve([]QueryItem{{
+		Path:    "apps/dashboard/src/styles/theme.css",
+		Content: cssWithGoText,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resCSSWithGo.Entries) != 0 {
+		t.Fatalf("Go hint leaked into CSS diff: %+v", resCSSWithGo.Entries)
+	}
+
+	// 3. Weak/unrelated CSS layout diff injects nothing.
+	unrelatedCSSDiff := `diff --git a/apps/dashboard/src/styles/layout.css b/apps/dashboard/src/styles/layout.css
+--- a/apps/dashboard/src/styles/layout.css
++++ b/apps/dashboard/src/styles/layout.css
+@@ -4,3 +4,11 @@
++.dashboard-grid {
++  display: grid;
++  grid-template-columns: repeat(3, 1fr);
++  gap: 1.5rem;
++  padding: 24px;
++  background-color: #0b0d12;
++  border-radius: 12px;
++}
+`
+	resUnrelated := retriever.Retrieve([]QueryItem{{
+		Path:    "apps/dashboard/src/styles/layout.css",
+		Content: unrelatedCSSDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resUnrelated.Entries) != 0 {
+		t.Fatalf("unrelated CSS diff unexpectedly injected entries: %+v", resUnrelated.Entries)
+	}
+	unrelatedChunks := SplitContentChunksWithKind(unrelatedCSSDiff, ContentKindDiff)
+	if len(unrelatedChunks) == 0 {
+		t.Fatal("expected at least 1 chunk for unrelated CSS diff")
+	}
+	if sim := CosineSimilarity(emb.Embed(unrelatedChunks[0]), emb.Embed(cssEntry.EmbeddingText())); sim >= DefaultMinSimilarity {
+		t.Fatalf("unrelated CSS diff raw similarity = %.4f >= %.2f", sim, DefaultMinSimilarity)
+	}
+
+	// 4. Unified diff that only deletes outline: none and adds unrelated spacing does not match deleted lines.
+	deletionOnlyCSSDiff := `diff --git a/apps/dashboard/src/styles/theme.css b/apps/dashboard/src/styles/theme.css
+--- a/apps/dashboard/src/styles/theme.css
++++ b/apps/dashboard/src/styles/theme.css
+@@ -18,6 +18,5 @@
+-.nav-link:focus,
+-button:focus {
+-  outline: none;
+-}
++.card-shell {
++  padding: 16px;
++  margin-bottom: 12px;
++}
+`
+	resDeletion := retriever.Retrieve([]QueryItem{{
+		Path:    "apps/dashboard/src/styles/theme.css",
+		Content: deletionOnlyCSSDiff,
+		Kind:    ContentKindDiff,
+	}})
+	if len(resDeletion.Entries) != 0 {
+		t.Fatalf("deletion-only CSS diff unexpectedly injected entries: %+v", resDeletion.Entries)
+	}
+}
+
+func TestRetrieverCSSMultiHintDistinctClassesAndSameClassDedupe(t *testing.T) {
+	emb := NewHashedNGramEmbedder()
+	entries := []Entry{
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-focus-indicator",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "focus-indicator-removed",
+			Trigger:      ":focus-visible { outline: none; | Keep a focus indicator that card shadows cannot replace.",
+			GuardMissing: "Check or guard flagged as absent: Keep a visible focus indicator.",
+			Example:      "Flagged at apps/dashboard/src/styles/base.css:57: :focus-visible { outline: none;",
+			Trap:         "Do not flag when a visible keyboard focus ring is preserved.",
+		},
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-hidden-override",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "hidden-attribute-overridden",
+			Trigger:      ".ghost-button { display: inline-flex; | Preserve the hidden attribute when setting display.",
+			GuardMissing: "Check or guard flagged as absent: Add explicit [hidden] display: none rule.",
+			Example:      "Flagged at apps/dashboard/src/styles/components.css:107: .ghost-button { display: inline-flex;",
+			Trap:         "Do not flag when an explicit [hidden] rule overrides display.",
+		},
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-contrast-nav",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "insufficient-contrast",
+			Trigger:      ".vf-nav-group-label { color: var(--text-tertiary); | Increase contrast for navigation text.",
+			GuardMissing: "Check or guard flagged as absent: Ensure 4.5:1 contrast for body text.",
+			Example:      "Flagged at apps/dashboard/src/styles/shell.css:122: .vf-nav-group-label { color: var(--text-tertiary);",
+			Trap:         "Do not flag when foreground and background colors meet WCAG AA contrast.",
+		},
+		{
+			Version:      EntryVersion,
+			ID:           "pb-css-contrast-tokens",
+			Bank:         BankProduction,
+			Language:     "CSS",
+			Class:        "insufficient-contrast",
+			Trigger:      "--vf-primary: var(--cta-bg); | Preserve contrast for legacy selected controls.",
+			GuardMissing: "Check or guard flagged as absent: Preserve contrasting foreground on primary tokens.",
+			Example:      "Flagged at apps/dashboard/src/styles/tokens.css:142: --vf-primary: var(--cta-bg);",
+			Trap:         "Do not flag when selected controls maintain contrasting text colors.",
+		},
+	}
+
+	retriever := NewRetriever(emb, entries, DefaultMinSimilarity, MaxInjectedEntries, MaxInjectedTokens)
+	res := retriever.Retrieve([]QueryItem{
+		{
+			Path: "apps/dashboard/src/styles/base.css",
+			Content: "diff --git a/apps/dashboard/src/styles/base.css b/apps/dashboard/src/styles/base.css\n" +
+				"--- a/apps/dashboard/src/styles/base.css\n" +
+				"+++ b/apps/dashboard/src/styles/base.css\n" +
+				"@@ -50,0 +51,5 @@\n" +
+				"+:focus-visible {\n" +
+				"+  outline: none;\n" +
+				"+  box-shadow: 0 0 0 2px var(--focus-ring);\n" +
+				"+}\n",
+			Kind: ContentKindDiff,
+		},
+		{
+			Path: "apps/dashboard/src/styles/components.css",
+			Content: "diff --git a/apps/dashboard/src/styles/components.css b/apps/dashboard/src/styles/components.css\n" +
+				"--- a/apps/dashboard/src/styles/components.css\n" +
+				"+++ b/apps/dashboard/src/styles/components.css\n" +
+				"@@ -100,0 +101,6 @@\n" +
+				"+.vf-btn,\n" +
+				"+.ghost-button {\n" +
+				"+  display: inline-flex;\n" +
+				"+  align-items: center;\n" +
+				"+}\n",
+			Kind: ContentKindDiff,
+		},
+		{
+			Path: "apps/dashboard/src/styles/shell.css",
+			Content: "diff --git a/apps/dashboard/src/styles/shell.css b/apps/dashboard/src/styles/shell.css\n" +
+				"--- a/apps/dashboard/src/styles/shell.css\n" +
+				"+++ b/apps/dashboard/src/styles/shell.css\n" +
+				"@@ -114,0 +115,6 @@\n" +
+				"+.vf-nav-group-label {\n" +
+				"+  font-size: 0.6875rem;\n" +
+				"+  color: var(--text-tertiary);\n" +
+				"+}\n",
+			Kind: ContentKindDiff,
+		},
+		{
+			Path: "apps/dashboard/src/styles/tokens.css",
+			Content: "diff --git a/apps/dashboard/src/styles/tokens.css b/apps/dashboard/src/styles/tokens.css\n" +
+				"--- a/apps/dashboard/src/styles/tokens.css\n" +
+				"+++ b/apps/dashboard/src/styles/tokens.css\n" +
+				"@@ -136,0 +137,4 @@\n" +
+				"+  --vf-accent-border: var(--accent-border);\n" +
+				"+  --vf-primary: var(--cta-bg);\n",
+			Kind: ContentKindDiff,
+		},
+	})
+
+	if len(res.Entries) != 3 {
+		t.Fatalf("expected 3 deduplicated CSS hints across 3 distinct classes, got %d: %+v", len(res.Entries), res.Entries)
+	}
+	seen := make(map[string]int)
+	for _, h := range res.Entries {
+		seen[h.Hint.Class]++
+	}
+	for _, cls := range []string{"focus-indicator-removed", "hidden-attribute-overridden", "insufficient-contrast"} {
+		if seen[cls] != 1 {
+			t.Fatalf("class %q count = %d, want 1 (all classes=%v)", cls, seen[cls], seen)
+		}
 	}
 }

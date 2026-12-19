@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-retry-buffer-on-flush-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-retry-buffer-on-flush-failure",
+  "category": "resource-lifecycle",
+  "trigger": "Retaining pending write buffer entries on flush failure causes unbounded growth during errors.",
+  "guard_missing": "Enforce a buffer size cap or clear pending entries when commit fails.",
+  "root_cause": "Retaining pending write-behind entries on flush failure causes unbounded map growth during persistent errors.",
+  "example": "A write-behind map flushes at N entries, keeps entries on error, and re-flushes every write.",
+  "fix_example": "Clear the pending buffer on flush failure using `defer clear(pending)` or enforce a size cap.",
+  "trap": "Safe when an explicit upper bound rejects or evicts new writes at capacity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "libp2p/go-libp2p-kad-dht",
+    "pr_number": 1293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lidel (MIT); verbatim comment not stored. Source: https://github.com/libp2p/go-libp2p-kad-dht/pull/1293#discussion_r3817466592 at records/providers_manager.go:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-waitgroup-add-without-wait-returns-early",
+  "bank": "production",
+  "language": "Go",
+  "class": "waitgroup-add-without-wait-returns-early",
+  "category": "concurrency",
+  "trigger": "A function adds goroutines to a WaitGroup but returns without calling Wait.",
+  "guard_missing": "Missing wg.Wait() before returning to the caller.",
+  "root_cause": "Function adds goroutines to a WaitGroup but returns without calling Wait, leaving callers reading incomplete state.",
+  "example": "Warm spawns worker goroutines with wg.Add and wg.Done but never calls wg.Wait.",
+  "fix_example": "Call wg.Wait() before returning so all spawned worker goroutines finish.",
+  "trap": "When the function is intentionally fire-and-forget and does not need a WaitGroup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "koderover/zadig",
+    "pr_number": 5088,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lilianzhu (NOASSERTION); verbatim comment not stored. Source: https://github.com/koderover/zadig/pull/5088#discussion_r4623278339 at pkg/tool/aireviewsample/user_store.go:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

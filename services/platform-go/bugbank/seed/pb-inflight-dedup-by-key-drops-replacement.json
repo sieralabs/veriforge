@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-dedup-by-key-drops-replacement",
+  "bank": "production",
+  "language": "Go",
+  "class": "inflight-dedup-by-key-drops-replacement",
+  "category": "concurrency",
+  "trigger": "New instance replaces an in-flight item at the same key and faults before completion.",
+  "guard_missing": "Track in-flight work by instance identity or generation instead of key alone.",
+  "root_cause": "Deduplicating in-flight repairs by key alone drops a replacement instance's faulted repair while the old instance repairs.",
+  "example": "Repair queue tracks tasks by path; when a reloaded object faults, its schedule call is ignored.",
+  "fix_example": "Track in-flight repairs by instance identity or generation rather than key alone, or re-queue on fault.",
+  "trap": "In-flight operation always reloads the latest state from disk.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sourcegraph/zoekt",
+    "pr_number": 1125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by keegancsmith (Apache-2.0); verbatim comment not stored. Source: https://github.com/sourcegraph/zoekt/pull/1125#discussion_r3767813834 at search/shard_repair.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

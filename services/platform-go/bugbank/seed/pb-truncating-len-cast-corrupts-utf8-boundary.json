@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncating-len-cast-corrupts-utf8-boundary",
+  "bank": "production",
+  "language": "Rust",
+  "class": "truncating-len-cast-corrupts-utf8-boundary",
+  "category": "data-integrity",
+  "trigger": "A string segment byte length exceeding 255 is cast to u8 and later used to truncate",
+  "guard_missing": "Use usize for stored byte lengths or check for truncation before narrowing",
+  "root_cause": "Casting g.len() as u8 truncates grapheme byte lengths above 255, causing truncate to panic on a non-char boundary.",
+  "example": "Storing g.len() as u8 then calling out.truncate(out.len() - n as usize) panics on non-char boundary",
+  "fix_example": "grapheme_sizes: Vec<usize>; grapheme_sizes.push(g.len());",
+  "trap": "Not a bug when segment byte lengths are strictly bounded below 256 by prior validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kkawakam/rustyline",
+    "pr_number": 962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kkawakam/rustyline/pull/962#discussion_r3789304415 at src/lib.rs:484.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

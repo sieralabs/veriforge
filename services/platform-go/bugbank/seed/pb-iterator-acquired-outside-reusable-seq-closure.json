@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-iterator-acquired-outside-reusable-seq-closure",
+  "bank": "production",
+  "language": "Go",
+  "class": "iterator-acquired-outside-reusable-seq-closure",
+  "category": "resource-lifecycle",
+  "trigger": "Reusable iterator closure acquires the underlying iterator once, before returning.",
+  "guard_missing": "Acquire and release the underlying iterator inside the returned sequence closure per iteration.",
+  "root_cause": "Acquiring Iterate() outside the closure leaks or underflows active count.",
+  "example": "Iterate() before returning the closure underflows on second consumption.",
+  "fix_example": "return func(yield ...) { iter := m.Iterate(); defer iter.Done(); ... }",
+  "trap": "Returned sequence is single-shot and guaranteed consumed exactly once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/starlark-go",
+    "pr_number": 653,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by adonovan (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/google/starlark-go/pull/653#discussion_r3924974812 at starlark/value.go:367.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

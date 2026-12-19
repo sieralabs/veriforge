@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-go-multi-type-switch-assertion-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "go-multi-type-switch-assertion-panic",
+  "category": "api-contract",
+  "trigger": "A Go type switch matches multiple numeric types in one case and asserts `r.(float64)`.",
+  "guard_missing": "Separate single-type cases or a type conversion helper instead of asserting one concrete type.",
+  "root_cause": "Multi-type Go switch case keeps the variable as interface{}, causing type assertion to panic.",
+  "example": "In Go, `switch r := v.(type) { case int, float64: x = r.(float64) }` panics when `v` is `int`.",
+  "fix_example": "Use separate single-type cases in the type switch so the bound variable has concrete type.",
+  "trap": "Not a bug if each type has its own case or `r` is converted via `reflect`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/criticality_score",
+    "pr_number": 317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by calebbrown (Apache-2.0); verbatim comment not stored. Source: https://github.com/ossf/criticality_score/pull/317#discussion_r1100813298 at internal/scorer/scorer.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

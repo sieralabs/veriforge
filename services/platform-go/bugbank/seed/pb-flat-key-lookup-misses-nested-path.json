@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flat-key-lookup-misses-nested-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "flat-key-lookup-misses-nested-path",
+  "category": "api-contract",
+  "trigger": "Config or claim path contains dots for nested object traversal",
+  "guard_missing": "Use nested path traversal instead of a flat top-level map key lookup",
+  "root_cause": "Flat top-level map lookup fails to resolve dot-separated nested claim paths, returning nil for nested claims.",
+  "example": "Doing `rawClaims[claimName]` returns missing when `claimName` is `'realm_access.roles'`",
+  "fix_example": "Use nested path traversal (e.g., claim extractor) instead of a flat map lookup.",
+  "trap": "Keys in the map are literally flat strings containing dots",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oauth2-proxy/oauth2-proxy",
+    "pr_number": 3540,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Lrifton92 (MIT); verbatim comment not stored. Source: https://github.com/oauth2-proxy/oauth2-proxy/pull/3540#discussion_r4053056958 at pkg/apis/middleware/session.go:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

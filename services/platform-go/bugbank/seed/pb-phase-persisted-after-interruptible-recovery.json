@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-phase-persisted-after-interruptible-recovery",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "phase-persisted-after-interruptible-recovery",
+  "category": "data-integrity",
+  "trigger": "A transaction state machine persists the conflict phase only after running an interruptible recovery step",
+  "guard_missing": "Persist the conflict phase before starting the interruptible recovery step",
+  "root_cause": "Persisting conflict phase only after an interruptible recovery step leaves prepared on crash, breaking resume.",
+  "example": "An interrupted lockfile merge leaves the saved phase as prepared, so resume skips conflict resolution",
+  "fix_example": "state.phase = 'conflict'; saveState(state); resolveLockfileConflicts();",
+  "trap": "The recovery step is atomic or idempotent and safe to re-run from the prior phase",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nanocoai/nanoclaw",
+    "pr_number": 4312,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nanocoai/nanoclaw/pull/4312#discussion_r4511547885 at scripts/update/transaction.ts:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

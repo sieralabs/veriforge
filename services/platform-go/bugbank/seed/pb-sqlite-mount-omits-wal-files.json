@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-mount-omits-wal-files",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sqlite-mount-omits-wal-files",
+  "category": "data-integrity",
+  "trigger": "Mounting or copying only the main SQLite file into a sandbox without its WAL",
+  "guard_missing": "Include companion -wal and -shm files or checkpoint before isolating",
+  "root_cause": "Mounting only the main SQLite file into a sandbox omits -wal/-shm, hiding recently committed WAL transactions.",
+  "example": "Sandbox mounts db.sqlite read-only, omitting db.sqlite-wal, so recent committed rows disappear.",
+  "fix_example": "Mount companion -wal and -shm files alongside the database, or checkpoint before mounting.",
+  "trap": "Database is in DELETE journal mode or checkpointed with no active WAL.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lgse/strata",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kallupx (MIT); verbatim comment not stored. Source: https://github.com/lgse/strata/pull/221#discussion_r3940156974 at src/sandbox_helper.rs:614.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

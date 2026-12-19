@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failure-cache-key-omits-specialization-dims",
+  "bank": "production",
+  "language": "Python",
+  "class": "failure-cache-key-omits-specialization-dims",
+  "category": "data-integrity",
+  "trigger": "Fast-path failure blacklist key omits shape or stride dimensions used by the compiled kernel",
+  "guard_missing": "Include all specialization dimensions in the failure cache key",
+  "root_cause": "Failure cache key omits specialization dimensions (S, H, E, K, strides), so one layout failure blacklists other valid layouts.",
+  "example": "Keying _FAILED_SPECS on (device, d_head, d_expert, block_m) blacklists other valid (S, H, E, K) shapes.",
+  "fix_example": "Include all kernel specialization dimensions and strides in the failure cache key.",
+  "trap": "Not a bug when the failure depends only on the dimensions included in the key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vllm-project/vllm-omni",
+    "pr_number": 11487,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by david6666666 (Apache-2.0); verbatim comment not stored. Source: https://github.com/vllm-project/vllm-omni/pull/11487#discussion_r4961938747 at vllm_omni/diffusion/models/magi2/layers/cuda/mh_moe.py:1006.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-check-before-delete-toctou-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "check-before-delete-toctou-race",
+  "category": "concurrency",
+  "trigger": "A concurrent swap removes or replaces the target between existence check and delete.",
+  "guard_missing": "Perform atomic delete-if-present or hold the container lock across check and delete.",
+  "root_cause": "Checking key existence before deleting without holding a lock races with concurrent swaps that remove or replace",
+  "example": "Checking map.Has(k) then calling map.Delete(k) without locking races with concurrent map replacement.",
+  "fix_example": "Perform an atomic delete-if-present or hold the container lock across both the existence check and deletion.",
+  "trap": "When the container is thread-local or protected by an outer mutex.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elves/elvish",
+    "pr_number": 1629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xiaq (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/elves/elvish/pull/1629#discussion_r1058304570 at pkg/edit/vars.go:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

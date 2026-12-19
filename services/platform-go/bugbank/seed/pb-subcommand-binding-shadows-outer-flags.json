@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subcommand-binding-shadows-outer-flags",
+  "bank": "production",
+  "language": "Rust",
+  "class": "subcommand-binding-shadows-outer-flags",
+  "category": "api-contract",
+  "trigger": "A subcommand match arm binds a field with the same name as top-level parsed",
+  "guard_missing": "Merging outer options with subcommand options instead of shadowing the outer binding",
+  "root_cause": "Subcommand match arm destructures a field with the same name as top-level options, shadowing and",
+  "example": "Destructuring Interactive { traversal, .. } shadows outer traversal, silently dropping flags passed before the",
+  "fix_example": "Some(Interactive { traversal: sub_trav, .. }) => merge_options(outer_traversal, sub_trav)",
+  "trap": "Top-level flags are intentionally disallowed or rejected by the CLI parser before subcommands.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Byron/dua-cli",
+    "pr_number": 339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Byron/dua-cli/pull/339#discussion_r3425531148 at src/main.rs:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

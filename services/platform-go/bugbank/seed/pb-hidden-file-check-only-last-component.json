@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hidden-file-check-only-last-component",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hidden-file-check-only-last-component",
+  "category": "security",
+  "trigger": "Hidden-file policy checks only final path component, allowing access to files under hidden dirs",
+  "guard_missing": "Check every path component for leading dot rather than only file_name()",
+  "root_cause": "Checking only file_name() for a leading dot misses hidden parent directories like /.git/objects, leaking directory existence.",
+  "example": "Requesting /.git/objects passes file_name() hidden check and returns 308, leaking directory existence",
+  "fix_example": "if path.components().any(|c| c.starts_with('.')) { return NotFound }",
+  "trap": "Policy intentionally restricts only hidden leaf files while allowing hidden parent directories.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "static-web-server/static-web-server",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joseluisq (Apache-2.0); verbatim comment not stored. Source: https://github.com/static-web-server/static-web-server/pull/748#discussion_r4234369615 at src/handler.rs:498.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

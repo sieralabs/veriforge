@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-map-delete-clobbers-newer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-map-delete-clobbers-newer",
+  "category": "concurrency",
+  "trigger": "Async task deletes map entry by key without verifying its own ID",
+  "guard_missing": "Check map.get(key) === taskId before deleting the entry",
+  "root_cause": "Async task deletes map entry by key after await, clobbering a newer task's entry.",
+  "example": "inFlight.delete(key) after await when newer request overwrote inFlight.get(key)",
+  "fix_example": "if (inFlight.get(key) === taskId) { inFlight.delete(key); }",
+  "trap": "Key is unique per invocation or only one request can exist",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "remix-run/react-router",
+    "pr_number": 15365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brophdawg11 (MIT); verbatim comment not stored. Source: https://github.com/remix-run/react-router/pull/15365#discussion_r3706664554 at packages/react-router/lib/router/router.ts:2961.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

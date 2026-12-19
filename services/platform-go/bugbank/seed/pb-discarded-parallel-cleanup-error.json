@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-parallel-cleanup-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-parallel-cleanup-error",
+  "category": "error-handling",
+  "trigger": "Dry-run or cleanup phase runs parallel host operations and discards the aggregated error.",
+  "guard_missing": "Return or log the error from parallel host execution instead of discarding it.",
+  "root_cause": "Discarding the error from parallel host execution silently hides context cancellation and per-host failures.",
+  "example": "Disconnect dry-run calls ParallelEach with blank identifier, silently ignoring cancellation and host errors.",
+  "fix_example": "Return or log the aggregated error from parallel execution instead of discarding it.",
+  "trap": "Not a bug if individual host cleanup failures are intentionally best-effort and logged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/k0sctl",
+    "pr_number": 1152,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/k0sproject/k0sctl/pull/1152#discussion_r3893847899 at phase/disconnect.go:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

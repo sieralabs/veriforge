@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setter-leaves-stale-derived-field",
+  "bank": "production",
+  "language": "Rust",
+  "class": "setter-leaves-stale-derived-field",
+  "category": "data-integrity",
+  "trigger": "A caller replaces a selection field after an earlier call populated a derived companion",
+  "guard_missing": "Clear the derived field whenever the primary selection field is replaced.",
+  "root_cause": "Replacing a selection field without clearing its derived companion field leaves stale metadata that",
+  "example": "with_file_selection overwrites file_selection without resetting seed_rows = None, mismatching subsequent queries.",
+  "fix_example": "fn with_selection(mut self, sel: Sel) -> Self { self.derived = None; self.selection = Some(sel); self",
+  "trap": "The derived field is independent of the replaced field and remains valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "delta-io/delta-rs",
+    "pr_number": 5213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rtyler (Apache-2.0); verbatim comment not stored. Source: https://github.com/delta-io/delta-rs/pull/5213#discussion_r4905997688 at crates/core/src/delta_datafusion/table_provider/next/mod.rs:592.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

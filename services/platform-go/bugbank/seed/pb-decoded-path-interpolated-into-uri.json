@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decoded-path-interpolated-into-uri",
+  "bank": "production",
+  "language": "Python",
+  "class": "decoded-path-interpolated-into-uri",
+  "category": "api-contract",
+  "trigger": "A percent-decoded file path containing # or ? is interpolated into a URI",
+  "guard_missing": "Re-encoding the decoded path with urllib.parse.quote before building the URI",
+  "root_cause": "Interpolating a percent-decoded path containing `#` or `?` into a `file:` URI truncates the path and drops query options.",
+  "example": "f'file:{decoded_path}?{query}' with '#' in decoded_path truncates the path and drops query options",
+  "fix_example": "`uri = f\"file:{quote(decoded_path)}?{query}\"` (re-encode path before URI interpolation).",
+  "trap": "decoded_path is guaranteed not to contain URI delimiter characters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/adk-python",
+    "pr_number": 8010,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/adk-python/pull/8010#discussion_r4507267045 at src/google/adk/cli/service_registry.py:285.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-template-switch-retains-stale-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "template-switch-retains-stale-fields",
+  "category": "ui-state",
+  "trigger": "User switches form templates after entering fields specific to the previous template",
+  "guard_missing": "Template switch handler does not clear or reinitialize fields absent from the new template",
+  "root_cause": "Switching templates merges previous form values without clearing fields absent from the newly selected template.",
+  "example": "Switching from chat to embedding template leaves hidden chat fields in the submitted payload",
+  "fix_example": "Initialize template-specific fields from the new template or clear them when absent on switch.",
+  "trap": "Not a bug when fields are intentionally shared across all templates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astaxie/TokenHub",
+    "pr_number": 452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by astaxie (Apache-2.0); verbatim comment not stored. Source: https://github.com/astaxie/TokenHub/pull/452#discussion_r4902091481 at frontend/features/admin/views/model-create-modal.tsx:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

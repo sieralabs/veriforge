@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scroll-effect-keyed-only-on-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "scroll-effect-keyed-only-on-id",
+  "category": "ui-state",
+  "trigger": "Scroll-into-view effect depends only on active item ID when cycling a single-match list.",
+  "guard_missing": "Effect lacks a monotonic trigger counter to re-fire when the active ID stays unchanged.",
+  "root_cause": "Scroll effect depends only on active item ID, so re-selecting the sole match skips scrolling.",
+  "example": "User scrolls away from the sole search match; pressing Enter keeps index 0, skipping scrollIntoView.",
+  "fix_example": "Increment a monotonic trigger counter on each cycle action and include it in the scroll effect dependencies.",
+  "trap": "Scroll is triggered directly in the event handler rather than an ID-keyed effect.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timwuhaotian/the-pair",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timwuhaotian (Apache-2.0); verbatim comment not stored. Source: https://github.com/timwuhaotian/the-pair/pull/12#discussion_r4302291230 at src/renderer/src/components/PairConsole.tsx:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

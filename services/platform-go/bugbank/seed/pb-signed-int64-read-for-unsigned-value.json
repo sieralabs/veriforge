@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signed-int64-read-for-unsigned-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "signed-int64-read-for-unsigned-value",
+  "category": "api-contract",
+  "trigger": "An unsigned 64-bit value with its sign bit set is decoded using a signed 64-bit reader",
+  "guard_missing": "Use an unsigned 64-bit reader or read high/low 32-bit unsigned parts",
+  "root_cause": "Decoding an unsigned 64-bit BSON timestamp with getBigInt64LE produces negative values when the sign bit is set.",
+  "example": "Decoding a 64-bit timestamp with getBigInt64LE produces negative numbers when the high bit is set",
+  "fix_example": "Read the timestamp as unsigned 32-bit high/low parts or use an unsigned 64-bit reader.",
+  "trap": "Not a bug if the wire format actually specifies a signed 64-bit integer",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb/node-mongodb-native",
+    "pr_number": 5162,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tadjik1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb/node-mongodb-native/pull/5162#discussion_r4872759130 at src/cmap/wire_protocol/on_demand/document.ts:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

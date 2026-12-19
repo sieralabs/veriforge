@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-staged-overwrite-diffs-precommit-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "staged-overwrite-diffs-precommit-state",
+  "category": "data-integrity",
+  "trigger": "Multiple overwrites to same key in builder diff pre-commit state.",
+  "guard_missing": "Track staged in-builder values per key or disallow duplicate overwrites.",
+  "root_cause": "Staged overwrites diff pre-commit storage, leaving stale index entries on repeats.",
+  "example": "Chaining .set(id, a, overwrite).set(id, b, overwrite) stages stale index entries.",
+  "fix_example": "Track staged values per key and diff latest, or reject duplicate overwrites.",
+  "trap": "Builder rejects or deduplicates repeated writes to the same key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oliver-oloughlin/kvdex",
+    "pr_number": 301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oliver-oloughlin/kvdex/pull/301#discussion_r3177198478 at src/core/atomic_builder.ts:526.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

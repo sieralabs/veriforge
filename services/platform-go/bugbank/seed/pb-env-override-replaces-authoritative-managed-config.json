@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-override-replaces-authoritative-managed-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "env-override-replaces-authoritative-managed-config",
+  "category": "security",
+  "trigger": "An unprivileged user sets an environment variable pointing to a custom managed config.",
+  "guard_missing": "Restrict environment overrides of authoritative policy layers to test builds.",
+  "root_cause": "Honoring an environment override lets unprivileged users replace authoritative managed config and bypass locks.",
+  "example": "Setting `FORGE_MANAGED_SETTINGS` lets a user replace org-locked model allowlists.",
+  "fix_example": "Restrict environment overrides of authoritative managed config to test builds, or document as non-authoritative.",
+  "trap": "The managed layer is only a developer default, not a security boundary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 456,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/456#discussion_r3993076669 at forge-core/settings/layers.go:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-codepoint-length-check-misses-utf16-units",
+  "bank": "production",
+  "language": "Go",
+  "class": "codepoint-length-check-misses-utf16-units",
+  "category": "api-contract",
+  "trigger": "Input contains supplementary Unicode characters whose UTF-16 code unit count exceeds the code point count.",
+  "guard_missing": "Validator counts Unicode code points or UTF-8 bytes instead of UTF-16 code units.",
+  "root_cause": "Regex length check counts Unicode code points, accepting strings whose UTF-16 code-unit count exceeds the API limit.",
+  "example": "Regex ^.{1,256}$ accepts 256 chars including emoji, exceeding a 256 UTF-16 unit API limit.",
+  "fix_example": "for _, r := range s { n += utf16.RuneLen(r) }; if n < min || n > max {",
+  "trap": "The target backend or database enforces its character limit in Unicode code points.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/terraform-provider-azurerm",
+    "pr_number": 34141,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wuxu92 (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/terraform-provider-azurerm/pull/34141#discussion_r4881404760 at internal/services/cdn/resources/cdn_frontdoor_firewall_policy/r_schema.go:201.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

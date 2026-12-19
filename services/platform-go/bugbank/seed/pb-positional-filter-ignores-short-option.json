@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positional-filter-ignores-short-option",
+  "bank": "production",
+  "language": "Rust",
+  "class": "positional-filter-ignores-short-option",
+  "category": "api-contract",
+  "trigger": "A CLI parameter has a short flag but no long flag",
+  "guard_missing": "Filter only checks long.is_none() without checking short.is_none()",
+  "root_cause": "Positional parameter filter checks only long.is_none(), misclassifying parameters that have a short flag.",
+  "example": "parameters.filter(|p| p.long.is_none()) treats -v as positional",
+  "fix_example": ".filter_map(|(i, p)| (!p.is_option()).then_some(i))",
+  "trap": "Short-only options are not supported by the parser",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "casey/just",
+    "pr_number": 3028,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (CC0-1.0); verbatim comment not stored. Source: https://github.com/casey/just/pull/3028#discussion_r2649588910 at src/invocation_parser.rs:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

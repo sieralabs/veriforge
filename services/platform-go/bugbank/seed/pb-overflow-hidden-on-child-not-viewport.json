@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overflow-hidden-on-child-not-viewport",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overflow-hidden-on-child-not-viewport",
+  "category": "ui-state",
+  "trigger": "wide or translated child element has overflow-x hidden instead of its container",
+  "guard_missing": "apply overflow-x hidden to the outer viewport container",
+  "root_cause": "Applying `overflow-x: hidden` to the translated wide child clips its children, not the child against its outer viewport.",
+  "example": "overflowX: hidden on translated full-width wrapper fails to clip it to parent container",
+  "fix_example": "Wrap the translated element in a width-constrained viewport container with `overflow-x: hidden` applied to it.",
+  "trap": "Parent viewport container already has `overflow-x: hidden`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "katspaugh/wavesurfer.js",
+    "pr_number": 4377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/katspaugh/wavesurfer.js/pull/4377#discussion_r4164029461 at src/spectrogram-setup.ts:1699.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

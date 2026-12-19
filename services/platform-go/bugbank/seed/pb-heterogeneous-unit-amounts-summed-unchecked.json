@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-heterogeneous-unit-amounts-summed-unchecked",
+  "bank": "production",
+  "language": "Rust",
+  "class": "heterogeneous-unit-amounts-summed-unchecked",
+  "category": "data-integrity",
+  "trigger": "Code sums numeric amounts across items that carry different units into one unitless total.",
+  "guard_missing": "Group totals by unit or reject mismatched units before adding amounts together.",
+  "root_cause": "Summing minted amounts across wallets with different currency units into one unitless Amount produces a meaningless total.",
+  "example": "A repository method sums minted amounts from sat and usd wallets into a single Amount.",
+  "fix_example": "Return per-unit totals in a map or reject heterogeneous wallet units with an error.",
+  "trap": "Not a bug if all items are guaranteed to share the same unit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 2633,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by comwanga (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/2633#discussion_r4962942588 at crates/cdk/src/wallet/wallet_repository.rs:1062.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

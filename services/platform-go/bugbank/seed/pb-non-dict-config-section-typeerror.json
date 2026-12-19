@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-dict-config-section-typeerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-dict-config-section-typeerror",
+  "category": "error-handling",
+  "trigger": "Truthy non-mapping config value passes an or-dict fallback and is checked for membership.",
+  "guard_missing": "No isinstance dict check before membership test on the retrieved config section.",
+  "root_cause": "Truthy non-dict config value bypasses the or-dict fallback and raises TypeError on membership check.",
+  "example": "config.get(\"section\") or {} returns 123; \"key\" not in 123 raises TypeError.",
+  "fix_example": "Check isinstance(section, dict) before testing key membership on the retrieved config section.",
+  "trap": "When schema validation guarantees the config section is always a dictionary or falsy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mandarons/icloud-docker",
+    "pr_number": 529,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mandarons (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/mandarons/icloud-docker/pull/529#discussion_r4097515874 at src/__init__.py:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

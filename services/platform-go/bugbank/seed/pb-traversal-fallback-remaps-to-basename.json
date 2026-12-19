@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-traversal-fallback-remaps-to-basename",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "traversal-fallback-remaps-to-basename",
+  "category": "security",
+  "trigger": "Path traversal check remaps escaping paths to basename or checks startsWith('..').",
+  "guard_missing": "No segment-based traversal check or error rejection prevents basename remapping.",
+  "root_cause": "Prefix-checking '..' and falling back to basename remaps escaping and '..'-prefixed keys.",
+  "example": "Request for '../../secret.txt' reads 'secret.txt', and '..hidden/file.txt' loses its directory prefix.",
+  "fix_example": "Reject paths with a '..' segment or absolute prefix using 400 instead of basename remapping.",
+  "trap": "Caller intentionally flattens all uploaded filenames into one directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-cli",
+    "pr_number": 14915,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sharonyajain (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-cli/pull/14915#discussion_r4945864387 at packages/amplify-storage-simulator/src/server/utils.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

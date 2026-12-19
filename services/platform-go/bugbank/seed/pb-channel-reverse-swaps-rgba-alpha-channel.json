@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-channel-reverse-swaps-rgba-alpha-channel",
+  "bank": "production",
+  "language": "Python",
+  "class": "channel-reverse-swaps-rgba-alpha-channel",
+  "category": "data-integrity",
+  "trigger": "Reversing all channels with [:, :, ::-1] on a 4-channel RGBA/BGRA image",
+  "guard_missing": "Reverse only the first three color channels and preserve the alpha channel at index 3",
+  "root_cause": "Reversing all channels with [:, :, ::-1] on 4-channel RGBA images moves alpha to channel 0 (ABGR) instead of BGRA.",
+  "example": "img[:, :, ::-1] on 4-channel RGBA produces ABGR instead of BGRA",
+  "fix_example": "Reverse only the first three channels (img[:, :, :3] = img[:, :, 2::-1]) or use img[:, :, [2, 1, 0, 3]] for 4-channel images.",
+  "trap": "Not a bug if the 4-channel image format has no alpha or is intentionally reversed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-mmlab/mmcv",
+    "pr_number": 3339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-mmlab/mmcv/pull/3339#discussion_r3889766725 at mmcv/image/io.py:283.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

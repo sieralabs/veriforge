@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-probe-omits-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "subprocess-probe-omits-timeout",
+  "category": "resource-lifecycle",
+  "trigger": "An async helper spawns an external CLI binary without a timeout or kill fallback.",
+  "guard_missing": "Enforce a bounded timeout that kills the child process and resolves or rejects.",
+  "root_cause": "Spawning a child process inside a Promise without a timeout hangs callers forever if the binary stalls.",
+  "example": "Spawning ffmpeg -version in a Promise without a timeout hangs callers if the binary stalls.",
+  "fix_example": "Set a timer that kills the child process and settles the Promise if it does not exit in time.",
+  "trap": "Not a bug if the caller already races the returned promise against an external timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BytePioneer-AI/openclaw-china",
+    "pr_number": 35,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/BytePioneer-AI/openclaw-china/pull/35#discussion_r2768512815 at extensions/wecom-app/src/ffmpeg.ts:7. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/BytePioneer-AI/openclaw-china/pull/35#discussion_r2768512844 at extensions/wecom-app/src/ffmpeg.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-remaining-equality-checks",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-skips-remaining-equality-checks",
+  "category": "api-contract",
+  "trigger": "Loop comparing map or collection entries returns recursive equality result directly on nested",
+  "guard_missing": "Only return false when nested comparison fails; continue loop when nested items are",
+  "root_cause": "Returning a.Equal(b) directly inside a comparison loop exits early when true, skipping remaining elements.",
+  "example": "In map Equal loop, returning a.Equal(b) for nested map ignores remaining keys when true.",
+  "fix_example": "if !a.Equal(b) { return false } inside the loop, and return true after the loop.",
+  "trap": "Not a bug when the map has at most one key",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gohugoio/hugo",
+    "pr_number": 15410,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gohugoio/hugo/pull/15410#discussion_r4168111282 at common/hmaps/params.go:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

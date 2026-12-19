@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-protobuf-any-encodes-raw-bytes",
+  "bank": "production",
+  "language": "Go",
+  "class": "protobuf-any-encodes-raw-bytes",
+  "category": "api-contract",
+  "trigger": "A protobuf Any encoder writes raw scalar bytes into Any.Value instead of a serialized message",
+  "guard_missing": "No protobuf wrapper message marshaling is used when constructing the Any value",
+  "root_cause": "Writing raw string bytes into Any.Value violates protobuf Any serialization and breaks standard unmarshalling.",
+  "example": "Standard Any.UnmarshalTo fails because Value contains raw bytes rather than protobuf wire format",
+  "fix_example": "Marshal a wrapper message such as wrapperspb.StringValue using anypb.New instead of raw bytes.",
+  "trap": "Both producer and consumer use custom non-standard raw byte decoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tochemey/goakt",
+    "pr_number": 1135,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Tochemey/goakt/pull/1135#discussion_r3005193612 at internal/codec/codec.go:463.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

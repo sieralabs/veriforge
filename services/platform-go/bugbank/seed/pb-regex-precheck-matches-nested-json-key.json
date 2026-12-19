@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-precheck-matches-nested-json-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regex-precheck-matches-nested-json-key",
+  "category": "api-contract",
+  "trigger": "Regex pre-filter on raw JSON text matches a field name inside nested objects",
+  "guard_missing": "Anchor to top-level structure or fall back to JSON.parse when multiple matches exist",
+  "root_cause": "Unanchored regex matches a nested object's \"step_index\" before the top-level field, causing valid records to be skipped.",
+  "example": "Regex /\"step_index\":(\\d+)/ matches a nested tool arg before the top-level field.",
+  "fix_example": "Anchor regex to top-level structure or fall back to JSON.parse when multiple matches exist.",
+  "trap": "The key name is guaranteed unique to the top-level schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "liguobao/ds-harness-remote",
+    "pr_number": 851,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dreamfarer-space (MIT); verbatim comment not stored. Source: https://github.com/liguobao/ds-harness-remote/pull/851#discussion_r4860799806 at packages/plugin/src/acp/adapters/antigravity/transcript-watcher.ts:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

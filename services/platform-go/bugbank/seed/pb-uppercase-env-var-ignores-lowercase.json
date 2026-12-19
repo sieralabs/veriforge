@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uppercase-env-var-ignores-lowercase",
+  "bank": "production",
+  "language": "Python",
+  "class": "uppercase-env-var-ignores-lowercase",
+  "category": "api-contract",
+  "trigger": "User configures lowercase no_proxy environment variable instead of uppercase NO_PROXY",
+  "guard_missing": "Check lowercase env var with precedence before falling back to uppercase",
+  "root_cause": "Reading only uppercase NO_PROXY ignores lowercase no_proxy, diverging from standard proxy precedence.",
+  "example": "Reading os.environ.get('NO_PROXY') ignores lowercase no_proxy, diverging from urllib.request.getproxies",
+  "fix_example": "val = os.environ.get(\"no_proxy\") or os.environ.get(\"NO_PROXY\")",
+  "trap": "Only uppercase env vars are supported on the target platform",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "psf/requests",
+    "pr_number": 7068,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hajo-m (Apache-2.0); verbatim comment not stored. Source: https://github.com/psf/requests/pull/7068#discussion_r3940767255 at src/requests/utils.py:926.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

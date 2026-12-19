@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-middleware-path-check-narrower-than-router",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "middleware-path-check-narrower-than-router",
+  "category": "api-contract",
+  "trigger": "Middleware uses exact path equality while router ignores case or trailing slashes.",
+  "guard_missing": "Match the same case-insensitive and optional-trailing-slash pattern as the router.",
+  "root_cause": "Middleware checks exact req.path while Express router matches case-insensitively with optional trailing slashes.",
+  "example": "Middleware checks req.path === /mcp, misrouting /mcp/ and /MCP body-limit parsers.",
+  "fix_example": "Match middleware path with a case-insensitive regex allowing optional trailing slash like router.",
+  "trap": "Strict routing and case-sensitive routing are enabled on the router.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "piotr-agier/google-drive-mcp",
+    "pr_number": 235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotr-agier (MIT); verbatim comment not stored. Source: https://github.com/piotr-agier/google-drive-mcp/pull/235#discussion_r4237361413 at src/index.ts:1370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

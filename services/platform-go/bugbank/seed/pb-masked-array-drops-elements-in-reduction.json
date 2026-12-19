@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-masked-array-drops-elements-in-reduction",
+  "bank": "production",
+  "language": "Python",
+  "class": "masked-array-drops-elements-in-reduction",
+  "category": "api-contract",
+  "trigger": "Passing a numpy.ma.MaskedArray to a function that performs reductions without np.asarray",
+  "guard_missing": "Normalize array input with np.asarray before calling reduction or bounds helpers",
+  "root_cause": "Passing a MaskedArray to reduction helpers without np.asarray() silently drops masked elements instead of treating them as values.",
+  "example": "bounds = _true_bounds(mask)  # silently ignores masked elements if mask is np.ma.MaskedArray",
+  "fix_example": "arr = np.asarray(mask); bounds = _true_bounds(arr)",
+  "trap": "Input is already guaranteed to be a plain ndarray or masked semantics are intended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/supervision",
+    "pr_number": 3327,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/roboflow/supervision/pull/3327#discussion_r4935802008 at src/supervision/detection/shapes/converters.py:1154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

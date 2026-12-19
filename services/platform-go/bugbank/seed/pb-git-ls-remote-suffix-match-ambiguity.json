@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-ls-remote-suffix-match-ambiguity",
+  "bank": "production",
+  "language": "Go",
+  "class": "git-ls-remote-suffix-match-ambiguity",
+  "category": "api-contract",
+  "trigger": "Using first line of git ls-remote output for a bare ref name",
+  "guard_missing": "Filter ls-remote output for exact refs/heads/<ref> or refs/tags/<ref> match",
+  "root_cause": "git ls-remote treats bare refs as suffix patterns, so taking the first line can select the wrong branch.",
+  "example": "Querying ls-remote for main returns refs/heads/feature/main first, selecting the wrong branch.",
+  "fix_example": "Parse all ls-remote lines and match exact refs/heads/<ref> or refs/tags/<ref> instead of taking first line.",
+  "trap": "Not a bug when the caller passes a fully qualified refs/heads/ or refs/tags/ path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "evilmartians/lefthook",
+    "pr_number": 1632,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/evilmartians/lefthook/pull/1632#discussion_r4497145854 at internal/git/wrapper/clone.go:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

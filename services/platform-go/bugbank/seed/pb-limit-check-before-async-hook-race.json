@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-limit-check-before-async-hook-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "limit-check-before-async-hook-race",
+  "category": "concurrency",
+  "trigger": "Concurrent callers pass a run-limit check before a hook/listener, then increment the count later.",
+  "guard_missing": "Atomically check and consume the run slot immediately before execution.",
+  "root_cause": "Run-limit check happens before an async hook while count increments later, allowing concurrent callers to exceed",
+  "example": "Two RunNow calls pass WithLimitedRuns(1) check while blocked in BeforeJobRuns, running twice.",
+  "fix_example": "Atomically check and consume the run slot under lock immediately before execution, aborting if admission fails.",
+  "trap": "Run-limit check and increment happen atomically under the same lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 984,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/984#discussion_r4526651513 at scheduler.go:735.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

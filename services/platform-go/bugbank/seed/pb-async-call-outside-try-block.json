@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-call-outside-try-block",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-call-outside-try-block",
+  "category": "error-handling",
+  "trigger": "Fire-and-forget async function awaits a throwing helper before entering its try-catch block.",
+  "guard_missing": "Move the awaited call inside the try block so rejections are caught.",
+  "root_cause": "Async function awaits a throwing helper before try-catch, causing an unhandled promise rejection.",
+  "example": "Telemetry function awaits resolveApiUrl() before try, causing an unhandled rejection on malformed URLs.",
+  "fix_example": "Move the awaited helper call inside the try block so thrown errors are caught.",
+  "trap": "Awaiting inside the try block or attaching a .catch handler prevents crashes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "VibeDrift/VibeDrift",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by skhan75 (MIT); verbatim comment not stored. Source: https://github.com/VibeDrift/VibeDrift/pull/113#discussion_r3902032642 at src/telemetry/beacon.ts:113.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

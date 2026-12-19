@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-coercion-runs-after-failing-serialization",
+  "bank": "production",
+  "language": "Python",
+  "class": "coercion-runs-after-failing-serialization",
+  "category": "api-contract",
+  "trigger": "Coercing non-serializable fields only after calling a helper that already serializes them.",
+  "guard_missing": "Coercing or normalizing fields before passing the object to the serialization helper.",
+  "root_cause": "Non-serializable fields are coerced only after calling a helper that already runs `json.dumps`, raising `TypeError`.",
+  "example": "Calling node_to_metadata_dict (which runs json.dumps) before coercing datetime metadata fields.",
+  "fix_example": "Coerce non-serializable fields first and pass the normalized copy to the serialization helper.",
+  "trap": "Upstream helper defers serialization or tolerates raw types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RyanCodrai/turbovec",
+    "pr_number": 523,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tq-bot (MIT); verbatim comment not stored. Source: https://github.com/RyanCodrai/turbovec/pull/523#discussion_r3751069383 at turbovec-python/python/turbovec/llama_index.py:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

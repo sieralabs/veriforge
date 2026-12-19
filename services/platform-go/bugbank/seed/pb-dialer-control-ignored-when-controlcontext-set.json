@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dialer-control-ignored-when-controlcontext-set",
+  "bank": "production",
+  "language": "Go",
+  "class": "dialer-control-ignored-when-controlcontext-set",
+  "category": "security",
+  "trigger": "Network guard sets net.Dialer.Control on a caller-supplied dialer with ControlContext.",
+  "guard_missing": "No check or wrapping of existing ControlContext when installing a dialer control hook.",
+  "root_cause": "Setting net.Dialer.Control when ControlContext is non-nil is silently ignored by Go, bypassing IP filtering.",
+  "example": "Go ignores Dialer.Control when ControlContext is non-nil, bypassing private-IP rejection.",
+  "fix_example": "prev := d.ControlContext; d.ControlContext = wrapControl(rejectPrivate, prev)",
+  "trap": "The dialer is freshly constructed internally with ControlContext guaranteed nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gpustack/gguf-parser-go",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gpustack/gguf-parser-go/pull/83#discussion_r4925298791 at util/httpx/transport_options.go:232.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

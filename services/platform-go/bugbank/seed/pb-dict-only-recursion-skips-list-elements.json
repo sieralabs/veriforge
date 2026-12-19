@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-only-recursion-skips-list-elements",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-only-recursion-skips-list-elements",
+  "category": "api-contract",
+  "trigger": "Recursively transforming nested dictionaries while leaving list elements untraversed",
+  "guard_missing": "Recursing into list items as well as dictionary values",
+  "root_cause": "Recursive dictionary transformer only recurses into dict values, skipping nested dictionaries stored inside lists.",
+  "example": "A recursive sanitizer that only checks isinstance(v, dict) misses nested dicts inside a geometries list.",
+  "fix_example": "if isinstance(value, list): return [transform(item) for item in value]",
+  "trap": "Not a bug when the schema guarantees lists never contain nested dictionaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rueckstiess/mtools",
+    "pr_number": 944,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rueckstiess/mtools/pull/944#discussion_r4291653351 at mtools/util/pattern.py:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-orm-filefield-cleared-without-storage-delete",
+  "bank": "production",
+  "language": "Python",
+  "class": "orm-filefield-cleared-without-storage-delete",
+  "category": "resource-lifecycle",
+  "trigger": "Clearing an ORM FileField with an empty string removes only the database reference",
+  "guard_missing": "Delete the underlying file via the storage handle before clearing the field",
+  "root_cause": "Assigning empty string to ORM FileField clears only the DB reference, leaking files in storage.",
+  "example": "Setting self.document = \"\" leaves orphaned sensitive files in object storage",
+  "fix_example": "Delete the underlying file via its storage handle before clearing the field.",
+  "trap": "A retention policy intentionally preserves old files in storage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "python/pythondotorg",
+    "pr_number": 2972,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/python/pythondotorg/pull/2972#discussion_r4068160353 at apps/sponsors/models/contract.py:297.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

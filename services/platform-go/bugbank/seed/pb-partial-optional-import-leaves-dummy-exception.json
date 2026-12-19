@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-optional-import-leaves-dummy-exception",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-optional-import-leaves-dummy-exception",
+  "category": "error-handling",
+  "trigger": "Availability flag is set before importing its exception class in a separate try block.",
+  "guard_missing": "Set the availability flag only after both module and exception class import succeed.",
+  "root_cause": "Setting availability flag true before importing the exception class leaves a dummy exception on version skew.",
+  "example": "Package imports but exception import fails; except blocks catch dummy class and miss real errors.",
+  "fix_example": "Set availability flag only after both the module and its exception class import succeed.",
+  "trap": "The dummy exception is never used in except clauses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/125#discussion_r3324988727 at pydantic_deep/toolsets/liteparse.py:37. Merged near-duplicate pattern: Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/126#discussion_r3324930971 at pydantic_deep/toolsets/liteparse.py:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

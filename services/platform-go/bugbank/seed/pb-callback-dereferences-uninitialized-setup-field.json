@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callback-dereferences-uninitialized-setup-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "callback-dereferences-uninitialized-setup-field",
+  "category": "api-contract",
+  "trigger": "CLI completion or callback handler accesses client field initialized only in main execution path",
+  "guard_missing": "Initialize required client lazily or ensure setup runs before callback",
+  "root_cause": "Completion callback dereferences a client field initialized only in the main command execution path, causing nil",
+  "example": "Shell completion function reads o.client, which is nil because o.Complete() only runs for normal commands.",
+  "fix_example": "Initialize the client lazily inside the callback or ensure setup runs before completion.",
+  "trap": "Callback framework guarantees setup hook runs before completion",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stern/stern",
+    "pr_number": 283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tksm (Apache-2.0); verbatim comment not stored. Source: https://github.com/stern/stern/pull/283#discussion_r1375585374 at cmd/flag_completion.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

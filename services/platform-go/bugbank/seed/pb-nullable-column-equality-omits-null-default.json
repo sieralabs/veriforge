@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-column-equality-omits-null-default",
+  "bank": "production",
+  "language": "Python",
+  "class": "nullable-column-equality-omits-null-default",
+  "category": "data-integrity",
+  "trigger": "A query filters a nullable column by equality against its application-level default value.",
+  "guard_missing": "The filter omits an IS NULL condition when matching the default category.",
+  "root_cause": "Filtering a nullable column by equality against its application default excludes legacy rows where the column is NULL.",
+  "example": "Filtering `WHERE pool_type = 'normal'` drops legacy rows where `pool_type` is NULL.",
+  "fix_example": "Include an IS NULL condition alongside equality when filtering for the application-level default value.",
+  "trap": "Not a bug if the database column is non-nullable with a server-side default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "loLollipop/team-manage-refresh",
+    "pr_number": 147,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/loLollipop/team-manage-refresh/pull/147#discussion_r3077254815 at app/services/team.py:2994. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/loLollipop/team-manage-refresh/pull/145#discussion_r3071106595 at app/services/team.py:3001.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

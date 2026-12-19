@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-replacer-corrupts-structured-string-body",
+  "bank": "production",
+  "language": "Go",
+  "class": "global-replacer-corrupts-structured-string-body",
+  "category": "data-integrity",
+  "trigger": "An unanchored string replacer rewrites a scheme pattern anywhere inside a full DSN.",
+  "guard_missing": "No prefix anchor restricts replacement to the leading scheme and authority.",
+  "root_cause": "Unanchored `strings.NewReplacer` rewrites `://:memory:` anywhere in a DSN, corrupting embedded query parameters.",
+  "example": "Replacing `://:memory:` globally corrupts query parameters like `fallback=duckdb://:memory:` in other DSNs.",
+  "fix_example": "Anchor the rewrite to the leading `scheme://:memory:` prefix instead of replacing globally.",
+  "trap": "Not a bug if the input string contains only the leading scheme.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/runn",
+    "pr_number": 1524,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/runn/pull/1524#discussion_r3995108164 at db.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

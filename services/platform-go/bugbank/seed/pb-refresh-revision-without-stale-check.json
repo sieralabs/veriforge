@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refresh-revision-without-stale-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "refresh-revision-without-stale-check",
+  "category": "data-integrity",
+  "trigger": "Model revision is refreshed from database before saving without comparing against submitted revision.",
+  "guard_missing": "Capture initial revision on form load and reject save if database revision changed.",
+  "root_cause": "Refreshing revision before saving without comparing against submitted revision lets stale forms overwrite concurrent updates.",
+  "example": "Admin form saves stale health fields because save_model refreshes revision without verifying.",
+  "fix_example": "Capture initial revision on form load and reject save if locked database revision changed.",
+  "trap": "Form does not edit fields updated concurrently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GhostManager/Ghostwriter",
+    "pr_number": 1037,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/GhostManager/Ghostwriter/pull/1037#discussion_r4952868961 at ghostwriter/shepherd/admin.py:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

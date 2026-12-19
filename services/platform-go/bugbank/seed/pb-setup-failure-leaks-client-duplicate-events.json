@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setup-failure-leaks-client-duplicate-events",
+  "bank": "production",
+  "language": "Python",
+  "class": "setup-failure-leaks-client-duplicate-events",
+  "category": "resource-lifecycle",
+  "trigger": "Setup failure after starting background client leaves it; retry adds second",
+  "guard_missing": "Register cleanup callback so partial setup failure tears down client",
+  "root_cause": "Setup failure after starting a background client leaves it running; retry attaches duplicate listeners.",
+  "example": "Auth failure leaks MQTT client; after reauth both listeners fire events twice",
+  "fix_example": "try: await setup_rest() except Exception: await client.disconnect(); raise",
+  "trap": "framework guarantees teardown of partial entries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "home-assistant/core",
+    "pr_number": 197846,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by colinsurprenant (Apache-2.0); verbatim comment not stored. Source: https://github.com/home-assistant/core/pull/197846#discussion_r4955799392 at homeassistant/components/yolink/__init__.py:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

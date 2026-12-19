@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullish-coalescing-short-circuits-false",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullish-coalescing-short-circuits-false",
+  "category": "api-contract",
+  "trigger": "A boolean fallback chain uses nullish coalescing instead of logical OR when evaluating an option",
+  "guard_missing": "Logical OR fallback or explicit true check when false should still allow later fallbacks",
+  "root_cause": "Replacing || with ?? causes an explicit false option to short-circuit and skip subsequent fallback clauses.",
+  "example": "Replacing (a ?? b) || c with a ?? b ?? c causes false to skip c",
+  "fix_example": "Keep logical OR for the final fallback clause when false should still allow later defaults.",
+  "trap": "Explicit false is intended to disable the setting and override any subsequent fallback defaults",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TypeScriptToLua/TypeScriptToLua",
+    "pr_number": 1588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Perryvw (MIT); verbatim comment not stored. Source: https://github.com/TypeScriptToLua/TypeScriptToLua/pull/1588#discussion_r1773949337 at src/transformation/context/context.ts:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

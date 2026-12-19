@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lexicographic-string-comparison-for-semver",
+  "bank": "production",
+  "language": "Go",
+  "class": "lexicographic-string-comparison-for-semver",
+  "category": "api-contract",
+  "trigger": "Version strings are compared using lexicographic operators like >= or <",
+  "guard_missing": "Semantic version parsing before comparing major, minor, and patch components",
+  "root_cause": "Comparing semantic version strings lexicographically orders multi-digit numbers like 10 before 9.",
+  "example": "Comparing `v1.9.0 >= v1.10.0` evaluates true because `'9'` is lexicographically greater than `'1'`.",
+  "fix_example": "Parse both version strings into semantic version structs and compare major, minor, patch numbers.",
+  "trap": "Versions are zero-padded fixed-width strings or ISO dates designed for lexicographic sorting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BetterDiscord/Installer",
+    "pr_number": 381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/BetterDiscord/Installer/pull/381#discussion_r2819995893 at app.go:46. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/BetterDiscord/Installer/pull/381#discussion_r2146126343 at app.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unparseable-expiry-treated-as-unexpired",
+  "bank": "production",
+  "language": "Go",
+  "class": "unparseable-expiry-treated-as-unexpired",
+  "category": "error-handling",
+  "trigger": "Expiry check returns false on unparseable timestamp inside a credential retry loop.",
+  "guard_missing": "Treat unparseable expiration timestamps as expired so the loop re-fetches credentials.",
+  "root_cause": "Treating unparseable expiration timestamps as unexpired traps applyWithRetry in infinite retries.",
+  "example": "Malformed expiration makes credentialExpired() return false, trapping applyWithRetry in infinite retries.",
+  "fix_example": "Treat unparseable expiration as expired or bound retries so the loop exits and re-fetches.",
+  "trap": "Unparseable expiration is rejected at parse time before entering the retry loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/alibaba-cloud-csi-driver",
+    "pr_number": 1851,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mowangdk (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/alibaba-cloud-csi-driver/pull/1851#discussion_r4346323624 at pkg/mounter/jwtauth/refresher.go:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

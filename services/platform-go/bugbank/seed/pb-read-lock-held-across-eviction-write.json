@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-lock-held-across-eviction-write",
+  "bank": "production",
+  "language": "Rust",
+  "class": "read-lock-held-across-eviction-write",
+  "category": "concurrency",
+  "trigger": "Holding a collection read lock while calling an operation that acquires write lock",
+  "guard_missing": "Release the read lock before invoking operations that may acquire write lock",
+  "root_cause": "Holding a collection read lock while calling an operation that may acquire its write lock causes deadlock.",
+  "example": "Iterating locked blob catalog during table writing deadlocks when page loading triggers eviction",
+  "fix_example": "Release or collect items under the read lock before invoking operations that may acquire the write lock.",
+  "trap": "When the inner operation cannot acquire write lock or uses reentrant lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "clockworklabs/SpacetimeDB",
+    "pr_number": 6640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshua-spacetime (NOASSERTION); verbatim comment not stored. Source: https://github.com/clockworklabs/SpacetimeDB/pull/6640#discussion_r4758171874 at crates/snapshot/src/lib.rs:930.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

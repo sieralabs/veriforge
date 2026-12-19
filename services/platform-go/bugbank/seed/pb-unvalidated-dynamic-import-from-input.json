@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-dynamic-import-from-input",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-dynamic-import-from-input",
+  "category": "security",
+  "trigger": "Passing user-controlled module names to importlib.import_module() before allowlist validation",
+  "guard_missing": "Resolve against an explicit allowlist of registered classes without arbitrary dynamic imports",
+  "root_cause": "Passing user-controlled topic strings to importlib.import_module() executes arbitrary module-level code and can",
+  "example": "Passing 'venv.__main__:X' in an HTTP body executes __main__ and raises SystemExit, crashing",
+  "fix_example": "Resolve input against an explicit allowlist of registered classes instead of calling",
+  "trap": "When the module name comes from a trusted static registry or config",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EverMind-AI/EverOS",
+    "pr_number": 757,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gloryfromca (Apache-2.0); verbatim comment not stored. Source: https://github.com/EverMind-AI/EverOS/pull/757#discussion_r4953354739 at src/everos/infra/ome/engine.py:455.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

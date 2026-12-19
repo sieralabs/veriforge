@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrong-allowlist-entry-rejects-valid-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "wrong-allowlist-entry-rejects-valid-input",
+  "category": "api-contract",
+  "trigger": "hardcoded allowlist pattern uses incorrect literal that real-world valid values never match",
+  "guard_missing": "verify allowlist entries against canonical spellings of allowed values",
+  "root_cause": "Hardcoded allowlist uses a non-canonical literal that never matches real-world valid inputs, rejecting legitimate values.",
+  "example": "sanitizer allows audio/mp3 though real type is audio/mpeg, so legitimate data URLs are rejected",
+  "fix_example": "const ALLOWED = new Set([\"audio/mpeg\"]); // use canonical MIME type",
+  "trap": "when the nonstandard literal is intentionally what producers actually emit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "twbs/bootstrap",
+    "pr_number": 42806,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/twbs/bootstrap/pull/42806#discussion_r3731429326 at js/src/util/sanitizer.js:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

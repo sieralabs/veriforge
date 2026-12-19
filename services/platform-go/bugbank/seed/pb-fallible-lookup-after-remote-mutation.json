@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallible-lookup-after-remote-mutation",
+  "bank": "production",
+  "language": "Python",
+  "class": "fallible-lookup-after-remote-mutation",
+  "category": "data-integrity",
+  "trigger": "A fallible cache lookup runs after a remote delete succeeds, leaving deleted state cached.",
+  "guard_missing": "Resolve the local cache instance before issuing the remote mutation.",
+  "root_cause": "Running a fallible cache lookup after remote deletion leaves the deleted item cached on failure.",
+  "example": "Calling a network-backed household lookup after DestroyAlarm succeeds leaves the deleted alarm in cache.",
+  "fix_example": "Resolve the local cache instance before issuing the remote delete call.",
+  "trap": "When the lookup is purely in-memory and cannot fail.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SoCo/SoCo",
+    "pr_number": 1041,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pwt (MIT); verbatim comment not stored. Source: https://github.com/SoCo/SoCo/pull/1041#discussion_r4652865255 at soco/alarms.py:495. Merged near-duplicate pattern: Generalized pattern from public PR review comment by pwt (MIT); verbatim comment not stored. Source: https://github.com/SoCo/SoCo/pull/1041#discussion_r4652865251 at soco/alarms.py:473.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unknown-settlement-returns-402-repay",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unknown-settlement-returns-402-repay",
+  "category": "api-contract",
+  "trigger": "Failed settle marks unknown_do_not_repay but returns HTTP 402",
+  "guard_missing": "Return 202 unknown status, never 402, while finality uncertain",
+  "root_cause": "402 instructs x402 clients to pay again although settlement may already exist.",
+  "example": "settle success=false, receipt unknown_do_not_repay, response 402 Payment Required",
+  "fix_example": "return 202 {status: unknown_do_not_repay} and reconcile asynchronously",
+  "trap": "402 returned only when payment provably never settled and retry is safe",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-2e947597eacc0f7af4e2c0bc: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

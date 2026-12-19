@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-controller-overwrites-lease-decision",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-controller-overwrites-lease-decision",
+  "category": "concurrency",
+  "trigger": "Multiple windows watch consent directory; stale controller writes after losing control.",
+  "guard_missing": "Lease-bound authority check so stale controllers cannot overwrite decisions.",
+  "root_cause": "Multiple windows watching one directory let a stale controller overwrite lease decisions.",
+  "example": "Window A loses control but still writes approval over Window B's refusal.",
+  "fix_example": "if (currentLease !== req.lease) return; settleConsent(req.id, decision);",
+  "trap": "Only the lease-holding server process settles requests after verifying lease.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2017#discussion_r4794252792 at src/interactive/manager.ts:1843.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

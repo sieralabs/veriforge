@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-disabled-child-dismiss-blocks-escape-bubbling",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "disabled-child-dismiss-blocks-escape-bubbling",
+  "category": "ui-state",
+  "trigger": "Disabling dismiss handling on a hover-opened child submenu while its parent has dismiss enabled.",
+  "guard_missing": "Keep child dismiss enabled with escapeKey disabled and escapeKey bubbling enabled.",
+  "root_cause": "Disabling dismiss on a hover-opened child submenu prevents Escape bubbling, so parent ignores Escape.",
+  "example": "Pressing Escape while hovering a nested submenu stops propagation without closing any menu.",
+  "fix_example": "Keep child dismiss enabled with `escapeKey` disabled and `bubbles: { escapeKey: true }`.",
+  "trap": "Not a bug if the parent menu also disables dismiss or handles Escape globally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gravity-ui/uikit",
+    "pr_number": 2989,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by korvin89 (MIT); verbatim comment not stored. Source: https://github.com/gravity-ui/uikit/pull/2989#discussion_r4930906564 at src/components/Menu/Menu.tsx:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

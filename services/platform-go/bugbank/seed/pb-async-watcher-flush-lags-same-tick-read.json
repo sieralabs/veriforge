@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-watcher-flush-lags-same-tick-read",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-watcher-flush-lags-same-tick-read",
+  "category": "ui-state",
+  "trigger": "A reactive ref is mutated and dependent state is read synchronously in the same tick",
+  "guard_missing": "Configure the watcher with synchronous flush timing (e.g. flush: 'sync')",
+  "root_cause": "Default async watcher flush defers updating form initial values until next tick, causing same-tick resets to read stale",
+  "example": "watch(modelValue, update) defers until next tick, so resetField() immediately after sees stale state.",
+  "fix_example": "Configure the watcher with `{ flush: 'sync', deep: true }` so dependent state updates immediately.",
+  "trap": "All consumers only read the derived state asynchronously after the next tick.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logaretm/vee-validate",
+    "pr_number": 5137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/logaretm/vee-validate/pull/5137#discussion_r2882122979 at packages/vee-validate/src/useFieldState.ts:174.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

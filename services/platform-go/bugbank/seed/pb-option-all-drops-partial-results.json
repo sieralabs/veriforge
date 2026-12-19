@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-option-all-drops-partial-results",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "option-all-drops-partial-results",
+  "category": "error-handling",
+  "trigger": "Mapping a collection with Option.all discards all valid items when one item fails to map.",
+  "guard_missing": "Filter or preserve successfully mapped items instead of short-circuiting the whole collection.",
+  "root_cause": "Option.all short-circuits to None when one item fails, discarding all other valid mapped items.",
+  "example": "One unmappable signature parameter causes Option.all to return None and drop all valid signatures.",
+  "fix_example": "Filter and keep successfully mapped items instead of short-circuiting the entire collection.",
+  "trap": "When partial results would be invalid or semantically broken.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8702,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by madhur310 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8702#discussion_r4860198175 at packages/aura-typescript-plugin/src/mapping.ts:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

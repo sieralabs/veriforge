@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-query-regex-breaks-on-extra-params",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "query-regex-breaks-on-extra-params",
+  "category": "api-contract",
+  "trigger": "URL regex matches query parameters using repeated alternation that rejects unrecognized parameters.",
+  "guard_missing": "URL query-string parsing or regex tolerance for arbitrary intervening query parameters.",
+  "root_cause": "A repeated alternation regex for query parameters rejects URLs with unrecognized intervening parameters.",
+  "example": "?(season=...|episode=...|&){3,} fails on ?season=1&view=episode&episode=1 because view breaks repetition.",
+  "fix_example": "Match only the path in the regex and parse query parameters with a URL parser.",
+  "trap": "Not a bug when the URL format strictly forbids other query parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trakt-tools/universal-trakt-scrobbler",
+    "pr_number": 488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/trakt-tools/universal-trakt-scrobbler/pull/488#discussion_r3747476559 at src/components/CorrectionDialog.tsx:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

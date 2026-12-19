@@ -6,7 +6,7 @@ services:
     command:
       - sh
       - -c
-      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings
+      - mkdir -p /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users /var/lib/veriforge/eval-dataset/bugbank-index && chown 10001:10001 /var/lib/veriforge/eval-dataset && chown -R 10001:10001 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users /var/lib/veriforge/eval-dataset/bugbank-index && chmod 0700 /var/lib/veriforge/eval-dataset/open-reviews /var/lib/veriforge/eval-dataset/missed-findings /var/lib/veriforge/eval-dataset/bug-reports /var/lib/veriforge/eval-dataset/users /var/lib/veriforge/eval-dataset/bugbank-index
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
     network_mode: none
@@ -44,11 +44,56 @@ services:
       # at the same in-container path so entries survive container restarts
       # and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
+      VERIFORGE_BUG_REPORTS_DIR: "/var/lib/veriforge/eval-dataset/bug-reports"
+      VERIFORGE_USERS_DIR: "/var/lib/veriforge/eval-dataset/users"
       # Production bug-bank retrieval defaults to enabled in the staging/production
       # bundle (override to false in the staging env to disable). The reviewed seed
       # ships embedded in the binary so no host production/ directory is required;
       # on-disk production entries are still read and win on ID collision when present.
       VERIFORGE_BUGBANK_ENABLED: "${VERIFORGE_BUGBANK_ENABLED:-true}"
+      # Optional 0G neural embedding recall layer (default OFF). When disabled,
+      # missing key/index, timed out, or over monthly list-price budget, retrieval
+      # fails open to the local deterministic 384-dim embedder.
+      VERIFORGE_BUGBANK_0G_EMBED_ENABLED: "${VERIFORGE_BUGBANK_0G_EMBED_ENABLED:-false}"
+      VERIFORGE_BUGBANK_0G_BASE_URL: "${VERIFORGE_BUGBANK_0G_BASE_URL:-https://router-api.0g.ai/v1}"
+      VERIFORGE_BUGBANK_0G_EMBED_MODEL: "${VERIFORGE_BUGBANK_0G_EMBED_MODEL:-qwen3-embedding-8b}"
+      VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH: "${VERIFORGE_BUGBANK_0G_EMBED_INDEX_PATH:-}"
+      VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS: "${VERIFORGE_BUGBANK_0G_EMBED_TIMEOUT_MS:-6000}"
+      VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY: "${VERIFORGE_BUGBANK_0G_EMBED_MIN_SIMILARITY:-0.45}"
+      VERIFORGE_BUGBANK_0G_EMBED_TOPK: "${VERIFORGE_BUGBANK_0G_EMBED_TOPK:-50}"
+      VERIFORGE_BUGBANK_0G_AUTO_INDEX: "${VERIFORGE_BUGBANK_0G_AUTO_INDEX:-true}"
+      VERIFORGE_BUGBANK_0G_AUTO_INDEX_TIMEOUT_MS: "${VERIFORGE_BUGBANK_0G_AUTO_INDEX_TIMEOUT_MS:-300000}"
+      VERIFORGE_BUGBANK_0G_AUTO_INDEX_BATCH_TIMEOUT_MS: "${VERIFORGE_BUGBANK_0G_AUTO_INDEX_BATCH_TIMEOUT_MS:-30000}"
+      VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED: "${VERIFORGE_BUGBANK_HYBRID_RERANK_ENABLED:-true}"
+      VERIFORGE_BUGBANK_0G_API_KEY_FILE: "${VERIFORGE_BUGBANK_0G_API_KEY_FILE:-}"
+      VERIFORGE_BUGBANK_0G_API_KEY: "${VERIFORGE_BUGBANK_0G_API_KEY:-}"
+      VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD: "${VERIFORGE_RETRIEVAL_MONTHLY_BUDGET_USD:-5.00}"
+      VERIFORGE_RETRIEVAL_ALERT_RATIO: "${VERIFORGE_RETRIEVAL_ALERT_RATIO:-0.80}"
+      VERIFORGE_RETRIEVAL_COST_LEDGER_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/cost-ledger.json"
+      # Optional cross-encoder reranker stage (default OFF). The default URL
+      # keeps candidate scoring strictly local on internal platform_net; overriding
+      # VERIFORGE_BUGBANK_RERANK_URL to a remote HTTPS endpoint sends minimized
+      # excerpts to that host. Fails open to embedding recall order on error/timeout.
+      VERIFORGE_BUGBANK_RERANK_ENABLED: "${VERIFORGE_BUGBANK_RERANK_ENABLED:-false}"
+      VERIFORGE_BUGBANK_RERANK_URL: "${VERIFORGE_BUGBANK_RERANK_URL:-http://reranker:8092/v1/rerank}"
+      VERIFORGE_BUGBANK_RERANK_MODEL: "${VERIFORGE_BUGBANK_RERANK_MODEL:-qwen3-reranker-0.6b}"
+      VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS: "${VERIFORGE_BUGBANK_RERANK_TIMEOUT_MS:-30000}"
+      VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES: "${VERIFORGE_BUGBANK_RERANK_MAX_CANDIDATES:-50}"
+      VERIFORGE_BUGBANK_RERANK_MIN_SCORE: "${VERIFORGE_BUGBANK_RERANK_MIN_SCORE:-0.05}"
+      VERIFORGE_BUGBANK_RERANK_API_KEY_FILE: "${VERIFORGE_BUGBANK_RERANK_API_KEY_FILE:-}"
+      VERIFORGE_BUGBANK_RERANK_API_KEY: "${VERIFORGE_BUGBANK_RERANK_API_KEY:-}"
+      # Optional 0GM-2.0 cross-session memory recall layer (default OFF).
+      # Zero customer code is ever sent to 0GM-2.0; only allowlisted structural
+      # concept tags and curated Bug Bank pattern classes are queried, under the
+      # shared monthly list-price cost guard.
+      VERIFORGE_BUGBANK_0GM_ENABLED: "${VERIFORGE_BUGBANK_0GM_ENABLED:-false}"
+      VERIFORGE_BUGBANK_0GM_BASE_URL: "${VERIFORGE_BUGBANK_0GM_BASE_URL:-}"
+      VERIFORGE_BUGBANK_0GM_MODEL: "${VERIFORGE_BUGBANK_0GM_MODEL:-0gm-2.0}"
+      VERIFORGE_BUGBANK_0GM_API_KEY_FILE: "${VERIFORGE_BUGBANK_0GM_API_KEY_FILE:-}"
+      VERIFORGE_BUGBANK_0GM_API_KEY: "${VERIFORGE_BUGBANK_0GM_API_KEY:-}"
+      VERIFORGE_BUGBANK_0GM_TIMEOUT_MS: "${VERIFORGE_BUGBANK_0GM_TIMEOUT_MS:-12000}"
+      VERIFORGE_BUGBANK_0GM_MAX_HINTS: "${VERIFORGE_BUGBANK_0GM_MAX_HINTS:-2}"
+      VERIFORGE_BUGBANK_0GM_SYNC_STATE_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/0gm-sync-state.json"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded
@@ -76,6 +121,18 @@ services:
       VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64: "${VERIFORGE_GITHUB_APP_PRIVATE_KEY_B64:-}"
       VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR: "${VERIFORGE_GITHUB_APP_MAX_REVIEWS_PER_HOUR:-20}"
       VERIFORGE_PUBLIC_BASE_URL: "${VERIFORGE_PUBLIC_BASE_URL:-https://veriforge.sieralabs.com}"
+      # Optional GitHub OAuth 2.0 login for isolated per-user dashboards.
+      # Empty defaults keep GitHub sign-in disabled while email/password works.
+      VERIFORGE_GITHUB_OAUTH_CLIENT_ID: "${VERIFORGE_GITHUB_OAUTH_CLIENT_ID:-}"
+      VERIFORGE_GITHUB_OAUTH_CLIENT_SECRET: "${VERIFORGE_GITHUB_OAUTH_CLIENT_SECRET:-}"
+      VERIFORGE_GITHUB_OAUTH_REDIRECT_URI: "${VERIFORGE_GITHUB_OAUTH_REDIRECT_URI:-https://veriforge.sieralabs.com/v1/auth/github/callback}"
+      # Optional Dodo Payments billing checkout, customer portal, and webhooks.
+      # Empty key/product defaults keep staging bootable in manual mode.
+      VERIFORGE_DODO_ENV: "${VERIFORGE_DODO_ENV:-test}"
+      VERIFORGE_DODO_API_KEY: "${VERIFORGE_DODO_API_KEY:-}"
+      VERIFORGE_DODO_WEBHOOK_SECRET: "${VERIFORGE_DODO_WEBHOOK_SECRET:-}"
+      VERIFORGE_DODO_PRODUCT_PRO_ID: "${VERIFORGE_DODO_PRODUCT_PRO_ID:-}"
+      VERIFORGE_DODO_PRODUCT_TEAM_ID: "${VERIFORGE_DODO_PRODUCT_TEAM_ID:-}"
     volumes:
       - "${VERIFORGE_EVAL_DATASET_DIR:-/var/lib/veriforge/eval-dataset}:/var/lib/veriforge/eval-dataset"
       - sandbox_sock:/run/veriforge-sandbox
@@ -225,6 +282,44 @@ services:
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     mem_limit: 256m
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+  reranker:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:b5197d09c3a2c93bd2b8348b4e9c1080975213ed101f3af1b96276f27ab9a30b
+    profiles: ["reranker"]
+    command:
+      - -m
+      - /models/qwen3-reranker-0.6b-q8_0.gguf
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8092"
+      - --reranking
+      - --pooling
+      - rank
+      - --ctx-size
+      - "2048"
+      - --batch-size
+      - "2048"
+      - --ubatch-size
+      - "2048"
+      - -np
+      - "1"
+      - -t
+      - "6"
+      - -fa
+      - "on"
+    volumes:
+      - "${VERIFORGE_MODELS_DIR:-/var/lib/veriforge/models}:/models:ro"
+    expose: ["8092"]
+    # Strictly internal: candidate scoring never leaves the droplet.
+    networks: [platform_net]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    cpus: 6.0
     logging:
       driver: local
       options: {max-size: "10m", max-file: "3"}

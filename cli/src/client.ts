@@ -1,4 +1,5 @@
-import type { OpenReviewResult } from "./types.js";
+import type { RepoContextFile } from "./git.js";
+import type { BugReportCategory, BugReportResult, OpenReviewResult } from "./types.js";
 
 export const DEFAULT_BASE_URL = "https://veriforge.sieralabs.com";
 export const DEFAULT_POLL_INTERVAL_MS = 3_000;
@@ -95,6 +96,8 @@ export class VeriforgeRequestError extends Error {
 export interface SubmitAndPollOptions {
   baseUrl: string;
   diff: string;
+  fullFiles?: RepoContextFile[];
+  contextFiles?: RepoContextFile[];
   mode?: string;
   fetchImpl: typeof fetch;
   pollIntervalMs: number;
@@ -120,6 +123,12 @@ export async function submitAndPoll(options: SubmitAndPollOptions): Promise<Open
   };
   if (options.mode !== undefined) {
     body.mode = options.mode;
+  }
+  if (options.fullFiles && options.fullFiles.length > 0) {
+    body.full_files = options.fullFiles;
+  }
+  if (options.contextFiles && options.contextFiles.length > 0) {
+    body.context_files = options.contextFiles;
   }
 
   let result = await request(options, "/v1/open/reviews", {
@@ -196,11 +205,64 @@ async function readBodyCapped(response: Response, cap: number): Promise<string> 
   return Buffer.concat(chunks).toString("utf8");
 }
 
+export interface SubmitBugReportOptions {
+  baseUrl: string;
+  title: string;
+  description: string;
+  category?: BugReportCategory;
+  reviewId?: string;
+  repo?: string;
+  url?: string;
+  contact?: string;
+  fetchImpl: typeof fetch;
+}
+
+const BUG_REPORT_TIMEOUT_MS = 30_000;
+
+/**
+ * Submits a bug report to POST /v1/open/bug-reports without credentials.
+ */
+export async function submitBugReport(options: SubmitBugReportOptions): Promise<BugReportResult> {
+  const body: Record<string, unknown> = {
+    title: options.title,
+    description: options.description,
+  };
+  if (options.category !== undefined) {
+    body.category = options.category;
+  }
+  if (options.reviewId !== undefined && options.reviewId.trim().length > 0) {
+    body.review_id = options.reviewId.trim();
+  }
+  if (options.repo !== undefined && options.repo.trim().length > 0) {
+    body.repo = options.repo.trim();
+  }
+  if (options.url !== undefined && options.url.trim().length > 0) {
+    body.url = options.url.trim();
+  }
+  if (options.contact !== undefined && options.contact.trim().length > 0) {
+    body.contact = options.contact.trim();
+  }
+  return requestJson<BugReportResult>(options, "/v1/open/bug-reports", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(BUG_REPORT_TIMEOUT_MS),
+  });
+}
+
 async function request(
   options: Pick<SubmitAndPollOptions, "baseUrl" | "fetchImpl">,
   path: string,
   init: RequestInit,
 ): Promise<OpenReviewResult> {
+  return requestJson<OpenReviewResult>(options, path, init);
+}
+
+async function requestJson<T>(
+  options: Pick<SubmitAndPollOptions, "baseUrl" | "fetchImpl">,
+  path: string,
+  init: RequestInit,
+): Promise<T> {
   const url = new URL(path.replace(/^\/+/, ""), `${options.baseUrl}/`);
   const headers = new Headers(init.headers);
   headers.set("accept", "application/json");
@@ -239,7 +301,7 @@ async function request(
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new VeriforgeRequestError(`malformed response from ${path}: expected a JSON object`, response.status);
   }
-  return parsed as OpenReviewResult;
+  return parsed as T;
 }
 
 function apiError(status: number, parsed: unknown, text: string): VeriforgeRequestError {

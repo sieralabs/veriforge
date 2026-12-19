@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oom-fallback-leaves-source-on-gpu",
+  "bank": "production",
+  "language": "Python",
+  "class": "oom-fallback-leaves-source-on-gpu",
+  "category": "error-handling",
+  "trigger": "OOM handler moves target module to CPU and retries, leaving source tensors on GPU.",
+  "guard_missing": "Moving all source input tensors to the fallback device before retrying.",
+  "root_cause": "OOM fallback moves the module to CPU but leaves source tensors on GPU.",
+  "example": "Packing falls back to CPU after OOM, but linear.weight stays on CUDA.",
+  "fix_example": "linear.to(\"cpu\"); self._pack_on_device(linear, ..., device=\"cpu\")",
+  "trap": "Not a bug when source tensors already reside on CPU before retry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intel/auto-round",
+    "pr_number": 2736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/intel/auto-round/pull/2736#discussion_r4908069096 at auto_round/export/formats/autoround/qlinear_fp.py:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

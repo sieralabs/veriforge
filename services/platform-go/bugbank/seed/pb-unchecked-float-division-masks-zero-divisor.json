@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-float-division-masks-zero-divisor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-float-division-masks-zero-divisor",
+  "category": "error-handling",
+  "trigger": "Checked float division wraps raw division in Some without testing for a zero divisor.",
+  "guard_missing": "Explicit zero-divisor check returning None before performing floating-point division.",
+  "root_cause": "Wrapping raw float division in Some returns infinity or NaN instead of None on zero divisor.",
+  "example": "Returning Some(x / y) from checked_divide produces infinity or NaN instead of DivisionByZero.",
+  "fix_example": "if y == 0.0 { None } else { Some(x / y) }",
+  "trap": "Not a bug when IEEE 754 infinity or NaN results are intentionally desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "raviqqe/stak",
+    "pr_number": 3845,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/raviqqe/stak/pull/3845#discussion_r3524187454 at vm/src/value_inner/float62.rs:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

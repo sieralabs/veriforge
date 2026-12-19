@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ending-downstream-stream-drops-passthrough-buffer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ending-downstream-stream-drops-passthrough-buffer",
+  "category": "resource-lifecycle",
+  "trigger": "Upstream PassThrough is piped to a target WriteStream experiencing backpressure",
+  "guard_missing": "Call end() on the upstream PassThrough instead of the downstream target",
+  "root_cause": "Calling end() on the downstream target stream instead of the upstream PassThrough drops buffered data under backpressure.",
+  "example": "Calling target.end() after command exit drops data still buffered in pipe when target applies backpressure.",
+  "fix_example": "Call end() on the upstream PassThrough stream so buffered data flushes before target closes.",
+  "trap": "Target is not fed through an intermediate buffering stream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yarnpkg/berry",
+    "pr_number": 7344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Syogo-Suganoya (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/yarnpkg/berry/pull/7344#discussion_r4652099527 at packages/yarnpkg-shell/sources/index.ts:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

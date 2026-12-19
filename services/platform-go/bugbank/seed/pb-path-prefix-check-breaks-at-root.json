@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-prefix-check-breaks-at-root",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "path-prefix-check-breaks-at-root",
+  "category": "api-contract",
+  "trigger": "Containment check appends a path separator to a root path, doubling the separator.",
+  "guard_missing": "Avoid appending a separator when the normalized root already ends with one.",
+  "root_cause": "Appending a path separator to a filesystem root doubles the separator, making prefix containment checks fail.",
+  "example": "Checking startsWith(root + sep) fails for every file when root is / or C:\\.",
+  "fix_example": "const prefix = root.endsWith(sep) ? root : root + sep; return resolved.startsWith(prefix);",
+  "trap": "Not a bug when root is guaranteed to be a non-root directory path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jamubc/gemini-mcp-tool",
+    "pr_number": 76,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/jamubc/gemini-mcp-tool/pull/76#discussion_r3328472750 at src/utils/geminiExecutor.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

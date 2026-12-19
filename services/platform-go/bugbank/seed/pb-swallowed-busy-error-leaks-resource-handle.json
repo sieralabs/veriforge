@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-busy-error-leaks-resource-handle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "swallowed-busy-error-leaks-resource-handle",
+  "category": "resource-lifecycle",
+  "trigger": "Discarding a transient busy error when closing a resource handle during user-initiated cleanup.",
+  "guard_missing": "Queue or retry failed close requests when the backend is busy.",
+  "root_cause": "Discarding a transient busy error when closing a handle leaks the underlying resource.",
+  "example": "Clearing completed cells while R is busy swallows the close error, leaking the data handle.",
+  "fix_example": "closeHandle(id).catch(err => { if (isBusy(err)) retryQueue.push(id); });",
+  "trap": "Resource handle is automatically reclaimed on the same operation or immediately on idle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 1879,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/1879#discussion_r4732259671 at src/interactive/manager.ts:839.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

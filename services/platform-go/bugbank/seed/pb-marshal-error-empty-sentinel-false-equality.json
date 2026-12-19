@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-marshal-error-empty-sentinel-false-equality",
+  "bank": "production",
+  "language": "Go",
+  "class": "marshal-error-empty-sentinel-false-equality",
+  "category": "error-handling",
+  "trigger": "A canonicalization helper returns an empty string when JSON marshaling fails.",
+  "guard_missing": "Marshal errors are not propagated or distinguished from valid empty output.",
+  "root_cause": "Canonicalization returns empty string on marshal failure, colliding with valid empty output in equality checks.",
+  "example": "Two distinct unmarshalable configs both canonicalize to empty string and compare equal.",
+  "fix_example": "Propagate the marshal error to callers instead of returning an empty sentinel string.",
+  "trap": "Not a bug if all inputs are guaranteed marshalable or errors are surfaced.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/apisix-ingress-controller",
+    "pr_number": 2890,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/apisix-ingress-controller/pull/2890#discussion_r4080724317 at internal/adc/cache/store.go:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

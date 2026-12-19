@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exported-signature-change-breaks-callers",
+  "bank": "production",
+  "language": "Go",
+  "class": "exported-signature-change-breaks-callers",
+  "category": "api-contract",
+  "trigger": "A required parameter is added to an existing exported function or method signature",
+  "guard_missing": "Preserve the original exported signature and add a new options-based or suffixed entry point",
+  "root_cause": "Adding a required parameter to an exported method signature breaks all existing downstream callers.",
+  "example": "Changing exported Request(ctx) to Request(ctx, checkFragmentation) breaks all existing downstream callers",
+  "fix_example": "Preserve the original exported signature and add an options-based or suffixed entry point for new behavior.",
+  "trap": "When the symbol is unexported or in a major breaking release",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moby/buildkit",
+    "pr_number": 7455,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/moby/buildkit/pull/7455#discussion_r4842242144 at util/db/compaction/request.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

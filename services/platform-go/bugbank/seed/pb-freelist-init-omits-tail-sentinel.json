@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-freelist-init-omits-tail-sentinel",
+  "bank": "production",
+  "language": "Rust",
+  "class": "freelist-init-omits-tail-sentinel",
+  "category": "data-integrity",
+  "trigger": "Free-list initialization loop sets every node's `next` to `i + 1` including the last node.",
+  "guard_missing": "Loop over `0..len - 1` and set the final node's `next` to the sentinel.",
+  "root_cause": "Initializing nodes[i].next = i + 1 for all 0..len omits the tail sentinel on the last node.",
+  "example": "Initializing `for i in 0..len { nodes[i].next = i + 1; }` leaves no terminator at `nodes[len - 1]`.",
+  "fix_example": "Loop over 0..len - 1 and set nodes[len - 1].next = SENTINEL.",
+  "trap": "Not a bug if len itself is the sentinel value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-embedded/heapless",
+    "pr_number": 709,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by newAM (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-embedded/heapless/pull/709#discussion_r4555285246 at src/sorted_linked_list.rs:915.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

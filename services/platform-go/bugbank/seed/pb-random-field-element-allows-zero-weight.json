@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-random-field-element-allows-zero-weight",
+  "bank": "production",
+  "language": "Rust",
+  "class": "random-field-element-allows-zero-weight",
+  "category": "security",
+  "trigger": "Random batch verification weights are sampled uniformly from a finite field without excluding zero.",
+  "guard_missing": "Looping or rejecting zero weights so the sampled scalar is strictly nonzero.",
+  "root_cause": "`Field::random` can return zero, violating the batch verification requirement for nonzero weights.",
+  "example": "Sampling zero via Field::random lets an invalid proof pass batch verification.",
+  "fix_example": "Loop sampling `Field::random(&mut rng)` until `!z.is_zero()`, or reject zero.",
+  "trap": "Not a bug when the protocol explicitly permits zero-valued random scalars.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zkcrypto/bellman",
+    "pr_number": 59,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by str4d (NOASSERTION); verbatim comment not stored. Source: https://github.com/zkcrypto/bellman/pull/59#discussion_r569020447 at src/groth16/verifier/batch.rs:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

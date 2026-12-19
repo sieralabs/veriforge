@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-deep-clones-parent-into-cache",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loop-deep-clones-parent-into-cache",
+  "category": "resource-lifecycle",
+  "trigger": "Caching each child item by deep-cloning its shared parent file causes quadratic memory growth.",
+  "guard_missing": "No shared reference or in-place cache entry update instead of cloning the whole parent.",
+  "root_cause": "Caching each child item by deep-cloning its shared parent file causes quadratic memory growth.",
+  "example": "Deep-cloning `__file` for every preset in a loop exhausts `Map` size on large files.",
+  "fix_example": "Update the existing cache entries in place instead of deep-cloning the parent file per item.",
+  "trap": "When each child requires an isolated mutable copy and input counts are strictly bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-cmake-tools",
+    "pr_number": 5125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hanniavalera (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-cmake-tools/pull/5125#discussion_r4949745704 at src/presets/presetsParser.ts:733.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

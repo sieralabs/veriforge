@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-length-mismatch-guard-skips-partial-masking",
+  "bank": "production",
+  "language": "Rust",
+  "class": "length-mismatch-guard-skips-partial-masking",
+  "category": "api-contract",
+  "trigger": "Two bytecodes legitimately differ in trailing metadata length during partial comparison",
+  "guard_missing": "Iterate up to min(a.len(), b.len()) instead of returning early on length inequality",
+  "root_cause": "Early return on bytecode length inequality skips masking link slots when trailing metadata lengths legitimately differ, causing false mismatch.",
+  "example": "if a.len() != b.len() { return; } skips masking link slots, causing false BytecodeMismatch",
+  "fix_example": "for i in (0..min(a.len(), b.len())).step_by(32) { ... }",
+  "trap": "Bytecode lengths must match exactly for any valid comparison",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matter-labs/zksync-era",
+    "pr_number": 4888,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deniallugo-ml (Apache-2.0); verbatim comment not stored. Source: https://github.com/matter-labs/zksync-era/pull/4888#discussion_r3588001628 at core/lib/types/src/contract_verification/api.rs:376.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

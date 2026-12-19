@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defaulted-category-misses-null-in-delete",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "defaulted-category-misses-null-in-delete",
+  "category": "data-integrity",
+  "trigger": "In-memory grouping maps null fields to a default string, but deletion filters by string.",
+  "guard_missing": "Delete query omits matching null values when targeting the default category string.",
+  "root_cause": "In-memory grouping maps null category to default string, but delete query only matches that string.",
+  "example": "Null category groups as 'general', but deleteMany filters category='general', leaving null rows.",
+  "fix_example": "where: { projectId, OR: target === 'general' ? [{ category: 'general' }, { category: null }] : [{ category: target }] }",
+  "trap": "The database column is non-nullable and never stores null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FullAgent/fulling",
+    "pr_number": 71,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/FullAgent/fulling/pull/71#discussion_r2513057830 at app/api/projects/[id]/environment/route.ts:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-query-deadline-excludes-auth-time",
+  "bank": "production",
+  "language": "Go",
+  "class": "query-deadline-excludes-auth-time",
+  "category": "concurrency",
+  "trigger": "Slow authentication consumes server write timeout before inner query deadline starts",
+  "guard_missing": "Wrap authentication middleware inside the query deadline middleware",
+  "root_cause": "Starting the query deadline inside auth middleware lets slow authentication consume the write",
+  "example": "withAuth(authHandler, withQueryDeadline(handler)) starts the deadline after auth, exceeding the HTTP write timeout.",
+  "fix_example": "withQueryDeadline(withAuth(authHandler, handler)) so authentication consumes the same query deadline budget.",
+  "trap": "When auth is trivial or the deadline intentionally covers only post-auth execution",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "weaviate/weaviate",
+    "pr_number": 14300,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/weaviate/weaviate/pull/14300#discussion_r4930729438 at adapters/handlers/grpc/grpcweb/server.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rollback-reads-unexpired-optimistic-target",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "rollback-reads-unexpired-optimistic-target",
+  "category": "ui-state",
+  "trigger": "A failed write rollback reads from a getter that returns an active optimistic target timer.",
+  "guard_missing": "Clear the optimistic target timer on write failure before invoking the state rollback.",
+  "root_cause": "Rollback reads from a getter that returns an active optimistic target timer instead of reported state.",
+  "example": "When an async device command rejects, rollback reads the cached target instead of the reported state.",
+  "fix_example": "Clear the optimistic target timer on write failure before invoking the state rollback.",
+  "trap": "Not a bug when the optimistic target is cleared before rollback or never cached.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dgreif/ring",
+    "pr_number": 1930,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dgreif (MIT); verbatim comment not stored. Source: https://github.com/dgreif/ring/pull/1930#discussion_r4900275270 at packages/homebridge-ring/base-data-accessory.ts:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

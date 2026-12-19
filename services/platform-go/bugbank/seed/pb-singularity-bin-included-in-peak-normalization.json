@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-singularity-bin-included-in-peak-normalization",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "singularity-bin-included-in-peak-normalization",
+  "category": "data-integrity",
+  "trigger": "Negative pre-emphasis boosts the 0 Hz DC bin via a log2 guard, inflating framePeak",
+  "guard_missing": "Exclude the synthetic DC singularity bin when computing the compression frame peak",
+  "root_cause": "Including the synthetic +3069 dB 0 Hz DC singularity bin in framePeak causes compression to attenuate all real",
+  "example": "Including the +3069 dB 0 Hz bin in framePeak causes dynamic compression to attenuate all real frequencies to zero.",
+  "fix_example": "Exclude or clamp the 0 Hz DC bin before computing the frame peak for dynamic compression.",
+  "trap": "The DC bin is excluded or clamped before finding the frame peak",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "katspaugh/wavesurfer.js",
+    "pr_number": 4370,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by katspaugh (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/katspaugh/wavesurfer.js/pull/4370#discussion_r4092848911 at src/spectrogram-render-utils.ts:341.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

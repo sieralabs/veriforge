@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-tuple-dereference-on-signature",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-tuple-dereference-on-signature",
+  "category": "api-contract",
+  "trigger": "A signature object has a nil parameter or result tuple and its length is queried.",
+  "guard_missing": "Check that the tuple returned by Params or Results is non-nil before calling Len.",
+  "root_cause": "Calling Len on signature Params or Results without nil checks panics when either tuple is nil.",
+  "example": "Calling signature.Params().Len() directly panics when a constructed signature has a nil parameter tuple.",
+  "fix_example": "if p := sig.Params(); p != nil && p.Len() != 0 { ... }",
+  "trap": "Not a bug if the signature constructor guarantees non-nil parameter and result tuples.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "s4wave/goscript",
+    "pr_number": 183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/s4wave/goscript/pull/183#discussion_r3960850864 at compiler/lowering.go:3198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

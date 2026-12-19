@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-integer-multiplication-overflows-before-widening",
+  "bank": "production",
+  "language": "Rust",
+  "class": "narrow-integer-multiplication-overflows-before-widening",
+  "category": "data-integrity",
+  "trigger": "Multiplying a narrow integer like u8 by large constants before casting to a wider type.",
+  "guard_missing": "Cast the narrow operand to the wider target integer type before performing multiplication.",
+  "root_cause": "Multiplying a narrow u8 integer by large constants before casting to a wider type overflows and panics.",
+  "example": "Computing seconds from a u8 days parameter via days * 24 * 60 * 60 overflows u8 and panics.",
+  "fix_example": "let seconds = (days as i64) * 24 * 60 * 60;",
+  "trap": "Not a bug when the product is guaranteed to fit within the narrow integer range.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "metaplex-foundation/sugar",
+    "pr_number": 345,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by febo (Apache-2.0); verbatim comment not stored. Source: https://github.com/metaplex-foundation/sugar/pull/345#discussion_r970941156 at src/freeze/enable.rs:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-vs-strict-flag-check-mismatch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthy-vs-strict-flag-check-mismatch",
+  "category": "api-contract",
+  "trigger": "Two coupled branches check the same string flag with truthiness and strict equality",
+  "guard_missing": "Normalizing the flag to a single boolean before both checks",
+  "root_cause": "Coupled branches check the same env flag with truthiness versus `=== 'true'`, diverging on values like `1` or `false`.",
+  "example": "Module format checks env.ESM truthiness while import plugin checks env.ESM === 'true', diverging on ESM=1.",
+  "fix_example": "const isEsm = process.env.ESM === 'true';",
+  "trap": "When the environment variable is guaranteed to only ever be 'true' or unset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "airbnb/visx",
+    "pr_number": 1991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/airbnb/visx/pull/1991#discussion_r3073942437 at babel.config.js:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

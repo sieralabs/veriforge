@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-snapshot-ignores-model-edits",
+  "bank": "production",
+  "language": "Python",
+  "class": "raw-snapshot-ignores-model-edits",
+  "category": "data-integrity",
+  "trigger": "Configuration application reads a retained raw file snapshot instead of the mutated model.",
+  "guard_missing": "Reconcile caller edits on the typed model with the retained key-presence snapshot.",
+  "root_cause": "Configuration application reads retained raw file snapshot instead of mutated model, ignoring caller edits.",
+  "example": "Caller loads config, modifies a field, applies it, but old file values persist.",
+  "fix_example": "Reconcile current model values with retained key-presence snapshot instead of reading only raw snapshot.",
+  "trap": "Not a bug when the model is immutable or consumers only read the snapshot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-python",
+    "pr_number": 5486,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-python/pull/5486#discussion_r4911007930 at opentelemetry-configuration/src/opentelemetry/configuration/_sdk.py:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deadline-check-misses-os-deadline-exceeded",
+  "bank": "production",
+  "language": "Go",
+  "class": "deadline-check-misses-os-deadline-exceeded",
+  "category": "error-handling",
+  "trigger": "I/O read times out with os.ErrDeadlineExceeded instead of context.DeadlineExceeded",
+  "guard_missing": "Check os.ErrDeadlineExceeded alongside context.DeadlineExceeded in timeout handling",
+  "root_cause": "Checking only context.DeadlineExceeded misses os.ErrDeadlineExceeded, skipping timeout recording",
+  "example": "Checking only context.DeadlineExceeded leaves probe timeout unset on socket timeout",
+  "fix_example": "Check errors.Is for both context.DeadlineExceeded and os.ErrDeadlineExceeded in the timeout branch",
+  "trap": "Underlying I/O call already wraps context.DeadlineExceeded",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "superfly/flyctl",
+    "pr_number": 6046,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/superfly/flyctl/pull/6046#discussion_r4900661458 at wg/tunnel.go:610.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

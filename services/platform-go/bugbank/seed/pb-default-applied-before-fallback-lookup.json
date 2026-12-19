@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-applied-before-fallback-lookup",
+  "bank": "production",
+  "language": "Go",
+  "class": "default-applied-before-fallback-lookup",
+  "category": "api-contract",
+  "trigger": "A primary lookup applies a default value and marks the result as existing before",
+  "guard_missing": "Check fallback keys before applying the default value or track whether a default was",
+  "root_cause": "Primary lookup applies default value and sets exists=true, skipping legacy fallback key lookup.",
+  "example": "A config loader checks primary key with default, sees exists=true, and skips legacy fallback",
+  "fix_example": "Resolve primary and legacy fallback keys before applying default value, tracking whether default was",
+  "trap": "Not a bug when the primary key's default is intentionally higher precedence than fallback keys.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 446,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/446#discussion_r4728716966 at env.go:640.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

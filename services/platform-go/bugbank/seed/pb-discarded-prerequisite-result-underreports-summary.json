@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-prerequisite-result-underreports-summary",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-prerequisite-result-underreports-summary",
+  "category": "data-integrity",
+  "trigger": "Prerequisite stage execution discards its result struct instead of merging into summary.",
+  "guard_missing": "No accumulation of prerequisite stage results into the final result.",
+  "root_cause": "Discarding TransformResult from running prerequisite stages omits their writes from the final summary.",
+  "example": "Ignoring TransformResult from running missing earlier stages omits their writes from the summary.",
+  "fix_example": "Capture and merge each prerequisite stage's TransformResult into the accumulated final result.",
+  "trap": "Not a bug if prerequisite stages are intentionally excluded from the summary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "migtools/crane",
+    "pr_number": 1184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by msajidmansoori12 (Apache-2.0); verbatim comment not stored. Source: https://github.com/migtools/crane/pull/1184#discussion_r4962368086 at cmd/transform/transform.go:647.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

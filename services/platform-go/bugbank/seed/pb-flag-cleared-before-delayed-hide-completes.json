@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flag-cleared-before-delayed-hide-completes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "flag-cleared-before-delayed-hide-completes",
+  "category": "ui-state",
+  "trigger": "Control flag is cleared immediately when scheduling delayed hide, leaving a race window",
+  "guard_missing": "Clear control flag only when delayed hide callback actually executes",
+  "root_cause": "External-control flag is cleared immediately when scheduling delayed hide, leaving a race window before hiding.",
+  "example": "Tooltip clears external-control flag before hideDelay expires, allowing mousemove to re-trigger fallback",
+  "fix_example": "Clear the external-control flag inside the delayed hide callback when the hide actually executes.",
+  "trap": "Immediate flag clearing is intended to let new interactions cancel pending hide.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "f5/unovis",
+    "pr_number": 898,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lee00678 (Apache-2.0); verbatim comment not stored. Source: https://github.com/f5/unovis/pull/898#discussion_r3907956777 at packages/ts/src/components/tooltip/index.ts:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

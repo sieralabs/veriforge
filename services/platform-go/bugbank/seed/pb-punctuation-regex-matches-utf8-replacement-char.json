@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-punctuation-regex-matches-utf8-replacement-char",
+  "bank": "production",
+  "language": "Python",
+  "class": "punctuation-regex-matches-utf8-replacement-char",
+  "category": "api-contract",
+  "trigger": "classifying per-token decoded text with a non-word regex when byte-split tokens",
+  "guard_missing": "exclude U+FFFD replacement characters or decode full token sequences before regex",
+  "root_cause": "Decoding byte-split tokens individually yields U+FFFD, which a non-word punctuation regex misclassifies",
+  "example": "A ^[^\\w\\s]+$ punctuation regex matches U+FFFD from individually decoded byte-level BPE tokens",
+  "fix_example": "Exclude U+FFFD from punctuation classification or decode full token sequences before applying",
+  "trap": "When tokens are guaranteed to be valid complete characters before classification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelscope/FunASR",
+    "pr_number": 3703,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by LauraGPT (MIT); verbatim comment not stored. Source: https://github.com/modelscope/FunASR/pull/3703#discussion_r3996382788 at funasr/models/fun_asr_nano/tools/utils.py:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

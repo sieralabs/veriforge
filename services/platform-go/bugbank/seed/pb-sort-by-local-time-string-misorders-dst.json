@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sort-by-local-time-string-misorders-dst",
+  "bank": "production",
+  "language": "Python",
+  "class": "sort-by-local-time-string-misorders-dst",
+  "category": "data-integrity",
+  "trigger": "Events are sorted by a second-truncated local-time string instead of a numeric timestamp",
+  "guard_missing": "Sort by monotonic or UTC epoch timestamp rather than formatted local time",
+  "root_cause": "Sorting by second-truncated local-time string misorders events during DST fall-back when formatted times repeat.",
+  "example": "During DST fall-back, repeated local-time strings sort later replies before earlier ones",
+  "fix_example": "Sort using numeric epoch timestamp `float(ts)` instead of the formatted local-time string.",
+  "trap": "Not a bug when timestamps are already formatted in UTC with sub-second precision.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hfaran/slack-export-viewer",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hfaran (MIT); verbatim comment not stored. Source: https://github.com/hfaran/slack-export-viewer/pull/253#discussion_r4309474940 at slackviewer/reader.py:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

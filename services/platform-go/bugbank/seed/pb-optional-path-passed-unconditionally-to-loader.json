@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-path-passed-unconditionally-to-loader",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-path-passed-unconditionally-to-loader",
+  "category": "api-contract",
+  "trigger": "Optional file path config is passed to a file loader without checking if empty.",
+  "guard_missing": "Skip file loading when the optional path string is empty.",
+  "root_cause": "Passing an unguarded optional file path to a loader attempts to read an empty path and fails startup.",
+  "example": "Calling InitUserDeviceRuleSet(config.UserDeviceRulePath, log) when UserDeviceRulePath is empty fails startup.",
+  "fix_example": "Check that the optional path string is non-empty before invoking the file loader.",
+  "trap": "Not a bug when the config field is required and validated before initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kentik/ktranslate",
+    "pr_number": 939,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kentik/ktranslate/pull/939#discussion_r4055082797 at pkg/cat/kkc.go:252.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

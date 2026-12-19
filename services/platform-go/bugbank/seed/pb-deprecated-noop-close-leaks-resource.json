@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deprecated-noop-close-leaks-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "deprecated-noop-close-leaks-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Deprecated wrapper discards underlying client and turns Close into a no-op",
+  "guard_missing": "No delegation of Close to the underlying client before removing wrapper logic",
+  "root_cause": "Removing the client field from a deprecated exported wrapper turns Close into a no-op, leaking connections.",
+  "example": "A deprecated connection wrapper drops its client field, leaking transports for legacy callers",
+  "fix_example": "Retain the client field on the deprecated wrapper and delegate Close to it.",
+  "trap": "Not a bug if the wrapper is unexported and all callers were migrated first.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "taosdata/driver-go",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/taosdata/driver-go/pull/365#discussion_r2973663847 at ws/stmt/wsconn.go:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

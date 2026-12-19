@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutation-observer-stale-ancestor-chain",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mutation-observer-stale-ancestor-chain",
+  "category": "ui-state",
+  "trigger": "External target element is replaced under a different parent while observer",
+  "guard_missing": "Re-subscribing MutationObserver to the new element's ancestor chain when the target",
+  "root_cause": "Attaching MutationObserver to ancestors once misses updates when the target element is reparented or replaced.",
+  "example": "useEffect attaches MutationObserver to ref.current ancestors once; replacing ref.current under another",
+  "fix_example": "Re-subscribe MutationObserver to the new element's ancestor chain when the target ref changes.",
+  "trap": "Target element is mounted once and never reparented or replaced.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "primer/react",
+    "pr_number": 9131,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9131#discussion_r4937653691 at packages/react/src/ActionMenu/ActionMenu.tsx:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

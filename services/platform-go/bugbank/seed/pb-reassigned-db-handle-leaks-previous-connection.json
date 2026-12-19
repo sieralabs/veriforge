@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reassigned-db-handle-leaks-previous-connection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reassigned-db-handle-leaks-previous-connection",
+  "category": "resource-lifecycle",
+  "trigger": "Re-initialization or reset reassigns the database handle field without closing the old one",
+  "guard_missing": "Closing the existing database handle before overwriting the field",
+  "root_cause": "Reassigning the database handle on reset without closing the previous instance leaks a file descriptor.",
+  "example": "Calling reset() creates a new SQLite handle and overwrites this.db, leaking a file descriptor each time.",
+  "fix_example": "if (this.db) await this.db.close(); before reassigning the handle.",
+  "trap": "The previous handle is guaranteed to be null or already closed before reassignment",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mem0ai/mem0",
+    "pr_number": 5720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by blazingretinol (Apache-2.0); verbatim comment not stored. Source: https://github.com/mem0ai/mem0/pull/5720#discussion_r4102724782 at mem0-ts/src/oss/src/memory/index.ts:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

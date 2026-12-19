@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-build-tag-excludes-runtime-registration",
+  "bank": "production",
+  "language": "Go",
+  "class": "build-tag-excludes-runtime-registration",
+  "category": "api-contract",
+  "trigger": "file containing package init or defaults registration given restrictive build tag",
+  "guard_missing": "no check that registered validators/defaults exist in normal builds",
+  "root_cause": "Restrictive build tags on a registration file exclude init() from normal builds, leaving required validators nil.",
+  "example": "build-tagged runtime file leaves generated validators nil, panicking at first use",
+  "fix_example": "Remove the restrictive //go:build tag from the registration file or add a startup non-nil check.",
+  "trap": "nothing outside the tagged build references the registered symbols",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4500#discussion_r3269853611 at entc/integration/gremlin/ent/runtime.go:3.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

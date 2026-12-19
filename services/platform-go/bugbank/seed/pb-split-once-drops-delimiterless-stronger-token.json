@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-once-drops-delimiterless-stronger-token",
+  "bank": "production",
+  "language": "Rust",
+  "class": "split-once-drops-delimiterless-stronger-token",
+  "category": "security",
+  "trigger": "Parsing integrity tokens with split_once(?) drops recognized algorithms without a digest",
+  "guard_missing": "Retaining recognized algorithm tokens with an empty digest",
+  "root_cause": "Splitting tokens with split_once('-')? drops delimiterless stronger algorithm names, letting a weaker valid hash pass instead of",
+  "example": "A security header parser drops tokens lacking a separator, letting a weaker valid hash pass.",
+  "fix_example": "let (alg, digest) = item.split_once('-').unwrap_or((item, \"\")); to retain recognized algorithms with empty digests.",
+  "trap": "When tokens without a separator are invalid syntax to be ignored",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Y2Z/monolith",
+    "pr_number": 575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (0BSD); verbatim comment not stored. Source: https://github.com/Y2Z/monolith/pull/575#discussion_r4872472215 at src/html.rs:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

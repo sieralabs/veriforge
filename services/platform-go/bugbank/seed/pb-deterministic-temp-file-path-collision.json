@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deterministic-temp-file-path-collision",
+  "bank": "production",
+  "language": "Go",
+  "class": "deterministic-temp-file-path-collision",
+  "category": "concurrency",
+  "trigger": "Concurrent runs or different users stage files to a fixed path in shared temp",
+  "guard_missing": "Create a unique private temp directory with os.MkdirTemp per invocation",
+  "root_cause": "Staging files to a deterministic path in shared temp causes concurrent runs to race and cross-user runs to fail.",
+  "example": "Staging a file to a fixed name in /tmp fails with EPERM across users or races concurrently",
+  "fix_example": "Create a private temp directory with MkdirTemp per invocation and return an explicit cleanup function.",
+  "trap": "Only a single user and single process ever access the staged file",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wormhole-foundation/wormhole",
+    "pr_number": 5054,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by evan-gray (NOASSERTION); verbatim comment not stored. Source: https://github.com/wormhole-foundation/wormhole/pull/5054#discussion_r4771044810 at node/hack/devkey/devkey.go:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

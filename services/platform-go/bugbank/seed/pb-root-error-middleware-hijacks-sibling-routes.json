@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-root-error-middleware-hijacks-sibling-routes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "root-error-middleware-hijacks-sibling-routes",
+  "category": "api-contract",
+  "trigger": "Protocol-specific error-handling middleware is mounted at app root instead of its sub-router.",
+  "guard_missing": "Scoping the error-handling middleware to its dedicated route prefix.",
+  "root_cause": "Mounting a JSON-RPC error handler at root intercepts body-parser errors from unrelated OAuth routes.",
+  "example": "A root JSON-RPC error handler catches OAuth `/token` 413 errors and emits JSON-RPC.",
+  "fix_example": "Mount protocol-specific error-handling middleware on its dedicated route prefix instead of app root.",
+  "trap": "An error handler intentionally shared across all routes with uniform formatting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "piotr-agier/google-drive-mcp",
+    "pr_number": 232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotr-agier (MIT); verbatim comment not stored. Source: https://github.com/piotr-agier/google-drive-mcp/pull/232#discussion_r4203395775 at src/index.ts:1652.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "protocol-spec"
+    ]
+  }
+}

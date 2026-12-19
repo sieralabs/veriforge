@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-denylist-host-validation-allows-ips",
+  "bank": "production",
+  "language": "Go",
+  "class": "denylist-host-validation-allows-ips",
+  "category": "security",
+  "trigger": "Host allowlist entry contains an IP literal, port, or empty string",
+  "guard_missing": "Validate each entry as a plain DNS hostname and reject IPs, ports, and empty strings",
+  "root_cause": "Denylisting only `*`, `/`, and spaces lets IP literals, ports, and empty strings bypass hostname validation into the egress allowlist.",
+  "example": "Denylisting only *, /, and space lets 169.254.169.254 or host:8080 into egress allowlist",
+  "fix_example": "Validate each entry as a plain DNS hostname and reject `net.ParseIP` matches, ports, and empty strings.",
+  "trap": "When IP literals or host:port pairs are intentionally permitted by the allowlist",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digitalocean/doctl",
+    "pr_number": 2068,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sdharavath (Apache-2.0); verbatim comment not stored. Source: https://github.com/digitalocean/doctl/pull/2068#discussion_r4626893804 at commands/agent_marketplace_core.go:963.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

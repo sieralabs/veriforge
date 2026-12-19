@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-exit-mapped-to-generic-one",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "signal-exit-mapped-to-generic-one",
+  "category": "error-handling",
+  "trigger": "A CLI wrapper exits with code 1 when the child process terminates by signal.",
+  "guard_missing": "Exit with 128 plus the signal number when status is null and signal is set.",
+  "root_cause": "Exiting with status ?? 1 when a child is killed by a signal discards the signal exit code.",
+  "example": "An OOM-killed child process with status null exits 1 instead of 137, hiding OOM.",
+  "fix_example": "Exit with 128 plus os.constants.signals[result.signal] when result.signal is set instead of falling back to 1.",
+  "trap": "The wrapper intentionally normalizes all non-zero and signaled exits to code 1.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bruits/sampo",
+    "pr_number": 329,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by goulvenclech (MIT); verbatim comment not stored. Source: https://github.com/bruits/sampo/pull/329#discussion_r4035455220 at packages/sampo/bin/sampo.js:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

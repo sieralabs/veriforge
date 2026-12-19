@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cloud-api-omits-parsed-account-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "cloud-api-omits-parsed-account-id",
+  "category": "api-contract",
+  "trigger": "A cloud registry helper parses region but discards the 12-digit account ID",
+  "guard_missing": "Preserve parsed account ID and pass RegistryId to DescribeImages and BatchDeleteImage",
+  "root_cause": "Discarding the parsed account ID and omitting RegistryId causes cloud API calls to default to the caller's own account.",
+  "example": "Omitting RegistryId defaults ECR API calls to caller account, breaking cross-account image deletion",
+  "fix_example": "Preserve the parsed account ID and pass it as RegistryId in both describe and delete API requests.",
+  "trap": "When all images reside exclusively in the caller's own AWS account",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tsuru/tsuru",
+    "pr_number": 2914,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/tsuru/tsuru/pull/2914#discussion_r3972824274 at registry/registry.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

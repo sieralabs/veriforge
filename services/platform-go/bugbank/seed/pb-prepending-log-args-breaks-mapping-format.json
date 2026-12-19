@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prepending-log-args-breaks-mapping-format",
+  "bank": "production",
+  "language": "Python",
+  "class": "prepending-log-args-breaks-mapping-format",
+  "category": "api-contract",
+  "trigger": "Logger wrapper prepends positional prefix args when caller passes a mapping.",
+  "guard_missing": "Preserve the single mapping argument instead of prepending positional format args.",
+  "root_cause": "Prepending positional args breaks Python logging's single-mapping check, raising TypeError.",
+  "example": "logger.info(\"%(s)s\", {\"s\": \"ok\"}) raises TypeError if wrapper prepends prefix args.",
+  "fix_example": "Format the prefix into the message with escaped percents and preserve original args.",
+  "trap": "Wrapper formats prefix into the message or uses LoggerAdapter extra.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "home-assistant-libs/pychromecast",
+    "pr_number": 1315,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/home-assistant-libs/pychromecast/pull/1315#discussion_r4398821584 at pychromecast/socket_client.py:157.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

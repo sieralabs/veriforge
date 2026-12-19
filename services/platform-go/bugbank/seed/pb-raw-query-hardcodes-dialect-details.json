@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-query-hardcodes-dialect-details",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-query-hardcodes-dialect-details",
+  "category": "api-contract",
+  "trigger": "query builder constructed without the driver's dialect or schema metadata",
+  "guard_missing": "no use of dialect-aware builder or configured identifier names",
+  "root_cause": "Raw SQL hardcodes column names and placeholder syntax without driver dialect or schema metadata.",
+  "example": "hardcoded 'id' column and placeholder style break on Postgres or renamed primary keys",
+  "fix_example": "Use dialect-aware query builder with configured schema/column names and driver placeholder syntax.",
+  "trap": "Helper is only ever used with one fixed dialect and default schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4500#discussion_r3261852066 at dialect/sql/sqlgraph/blob.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

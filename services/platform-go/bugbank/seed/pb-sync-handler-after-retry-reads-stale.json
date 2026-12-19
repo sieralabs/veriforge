@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-handler-after-retry-reads-stale",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sync-handler-after-retry-reads-stale",
+  "category": "concurrency",
+  "trigger": "A retry callback starts an async fetch without awaiting it, then calls the result handler.",
+  "guard_missing": "Await the retry fetch or let an effect handle updated state.",
+  "root_cause": "Unawaited async fetch in retry callback causes handleResult() to read stale error state.",
+  "example": "onRetry() fires fetchAccountInfo() unawaited, then handleResult() reads stale error and reopens modal.",
+  "fix_example": "Await onRetry() before calling handleResult(), or let an effect handle updated state.",
+  "trap": "Retry function is synchronous and updates state before handleResult() runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trezor/trezor-suite",
+    "pr_number": 36405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TomasBoda (NOASSERTION); verbatim comment not stored. Source: https://github.com/trezor/trezor-suite/pull/36405#discussion_r4977861517 at suite-native-app/module-accounts-import/src/screens/AccountImportLoadingScreen.tsx:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

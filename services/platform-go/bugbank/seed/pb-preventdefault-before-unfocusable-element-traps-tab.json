@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preventdefault-before-unfocusable-element-traps-tab",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "preventdefault-before-unfocusable-element-traps-tab",
+  "category": "ui-state",
+  "trigger": "Tab handler calls preventDefault before focusing a hidden or inert element.",
+  "guard_missing": "Skip visibility-hidden or inert elements and call preventDefault only after focus moves.",
+  "root_cause": "Calling preventDefault before focusing a hidden or inert element traps keyboard focus.",
+  "example": "Custom Tab calls event.preventDefault() then target.focus() on a visibility:hidden element, trapping focus.",
+  "fix_example": "Filter out visibility-hidden and inert elements, and call preventDefault only after focus actually moves.",
+  "trap": "Not a bug when target is focusable or preventDefault runs after focus moves.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oddbird/popover-polyfill",
+    "pr_number": 307,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jgerigmeyer (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/oddbird/popover-polyfill/pull/307#discussion_r4859229667 at src/popover-helpers.ts:389.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

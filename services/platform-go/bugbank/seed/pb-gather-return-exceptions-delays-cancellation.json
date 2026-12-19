@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-gather-return-exceptions-delays-cancellation",
+  "bank": "production",
+  "language": "Python",
+  "class": "gather-return-exceptions-delays-cancellation",
+  "category": "concurrency",
+  "trigger": "One gathered task raises CancelledError while a sibling task is stalled",
+  "guard_missing": "Letting CancelledError propagate immediately instead of capturing it via return_exceptions=True",
+  "root_cause": "gather(..., return_exceptions=True) waits for all stalled siblings before re-raising CancelledError from",
+  "example": "asyncio.gather(..., return_exceptions=True) waits for all stalled siblings before re-raising CancelledError.",
+  "fix_example": "Catch Exception inside each child coroutine and use default gather() so CancelledError",
+  "trap": "Sibling tasks have bounded timeouts or all tasks must finish before cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/agentscope",
+    "pr_number": 3976,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qbc2016 (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/agentscope/pull/3976#discussion_r4559066845 at src/agentscope/middleware/_rag.py:429.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

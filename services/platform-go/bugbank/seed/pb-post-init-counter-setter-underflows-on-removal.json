@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-init-counter-setter-underflows-on-removal",
+  "bank": "production",
+  "language": "Go",
+  "class": "post-init-counter-setter-underflows-on-removal",
+  "category": "data-integrity",
+  "trigger": "Caller attaches a counter via setter after items already exist.",
+  "guard_missing": "No construction-time attachment requirement or backfill of existing items.",
+  "root_cause": "Attaching gauge after items exist leaves them uncounted, causing underflow on removal.",
+  "example": "Attaching gauge after registration causes later expirations to yield negative counts.",
+  "fix_example": "Pass the gauge at construction time on an empty registry instead of a setter.",
+  "trap": "Not a bug when setter is restricted to empty instances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus/statsd_exporter",
+    "pr_number": 769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pedro-stanaka (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus/statsd_exporter/pull/769#discussion_r4717917540 at pkg/registry/registry.go:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

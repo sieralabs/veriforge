@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unstructured-cli-output-breaks-special-filenames",
+  "bank": "production",
+  "language": "Python",
+  "class": "unstructured-cli-output-breaks-special-filenames",
+  "category": "api-contract",
+  "trigger": "Parsing `--name-only` CLI file listing output as plain lines",
+  "guard_missing": "Use null-delimited (`-z`) or structured JSON output instead of `--name-only`",
+  "root_cause": "Plain `--name-only` CLI output is newline-delimited and escapes special characters, breaking naive line splitting on unusual",
+  "example": "Calling `git lfs ls-files --name-only` and splitting lines breaks on filenames with quotes or newlines.",
+  "fix_example": "Pass `--json` or `-z` null-delimited flag to CLI command and parse structured or null-separated output.",
+  "trap": "When filenames are guaranteed ASCII without spaces, quotes, or newlines.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pre-commit/pre-commit-hooks",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by asottile (MIT); verbatim comment not stored. Source: https://github.com/pre-commit/pre-commit-hooks/pull/674#discussion_r734098737 at pre_commit_hooks/check_added_large_files.py:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-connect-timestamp-resets-retry-backoff",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pre-connect-timestamp-resets-retry-backoff",
+  "category": "error-handling",
+  "trigger": "Connection attempt hangs past healthy threshold before failing",
+  "guard_missing": "Record healthy-session start time on first message or successful connect",
+  "root_cause": "Recording connection start time before connect lets a slow timeout reset exponential retry backoff.",
+  "example": "Setting opened_at = Date.now() before fetch() lets a 30s timeout reset exponential backoff",
+  "fix_example": "const res = await fetch(url); openedAt = Date.now();",
+  "trap": "Backoff reset is gated on a separate connected boolean flag.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/gradio",
+    "pr_number": 14094,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gradio-app/gradio/pull/14094#discussion_r4717027858 at client/js/src/client.ts:479.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

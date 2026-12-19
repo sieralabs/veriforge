@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-consumer-leaks-queued-memory-reservation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dropped-consumer-leaks-queued-memory-reservation",
+  "category": "resource-lifecycle",
+  "trigger": "Consumer channel is dropped with queued batches whose memory reservations are only",
+  "guard_missing": "Tie memory reservations to queued payload lifetimes or release them upon channel",
+  "root_cause": "Dropping a consumer channel with queued batches leaks their memory reservations if not tied to payload lifetimes.",
+  "example": "Dropping output 0 leaves its queued batch reservation held, causing output 1 to",
+  "fix_example": "impl Drop for Receiver { fn drop(&mut self) { while let Some(b) = self.try_recv() { b.release_reservation(); } } }",
+  "trap": "When queued items are drained and their reservations freed on receiver drop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/datafusion",
+    "pr_number": 27740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kosiew (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/datafusion/pull/27740#discussion_r4942233992 at datafusion/physical-plan/src/repartition/mod.rs:584.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-accumulated-slice-length-stops-pagination",
+  "bank": "production",
+  "language": "Go",
+  "class": "accumulated-slice-length-stops-pagination",
+  "category": "api-contract",
+  "trigger": "Pagination loop compares accumulated total results against page limit instead of current page length.",
+  "guard_missing": "Check current page length against limit to detect the final page.",
+  "root_cause": "Pagination loop checks accumulated slice length against limit, exiting early when total items are below limit.",
+  "example": "Loop exits after one page when accumulated slice length is below limit, missing pages.",
+  "fix_example": "Compare current page slice length against limit, or break when the fetched page is empty.",
+  "trap": "Accumulated slice is reset each iteration to hold only the current page.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0chain/gosdk",
+    "pr_number": 1633,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0chain/gosdk/pull/1633#discussion_r2070201561 at zcncore/get_data.go:465.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

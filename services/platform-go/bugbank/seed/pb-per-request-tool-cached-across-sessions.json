@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-request-tool-cached-across-sessions",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-request-tool-cached-across-sessions",
+  "category": "security",
+  "trigger": "A shared agent handles multiple requests with per-request files using the same filename",
+  "guard_missing": "Caching is not disabled on the per-request file-reading tool",
+  "root_cause": "Reused agent caches per-request ReadFileTool results by filename, leaking or poisoning file contents across tenants.",
+  "example": "A long-lived agent registers ReadFileTool with default caching enabled, leaking one user's file contents to another.",
+  "fix_example": "read_file = ReadFileTool(cache_function=lambda *_: False)",
+  "trap": "Not a bug if the agent instance is created fresh per request with no shared cache",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crewAIInc/crewAI",
+    "pr_number": 10399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CrewAI-AMP (MIT); verbatim comment not stored. Source: https://github.com/crewAIInc/crewAI/pull/10399#discussion_r4868573571 at lib/crewai/src/crewai/agent/core.py:1925.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

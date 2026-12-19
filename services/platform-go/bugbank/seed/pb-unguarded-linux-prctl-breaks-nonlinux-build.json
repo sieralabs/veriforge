@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-linux-prctl-breaks-nonlinux-build",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unguarded-linux-prctl-breaks-nonlinux-build",
+  "category": "api-contract",
+  "trigger": "Platform-specific libc::prctl and Linux constants are called without cfg(target_os = 'linux').",
+  "guard_missing": "Gate the prctl implementation and its tests with cfg(target_os = 'linux').",
+  "root_cause": "Linux-only libc::prctl and PR_*_THP_DISABLE constants are called unguarded, breaking non-Linux builds.",
+  "example": "Calling libc::prctl(libc::PR_SET_THP_DISABLE, ...) unconditionally fails compilation on macOS and Windows.",
+  "fix_example": "Gate the prctl implementation and its tests with cfg(target_os = \"linux\"), providing a no-op elsewhere.",
+  "trap": "When the crate only targets Linux or the call is cfg-gated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/once-campfire-rust",
+    "pr_number": 10,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/once-campfire-rust/pull/10#discussion_r4121624119 at crates/campfire/src/main.rs:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

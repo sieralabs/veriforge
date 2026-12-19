@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-finite-input-modulo-infinite-loop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-finite-input-modulo-infinite-loop",
+  "category": "api-contract",
+  "trigger": "Passing NaN or Infinity into a modulo-based Euclidean loop.",
+  "guard_missing": "Validate inputs with Number.isInteger or Number.isFinite before looping.",
+  "root_cause": "Non-finite or non-integer inputs produce NaN on modulo, causing while (b !== 0) to loop forever.",
+  "example": "while(b!==0){t=b; b=a%b; a=t;} hangs on Infinity.",
+  "fix_example": "Validate Number.isInteger(a) && Number.isInteger(b) up front and throw RangeError otherwise.",
+  "trap": "Inputs are already validated as finite integers at the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/std",
+    "pr_number": 7228,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/std/pull/7228#discussion_r3681820400 at math/gcd.ts:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

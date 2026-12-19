@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readonly-sqlite-runs-write-pragma",
+  "bank": "production",
+  "language": "Rust",
+  "class": "readonly-sqlite-runs-write-pragma",
+  "category": "api-contract",
+  "trigger": "Opening a SQLite database in read-only mode and executing PRAGMA journal_mode=WAL.",
+  "guard_missing": "Omit write-capable pragmas like journal_mode on read-only connections.",
+  "root_cause": "Read-only SQLite connection executes write-capable PRAGMA journal_mode=WAL, failing on read-only handles.",
+  "example": "A reader opens SQLite with SQLITE_OPEN_READ_ONLY then runs PRAGMA journal_mode=WAL, failing queries.",
+  "fix_example": "Remove PRAGMA journal_mode=WAL from read-only connections and keep only read-safe pragmas.",
+  "trap": "When the connection is opened read-write or only read-safe pragmas are executed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MTTamurex/MTT-File-Manager-RUST",
+    "pr_number": 16,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/MTTamurex/MTT-File-Manager-RUST/pull/16#discussion_r3037060727 at crates/mtt-search-service/src/index_db/fts.rs:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

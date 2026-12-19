@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-incremental-cursor-on-refresh",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-incremental-cursor-on-refresh",
+  "category": "data-integrity",
+  "trigger": "Manual refresh reuses a cached incremental cursor even after server rejection",
+  "guard_missing": "Bypass cached cursor on explicit refresh and fall back to full snapshot",
+  "root_cause": "Manual refresh always reads the cached incremental cursor, so server rejection keeps stale data indefinitely.",
+  "example": "Server restores an earlier backup, rejects the client cursor, and Retry resends the same cursor",
+  "fix_example": "Bypass the cached cursor on explicit refresh and fall back to a full snapshot on cursor-reset errors.",
+  "trap": "Not a bug if the server automatically resets invalid cursors and returns a full snapshot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ARSI-LAB/ARSI",
+    "pr_number": 136,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FangchengDou (Apache-2.0); verbatim comment not stored. Source: https://github.com/ARSI-LAB/ARSI/pull/136#discussion_r4974046843 at web/features/experiments/round-labels.tsx:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

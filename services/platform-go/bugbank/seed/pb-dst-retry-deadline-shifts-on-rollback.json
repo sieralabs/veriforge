@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dst-retry-deadline-shifts-on-rollback",
+  "bank": "production",
+  "language": "Python",
+  "class": "dst-retry-deadline-shifts-on-rollback",
+  "category": "data-integrity",
+  "trigger": "Retry deadline is computed by adding a duration to a local IANA-zoned datetime.",
+  "guard_missing": "Using UTC, epoch seconds, or a monotonic clock for elapsed retry intervals.",
+  "root_cause": "Adding a retry interval to a local IANA-zoned datetime shifts the deadline by an hour across DST rollback.",
+  "example": "Adding five seconds to a local time before DST rollback schedules the retry an hour late.",
+  "fix_example": "Compute retry_at = utc_now() + timedelta(seconds=backoff) or use monotonic epoch seconds.",
+  "trap": "Not a bug when wall-clock calendar scheduling is intentionally desired in local time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 778,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/778#discussion_r4693103718 at reme/components/proactive_runtime/local_proactive_runtime.py:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-worker-check-uses-unscaled-global-budget",
+  "bank": "production",
+  "language": "Python",
+  "class": "per-worker-check-uses-unscaled-global-budget",
+  "category": "concurrency",
+  "trigger": "Multiple worker processes each compare local usage against an unscaled global allowance",
+  "guard_missing": "Divide the global budget by worker count or aggregate usage across workers",
+  "root_cause": "Multiple worker processes each compare local usage against an unscaled global budget, allowing N times the limit.",
+  "example": "if self.produced_tokens <= global_allowance: queue()  # N workers queue N*allowance",
+  "fix_example": "per_worker_budget = global_budget // num_workers",
+  "trap": "Not a bug if the allowance is already pre-divided per worker",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/trl",
+    "pr_number": 9075,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AmineDiro (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/trl/pull/9075#discussion_r4960119624 at trl/trainer/async_grpo_trainer.py:1243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

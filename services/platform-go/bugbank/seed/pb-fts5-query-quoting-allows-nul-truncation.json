@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fts5-query-quoting-allows-nul-truncation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fts5-query-quoting-allows-nul-truncation",
+  "category": "api-contract",
+  "trigger": "User search terms are quoted for SQLite FTS5 without stripping NUL bytes",
+  "guard_missing": "Remove or split on NUL bytes before wrapping terms in quotes",
+  "root_cause": "FTS5 term quoter escapes quotes but leaves NUL bytes, truncating the quoted string in SQLite.",
+  "example": "A search containing `%00` becomes an unterminated quoted string in FTS5, triggering a syntax error.",
+  "fix_example": "Strip or split on NUL bytes before wrapping search terms in quotes.",
+  "trap": "Upstream request parsing already rejects or strips NUL bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecamp/once-campfire-rust",
+    "pr_number": 8,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/basecamp/once-campfire-rust/pull/8#discussion_r4120818946 at crates/db/src/models/message.rs:565.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

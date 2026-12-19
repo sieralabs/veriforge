@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-monotonic-counter-in-cache-key-prevents-reuse",
+  "bank": "production",
+  "language": "Go",
+  "class": "monotonic-counter-in-cache-key-prevents-reuse",
+  "category": "resource-lifecycle",
+  "trigger": "Generating a cache key using a monotonically increasing counter for each configuration call",
+  "guard_missing": "Deriving a stable cache key from the configuration identity or content",
+  "root_cause": "Incrementing a monotonic counter for each cache key prevents reuse and leaks unbounded cached connections.",
+  "example": "WithTLSConfig increments an atomic counter for tlsConfigKey, causing unbounded cached connections",
+  "fix_example": "Derive a stable cache key from the config pointer or caller-supplied key.",
+  "trap": "When each call is intentionally isolated and never expected to share cached resources",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeromicro/go-zero",
+    "pr_number": 5648,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zeromicro/go-zero/pull/5648#discussion_r3441180691 at core/stores/redis/redis.go:2722.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

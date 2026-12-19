@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-internal-sentinel-exception-escapes-public-boundary",
+  "bank": "production",
+  "language": "Python",
+  "class": "internal-sentinel-exception-escapes-public-boundary",
+  "category": "error-handling",
+  "trigger": "A TOCTOU race raises an internal sentinel exception outside the helper that catches it",
+  "guard_missing": "Catch internal sentinel exceptions at the public boundary and translate to public error",
+  "root_cause": "TOCTOU race raises an internal sentinel exception outside the helper that catches it, bypassing public error translation.",
+  "example": "def public_fn(): return _create_rest()  # _Symlink escapes instead of PublicError",
+  "fix_example": "def public_fn(): try: return _helper() except _InternalError as e: raise PublicError() from e",
+  "trap": "When callers are expected to handle the internal exception directly",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/agent-desktop",
+    "pr_number": 879,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ctate (Apache-2.0); verbatim comment not stored. Source: https://github.com/vercel-labs/agent-desktop/pull/879#discussion_r4868534652 at tests/e2e-linux/runner/session_base.py:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

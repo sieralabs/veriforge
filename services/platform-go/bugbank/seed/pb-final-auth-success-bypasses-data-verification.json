@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-final-auth-success-bypasses-data-verification",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "final-auth-success-bypasses-data-verification",
+  "category": "security",
+  "trigger": "Multi-step auth handler treats final success code as immediate completion.",
+  "guard_missing": "Pass final server auth payload through verification callback before signaling success.",
+  "root_cause": "Final auth success bypasses handleAuth, firing success before verifying server auth data.",
+  "example": "AUTH packet status 0x00 emits success before client verifies mutual-auth data.",
+  "fix_example": "Route final success through handleAuth or a verify hook before signaling auth success.",
+  "trap": "Auth method is one-way and carries no final server verification payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2057#discussion_r4024642071 at src/lib/handlers/auth.ts:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

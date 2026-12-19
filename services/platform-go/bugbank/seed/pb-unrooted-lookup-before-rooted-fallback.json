@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unrooted-lookup-before-rooted-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "unrooted-lookup-before-rooted-fallback",
+  "category": "api-contract",
+  "trigger": "A file opener tries an unrooted path before falling back to the configured root.",
+  "guard_missing": "Missing preference for the rooted path when a root directory is configured.",
+  "root_cause": "Trying unrooted lookup before rooted lookup returns the wrong file when both paths exist.",
+  "example": "Opening a file checks name before join(root, name), returning the wrong file when both exist.",
+  "fix_example": "if a.root != '' { if f, err := a.File(path.Join(a.root, name)); err == nil { return f.Reader() } }",
+  "trap": "Root is empty or the caller explicitly passed a path already prefixed with root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "easyp-tech/easyp",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/easyp-tech/easyp/pull/221#discussion_r3178702060 at internal/fs/go_git/adapter.go:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

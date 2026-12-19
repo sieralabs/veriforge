@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-presence-metadata-lost-on-clear",
+  "bank": "production",
+  "language": "Go",
+  "class": "conditional-presence-metadata-lost-on-clear",
+  "category": "api-contract",
+  "trigger": "Presence marker only attaches metadata when value is initially zero, then fields are cleared",
+  "guard_missing": "Attach presence metadata unconditionally regardless of initial field values",
+  "root_cause": "Presence marker attaches metadata only when struct is zero, so clearing populated fields later omits",
+  "example": "Calling Present on a populated struct skips metadata, so clearing fields later omits it",
+  "fix_example": "Attach presence metadata unconditionally in Present while preserving existing null or extra-field metadata.",
+  "trap": "Struct is immutable after marking present or metadata is attached unconditionally",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openai/openai-go",
+    "pr_number": 1334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yoni-oai (Apache-2.0); verbatim comment not stored. Source: https://github.com/openai/openai-go/pull/1334#discussion_r4759860606 at packages/param/param.go:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

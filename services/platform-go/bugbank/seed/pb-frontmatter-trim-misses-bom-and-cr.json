@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-frontmatter-trim-misses-bom-and-cr",
+  "bank": "production",
+  "language": "Go",
+  "class": "frontmatter-trim-misses-bom-and-cr",
+  "category": "api-contract",
+  "trigger": "Trimming only spaces, tabs, and LF before checking a frontmatter opening fence",
+  "guard_missing": "Stripping UTF-8 BOM and normalizing CRLF before checking the opening fence",
+  "root_cause": "Trimming only spaces, tabs, and LF leaves \\r and UTF-8 BOM unstripped, breaking opening fence detection.",
+  "example": "An input starting with \"\\r\\n\\uFEFF---\" fails the opening fence check because \\r and BOM remain.",
+  "fix_example": "Strip UTF-8 BOM and \\r, and normalize \\r\\n to \\n before checking the opening fence.",
+  "trap": "Not a bug when inputs are guaranteed to be LF-only without a UTF-8 BOM.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vshulcz/deja-vu",
+    "pr_number": 6679,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vshulcz (MIT); verbatim comment not stored. Source: https://github.com/vshulcz/deja-vu/pull/6679#discussion_r4924549557 at internal/sources/claude_memory.go:332.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

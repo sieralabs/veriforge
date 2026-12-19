@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-container-cast-omits-element-alignment-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "container-cast-omits-element-alignment-check",
+  "category": "api-contract",
+  "trigger": "Reinterpreting an owned slice container between differently aligned element types.",
+  "guard_missing": "Assert source and destination element alignments match before owned container casts.",
+  "root_cause": "Casting owned slice containers across different element alignments causes UB on deallocation.",
+  "example": "Casting Cow::Owned([u32]) to Cow<[u8]> causes UB when deallocating with alignment 1.",
+  "fix_example": "Assert source and destination element types share identical alignment before owned container casts.",
+  "trap": "Cast operates on borrowed slices without deallocation, or element alignments match.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lokathor/bytemuck",
+    "pr_number": 184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zachs18 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Lokathor/bytemuck/pull/184#discussion_r1152741368 at src/cast.rs:906.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

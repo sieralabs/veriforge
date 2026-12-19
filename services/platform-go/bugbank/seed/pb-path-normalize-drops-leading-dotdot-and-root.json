@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-path-normalize-drops-leading-dotdot-and-root",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "path-normalize-drops-leading-dotdot-and-root",
+  "category": "api-contract",
+  "trigger": "Normalizing a relative path with leading parent segments or an absolute root path",
+  "guard_missing": "Preserve leading parent segments when stack is empty and retain root slash",
+  "root_cause": "Path normalizer pops an empty stack on leading parent segments and drops the leading slash on root.",
+  "example": "Popping an empty stack on .. drops leading traversal and turns root slash into dot",
+  "fix_example": "Preserve leading parent segments for relative paths when stack is empty and retain leading slash for absolute paths.",
+  "trap": "Inputs are guaranteed to be non-root paths without leading parent traversal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-eslint",
+    "pr_number": 2159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-eslint/pull/2159#discussion_r4269881476 at browser-stubs/path.js:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-try-return-skips-else-cleanup",
+  "bank": "production",
+  "language": "Python",
+  "class": "try-return-skips-else-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Returning directly inside a try block when resource cleanup sits in an else",
+  "guard_missing": "Resource cleanup placed in a finally block instead of an unreachable else branch",
+  "root_cause": "Returning directly inside try makes the else cleanup branch unreachable, leaking executor threads",
+  "example": "try: return future.result(timeout=t) except TimeoutError: ... else: executor.shutdown(wait=True)",
+  "fix_example": "timed_out = False; try: return future.result(timeout=t) except TimeoutError: timed_out = True; raise finally",
+  "trap": "Resource is already closed or managed by an enclosing context manager.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 2465,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/2465#discussion_r3521156911 at src/smolagents/local_python_executor.py:320.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

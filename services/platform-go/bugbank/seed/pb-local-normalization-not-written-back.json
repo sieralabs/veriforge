@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-normalization-not-written-back",
+  "bank": "production",
+  "language": "Python",
+  "class": "local-normalization-not-written-back",
+  "category": "data-integrity",
+  "trigger": "Input string is lowercased into a local variable for validation without updating the dict",
+  "guard_missing": "Write the normalized value back to the dictionary before downstream validation",
+  "root_cause": "String is lowercased into a local variable for validation, leaving original uppercase value in dictionary.",
+  "example": "Upper-case valid enum string passes local lower() check but fails schema validation because dict retains original",
+  "fix_example": "val = val.lower(); data[key] = val before downstream schema validation.",
+  "trap": "Downstream validator itself performs case-insensitive matching",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "camel-ai/camel",
+    "pr_number": 4319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ebarkhordar (Apache-2.0); verbatim comment not stored. Source: https://github.com/camel-ai/camel/pull/4319#discussion_r3964736873 at camel/societies/workforce/structured_output_handler.py:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

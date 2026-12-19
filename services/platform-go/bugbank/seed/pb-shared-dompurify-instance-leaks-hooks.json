@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-dompurify-instance-leaks-hooks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-dompurify-instance-leaks-hooks",
+  "category": "security",
+  "trigger": "Third-party library registers persistent hooks on the shared default DOMPurify instance",
+  "guard_missing": "Create a private DOMPurify(window) instance for application sanitization",
+  "root_cause": "Third-party library registers persistent hooks on shared default DOMPurify instance, altering application sanitization",
+  "example": "Mermaid registers global afterSanitizeAttributes hooks on shared DOMPurify, altering rel attributes on chat",
+  "fix_example": "const purify = DOMPurify(window); purify.addHook(...); instead of using the shared default instance.",
+  "trap": "Application already instantiates its own isolated DOMPurify instance",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conwnet/github1s",
+    "pr_number": 780,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Siddhant-K-code (MIT); verbatim comment not stored. Source: https://github.com/conwnet/github1s/pull/780#discussion_r4313939230 at extensions/github1s-ai/src/webview/components/Markdown.ts:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

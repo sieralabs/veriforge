@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-error-check-drops-nested-details",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-error-check-drops-nested-details",
+  "category": "error-handling",
+  "trigger": "An error unwrapper returns nil when top-level code and message are empty, ignoring nested details.",
+  "guard_missing": "Check that all recognized error fields, including nested details, are empty before returning nil.",
+  "root_cause": "Error unwrapper returns nil when top-level code and message are empty, discarding nested details.",
+  "example": "An API error with empty code and message but populated details is discarded as nil.",
+  "fix_example": "if err.Code == \"\" && err.Message == \"\" && len(err.Details) == 0 { return nil }",
+  "trap": "Not a bug if the protocol guarantees details cannot exist without a top-level code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "radius-project/radius",
+    "pr_number": 14286,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicolejms (Apache-2.0); verbatim comment not stored. Source: https://github.com/radius-project/radius/pull/14286#discussion_r4966296278 at pkg/azure/clientv2/unfold.go:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

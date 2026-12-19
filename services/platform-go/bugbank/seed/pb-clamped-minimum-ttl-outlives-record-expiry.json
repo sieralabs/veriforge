@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamped-minimum-ttl-outlives-record-expiry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "clamped-minimum-ttl-outlives-record-expiry",
+  "category": "data-integrity",
+  "trigger": "A cache TTL calculation clamps remaining seconds to a minimum of 1",
+  "guard_missing": "Use millisecond precision or skip caching when remaining TTL is non-positive",
+  "root_cause": "Clamping remaining TTL to 1 second lets cached records outlive expiry and fail retries.",
+  "example": "Saving a record 200ms before expiry sets a 1s TTL, returning an expired record on retry.",
+  "fix_example": "Use millisecond precision for TTL or skip caching when remaining TTL is non-positive.",
+  "trap": "Cache consumer re-validates the embedded expiry timestamp on read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-powertools/powertools-lambda-typescript",
+    "pr_number": 5863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dreamorosi (MIT-0); verbatim comment not stored. Source: https://github.com/aws-powertools/powertools-lambda-typescript/pull/5863#discussion_r4426143729 at packages/idempotency/src/persistence/CachePersistenceLayer.ts:277.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

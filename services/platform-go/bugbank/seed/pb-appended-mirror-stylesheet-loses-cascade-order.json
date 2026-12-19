@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-appended-mirror-stylesheet-loses-cascade-order",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "appended-mirror-stylesheet-loses-cascade-order",
+  "category": "ui-state",
+  "trigger": "A shared mirrored stylesheet is split or updated and appended to the document head",
+  "guard_missing": "Insert the replacement stylesheet at its original DOM position relative to sibling styles",
+  "root_cause": "Splitting a shared mirrored stylesheet appends the new tag at the end, reversing CSS cascade order.",
+  "example": "Updating an earlier style tag appends it after later ones, reversing CSS cascade precedence",
+  "fix_example": "Insert the split mirror stylesheet at its original DOM position relative to sibling styles.",
+  "trap": "Stylesheets are independent without overlapping selectors or order-dependent cascade rules",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "puckeditor/puck",
+    "pr_number": 1961,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/puckeditor/puck/pull/1961#discussion_r4882541774 at packages/core/components/AutoFrame/index.tsx:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

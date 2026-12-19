@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inherited-env-token-spoofs-completion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inherited-env-token-spoofs-completion",
+  "category": "api-contract",
+  "trigger": "A completion token in an environment variable is inherited by child processes.",
+  "guard_missing": "No binding to the spawned process ID or command verifies the token emitter.",
+  "root_cause": "Inherited environment-variable completion tokens allow descendant processes to spoof completion early.",
+  "example": "A descendant inherits the completion token and emits it early, hiding a later crash.",
+  "fix_example": "Bind the completion receipt to the spawned process ID and exact requested command.",
+  "trap": "The environment variable is cleared before spawning any secondary or child processes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "samchon/ttsc",
+    "pr_number": 1863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by samchon (MIT); verbatim comment not stored. Source: https://github.com/samchon/ttsc/pull/1863#discussion_r4596870150 at packages/ttsc/src/compiler/internal/build/PluginFailureDiagnostics.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

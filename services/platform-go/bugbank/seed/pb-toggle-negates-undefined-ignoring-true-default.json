@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-toggle-negates-undefined-ignoring-true-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "toggle-negates-undefined-ignoring-true-default",
+  "category": "ui-state",
+  "trigger": "User toggles an item whose key is absent from the state map.",
+  "guard_missing": "Toggle reducer negates undefined to true instead of reading the true default.",
+  "root_cause": "Negating an absent key evaluates !undefined to true, making the first toggle on a default-open item a no-op.",
+  "example": "Toggling an untouched item sets !undefined to true, making the first toggle a no-op.",
+  "fix_example": "Read the effective default when the key is missing: const prev = getOwn(state, id) ?? defaultOpen; return withOpen(state, id, !prev);",
+  "trap": "Not a bug when missing keys in the state map actually default to false.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jameskerr/react-arborist",
+    "pr_number": 406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TrevorBurnham (MIT); verbatim comment not stored. Source: https://github.com/jameskerr/react-arborist/pull/406#discussion_r4813448064 at modules/react-arborist/src/state/open-slice.ts:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

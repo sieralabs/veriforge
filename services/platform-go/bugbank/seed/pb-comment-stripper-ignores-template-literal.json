@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-comment-stripper-ignores-template-literal",
+  "bank": "production",
+  "language": "Go",
+  "class": "comment-stripper-ignores-template-literal",
+  "category": "api-contract",
+  "trigger": "Line-by-line comment stripper tracks comments without string or template state.",
+  "guard_missing": "Track multiline string and template delimiters before treating /* as comment.",
+  "root_cause": "Comment stripper without template state treats /* inside template as comment.",
+  "example": "Multiline template containing /* flips inBlockComment true, skipping later code.",
+  "fix_example": "line, lexState = cutJSBlockComments(scanner.Text(), lexState) // track string/template delimiters",
+  "trap": "Not a bug if input language lacks multiline strings or templates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-ebpf-instrumentation",
+    "pr_number": 4411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation/pull/4411#discussion_r4948225556 at pkg/internal/transform/route/harvest/js.go:1361.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

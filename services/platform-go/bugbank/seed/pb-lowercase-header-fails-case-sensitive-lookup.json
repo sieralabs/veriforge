@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lowercase-header-fails-case-sensitive-lookup",
+  "bank": "production",
+  "language": "Python",
+  "class": "lowercase-header-fails-case-sensitive-lookup",
+  "category": "api-contract",
+  "trigger": "Passing a lowercase HTTP header key to a client using case-sensitive dict lookup",
+  "guard_missing": "Use canonical title-cased header names when targeting case-sensitive header maps",
+  "root_cause": "Lowercase x-api-key header misses case-sensitive X-Api-Key lookup in older client dict, causing authentication failure.",
+  "example": "Passing x-api-key in default_headers fails when an older SDK checks headers.get(\"X-Api-Key\").",
+  "fix_example": "headers[\"X-Api-Key\"] = api_key",
+  "trap": "Not a bug when the HTTP client normalizes all header keys to case-insensitive maps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/agentcore-cli",
+    "pr_number": 2953,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by leo237 (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/agentcore-cli/pull/2953#discussion_r4725024092 at src/assets/templates/a2a-python-strands/model/load.py:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

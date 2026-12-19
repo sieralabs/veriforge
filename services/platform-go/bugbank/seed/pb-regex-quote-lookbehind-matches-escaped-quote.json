@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-quote-lookbehind-matches-escaped-quote",
+  "bank": "production",
+  "language": "Python",
+  "class": "regex-quote-lookbehind-matches-escaped-quote",
+  "category": "api-contract",
+  "trigger": "Matching a closing quote with a simple quote lookbehind inside a lazy regex",
+  "guard_missing": "Checking that the matched quote is unescaped before terminating the lazy group",
+  "root_cause": "Lazy regex with unescaped quote lookbehind terminates early at an escaped quote followed by bracket inside a string.",
+  "example": "A lazy regex ending with (?<=\")\\] stops early at \\\" ], inside a JSON string literal.",
+  "fix_example": "Use escape-aware matching such as (?<!\\\\)\" or a proper tokenizer instead of raw quote lookbehind.",
+  "trap": "Not a bug when the input format forbids backslash-escaped quotes inside strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rueckstiess/mtools",
+    "pr_number": 940,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rueckstiess/mtools/pull/940#discussion_r4291654290 at mtools/util/pattern.py:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

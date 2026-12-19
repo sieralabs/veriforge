@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proc-macro-first-unwrap-panics-on-empty-struct",
+  "bank": "production",
+  "language": "Rust",
+  "class": "proc-macro-first-unwrap-panics-on-empty-struct",
+  "category": "error-handling",
+  "trigger": "A proc-macro calls fields.named.first().unwrap() without checking for empty structs.",
+  "guard_missing": "Emptiness check returning compile_error! when the struct has no fields.",
+  "root_cause": "Proc-macro calls fields.named.first().unwrap() on empty structs, panicking at compile time.",
+  "example": "fields.named.first().unwrap().ty panics at compile time on an empty struct.",
+  "fix_example": "Check fields.named.is_empty() and emit compile_error! instead of calling unwrap().",
+  "trap": "Not a bug if an earlier validation step already rejected empty structs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sevenc-nanashi/aviutl2-rs",
+    "pr_number": 25,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sevenc-nanashi/aviutl2-rs/pull/25#discussion_r2535998066 at crates/aviutl2-macros/src/into_script_module_return_value.rs:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

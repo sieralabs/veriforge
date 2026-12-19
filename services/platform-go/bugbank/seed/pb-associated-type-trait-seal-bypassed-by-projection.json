@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-associated-type-trait-seal-bypassed-by-projection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "associated-type-trait-seal-bypassed-by-projection",
+  "category": "api-contract",
+  "trigger": "Rust trait sealed via associated type with private bound allows external impls via type projection",
+  "guard_missing": "Make the private sealed trait a supertrait of the public trait instead of an associated type",
+  "root_cause": "Private associated-type bound is satisfiable externally via type projection, defeating the seal.",
+  "example": "External type implements State by setting type __Sealed = <Empty as State>::__Sealed",
+  "fix_example": "trait Public: sealed::Sealed {} as a supertrait instead of an associated type bound",
+  "trap": "Not a bug when the sealed trait is a supertrait rather than an associated type",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elastio/bon",
+    "pr_number": 405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/elastio/bon/pull/405#discussion_r4169537423 at bon-macros/src/builder/builder_gen/state_mod.rs:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

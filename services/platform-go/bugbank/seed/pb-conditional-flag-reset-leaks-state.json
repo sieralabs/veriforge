@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-flag-reset-leaks-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conditional-flag-reset-leaks-state",
+  "category": "ui-state",
+  "trigger": "A one-shot boolean flag is reset only inside a conditional branch that can be skipped",
+  "guard_missing": "Reset the flag unconditionally before branching so skipped paths do not leak state",
+  "root_cause": "A one-shot boolean flag is reset only inside a conditional branch, leaking stale state when skipped.",
+  "example": "Resetting this.clicked = false only inside if (range) leaves clicked true when range is null",
+  "fix_example": "Reset the flag unconditionally at method entry or in a finally block.",
+  "trap": "The flag is reset unconditionally at entry or in a finally block",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codex-team/editor.js",
+    "pr_number": 3000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/codex-team/editor.js/pull/3000#discussion_r3594004836 at src/components/inline-tools/inline-tool-link.ts:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

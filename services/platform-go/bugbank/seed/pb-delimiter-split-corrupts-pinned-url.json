@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delimiter-split-corrupts-pinned-url",
+  "bank": "production",
+  "language": "Python",
+  "class": "delimiter-split-corrupts-pinned-url",
+  "category": "api-contract",
+  "trigger": "A package URL without a prefix contains an @ revision pin and is split on @",
+  "guard_missing": "Split only on the PEP 508 ' @ ' separator with surrounding spaces",
+  "root_cause": "Splitting on bare `@` misparses raw URLs with `@rev` pins, discarding the URL and keeping only the revision.",
+  "example": "Splitting 'https://host/repo.git@abc' on '@' discards the URL and extracts 'abc' as package_url",
+  "fix_example": "`url.split(\" @ \", 1)[1] if \" @ \" in url else url`",
+  "trap": "Input guaranteed 'name @ url' form, or '@' cannot appear in URL",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datajuicer/data-juicer",
+    "pr_number": 1056,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fengrui-z (Apache-2.0); verbatim comment not stored. Source: https://github.com/datajuicer/data-juicer/pull/1056#discussion_r3879491274 at data_juicer/utils/lazy_loader.py:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multiline-collector-misses-closing-brace-terminator",
+  "bank": "production",
+  "language": "Python",
+  "class": "multiline-collector-misses-closing-brace-terminator",
+  "category": "api-contract",
+  "trigger": "Multiline field collector only stops on comma or semicolon, missing a closing brace.",
+  "guard_missing": "Treat balanced delimiters followed by a closing brace on the next line as complete.",
+  "root_cause": "Multiline collector only stops on comma or semicolon, so a final field without comma consumes the brace.",
+  "example": "Collecting a final struct field without trailing comma consumes the closing brace and rest of file.",
+  "fix_example": "Treat balanced delimiters followed by a closing brace on the next line as a complete type.",
+  "trap": "Not a bug when the language syntax requires a trailing comma or semicolon.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tsz-org/tsz",
+    "pr_number": 8267,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tsz-org/tsz/pull/8267#discussion_r3258077558 at scripts/perf/cache-visibility-report.py:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

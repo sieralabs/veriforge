@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-magnitude-inferred-as-positive-direction",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unsigned-magnitude-inferred-as-positive-direction",
+  "category": "api-contract",
+  "trigger": "Unsigned altitude magnitude is parsed when its directional reference field is missing.",
+  "guard_missing": "Check whether the reference field exists instead of inferring direction from sign.",
+  "root_cause": "Inferring direction from altitude sign alone mislabels unsigned magnitudes when the reference field is missing.",
+  "example": "Non-negative GPSAltitude without GPSAltitudeRef is falsely labeled Above Sea Level.",
+  "fix_example": "Derive altitudeRef only when GPSAltitudeRef is present; otherwise leave altitudeRef undefined.",
+  "trap": "Upstream parser guarantees signed values whenever the reference field is omitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Afilmory/afilmory",
+    "pr_number": 283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Afilmory/afilmory/pull/283#discussion_r3992154354 at apps/web/src/lib/map-utils.ts:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

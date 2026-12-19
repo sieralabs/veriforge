@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-second-loop-overwrites-first-slice-indices",
+  "bank": "production",
+  "language": "Go",
+  "class": "second-loop-overwrites-first-slice-indices",
+  "category": "data-integrity",
+  "trigger": "Two consecutive loops populate a preallocated slice using each loop's own index i.",
+  "guard_missing": "Offset the second loop index by len(first) or append to the slice.",
+  "root_cause": "Two consecutive loops both index into the preallocated slice from 0, overwriting the first loop's entries.",
+  "example": "Allocating ss with len(a)+len(b), filling ss[i] from a, then filling ss[i] from b overwrites a's entries.",
+  "fix_example": "Offset the second loop index by len(first), merge slices first, or use append.",
+  "trap": "The second loop indexes at len(a)+i or uses append.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stern/stern",
+    "pr_number": 289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tksm (Apache-2.0); verbatim comment not stored. Source: https://github.com/stern/stern/pull/289#discussion_r1444114012 at stern/tail.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

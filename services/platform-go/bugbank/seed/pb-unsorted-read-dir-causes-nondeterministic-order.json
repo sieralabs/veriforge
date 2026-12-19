@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsorted-read-dir-causes-nondeterministic-order",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsorted-read-dir-causes-nondeterministic-order",
+  "category": "data-integrity",
+  "trigger": "Directory entries from read_dir are processed in filesystem order without sorting",
+  "guard_missing": "Sort directory entries deterministically by name after reading the directory",
+  "root_cause": "Processing `read_dir` entries in filesystem hash order makes sort tie-breaks nondeterministic across runs.",
+  "example": "Route generator walks read_dir in hash order, producing different tie-break winners across filesystems",
+  "fix_example": "Sort directory entries by byte order immediately after reading them from `read_dir`.",
+  "trap": "Not a bug when downstream logic sorts all entries before any order-dependent step.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lovablelabs/oj",
+    "pr_number": 865,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphamorim (MIT); verbatim comment not stored. Source: https://github.com/lovablelabs/oj/pull/865#discussion_r4906109662 at crates/oj_route_tree/src/physical.rs:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

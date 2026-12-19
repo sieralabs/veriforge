@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-null-unwrap-panics-leaks-handle",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-null-unwrap-panics-leaks-handle",
+  "category": "resource-lifecycle",
+  "trigger": "Calling unwrap on a nullable FFI pointer panics and leaks an allocated resource.",
+  "guard_missing": "Check FFI pointer for null, destroy prior handle, and return typed error.",
+  "root_cause": "Unwrapping a nullable FFI conversion panics when unsupported and leaks the allocated handle.",
+  "example": "ibv_qp_to_qp_ex(qp) wrapped in NonNull::new(...).unwrap() panics on unsupported hardware and leaks qp.",
+  "fix_example": "Match on NonNull::new, destroy the allocated handle on None, and return an explicit error.",
+  "trap": "Not a bug when FFI contract guarantees non-null return for all valid inputs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RDMA-Rust/sideway",
+    "pr_number": 101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/RDMA-Rust/sideway/pull/101#discussion_r3067885911 at src/ibverbs/queue_pair.rs:1169.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

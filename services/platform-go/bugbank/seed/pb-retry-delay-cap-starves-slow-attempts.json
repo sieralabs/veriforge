@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-delay-cap-starves-slow-attempts",
+  "bank": "production",
+  "language": "Python",
+  "class": "retry-delay-cap-starves-slow-attempts",
+  "category": "error-handling",
+  "trigger": "A slow first attempt exceeds the total retry delay cap before failing.",
+  "guard_missing": "Ensure at least one retry or measure delay cap between attempts.",
+  "root_cause": "stop_after_delay counts from the first attempt start, so slow initial attempts exceed the cap and never retry.",
+  "example": "A large download takes 3s then fails, and stop_after_delay(2s) prevents any retry.",
+  "fix_example": "Increase the delay cap or measure delay between attempts so slow initial attempts still get retries.",
+  "trap": "Not a bug when strict total wall-clock SLA forbids any work past deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/amazon-s3-find-and-forget",
+    "pr_number": 505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matteofigus (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/amazon-s3-find-and-forget/pull/505#discussion_r4912872102 at backend/ecs_tasks/delete_files/main.py:219.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

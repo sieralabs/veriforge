@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cached-limit-rejects-valid-request",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-cached-limit-rejects-valid-request",
+  "category": "data-integrity",
+  "trigger": "Client validates explicit request options against cached server limit that may have increased",
+  "guard_missing": "Send explicit caller options to server and handle server rejection instead of pre-validating",
+  "root_cause": "Client validates explicit request options against a stale cached server limit that may have",
+  "example": "Client rejects batch size exceeding cached MaxRequestBatch even after server limit was raised",
+  "fix_example": "Send explicit caller options directly to server and handle server rejection/retry instead of pre-validating.",
+  "trap": "When the cached limit is immutable or refreshed before validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nats.go",
+    "pr_number": 2149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotrpio (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nats.go/pull/2149#discussion_r4783170197 at jetstream/pull.go:1266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

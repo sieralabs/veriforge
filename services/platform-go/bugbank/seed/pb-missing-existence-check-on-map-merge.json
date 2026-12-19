@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-existence-check-on-map-merge",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-existence-check-on-map-merge",
+  "category": "concurrency",
+  "trigger": "Re-acquiring lock after async RPC and reading map without existence check",
+  "guard_missing": "Check ok from map lookup before merging and writing back entry",
+  "root_cause": "Reading map after re-acquiring lock without checking existence writes back a zeroed struct for deleted entries.",
+  "example": "After RPC, current := m[id] returns zero struct if deleted, writing back zeroed entry",
+  "fix_example": "Check ok from map lookup after re-locking before merging: if cur, ok := m[id]; ok { ... }.",
+  "trap": "When missing entry is intentionally meant to be newly created",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/tracee",
+    "pr_number": 5364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/tracee/pull/5364#discussion_r3707209249 at pkg/datastores/container/containers.go:341.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

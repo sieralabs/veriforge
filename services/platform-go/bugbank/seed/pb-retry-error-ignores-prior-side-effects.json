@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-error-ignores-prior-side-effects",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-error-ignores-prior-side-effects",
+  "category": "error-handling",
+  "trigger": "A retry loop marks a 4xx error effect-free from client output alone.",
+  "guard_missing": "Track whether any earlier retried attempt could have consumed server state.",
+  "root_cause": "Error metadata checks only client chunks, marking 429 effect-free despite earlier retries.",
+  "example": "An earlier poll times out after consuming chunks, then 429 reports no effect.",
+  "fix_example": "Track possible consumption across all retried polls and mark effect none only if safe.",
+  "trap": "Not a bug if the upstream endpoint is strictly idempotent across retries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpod-mcp",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/runpod/runpod-mcp/pull/223#discussion_r4761863309 at src/specgen/tools/jobs.ts:225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

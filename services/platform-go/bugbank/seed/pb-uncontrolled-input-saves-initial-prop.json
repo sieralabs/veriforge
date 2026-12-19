@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncontrolled-input-saves-initial-prop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uncontrolled-input-saves-initial-prop",
+  "category": "ui-state",
+  "trigger": "Uncontrolled input uses defaultValue while save handler reads the initial prop.",
+  "guard_missing": "Save handler does not read current input value from ref or state.",
+  "root_cause": "Uncontrolled input uses defaultValue while the save handler passes the initial value prop instead of current input.",
+  "example": "An edit component renders an uncontrolled input with defaultValue and passes the initial prop to onSave.",
+  "fix_example": "const ref = useRef(null); onSave(key, ref.current?.value ?? value)",
+  "trap": "Component is a read-only confirmation dialog that never allows editing the displayed value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Brandawg93/PeaNUT",
+    "pr_number": 387,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Brandawg93/PeaNUT/pull/387#discussion_r2747977050 at src/client/components/grid.tsx:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

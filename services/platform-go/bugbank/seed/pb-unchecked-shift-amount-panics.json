@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-shift-amount-panics",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-shift-amount-panics",
+  "category": "error-handling",
+  "trigger": "User-controlled shift count >= bit width or negative is passed to `<<` or `>>`",
+  "guard_missing": "Range check on shift operand or use `checked_shl`/`checked_shr` returning an error",
+  "root_cause": "Unchecked bitwise shift with user-controlled count >= bit width or negative panics at runtime.",
+  "example": "Evaluating `(self.0 as i64) << (rhs.0 as i64)` panics in Rust on `1 << 64`",
+  "fix_example": "Use `checked_shl`/`checked_shr` or range-check the shift count and return an error.",
+  "trap": "When shift amount is statically bounded below the integer bit width.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sharkdp/numbat",
+    "pr_number": 755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sharkdp (Apache-2.0); verbatim comment not stored. Source: https://github.com/sharkdp/numbat/pull/755#discussion_r2214043299 at numbat/src/number.rs:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

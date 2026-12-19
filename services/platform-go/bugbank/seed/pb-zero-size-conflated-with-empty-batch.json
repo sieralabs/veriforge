@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-size-conflated-with-empty-batch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "zero-size-conflated-with-empty-batch",
+  "category": "ui-state",
+  "trigger": "Checking total byte size <= 0 to detect an empty batch when zero-byte items exist",
+  "guard_missing": "Gate empty-batch checks on item count == 0 rather than total byte size <= 0",
+  "root_cause": "Checking total_size <= 0 treats batches containing only zero-byte files as empty and hides progress.",
+  "example": "A transfer plan with five skipped files and two zero-byte files reports total_size=0 and hides progress.",
+  "fix_example": "Gate the empty-batch label on total_files === 0 instead of total_size <= 0.",
+  "trap": "Every item is guaranteed to have a strictly positive byte size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CurvineIO/curvine",
+    "pr_number": 2996,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by szbr00 (Apache-2.0); verbatim comment not stored. Source: https://github.com/CurvineIO/curvine/pull/2996#discussion_r4958492357 at curvine-web/webui/src/pages/transfer-detail.tsx:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

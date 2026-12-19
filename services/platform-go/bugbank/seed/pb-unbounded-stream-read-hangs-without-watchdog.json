@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-stream-read-hangs-without-watchdog",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-stream-read-hangs-without-watchdog",
+  "category": "concurrency",
+  "trigger": "Removing client stream timeout when server stalls or drops without closing TCP",
+  "guard_missing": "Reset an idle watchdog timer on each stream chunk read and abort on stall",
+  "root_cause": "Removing the client stream timeout causes reader.read() to hang forever on half-open or stalled connections.",
+  "example": "Without a read timeout, a half-open SSE connection causes reader.read() to hang indefinitely.",
+  "fix_example": "Reset an idle watchdog timer on each reader.read() chunk and abort on stall.",
+  "trap": "When the underlying transport enforces an idle read timeout or keepalive probes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datagallery-ai/dataagent",
+    "pr_number": 524,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by datagallerybot (Apache-2.0); verbatim comment not stored. Source: https://github.com/datagallery-ai/dataagent/pull/524#discussion_r4904642894 at ui/tui/src/protocol/agui-client.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

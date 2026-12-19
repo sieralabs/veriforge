@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-prop-fallback-on-empty-slot",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "removed-prop-fallback-on-empty-slot",
+  "category": "ui-state",
+  "trigger": "A slot-or-prop helper returns undefined for an empty slot without prop fallback.",
+  "guard_missing": "Nullish coalescing fallback to component prop when slot helper returns undefined.",
+  "root_cause": "Removing nullish coalescing fallback drops the icon prop when slot helper returns undefined.",
+  "example": "getSlotPropsFnRun(slots, props, \"icon\") without ?? props.icon drops prop on empty slot.",
+  "fix_example": "Keep the nullish coalescing fallback to the component prop when slot helper returns undefined.",
+  "trap": "The slot helper itself already falls back to the prop on empty slot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdv-next/antdv-next",
+    "pr_number": 1011,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ffgenius (MIT); verbatim comment not stored. Source: https://github.com/antdv-next/antdv-next/pull/1011#discussion_r4254187597 at packages/antdv-next/src/cascader/index.tsx:479.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

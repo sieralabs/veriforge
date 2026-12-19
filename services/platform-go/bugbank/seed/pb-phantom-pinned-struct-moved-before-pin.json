@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-phantom-pinned-struct-moved-before-pin",
+  "bank": "production",
+  "language": "Rust",
+  "class": "phantom-pinned-struct-moved-before-pin",
+  "category": "resource-lifecycle",
+  "trigger": "Adding PhantomPinned to a self-referential struct does not prevent moving it before pinning.",
+  "guard_missing": "Pin the struct on the heap (e.g. Pin<Box<T>>) before taking or registering self-referential",
+  "root_cause": "PhantomPinned does not prevent moves before pinning, so moving the struct dangles self-referential raw",
+  "example": "A driver stores PhantomPinned and passes field pointers to io_uring, then moves into Runtime",
+  "fix_example": "let pinned = Box::pin(Driver::new()); register_pointers(pinned.as_ref())",
+  "trap": "When self-referential pointers are only created after the struct is already heap-pinned.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monoio-rs/monoio",
+    "pr_number": 376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/monoio-rs/monoio/pull/376#discussion_r2522669098 at monoio/src/driver/uring/mod.rs:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

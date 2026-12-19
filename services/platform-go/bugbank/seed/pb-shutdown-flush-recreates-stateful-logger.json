@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shutdown-flush-recreates-stateful-logger",
+  "bank": "production",
+  "language": "Go",
+  "class": "shutdown-flush-recreates-stateful-logger",
+  "category": "data-integrity",
+  "trigger": "Deferred exit flush constructs fresh delta logger instead of reusing active instance.",
+  "guard_missing": "Reuse long-lived stateful logger or delta tracker during shutdown flush.",
+  "root_cause": "Exit flush creates fresh logger with empty delta state, printing placeholder dashes.",
+  "example": "NewLogger().Flush() on exit resets delta baselines, printing empty placeholders.",
+  "fix_example": "Reuse long-lived stateful logger instance during shutdown flush instead of creating new one.",
+  "trap": "Not a bug when logger is stateless or emits absolute snapshots.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/eks-node-monitoring-agent",
+    "pr_number": 369,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cdirubbio (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/eks-node-monitoring-agent/pull/369#discussion_r4672889372 at pkg/diagnostic/logger.go:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

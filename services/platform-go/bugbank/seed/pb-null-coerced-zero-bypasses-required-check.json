@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-coerced-zero-bypasses-required-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-coerced-zero-bypasses-required-check",
+  "category": "api-contract",
+  "trigger": "UI deselection emits null, which Number() coerces to 0 and passes a null-only check.",
+  "guard_missing": "Reject non-positive IDs or normalize null to undefined before numeric coercion.",
+  "root_cause": "UI deselection emits null, which Number() coerces to 0 and passes a null-only validation check.",
+  "example": "Deselecting a dropdown emits null, Number(null) becomes 0, and validation submits registryId: 0.",
+  "fix_example": "Reject non-positive IDs or normalize null to undefined before numeric coercion.",
+  "trap": "Zero is a valid domain identifier in the backend API.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixhub-ai/matrixhub",
+    "pr_number": 1057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixhub-ai/matrixhub/pull/1057#discussion_r4080752039 at ui/src/features/projects/projects.schema.ts:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

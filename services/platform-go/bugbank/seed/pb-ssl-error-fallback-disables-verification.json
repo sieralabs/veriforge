@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ssl-error-fallback-disables-verification",
+  "bank": "production",
+  "language": "Python",
+  "class": "ssl-error-fallback-disables-verification",
+  "category": "security",
+  "trigger": "HTTPS request fails with SSLError and is retried with verify=False",
+  "guard_missing": "Fail on certificate error or require explicit opt-in before disabling TLS verification",
+  "root_cause": "Catching SSLError and retrying with verify=False silently disables TLS certificate validation, enabling man-in-the-middle attacks.",
+  "example": "except SSLError: requests.get(url, verify=False) silently enables MITM attacks",
+  "fix_example": "Fail on SSLError or gate verify=False retry behind an explicit opt-in configuration flag.",
+  "trap": "Acceptable only when explicitly gated behind an opt-in insecure flag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "assafelovic/gpt-researcher",
+    "pr_number": 1765,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/assafelovic/gpt-researcher/pull/1765#discussion_r3212443314 at gpt_researcher/scraper/pymupdf/pymupdf.py:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-discards-promise-without-reverting-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-discards-promise-without-reverting-state",
+  "category": "data-integrity",
+  "trigger": "Async initialization fails midway and caller clears cached promise to allow",
+  "guard_missing": "Revert partial session state and detach listeners before clearing the cached promise",
+  "root_cause": "Clearing a cached init promise on failure leaves partial session state, causing retries to hang.",
+  "example": "Clearing this.initPromise on catch leaves half-initialized session state, causing retries to hang",
+  "fix_example": "catch (err) { this.revertState(); this.detachListeners(); this.initPromise = null; throw err; }",
+  "trap": "Not a bug if initialization is idempotent and leaves no partial side effects",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "puppeteer/puppeteer",
+    "pr_number": 15863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zyzyzyryxy (Apache-2.0); verbatim comment not stored. Source: https://github.com/puppeteer/puppeteer/pull/15863#discussion_r4722925566 at packages/puppeteer-core/src/cdp/Target.ts:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

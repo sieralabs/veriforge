@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unqualified-name-collides-across-namespaces",
+  "bank": "production",
+  "language": "Go",
+  "class": "unqualified-name-collides-across-namespaces",
+  "category": "data-integrity",
+  "trigger": "Tracking or excluding symbols by bare name without schema/namespace qualification",
+  "guard_missing": "Namespace-qualified key and scoping bare-name exclusions to unqualified references",
+  "root_cause": "Tracking symbols by bare name without namespace qualification causes local names to mask qualified ones.",
+  "example": "A local CTE named accounts masks schema.accounts when filtering by bare table.Name",
+  "fix_example": "key := schema + \".\" + name; if isQualified(ref) { lookup(key) }",
+  "trap": "All identifiers in the language/context share a single flat namespace",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sqlc-dev/sqlc",
+    "pr_number": 4472,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sqlc-dev/sqlc/pull/4472#discussion_r3369184808 at internal/compiler/source_tables.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

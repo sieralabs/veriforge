@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-auth-client-sends-unauthenticated-requests",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-auth-client-sends-unauthenticated-requests",
+  "category": "error-handling",
+  "trigger": "An API client is constructed with undefined credentials and still issues network requests.",
+  "guard_missing": "Returning a local missing-credentials error before constructing clients or sending requests.",
+  "root_cause": "When `authClient` is undefined, API probes still issue unauthenticated requests and fail with 401.",
+  "example": "With `authClient` undefined, Docs and Sheets probes call Google APIs and fail 401.",
+  "fix_example": "Return a local missing-credentials error before constructing API clients or sending network requests.",
+  "trap": "The target endpoint is public and does not require authentication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "piotr-agier/google-drive-mcp",
+    "pr_number": 238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotr-agier (MIT); verbatim comment not stored. Source: https://github.com/piotr-agier/google-drive-mcp/pull/238#discussion_r4431978016 at src/tools/drive.ts:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

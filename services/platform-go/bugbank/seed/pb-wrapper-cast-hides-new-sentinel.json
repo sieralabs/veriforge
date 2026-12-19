@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-cast-hides-new-sentinel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "wrapper-cast-hides-new-sentinel",
+  "category": "api-contract",
+  "trigger": "Wrapper functions cast inner prompt return type, omitting a newly added sentinel symbol.",
+  "guard_missing": "Propagate full union return type or update wrapper casts when adding sentinels.",
+  "root_cause": "Wrapper functions cast inner prompt return type, omitting a newly added sentinel symbol from the union.",
+  "example": "Base prompt returns value, cancel, or back symbol, but wrapper casts away back symbol.",
+  "fix_example": "Propagate the full inner return union type through wrapper functions instead of narrowing with a stale cast.",
+  "trap": "Wrapper intercepts and handles the new sentinel internally before returning to callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bombshell-dev/clack",
+    "pr_number": 617,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dreyfus92 (NOASSERTION); verbatim comment not stored. Source: https://github.com/bombshell-dev/clack/pull/617#discussion_r4746809739 at packages/core/src/prompts/prompt.ts:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

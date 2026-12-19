@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-ld-dangerouslysetinnerhtml-allows-script-breakout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-ld-dangerouslysetinnerhtml-allows-script-breakout",
+  "category": "security",
+  "trigger": "URL-derived data serialized into JSON-LD inside dangerouslySetInnerHTML",
+  "guard_missing": "Missing escaping of closing script tags in JSON-LD output",
+  "root_cause": "URL-derived slug values are serialized into JSON-LD inside dangerouslySetInnerHTML, allowing closing script tag XSS breakout.",
+  "example": "Crafted URL slug containing </script> breaks out of JSON-LD script tag",
+  "fix_example": "Escape closing script sequences in serialized JSON-LD or validate slug against known keys.",
+  "trap": "Input is strictly validated against a safe character allowlist",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alienx5499/SortVision",
+    "pr_number": 832,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alienx5499/SortVision/pull/832#discussion_r3079524156 at SortVision/src/app/[[...slug]]/page.jsx:728.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

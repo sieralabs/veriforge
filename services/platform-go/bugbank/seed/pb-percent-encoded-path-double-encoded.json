@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-percent-encoded-path-double-encoded",
+  "bank": "production",
+  "language": "Go",
+  "class": "percent-encoded-path-double-encoded",
+  "category": "api-contract",
+  "trigger": "A percent-encoded path is written into a rewrite directive that expects a decoded path.",
+  "guard_missing": "No decoding of percent-encoded sequences or rejection of percent signs before rewrite.",
+  "root_cause": "Percent-encoded path is written into a rewrite directive expecting a decoded path, causing upstream double-encoding.",
+  "example": "Rewriting to /x%2Fy causes the proxy to re-encode % as %252Fy upstream.",
+  "fix_example": "Reject percent signs in path validation, decode before rewriting, or pass the path via proxy_pass.",
+  "trap": "Not a bug if the target directive passes the raw URI without re-encoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nginx/nginx-gateway-fabric",
+    "pr_number": 6470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bjee19 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nginx/nginx-gateway-fabric/pull/6470#discussion_r4970052996 at internal/controller/state/dataplane/configuration.go:1772.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-naive-am-probe-misses-tz-and-12h",
+  "bank": "production",
+  "language": "Python",
+  "class": "naive-am-probe-misses-tz-and-12h",
+  "category": "api-contract",
+  "trigger": "Format round-trip validator probes with a naive AM datetime",
+  "guard_missing": "Use a timezone-aware PM datetime when validating strftime/strptime round-trips",
+  "root_cause": "Probing with a naive AM datetime rejects %z timezone formats and fails to catch ambiguous 12-hour %I formats.",
+  "example": "Validator probes datetime(2001, 2, 3, 4, 5), rejecting %z formats and missing %I:%M without %p",
+  "fix_example": "probe = datetime.fromisoformat(\"2001-02-03T16:05:00+00:00\"); assert strptime(strftime(probe, fmt), fmt) == probe",
+  "trap": "When formats are guaranteed naive and 24-hour only",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/agentscope",
+    "pr_number": 4371,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/agentscope/pull/4371#discussion_r4768296377 at src/agentscope/agent/_config.py:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

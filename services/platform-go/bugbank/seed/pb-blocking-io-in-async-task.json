@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-io-in-async-task",
+  "bank": "production",
+  "language": "Rust",
+  "class": "blocking-io-in-async-task",
+  "category": "concurrency",
+  "trigger": "Async function executes synchronous blocking database or file I/O directly",
+  "guard_missing": "Offload synchronous blocking calls to spawn_blocking",
+  "root_cause": "Calling synchronous database I/O directly inside an `async fn` blocks the async executor thread.",
+  "example": "async fn set_kv(&self, k: &str, v: Vec<u8>) { self.lock().await.set_kv(k, &v) }",
+  "fix_example": "Offload synchronous I/O via spawn_blocking (or interact(...)) and .await the result.",
+  "trap": "When the underlying operation is non-blocking or runs on a dedicated blocking thread",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrix-org/matrix-rust-sdk",
+    "pr_number": 7615,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by poljar (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrix-org/matrix-rust-sdk/pull/7615#discussion_r4912902546 at crates/matrix-sdk-sqlite/src/utils.rs:780. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/reubeno/brush/pull/1742#discussion_r4595077535 at brush-core/src/commands.rs:923.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

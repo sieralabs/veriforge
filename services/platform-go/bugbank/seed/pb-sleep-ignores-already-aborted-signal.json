@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sleep-ignores-already-aborted-signal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sleep-ignores-already-aborted-signal",
+  "category": "concurrency",
+  "trigger": "A sleep helper only registers an abort listener without checking if the signal is already aborted.",
+  "guard_missing": "Early check for signal.aborted before scheduling the timer.",
+  "root_cause": "Sleep helper registers an abort listener without checking signal.aborted, waiting the full duration when already aborted.",
+  "example": "Calling sleep(1000, signal) with an already-aborted AbortSignal still waits the full 1000ms.",
+  "fix_example": "if (signal?.aborted) return Promise.resolve(); before scheduling the timer.",
+  "trap": "Sleep function never receives an AbortSignal or only cancels mid-wait.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "medusajs/medusa",
+    "pr_number": 17367,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sradevski (NOASSERTION); verbatim comment not stored. Source: https://github.com/medusajs/medusa/pull/17367#discussion_r4859322032 at packages/core/workflow-engine/src/runtime/clock.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

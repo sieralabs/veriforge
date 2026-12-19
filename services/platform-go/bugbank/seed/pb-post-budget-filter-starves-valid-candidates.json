@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-budget-filter-starves-valid-candidates",
+  "bank": "production",
+  "language": "Rust",
+  "class": "post-budget-filter-starves-valid-candidates",
+  "category": "api-contract",
+  "trigger": "Filter check runs after bounded scan budget is consumed.",
+  "guard_missing": "Filter disallowed candidates before charging scan budget or top-N slice.",
+  "root_cause": "Post-materialization filtering charges rejected keys against scan budget, starving valid candidates.",
+  "example": "Cursor pops materialized candidates, skips disallowed ones, exhausting scan limit early.",
+  "fix_example": "Filter disallowed candidates before charging scan budget or selecting top-N slice.",
+  "trap": "Not a bug if rejected candidates never count toward budget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fawney19/Aether",
+    "pr_number": 827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/fawney19/Aether/pull/827#discussion_r4016804458 at apps/aether-gateway/src/dispatch/pool_scheduler.rs:1090.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

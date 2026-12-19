@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-only-busy-guard-allows-clobber",
+  "bank": "production",
+  "language": "Go",
+  "class": "client-only-busy-guard-allows-clobber",
+  "category": "concurrency",
+  "trigger": "Concurrent requests for the same session are guarded only on the client, not the server.",
+  "guard_missing": "Enforce per-session mutual exclusion or single-flight execution on the server.",
+  "root_cause": "Guarding concurrent session turns only on the client allows racing requests to overwrite server state.",
+  "example": "Two browser tabs submit turns concurrently, causing last-write-wins session state clobbering.",
+  "fix_example": "Enforce per-session mutual exclusion or single-flight execution on the server.",
+  "trap": "Not a bug when server-side persistence is append-only or conflict-checked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 407,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/407#discussion_r4026449113 at forge-ui/chat.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swapped-asymmetric-vertical-metric-bounds",
+  "bank": "production",
+  "language": "Rust",
+  "class": "swapped-asymmetric-vertical-metric-bounds",
+  "category": "ui-state",
+  "trigger": "Vertical text layout initializes column x-bounds as `[-ascent, descent]` instead of `[-descent, ascent]`.",
+  "guard_missing": "Map asymmetric vertical metrics to their correct sides of the baseline.",
+  "root_cause": "Vertical column x-bounds initialize as `[-ascent, descent]`, shifting asymmetric glyphs.",
+  "example": "Rendering vertical glyphs with asymmetric metrics shifts the logical box and adds wrong padding.",
+  "fix_example": "Initialize vertical column x-bounds to `-((line_count - 1.0) * leading + descent)` and `ascent`.",
+  "trap": "Safe when ascent and descent are symmetric around the vertical baseline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harfbuzz/harfrust",
+    "pr_number": 681,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by behdad (MIT); verbatim comment not stored. Source: https://github.com/harfbuzz/harfrust/pull/681#discussion_r4723157941 at hr-view/src/lib.rs:523.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

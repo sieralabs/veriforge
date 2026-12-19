@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-conversion-reorders-batch",
+  "bank": "production",
+  "language": "Go",
+  "class": "deferred-conversion-reorders-batch",
+  "category": "data-integrity",
+  "trigger": "Same-batch entries transformed to side collection, committed after newer plain entries",
+  "guard_missing": "Preserve original sequence converting and committing mixed types",
+  "root_cause": "Deferring escaped records to a side collection causes them to commit after newer plain records.",
+  "example": "Escaped records converted to side list commit after later plain records, breaking order",
+  "fix_example": "for (item of batch) { out.push(needsEscape(item) ? convert(item) : item); } commit(out);",
+  "trap": "format permits reordering or commutatively merges entries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prometheus/prometheus",
+    "pr_number": 20779,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bwplotka (Apache-2.0); verbatim comment not stored. Source: https://github.com/prometheus/prometheus/pull/20779#discussion_r4910617382 at tsdb/head_append.go:773.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

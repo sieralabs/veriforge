@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-scheme-separator-in-url-format",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-scheme-separator-in-url-format",
+  "category": "api-contract",
+  "trigger": "Format URL by concatenating protocol, host, and port without scheme separator",
+  "guard_missing": "Insert :// between scheme and host while avoiding double-prefixing",
+  "root_cause": "Concatenating scheme, host, and port without :// produces malformed URLs like wslocalhost:9090 that fail parsing.",
+  "example": "f\"{protocol}{host}:{port}\" yields \"wslocalhost:9090\" instead of \"ws://localhost:9090\"",
+  "fix_example": "Insert :// between scheme and host, and avoid double-prefixing if host already includes a scheme.",
+  "trap": "Protocol already includes :// or URL is built with urlunparse.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "collabora/WhisperLive",
+    "pr_number": 251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/collabora/WhisperLive/pull/251#discussion_r3101915781 at whisper_live/client.py:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

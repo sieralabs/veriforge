@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-string-strip-corrupts-quoted-identifier",
+  "bank": "production",
+  "language": "Go",
+  "class": "sql-string-strip-corrupts-quoted-identifier",
+  "category": "api-contract",
+  "trigger": "Regex replacing single-quoted SQL literals matches apostrophes inside double-quoted identifiers.",
+  "guard_missing": "Callback or parser skipping double-quoted identifier tokens before replacing string literals.",
+  "root_cause": "Replacing all regex matches with \"\" corrupts apostrophes inside double-quoted SQL identifiers.",
+  "example": "Replacing single-quoted text turns SELECT \"a'b'c\" FROM t into SELECT \"a''c\" FROM t.",
+  "fix_example": "Use a replacement callback that preserves double-quoted identifier matches starting with \"\\\"\".",
+  "trap": "Not a bug when input is pre-tokenized or double-quoted identifiers are excluded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pgplex/pgschema",
+    "pr_number": 752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/pgplex/pgschema/pull/752#discussion_r4904535261 at internal/diff/identifier_match.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

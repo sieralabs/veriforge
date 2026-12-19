@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-default-breaks-idempotency-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "unnormalized-default-breaks-idempotency-check",
+  "category": "api-contract",
+  "trigger": "Request omits an optional defaulted field, then retries with the explicit default value.",
+  "guard_missing": "Resolve default field values before storing and comparing payloads for idempotency.",
+  "root_cause": "Storing `null` for an omitted optional field makes idempotency checks reject explicit-default retries.",
+  "example": "Job stores null for omitted view, so retrying with explicit default view fails idempotency.",
+  "fix_example": "Resolve default field values during validation before storing and comparing idempotency payloads.",
+  "trap": "Null and the explicit default have distinct semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/cosmos",
+    "pr_number": 474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zac-wang-nv (NOASSERTION); verbatim comment not stored. Source: https://github.com/NVIDIA/cosmos/pull/474#discussion_r4962943581 at toolkit/plugins/action/src/cosmos_action/trajectory.py:240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

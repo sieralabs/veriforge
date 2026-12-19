@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-budget-checked-after-closure-expansion",
+  "bank": "production",
+  "language": "Rust",
+  "class": "budget-checked-after-closure-expansion",
+  "category": "resource-lifecycle",
+  "trigger": "A bounded verification pass reads and verifies an entire closure before checking its byte budget.",
+  "guard_missing": "Accounting for metadata bytes and checking the budget before reading each object.",
+  "root_cause": "A bounded verification pass reads and verifies an entire metadata closure before checking its byte budget.",
+  "example": "A zero-byte verification budget still reads and verifies the full manifest and descriptor pages.",
+  "fix_example": "Account for metadata bytes and check remaining budget before reading each object.",
+  "trap": "Metadata closure is already resident in memory and bounded by a fixed constant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2113#discussion_r4748364233 at crates/storage/src/immutable_object.rs:1052.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

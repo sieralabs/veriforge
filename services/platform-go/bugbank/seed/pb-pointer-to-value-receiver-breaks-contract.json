@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pointer-to-value-receiver-breaks-contract",
+  "bank": "production",
+  "language": "Go",
+  "class": "pointer-to-value-receiver-breaks-contract",
+  "category": "api-contract",
+  "trigger": "A Go method is refactored from a pointer receiver to a value receiver.",
+  "guard_missing": "Keep the pointer receiver when callers rely on nil receivers or in-place field mutation.",
+  "root_cause": "Changing a pointer receiver to a value receiver breaks nil-receiver handling and in-place mutation.",
+  "example": "Changing a method to a value receiver panics on nil pointers and silently discards field updates.",
+  "fix_example": "func (r *Response) ToError(code int) Error { if r == nil { r = &Response{} }; ... }",
+  "trap": "Not a bug when the method never mutates the receiver and is never called on nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arangodb/go-driver",
+    "pr_number": 786,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arangodb/go-driver/pull/786#discussion_r4181630217 at v3/arangodb/shared/response.go:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-timeout-leaves-server-op-running",
+  "bank": "production",
+  "language": "Go",
+  "class": "client-timeout-leaves-server-op-running",
+  "category": "concurrency",
+  "trigger": "Client timeout aborts waiting while the synchronous server handler keeps mutating shared state.",
+  "guard_missing": "Check server-side cancellation or use a concurrency lock to prevent overlapping runs.",
+  "root_cause": "Client timeout stops waiting without cancelling the server handler, allowing overlapping runs.",
+  "example": "An operator times out a backup purge RPC and schedules another while the first runs.",
+  "fix_example": "Check cancellation on the server during long operations or reject concurrent runs.",
+  "trap": "Not a bug when the server operation is idempotent or rejects concurrent runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k8ssandra/k8ssandra-operator",
+    "pr_number": 1903,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by burmanm (Apache-2.0); verbatim comment not stored. Source: https://github.com/k8ssandra/k8ssandra-operator/pull/1903#discussion_r4720282934 at controllers/medusa/medusatask_controller.go:483.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

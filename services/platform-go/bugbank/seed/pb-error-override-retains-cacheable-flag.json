@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-override-retains-cacheable-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-override-retains-cacheable-flag",
+  "category": "data-integrity",
+  "trigger": "Post-exec logic overrides exit code to failure on truncated output without clearing okToCache.",
+  "guard_missing": "Set okToCache to false when rejecting truncated or overridden execution results.",
+  "root_cause": "Post-exec handler overrides exit code to failure on truncation without clearing cacheable flag, causing failures to be cached.",
+  "example": "result.code is set to 1 on truncation, but okToCache stays true and caches the failure.",
+  "fix_example": "if (result.truncated) { result.code = 1; result.okToCache = false; }",
+  "trap": "Not a bug if the cache layer refuses to cache any non-zero exit code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "compiler-explorer/compiler-explorer",
+    "pr_number": 10143,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/compiler-explorer/compiler-explorer/pull/10143#discussion_r4907569539 at lib/compilers/nexium.ts:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

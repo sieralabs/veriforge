@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-remote-fallback-queries-default-repo",
+  "bank": "production",
+  "language": "Go",
+  "class": "remote-fallback-queries-default-repo",
+  "category": "api-contract",
+  "trigger": "Local git remote lookup fails and API fallback queries default repo instead of selected remote",
+  "guard_missing": "Bind API fallback to selected remote repository or skip when identities differ",
+  "root_cause": "When local git remote lookup fails, API fallback queries the default repo instead of selected remote.",
+  "example": "Branch resolution falls back to default repo API when fork remote HEAD is unset.",
+  "fix_example": "Bind the API fallback to the selected remote repository or skip when identities differ.",
+  "trap": "Selected remote is guaranteed to match the configured default repository.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-stack",
+    "pr_number": 608,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/608#discussion_r4433402643 at cmd/utils.go:1942.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

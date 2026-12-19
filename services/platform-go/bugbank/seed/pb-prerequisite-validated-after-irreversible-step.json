@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prerequisite-validated-after-irreversible-step",
+  "bank": "production",
+  "language": "Go",
+  "class": "prerequisite-validated-after-irreversible-step",
+  "category": "data-integrity",
+  "trigger": "required resource checked inside cleanup that runs after destructive operation",
+  "guard_missing": "no upfront validation before the destructive operation commits",
+  "root_cause": "Required resource is validated only after destructive operation commits, leaving orphaned external data on failure.",
+  "example": "missing blob opener discovered only after rows deleted, orphans external blobs permanently",
+  "fix_example": "opener, err := getBlobOpener(); if err != nil { return err }; deleteRows()",
+  "trap": "The destructive step is transactional and rolls back on cleanup failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ent/ent",
+    "pr_number": 4500,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ent/ent/pull/4500#discussion_r3261852092 at dialect/sql/sqlgraph/blob.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

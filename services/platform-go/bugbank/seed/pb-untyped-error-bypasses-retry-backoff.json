@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untyped-error-bypasses-retry-backoff",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "untyped-error-bypasses-retry-backoff",
+  "category": "error-handling",
+  "trigger": "Retry backoff state is only recorded or checked for typed errors, skipping untyped failures",
+  "guard_missing": "Record failure timestamps for all errors and gate retries on the backoff check",
+  "root_cause": "Retry backoff state is only recorded for typed errors, causing untyped failures to retry immediately.",
+  "example": "A 404 or network 502 leaves failedAt unset, causing immediate resubmission on every poll",
+  "fix_example": "Record failure timestamps for all errors and gate every retry path on the backoff check.",
+  "trap": "Not a bug when untyped errors are intentionally retried immediately without backoff",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-sphere/sphere",
+    "pr_number": 529,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MastaP (unknown); verbatim comment not stored. Source: https://github.com/unicity-sphere/sphere/pull/529#discussion_r4164320691 at src/modules/bridge/bridgeOut.ts:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-scene-init-overwrites-user-view-mode",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-scene-init-overwrites-user-view-mode",
+  "category": "ui-state",
+  "trigger": "Async manifest load completion unconditionally calls setMode('3d'), overwriting user's 2D choice",
+  "guard_missing": "Apply setMode(currentMode) on async completion to preserve user's selected mode",
+  "root_cause": "Hardcoding default mode in async callback clobbers toggles made by the user during loading.",
+  "example": "fetch('/api/manifest').then((m) => { buildScene(m); setMode('3d'); });",
+  "fix_example": "fetch('/api/manifest').then((m) => { buildScene(m); setMode(currentMode); });",
+  "trap": "Async callback calls setMode(currentMode) or skips override after user interaction",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-c067ddeca5a2f37595a8e78b: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "typescript"
+    ],
+    "commit_sha": "diff-96977e0704f73c84"
+  }
+}

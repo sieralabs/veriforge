@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inconsistent-normalization-across-cooperating-paths",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inconsistent-normalization-across-cooperating-paths",
+  "category": "api-contract",
+  "trigger": "One path normalizes or accepts alias, cooperating/sibling path does not",
+  "guard_missing": "Share normalization and alias table across all comparing/matching paths",
+  "root_cause": "Cooperating paths normalize inputs differently, causing checks and lookups or constructors to disagree.",
+  "example": "Prefix strip in security check not lookup fails bindings; alias parsed but rejected constructing",
+  "fix_example": "`const norm = normalizeInput(raw); check(norm); return lookup(norm);`",
+  "trap": "Narrower path is intentionally canonical-only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "angular/angular",
+    "pr_number": 72376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JeanMeche (MIT); verbatim comment not stored. Source: https://github.com/angular/angular/pull/72376#discussion_r4906631916 at packages/core/src/sanitization/sanitization.ts:392. Merged near-duplicate pattern: Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36912#discussion_r4120106063 at ext/node_crypto/keys.rs:1573.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

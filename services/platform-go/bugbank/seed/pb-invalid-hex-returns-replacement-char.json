@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-invalid-hex-returns-replacement-char",
+  "bank": "production",
+  "language": "Go",
+  "class": "invalid-hex-returns-replacement-char",
+  "category": "api-contract",
+  "trigger": "Replacing hex parsing error handling with a replacement-character helper silently accepts invalid input.",
+  "guard_missing": "Validate hex digits and return an error when non-hex characters are encountered.",
+  "root_cause": "Replacing error-returning hex parsing with a helper that returns -1 silently produces U+FFFD on invalid hex.",
+  "example": "A unicode escape decoder calls hexToRune and returns U+FFFD with nil error on bad hex.",
+  "fix_example": "Return an error from hexToRune when encountering non-hex characters and propagate it from hexToString.",
+  "trap": "All callers pre-validate that the slice contains only valid hex digits.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pelletier/go-toml",
+    "pr_number": 568,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pelletier (NOASSERTION); verbatim comment not stored. Source: https://github.com/pelletier/go-toml/pull/568#discussion_r673214966 at parser.go:794.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

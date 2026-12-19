@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decode-before-try-skips-nack-handler",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "decode-before-try-skips-nack-handler",
+  "category": "error-handling",
+  "trigger": "Message decoding runs before the try/catch block that nacks failed deliveries",
+  "guard_missing": "Place fallible message decoding inside the try/catch error-handling block",
+  "root_cause": "Decoding runs before the try-catch block, causing decode errors to skip nack and reject unhandled.",
+  "example": "Async callback awaits `decodeMessage(msg)` before `try { await callback(msg) } catch { await msg.nack() }`",
+  "fix_example": "Move message decoding inside the try-catch block so decode failures trigger nack like callback errors.",
+  "trap": "Caller awaits the callback promise and handles nacking at an outer layer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudamqp/amqp-client.js",
+    "pr_number": 192,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudamqp/amqp-client.js/pull/192#discussion_r2945365897 at src/amqp-queue.ts:219.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

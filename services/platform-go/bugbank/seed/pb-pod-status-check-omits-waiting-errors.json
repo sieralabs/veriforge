@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pod-status-check-omits-waiting-errors",
+  "bank": "production",
+  "language": "Go",
+  "class": "pod-status-check-omits-waiting-errors",
+  "category": "api-contract",
+  "trigger": "Pod health check inspects only PodFailed phase and Terminated container states.",
+  "guard_missing": "Check container State.Waiting.Reason for CrashLoopBackOff, ImagePullBackOff, or config errors.",
+  "root_cause": "Checking only PodFailed and Terminated misses containers stuck in Waiting error states.",
+  "example": "A pod in CrashLoopBackOff has Running phase and Waiting container state, reporting healthy.",
+  "fix_example": "if con.State.Waiting != nil && isErrorWaitingReason(con.State.Waiting.Reason) { return true }",
+  "trap": "Waiting state with ContainerCreating reason during normal startup is not an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goodrain/rainbond",
+    "pr_number": 2474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/goodrain/rainbond/pull/2474#discussion_r2647761420 at worker/appm/types/v1/status.go:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

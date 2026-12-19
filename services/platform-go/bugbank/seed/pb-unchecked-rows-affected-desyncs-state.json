@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-rows-affected-desyncs-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-rows-affected-desyncs-state",
+  "category": "data-integrity",
+  "trigger": "Conditional SQL UPDATE affects zero rows due to concurrent change, but caller ignores RowsAffected.",
+  "guard_missing": "Check RowsAffected() == 0 and roll back or abort earlier state transitions.",
+  "root_cause": "Zero-row conditional UPDATE is ignored, desyncing caller state.",
+  "example": "Parent marked pending while child update matches zero rows.",
+  "fix_example": "Check res.RowsAffected() == 0 after ExecContext and roll back or skip committing the parent transition.",
+  "trap": "Single-row unconditional update or RowsAffected is explicitly checked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Agent-Field/agentfield",
+    "pr_number": 1051,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by santoshkumarradha (Apache-2.0); verbatim comment not stored. Source: https://github.com/Agent-Field/agentfield/pull/1051#discussion_r3999711727 at control-plane/internal/storage/execution_records.go:1706.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

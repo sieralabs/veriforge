@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-any-inequality-requires-all-match",
+  "bank": "production",
+  "language": "Rust",
+  "class": "any-inequality-requires-all-match",
+  "category": "security",
+  "trigger": "A credential or allowlist slice has mixed values where only one needs to match.",
+  "guard_missing": "Check !.iter().any(|x| x == target) instead of .iter().any(|x| x != target).",
+  "root_cause": "Using .iter().any(|id| *id != target) requires every ID to match instead of at least one.",
+  "example": "if [uid, euid, suid].iter().any(|id| *id != caller_uid) rejects when only euid differs.",
+  "fix_example": "if ![uid, euid, suid].iter().any(|id| *id == caller_uid)",
+  "trap": "When the invariant genuinely requires all elements in the collection to equal the target",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hexagonal-sun/moss-kernel",
+    "pr_number": 319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hexagonal-sun/moss-kernel/pull/319#discussion_r4007561968 at src/process/access.rs:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

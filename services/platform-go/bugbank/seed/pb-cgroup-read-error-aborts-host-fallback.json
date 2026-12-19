@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cgroup-read-error-aborts-host-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "cgroup-read-error-aborts-host-fallback",
+  "category": "error-handling",
+  "trigger": "Reading optional cgroup memory limits fails due to missing or malformed cgroup files.",
+  "guard_missing": "Fall back to host values instead of aborting on cgroup read errors.",
+  "root_cause": "Returning an error on optional cgroup read failure aborts the call instead of falling back.",
+  "example": "Returning an error on cgroup read failure prevents reporting host RAM and hides memory pressure.",
+  "fix_example": "Ignore cgroup read errors and use host sysinfo values unless cgroup limits are readable and smaller.",
+  "trap": "Host fallback is invalid because cgroup isolation is strictly required by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "projectdiscovery/utils",
+    "pr_number": 798,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dwisiswant0 (MIT); verbatim comment not stored. Source: https://github.com/projectdiscovery/utils/pull/798#discussion_r4905840486 at memguardian/memory_linux.go:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-active-match-leaves-container-collapsed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "active-match-leaves-container-collapsed",
+  "category": "ui-state",
+  "trigger": "Search highlights an active match card whose body remains clipped by a collapsed height.",
+  "guard_missing": "Card does not auto-expand when marked as the active search match.",
+  "root_cause": "Highlighting an active search match does not expand its collapsed container, leaving matches in clipped text hidden.",
+  "example": "Long message clips at 280px; Enter scrolls to it, but the matched text stays hidden.",
+  "fix_example": "Auto-expand the collapsed container when it becomes the active match or when a match lies in clipped text.",
+  "trap": "Match is within the unclipped preview or card expands automatically when active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timwuhaotian/the-pair",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timwuhaotian (Apache-2.0); verbatim comment not stored. Source: https://github.com/timwuhaotian/the-pair/pull/12#discussion_r4302063077 at src/renderer/src/components/MessageCard.tsx:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

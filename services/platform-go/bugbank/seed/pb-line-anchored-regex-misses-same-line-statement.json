@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-anchored-regex-misses-same-line-statement",
+  "bank": "production",
+  "language": "Python",
+  "class": "line-anchored-regex-misses-same-line-statement",
+  "category": "security",
+  "trigger": "Multiple semicolon-separated statements appear on one line during regex source scanning.",
+  "guard_missing": "Use an AST parser or statement-level tokenization instead of line-anchored regexes.",
+  "root_cause": "Line-anchored MULTILINE regexes match only the first import per line, missing later semicolon-separated statements.",
+  "example": "Line-anchored import regex matches only the first import on a semicolon-separated line.",
+  "fix_example": "Use a language parser to enumerate all import and re-export statements instead of line-anchored regexes.",
+  "trap": "The language syntax forbids multiple statements on a single line.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/cli-agent-orchestrator",
+    "pr_number": 1698,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/cli-agent-orchestrator/pull/1698#discussion_r4926028477 at scripts/dependency_security.py:1061.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

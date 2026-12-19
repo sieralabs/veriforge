@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-worker-exit-ignored-when-idle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "worker-exit-ignored-when-idle",
+  "category": "concurrency",
+  "trigger": "A background worker exits between requests, leaving its failure state unset for future callers.",
+  "guard_missing": "Record every unexpected worker exit as terminal even when no request is currently pending.",
+  "root_cause": "Worker exit between requests leaves failure state unset, causing subsequent requests to hang indefinitely.",
+  "example": "An idle worker exits, and the next send() enqueues a promise that never settles.",
+  "fix_example": "Record unexpected worker exits as terminal failure even when no request is pending.",
+  "trap": "Not a bug when the client respawns exited workers on the next send() call.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rstackjs/rsbuild-plugin-react-router",
+    "pr_number": 137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ScriptedAlchemy (MIT); verbatim comment not stored. Source: https://github.com/rstackjs/rsbuild-plugin-react-router/pull/137#discussion_r3994466158 at src/server-build-worker-client.ts:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

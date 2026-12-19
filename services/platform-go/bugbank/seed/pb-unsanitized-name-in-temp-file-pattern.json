@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-name-in-temp-file-pattern",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsanitized-name-in-temp-file-pattern",
+  "category": "api-contract",
+  "trigger": "An unvalidated user or entity name is interpolated into a temporary file name pattern.",
+  "guard_missing": "Sanitize path separators from the name or use a fixed prefix for temp files.",
+  "root_cause": "Interpolating an unvalidated entity name into a temp file pattern fails when it contains slashes.",
+  "example": "An entity name containing a slash causes temp file creation to fail with missing directory.",
+  "fix_example": "openEditor(cmd, data, \"entity-metadata.*.json\", hint) // use fixed temp pattern",
+  "trap": "Not a bug when the entity name is validated to forbid slashes and path separators.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "auth0/auth0-cli",
+    "pr_number": 1760,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by developerkunal (MIT); verbatim comment not stored. Source: https://github.com/auth0/auth0-cli/pull/1760#discussion_r4537896145 at internal/cli/agents.go:371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-guest-interrupt-target-bypasses-cpu-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "guest-interrupt-target-bypasses-cpu-check",
+  "category": "security",
+  "trigger": "Guest-controlled target CPU ID is forwarded without zone membership check.",
+  "guard_missing": "Verify target CPU belongs to guest zone's allowed CPU set.",
+  "root_cause": "Guest target CPU ID is forwarded to interrupt controller without checking zone membership.",
+  "example": "Guest writes another zone's hart ID to target register, retargeting passthrough interrupts.",
+  "fix_example": "if !zone.contains_cpu(hart_id) { return Err(InvalidTarget); } host_aplic().set_target_msi(irq, hart_id);",
+  "trap": "Hardware or IOMMU enforces per-zone interrupt remapping independently of target ID.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "syswonder/hvisor",
+    "pr_number": 449,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by li041 (MulanPSL-2.0); verbatim comment not stored. Source: https://github.com/syswonder/hvisor/pull/449#discussion_r4835552845 at src/device/irqchip/aia/mod.rs:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

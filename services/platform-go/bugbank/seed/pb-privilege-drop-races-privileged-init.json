@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-privilege-drop-races-privileged-init",
+  "bank": "production",
+  "language": "Go",
+  "class": "privilege-drop-races-privileged-init",
+  "category": "concurrency",
+  "trigger": "Main goroutine drops privileges while background goroutines open privileged resources.",
+  "guard_missing": "No wait for privileged initialization to finish before dropping privileges.",
+  "root_cause": "Main goroutine drops user privileges concurrently with goroutines opening privileged sockets.",
+  "example": "Calling chuser concurrently with goroutines creating tun interfaces fails startup.",
+  "fix_example": "Wait for all privileged socket and interface goroutines to finish before dropping privileges.",
+  "trap": "All privileged sockets and devices open synchronously before dropping privileges.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yggdrasil-network/yggdrasil-go",
+    "pr_number": 927,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by klemensn (NOASSERTION); verbatim comment not stored. Source: https://github.com/yggdrasil-network/yggdrasil-go/pull/927#discussion_r1826606055 at cmd/yggdrasil/main.go:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

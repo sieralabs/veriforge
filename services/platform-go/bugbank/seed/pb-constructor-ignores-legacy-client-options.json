@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constructor-ignores-legacy-client-options",
+  "bank": "production",
+  "language": "Go",
+  "class": "constructor-ignores-legacy-client-options",
+  "category": "api-contract",
+  "trigger": "A service constructor reads a new client option field while ignoring existing public client options.",
+  "guard_missing": "Fall back to legacy client options when the new option is unset.",
+  "root_cause": "Switching constructor to a new client field silently ignores legacy RestyClientFactory options.",
+  "example": "A service factory switches to a service-specific HTTP client option, silently ignoring WithHttpClient proxy settings.",
+  "fix_example": "Fall back to RestyClientFactory when the new HTTP client option is unset.",
+  "trap": "Intentional when legacy client options are removed or explicitly deprecated at the API boundary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bsv-blockchain/go-wallet-toolbox",
+    "pr_number": 1025,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bsv-blockchain/go-wallet-toolbox/pull/1025#discussion_r3992481117 at pkg/services/services.go:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

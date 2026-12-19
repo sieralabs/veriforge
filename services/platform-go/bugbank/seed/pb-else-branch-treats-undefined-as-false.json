@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-else-branch-treats-undefined-as-false",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "else-branch-treats-undefined-as-false",
+  "category": "api-contract",
+  "trigger": "Optional boolean parameter is undefined in an if-true-else branch",
+  "guard_missing": "Explicitly check for false rather than using a catch-all else",
+  "root_cause": "Using an else branch after value === true treats undefined as false, disabling when omitted.",
+  "example": "Checking if (enabled === true) enable() else disable() disables the feature when enabled is undefined.",
+  "fix_example": "if (value === true) { enable(); } else if (value === false) { disable(); }",
+  "trap": "Undefined is intentionally specified to mean disabled by default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nolimits4web/swiper",
+    "pr_number": 4949,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nolimits4web (MIT); verbatim comment not stored. Source: https://github.com/nolimits4web/swiper/pull/4949#discussion_r707051842 at src/angular/src/swiper.component.ts:815.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

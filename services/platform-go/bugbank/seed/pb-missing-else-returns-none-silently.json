@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-else-returns-none-silently",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-else-returns-none-silently",
+  "category": "error-handling",
+  "trigger": "A function wraps its logic in an if-guard without an else branch or raise",
+  "guard_missing": "Raise an error or return an explicit fallback when the precondition fails",
+  "root_cause": "Guarding the body with an if-check without an else branch silently returns None on invalid input.",
+  "example": "Checking if len(id) > 0: before an API call returns None silently on empty input",
+  "fix_example": "Raise ValueError in the else branch or remove the guard and let the API reject invalid input.",
+  "trap": "Not a bug when the function is documented to return Optional or None on invalid input",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TWT233/khl.py",
+    "pr_number": 208,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TWT233 (MIT); verbatim comment not stored. Source: https://github.com/TWT233/khl.py/pull/208#discussion_r1179980674 at khl/client.py:373.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

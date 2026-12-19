@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ancestry-check-bypassed-by-missing-destination",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ancestry-check-bypassed-by-missing-destination",
+  "category": "data-integrity",
+  "trigger": "Moving a node into a not-yet-created path prefixed by the node itself.",
+  "guard_missing": "Validate existing destination path prefixes for ancestry cycles before creating nodes.",
+  "root_cause": "Skipping ancestry checks for missing destinations allows moving a node into a new descendant.",
+  "example": "Moving folder A into missing A/New bypasses ID cycle check, failing after creating New.",
+  "fix_example": "Validate existing destination path prefixes for ancestry cycles before creating missing nodes.",
+  "trap": "Not a bug when missing destinations are rejected or created before ancestry validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "leancoderkavy/premiere-pro-mcp",
+    "pr_number": 951,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/leancoderkavy/premiere-pro-mcp/pull/951#discussion_r4450673952 at src/tools/project-structure-audit.ts:436.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

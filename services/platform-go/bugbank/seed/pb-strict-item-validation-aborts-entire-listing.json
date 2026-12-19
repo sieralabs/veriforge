@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-item-validation-aborts-entire-listing",
+  "bank": "production",
+  "language": "Rust",
+  "class": "strict-item-validation-aborts-entire-listing",
+  "category": "api-contract",
+  "trigger": "Strict validation of one list item aborts parsing the entire server response",
+  "guard_missing": "Skipping invalid items or aligning validation rules with server behavior",
+  "root_cause": "Strict validation of each listed item aborts the entire listing response when any item fails.",
+  "example": "One bucket with a dot in its name fails the entire list-buckets response",
+  "fix_example": "Relax item validation rules to match server behavior, or skip invalid items instead of aborting.",
+  "trap": "Strict failure is required by spec and server cannot return such items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "minio/minio-rs",
+    "pr_number": 244,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shtripat (Apache-2.0); verbatim comment not stored. Source: https://github.com/minio/minio-rs/pull/244#discussion_r4172043164 at src/s3/response/list_buckets.rs:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

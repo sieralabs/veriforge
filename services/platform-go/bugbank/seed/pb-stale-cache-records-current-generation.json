@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cache-records-current-generation",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-cache-records-current-generation",
+  "category": "data-integrity",
+  "trigger": "Spec reverts quickly before informer cache reflects the intermediate ReplicaSet update.",
+  "guard_missing": "Controller stamps current generation from cached state without confirming against live API.",
+  "root_cause": "Controller stamps current generation from stale informer cache on no-write passes without",
+  "example": "Cached old ReplicaSet matches reverted replica count, so controller stamps new generation prematurely.",
+  "fix_example": "liveRS, err := r.APIReader.Get(...); if matchesSpec(liveRS) { condition.StampGeneration(ctx, gen) }",
+  "trap": "Not a bug if the controller re-reads the live resource from APIReader before",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wasmCloud/wasmCloud",
+    "pr_number": 5975,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ricochet (Apache-2.0); verbatim comment not stored. Source: https://github.com/wasmCloud/wasmCloud/pull/5975#discussion_r4746087499 at runtime-operator/internal/controller/runtime/workload_deployment_controller.go:363.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

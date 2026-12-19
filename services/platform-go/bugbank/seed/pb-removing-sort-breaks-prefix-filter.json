@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removing-sort-breaks-prefix-filter",
+  "bank": "production",
+  "language": "Go",
+  "class": "removing-sort-breaks-prefix-filter",
+  "category": "data-integrity",
+  "trigger": "Threshold prefix filter stops at first newer item when input is not sorted by",
+  "guard_missing": "Sort items by effective timestamp before applying early-stop prefix filter",
+  "root_cause": "Removing timestamp sort before an early-stop prefix filter drops eligible items when source order differs.",
+  "example": "Removing sort(items) before takeWhile(item.ts <= cutoff) drops older items when source order differs",
+  "fix_example": "Sort items by effective timestamp (including tie-breakers) before applying the early-stop cutoff filter.",
+  "trap": "Source guarantees monotonic ordering by the same timestamp field used in the cutoff",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5817#discussion_r4571222079 at repo/blob/azure/azure_pit.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

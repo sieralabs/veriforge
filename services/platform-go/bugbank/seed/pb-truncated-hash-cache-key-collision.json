@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncated-hash-cache-key-collision",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truncated-hash-cache-key-collision",
+  "category": "data-integrity",
+  "trigger": "Truncating a cryptographic hash to a short prefix for content-addressed cache keys",
+  "guard_missing": "Use the full hash digest or a collision-resistant length",
+  "root_cause": "Truncating SHA-256 to 12 hex characters for cache filenames risks collisions that return wrong cached embeddings.",
+  "example": "sha256(content).slice(0, 12) maps distinct inputs to the same cache file",
+  "fix_example": "Use the full sha256(content) digest or a collision-resistant prefix length for cache filenames.",
+  "trap": "Cache entries are also verified against the full original content",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zilliztech/claude-context",
+    "pr_number": 331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zilliztech/claude-context/pull/331#discussion_r3141751545 at packages/core/src/embedding/embedding-cache.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

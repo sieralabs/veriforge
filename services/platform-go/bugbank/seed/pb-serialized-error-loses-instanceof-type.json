@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serialized-error-loses-instanceof-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "serialized-error-loses-instanceof-type",
+  "category": "error-handling",
+  "trigger": "Catching error class with instanceof after it crosses IPC or RPC.",
+  "guard_missing": "Preserve error code or type metadata across serialization for callers.",
+  "root_cause": "instanceof fails on error classes after IPC serialization strips the prototype.",
+  "example": "Bridge forwards timeout as plain Error, so instanceof RpcTimeoutError fails.",
+  "fix_example": "if (err instanceof TimeoutError || err?.code === 'TIMEOUT') return handleTimeout();",
+  "trap": "Transport reconstructs typed error subclasses or callers check error code.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2030,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2030#discussion_r4815695845 at src/workspaceViewer.ts:610.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

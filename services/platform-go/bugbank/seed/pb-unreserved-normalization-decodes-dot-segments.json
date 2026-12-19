@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreserved-normalization-decodes-dot-segments",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unreserved-normalization-decodes-dot-segments",
+  "category": "security",
+  "trigger": "A path parameter containing %2e%2e passes validation and is decoded to .. by",
+  "guard_missing": "Validate decoded or normalized path segments against dot-segments after unreserved normalization.",
+  "root_cause": "When URL encoding is skipped, %2e%2e passes validation and unreserved normalization decodes it",
+  "example": "Skipping URL encoding preserves `%2e%2e`, which unreserved normalization turns into `..`, traversing parent",
+  "fix_example": "Validate effective encoded/normalized path segments against dot-segments after unreserved normalization.",
+  "trap": "Not a bug when URL encoding double-encodes % or when .. is rejected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-sdk-for-js",
+    "pr_number": 41168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-sdk-for-js/pull/41168#discussion_r4958411986 at sdk/web-pubsub/web-pubsub/src/static-helpers/urlTemplate.ts:200.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

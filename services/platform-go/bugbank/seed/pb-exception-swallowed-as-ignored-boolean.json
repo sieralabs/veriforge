@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exception-swallowed-as-ignored-boolean",
+  "bank": "production",
+  "language": "Python",
+  "class": "exception-swallowed-as-ignored-boolean",
+  "category": "error-handling",
+  "trigger": "Helper catches exception and returns False to caller that ignores return value",
+  "guard_missing": "Caller checks returned boolean or helper re-raises exception for failure propagation",
+  "root_cause": "Catching OSError and returning False causes a caller that ignores the return value to exit 0.",
+  "example": "Catching OSError and returning False makes CLI exit 0 when caller ignores return value",
+  "fix_example": "Re-raise the exception or check the boolean return value at all call sites.",
+  "trap": "All callers explicitly inspect the boolean return value and handle False as failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MemPalace/mempalace",
+    "pr_number": 3149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/MemPalace/mempalace/pull/3149#discussion_r4869299215 at mempalace/migrate.py:385.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

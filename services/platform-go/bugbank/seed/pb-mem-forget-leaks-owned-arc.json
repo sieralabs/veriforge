@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mem-forget-leaks-owned-arc",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mem-forget-leaks-owned-arc",
+  "category": "resource-lifecycle",
+  "trigger": "Calling std::mem::forget on a wrapper struct to skip its Drop implementation",
+  "guard_missing": "Extracting and dropping owned Arc or heap fields before forgetting the wrapper",
+  "root_cause": "std::mem::forget skips Drop on the wrapper, leaking its owned Arc reference count and inner allocations.",
+  "example": "Forgetting a source wrapper to skip deregistration also leaks its inner Arc reference count.",
+  "fix_example": "Extract or take() the inner Option<Arc<T>> before forgetting the wrapper, or store Option<Wrapper>.",
+  "trap": "The wrapper holds only Copy or ManuallyDrop fields with no owned heap allocations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smol-rs/async-io",
+    "pr_number": 148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by notgull (Apache-2.0); verbatim comment not stored. Source: https://github.com/smol-rs/async-io/pull/148#discussion_r1323197627 at src/lib.rs:861.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

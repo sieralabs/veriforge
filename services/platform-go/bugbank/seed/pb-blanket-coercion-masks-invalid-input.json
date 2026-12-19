@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blanket-coercion-masks-invalid-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "blanket-coercion-masks-invalid-input",
+  "category": "api-contract",
+  "trigger": "Fixing type error by coercing all inputs with String() instead of validating",
+  "guard_missing": "Accept expected types; coerce only meaningful objects, reject null/undefined",
+  "root_cause": "Coercing all inputs with String() turns null or undefined into literal strings instead of rejecting invalid callers.",
+  "example": "String(url) turns null into 'Location: null' header instead of surfacing caller bug",
+  "fix_example": "if (typeof url !== 'string') throw new TypeError('expected string');",
+  "trap": "all inputs meaningful under coercion or spec mandates it",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "expressjs/express",
+    "pr_number": 5555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mruba (MIT); verbatim comment not stored. Source: https://github.com/expressjs/express/pull/5555#discussion_r3510607299 at lib/response.js:908.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

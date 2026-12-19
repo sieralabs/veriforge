@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-loop-fetches-404-on-exact-multiple",
+  "bank": "production",
+  "language": "Python",
+  "class": "pagination-loop-fetches-404-on-exact-multiple",
+  "category": "api-contract",
+  "trigger": "Pagination loop stops only when len(results) < page_size, fetching past last page",
+  "guard_missing": "No check of response next/count field before requesting next page",
+  "root_cause": "Stopping pagination only when results are fewer than page_size requests an out-of-range page on exact multiples.",
+  "example": "100 items with page_size=100 requests page=2, triggering 404 on DRF pagination",
+  "fix_example": "Check the response next link or total count before requesting the next page.",
+  "trap": "When the API returns an empty list [] instead of 404 for out-of-range pages",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mem0ai/mem0",
+    "pr_number": 8284,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by codelikepreety (Apache-2.0); verbatim comment not stored. Source: https://github.com/mem0ai/mem0/pull/8284#discussion_r4935090409 at cli/python/src/mem0_cli/commands/memory.py:664.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

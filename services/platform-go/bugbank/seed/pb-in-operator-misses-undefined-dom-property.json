@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-operator-misses-undefined-dom-property",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "in-operator-misses-undefined-dom-property",
+  "category": "api-contract",
+  "trigger": "browser defines adoptedStyleSheets on Document.prototype with value undefined",
+  "guard_missing": "check Array.isArray(document.adoptedStyleSheets) instead of only prototype property existence",
+  "root_cause": "Checking \"adoptedStyleSheets\" in Document.prototype passes in older browsers where the",
+  "example": "if (\"adoptedStyleSheets\" in Document.prototype) { document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }",
+  "fix_example": "Verify the runtime value is an array: if (\"adoptedStyleSheets\" in",
+  "trap": "when the code also checks typeof document.adoptedStyleSheets !== \"undefined\" or Array.isArray",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ecomfe/vue-echarts",
+    "pr_number": 847,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Justineo (MIT); verbatim comment not stored. Source: https://github.com/ecomfe/vue-echarts/pull/847#discussion_r2250334611 at src/style.ts:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

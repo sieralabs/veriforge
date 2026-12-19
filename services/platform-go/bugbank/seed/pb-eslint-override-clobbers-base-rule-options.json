@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eslint-override-clobbers-base-rule-options",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eslint-override-clobbers-base-rule-options",
+  "category": "api-contract",
+  "trigger": "ESLint file override redeclares a rule with options, replacing the base configuration.",
+  "guard_missing": "Override fails to preserve or merge existing banned types from root config.",
+  "root_cause": "Redeclaring an ESLint rule with options in a file override replaces the base rule configuration.",
+  "example": "Per-file ban-types override adds one type and silently disables all other banned types.",
+  "fix_example": "Merge or spread the base rule's banned-types configuration into the file override instead of replacing it.",
+  "trap": "Rule options are merged or the override intentionally replaces the entire configuration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tridactyl/tridactyl",
+    "pr_number": 5383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bovine3dom (NOASSERTION); verbatim comment not stored. Source: https://github.com/tridactyl/tridactyl/pull/5383#discussion_r3141779431 at .eslintrc.js:289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

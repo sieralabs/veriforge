@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-load-applied-to-dynamic-relationship",
+  "bank": "production",
+  "language": "Python",
+  "class": "eager-load-applied-to-dynamic-relationship",
+  "category": "api-contract",
+  "trigger": "Dotted traversal chains eager loading onto dynamic or write-only relationships.",
+  "guard_missing": "Exclude dynamic and write-only strategies before applying eager load.",
+  "root_cause": "Chaining selectinload across dotted paths hits dynamic/write_only relationships, raising InvalidRequestError.",
+  "example": "Chaining selectinload across dotted segments raises InvalidRequestError on dynamic relationships.",
+  "fix_example": "Break before calling selectinload if rel is None or lazy is dynamic/write_only.",
+  "trap": "ORM or relationship configuration supports eager loading.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smithyhq/sqladmin",
+    "pr_number": 1173,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mmzeynalli (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/smithyhq/sqladmin/pull/1173#discussion_r4733450421 at sqladmin/models.py:1014.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

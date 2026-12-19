@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-fetch-collapsed-into-retry",
+  "bank": "production",
+  "language": "Rust",
+  "class": "partial-fetch-collapsed-into-retry",
+  "category": "error-handling",
+  "trigger": "Partial remote fetch returns None and enters fast retry loop",
+  "guard_missing": "Distinguish stale or failing owner from unready producer before retrying",
+  "root_cause": "Discarding partial remote fetch results returns None, collapsing a stale owner into fast retries.",
+  "example": "Discarding partial block results causes a stale owner to trigger thousands of repeated metadata and RDMA retries.",
+  "fix_example": "Distinguish unready producers from failing owners and back off or blacklist stale owners.",
+  "trap": "Not a bug when a transient empty response genuinely means the producer has not registered yet.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novitalabs/pegaflow",
+    "pr_number": 411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by GentleCold (Apache-2.0); verbatim comment not stored. Source: https://github.com/novitalabs/pegaflow/pull/411#discussion_r3628661464 at pegaflow-core/src/storage/prefetch.rs:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

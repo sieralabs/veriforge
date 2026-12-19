@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-optional-pointer-dereference",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-optional-pointer-dereference",
+  "category": "error-handling",
+  "trigger": "Getter method dereferences an optional pointer field without checking for nil first.",
+  "guard_missing": "Check whether the pointer field is nil before calling methods on it.",
+  "root_cause": "A getter calls a method on an optional pointer field without checking for nil first.",
+  "example": "A struct stores an optional pointer field, and its getter calls a method on it without nil check.",
+  "fix_example": "if c.optionalKey == nil { return \"\" }; return c.optionalKey.String()",
+  "trap": "Not a bug when the constructor guarantees the pointer field is always non-nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sandialabs/wiretap",
+    "pr_number": 98,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aptimex (NOASSERTION); verbatim comment not stored. Source: https://github.com/sandialabs/wiretap/pull/98#discussion_r2243996784 at src/peer/config.go:287.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

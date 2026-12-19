@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-branch-error-drops-detached-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-branch-error-drops-detached-state",
+  "category": "error-handling",
+  "trigger": "Resolving the current branch on a repository with a detached HEAD.",
+  "guard_missing": "Check for detached HEAD exit status and assign the detached marker.",
+  "root_cause": "Ignoring resolveHEADBranch errors leaves bare detached-HEAD worktrees with an empty Branch instead of detached marker.",
+  "example": "Calling git symbolic-ref fails on detached HEAD, and the caller ignores the error.",
+  "fix_example": "Check for detached-HEAD exit status in resolveHEADBranch and return the detached marker.",
+  "trap": "Not a bug when an empty branch string is the intended detached representation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/git-wt",
+    "pr_number": 133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/k1LoW/git-wt/pull/133#discussion_r2798814191 at internal/git/worktree.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

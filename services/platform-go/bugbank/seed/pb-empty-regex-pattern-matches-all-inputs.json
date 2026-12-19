@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-regex-pattern-matches-all-inputs",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-regex-pattern-matches-all-inputs",
+  "category": "api-contract",
+  "trigger": "An optional ignore-pattern config is set to an empty string",
+  "guard_missing": "Pattern compilation checks presence without rejecting empty strings",
+  "root_cause": "Checking option presence without rejecting empty strings compiles an empty regex that matches and ignores every input.",
+  "example": "Compiling an empty ignore pattern into a regex matches every filename and filters out all files.",
+  "fix_example": "Filter out empty pattern strings before compiling the ignore regex: if !pattern.is_empty() { ... }.",
+  "trap": "Not a bug if empty-string patterns are rejected during config validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lovablelabs/oj",
+    "pr_number": 865,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raphamorim (MIT); verbatim comment not stored. Source: https://github.com/lovablelabs/oj/pull/865#discussion_r4909094821 at crates/oj_route_tree/src/config.rs:486.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

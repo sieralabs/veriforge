@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proactive-refresh-failure-blocks-unexpired-token",
+  "bank": "production",
+  "language": "Rust",
+  "class": "proactive-refresh-failure-blocks-unexpired-token",
+  "category": "error-handling",
+  "trigger": "Proactive token refresh fails transiently before actual expiry and aborts the caller operation",
+  "guard_missing": "Fall back to the still-unexpired cached token on transient refresh errors",
+  "root_cause": "Proactive token refresh fails on a transient error and aborts immediately instead of using the",
+  "example": "Refreshing a token 5 minutes early fails on a transient 503, breaking valid requests.",
+  "fix_example": "match refresh().await { Ok(tok) => tok, Err(_) if !cached.is_expired() => cached.clone(), Err(e) => return Err(e) }",
+  "trap": "Not a bug if the cached token is already expired or explicitly revoked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakehq/sail",
+    "pr_number": 3331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakehq/sail/pull/3331#discussion_r4944802862 at crates/sail-catalog-iceberg/src/oauth.rs:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

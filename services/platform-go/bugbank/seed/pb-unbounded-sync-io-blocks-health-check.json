@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-sync-io-blocks-health-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-sync-io-blocks-health-check",
+  "category": "concurrency",
+  "trigger": "Synchronous unbounded filesystem I/O runs before timeout-protected health check on hard mount.",
+  "guard_missing": "Run maintenance I/O with bounded timeout and single-flight guard.",
+  "root_cause": "Synchronous unbounded I/O on hard mount runs before health checks, blocking controller workers indefinitely.",
+  "example": "Unreachable NFS hard mount hangs `MkdirAll` and `ReadDir`, starving controller health updates.",
+  "fix_example": "Run maintenance I/O with bounded timeout and single-flight guard to prevent blocking reconciliation.",
+  "trap": "Filesystem operations execute asynchronously with a context timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neutree-ai/neutree",
+    "pr_number": 811,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/neutree-ai/neutree/pull/811#discussion_r4803380693 at controllers/model_registry_controller.go:165.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

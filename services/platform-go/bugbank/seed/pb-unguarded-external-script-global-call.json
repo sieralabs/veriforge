@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-external-script-global-call",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-external-script-global-call",
+  "category": "error-handling",
+  "trigger": "Call third-party global function after consent check when external script failed to load",
+  "guard_missing": "Verify the global function is defined before invoking the call",
+  "root_cause": "Checking consent without verifying gtag exists throws ReferenceError when the external script fails to load.",
+  "example": "if (isAnalyticsAllowed()) { gtag('event', name, params); } throws ReferenceError when blocked",
+  "fix_example": "Guard the call with typeof gtag === \"function\" after checking consent.",
+  "trap": "Global stub is defined inline in HTML before any async script loads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "common-voice/common-voice",
+    "pr_number": 5582,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/common-voice/common-voice/pull/5582#discussion_r4913380597 at web/src/services/tracker-ga4.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

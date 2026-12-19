@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-receiver-excluded-from-rebinding-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "receiver-excluded-from-rebinding-check",
+  "category": "api-contract",
+  "trigger": "An AST parameter-rebinding check slices [1:] to skip the receiver parameter.",
+  "guard_missing": "The first positional parameter (self) is omitted from the rebinding check.",
+  "root_cause": "Slicing from index one excludes the receiver, letting self rebinding pass the unchanged-argument check.",
+  "example": "Rebinding self = Exception() before Exception.__init__(self, msg) passes the forwarding check.",
+  "fix_example": "Include the first positional parameter in expected and forwarded argument lists when checking rebinding.",
+  "trap": "Not a bug when the forwarded call is a staticmethod or omits self.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyCQA/flake8-bugbear",
+    "pr_number": 619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PyCQA/flake8-bugbear/pull/619#discussion_r4469365895 at bugbear.py:3532.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

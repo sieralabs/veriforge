@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-slice-unmarshal-accepts-null-elements",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-slice-unmarshal-accepts-null-elements",
+  "category": "api-contract",
+  "trigger": "Unmarshaling JSON into a Go slice accepts null arrays and zero-initializes null elements.",
+  "guard_missing": "Decode via json.RawMessage and reject null slices and null elements.",
+  "root_cause": "Direct JSON unmarshaling into a Go slice accepts null arrays and zero-initializes null elements.",
+  "example": "A GraphQL response with a null token unmarshals into a zero-valued struct without failing.",
+  "fix_example": "Decode slices via json.RawMessage and explicitly reject null arrays and null elements.",
+  "trap": "The API schema allows nullable lists or nullable list elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stellar/wallet-backend",
+    "pr_number": 836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stellar/wallet-backend/pull/836#discussion_r4635598419 at pkg/wbclient/types/simulation.go:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

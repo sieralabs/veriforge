@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wasm-unguarded-js-function-eval-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "wasm-unguarded-js-function-eval-panic",
+  "category": "error-handling",
+  "trigger": "Go WASM invokes JS Function constructor without recovering EvalError under strict CSP.",
+  "guard_missing": "No *js.Error recovery around dynamic Function calls with preloaded script fallback.",
+  "root_cause": "Calling JS Function constructor without recovering EvalError panics WASM main under strict CSP.",
+  "example": "Calling js.Global().Get(\"Function\").New(...) in Go WASM panics main() without unsafe-eval.",
+  "fix_example": "Recover JS errors around dynamic Function calls and require preloaded script fallback under strict CSP.",
+  "trap": "Not a bug when CSP allows unsafe-eval or dynamic installer is unused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/866#discussion_r4916294478 at cmd/portal-tunnel/wasm/main.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-typeerror-misses-decimal-invalid-operation",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-typeerror-misses-decimal-invalid-operation",
+  "category": "error-handling",
+  "trigger": "Numeric comparison catches only TypeError around operations on Decimal values.",
+  "guard_missing": "Catch decimal.InvalidOperation alongside TypeError before falling back to float comparison.",
+  "root_cause": "Catching only TypeError misses decimal.InvalidOperation on Decimal('NaN'), bypassing the float fallback and crashing.",
+  "example": "Comparing Decimal('NaN') raises InvalidOperation, bypassing the float fallback and crashing.",
+  "fix_example": "try: return _isclose(col1, col2) except (TypeError, decimal.InvalidOperation): return fallback()",
+  "trap": "Inputs are guaranteed finite or already converted to float.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capitalone/datacompy",
+    "pr_number": 614,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdosani (Apache-2.0); verbatim comment not stored. Source: https://github.com/capitalone/datacompy/pull/614#discussion_r4674309786 at datacompy/comparator/numeric.py:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

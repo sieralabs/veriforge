@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-get-bypasses-return-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reflect-get-bypasses-return-type",
+  "category": "api-contract",
+  "trigger": "Reflect.get returns an untyped property value from an object with mixed property types.",
+  "guard_missing": "Runtime typeof check verifying the reflected property matches the declared return type.",
+  "root_cause": "Reflect.get returns untyped URL values, leaking non-string properties despite a string return type.",
+  "example": "A string | null helper returns Reflect.get(parsedUrl, prop), leaking URLSearchParams or functions.",
+  "fix_example": "const v = Reflect.get(url, prop); return typeof v === \"string\" ? v : null;",
+  "trap": "Not a bug when reflected object properties all match the return type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eggjs/security",
+    "pr_number": 106,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/eggjs/security/pull/106#discussion_r3588278675 at src/lib/utils.ts:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

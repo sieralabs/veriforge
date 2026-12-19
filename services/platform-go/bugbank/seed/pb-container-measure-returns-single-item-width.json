@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-container-measure-returns-single-item-width",
+  "bank": "production",
+  "language": "Python",
+  "class": "container-measure-returns-single-item-width",
+  "category": "ui-state",
+  "trigger": "A multi-item container's measure method returns a single item's fixed width without padding.",
+  "guard_missing": "Accounting for inter-item padding or minimum layout width in the container measurement.",
+  "root_cause": "Container measure returns single-item width without padding, causing layout to compute zero columns and divide",
+  "example": "Panel.fit constrains Columns to width=5, making max_width // (width + padding) zero and dividing by",
+  "fix_example": "def __measure__(self): return Measurement(self.width + padding, max_width)",
+  "trap": "Not a bug when the container's layout handles column_count == 0 or includes padding in",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Textualize/rich",
+    "pr_number": 3823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by OKAN-SOFTWARE (MIT); verbatim comment not stored. Source: https://github.com/Textualize/rich/pull/3823#discussion_r4398459918 at rich/columns.py:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

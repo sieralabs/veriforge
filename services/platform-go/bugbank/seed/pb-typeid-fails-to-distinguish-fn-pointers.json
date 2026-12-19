@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeid-fails-to-distinguish-fn-pointers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "typeid-fails-to-distinguish-fn-pointers",
+  "category": "api-contract",
+  "trigger": "Registry compares TypeId::of::<F>() to detect conflicting function registrations",
+  "guard_missing": "Compare function pointer addresses or reject duplicate IDs unconditionally",
+  "root_cause": "Comparing TypeId fails to distinguish different functions cast to the same function pointer type, silently overwriting",
+  "example": "try_register checks registered.function != TypeId::of::<F>(), allowing different fn() pointers to overwrite.",
+  "fix_example": "Compare function pointer addresses or reject duplicate IDs instead of checking TypeId.",
+  "trap": "Not a bug when each handler is a distinct unboxed closure or fn item type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tracel-ai/burn",
+    "pr_number": 6308,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by laggui (Apache-2.0); verbatim comment not stored. Source: https://github.com/tracel-ai/burn/pull/6308#discussion_r4417227578 at crates/burn-router/src/custom_op.rs:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

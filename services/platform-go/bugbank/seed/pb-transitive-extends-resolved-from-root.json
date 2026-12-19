@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transitive-extends-resolved-from-root",
+  "bank": "production",
+  "language": "Rust",
+  "class": "transitive-extends-resolved-from-root",
+  "category": "api-contract",
+  "trigger": "Transitive config extends resolves package dependencies from root project directory instead of declaring",
+  "guard_missing": "No per-file resolution base passed when resolving transitive extends entries",
+  "root_cause": "Transitive extends resolves package dependencies from root project directory instead of declaring file's",
+  "example": "Config A extends pkg B which extends pkg C in B/node_modules; resolver searches",
+  "fix_example": "Pass the declaring file's parent directory as the resolution base for transitive extends.",
+  "trap": "Config format intentionally forbids relative or package-local extends outside root workspace.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supabase-community/postgres-language-server",
+    "pr_number": 915,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by edjubert (MIT); verbatim comment not stored. Source: https://github.com/supabase-community/postgres-language-server/pull/915#discussion_r4387525752 at crates/pgls_workspace/src/configuration.rs:901.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

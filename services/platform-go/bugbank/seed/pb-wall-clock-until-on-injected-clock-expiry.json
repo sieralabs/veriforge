@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wall-clock-until-on-injected-clock-expiry",
+  "bank": "production",
+  "language": "Go",
+  "class": "wall-clock-until-on-injected-clock-expiry",
+  "category": "data-integrity",
+  "trigger": "Expiration uses an injected clock while cleanup uses wall-clock time.Until.",
+  "guard_missing": "No use of the injected clock when computing remaining TTL for eviction.",
+  "root_cause": "time.Until compares injected-clock ExpiresAt against system wall clock, causing premature eviction or stale retention.",
+  "example": "With a skewed clock, time.Until(entry.ExpiresAt) immediately expires or retains entries too long.",
+  "fix_example": "Compute remaining TTL using the injected clock (expiresAt.Sub(clock.Now())) instead of time.Until.",
+  "trap": "When the injected clock is guaranteed to match the system wall clock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crewjam/saml",
+    "pr_number": 922,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by crewjam (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/crewjam/saml/pull/922#discussion_r4504328110 at x/samlsp/artifact/store.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

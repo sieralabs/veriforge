@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-re2js-compile-omits-js-translation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "re2js-compile-omits-js-translation",
+  "category": "api-contract",
+  "trigger": "JS regex pattern with Unicode escapes passed directly to RE2JS.compile",
+  "guard_missing": "RE2JS.translateRegExp translation before RE2JS.compile",
+  "root_cause": "Passing JavaScript regex source directly to RE2JS.compile without translateRegExp rejects valid JS escapes like \\u0041.",
+  "example": "Calling RE2JS.compile('^\\\\u0041$') without RE2JS.translateRegExp rejects valid JS regexes",
+  "fix_example": "RE2JS.compile(RE2JS.translateRegExp(pattern), flags)",
+  "trap": "Pattern is already written in RE2 syntax rather than JS RegExp",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mockoon/mockoon",
+    "pr_number": 2486,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mockoon/mockoon/pull/2486#discussion_r4758367118 at packages/commons-server/src/libs/utils.ts:532.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

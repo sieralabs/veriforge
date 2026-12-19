@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callable-value-check-bypasses-named-rule",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "callable-value-check-bypasses-named-rule",
+  "category": "api-contract",
+  "trigger": "An object mapping rule names to values contains a function parameter for a",
+  "guard_missing": "Check whether the key resolves to a registered rule before treating callable values as",
+  "root_cause": "Checking isCallable(v) on rule object values bypasses normalization even when the key names a",
+  "example": "Object.values(rules).some(isCallable) returns raw rules, treating a named rule's function parameter as an inline validator.",
+  "fix_example": "Object.entries(rules).some(([k, v]) => isCallable(v) && !hasGlobalRule(k)) before bypassing normalization.",
+  "trap": "Not a bug if named rules never accept function-valued parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "logaretm/vee-validate",
+    "pr_number": 5146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/logaretm/vee-validate/pull/5146#discussion_r2882196748 at packages/vee-validate/src/useField.ts:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

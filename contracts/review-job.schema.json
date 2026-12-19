@@ -12,8 +12,10 @@
     "mode": { "type": "string", "enum": ["review", "security", "qa"] },
     "files": { "type": "array", "items": { "type": "string" }, "default": [] },
     "contents": { "description": "Optional code excerpts. At most 50 files; each content value is at most 2000000 characters and the sum of all content lengths in one job is at most 2000000 characters. Inputs above the single-call review budget (200000 characters per content, 400000 in total) are split automatically into review chunks of at most 400000 characters each, and the split must fit at most 20 chunks; both limits are checked independently and a submission whose split exceeds 20 chunks is rejected. The chunking admission caps (2000000 total, 20 chunks) are unchanged.", "type": "array", "maxItems": 50, "items": { "type": "object", "required": ["path", "content"], "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 512 }, "content": { "type": "string", "maxLength": 2000000 } }, "additionalProperties": false } },
+    "context_files": { "description": "Optional read-only repository context files (callers, imports, CSS token consumers). At most 20 files, 100000 characters each, 200000 characters total.", "type": "array", "maxItems": 20, "items": { "type": "object", "required": ["path", "content"], "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 512 }, "content": { "type": "string", "maxLength": 100000 } }, "additionalProperties": false } },
+    "diff_context": { "description": "Optional compact summary of removed lines and changed diff hunks (at most 65536 characters).", "type": "string", "maxLength": 65536 },
     "bug_bank_hints": {
-      "description": "Optional advisory defect-pattern hints retrieved from the production bug bank. At most 5 items; provenance is never included.",
+      "description": "Optional advisory defect-pattern hints retrieved from the production bug bank. At most 5 items; provenance is never included. Curated hints also carry category, root_cause, and fix_example together; legacy hints omit all three.",
       "type": "array",
       "maxItems": 5,
       "items": {
@@ -21,10 +23,18 @@
         "required": ["class", "trigger", "guard_missing", "example", "trap"],
         "properties": {
           "class": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "category": { "type": "string", "enum": ["concurrency", "error-handling", "security", "resource-lifecycle", "api-contract", "ui-state", "data-integrity"] },
+          "root_cause": { "type": "string", "minLength": 1, "maxLength": 240 },
+          "fix_example": { "type": "string", "minLength": 1, "maxLength": 240 },
           "trigger": { "type": "string", "minLength": 1, "maxLength": 240 },
           "guard_missing": { "type": "string", "minLength": 1, "maxLength": 240 },
           "example": { "type": "string", "minLength": 1, "maxLength": 240 },
           "trap": { "type": "string", "minLength": 1, "maxLength": 240 }
+        },
+        "dependentRequired": {
+          "category": ["root_cause", "fix_example"],
+          "root_cause": ["category", "fix_example"],
+          "fix_example": ["category", "root_cause"]
         },
         "additionalProperties": false
       }

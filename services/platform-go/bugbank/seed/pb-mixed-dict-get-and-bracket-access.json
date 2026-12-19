@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mixed-dict-get-and-bracket-access",
+  "bank": "production",
+  "language": "Python",
+  "class": "mixed-dict-get-and-bracket-access",
+  "category": "error-handling",
+  "trigger": "Code guards outer dict keys with .get() but indexes nested keys with [].",
+  "guard_missing": "Use safe nested .get() checks or a try/except KeyError block.",
+  "root_cause": "Guarding data.get(\"meta\") then indexing data[\"meta\"][\"pagination\"][\"next\"] raises KeyError or TypeError on missing nested keys.",
+  "example": "Checking data.get(\"meta\") then accessing data[\"meta\"][\"pagination\"][\"next\"] raises KeyError or TypeError.",
+  "fix_example": "Wrap nested indexing in try/except (KeyError, TypeError) or chain .get() with empty dict defaults.",
+  "trap": "Inner keys are guaranteed to exist whenever the outer key is present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ucfopen/canvasapi",
+    "pr_number": 614,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Thetwam (MIT); verbatim comment not stored. Source: https://github.com/ucfopen/canvasapi/pull/614#discussion_r1178246265 at canvasapi/paginated_list.py:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

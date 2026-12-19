@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-fallible-lookup-before-branch",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-fallible-lookup-before-branch",
+  "category": "error-handling",
+  "trigger": "Fallible lookup runs unconditionally even when its result is only used conditionally.",
+  "guard_missing": "Defer the lookup until the branch that actually consumes its result.",
+  "root_cause": "A fallible lookup runs unconditionally before branching, failing requests that never use its result.",
+  "example": "Resolving cluster subnets unconditionally fails when the machine template already specifies ports.",
+  "fix_example": "Defer the fallible lookup until inside the branch that actually consumes its result.",
+  "trap": "Not a bug if the lookup is required for validation regardless of branch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/cluster-api-provider-openstack",
+    "pr_number": 3304,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bnallapeta (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/cluster-api-provider-openstack/pull/3304#discussion_r3803564311 at controllers/openstackmachine_controller.go:699.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

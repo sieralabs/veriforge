@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pending-request-deleted-before-ack",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pending-request-deleted-before-ack",
+  "category": "ui-state",
+  "trigger": "Pending request entry is deleted from tracking map before async submission succeeds.",
+  "guard_missing": "Defer deleting the pending entry until async response confirms acceptance.",
+  "root_cause": "Deleting the pending request ID before IPC succeeds prevents retrying if the backend rejects or throws.",
+  "example": "UI handler deletes pending request ID before awaiting an IPC call that fails.",
+  "fix_example": "Delete pending request entry only after async response confirms success, surfacing errors for retry.",
+  "trap": "Intentional when the request is one-shot and cannot be retried after failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "screenpipe/screenpipe",
+    "pr_number": 5920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by louis030195 (NOASSERTION); verbatim comment not stored. Source: https://github.com/screenpipe/screenpipe/pull/5920#discussion_r3730929181 at apps/screenpipe-app-tauri/components/standalone-chat.tsx:1015.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

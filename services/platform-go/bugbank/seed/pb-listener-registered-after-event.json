@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-listener-registered-after-event",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "listener-registered-after-event",
+  "category": "concurrency",
+  "trigger": "code reuses an already-loaded resource and only adds a load/complete listener",
+  "guard_missing": "check already-complete state before waiting on the event",
+  "root_cause": "Registering a load listener on an already-loaded resource misses the fired event, causing requests to hang.",
+  "example": "existing script tag already fired load; new listener never fires, request hangs",
+  "fix_example": "if (el.loaded) { onLoaded(); } else { el.addEventListener(\"load\", onLoaded); }",
+  "trap": "Resource is freshly created by this code path so the event cannot have fired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/next.js",
+    "pr_number": 97625,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sokra (MIT); verbatim comment not stored. Source: https://github.com/vercel/next.js/pull/97625#discussion_r4952717373 at turbopack/crates/turbopack-ecmascript-runtime/js/src/browser/runtime/dom/runtime-backend-dom.ts:423.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

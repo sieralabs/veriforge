@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-runtime-type-guard-contradicts-narrow-annotation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "runtime-type-guard-contradicts-narrow-annotation",
+  "category": "api-contract",
+  "trigger": "Code checks `typeof val === \"object\"` on a value typed as `Record<string, string>`.",
+  "guard_missing": "Input type is not widened to `Record<string, unknown>` before the runtime check.",
+  "root_cause": "Checking typeof val === 'object' on a string-typed record triggers TS2367 and mismatches runtime Link objects.",
+  "example": "TypeScript flags `typeof val === \"object\"` as dead code (TS2367) even when servers send objects.",
+  "fix_example": "Widen the iterated record to Record<string, unknown> and check val !== null before object handling.",
+  "trap": "Not a bug when the server contract strictly guarantees string values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bulwarkmail/webmail",
+    "pr_number": 806,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/bulwarkmail/webmail/pull/806#discussion_r3778392061 at lib/calendar-participants.ts:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

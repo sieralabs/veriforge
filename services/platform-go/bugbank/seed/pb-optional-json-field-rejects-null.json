@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-json-field-rejects-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-json-field-rejects-null",
+  "category": "api-contract",
+  "trigger": "Optional JSON field schema accepts undefined but rejects null",
+  "guard_missing": "Treat JSON null as absent for optional fields",
+  "root_cause": "Optional JSON field schema accepts undefined but rejects explicit null values.",
+  "example": "Provider sends refresh_token: null; validator rejects token response after code is redeemed.",
+  "fix_example": "z.string().nullish()",
+  "trap": "Spec explicitly forbids null for that field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 11247,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jpowersdev (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/11247#discussion_r4763206358 at packages/effect/src/oauth/OAuth.ts:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

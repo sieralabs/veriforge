@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relookup-by-nonunique-id-drops-instance",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relookup-by-nonunique-id-drops-instance",
+  "category": "api-contract",
+  "trigger": "Handler re-looks up an item by ID in a live list instead of using captured instance.",
+  "guard_missing": "Option does not capture its provider reference directly, failing on list changes or duplicate IDs.",
+  "root_cause": "Handler re-looks up provider by non-unique or transient ID instead of using captured instance.",
+  "example": "Wallet announces and drops fallback ID from list, causing re-lookup by ID to throw.",
+  "fix_example": "Capture provider reference directly on the option instead of calling list().find(byId).",
+  "trap": "IDs are guaranteed unique and stable across the lifetime of the list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-sphere/sphere",
+    "pr_number": 537,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MastaP (unknown); verbatim comment not stored. Source: https://github.com/unicity-sphere/sphere/pull/537#discussion_r4206667681 at src/modules/bridge/assets/evm-usdc/index.ts:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keyed-teardown-cancels-replacement-instance",
+  "bank": "production",
+  "language": "Go",
+  "class": "keyed-teardown-cancels-replacement-instance",
+  "category": "concurrency",
+  "trigger": "An exit callback cancels a background loop by key rather than instance identity.",
+  "guard_missing": "Bind teardown callbacks to the specific instance handle or check instance identity.",
+  "root_cause": "Exit callback cancels the refresher by target path, stopping a newer replacement mount at that path.",
+  "example": "A replacement mount starts at the same path before the old exit callback cancels it.",
+  "fix_example": "Bind teardown callbacks to the specific instance handle or check instance identity before cancelling.",
+  "trap": "Not a bug when only one instance can ever exist for that key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/alibaba-cloud-csi-driver",
+    "pr_number": 1851,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mowangdk (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/alibaba-cloud-csi-driver/pull/1851#discussion_r4345126599 at pkg/mounter/interceptors/customfuse_jwtauth.go:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

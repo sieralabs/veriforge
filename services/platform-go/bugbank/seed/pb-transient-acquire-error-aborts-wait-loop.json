@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transient-acquire-error-aborts-wait-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "transient-acquire-error-aborts-wait-loop",
+  "category": "error-handling",
+  "trigger": "A polling lock-acquire loop immediately returns on any error instead of retrying until deadline.",
+  "guard_missing": "Treat transient acquire errors as retryable within the deadline and clean up tickets.",
+  "root_cause": "Returning immediately on q.Acquire error aborts the wait loop on transient S3 errors without cleanup.",
+  "example": "A distributed queue poll loop aborts a two-hour wait on one transient storage error.",
+  "fix_example": "Record transient acquire errors, log them, retry until deadline, and call Leave to clean up before returning.",
+  "trap": "Not a bug when the error is permanent, such as invalid configuration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/connect",
+    "pr_number": 5431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by prakhargarg105 (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/connect/pull/5431#discussion_r4967434111 at benchmarking/aws/cmd/benchplan/store.go:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

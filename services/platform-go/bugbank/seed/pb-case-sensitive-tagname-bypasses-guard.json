@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-case-sensitive-tagname-bypasses-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "case-sensitive-tagname-bypasses-guard",
+  "category": "security",
+  "trigger": "Switch on element.tagName matches uppercase literals on lowercase XHTML elements.",
+  "guard_missing": "Missing case normalization on element.tagName before matching tag names.",
+  "root_cause": "Switch matches uppercase tagName literals, so lowercase XHTML input elements bypass the privacy guard.",
+  "example": "In XHTML, `element.tagName` is `input`, bypassing `case \"INPUT\"` privacy guard and reading value.",
+  "fix_example": "Normalize element.tagName to uppercase before switching, or match both uppercase and lowercase tag names.",
+  "trap": "The document is guaranteed to be HTML where tagName is always uppercase.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/ApplicationInsights-JS",
+    "pr_number": 2787,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/ApplicationInsights-JS/pull/2787#discussion_r4342827616 at extensions/applicationinsights-clickanalytics-js/src/handlers/DomContentHandler.ts:274.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

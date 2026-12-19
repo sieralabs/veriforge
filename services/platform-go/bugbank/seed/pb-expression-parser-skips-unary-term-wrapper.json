@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expression-parser-skips-unary-term-wrapper",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "expression-parser-skips-unary-term-wrapper",
+  "category": "api-contract",
+  "trigger": "Binary expression parser calls an unsigned term helper instead of unary-handling term parser.",
+  "guard_missing": "Invoke the unary-aware term parser for both left and right operands.",
+  "root_cause": "Binary parser calls _parseTermExpression instead of _parseTerm, bypassing unary operator handling.",
+  "example": "Arithmetic parser calls the base term rule, rejecting signed operands like negative variables.",
+  "fix_example": "Call _parseTerm() for both initial and subsequent operands so unary operators are accepted.",
+  "trap": "The language grammar forbids unary operators in that specific expression position.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-css-languageservice",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-css-languageservice/pull/588#discussion_r4733432467 at src/parser/cssParser.ts:1323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

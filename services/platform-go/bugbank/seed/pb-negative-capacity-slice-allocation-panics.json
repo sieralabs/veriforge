@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-capacity-slice-allocation-panics",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-capacity-slice-allocation-panics",
+  "category": "api-contract",
+  "trigger": "A negative count from unvalidated configuration or input is passed as slice capacity.",
+  "guard_missing": "Validate that count fields are non-negative before passing them to slice allocation.",
+  "root_cause": "Unvalidated negative count from configuration or input is passed as slice capacity, causing a runtime panic.",
+  "example": "make([]string, 0, cfg.Count) panics at runtime when cfg.Count is negative.",
+  "fix_example": "if cfg.Count < 0 { return fmt.Errorf(\"invalid negative count\") }; s := make([]T, 0, cfg.Count)",
+  "trap": "Configuration validation already rejected negative counts at startup before reaching allocation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "omec-project/gnbsim",
+    "pr_number": 558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/omec-project/gnbsim/pull/558#discussion_r4542370649 at profile/profile.go:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

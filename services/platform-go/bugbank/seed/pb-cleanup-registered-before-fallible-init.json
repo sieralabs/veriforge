@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-registered-before-fallible-init",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cleanup-registered-before-fallible-init",
+  "category": "resource-lifecycle",
+  "trigger": "Cleanup handler registered for uninitialized memory before fallible initializer",
+  "guard_missing": "Register cleanup handler only after initialization succeeds",
+  "root_cause": "Cleanup registered before init; if init panics, teardown drops uninitialized bytes",
+  "example": "Pool registers drop_in_place before f(); if f panics, teardown drops garbage",
+  "fix_example": "Initialize memory with ptr::write before setting cleanup handler",
+  "trap": "Initializer is infallible or memory is already safely initialized",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nginx/ngx-rust",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xeioex (Apache-2.0); verbatim comment not stored. Source: https://github.com/nginx/ngx-rust/pull/254#discussion_r4940019996 at src/core/pool.rs:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

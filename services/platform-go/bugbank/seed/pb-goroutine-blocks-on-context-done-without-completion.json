@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-goroutine-blocks-on-context-done-without-completion",
+  "bank": "production",
+  "language": "Go",
+  "class": "goroutine-blocks-on-context-done-without-completion",
+  "category": "concurrency",
+  "trigger": "A watcher goroutine blocks solely on ctx.Done while the stream closes with an uncancelled context.",
+  "guard_missing": "Selecting on a completion channel closed when the stream finishes.",
+  "root_cause": "Kill goroutine only waits on ctx.Done, leaking when the stream closes without cancelling ctx.",
+  "example": "A background teardown goroutine waits forever on ctx.Done after the server closes the notification stream.",
+  "fix_example": "Select on both ctx.Done and a stream-completion channel closed when the reader exits.",
+  "trap": "When the caller always cancels the context immediately after the stream ends.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-surreal/som",
+    "pr_number": 478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-surreal/som/pull/478#discussion_r2936876716 at internal/tests/basic/gen/som/repo/som.client.go:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

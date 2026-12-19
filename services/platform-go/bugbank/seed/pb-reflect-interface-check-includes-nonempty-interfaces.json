@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflect-interface-check-includes-nonempty-interfaces",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflect-interface-check-includes-nonempty-interfaces",
+  "category": "api-contract",
+  "trigger": "Go reflection checks Kind() == reflect.Interface and assigns an arbitrary concrete type",
+  "guard_missing": "No NumMethod() == 0 check to restrict the fast path to empty interface{}",
+  "root_cause": "Checking Kind() == reflect.Interface matches non-empty interfaces, so assigning an arbitrary concrete type panics.",
+  "example": "Binding a string into map[string]fmt.Stringer via SetMapIndex panics because string lacks String()",
+  "fix_example": "if t.Kind() == reflect.Interface && t.NumMethod() == 0 to restrict to empty interface{}.",
+  "trap": "The reflection target is guaranteed to be interface{} or any.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "labstack/echo",
+    "pr_number": 2982,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/labstack/echo/pull/2982#discussion_r3417911547 at bind.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

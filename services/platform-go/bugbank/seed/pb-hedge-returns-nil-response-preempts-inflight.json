@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hedge-returns-nil-response-preempts-inflight",
+  "bank": "production",
+  "language": "Go",
+  "class": "hedge-returns-nil-response-preempts-inflight",
+  "category": "concurrency",
+  "trigger": "A hedged request treats a nil drop response as success and preempts a sibling.",
+  "guard_missing": "Defer returning nil responses until all pending hedged requests complete without a valid answer.",
+  "root_cause": "Treating a nil drop response as success returns immediately, preempting an in-flight sibling.",
+  "example": "A rate-limited hedge returns nil immediately and drops a query the primary would answer.",
+  "fix_example": "Hold nil responses while sibling hedged requests remain pending, returning nil only if none answer.",
+  "trap": "Not a bug when all siblings have finished or nil is the only fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "folbricht/routedns",
+    "pr_number": 723,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by folbricht (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/folbricht/routedns/pull/723#discussion_r4914094255 at loadbalance.go:228.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

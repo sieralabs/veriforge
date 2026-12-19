@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-timer-closes-active-connection",
+  "bank": "production",
+  "language": "Go",
+  "class": "drain-timer-closes-active-connection",
+  "category": "concurrency",
+  "trigger": "A drain timeout closes a shared connection while an in-flight RPC is running.",
+  "guard_missing": "Synchronize connection closure with in-flight cleanup calls using a mutex or waitgroup.",
+  "root_cause": "Drain timer closes the shared connection concurrently with an in-flight cleanup RPC without synchronization.",
+  "example": "Drain timer calls conn.Close() concurrently with a late goroutine calling CloseSession on the connection.",
+  "fix_example": "Guard connection closure and in-flight cleanup RPCs with a shared mutex or waitgroup.",
+  "trap": "Not a bug if the underlying connection Close is documented as safe for concurrent RPCs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 668,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/668#discussion_r4282968128 at store/keychain/internal/go-keychain/secretservice/secretservice.go:222.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscoped-slab-token-cross-instance-overwrite",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unscoped-slab-token-cross-instance-overwrite",
+  "category": "data-integrity",
+  "trigger": "A reservation token from one engine instance is passed to a different instance.",
+  "guard_missing": "Token only stores a slab index without an engine identity check.",
+  "root_cause": "Reservation tokens store only a slab index without engine identity, allowing cross-instance fill or freeze overwrites.",
+  "example": "Passing a token reserved in engine A to engine_b.fill() silently overwrites engine B's slot.",
+  "fix_example": "Bind tokens to an engine ID and validate both engine identity and reservation state.",
+  "trap": "Not a bug if only a single global instance exists or tokens carry instance IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FuelLabs/sway",
+    "pr_number": 7756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/FuelLabs/sway/pull/7756#discussion_r4530852233 at sway-core/src/decl_engine/engine.rs:646.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

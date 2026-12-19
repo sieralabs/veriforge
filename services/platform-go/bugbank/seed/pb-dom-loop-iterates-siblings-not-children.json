@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dom-loop-iterates-siblings-not-children",
+  "bank": "production",
+  "language": "Go",
+  "class": "dom-loop-iterates-siblings-not-children",
+  "category": "api-contract",
+  "trigger": "A DOM traversal loop starts at the container node and advances via NextSibling.",
+  "guard_missing": "Start the loop at the container FirstChild when iterating its direct children.",
+  "root_cause": "DOM loop starts at HeadNode and advances via NextSibling, iterating head siblings instead of children.",
+  "example": "Looping from HeadNode with NextSibling scans sibling elements like body instead of head children.",
+  "fix_example": "Start the loop at HeadNode.FirstChild and advance via NextSibling.",
+  "trap": "Not a bug when the loop intentionally processes sibling elements at the container level.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ampproject/amppackager",
+    "pr_number": 451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jridgewell (Apache-2.0); verbatim comment not stored. Source: https://github.com/ampproject/amppackager/pull/451#discussion_r470195099 at transformer/transformers/ampruntimejs.go:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

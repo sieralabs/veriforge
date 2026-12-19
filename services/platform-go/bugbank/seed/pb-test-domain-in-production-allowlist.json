@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-test-domain-in-production-allowlist",
+  "bank": "production",
+  "language": "Python",
+  "class": "test-domain-in-production-allowlist",
+  "category": "security",
+  "trigger": "Including a fake or test-only domain in a production authorization allowlist.",
+  "guard_missing": "Restrict test or factory domains to non-production configuration.",
+  "root_cause": "A test-only domain pattern is included in the production organization allowlist.",
+  "example": "Adding @fake.example.com to production org validators lets anyone registering that domain pass.",
+  "fix_example": "Move test domain patterns to non-production settings or use a controlled domain in factories.",
+  "trap": "When the domain is owned and controlled by the organization itself.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "3cn-ecn/nantralPlatform",
+    "pr_number": 1474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/3cn-ecn/nantralPlatform/pull/1474#discussion_r3505558349 at backend/apps/account/validators.py:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

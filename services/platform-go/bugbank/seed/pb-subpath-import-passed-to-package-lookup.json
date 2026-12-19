@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subpath-import-passed-to-package-lookup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "subpath-import-passed-to-package-lookup",
+  "category": "api-contract",
+  "trigger": "Resolver extracts package name for version lookup but passes full subpath specifier.",
+  "guard_missing": "Pass derived package name rather than raw import specifier to provider lookup.",
+  "root_cause": "Resolver derives package name for version lookup but passes full subpath specifier to shared-scope lookup.",
+  "example": "Computing packageName for @scope/pkg/subpath but calling loadSharedScopeModule(module) misses shared provider.",
+  "fix_example": "Pass derived package name instead of raw import specifier to shared-scope lookup.",
+  "trap": "Shared scope registry keys providers by full subpath rather than package name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jupyterlab/plugin-playground",
+    "pr_number": 219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/jupyterlab/plugin-playground/pull/219#discussion_r3170161136 at src/resolver.ts:364.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

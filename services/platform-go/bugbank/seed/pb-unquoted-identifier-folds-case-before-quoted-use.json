@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-identifier-folds-case-before-quoted-use",
+  "bank": "production",
+  "language": "Python",
+  "class": "unquoted-identifier-folds-case-before-quoted-use",
+  "category": "api-contract",
+  "trigger": "Mixed-case identifier created via unquoted DDL and later selected via quoted driver call",
+  "guard_missing": "Normalize identifier case or quote consistently across DDL and driver calls",
+  "root_cause": "Unquoted DDL folds mixed-case identifiers to lowercase, causing subsequent quoted driver lookups to",
+  "example": "CREATE KEYSPACE MyApp creates lowercase myapp, then driver set_keyspace('MyApp') sends USE \"MyApp\" and fails",
+  "fix_example": "Normalize identifier case or quote identifiers consistently across both DDL and driver calls.",
+  "trap": "Identifier is already lowercase or both DDL and driver quote it consistently",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mem0ai/mem0",
+    "pr_number": 5373,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by blazingretinol (Apache-2.0); verbatim comment not stored. Source: https://github.com/mem0ai/mem0/pull/5373#discussion_r4101168842 at mem0/vector_stores/scylladb.py:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

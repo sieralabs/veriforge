@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-shim-banner-collides-with-binding",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-shim-banner-collides-with-binding",
+  "category": "api-contract",
+  "trigger": "Shim variable declarations are prepended to every output chunk regardless of usage.",
+  "guard_missing": "Only inject shim declarations into chunks that reference them without declaring them.",
+  "root_cause": "Prepending top-level shim declarations to every JS chunk collides with modules that declare the same identifier.",
+  "example": "Prepending `const __dirname = ...` to all JS chunks fails when a module defines its own `__dirname`.",
+  "fix_example": "Use a renderChunk hook to prepend shims only to chunks referencing them without declaring them.",
+  "trap": "Not a bug if the bundler renames or scopes user bindings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolldown/tsdown",
+    "pr_number": 932,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rolldown/tsdown/pull/932#discussion_r3148824274 at src/features/rolldown.ts:286.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

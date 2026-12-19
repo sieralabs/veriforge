@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-optional-property-omits-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exact-optional-property-omits-undefined",
+  "category": "api-contract",
+  "trigger": "Callers with exactOptionalPropertyTypes pass explicit undefined to an optional interface property",
+  "guard_missing": "Optional property type lacks explicit undefined union member",
+  "root_cause": "Dropping | undefined from optional interface properties breaks callers passing explicit undefined under",
+  "example": "interface Props { readOnly?: boolean } rejects <Comp readOnly={maybeBool} /> when exactOptionalPropertyTypes is enabled",
+  "fix_example": "interface Props { readOnly?: boolean | undefined; placeholder?: string | undefined; }",
+  "trap": "Intentional strictness where callers are forbidden from passing explicit undefined",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ianstormtaylor/slate",
+    "pr_number": 6045,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dylans (MIT); verbatim comment not stored. Source: https://github.com/ianstormtaylor/slate/pull/6045#discussion_r4326188937 at packages/slate-react/src/components/editable.tsx:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

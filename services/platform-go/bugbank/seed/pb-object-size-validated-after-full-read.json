@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-size-validated-after-full-read",
+  "bank": "production",
+  "language": "Rust",
+  "class": "object-size-validated-after-full-read",
+  "category": "resource-lifecycle",
+  "trigger": "Reading an object before checking its size limit allows unbounded memory allocation.",
+  "guard_missing": "Validate object reference byte-length before calling the object store reader.",
+  "root_cause": "Calling store.read() before checking byte length allows reading oversized objects up to 128 MiB.",
+  "example": "An oversized descriptor object is read up to 128 MiB before decoding rejects it.",
+  "fix_example": "Validate the object reference byte length against the format maximum before calling store.read().",
+  "trap": "The underlying reader already enforces the format-specific size bound.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2100,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2100#discussion_r4735342646 at crates/storage/src/checkpoint_block_descriptor.rs:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

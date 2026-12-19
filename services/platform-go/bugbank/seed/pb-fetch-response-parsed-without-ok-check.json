@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fetch-response-parsed-without-ok-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fetch-response-parsed-without-ok-check",
+  "category": "error-handling",
+  "trigger": "The HTTP server returns a 4xx or 5xx error response.",
+  "guard_missing": "Missing res.ok status check before calling res.json().",
+  "root_cause": "Calling `res.json()` without checking `res.ok` parses 4xx/5xx error responses as valid payload data.",
+  "example": "fetch(url).then(res => res.json()) parses an HTML error page or error JSON as valid data.",
+  "fix_example": "Check `if (!res.ok) throw new Error(...)` before calling `res.json()`.",
+  "trap": "Not a bug if the endpoint guarantees JSON error bodies handled by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mermaid-js/mermaid-live-editor",
+    "pr_number": 1731,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mermaid-js/mermaid-live-editor/pull/1731#discussion_r2249372645 at src/lib/util/mermaid.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

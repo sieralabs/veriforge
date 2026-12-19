@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-for-share-blocked-by-rls-update-policy",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sql-for-share-blocked-by-rls-update-policy",
+  "category": "security",
+  "trigger": "A role with SELECT but not UPDATE RLS permission executes SELECT ... FOR SHARE",
+  "guard_missing": "Avoid FOR SHARE on RLS-protected tables where callers lack UPDATE policy access",
+  "root_cause": "PostgreSQL applies UPDATE RLS policies to SELECT ... FOR SHARE, returning zero rows for roles with SELECT-only RLS access.",
+  "example": "PostgreSQL applies UPDATE RLS policy to FOR SHARE, returning 0 rows and false NotFound",
+  "fix_example": "Avoid FOR SHARE on RLS-protected tables when callers only hold SELECT policy access.",
+  "trap": "Table has no RLS enabled or caller always satisfies UPDATE policy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lakesoul-io/LakeSoul",
+    "pr_number": 1385,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mag1c1an1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/lakesoul-io/LakeSoul/pull/1385#discussion_r4718659613 at rust/lakesoul-metadata/src/lib.rs:1760.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

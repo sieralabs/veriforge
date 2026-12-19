@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cty-value-unpacked-without-known-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "cty-value-unpacked-without-known-check",
+  "category": "api-contract",
+  "trigger": "Calling a typed getter on a dynamic config value when it is unknown or null.",
+  "guard_missing": "Check IsKnown and non-null before calling typed value extraction methods.",
+  "root_cause": "Calling typed getter `v.True()` on an unresolved or null `cty.Value` panics during validation.",
+  "example": "A Terraform validator calls v.True() on an unresolved variable during validate, causing a type panic.",
+  "fix_example": "Guard typed extraction with `v.IsKnown() && !v.IsNull()` before calling `v.True()`.",
+  "trap": "Value is guaranteed known and non-null by prior schema or caller checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harvester/terraform-provider-harvester",
+    "pr_number": 352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brandboat (Apache-2.0); verbatim comment not stored. Source: https://github.com/harvester/terraform-provider-harvester/pull/352#discussion_r4692405743 at internal/provider/virtualmachine/resource_virtualmachine.go:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

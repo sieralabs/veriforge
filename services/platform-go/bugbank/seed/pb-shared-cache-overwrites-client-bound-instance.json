@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-cache-overwrites-client-bound-instance",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-cache-overwrites-client-bound-instance",
+  "category": "data-integrity",
+  "trigger": "Client B fetches an object by ID into a shared cache previously populated by client A",
+  "guard_missing": "Cache key omits client identity or fetch skips writing client-bound instances to shared cache",
+  "root_cause": "Writing a client-bound instance into a shared ID cache overwrites another client's cached instance.",
+  "example": "A shared ID cache stores an object bound to client B, returning B's client on A's",
+  "fix_example": "Skip writing client-bound instances to the shared cache or key/validate cache entries by client.",
+  "trap": "Cached objects are stateless or immutable and not bound to a specific client session.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wandb/wandb",
+    "pr_number": 13352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicholaspun-wandb (MIT); verbatim comment not stored. Source: https://github.com/wandb/wandb/pull/13352#discussion_r4922926385 at wandb/apis/public/registries/huggingface.py:512.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

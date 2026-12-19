@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dot-arg-prefix-adds-unmatched-dot-slash",
+  "bank": "production",
+  "language": "Go",
+  "class": "dot-arg-prefix-adds-unmatched-dot-slash",
+  "category": "api-contract",
+  "trigger": "A CLI path argument of '.' is converted into a './' prefix for matching.",
+  "guard_missing": "Prefix construction does not special-case '.' to produce an empty prefix.",
+  "root_cause": "Appending a slash to dot produces ./, which never matches normalized relative paths without a leading ./ prefix.",
+  "example": "TrimSuffix(\".\", \"/\") + \"/\" yields \"./\", which fails HasPrefix against normalized relative paths.",
+  "fix_example": "Special-case dot to set an empty prefix instead of appending a slash.",
+  "trap": "Not a bug when all candidate paths also retain a leading ./ prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ludo-technologies/pyscn",
+    "pr_number": 213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DaisukeYoda (MIT); verbatim comment not stored. Source: https://github.com/ludo-technologies/pyscn/pull/213#discussion_r2454084629 at cmd/pyscn/check.go:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

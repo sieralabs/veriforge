@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-panic-on-untrusted-external-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "panic-on-untrusted-external-input",
+  "category": "security",
+  "trigger": "Handler panics when untrusted external input matches a sentinel but fails validation.",
+  "guard_missing": "Return an error or skip special handling instead of panicking on malformed input.",
+  "root_cause": "Panicking when untrusted external input matches a sentinel but fails length validation crashes the process.",
+  "example": "Log processor panics if topic zero matches sentinel but topic count differs, crashing the node.",
+  "fix_example": "Skip special handling or return an error instead of panicking on malformed external input.",
+  "trap": "Input source is strictly internal and invariant violations indicate programmer bugs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iotexproject/iotex-core",
+    "pr_number": 4844,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/iotexproject/iotex-core/pull/4844#discussion_r3345689082 at action/protocol/execution/evm/evmstatedbadapter.go:932.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

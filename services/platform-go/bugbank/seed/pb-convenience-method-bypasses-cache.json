@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-convenience-method-bypasses-cache",
+  "bank": "production",
+  "language": "Python",
+  "class": "convenience-method-bypasses-cache",
+  "category": "data-integrity",
+  "trigger": "A convenience listing method calls the uncached discovery method instead of the cached",
+  "guard_missing": "Read from the shared cached catalog rather than invoking the uncached discovery method",
+  "root_cause": "Convenience listing method calls uncached discovery directly instead of shared cache, returning names",
+  "example": "list_names() awaits self.fetch_items() directly instead of _cached_catalog(), causing inconsistent refreshes",
+  "fix_example": "return [name for entry in await self._cached_catalog() for name in entry.names]",
+  "trap": "The convenience method is intentionally documented as an uncached live-only query",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eosphoros-ai/DB-GPT",
+    "pr_number": 3505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/eosphoros-ai/DB-GPT/pull/3505#discussion_r4930349244 at packages/dbgpt-core/src/dbgpt/core/interface/llm.py:1105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

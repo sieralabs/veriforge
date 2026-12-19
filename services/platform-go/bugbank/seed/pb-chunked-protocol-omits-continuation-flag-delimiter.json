@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chunked-protocol-omits-continuation-flag-delimiter",
+  "bank": "production",
+  "language": "Rust",
+  "class": "chunked-protocol-omits-continuation-flag-delimiter",
+  "category": "api-contract",
+  "trigger": "A chunked terminal graphics encoder emits the continuation key without its value or semicolon.",
+  "guard_missing": "The header formatter omits the 1/0 flag and semicolon before appending base64 payload.",
+  "root_cause": "Chunk header emits `m=` directly before base64 payload, omitting the `1;` or `0;` flag and semicolon.",
+  "example": "Kitty image chunks start with m=iVBOR... instead of m=1;iVBOR..., breaking protocol parsing.",
+  "fix_example": "Emit `m=1;` before non-final chunks and `m=0;` before the final chunk's base64 payload.",
+  "trap": "Not a bug when the target protocol does not use key=value;payload framing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harfbuzz/harfrust",
+    "pr_number": 681,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by behdad (MIT); verbatim comment not stored. Source: https://github.com/harfbuzz/harfrust/pull/681#discussion_r4723157927 at hr-view/src/lib.rs:288.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

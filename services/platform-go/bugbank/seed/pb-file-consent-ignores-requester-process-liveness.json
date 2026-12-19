@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-consent-ignores-requester-process-liveness",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "file-consent-ignores-requester-process-liveness",
+  "category": "data-integrity",
+  "trigger": "Validating a file-based IPC request only by file presence after the requester crashes.",
+  "guard_missing": "Liveness check on the originating process or terminal before committing a user consent decision.",
+  "root_cause": "Validating file-based IPC only by file presence commits stale consent after the requester crashes.",
+  "example": "Requester exits via SIGHUP leaving its request file behind, so user dismissal still persists.",
+  "fix_example": "if (!isProcessAlive(request.pid) || !fileExists(path)) { return; }",
+  "trap": "IPC request is bound to a live socket or process handle that closes on exit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2027#discussion_r4815694784 at src/fileConsent.ts:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

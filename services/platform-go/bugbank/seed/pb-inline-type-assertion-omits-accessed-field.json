@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inline-type-assertion-omits-accessed-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inline-type-assertion-omits-accessed-field",
+  "category": "api-contract",
+  "trigger": "Code accesses a property on a JSON-parsed object cast to an inline type omitting it",
+  "guard_missing": "Inline type assertion does not declare the accessed property",
+  "root_cause": "Inline type assertion on parsed JSON omits a property that subsequent code reads, breaking typechecking.",
+  "example": "Casting JSON.parse(raw) as { deps?: Record<string, string> } then reading parsed.name fails TypeScript typechecking.",
+  "fix_example": "Add the accessed property to the inline type assertion or use a complete interface.",
+  "trap": "Not a bug if the type assertion includes the accessed property or uses Record<string, unknown>.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SylphxAI/anymd",
+    "pr_number": 623,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SylphxAI/anymd/pull/623#discussion_r3737090258 at scripts/check-ts-production-absence.ts:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

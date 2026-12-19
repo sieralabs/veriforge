@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transformstream-flush-skipped-on-cancel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "transformstream-flush-skipped-on-cancel",
+  "category": "resource-lifecycle",
+  "trigger": "Cleanup or telemetry flush placed only in TransformStream flush callback",
+  "guard_missing": "No cancel handler or finally hook to flush when stream is cancelled",
+  "root_cause": "Telemetry flush placed only in TransformStream.flush is skipped when a client cancels the stream.",
+  "example": "A TransformStream flushes buffered metrics in flush(), losing data when a client disconnects early",
+  "fix_example": "Add a cancel handler or finally hook to flush when the stream is cancelled.",
+  "trap": "Not a bug when buffered data is only meaningful for complete, uncancelled responses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neondatabase/mcp-server-neon",
+    "pr_number": 439,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Shridhad (MIT); verbatim comment not stored. Source: https://github.com/neondatabase/mcp-server-neon/pull/439#discussion_r4518011546 at mcp/sentry/flush.ts:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-octal-mode-string-missing-diff-suppress",
+  "bank": "production",
+  "language": "Go",
+  "class": "octal-mode-string-missing-diff-suppress",
+  "category": "api-contract",
+  "trigger": "Resource schema compares user octal mode string against zero-padded API response",
+  "guard_missing": "No DiffSuppressFunc comparing parsed octal integers",
+  "root_cause": "Schema compares user octal string literally against zero-padded API response, causing perpetual Terraform plan drift.",
+  "example": "Terraform plans perpetual drift when user writes 644 and API returns 0644",
+  "fix_example": "Add a DiffSuppressFunc parsing both old and new strings as base-8 integers and comparing numeric values.",
+  "trap": "Backend preserves the exact string formatting provided by the user.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spacelift-io/terraform-provider-spacelift",
+    "pr_number": 827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kutluhanmetin (MIT); verbatim comment not stored. Source: https://github.com/spacelift-io/terraform-provider-spacelift/pull/827#discussion_r3665379459 at spacelift/resource_repo_file.go:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

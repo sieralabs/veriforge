@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unacked-send-advances-pagination-cursor",
+  "bank": "production",
+  "language": "Go",
+  "class": "unacked-send-advances-pagination-cursor",
+  "category": "data-integrity",
+  "trigger": "Paginated response loop calls fire-and-forget send on a bounded peer queue.",
+  "guard_missing": "Backpressure or send-acceptance check before advancing pagination height and count.",
+  "root_cause": "Fire-and-forget send on a bounded queue drops messages under load while pagination cursor advances.",
+  "example": "Loop sends block responses without checking queue capacity, dropping messages while advancing cursor.",
+  "fix_example": "Check enqueue acceptance or apply backpressure before advancing pagination height and decrementing remaining count.",
+  "trap": "Send blocks on backpressure or returns an error before cursor advances.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pactus-project/pactus",
+    "pr_number": 2549,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pactus-project/pactus/pull/2549#discussion_r4903943427 at sync/handler_blocks_request.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

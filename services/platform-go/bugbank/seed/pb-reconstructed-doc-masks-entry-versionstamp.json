@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reconstructed-doc-masks-entry-versionstamp",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reconstructed-doc-masks-entry-versionstamp",
+  "category": "data-integrity",
+  "trigger": "Overwrite uses reconstructed doc versionstamp instead of raw storage entry versionstamp.",
+  "guard_missing": "Use raw storage entry versionstamp when document reconstruction returns null.",
+  "root_cause": "Passing doc?.versionstamp ?? null breaks overwrites when corrupted documents fail to reconstruct.",
+  "example": "Overwrite passes doc?.versionstamp ?? null, failing when corrupted doc cannot reconstruct.",
+  "fix_example": "Fall back to entry.versionstamp when doc?.versionstamp is null so existing entries can overwrite.",
+  "trap": "Storage entry does not exist and null is the intended versionstamp.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oliver-oloughlin/kvdex",
+    "pr_number": 304,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oliver-oloughlin/kvdex/pull/304#discussion_r3191004701 at src/core/collection.ts:2471. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oliver-oloughlin/kvdex/pull/304#discussion_r3185101442 at src/core/collection.ts:2473.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

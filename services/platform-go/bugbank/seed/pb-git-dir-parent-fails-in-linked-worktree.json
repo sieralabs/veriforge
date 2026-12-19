@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-dir-parent-fails-in-linked-worktree",
+  "bank": "production",
+  "language": "Rust",
+  "class": "git-dir-parent-fails-in-linked-worktree",
+  "category": "api-contract",
+  "trigger": "Code strips prefix using parent of git_dir instead of workdir()",
+  "guard_missing": "Use repo.workdir() instead of repo.path().parent()",
+  "root_cause": "Stripping paths using git_dir.parent() fails in linked worktrees where git_dir is .git/worktrees/<name>, not the worktree root.",
+  "example": "In a linked worktree, git_dir is .git/worktrees/<name>, so strip_prefix fails for files in the worktree.",
+  "fix_example": "let root = repo.workdir().ok_or(...)?; path.strip_prefix(root)",
+  "trap": "The repository is bare and has no working tree.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helix-editor/helix",
+    "pr_number": 13133,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tak-onda (MPL-2.0); verbatim comment not stored. Source: https://github.com/helix-editor/helix/pull/13133#discussion_r4100446399 at helix-vcs/src/git/blame.rs:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

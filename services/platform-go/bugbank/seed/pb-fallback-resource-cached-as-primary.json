@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-resource-cached-as-primary",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-resource-cached-as-primary",
+  "category": "data-integrity",
+  "trigger": "A fallback resource ID is cached before the primary exists, poisoning later lookups.",
+  "guard_missing": "Cache only verified primary IDs or re-resolve when the cached entry is a fallback.",
+  "root_cause": "Caching a fallback pipeline ID before the primary MR pipeline exists causes later lookups to reuse it.",
+  "example": "Caching a branch pipeline ID when MR pipeline is pending causes updates to miss the MR.",
+  "fix_example": "Cache only verified primary resource IDs or re-resolve when the cached entry is a fallback.",
+  "trap": "The fallback resource is permanently equivalent to the primary resource.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zapier/kubechecks",
+    "pr_number": 576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Greyeye (MPL-2.0); verbatim comment not stored. Source: https://github.com/zapier/kubechecks/pull/576#discussion_r4520621087 at pkg/vcs/gitlab_client/status.go:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

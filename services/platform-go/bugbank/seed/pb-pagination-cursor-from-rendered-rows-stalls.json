@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-cursor-from-rendered-rows-stalls",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagination-cursor-from-rendered-rows-stalls",
+  "category": "ui-state",
+  "trigger": "page fetch uses newest or oldest rendered item ID as cursor",
+  "guard_missing": "track consumed raw cursor boundary independently of filtered/rendered rows",
+  "root_cause": "Using rendered item IDs as pagination cursors stalls when a page contains only filtered placeholders.",
+  "example": "Paging forward using the newest rendered message ID stalls if an entire page contains only deleted placeholders.",
+  "fix_example": "cursor = raw_response.next_cursor; reset_cursors_on_clear()",
+  "trap": "Safe when the backend cursor or raw response boundary is tracked separately from rendered items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keybase/client",
+    "pr_number": 29800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/keybase/client/pull/29800#discussion_r4325387714 at shared/chat/conversation/thread-load.tsx:452.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

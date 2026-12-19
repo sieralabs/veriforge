@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-usable-count-used-as-address-bound",
+  "bank": "production",
+  "language": "Go",
+  "class": "usable-count-used-as-address-bound",
+  "category": "api-contract",
+  "trigger": "Address validation multiplies controller count by usable slots instead of total address slots.",
+  "guard_missing": "Computing max address from total slots per controller and rejecting reserved addresses separately.",
+  "root_cause": "Address bound multiplies controller count by usable slots instead of total address slots.",
+  "example": "Multiplying by 15 usable SCSI devices instead of 16 address slots rejects valid unit 15.",
+  "fix_example": "Compute maxUnit from total address slots per controller and reject reserved slots separately.",
+  "trap": "When unit numbers are dense logical indices with no reserved slot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vmware/terraform-provider-vsphere",
+    "pr_number": 2697,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/vmware/terraform-provider-vsphere/pull/2697#discussion_r2949794574 at vsphere/internal/virtualdevice/virtual_machine_disk_subresource.go:1718.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

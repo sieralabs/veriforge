@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transitional-starting-state-accepted-as-ready",
+  "bank": "production",
+  "language": "Go",
+  "class": "transitional-starting-state-accepted-as-ready",
+  "category": "concurrency",
+  "trigger": "Readiness check accepts Starting state alongside active Running state",
+  "guard_missing": "Reject work until initialization finishes and state becomes Running",
+  "root_cause": "Readiness gate accepts Starting state, letting concurrent subscriptions race with startup",
+  "example": "Subscription gate accepts Starting targets, marking them Running early",
+  "fix_example": "switch state { case StateRunning: return true; default: return false }",
+  "trap": "Work is designed to queue safely during initialization",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openconfig/gnmic",
+    "pr_number": 1061,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karimra (Apache-2.0); verbatim comment not stored. Source: https://github.com/openconfig/gnmic/pull/1061#discussion_r4580728091 at pkg/collector/managers/targets/targets_manager.go:869.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

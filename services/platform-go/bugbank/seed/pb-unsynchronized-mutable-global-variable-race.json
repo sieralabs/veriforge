@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-mutable-global-variable-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-mutable-global-variable-race",
+  "category": "concurrency",
+  "trigger": "A setter mutates a package-level global variable while concurrent goroutines read it",
+  "guard_missing": "Synchronization via mutex or atomic pointer around reads and writes",
+  "root_cause": "Package-level mutable global is written by a setter and read concurrently by other goroutines without synchronization.",
+  "example": "SetEtcdClientLogger writes EtcdClientLogger without locking while DialClient reads it concurrently",
+  "fix_example": "Store in atomic.Pointer[T] or guard reads and writes with sync.RWMutex.",
+  "trap": "When the setter is only called during single-threaded process initialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeromicro/go-zero",
+    "pr_number": 5588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zeromicro/go-zero/pull/5588#discussion_r3252625057 at core/discov/internal/vars.go:41. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7639#discussion_r3536398234 at src/template/init.go:59. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JanDeDobbeleer/oh-my-posh/pull/7639#discussion_r3536398198 at src/template/cache.go:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

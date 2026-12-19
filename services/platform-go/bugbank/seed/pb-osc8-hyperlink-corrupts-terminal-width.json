@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-osc8-hyperlink-corrupts-terminal-width",
+  "bank": "production",
+  "language": "Go",
+  "class": "osc8-hyperlink-corrupts-terminal-width",
+  "category": "ui-state",
+  "trigger": "Embedding OSC 8 hyperlink escape sequences in prompts measured by a width calculator.",
+  "guard_missing": "Stripping OSC 8 sequences before measuring width or printing links outside prompts.",
+  "root_cause": "Embedding OSC 8 hyperlink escape sequences in prompts inflates measured column width and corrupts terminal redraws.",
+  "example": "Including an OSC 8 link in a terminal prompt inflates measured column width and erases extra lines.",
+  "fix_example": "Print the hyperlink separately and keep the interactive prompt text plain.",
+  "trap": "The terminal library strips OSC 8 sequences during width calculation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-stack",
+    "pr_number": 584,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/584#discussion_r4351792110 at cmd/checkout.go:818.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

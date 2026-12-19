@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-css-stylesheet-constructed-in-wrong-window",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "css-stylesheet-constructed-in-wrong-window",
+  "category": "ui-state",
+  "trigger": "A component portals into an iframe and creates a CSSStyleSheet in the outer window.",
+  "guard_missing": "Construct the stylesheet using the target root's owning window instead of global CSSStyleSheet.",
+  "root_cause": "Constructing CSSStyleSheet in the global window fails with NotAllowedError when adopted into an iframe root.",
+  "example": "Calling new CSSStyleSheet() and adopting it into an iframe document throws NotAllowedError.",
+  "fix_example": "Construct the stylesheet via the root's owning window and insert fallback styles into its document.",
+  "trap": "The target root belongs to the same window as the executing script.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JetBrains/ring-ui",
+    "pr_number": 9509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/JetBrains/ring-ui/pull/9509#discussion_r4894588804 at src/button/button-loader.animations.ts:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

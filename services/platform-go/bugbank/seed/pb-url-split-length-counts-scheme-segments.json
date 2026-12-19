@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-split-length-counts-scheme-segments",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-split-length-counts-scheme-segments",
+  "category": "api-contract",
+  "trigger": "Splitting a URL on `/` checks total segment count before indexing trailing owner and repo parts.",
+  "guard_missing": "Minimum segment validation does not account for scheme and host segments.",
+  "root_cause": "Splitting a full URL on `/` counts scheme and host segments toward minimum path length.",
+  "example": "Checking `len(parts) >= 2` on `https://github.com/owner` passes and extracts `github.com` as the owner.",
+  "fix_example": "Parse the URL path or require enough segments after scheme and host before indexing owner/repo.",
+  "trap": "The input is already stripped of scheme and host before splitting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "InditexTech/gh-sherpa",
+    "pr_number": 122,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/InditexTech/gh-sherpa/pull/122#discussion_r2222968272 at internal/utils/git_url.go:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

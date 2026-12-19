@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-filter-topk-starves-filtered-results",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "post-filter-topk-starves-filtered-results",
+  "category": "data-integrity",
+  "trigger": "Global index query fetches a fixed top-K window before filtering candidates by branch.",
+  "guard_missing": "No pre-filtering by branch or partition inside the store query.",
+  "root_cause": "Global index queries fetch a fixed top-K window before branch filtering, starving active-branch results.",
+  "example": "Vector search fetches limit*4 global results then filters by branchChunkIds, returning empty.",
+  "fix_example": "Apply branch or partition filtering inside the store query before selecting top-K results.",
+  "trap": "When the filtered subset is guaranteed to appear within the global top-K window.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/202#discussion_r3677104330 at src/indexer/index.ts:4377.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

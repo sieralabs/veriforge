@@ -1,12 +1,21 @@
-import { DEFAULT_OVERALL_TIMEOUT_MS, DEFAULT_POLL_INTERVAL_MS, resolveBaseUrl, submitAndPoll, VeriforgeRequestError } from "./client.js";
-import { buildCliSummary, FAIL_ON_VALUES, formatHumanReport, reviewWarnings, sanitizeLine } from "./format.js";
-import { collectDiff, GitError, MAX_UNTRACKED_BYTES, MAX_UNTRACKED_TOTAL_BYTES } from "./git.js";
+import {
+  DEFAULT_OVERALL_TIMEOUT_MS,
+  DEFAULT_POLL_INTERVAL_MS,
+  resolveBaseUrl,
+  submitAndPoll,
+  submitBugReport,
+  VeriforgeRequestError,
+} from "./client.js";
+import { buildCliSummary, FAIL_ON_VALUES, formatHumanReport, normalizeFailOnValue, reviewWarnings, sanitizeLine } from "./format.js";
+import { collectDiff, collectRepoContext, GitError, MAX_UNTRACKED_BYTES, MAX_UNTRACKED_TOTAL_BYTES } from "./git.js";
+import type { RepoContextFile } from "./git.js";
 import { VERSION } from "./version.js";
-import { severityRank } from "./types.js";
-import type { CliIo, CliSummary, OpenReviewResult } from "./types.js";
+import { BUG_REPORT_CATEGORIES, severityRank } from "./types.js";
+import type { BugReportCategory, BugReportResult, CliIo, CliSummary, OpenReviewResult } from "./types.js";
 
 const USAGE = `Usage:
   veriforge review [options]      Review local changes with Veriforge
+  veriforge report-bug [options]  Submit a bug report to Veriforge
   veriforge --help                Show this help
   veriforge --version             Show the CLI version
 
@@ -16,18 +25,45 @@ Diff source (mutually exclusive; default is uncommitted changes):
   --committed [ref]        Committed changes; no ref: HEAD~1..HEAD; with ref: git diff <ref>..HEAD
   --base <ref>             Working tree against <ref>: git diff <ref> (staged + unstaged tracked, plus untracked files)
 
-Options:
+Review options:
   --json                   Print the machine-readable review result to stdout (progress and warnings go to stderr)
   --base-url <url>         Veriforge base URL (default https://veriforge.sieralabs.com, env VERIFORGE_BASE_URL; flag wins)
   --fail-on <severity>     Exit 1 when any finding is at or above this severity:
-                           critical|high|medium|low|info|never (default high)
+                           critical|major|minor|trivial|nitpick|high|medium|low|info|never (default high/major)
   --mode <mode>            Review mode passed to the server: review|security|qa (default review)
+  --no-context             Send only the unified diff without full modified files or related repo context
   -h, --help               Show this help
 
+Bug report options (veriforge report-bug):
+  --title <text>           Short summary of the bug (required)
+  --description <text>     Detailed description or reproduction steps (required)
+  --category <category>    missed-bug|false-positive|product-bug|other (default other)
+  --review-id <id>         Related Veriforge review job ID
+  --repo <owner/repo>      Related repository name
+  --url <url>              Related PR, issue, or page URL
+  --contact <contact>      Optional contact email or handle
+  --json                   Print the machine-readable response to stdout
+  --base-url <url>         Veriforge base URL (default https://veriforge.sieralabs.com, env VERIFORGE_BASE_URL; flag wins)
+
 Exit codes:
-  0  review completed with no finding at or above --fail-on (or no changes to review)
+  0  review completed with no finding at or above --fail-on (or no changes to review), or bug report submitted
   1  review completed with at least one finding at or above --fail-on
   2  error (usage, git, network, HTTP, failed/cancelled job, completed review without a model run, timeout, malformed response)`;
+
+const REPORT_BUG_USAGE = `Usage:
+  veriforge report-bug --title <text> --description <text> [options]
+
+Options:
+  --title <text>           Short summary of the bug (required)
+  --description <text>     Detailed description or reproduction steps (required)
+  --category <category>    missed-bug|false-positive|product-bug|other (default other)
+  --review-id <id>         Related Veriforge review job ID
+  --repo <owner/repo>      Related repository name
+  --url <url>              Related PR, issue, or page URL
+  --contact <contact>      Optional contact email or handle
+  --json                   Print the machine-readable bug report response to stdout
+  --base-url <url>         Veriforge base URL (default https://veriforge.sieralabs.com, env VERIFORGE_BASE_URL; flag wins)
+  -h, --help               Show this help`;
 
 export interface ParsedArgs {
   help: boolean;
@@ -40,12 +76,166 @@ export interface ParsedArgs {
   baseUrl?: string;
   failOn: string;
   mode?: string;
+  noContext: boolean;
 }
 
 class UsageError extends Error {}
 
+interface ParsedReportBugArgs {
+  help: boolean;
+  version: boolean;
+  title?: string;
+  description?: string;
+  category?: string;
+  reviewId?: string;
+  repo?: string;
+  url?: string;
+  contact?: string;
+  json: boolean;
+  baseUrl?: string;
+}
+
+const MAX_BUG_REPORT_TITLE_CHARS = 200;
+const MAX_BUG_REPORT_DESCRIPTION_CHARS = 10_000;
+
+const REPORT_BUG_FLAGS = new Set([
+  "--help",
+  "-h",
+  "--version",
+  "--title",
+  "--description",
+  "--category",
+  "--review-id",
+  "--repo",
+  "--url",
+  "--contact",
+  "--json",
+  "--base-url",
+]);
+
+function isKnownReportBugFlag(token: string): boolean {
+  if (REPORT_BUG_FLAGS.has(token)) {
+    return true;
+  }
+  const eq = token.indexOf("=");
+  return eq > 0 && REPORT_BUG_FLAGS.has(token.slice(0, eq));
+}
+
+function parseReportBugArgs(argv: string[]): ParsedReportBugArgs {
+  const parsed: ParsedReportBugArgs = { help: false, version: false, json: false };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const raw = argv[i];
+    const eq = raw.startsWith("--") ? raw.indexOf("=") : -1;
+    const flag = eq > 0 ? raw.slice(0, eq) : raw;
+    const inlineValue = eq > 0 ? raw.slice(eq + 1) : undefined;
+
+    const takeValue = (): string => {
+      if (inlineValue !== undefined) {
+        return inlineValue;
+      }
+      const next = argv[i + 1];
+      if (next === undefined || isKnownReportBugFlag(next)) {
+        throw new UsageError(`option ${flag} requires a value`);
+      }
+      i += 1;
+      return next;
+    };
+
+    if (raw === "--help" || raw === "-h") {
+      parsed.help = true;
+    } else if (raw === "--version") {
+      parsed.version = true;
+    } else if (raw === "--json") {
+      parsed.json = true;
+    } else if (flag === "--title") {
+      parsed.title = takeValue();
+    } else if (flag === "--description") {
+      parsed.description = takeValue();
+    } else if (flag === "--category") {
+      parsed.category = takeValue();
+    } else if (flag === "--review-id") {
+      parsed.reviewId = takeValue();
+    } else if (flag === "--repo") {
+      parsed.repo = takeValue();
+    } else if (flag === "--url") {
+      parsed.url = takeValue();
+    } else if (flag === "--contact") {
+      parsed.contact = takeValue();
+    } else if (flag === "--base-url") {
+      parsed.baseUrl = takeValue();
+    } else {
+      throw new UsageError(`unknown option "${raw}"`);
+    }
+  }
+  return parsed;
+}
+
+function validateReportBugArgs(parsed: ParsedReportBugArgs): {
+  title: string;
+  description: string;
+  category?: BugReportCategory;
+  reviewId?: string;
+  repo?: string;
+  url?: string;
+  contact?: string;
+  baseUrl?: string;
+  json: boolean;
+} {
+  const title = parsed.title?.trim() ?? "";
+  if (title.length === 0) {
+    throw new UsageError("option --title is required");
+  }
+  if (title.length > MAX_BUG_REPORT_TITLE_CHARS) {
+    throw new UsageError(`option --title must be at most ${MAX_BUG_REPORT_TITLE_CHARS} characters`);
+  }
+  const description = parsed.description?.trim() ?? "";
+  if (description.length === 0) {
+    throw new UsageError("option --description is required");
+  }
+  if (description.length > MAX_BUG_REPORT_DESCRIPTION_CHARS) {
+    throw new UsageError(`option --description must be at most ${MAX_BUG_REPORT_DESCRIPTION_CHARS} characters`);
+  }
+  let category: BugReportCategory | undefined;
+  if (parsed.category !== undefined) {
+    const trimmed = parsed.category.trim();
+    if (!BUG_REPORT_CATEGORIES.includes(trimmed as BugReportCategory)) {
+      throw new UsageError(
+        `invalid --category value "${parsed.category}": expected missed-bug|false-positive|product-bug|other`,
+      );
+    }
+    category = trimmed as BugReportCategory;
+  }
+  if (parsed.baseUrl !== undefined && parsed.baseUrl.trim().length === 0) {
+    throw new UsageError("option --base-url requires a URL");
+  }
+  return {
+    title,
+    description,
+    category,
+    reviewId: parsed.reviewId,
+    repo: parsed.repo,
+    url: parsed.url,
+    contact: parsed.contact,
+    baseUrl: parsed.baseUrl,
+    json: parsed.json,
+  };
+}
+
+function formatBugReportHuman(result: BugReportResult): string {
+  const lines = [
+    "Bug report submitted.",
+    `ID: ${sanitizeLine(String(result.id ?? "unknown"))}`,
+    `Status: ${sanitizeLine(String(result.status ?? "unknown"))}`,
+  ];
+  if (result.category !== undefined && result.category !== null && String(result.category).length > 0) {
+    lines.push(`Category: ${sanitizeLine(String(result.category))}`);
+  }
+  return lines.join("\n");
+}
+
 function parseArgs(argv: string[]): ParsedArgs {
-  const parsed: ParsedArgs = { help: false, version: false, staged: false, committed: false, failOn: "high", json: false };
+  const parsed: ParsedArgs = { help: false, version: false, staged: false, committed: false, failOn: "high", json: false, noContext: false };
 
   const takeValue = (flag: string, rest: string[]): string => {
     const value = rest.shift();
@@ -84,6 +274,8 @@ function parseArgs(argv: string[]): ParsedArgs {
     } else if (arg === "--mode") {
       parsed.mode = takeValue("--mode", argv.slice(i + 1));
       i += 1;
+    } else if (arg === "--no-context") {
+      parsed.noContext = true;
     } else {
       throw new UsageError(`unknown option "${arg}"`);
     }
@@ -95,8 +287,9 @@ function validateParsed(parsed: ParsedArgs): void {
   if (Number(parsed.staged) + Number(parsed.committed) + (parsed.base !== undefined ? 1 : 0) > 1) {
     throw new UsageError("--staged, --committed, and --base are mutually exclusive; choose one diff source");
   }
+  parsed.failOn = normalizeFailOnValue(parsed.failOn);
   if (!FAIL_ON_VALUES.includes(parsed.failOn)) {
-    throw new UsageError(`invalid --fail-on value "${parsed.failOn}": expected critical|high|medium|low|info|never`);
+    throw new UsageError(`invalid --fail-on value "${parsed.failOn}": expected critical|major|minor|trivial|nitpick|high|medium|low|info|never`);
   }
   if (parsed.mode !== undefined && parsed.mode !== "review" && parsed.mode !== "security" && parsed.mode !== "qa") {
     throw new UsageError(`invalid --mode value "${parsed.mode}": expected review|security|qa`);
@@ -131,6 +324,53 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
       stdout(USAGE);
       return 0;
     }
+    if (argv[0] === "report-bug") {
+      const parsed = parseReportBugArgs(argv.slice(1));
+      if (parsed.help) {
+        stdout(REPORT_BUG_USAGE);
+        return 0;
+      }
+      if (parsed.version) {
+        stdout(VERSION);
+        return 0;
+      }
+      const validated = validateReportBugArgs(parsed);
+      const baseUrl = resolveBaseUrl(validated.baseUrl, env);
+
+      let result: BugReportResult;
+      try {
+        result = await submitBugReport({
+          baseUrl,
+          title: validated.title,
+          description: validated.description,
+          category: validated.category,
+          reviewId: validated.reviewId,
+          repo: validated.repo,
+          url: validated.url,
+          contact: validated.contact,
+          fetchImpl: io.fetchImpl ?? fetch,
+        });
+      } catch (error) {
+        if (error instanceof VeriforgeRequestError) {
+          stderr(`veriforge: ${error.message}`);
+          return 2;
+        }
+        throw error;
+      }
+
+      if (typeof result.id !== "string" || result.id.length === 0 || typeof result.status !== "string" || result.status.length === 0) {
+        stderr("veriforge: malformed response: bug report response is missing id or status");
+        return 2;
+      }
+
+      if (validated.json) {
+        stdout(JSON.stringify(result, null, 2));
+      } else {
+        stdout(formatBugReportHuman(result));
+      }
+      return 0;
+    }
+
     if (argv[0] !== "review") {
       throw new UsageError(`unknown command "${argv[0]}". Run \`veriforge --help\` for usage.`);
     }
@@ -187,13 +427,33 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
       return 0;
     }
 
-    stderr(`Sending the selected diff to ${baseUrl} for review. Only that diff leaves this machine; do not review secrets.`);
+    let fullFiles: RepoContextFile[] = [];
+    let contextFiles: RepoContextFile[] = [];
+    if (!parsed.noContext) {
+      try {
+        const repoContext = await collectRepoContext(collection.diff, mode, cwd);
+        fullFiles = repoContext.fullFiles;
+        contextFiles = repoContext.contextFiles;
+      } catch {
+        // Context collection is best-effort; fall back cleanly to diff-only review.
+      }
+    }
+
+    if (fullFiles.length > 0 || contextFiles.length > 0) {
+      stderr(
+        `Sending the selected diff to ${baseUrl} for review (+ ${fullFiles.length} full modified file(s), ${contextFiles.length} related context file(s); pass --no-context for diff only); do not review secrets.`,
+      );
+    } else {
+      stderr(`Sending the selected diff to ${baseUrl} for review. Only that diff leaves this machine; do not review secrets.`);
+    }
 
     let result: OpenReviewResult;
     try {
       result = await submitAndPoll({
         baseUrl,
         diff: collection.diff,
+        fullFiles,
+        contextFiles,
         mode: parsed.mode,
         fetchImpl: io.fetchImpl ?? fetch,
         pollIntervalMs: io.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
@@ -246,7 +506,8 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
         ...result,
         cli_summary: buildCliSummary(result, failOn, exitCode),
       };
-      stdout(JSON.stringify(output, null, 2));
+      // Use compact JSON so deeply nested untrusted remote fields cannot amplify output memory via indentation.
+      stdout(JSON.stringify(output));
     } else {
       stdout(formatHumanReport(result));
     }
@@ -260,7 +521,8 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
   } catch (error) {
     if (error instanceof UsageError || error instanceof GitError || error instanceof VeriforgeRequestError) {
       stderr(`veriforge: ${error.message}`);
-      stderr("Run `veriforge review --help` for usage.");
+      const helpCmd = argv[0] === "report-bug" ? "veriforge report-bug --help" : "veriforge review --help";
+      stderr(`Run \`${helpCmd}\` for usage.`);
       return 2;
     }
     const message = error instanceof Error ? error.message : String(error);

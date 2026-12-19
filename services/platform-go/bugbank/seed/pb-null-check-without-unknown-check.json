@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-check-without-unknown-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "null-check-without-unknown-check",
+  "category": "api-contract",
+  "trigger": "Config validation checks !IsNull() without !IsUnknown(), rejecting unknown expressions that may resolve to null.",
+  "guard_missing": "Skip validation when the attribute value is unknown as well as when it is null.",
+  "root_cause": "Config validation checks !IsNull() without !IsUnknown(), rejecting unknown expressions that may resolve to null.",
+  "example": "Passing a conditional null expression to tcp_option on a non-TCP rule fails ValidateConfig.",
+  "fix_example": "if !attr.IsNull() && !attr.IsUnknown() { validate(attr) }",
+  "trap": "Not a bug if the attribute is required to be known at validate time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ovh/terraform-provider-ovh",
+    "pr_number": 1513,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/ovh/terraform-provider-ovh/pull/1513#discussion_r4338696538 at ovh/resource_ip_firewall_rule.go:267.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

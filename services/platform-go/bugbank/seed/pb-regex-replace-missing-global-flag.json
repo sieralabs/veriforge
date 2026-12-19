@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-replace-missing-global-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regex-replace-missing-global-flag",
+  "category": "api-contract",
+  "trigger": "String replace uses a regex literal without the global flag when decoding all occurrences.",
+  "guard_missing": "Adding the g flag or using replaceAll to replace every match.",
+  "root_cause": "String replace uses a regex literal without the g flag, so only the first match is decoded.",
+  "example": "Decoding JSON pointer segment a~0b~0c with replace(/~0/, '~') yields a~b~0c.",
+  "fix_example": "Add the g flag to the regex literal or use replaceAll to decode every occurrence.",
+  "trap": "Only the first occurrence in the string should be replaced.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipsesource/jsonforms",
+    "pr_number": 2675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lucas-koehler (MIT); verbatim comment not stored. Source: https://github.com/eclipsesource/jsonforms/pull/2675#discussion_r4664074996 at packages/core/src/util/path.ts:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raise-for-status-return-checked-nonnull",
+  "bank": "production",
+  "language": "Python",
+  "class": "raise-for-status-return-checked-nonnull",
+  "category": "error-handling",
+  "trigger": "Code checks if resp.raise_for_status() is not None to detect HTTP errors.",
+  "guard_missing": "Rely on exception handling for raise_for_status() instead of testing its None return.",
+  "root_cause": "Checking raise_for_status() return value is dead code because it raises and returns None.",
+  "example": "if resp.raise_for_status() is not None skips error handling because it raises and returns None.",
+  "fix_example": "Call raise_for_status() in a try/except HTTPError block instead of checking its return value.",
+  "trap": "A custom wrapper method actually returns an error object instead of raising.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Unidata/siphon",
+    "pr_number": 274,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dopplershift (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/Unidata/siphon/pull/274#discussion_r315802811 at siphon/simplewebservice/igra2.py:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

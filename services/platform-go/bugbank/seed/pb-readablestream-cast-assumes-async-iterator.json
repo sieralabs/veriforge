@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readablestream-cast-assumes-async-iterator",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "readablestream-cast-assumes-async-iterator",
+  "category": "api-contract",
+  "trigger": "Fetch response body is cast to AsyncIterable, failing on Web ReadableStream with only getReader()",
+  "guard_missing": "Consume ReadableStream via getReader() adapter rather than assuming Symbol.asyncIterator",
+  "root_cause": "Casting fetch response body to AsyncIterable fails on standard Web ReadableStream that only implements getReader().",
+  "example": "for await (const chunk of res.body as AsyncIterable<Uint8Array>)",
+  "fix_example": "Consume ReadableStream via a getReader() adapter instead of assuming Symbol.asyncIterator.",
+  "trap": "When runtime is guaranteed to be Node.js >= 18 with AsyncIterable ReadableStream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "telegraf/telegraf",
+    "pr_number": 2105,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/telegraf/telegraf/pull/2105#discussion_r4581348707 at src/core/network/client.ts:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-body-dropped-without-polling-completion",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-body-dropped-without-polling-completion",
+  "category": "resource-lifecycle",
+  "trigger": "HTTP body wrapper records completion only during poll_frame when an empty response arrives.",
+  "guard_missing": "No is_end_stream() check when wrapping the body to mark it complete.",
+  "root_cause": "Recording completion only in poll_frame marks empty bodies aborted because runtimes drop them without polling.",
+  "example": "Hyper drops 204 or Content-Length: 0 body when is_end_stream() is true, leaving status Aborted.",
+  "fix_example": "Check is_end_stream() when wrapping the body and mark completion immediately if at end of stream.",
+  "trap": "The HTTP runtime always polls the body at least once even when empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multikernel/sandlock",
+    "pr_number": 339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by congwang-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/multikernel/sandlock/pull/339#discussion_r4632467061 at crates/sandlock-core/src/transparent_proxy/service.rs:363.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

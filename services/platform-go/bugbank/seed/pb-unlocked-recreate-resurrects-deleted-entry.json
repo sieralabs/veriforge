@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-recreate-resurrects-deleted-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-recreate-resurrects-deleted-entry",
+  "category": "concurrency",
+  "trigger": "Recreating a resource unlocked and inserting it when map entry was deleted mid-dial",
+  "guard_missing": "Treating missing map entry after unlocked dial as cancellation and closing resource",
+  "root_cause": "Dialing unlocked allows concurrent deletion of the map entry, so inserting on missing entry resurrects a closed connection.",
+  "example": "Dialing a new connection unlocked then recreating a deleted map entry",
+  "fix_example": "if !exists { conn.Close(); return nil }",
+  "trap": "When recreate is intentionally an upsert that owns its lifecycle",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-go",
+    "pr_number": 256,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-go/pull/256#discussion_r4109553395 at plugins/core/reporter/conn_manager.go:551.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mssql-datetime-rejects-rfc3339-offset",
+  "bank": "production",
+  "language": "Go",
+  "class": "mssql-datetime-rejects-rfc3339-offset",
+  "category": "api-contract",
+  "trigger": "MSSQL query converts RFC3339 timestamp with offset using CONVERT(datetime, col).",
+  "guard_missing": "Use CONVERT(datetimeoffset, col, 127) to parse ISO-8601 strings with offsets.",
+  "root_cause": "MSSQL CONVERT(datetime, col) fails to parse RFC3339 strings with T and offset.",
+  "example": "DATEDIFF(..., CONVERT(datetime, col)) on RFC3339 strings with +08:00 offsets fails.",
+  "fix_example": "Use CONVERT(datetimeoffset, col, 127) before DATEDIFF for ISO-8601 timestamps with offsets.",
+  "trap": "Stored timestamp strings omit offsets and match MSSQL datetime format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/casbin-gateway",
+    "pr_number": 161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/casbin-gateway/pull/161#discussion_r2829403189 at object/record.go:113.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

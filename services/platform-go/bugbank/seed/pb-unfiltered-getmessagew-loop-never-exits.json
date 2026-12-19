@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unfiltered-getmessagew-loop-never-exits",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unfiltered-getmessagew-loop-never-exits",
+  "category": "resource-lifecycle",
+  "trigger": "Win32 GetMessageW loop passes null HWND without checking whether target window closed.",
+  "guard_missing": "Explicit window-open check after DispatchMessage to break loop when window closes.",
+  "root_cause": "Unfiltered GetMessageW loop with null HWND never exits when target window closes.",
+  "example": "Replacing `GetMessageW(&mut msg, hwnd, 0, 0)` with `null_mut()` prevents WM_CLOSE from terminating loop.",
+  "fix_example": "`while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 { DispatchMessageW(&msg); if !handle.is_open() { break; } }`",
+  "trap": "Not a bug when loop checks external is_open flag or posts WM_QUIT.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RustAudio/baseview",
+    "pr_number": 249,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by prokopyl (Apache-2.0); verbatim comment not stored. Source: https://github.com/RustAudio/baseview/pull/249#discussion_r3296343971 at src/win/window.rs:641.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-isdigit-guard-accepts-non-decimal-int",
+  "bank": "production",
+  "language": "Python",
+  "class": "isdigit-guard-accepts-non-decimal-int",
+  "category": "api-contract",
+  "trigger": "String guarded by str.isdigit() contains superscripts or non-ASCII digits before int() conversion",
+  "guard_missing": "Use str.isdecimal() instead of str.isdigit() to match int() accepted characters",
+  "root_cause": "str.isdigit() returns True for superscripts and non-ASCII digits that int() rejects with ValueError.",
+  "example": "if s.isdigit(): return int(s)  # crashes with ValueError on \"12³\"",
+  "fix_example": "val = int(s) if s.isdecimal() else fallback",
+  "trap": "Not a bug if input is already validated to ASCII digits",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/datasets",
+    "pr_number": 8972,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/datasets/pull/8972#discussion_r4505167455 at src/datasets/packaged_modules/eval/eval.py:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

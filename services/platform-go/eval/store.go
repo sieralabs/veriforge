@@ -345,7 +345,51 @@ func initJournalLines(data []byte) []string {
 // special file: the open is nonblocking and does not follow
 // symlinks, the descriptor must refer to a regular file, and the
 // read is bounded.
+var errUntrustedInitJournal = errors.New("untrusted init journal")
+
+func isTrustedJournalOwnership(info os.FileInfo) bool {
+	if !info.Mode().IsRegular() {
+		return false
+	}
+	if info.Mode().Perm()&0o022 != 0 {
+		return false
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return false
+	}
+	return st.Uid == uint32(os.Geteuid())
+}
+
+func isSharedWritableDir(dir string) bool {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return true
+	}
+	if info.Mode().Perm()&0o002 != 0 {
+		return true
+	}
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		if st.Uid != uint32(os.Geteuid()) && info.Mode().Perm()&0o020 != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func readInitJournalFile(path string) ([]byte, error) {
+	// In shared/world-writable ancestor directories (e.g. /tmp), verify entry
+	// ownership before opening so an unreadable file planted by another user
+	// is rejected as untrusted rather than failing recovery.
+	if isSharedWritableDir(filepath.Dir(path)) {
+		linfo, lerr := os.Lstat(path)
+		if lerr != nil {
+			return nil, lerr
+		}
+		if !isTrustedJournalOwnership(linfo) {
+			return nil, fmt.Errorf("%w: %s", errUntrustedInitJournal, path)
+		}
+	}
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
@@ -357,6 +401,9 @@ func readInitJournalFile(path string) ([]byte, error) {
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("init journal %s is not a regular file", path)
+	}
+	if !isTrustedJournalOwnership(info) {
+		return nil, fmt.Errorf("%w: %s", errUntrustedInitJournal, path)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, maxInitJournalBytes+1))
 	if err != nil {
@@ -479,24 +526,29 @@ func (s *Store) findInitJournal() (string, []byte, bool, error) {
 	var readErr error
 	seen := make(map[string]bool)
 	noteRead := func(err error) {
-		if err != nil && !errors.Is(err, os.ErrNotExist) && readErr == nil {
+		if err != nil && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, errUntrustedInitJournal) && readErr == nil {
 			readErr = err
 		}
 	}
 	collect := func(data []byte, foreign bool) {
 		for _, dir := range initJournalLines(data) {
-			if dir == "" || seen[dir] {
+			if dir == "" {
 				continue
 			}
-			// A foreign store's journal may still be waiting on a
-			// sync this store does not need. Import only the targets
-			// on this store's own ancestor chain; the full plan is
-			// still recovered from this store's own journal.
-			if foreign && !pathOnStoreChain(dir, s.dir) {
+			// Always validate and persist the canonical filesystem path
+			// (not the raw uncleaned string) and restrict recovered
+			// targets to this store's own ancestor chain so neither
+			// foreign nor ancestor journals can inject arbitrary sync
+			// targets.
+			canon := canonicalStorePath(dir)
+			if canon == "" || !pathOnStoreChain(canon, s.dir) {
 				continue
 			}
-			seen[dir] = true
-			lines = append(lines, dir)
+			if seen[canon] {
+				continue
+			}
+			seen[canon] = true
+			lines = append(lines, canon)
 		}
 	}
 	ownName := filepath.Base(s.initJournalPath(s.dir))
@@ -585,14 +637,13 @@ func (s *Store) ensureInitialized(missing []string, anchor string) error {
 	todo := []string{}
 	queued := make(map[string]bool)
 	queue := func(dir string) {
-		if !filepath.IsAbs(dir) {
-			if abs, err := filepath.Abs(dir); err == nil {
-				dir = abs
-			}
+		canon := canonicalStorePath(dir)
+		if canon == "" || !pathOnStoreChain(canon, s.dir) {
+			return
 		}
-		if !queued[dir] {
-			queued[dir] = true
-			todo = append(todo, dir)
+		if !queued[canon] {
+			queued[canon] = true
+			todo = append(todo, canon)
 		}
 	}
 	if anyJournal {

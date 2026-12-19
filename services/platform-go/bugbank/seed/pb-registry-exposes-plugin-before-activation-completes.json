@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-registry-exposes-plugin-before-activation-completes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "registry-exposes-plugin-before-activation-completes",
+  "category": "concurrency",
+  "trigger": "A plugin registers itself during initialization before its async activation succeeds",
+  "guard_missing": "Gate registry listing and dispatch on the plugin revision reaching an active state",
+  "root_cause": "Registering during initialization exposes the plugin in the registry before async activation completes or fails.",
+  "example": "A plugin registers in apply, awaits init, and fails, but callers already dispatch to it.",
+  "fix_example": "Gate registry listing and dispatch on the owning plugin revision reaching an active state.",
+  "trap": "When the registry filters out entries whose owning plugin is not yet active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/buzz-app",
+    "pr_number": 5721,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wesbillman (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/buzz-app/pull/5721#discussion_r4985433755 at src/features/agents/service.ts:2982.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

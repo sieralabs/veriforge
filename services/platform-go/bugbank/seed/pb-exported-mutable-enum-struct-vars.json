@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exported-mutable-enum-struct-vars",
+  "bank": "production",
+  "language": "Go",
+  "class": "exported-mutable-enum-struct-vars",
+  "category": "api-contract",
+  "trigger": "Enum-like constants are defined as exported package-level struct variables with exported fields.",
+  "guard_missing": "No const string/int types or unexported fields to prevent mutating enum values.",
+  "root_cause": "Exported package-level struct variables with exported fields let callers mutate enum constants.",
+  "example": "Callers mutate pkg.CompressionGzip.Name, silently breaking switch statements and equality checks.",
+  "fix_example": "Use an exported string type with const values instead of mutable package-level struct vars.",
+  "trap": "Not a bug when the exported struct is intentionally a mutable configuration template.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "internetarchive/gowarc",
+    "pr_number": 180,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (CC0-1.0); verbatim comment not stored. Source: https://github.com/internetarchive/gowarc/pull/180#discussion_r2874562917 at warc.go:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

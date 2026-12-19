@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbuffered-test-channel-send-leaks-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbuffered-test-channel-send-leaks-goroutine",
+  "category": "resource-lifecycle",
+  "trigger": "Production code spawns a goroutine that sends to an unbuffered test-only notification channel",
+  "guard_missing": "No non-blocking select or test-only guard around sending to the unbuffered channel",
+  "root_cause": "Production code spawns a goroutine that sends to an unbuffered test-only channel with no production reader.",
+  "example": "go func() { ch <- struct{}{} }() blocks forever in production when no test reads ch",
+  "fix_example": "Use a non-blocking select or only send when a test-mode flag or reader is active.",
+  "trap": "Not a bug when the channel is buffered or drained by an active production consumer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/hcat",
+    "pr_number": 84,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eikenb (MPL-2.0); verbatim comment not stored. Source: https://github.com/hashicorp/hcat/pull/84#discussion_r783427332 at watcher.go:263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

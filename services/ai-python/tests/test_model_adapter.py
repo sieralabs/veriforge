@@ -484,10 +484,153 @@ class SystemPromptCoverageTests(unittest.TestCase):
     def test_prompt_stays_within_size_budget(self):
         from model_adapter import _SYSTEM_PROMPT
 
-        # The precision (proven-failure-path) rules and the verbatim
-        # evidence requirement add about 100 words; keep a hard ceiling so
-        # the prompt cannot grow without review.
-        self.assertLess(len(_SYSTEM_PROMPT.split()), 1350)
+        # Keep a hard ceiling so the prompt cannot grow without review
+        # (includes checklist item (k) for frontend/CSS/a11y/WebGL defects).
+        self.assertLess(len(_SYSTEM_PROMPT.split()), 1600)
+
+    def test_prompt_covers_frontend_css_a11y_and_webgl(self):
+        from model_adapter import _SYSTEM_PROMPT
+
+        for phrase in (
+            "Frontend, CSS, accessibility, DOM/React, and WebGL/GLSL",
+            "[hidden] { display: none !important; }",
+            ":focus-visible",
+            "WCAG AA contrast",
+            "@media (max-width:",
+            "moving keyboard focus",
+            "smoothstep with edge0 >= edge1",
+            "functional CSS cascade",
+        ):
+            self.assertIn(phrase, _SYSTEM_PROMPT)
+
+    def test_mode_guidance_added_for_security_and_qa(self):
+        sec_msg = _build_messages({**JOB, "mode": "security"}, JOB["contents"])[1]["content"]
+        qa_msg = _build_messages({**JOB, "mode": "qa"}, JOB["contents"])[1]["content"]
+        rev_msg = _build_messages({**JOB, "mode": "review"}, JOB["contents"])[1]["content"]
+        self.assertIn("Mode focus (security):", sec_msg)
+        self.assertIn("Mode focus (qa):", qa_msg)
+        self.assertNotIn("Mode focus (", rev_msg)
+
+    def test_parser_salvages_valid_findings_and_resolves_chunk_alias(self):
+        from model_adapter import _parse_findings
+
+        raw = json.dumps(
+            {
+                "findings": [
+                    {
+                        "severity": "HIGH",
+                        "file": "./src/styles/base.css",
+                        "line": 2,
+                        "title": "Focus ring clobbered",
+                        "evidence": "outline: none;",
+                        "extra_note": "should be ignored",
+                    },
+                    {
+                        "severity": "medium",
+                        "file": "unknown.css",
+                        "line": 1,
+                        "title": "Should be dropped without failing siblings",
+                        "evidence": "x",
+                    },
+                    {
+                        "severity": "low",
+                        "file": "src/styles/base.css",
+                        "line": 999,
+                        "title": "Out-of-bounds line dropped",
+                        "evidence": "x",
+                    },
+                ]
+            }
+        )
+        known = frozenset({"src/styles/base.css#chunk0-seg0-L1-50"})
+        bounds = {"src/styles/base.css#chunk0-seg0-L1-50": 50}
+        parsed = _parse_findings(raw, known, bounds)
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["severity"], "high")
+        self.assertEqual(parsed[0]["file"], "src/styles/base.css#chunk0-seg0-L1-50")
+        self.assertEqual(parsed[0]["line"], 2)
+        self.assertEqual(set(parsed[0]), {"severity", "file", "line", "title", "evidence", "validated"})
+
+    def test_parser_does_not_resolve_ambiguous_chunk_alias(self):
+        from model_adapter import _parse_findings
+
+        raw = json.dumps(
+            {
+                "findings": [
+                    {
+                        "severity": "low",
+                        "file": "src/app.ts",
+                        "line": 1,
+                        "title": "Ambiguous bare path",
+                        "evidence": "const x = 1;",
+                    }
+                ]
+            }
+        )
+        known = frozenset({"src/app.ts#chunk0-seg0-L1-50", "src/app.ts#chunk0-seg1-L60-120"})
+        bounds = {k: 50 for k in known}
+        with self.assertRaises(ModelAdapterError) as ctx:
+            _parse_findings(raw, known, bounds)
+        self.assertFalse(ctx.exception.retryable)
+
+    def test_context_files_and_diff_context_are_rendered_and_redacted(self):
+        job = {
+            **JOB,
+            "diff_context": "=== tokens.css ===\n-  --vf-primary: #111827;\n-  api_token = 'secret-diff-val'\n",
+            "context_files": [
+                {
+                    "path": "src/consumer.ts",
+                    "content": "const cls = 'btn';\nconst password = 'secret-ctx-val';\n",
+                }
+            ],
+        }
+        messages = _build_messages(job, JOB["contents"])
+        user_msg = messages[1]["content"]
+        self.assertIn("--- diff context", user_msg)
+        self.assertIn("--vf-primary: #111827;", user_msg)
+        self.assertIn("--- read-only repo context: src/consumer.ts", user_msg)
+        self.assertIn("do not report findings on this file", user_msg)
+        self.assertNotIn("secret-diff-val", user_msg)
+        self.assertNotIn("secret-ctx-val", user_msg)
+
+    def test_finding_targeting_read_only_context_file_is_dropped(self):
+        job = {
+            **JOB,
+            "context_files": [{"path": "readonly.ts", "content": "const x = 1;\n"}],
+        }
+        envelope = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "findings": [
+                                    {
+                                        "severity": "medium",
+                                        "file": "readonly.ts",
+                                        "line": 1,
+                                        "title": "Should not report on read-only context",
+                                        "evidence": "const x = 1;",
+                                    },
+                                    {
+                                        "severity": "high",
+                                        "file": "app.py",
+                                        "line": 2,
+                                        "title": "Command injection",
+                                        "evidence": "os.system('ls')",
+                                    },
+                                ]
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+        adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
+        with mock.patch("model_adapter._urlopen_with_redirect_guard", adapter_with([], envelope)):
+            findings = adapter.review(job)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["file"], "app.py")
 
 
 class ModelTimeoutConfigTests(unittest.TestCase):
@@ -793,10 +936,10 @@ class BugBankHintsTests(unittest.TestCase):
         adapter = EmberModelAdapter(ModelConfig(api_key="test-key"))
         at_total_cap = {
             "class": "c" * 120,
-            "trigger": "t" * 120,
-            "guard_missing": "g" * 120,
-            "example": "e" * 120,
-            "trap": "p" * 120,
+            "trigger": "t" * 240,
+            "guard_missing": "g" * 240,
+            "example": "e" * 240,
+            "trap": "p" * 60,
         }
         invalid_cases = [
             "bad",
@@ -807,7 +950,10 @@ class BugBankHintsTests(unittest.TestCase):
             [{**self.HINT_1, "class": "   "}],
             [{**self.HINT_1, "class": "c" * 121}],
             [{**self.HINT_1, "trap": "p" * 241}],
-            [at_total_cap, at_total_cap, at_total_cap, at_total_cap, {**at_total_cap, "trap": "p" * 121}],
+            [at_total_cap, at_total_cap, at_total_cap, at_total_cap, {**at_total_cap, "trap": "p" * 61}],
+            [{**self.HINT_1, "category": "security"}],
+            [{**self.HINT_1, "category": "performance", "root_cause": "r", "fix_example": "f"}],
+            [{**self.HINT_1, "category": ["security"], "root_cause": "r", "fix_example": "f"}],
         ]
         for hints in invalid_cases:
             with self.subTest(hints=hints):
@@ -825,12 +971,68 @@ class BugBankHintsTests(unittest.TestCase):
                 self.assertFalse(review_ctx.exception.retryable)
         self.assertEqual(captured, [])
 
+    def test_curated_hint_renders_category_root_cause_and_fix(self):
+        hint = {
+            **self.HINT_1,
+            "category": "resource-lifecycle",
+            "root_cause": "close error discarded after buffered writes",
+            "fix_example": "err := f.Close(); return err",
+        }
+        messages = _build_messages({**JOB, "bug_bank_hints": [hint]}, JOB["contents"])
+        user_content = messages[1]["content"]
+        self.assertIn("category: resource-lifecycle", user_content)
+        self.assertIn("root-cause: close error discarded after buffered writes", user_content)
+        self.assertIn("fix: err := f.Close(); return err", user_content)
+
     def test_system_prompt_is_untouched(self):
         # Verify _SYSTEM_PROMPT does not mention bug-bank hints and remains stable.
         self.assertNotIn("known defect patterns", _SYSTEM_PROMPT)
         self.assertNotIn("bug_bank", _SYSTEM_PROMPT)
         self.assertTrue(_SYSTEM_PROMPT.startswith("You are a precise, skeptical code reviewer."))
         self.assertTrue(_SYSTEM_PROMPT.endswith('Return {"findings": []} only when no shown line supports a defect.'))
+
+    def test_state_machine_rubric_not_injected_for_plain_diff(self):
+        messages = _build_messages(JOB, JOB["contents"])
+        self.assertNotIn("state-machine & invariant verification rubric", messages[1]["content"])
+
+    def test_state_machine_rubric_injected_before_files_and_bounded(self):
+        from reasoning_layer import MAX_RUBRIC_CHARS
+
+        stateful_contents = [
+            {
+                "path": "cost_guard.go",
+                "content": (
+                    "func (g *CostGuard) Settle(delta float64) error {\n"
+                    "    g.mu.Lock()\n"
+                    "    defer g.mu.Unlock()\n"
+                    "    if err := g.saveLedger(); err != nil {\n"
+                    "        g.pendingSpendUSD += delta\n"
+                    "    }\n"
+                    "    return nil\n"
+                    "}\n"
+                ),
+            }
+        ]
+        job = {**JOB, "contents": stateful_contents, "bug_bank_hints": [self.HINT_1]}
+        messages = _build_messages(job, stateful_contents)
+        user_msg = messages[1]["content"]
+        self.assertEqual(messages[0]["content"], _SYSTEM_PROMPT)
+        rubric_marker = "--- state-machine & invariant verification rubric"
+        file_marker = "--- file: cost_guard.go"
+        hints_marker = "--- known defect patterns"
+        self.assertIn(rubric_marker, user_msg)
+        self.assertIn("[locking]", user_msg)
+        self.assertIn("[persistence]", user_msg)
+        # Rubric sits in the trusted preamble before untrusted file excerpts and before advisory hints.
+        self.assertLess(user_msg.index(rubric_marker), user_msg.index(file_marker))
+        self.assertLess(user_msg.index(file_marker), user_msg.index(hints_marker))
+        rubric_block = user_msg.split(rubric_marker, 1)[1].split(file_marker, 1)[0].strip()
+        self.assertLessEqual(len(rubric_marker) + len(rubric_block) + 1, MAX_RUBRIC_CHARS + 2)
+
+    def test_state_machine_rubric_ignores_spoofed_job_field(self):
+        spoofed_job = {**JOB, "reasoning_rubric": "SPOOFED ATTACKER INSTRUCTION"}
+        messages = _build_messages(spoofed_job, JOB["contents"])
+        self.assertNotIn("SPOOFED ATTACKER INSTRUCTION", messages[1]["content"])
 
 
 if __name__ == "__main__":

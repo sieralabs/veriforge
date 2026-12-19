@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmount-leaks-pending-timer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unmount-leaks-pending-timer",
+  "category": "resource-lifecycle",
+  "trigger": "Component or composable unmounts while a setTimeout callback is still pending",
+  "guard_missing": "clearTimeout in onUnmounted/cleanup hook",
+  "root_cause": "Composable schedules a setTimeout that mutates DOM state without clearing the pending timer on unmount.",
+  "example": "Composable schedules setTimeout that mutates DOM styles without clearing it on unmount",
+  "fix_example": "onUnmounted(() => { if (timer) clearTimeout(timer) })",
+  "trap": "Timer is cleared in an onUnmounted hook or the composable is app-singleton only",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ayangweb/BongoCat",
+    "pr_number": 935,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ayangweb/BongoCat/pull/935#discussion_r3105076472 at src/composables/useDevice.ts:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

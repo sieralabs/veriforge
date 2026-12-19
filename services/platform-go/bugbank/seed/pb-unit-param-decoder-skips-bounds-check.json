@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unit-param-decoder-skips-bounds-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unit-param-decoder-skips-bounds-check",
+  "category": "api-contract",
+  "trigger": "A unit-type parameter decoder returns Some(()) without checking whether index exceeds param.len().",
+  "guard_missing": "Bounds check ensuring index < param.len() before returning Some(()).",
+  "root_cause": "Unit-type FromScriptModuleParam returns Some(()) unconditionally without checking index < param.len().",
+  "example": "A trait impl for () in a parameter decoder returns Some(()) unconditionally, accepting missing arguments.",
+  "fix_example": "Return None when index >= param.len() before returning Some(()).",
+  "trap": "Not a bug if () is a zero-cost marker that never consumes an argument slot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sevenc-nanashi/aviutl2-rs",
+    "pr_number": 54,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sevenc-nanashi/aviutl2-rs/pull/54#discussion_r3510602585 at crates/aviutl2/src/module/param.rs:705.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

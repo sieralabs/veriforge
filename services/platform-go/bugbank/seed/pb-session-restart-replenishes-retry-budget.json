@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-session-restart-replenishes-retry-budget",
+  "bank": "production",
+  "language": "Python",
+  "class": "session-restart-replenishes-retry-budget",
+  "category": "error-handling",
+  "trigger": "Resumable upload resets progress to zero on session expiry, replenishing retry budget.",
+  "guard_missing": "No high-water mark or restart cap bounds retries across repeated session expirations.",
+  "root_cause": "Resetting progress to zero on session expiry lets resent prefixes replenish retry budget.",
+  "example": "Chunk two expires session; restarting from zero re-acknowledges chunk one and resets retry budget.",
+  "fix_example": "Cap total session restarts and advance retry progress only past the previous high-water mark.",
+  "trap": "Not a bug when session restarts are capped or progress uses high-water marks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iterative/PyDrive2",
+    "pr_number": 517,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shcheklein (NOASSERTION); verbatim comment not stored. Source: https://github.com/iterative/PyDrive2/pull/517#discussion_r4901259843 at pydrive2/fs/spec.py:1017.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

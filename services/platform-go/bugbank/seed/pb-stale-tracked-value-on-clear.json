@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-tracked-value-on-clear",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-tracked-value-on-clear",
+  "category": "resource-lifecycle",
+  "trigger": "A watcher unbinds a previous value and returns early when the new value is falsy",
+  "guard_missing": "Missing update to clear the tracked previous value after unbinding on falsy input",
+  "root_cause": "Early return on falsy input skips clearing tracked previous value, causing unmount to unregister a newer binding.",
+  "example": "Returning early when shortcut becomes empty leaves oldShortcut stale, causing unmount to unregister a re-registered shortcut",
+  "fix_example": "Clear `prevValue` after unbinding even when the new input is empty or falsy.",
+  "trap": "Tracked previous value is cleared inside the unbind helper itself.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ayangweb/BongoCat",
+    "pr_number": 908,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ayangweb/BongoCat/pull/908#discussion_r3079203903 at src/composables/useKeyPress.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

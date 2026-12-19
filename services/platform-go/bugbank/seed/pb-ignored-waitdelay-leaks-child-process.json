@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-waitdelay-leaks-child-process",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-waitdelay-leaks-child-process",
+  "category": "resource-lifecycle",
+  "trigger": "cmd.Wait() returns exec.ErrWaitDelay when a background child keeps stdio pipes open",
+  "guard_missing": "Process group is not killed when WaitDelay expires and ErrWaitDelay is ignored",
+  "root_cause": "Treating ErrWaitDelay as success skips process-group termination when a child holds stdio pipes open.",
+  "example": "Ignoring exec.ErrWaitDelay from Wait() returns success while a detached child keeps running",
+  "fix_example": "if errors.Is(err, exec.ErrWaitDelay) { killProcessGroup(pid); return timeoutErr }",
+  "trap": "The child process already terminated or WaitDelay was not configured",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sensu/sensu-go",
+    "pr_number": 5209,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sourabhpatel-sumo (MIT); verbatim comment not stored. Source: https://github.com/sensu/sensu-go/pull/5209#discussion_r4626136022 at command/command.go:197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

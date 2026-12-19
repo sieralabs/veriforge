@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-atomic-advisory-emitted-after-partial-commit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-atomic-advisory-emitted-after-partial-commit",
+  "category": "data-integrity",
+  "trigger": "Fallback path emits outbox advisory in separate operation after non-atomic write",
+  "guard_missing": "No atomic transaction binding state commit and advisory emission",
+  "root_cause": "Fallback path commits events and inserts outbox advisory separately, risking spurious advisories after partial crashes.",
+  "example": "Crash after event write but before advisory leaves partial state with spurious signal",
+  "fix_example": "Omit outbox advisory insertion on the non-atomic fallback branch, committing events only.",
+  "trap": "Consumers tolerate spurious advisories and re-validate state on read.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bipa-app/agent-sdk",
+    "pr_number": 395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/395#discussion_r3616883554 at crates/agent-service-host/src/grpc.rs:1193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

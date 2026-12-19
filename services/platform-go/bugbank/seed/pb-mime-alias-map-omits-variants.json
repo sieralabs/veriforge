@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mime-alias-map-omits-variants",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mime-alias-map-omits-variants",
+  "category": "api-contract",
+  "trigger": "A MIME subtype lookup table maps canonical format aliases but omits standard sibling subtype variants.",
+  "guard_missing": "No alias entries map standard alternate subtypes to the shared canonical format identifier.",
+  "root_cause": "MIME subtype lookup table maps x-wav to wav but omits standard wave and vnd.wave aliases.",
+  "example": "A format map translates x-wav to wav but omits wave and vnd.wave, sending unrecognized format names.",
+  "fix_example": "Map wave and vnd.wave alongside x-wav to the canonical wav format string.",
+  "trap": "Not a bug when downstream consumers accept the raw MIME subtype string directly without normalization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moeru-ai/xsai",
+    "pr_number": 357,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/moeru-ai/xsai/pull/357#discussion_r4904312614 at packages/text-chat/src/utils/normalize-input.ts:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

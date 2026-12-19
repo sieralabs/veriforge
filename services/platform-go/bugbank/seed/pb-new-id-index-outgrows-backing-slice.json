@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-id-index-outgrows-backing-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "new-id-index-outgrows-backing-slice",
+  "category": "data-integrity",
+  "trigger": "ID dictionary assigns new index without growing parallel backing slices",
+  "guard_missing": "resize or initialize backing slices when dictionary allocates new index",
+  "root_cause": "Dictionary allocates a new index for unseen IDs without growing parallel backing slices, causing out-of-range panics.",
+  "example": "idx := dict.Add(id); locks[idx].Lock() panics with index out of range for unseen IDs",
+  "fix_example": "idx := dict.Add(id); ensureCapacity(idx, &locks, &feedback); locks[idx].Lock()",
+  "trap": "when dictionary only looks up pre-allocated IDs or Add ensures slice capacity",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gorse-io/gorse",
+    "pr_number": 1232,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gorse-io/gorse/pull/1232#discussion_r3065598670 at dataset/dataset.go:240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

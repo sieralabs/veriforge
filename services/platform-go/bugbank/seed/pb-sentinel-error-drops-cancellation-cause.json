@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sentinel-error-drops-cancellation-cause",
+  "bank": "production",
+  "language": "Go",
+  "class": "sentinel-error-drops-cancellation-cause",
+  "category": "error-handling",
+  "trigger": "Error mapping returns a bare sentinel error for a timeout wrapping context.Canceled.",
+  "guard_missing": "Preserve cause or check context.Canceled early before returning the sentinel.",
+  "root_cause": "Mapping a timeout error to a bare sentinel strips context.Canceled, triggering retries during shutdown.",
+  "example": "Returning bare ErrConnTimeout strips context.Canceled, so retry logic reconnects during shutdown.",
+  "fix_example": "Check ctx.Err() before deriving the child context and wrap the sentinel with %w to preserve cause.",
+  "trap": "Not a bug when the sentinel is only returned for genuine deadline expirations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "xataio/pgstream",
+    "pr_number": 1204,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kvch (Apache-2.0); verbatim comment not stored. Source: https://github.com/xataio/pgstream/pull/1204#discussion_r4221683758 at pkg/wal/replication/postgres/pg_replication_handler.go:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

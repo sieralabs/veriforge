@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-without-cancel-starts-work-after-shutdown",
+  "bank": "production",
+  "language": "Go",
+  "class": "without-cancel-starts-work-after-shutdown",
+  "category": "concurrency",
+  "trigger": "A worker wraps a cancelled context with WithoutCancel after dequeuing without checking cancellation.",
+  "guard_missing": "Missing ctx.Err() check after dequeue before starting detached-timeout work.",
+  "root_cause": "Worker wraps a cancelled context with WithoutCancel after dequeueing, starting work during shutdown.",
+  "example": "A worker dequeues a batch during shutdown and gives it a fresh 10-minute upload timeout.",
+  "fix_example": "Check if ctx.Err() != nil after dequeueing and release the item instead of starting.",
+  "trap": "Not a bug if dequeued work is intentionally drained to completion after shutdown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/adx-mon",
+    "pr_number": 1395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/adx-mon/pull/1395#discussion_r4570540278 at ingestor/clickhouse/uploader.go:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

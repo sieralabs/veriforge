@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-third-party-exception-wrapping",
+  "bank": "production",
+  "language": "Python",
+  "class": "missing-third-party-exception-wrapping",
+  "category": "error-handling",
+  "trigger": "Converting a None return to a domain error while underlying library raises its own",
+  "guard_missing": "Catch underlying library exceptions and re-raise as the domain error",
+  "root_cause": "Checking for None when the underlying library raises an exception leaks raw third-party errors.",
+  "example": "Checking if not creds: raise DomainError while get_credentials() raises NoCredentialsError",
+  "fix_example": "try: creds = get_credentials() except NoCredentialsError as e: raise DomainError() from e",
+  "trap": "Underlying library returns None on failure or callers expect raw exceptions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/anthropic-sdk-python",
+    "pr_number": 2059,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mangeshraut712 (Apache-2.0); verbatim comment not stored. Source: https://github.com/anthropics/anthropic-sdk-python/pull/2059#discussion_r4526785671 at src/anthropic/lib/aws/_auth.py:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

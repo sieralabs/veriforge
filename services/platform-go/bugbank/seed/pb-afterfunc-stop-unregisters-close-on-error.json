@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-afterfunc-stop-unregisters-close-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "afterfunc-stop-unregisters-close-on-error",
+  "category": "resource-lifecycle",
+  "trigger": "Server registers AfterFunc to close on cancel and defers stop before Serve.",
+  "guard_missing": "Unconditional deferred server Close to clean up connections when Serve errors.",
+  "root_cause": "Deferring AfterFunc stop unregisters server Close on Serve error, leaking connections.",
+  "example": "Serve returns accept error, defer stop() runs first, leaving active connections open.",
+  "fix_example": "Also defer serv.Close() unconditionally so active connections close when Serve errors.",
+  "trap": "Not a bug when Serve closes all connections before returning error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cybozu-go/placemat",
+    "pr_number": 235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cybozu-go/placemat/pull/235#discussion_r4978516431 at v2/pkg/virtualbmc/bmc_server.go:83. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cybozu-go/placemat/pull/235#discussion_r4978400203 at v2/pkg/placemat/server.go:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

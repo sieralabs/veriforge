@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pending-check-masks-query-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pending-check-masks-query-error",
+  "category": "ui-state",
+  "trigger": "Async query UI gates empty state on !isPending without checking error status",
+  "guard_missing": "Verify !isError before rendering empty state when !isPending",
+  "root_cause": "isPending becomes false on query failure, so checking !isPending without !isError renders empty-state UI over errors.",
+  "example": "Checking !isPending && items.length === 0 renders an empty-state guide when the fetch fails.",
+  "fix_example": "Gate empty-state rendering on !isPending && !isError and display an error state when isError is true.",
+  "trap": "When an upstream error boundary or query error handler renders before this component.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "matrixhub-ai/matrixhub",
+    "pr_number": 1038,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/matrixhub-ai/matrixhub/pull/1038#discussion_r4060001417 at ui/src/features/projects/pages/ProjectModelsPage.tsx:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

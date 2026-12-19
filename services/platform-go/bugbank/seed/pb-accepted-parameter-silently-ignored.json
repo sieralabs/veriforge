@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-accepted-parameter-silently-ignored",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "accepted-parameter-silently-ignored",
+  "category": "api-contract",
+  "trigger": "A caller passes an optional parameter that the function signature accepts.",
+  "guard_missing": "The function never forwards the parameter into the underlying command arguments.",
+  "root_cause": "The function accepts an optional `workdir` parameter but never forwards it to the command arguments.",
+  "example": "A container exec wrapper accepts workdir?: string but omits --workdir from the command.",
+  "fix_example": "Map `workdir` to `['--workdir', workdir]` when defined and spread it into the command arguments.",
+  "trap": "The underlying runtime intentionally lacks support and rejects the option.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "provos/ironcurtain",
+    "pr_number": 401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/provos/ironcurtain/pull/401#discussion_r3753873707 at src/docker/apple-container-manager.ts:353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

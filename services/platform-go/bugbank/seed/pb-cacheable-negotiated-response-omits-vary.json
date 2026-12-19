@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cacheable-negotiated-response-omits-vary",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cacheable-negotiated-response-omits-vary",
+  "category": "api-contract",
+  "trigger": "A cacheable endpoint selects response format from Accept without setting Vary: Accept.",
+  "guard_missing": "Include Vary: Accept on cacheable responses whose representation depends on content negotiation.",
+  "root_cause": "Cacheable endpoint selects HTML or JSON from Accept without Vary: Accept, poisoning shared caches.",
+  "example": "Cache-Control on an Accept-negotiated JSON/HTML endpoint lets shared caches serve wrong formats.",
+  "fix_example": "Include Vary: Accept on cacheable responses whose representation depends on content negotiation.",
+  "trap": "Response is uncacheable or always returns a single fixed representation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "artifact-keeper/artifact-keeper",
+    "pr_number": 2774,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/artifact-keeper/artifact-keeper/pull/2774#discussion_r3623800439 at backend/src/api/handlers/pypi.rs:1117. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/artifact-keeper/artifact-keeper/pull/2774#discussion_r3623800373 at backend/src/api/handlers/pypi.rs:996. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/artifact-keeper/artifact-keeper/pull/2774#discussion_r3623800222 at backend/src/api/handlers/pypi.rs:536.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

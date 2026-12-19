@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-regex-match-indexed-for-group",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-regex-match-indexed-for-group",
+  "category": "api-contract",
+  "trigger": "String.match with global flag g is indexed at [1] expecting a capture group",
+  "guard_missing": "Omit global flag or use matchAll / RegExp.exec for capture groups",
+  "root_cause": "String.match with the /g flag returns all matches instead of capture groups, so [1] reads the second match.",
+  "example": "str.match(new RegExp(pat, 'g'))[1] reads second match or undefined instead of group 1",
+  "fix_example": "const match = text.match(new RegExp(pattern)); if (match && match[1] !== target) { ... }",
+  "trap": "Caller intentionally wants the second occurrence in the string",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jupyterlab/jupyterlab",
+    "pr_number": 20735,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jasongrout (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/jupyterlab/jupyterlab/pull/20735#discussion_r4770357661 at buildutils/src/ensure-repo.ts:365.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

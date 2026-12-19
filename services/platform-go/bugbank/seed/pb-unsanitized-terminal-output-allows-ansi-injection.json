@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-terminal-output-allows-ansi-injection",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsanitized-terminal-output-allows-ansi-injection",
+  "category": "security",
+  "trigger": "Untrusted file or external string containing ESC/newlines is printed raw to terminal",
+  "guard_missing": "Terminal sanitizer not applied to untrusted strings before printing",
+  "root_cause": "Printing untrusted file strings with %s preserves embedded ESC bytes and newlines, enabling terminal escape injection.",
+  "example": "CLI reads operator/reason from untrusted file and prints via %s without stripping ANSI escapes",
+  "fix_example": "fmt.Fprintf(os.Stderr, \"%s\", sanitizeForTerminal(untrustedStr))",
+  "trap": "When the source is trusted or output is written to a non-terminal structured format",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastownhall/beads",
+    "pr_number": 6043,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by julianknutsen (MIT); verbatim comment not stored. Source: https://github.com/gastownhall/beads/pull/6043#discussion_r3884483119 at cmd/bd/errors.go:255. Merged near-duplicate pattern: Generalized pattern from public PR review comment by ksylvan (MIT); verbatim comment not stored. Source: https://github.com/danielmiessler/Fabric/pull/2412#discussion_r4924493575 at internal/tools/tinyfish/tinyfish.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

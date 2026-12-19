@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-store-drops-source-validity-mask",
+  "bank": "production",
+  "language": "Python",
+  "class": "store-drops-source-validity-mask",
+  "category": "data-integrity",
+  "trigger": "Masked store applies only destination bounds and ignores the source validity mask",
+  "guard_missing": "AND the source validity mask into the store mask and preserve it across wrappers",
+  "root_cause": "Masked store applies only destination bounds and ignores the source validity mask, writing fill values to destination.",
+  "example": "Out-of-bounds source lanes from a skipped load are written as fill values into destination",
+  "fix_example": "AND the source validity mask into the store mask and preserve it across wrappers.",
+  "trap": "When source loads never produce partially valid masked values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pd-hung (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/541#discussion_r4590879979 at tilelens/core/simulation/nki.py:923.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

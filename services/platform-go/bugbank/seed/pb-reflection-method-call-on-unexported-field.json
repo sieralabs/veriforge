@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflection-method-call-on-unexported-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflection-method-call-on-unexported-field",
+  "category": "error-handling",
+  "trigger": "Traversing struct fields with reflection and invoking methods without checking field accessibility.",
+  "guard_missing": "Check CanSet or IsExported before descending into struct fields or calling reflected",
+  "root_cause": "Recursive struct reflection descends into unexported fields and invokes methods on them",
+  "example": "Walking all reflect.Value struct fields and calling MethodByName.Call panics when encountering an",
+  "fix_example": "Guard reflection descent and method calls: if !field.CanInterface() { continue } or",
+  "trap": "Only exported fields are present or reflection only reads exported field metadata without",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 449,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/449#discussion_r4488735332 at env.go:360.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

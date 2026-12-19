@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-backend-kwarg-breaks-custom-implementations",
+  "bank": "production",
+  "language": "Python",
+  "class": "new-backend-kwarg-breaks-custom-implementations",
+  "category": "api-contract",
+  "trigger": "Passing a new keyword argument to a backend method breaks existing custom implementations.",
+  "guard_missing": "Check backend capability or wrap the call with a signature-compatibility adapter.",
+  "root_cause": "Calling backend method with a new keyword argument breaks custom implementations lacking that parameter.",
+  "example": "A custom permission backend raises TypeError on an unexpected keyword argument, returning HTTP 500.",
+  "fix_example": "Check backend capability or wrap the call in a signature-compatibility adapter.",
+  "trap": "Not a bug if all backend implementations are internal and updated together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kinto/kinto",
+    "pr_number": 3788,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Kinto/kinto/pull/3788#discussion_r3984490460 at kinto/core/authorization.py:240.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

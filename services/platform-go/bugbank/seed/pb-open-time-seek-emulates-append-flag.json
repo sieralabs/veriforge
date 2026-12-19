@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-open-time-seek-emulates-append-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "open-time-seek-emulates-append-flag",
+  "category": "api-contract",
+  "trigger": "Opening a file with append and read-write flags seeks to end once at open",
+  "guard_missing": "Per-write end-of-file seek missing while preserving initial read offset at zero",
+  "root_cause": "Seeking to EOF once at open breaks initial reads and post-seek writes under O_RDWR|O_APPEND.",
+  "example": "A file wrapper handles O_APPEND by seeking to EOF on open, breaking reads and post-seek writes.",
+  "fix_example": "Retain the append flag and seek to EOF before each write without moving initial read offset.",
+  "trap": "Not a bug when the file is write-only and never seeked after opening.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/rig",
+    "pr_number": 479,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/k0sproject/rig/pull/479#discussion_r4083021407 at remotefs/winfile.go:420.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

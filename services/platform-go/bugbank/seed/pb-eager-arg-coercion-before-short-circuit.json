@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-arg-coercion-before-short-circuit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "eager-arg-coercion-before-short-circuit",
+  "category": "api-contract",
+  "trigger": "Secondary argument with throwing coercion is passed alongside empty or nullish primary input",
+  "guard_missing": "Short-circuit on empty or nullish primary input before coercing secondary argument",
+  "root_cause": "Secondary argument is coerced before short-circuiting on empty/nullish primary input, triggering unexpected coercion side effects.",
+  "example": "trimStart(null, { valueOf() { throw new Error(); } }) coerces chars before returning ''",
+  "fix_example": "if (!str) return ''; const chrs = toString(chars);",
+  "trap": "Secondary argument coercion is guaranteed side-effect-free or already validated",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/es-toolkit",
+    "pr_number": 2104,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/es-toolkit/pull/2104#discussion_r4022553709 at src/compat/string/trimStart.ts:59. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/es-toolkit/pull/2104#discussion_r4022553679 at src/compat/string/trimEnd.ts:59. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/toss/es-toolkit/pull/2104#discussion_r4022553655 at src/compat/string/trim.ts:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

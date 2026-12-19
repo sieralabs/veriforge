@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-host-line-height-applied-to-all-lines",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "host-line-height-applied-to-all-lines",
+  "category": "ui-state",
+  "trigger": "Text layout parses host computed line-height once and applies it to every line",
+  "guard_missing": "Measure per-line stride or line box instead of parseFloat on host line-height",
+  "root_cause": "Parsing host line-height once yields NaN for normal and clips nested larger fonts to the host height.",
+  "example": "parseFloat('normal') yields NaN, and nested larger fonts get clipped to the host's line-height.",
+  "fix_example": "Compute each line's height from distance to the next line's top, or max of used line box and glyph height.",
+  "trap": "Host sets an explicit pixel line-height and contains no nested font-size overrides.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2987,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2987#discussion_r4719750467 at packages/react-native-web/src/modules/useTextLayout/index.ts:172.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

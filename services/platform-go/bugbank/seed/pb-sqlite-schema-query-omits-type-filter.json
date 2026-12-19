@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sqlite-schema-query-omits-type-filter",
+  "bank": "production",
+  "language": "Python",
+  "class": "sqlite-schema-query-omits-type-filter",
+  "category": "data-integrity",
+  "trigger": "Querying sqlite_schema by name without filtering type when a trigger shares a table name",
+  "guard_missing": "Filter sqlite_schema query by type in ('table', 'view')",
+  "root_cause": "Querying sqlite_schema by name without filtering type can return a trigger's DDL instead of a table's.",
+  "example": "SELECT sql FROM sqlite_schema WHERE name = ? returns trigger DDL instead of table DDL",
+  "fix_example": "Add AND type IN ('table', 'view') to the sqlite_schema WHERE clause.",
+  "trap": "Not a bug when querying a catalog where all object types share one namespace.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tconbeer/harlequin",
+    "pr_number": 1195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tconbeer (MIT); verbatim comment not stored. Source: https://github.com/tconbeer/harlequin/pull/1195#discussion_r4355732314 at src/harlequin_sqlite/interactions.py:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-falsy-check-conflates-null-and-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "falsy-check-conflates-null-and-undefined",
+  "category": "api-contract",
+  "trigger": "Equality filter for null uses logical negation !actual instead of strict null check",
+  "guard_missing": "Checking actual === null so undefined is not treated as null",
+  "root_cause": "Using logical negation !actual for null equality treats undefined values as null.",
+  "example": "When expected is null, !actual returns true for undefined relationships instead of treating them indeterminate",
+  "fix_example": "Use strict equality actual === null so undefined is not treated as null.",
+  "trap": "Not a bug when undefined and null are intentionally equivalent in the domain model.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "orbitjs/orbit",
+    "pr_number": 701,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dgeb (MIT); verbatim comment not stored. Source: https://github.com/orbitjs/orbit/pull/701#discussion_r325883506 at packages/@orbit/record-cache/src/operators/sync-query-operators.ts:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

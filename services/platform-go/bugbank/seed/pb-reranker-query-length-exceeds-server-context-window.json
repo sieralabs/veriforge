@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-reranker-query-length-exceeds-server-context-window",
+  "bank": "production",
+  "language": "Go",
+  "class": "reranker-query-length-exceeds-server-context-window",
+  "category": "api-contract",
+  "trigger": "Reranker client sends query+doc rune budget exceeding local inference server --ctx-size limit",
+  "guard_missing": "Cap query+doc budget below server --ctx-size (e.g. <=1600 runes for 2048-token ctx)",
+  "root_cause": "Oversized queries (6000 runes ~1500 tokens vs 1024 ctx) overflow context and trigger silent fallback.",
+  "example": "query := truncateRunes(diff, 6000) sent to llama-server --ctx-size 1024",
+  "fix_example": "Cap rerank query at 1600 runes and configure --ctx-size 2048 to prevent context overflow",
+  "trap": "Query plus document token budget is bounded strictly below the configured server context window",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-06b4d3440eb752f91b76319b: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "go"
+    ],
+    "pr_number": 189,
+    "commit_sha": "diff-9decae83609ef1f5"
+  }
+}

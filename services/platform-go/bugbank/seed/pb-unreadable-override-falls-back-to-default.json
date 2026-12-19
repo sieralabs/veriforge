@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unreadable-override-falls-back-to-default",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unreadable-override-falls-back-to-default",
+  "category": "error-handling",
+  "trigger": "Loader returns null on parse error, hiding corrupted overrides",
+  "guard_missing": "Propagating a distinct unreadable-entry error instead of returning null",
+  "root_cause": "Returning null on parse error makes corrupted overrides indistinguishable from absent defaults",
+  "example": "Corrupted project config returns null, so resolver falls back to user-scope config",
+  "fix_example": "Propagate a distinct unreadable-entry error instead of returning null to scope resolution",
+  "trap": "Falling back to lower-precedence defaults on corruption is intended resilient behavior",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent/teamai-cli",
+    "pr_number": 2342,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by STiFLeR7 (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent/teamai-cli/pull/2342#discussion_r4817227538 at src/workflow/cache.ts:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

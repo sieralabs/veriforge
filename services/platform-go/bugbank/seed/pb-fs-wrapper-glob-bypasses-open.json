@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fs-wrapper-glob-bypasses-open",
+  "bank": "production",
+  "language": "Go",
+  "class": "fs-wrapper-glob-bypasses-open",
+  "category": "api-contract",
+  "trigger": "FS wrapper delegates Glob directly to inner filesystem",
+  "guard_missing": "Invoke fs.Glob on an fs.FS-only view of the wrapper",
+  "root_cause": "Delegating Glob directly to the inner filesystem bypasses the wrapper's Open path resolution.",
+  "example": "Wrapper Glob calls inner fsys.Glob, bypassing wrapper Open path resolution",
+  "fix_example": "Wrap the outer FS in an fs.FS-only adapter and pass it to fs.Glob.",
+  "trap": "Wrapper does not transform paths or state in Open",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hairyhenderson/gomplate",
+    "pr_number": 2838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/hairyhenderson/gomplate/pull/2838#discussion_r4304371325 at internal/datafs/wdfs.go:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

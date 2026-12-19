@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-initial-fetch-failure-renders-empty-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "initial-fetch-failure-renders-empty-state",
+  "category": "ui-state",
+  "trigger": "Initial triage 5xx silently renders empty findings state",
+  "guard_missing": "Surface error banner on initial load failure, not only manual refresh",
+  "root_cause": "Outage and genuinely empty results become indistinguishable to the user.",
+  "example": "loadSecureFindingsData sets status on failure only when isManualRefresh",
+  "fix_example": "if !res.ok and status not 401/403, show warning banner on any load",
+  "trap": "Empty state itself clearly labels the failure and offers retry",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "veriforgeai/veriforge",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-5c106cd296ae9494d652870c: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "typescript"
+    ],
+    "pr_number": 4
+  }
+}

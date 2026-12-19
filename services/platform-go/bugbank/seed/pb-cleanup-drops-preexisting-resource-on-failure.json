@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-drops-preexisting-resource-on-failure",
+  "bank": "production",
+  "language": "Python",
+  "class": "cleanup-drops-preexisting-resource-on-failure",
+  "category": "resource-lifecycle",
+  "trigger": "Created flag is set even when provisioning hit an already-exists branch",
+  "guard_missing": "Only mark resource as created when newly provisioned, or skip drop if pre-existing",
+  "root_cause": "Provisioning sets created = true even on already-exists path, so later failure drops pre-existing resources.",
+  "example": "A later setup failure drops a pre-existing database role and its owned tables.",
+  "fix_example": "Set created = True only when newly provisioned, or skip teardown drop for pre-existing resources.",
+  "trap": "Provisioning fails fast when the resource already exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/mcp",
+    "pr_number": 5248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scottschreckengaust (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/mcp/pull/5248#discussion_r4832903259 at src/postgres-mcp-server/awslabs/postgres_mcp_server/server.py:1234. Merged near-duplicate pattern: Generalized pattern from public PR review comment by scottschreckengaust (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/mcp/pull/5248#discussion_r4832903248 at src/postgres-mcp-server/awslabs/postgres_mcp_server/server.py:1241.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

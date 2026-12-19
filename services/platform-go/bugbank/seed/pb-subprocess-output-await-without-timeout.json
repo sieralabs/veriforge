@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-output-await-without-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "subprocess-output-await-without-timeout",
+  "category": "concurrency",
+  "trigger": "Awaiting subprocess .output().await hangs forever if child writes output but stalls on exit",
+  "guard_missing": "Wrap subprocess output wait in a timeout with fallback or cancellation",
+  "root_cause": "Awaiting .output().await without timeout hangs forever if child writes output but stalls on exit.",
+  "example": "let out = probe_cmd.output().await; // hangs if atexit hook blocks exit",
+  "fix_example": "tokio::time::timeout(dur, cmd.output()).await with cancellation or fallback on timeout.",
+  "trap": "Child process is guaranteed to exit promptly or is bounded externally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zed-industries/zed",
+    "pr_number": 67002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SomeoneToIgnore (NOASSERTION); verbatim comment not stored. Source: https://github.com/zed-industries/zed/pull/67002#discussion_r4952328061 at crates/repl/src/kernels/mod.rs:284.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

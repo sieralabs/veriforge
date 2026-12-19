@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strip-after-nul-corrupts-filename",
+  "bank": "production",
+  "language": "Python",
+  "class": "strip-after-nul-corrupts-filename",
+  "category": "api-contract",
+  "trigger": "Parser strips trailing whitespace or newlines after splitting NUL-delimited output",
+  "guard_missing": "Split directly on NUL without stripping characters from each entry",
+  "root_cause": "Stripping trailing whitespace or newlines after splitting NUL-delimited output silently truncates valid filenames ending in newline.",
+  "example": "A filename ending in a newline is silently truncated when it is the final entry",
+  "fix_example": "entries = [entry for entry in output.split(\"\\0\") if entry]",
+  "trap": "Not a bug when the input format is line-delimited rather than NUL-delimited.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jupyterlab/jupyterlab-git",
+    "pr_number": 1544,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/jupyterlab/jupyterlab-git/pull/1544#discussion_r4159244083 at packages/core/jupyterlab_git_core/git.py:811.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

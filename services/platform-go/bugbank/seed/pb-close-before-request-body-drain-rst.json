@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-before-request-body-drain-rst",
+  "bank": "production",
+  "language": "Python",
+  "class": "close-before-request-body-drain-rst",
+  "category": "api-contract",
+  "trigger": "HTTP handler sends error and closes connection without draining unread request body.",
+  "guard_missing": "Drain Content-Length request body bytes before returning error with Connection: close.",
+  "root_cause": "Returning an error with Connection: close before draining unread request body triggers TCP RST.",
+  "example": "Returning HTTP 415 and closing socket before reading large POST body triggers TCP RST.",
+  "fix_example": "Validate Content-Length, drain content_len bytes from rfile if positive, then send error.",
+  "trap": "Small payloads or keep-alive connections where client reads response before socket close.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RLinf/RPent",
+    "pr_number": 479,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by QuanluZhang (Apache-2.0); verbatim comment not stored. Source: https://github.com/RLinf/RPent/pull/479#discussion_r4963481831 at rpent/utils/rpc/http_rpc.py:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

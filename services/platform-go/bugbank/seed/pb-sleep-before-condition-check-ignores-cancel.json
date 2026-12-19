@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sleep-before-condition-check-ignores-cancel",
+  "bank": "production",
+  "language": "Go",
+  "class": "sleep-before-condition-check-ignores-cancel",
+  "category": "concurrency",
+  "trigger": "Sleeping unconditionally at the top of a polling loop without checking cancellation.",
+  "guard_missing": "Check the condition before sleeping and select on context cancellation.",
+  "root_cause": "Polling loop calls time.Sleep unconditionally at loop start without checking condition or context cancellation.",
+  "example": "A polling loop sleeps for an interval before checking readiness, delaying exit on shutdown.",
+  "fix_example": "Check condition before sleeping and select on ctx.Done() with a ticker.",
+  "trap": "When an initial backoff delay before the first check is explicitly required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xsequence/ethkit",
+    "pr_number": 188,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/0xsequence/ethkit/pull/188#discussion_r2466953545 at ethreceipts/ethreceipts.go:952.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

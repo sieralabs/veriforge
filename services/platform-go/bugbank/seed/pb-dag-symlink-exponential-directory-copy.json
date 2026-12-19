@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dag-symlink-exponential-directory-copy",
+  "bank": "production",
+  "language": "Go",
+  "class": "dag-symlink-exponential-directory-copy",
+  "category": "resource-lifecycle",
+  "trigger": "directory copier tracks ancestor inodes for cycles but not already-copied directory inodes",
+  "guard_missing": "check for already-copied directory inode and emit relative symlink instead of recursing",
+  "root_cause": "Copier tracks ancestor inodes for cycles but not already-copied directories, causing exponential",
+  "example": "copier follows symlinks and checks ancestors for cycles, but diamond symlinks duplicate",
+  "fix_example": "if copiedPath, ok := copiedDirs[inode]; ok { return os.Symlink(relPath(dst, copiedPath), dst) }",
+  "trap": "symlinks are not dereferenced or directory hardlinking/dedup is already handled",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dagger/dagger",
+    "pr_number": 14907,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sipsma (Apache-2.0); verbatim comment not stored. Source: https://github.com/dagger/dagger/pull/14907#discussion_r4428058073 at util/layercopy/copy_linux.go:303.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

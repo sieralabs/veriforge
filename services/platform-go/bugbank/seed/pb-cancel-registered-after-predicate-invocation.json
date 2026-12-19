@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-registered-after-predicate-invocation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cancel-registered-after-predicate-invocation",
+  "category": "concurrency",
+  "trigger": "Cancellation callback registered after invoking predicate that can synchronously cancel",
+  "guard_missing": "Register cancellation callback before invoking predicate and clean up on sync return",
+  "root_cause": "Registering the cancellation callback after invoking the predicate lets synchronous cancellation inside the predicate run",
+  "example": "sendAutomaticallyWhen calls stop() synchronously before cancel callback is added",
+  "fix_example": "Register cancellation before invoking the predicate; clean up on synchronous return.",
+  "trap": "Predicate is pure and cannot trigger re-entrant cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algolia/instantsearch",
+    "pr_number": 7503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/algolia/instantsearch/pull/7503#discussion_r4938799084 at packages/instantsearch-core/src/connectors/chat/connectChat.ts:1353.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

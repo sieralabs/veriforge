@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lstat-selects-dangling-symlink-candidate",
+  "bank": "production",
+  "language": "Go",
+  "class": "lstat-selects-dangling-symlink-candidate",
+  "category": "error-handling",
+  "trigger": "Candidate file discovery uses lstat and selects a dangling symlink as valid",
+  "guard_missing": "Target existence not verified after lstat before returning candidate path",
+  "root_cause": "Lstat succeeds on dangling symlinks, selecting a broken candidate instead of continuing discovery.",
+  "example": "Config finder uses Lstat to pick a candidate file, failing later on dangling symlinks",
+  "fix_example": "Resolve the symlink target with Stat or Readlink and continue on os.ErrNotExist.",
+  "trap": "Caller intends to treat dangling symlinks as present rather than skipping them",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "superfly/flyctl",
+    "pr_number": 6198,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/superfly/flyctl/pull/6198#discussion_r4953687204 at internal/projectfile/read.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

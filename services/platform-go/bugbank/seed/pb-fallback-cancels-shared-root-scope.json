@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-cancels-shared-root-scope",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-cancels-shared-root-scope",
+  "category": "concurrency",
+  "trigger": "Operation falls back to process-wide root scope and calls Cancel.",
+  "guard_missing": "Reject cancellation on root scope or track per-task interrupt state.",
+  "root_cause": "Calling Cancel() on fallback root scope permanently cancels all unrelated goroutines.",
+  "example": "Calling interrupt outside local scope cancels global root, poisoning all later sleeps.",
+  "fix_example": "Reject .interrupt on root scope or track per-task interrupt state without cancelling global scope.",
+  "trap": "Cancelling root scope intentionally initiates process-wide shutdown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nooga/let-go",
+    "pr_number": 901,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mparrett (MIT); verbatim comment not stored. Source: https://github.com/nooga/let-go/pull/901#discussion_r4050791654 at pkg/rt/host_thread.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-container-wrap-exceeds-json-nesting-limit",
+  "bank": "production",
+  "language": "Python",
+  "class": "container-wrap-exceeds-json-nesting-limit",
+  "category": "api-contract",
+  "trigger": "Wrapping every JSON document in an outer array reduces the supported nesting depth by one",
+  "guard_missing": "Type check wrapping only scalar operands instead of already-structured arrays and objects",
+  "root_cause": "Wrapping already-structured JSON arrays or objects in an outer array reduces maximum supported nesting depth by one.",
+  "example": "A valid max-depth nested JSON array fails query evaluation after being wrapped in an outer array",
+  "fix_example": "Wrap only scalar JSON operands in an outer array, leaving objects and arrays unwrapped.",
+  "trap": "Not a bug when the target format has no nesting depth limit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 642,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jahnvi480 (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/642#discussion_r4852390062 at mssql/functions.py:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

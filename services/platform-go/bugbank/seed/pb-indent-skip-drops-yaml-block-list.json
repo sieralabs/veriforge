@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-indent-skip-drops-yaml-block-list",
+  "bank": "production",
+  "language": "Python",
+  "class": "indent-skip-drops-yaml-block-list",
+  "category": "api-contract",
+  "trigger": "line-based frontmatter parser skips all indented lines before checking for list items",
+  "guard_missing": "parse indented '- ' list entries before skipping nested indented mappings",
+  "root_cause": "Skipping all indented lines before checking for '- ' drops valid indented YAML block list items.",
+  "example": "if line.startswith(' '): continue drops indented YAML block list items under a key",
+  "fix_example": "Parse '- ' list entries even when indented, and skip only indented non-list lines.",
+  "trap": "input format only permits indent-0 list items and never uses indented block lists",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mukul975/Anthropic-Cybersecurity-Skills",
+    "pr_number": 88,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mukul975/Anthropic-Cybersecurity-Skills/pull/88#discussion_r3453842075 at tools/validate-skill.py:288.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

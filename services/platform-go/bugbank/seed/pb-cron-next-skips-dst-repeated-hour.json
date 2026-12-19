@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cron-next-skips-dst-repeated-hour",
+  "bank": "production",
+  "language": "Python",
+  "class": "cron-next-skips-dst-repeated-hour",
+  "category": "api-contract",
+  "trigger": "Date-limited cron expression triggers during first occurrence of DST fall-back hour.",
+  "guard_missing": "Handle CroniterBadDateError and check repeated DST interval before declaring schedule exhausted.",
+  "root_cause": "Date-limited cron calls get_next without catching CroniterBadDateError, missing the repeated DST fall-back hour.",
+  "example": "get_next raises CroniterBadDateError and misses second 01:30 during DST fallback.",
+  "fix_example": "Catch CroniterBadDateError and check the repeated DST interval before declaring the schedule exhausted.",
+  "trap": "Schedule is non-repeating or never spans a DST fall-back transition.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 778,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/778#discussion_r4691920429 at reme/utils/cron_utils.py:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

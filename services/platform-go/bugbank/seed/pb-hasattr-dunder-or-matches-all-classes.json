@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hasattr-dunder-or-matches-all-classes",
+  "bank": "production",
+  "language": "Python",
+  "class": "hasattr-dunder-or-matches-all-classes",
+  "category": "api-contract",
+  "trigger": "Code checks hasattr(tp, '__or__') to detect PEP 604 union types",
+  "guard_missing": "Checking typing.get_origin(tp) is types.UnionType instead of __or__",
+  "root_cause": "Every Python 3.10+ class exposes __or__, so hasattr(tp, \"__or__\") misclassifies ordinary classes as PEP 604 unions.",
+  "example": "Every Python 3.10+ class exposes type.__or__, so hasattr(cls, '__or__') misclassifies ordinary classes as unions.",
+  "fix_example": "if typing.get_origin(tp) is types.UnionType: instead of hasattr(tp, \"__or__\").",
+  "trap": "When the code genuinely only checks whether the bitwise-or operator exists",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "567-labs/instructor",
+    "pr_number": 2375,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/567-labs/instructor/pull/2375#discussion_r3417861628 at instructor/v2/dsl/simple_type.py:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

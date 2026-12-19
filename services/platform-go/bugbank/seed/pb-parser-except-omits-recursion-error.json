@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parser-except-omits-recursion-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "parser-except-omits-recursion-error",
+  "category": "error-handling",
+  "trigger": "A recursive-descent parser receives deeply nested input and raises RecursionError.",
+  "guard_missing": "The except clause catches parser-specific errors and ValueError but omits RecursionError.",
+  "root_cause": "The parser except clause catches parse errors and ValueError but omits RecursionError on deeply nested input.",
+  "example": "A best-effort SQL AST extractor catches (OSError, ValueError, SqlglotError) around sqlglot.parse(...).",
+  "fix_example": "Catch (OSError, ValueError, ParseError, RecursionError) in the except clause.",
+  "trap": "Safe when RecursionError is intentionally propagated as a fatal error rather than skipped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datagallery-ai/dataagent",
+    "pr_number": 526,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by datagallerybot (Apache-2.0); verbatim comment not stored. Source: https://github.com/datagallery-ai/dataagent/pull/526#discussion_r4904647703 at dataagent/plugins/de-agent/hooks/delivery.py:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

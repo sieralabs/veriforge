@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-keycode-breaks-non-qwerty-layouts",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hardcoded-keycode-breaks-non-qwerty-layouts",
+  "category": "ui-state",
+  "trigger": "Matching keyboard shortcuts by physical keycode instead of character",
+  "guard_missing": "Match on translated character or control code instead of raw keycode",
+  "root_cause": "Matching a shortcut by physical ANSI keycode fails on non-QWERTY layouts where that keycode differs.",
+  "example": "Hardcoding ANSI keycode 13 for Ctrl+W fails on AZERTY and Dvorak where keycode 13 is not W.",
+  "fix_example": "Match on translated character or control code (e.g., text == \"\\u{17}\") instead of raw keycode.",
+  "trap": "The shortcut is intentionally bound to a physical key position rather than a letter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "karinushka/paneru",
+    "pr_number": 512,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karinushka (MIT); verbatim comment not stored. Source: https://github.com/karinushka/paneru/pull/512#discussion_r4712196152 at src/ecs/overview.rs:1395.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

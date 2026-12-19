@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -24,6 +25,12 @@ type commentRecorder interface {
 	record(githubCommentEvent, string) recordOutcome
 }
 
+// githubWebhookContextFetcher fetches bounded, secret-masked repository context
+// for pull_request webhook deliveries. Implementations must be fail-open.
+type githubWebhookContextFetcher interface {
+	FetchPullRequestContext(ctx context.Context, repository string, prNumber int, headSHA string) []ReviewContentItem
+}
+
 type GitHubWebhookConfig struct {
 	Secret       []byte
 	Clock        func() time.Time
@@ -39,12 +46,57 @@ type GitHubWebhookConfig struct {
 	// bug-bank candidate entries. Comment events are rejected when it is
 	// nil. It never submits jobs, so the tenant quota below does not apply.
 	Recorder commentRecorder
+	// ContextFetcher, when configured, enriches pull_request jobs with bounded
+	// full-file and related-file repository context at the PR head SHA.
+	ContextFetcher githubWebhookContextFetcher
 }
 
 const (
 	defaultWebhookMaxSkew = 5 * time.Minute
 	maxWebhookMaxSkew     = 24 * time.Hour
+	// githubWebhookSyncContextBudget bounds optional synchronous context
+	// enrichment on /v1/webhooks/github well below GitHub's 10-second webhook
+	// delivery timeout so slow upstream responses never fail delivery.
+	githubWebhookSyncContextBudget = 4 * time.Second
 )
+
+// webhookExistingJobLookup is optionally implemented by *Orchestrator so
+// duplicate webhook deliveries return the original admitted job without
+// re-fetching context or failing fingerprint comparison when fail-open
+// context results differ on replay.
+type webhookExistingJobLookup interface {
+	snapshotOwned(id, tenant string) (ReviewResult, string, string, bool)
+	job(jobID string) (ReviewJob, bool)
+}
+
+func sameWebhookJobIdentity(a, b ReviewJob) bool {
+	if a.JobID != b.JobID || a.Repository != b.Repository || a.CommitSHA != b.CommitSHA || a.Mode != b.Mode {
+		return false
+	}
+	if (a.PullRequest == nil) != (b.PullRequest == nil) {
+		return false
+	}
+	if a.PullRequest != nil && *a.PullRequest != *b.PullRequest {
+		return false
+	}
+	return true
+}
+
+func lookupDuplicateWebhookJob(o githubWebhookSubmitter, job ReviewJob, tenant string) (ReviewResult, bool) {
+	lookup, ok := o.(webhookExistingJobLookup)
+	if !ok {
+		return ReviewResult{}, false
+	}
+	existingJob, found := lookup.job(scopedJobID(job.JobID, tenant))
+	if !found || !sameWebhookJobIdentity(existingJob, job) {
+		return ReviewResult{}, false
+	}
+	result, _, owner, ok := lookup.snapshotOwned(job.JobID, tenant)
+	if !ok || owner != tenant {
+		return ReviewResult{}, false
+	}
+	return result, true
+}
 
 // githubWebhookSubmitter is the narrow queue boundary used by the webhook
 // adapter. Keeping the handler dependent on this interface lets queue errors
@@ -264,6 +316,16 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 		}
 		idempotencyKey := keyPrefix + event + ":" + dedupeID
 		job.JobID = "github:" + event + ":" + dedupeID
+		if event == "pull_request" && config.ContextFetcher != nil && job.PullRequest != nil {
+			if existing, ok := lookupDuplicateWebhookJob(o, job, config.TenantID); ok {
+				writeJSON(w, http.StatusOK, existing)
+				return
+			}
+			fetchCtx, fetchCancel := context.WithTimeout(r.Context(), githubWebhookSyncContextBudget)
+			contextFiles := config.ContextFetcher.FetchPullRequestContext(fetchCtx, job.Repository, *job.PullRequest, job.CommitSHA)
+			fetchCancel()
+			job.ContextFiles = sanitizeWebhookContextFiles(contextFiles)
+		}
 		reserved := false
 		result, duplicate, err := o.SubmitOwnedWithReservation(job, idempotencyKey, config.TenantID, func() bool {
 			if reserve == nil {
@@ -285,8 +347,15 @@ func githubWebhookHandlerWithAdmission(o githubWebhookSubmitter, config GitHubWe
 				writeError(w, http.StatusConflict, "lifecycle_capacity_exceeded", err.Error())
 				return
 			}
-			// A conflicting delivery key is permanent; downstream failures are retryable.
+			// A conflicting delivery key is permanent unless the conflict came
+			// from a concurrent replay whose fail-open context fetch differed.
 			if errors.Is(err, errIdempotencyConflict) || strings.Contains(err.Error(), "job_id already exists") {
+				if config.ContextFetcher != nil {
+					if existing, ok := lookupDuplicateWebhookJob(o, job, config.TenantID); ok {
+						writeJSON(w, http.StatusOK, existing)
+						return
+					}
+				}
 				writeError(w, http.StatusConflict, "idempotency_conflict", err.Error())
 				return
 			}
@@ -355,11 +424,29 @@ func githubWebhookConfigFromEnv() GitHubWebhookConfig {
 	case "1", "true", "yes":
 		trustedRelay = true
 	}
+	var contextFetcher githubWebhookContextFetcher
+	ctxCfg := githubContextConfigFromEnv()
+	if ctxCfg.Enabled {
+		if token := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TOKEN")); token != "" {
+			apiBase := defaultGitHubAppAPIBase
+			if rawBase := strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_API_BASE")); rawBase != "" {
+				if validated, err := validateGitHubAppAPIBase(rawBase); err == nil {
+					apiBase = validated
+				} else {
+					apiBase = ""
+				}
+			}
+			if apiBase != "" {
+				contextFetcher = newGitHubWebhookContextFetcher(apiBase, token, ctxCfg)
+			}
+		}
+	}
 	return GitHubWebhookConfig{
 		Secret:                []byte(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_SECRET")),
 		AllowedRepos:          allowed,
 		TenantID:              strings.TrimSpace(os.Getenv("VERIFORGE_GITHUB_WEBHOOK_TENANT")),
 		MaxSkew:               maxSkew,
 		TrustedRelayFreshness: trustedRelay,
+		ContextFetcher:        contextFetcher,
 	}
 }

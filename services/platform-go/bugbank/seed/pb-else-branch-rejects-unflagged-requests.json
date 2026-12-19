@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-else-branch-rejects-unflagged-requests",
+  "bank": "production",
+  "language": "Go",
+  "class": "else-branch-rejects-unflagged-requests",
+  "category": "api-contract",
+  "trigger": "Returning an error in the else branch of an optional mode flag.",
+  "guard_missing": "No check distinguishing ordinary unflagged requests from invalid flag combinations.",
+  "root_cause": "An else branch on an optional mode flag unconditionally errors, rejecting ordinary unflagged requests and other valid modes.",
+  "example": "An else branch for a commit flag rejects all normal requests that omit it.",
+  "fix_example": "Guard the validation error to run only when the mode flag is enabled without required sub-flags.",
+  "trap": "When the optional flag is actually mandatory for every request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openconfig/gnmic",
+    "pr_number": 1064,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by karimra (Apache-2.0); verbatim comment not stored. Source: https://github.com/openconfig/gnmic/pull/1064#discussion_r4580886751 at pkg/config/config.go:1162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

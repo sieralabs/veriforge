@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-boxed-future-missing-borrowed-lifetime-bound",
+  "bank": "production",
+  "language": "Rust",
+  "class": "boxed-future-missing-borrowed-lifetime-bound",
+  "category": "api-contract",
+  "trigger": "Trait method returns Pin<Box<Future>> without lifetime bounds on borrowed parameters",
+  "guard_missing": "Bind returned future lifetime to borrowed self and parameter lifetimes",
+  "root_cause": "Async trait method returns Pin<Box<Future>> without lifetime bounds, forcing 'static on borrowed &self and arguments.",
+  "example": "Async trait method omits lifetime on boxed future, forcing static lifetime on &self",
+  "fix_example": "Bind the returned boxed future lifetime to borrowed self and parameter lifetimes.",
+  "trap": "Not a bug when implementations clone all borrowed data into owned state before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gotham-rs/gotham",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by msrd0 (NOASSERTION); verbatim comment not stored. Source: https://github.com/gotham-rs/gotham/pull/468#discussion_r577641781 at gotham/src/middleware/session/backend/mod.rs:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

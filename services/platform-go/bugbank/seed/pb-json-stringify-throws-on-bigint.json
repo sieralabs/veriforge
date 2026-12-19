@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-stringify-throws-on-bigint",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-stringify-throws-on-bigint",
+  "category": "api-contract",
+  "trigger": "Serializer calls JSON.stringify on unknown values containing a bigint.",
+  "guard_missing": "Replacer function converting bigint values to strings before JSON.stringify runs.",
+  "root_cause": "JSON.stringify throws TypeError on bigint when formatting untyped arrays without replacer.",
+  "example": "JSON.stringify on an untyped array with bigint throws TypeError during formatting.",
+  "fix_example": "Pass a replacer to JSON.stringify converting bigint values to strings.",
+  "trap": "Input schema guarantees JSON-serializable primitives without bigint values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rjdellecese/confect",
+    "pr_number": 452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rjdellecese (ISC); verbatim comment not stored. Source: https://github.com/rjdellecese/confect/pull/452#discussion_r3399170695 at packages/server/src/QueryInitializer.ts:320.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

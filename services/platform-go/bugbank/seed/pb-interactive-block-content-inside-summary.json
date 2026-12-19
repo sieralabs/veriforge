@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interactive-block-content-inside-summary",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "interactive-block-content-inside-summary",
+  "category": "ui-state",
+  "trigger": "Rendering block elements, links, or buttons inside an HTML summary element",
+  "guard_missing": "Restrict summary children to phrasing content without nested interactive controls",
+  "root_cause": "Rendering block elements, links, or buttons inside summary violates HTML phrasing-content rules and breaks screen-reader accessibility.",
+  "example": "Placing markdown descriptions with links and copy buttons inside summary breaks accessibility",
+  "fix_example": "Restrict summary children to phrasing or heading content and move interactive controls outside it.",
+  "trap": "Not a bug when summary contains only plain text or phrasing content",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PaloAltoNetworks/docusaurus-openapi-docs",
+    "pr_number": 1749,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sserrata (MIT); verbatim comment not stored. Source: https://github.com/PaloAltoNetworks/docusaurus-openapi-docs/pull/1749#discussion_r4788994165 at packages/docusaurus-theme-openapi-docs/src/theme/Schema/index.tsx:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

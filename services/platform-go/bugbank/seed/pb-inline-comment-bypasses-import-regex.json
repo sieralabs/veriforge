@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inline-comment-bypasses-import-regex",
+  "bank": "production",
+  "language": "Python",
+  "class": "inline-comment-bypasses-import-regex",
+  "category": "security",
+  "trigger": "Regex import/export scanning fails when inline block comments appear between keywords and specifiers.",
+  "guard_missing": "Use an AST parser or strip comments before matching module declarations.",
+  "root_cause": "Regex module scanning misses `export/*c*/ * from/*c*/ 'pkg'` because inline block comments break regexes.",
+  "example": "`export/*c*/ * from/*c*/ 'pkg'` evades both the import regex and fallback token check.",
+  "fix_example": "Strip comments or parse with an AST before matching module import and re-export declarations.",
+  "trap": "Comments are already stripped from the source string before regex matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/cli-agent-orchestrator",
+    "pr_number": 1698,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/cli-agent-orchestrator/pull/1698#discussion_r4927269207 at scripts/dependency_security.py:1068. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/cli-agent-orchestrator/pull/1698#discussion_r4926846975 at scripts/dependency_security.py:1066.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

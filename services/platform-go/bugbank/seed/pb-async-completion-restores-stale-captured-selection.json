@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-completion-restores-stale-captured-selection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "async-completion-restores-stale-captured-selection",
+  "category": "ui-state",
+  "trigger": "Async background task restores initial active selection on completion, overwriting user changes.",
+  "guard_missing": "Reconcile against live selection state instead of restoring pre-task snapshot.",
+  "root_cause": "Async completion restores captured selection without reconciling live user changes, desyncing UI.",
+  "example": "Async tab warm-up restores initial active tab, overriding user-clicked tabs.",
+  "fix_example": "Reconcile against live selection and focus state on completion instead of restoring snapshot.",
+  "trap": "User input is modal-locked so active selection cannot change.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "am-will/limux",
+    "pr_number": 237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bvolpato (MIT); verbatim comment not stored. Source: https://github.com/am-will/limux/pull/237#discussion_r4289114691 at rust/limux-host-linux/src/window.rs:6884.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

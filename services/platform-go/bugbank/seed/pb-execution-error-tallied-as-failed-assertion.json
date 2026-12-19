@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-execution-error-tallied-as-failed-assertion",
+  "bank": "production",
+  "language": "Go",
+  "class": "execution-error-tallied-as-failed-assertion",
+  "category": "error-handling",
+  "trigger": "A test runner returns a boolean pass flag for both assertion failures and execution errors.",
+  "guard_missing": "Separate execution error status so timeouts and transport failures tally as errored.",
+  "root_cause": "Tallying all non-passing results as failed assertions masks timeouts and transport errors.",
+  "example": "A timed-out check returns Passed=false, so the caller tallies it as failed.",
+  "fix_example": "Check for execution errors before result.Passed and tally them separately as errored.",
+  "trap": "Runner treats any non-passing outcome identically and never distinguishes errored runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "traceforce/mcp-xray",
+    "pr_number": 66,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/traceforce/mcp-xray/pull/66#discussion_r4398992805 at internal/pentest/exec.go:191.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

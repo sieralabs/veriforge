@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-events-dropped-before-async-dom-discovery",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "events-dropped-before-async-dom-discovery",
+  "category": "concurrency",
+  "trigger": "Async yield before DOM discovery lets input handlers run while node map is empty.",
+  "guard_missing": "Buffer or queue input events until initial DOM discovery populates node metadata.",
+  "root_cause": "Yielding before initial DOM discovery lets input handlers run with an empty node map, dropping events.",
+  "example": "Yielding before scanning document drops early input events when node lookup returns null.",
+  "fix_example": "Buffer incoming events until initial DOM discovery populates node metadata, then replay them.",
+  "trap": "Handlers gracefully fall back or buffer events until discovery completes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/clarity",
+    "pr_number": 1196,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/clarity/pull/1196#discussion_r4835533165 at packages/clarity-js/src/layout/discover.ts:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

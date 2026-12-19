@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optimistic-target-persists-after-cancel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optimistic-target-persists-after-cancel",
+  "category": "ui-state",
+  "trigger": "Navigation adds a target to the active polling set before opening succeeds, then cancels",
+  "guard_missing": "Target is not removed or deferred from active set until open commits",
+  "root_cause": "Click adds target to connected set before open succeeds, so cancelling navigation leaves it polling.",
+  "example": "Click item adds target to connected set; cancelling navigation still leaves it polling",
+  "fix_example": "Defer adding target to active polling set until navigation open succeeds, or remove on cancel.",
+  "trap": "Not a bug when the target was already connected before navigation began.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/headlamp",
+    "pr_number": 7505,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by illume (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/headlamp/pull/7505#discussion_r4957776687 at frontend/src/components/App/Home/index.tsx:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

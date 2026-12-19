@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-scale-inferred-as-integer",
+  "bank": "production",
+  "language": "Python",
+  "class": "zero-scale-inferred-as-integer",
+  "category": "data-integrity",
+  "trigger": "Fixed-point decoder returns int for zero scale without checking tensor dtype.",
+  "guard_missing": "Require explicit dtype metadata or integer check before zero-scale int conversion.",
+  "root_cause": "Inferring int from decimals == 0 misclassifies whole floats like 1.0.",
+  "example": "convert_fixed_point(1.0, 0) returns int, silently changing a float tensor.",
+  "fix_example": "Return np.float32 or require explicit dtype metadata before converting zero-scale values to int.",
+  "trap": "Not a bug when int output is requested or guaranteed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenGradient/OpenGradient-SDK",
+    "pr_number": 201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/OpenGradient/OpenGradient-SDK/pull/201#discussion_r2998239331 at src/opengradient/client/_conversions.py:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

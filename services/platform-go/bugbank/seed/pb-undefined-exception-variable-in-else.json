@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-exception-variable-in-else",
+  "bank": "production",
+  "language": "Python",
+  "class": "undefined-exception-variable-in-else",
+  "category": "error-handling",
+  "trigger": "An else branch logs an exception variable without any enclosing try-except block.",
+  "guard_missing": "Wrap the fallible call in try-except or remove the undefined exception reference.",
+  "root_cause": "An else branch formats an exception variable e without an enclosing try-except block, raising NameError.",
+  "example": "A delete helper returns false into an else branch that formats an unbound exception variable.",
+  "fix_example": "Wrap the fallible call in try-except or log an error message without referencing an unbound exception.",
+  "trap": "The exception variable is bound in an enclosing except block or outer scope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "augurlabs/augur",
+    "pr_number": 3509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shlokgilda (MIT); verbatim comment not stored. Source: https://github.com/augurlabs/augur/pull/3509#discussion_r2947239674 at augur/api/view/routes.py:205.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

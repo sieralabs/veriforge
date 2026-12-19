@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamped-minimum-leaves-delta-threshold-above",
+  "bank": "production",
+  "language": "Go",
+  "class": "clamped-minimum-leaves-delta-threshold-above",
+  "category": "data-integrity",
+  "trigger": "configured speed is lowered below the fixed change-detection delta threshold",
+  "guard_missing": "capping the change threshold to the lowered minimum velocity",
+  "root_cause": "Clamping MinVelocity below the fixed VelocityChange delta threshold suppresses stop and reversal updates at low speeds.",
+  "example": "lowering MinVelocity to 0.02 while leaving VelocityChange at 0.05 suppresses stop and reversal updates",
+  "fix_example": "Cap the change-detection delta threshold at the lowered minimum velocity.",
+  "trap": "Not a bug if the delta threshold is intentionally fixed regardless of speed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kerberos-io/agent",
+    "pr_number": 384,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kerberos-io/agent/pull/384#discussion_r4813083216 at machinery/src/onvif/main.go:626.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

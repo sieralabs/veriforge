@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-half-step-debias-worsens-negatives",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-half-step-debias-worsens-negatives",
+  "category": "data-integrity",
+  "trigger": "Adding a positive half-step offset to values quantized via truncation toward zero.",
+  "guard_missing": "Apply positive offset only to non-negative values or subtract for negative values.",
+  "root_cause": "Unconditional positive half-step offset worsens truncation-toward-zero bias for negative quantized values instead of recentering.",
+  "example": "Adding +5ms to negative truncated time shifts pushes them further late instead of recentering.",
+  "fix_example": "Apply +step // 2 only when value >= 0; subtract step // 2 or skip when negative.",
+  "trap": "Safe when quantization uses floor or all values are non-negative.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OliBomby/Mapperatorinator",
+    "pr_number": 119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/OliBomby/Mapperatorinator/pull/119#discussion_r3522824158 at osuT5/osuT5/inference/processor.py:1263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

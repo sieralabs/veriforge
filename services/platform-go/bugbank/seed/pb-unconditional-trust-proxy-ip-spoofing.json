@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-trust-proxy-ip-spoofing",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-trust-proxy-ip-spoofing",
+  "category": "security",
+  "trigger": "Server configures trustProxy: true while directly exposed to untrusted clients",
+  "guard_missing": "Restricting trusted proxy addresses or hops instead of trusting all proxies",
+  "root_cause": "Enabling global proxy trust on a directly exposed API lets clients spoof X-Forwarded-For to bypass rate limits.",
+  "example": "Passing trustProxy: true to Fastify lets clients spoof X-Forwarded-For to bypass IP-based rate limits.",
+  "fix_example": "Configure trustProxy to only trust known proxy addresses or hop counts.",
+  "trap": "Service runs strictly behind a trusted reverse proxy that strips or overwrites forwarding headers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/copilot-cli",
+    "pr_number": 4452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/github/copilot-cli/pull/4452#discussion_r3763027777 at evodron/packages/api/src/index.ts:25.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

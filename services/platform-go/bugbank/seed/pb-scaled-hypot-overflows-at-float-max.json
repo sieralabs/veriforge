@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scaled-hypot-overflows-at-float-max",
+  "bank": "production",
+  "language": "Rust",
+  "class": "scaled-hypot-overflows-at-float-max",
+  "category": "data-integrity",
+  "trigger": "Scaled hypot computation rounds intermediate sum or sqrt up at f32::MAX",
+  "guard_missing": "Handling overflow-boundary lanes with compensated or higher-precision arithmetic",
+  "root_cause": "Scaled hypot rounds intermediate sum or sqrt up, causing final unscaling division to overflow to +inf instead of",
+  "example": "A SIMD hypot implementation rounds the scaled result up, overflowing division to +inf instead of f32::MAX.",
+  "fix_example": "Route overflow-boundary lanes through compensated or higher-precision scalar hypot calculation.",
+  "trap": "When inputs are small enough that scaled intermediate values cannot round to overflow",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tracel-ai/burn",
+    "pr_number": 6353,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tracel-ai/burn/pull/6353#discussion_r4444474292 at crates/burn-flex/src/simd/portable.rs:1285.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

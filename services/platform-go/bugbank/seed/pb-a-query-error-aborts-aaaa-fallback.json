@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-a-query-error-aborts-aaaa-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "a-query-error-aborts-aaaa-fallback",
+  "category": "error-handling",
+  "trigger": "DNS lookup returns immediately on empty A-record response without querying AAAA",
+  "guard_missing": "Error is not deferred until both A and AAAA queries complete",
+  "root_cause": "Returning an error on an empty NOERROR A-record reply without AA/RA flags aborts before querying AAAA for IPv6-only hosts.",
+  "example": "IPv6-only domain fails resolution when server returns NOERROR without AA/RA for A query",
+  "fix_example": "Continue to AAAA query when A returns empty without flags; return error only if both fail.",
+  "trap": "Both A and AAAA queries are attempted and errors combined only if both fail",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cert-manager/cert-manager",
+    "pr_number": 9658,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wallrj (Apache-2.0); verbatim comment not stored. Source: https://github.com/cert-manager/cert-manager/pull/9658#discussion_r4926069237 at pkg/issuer/acme/http/http.go:473.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

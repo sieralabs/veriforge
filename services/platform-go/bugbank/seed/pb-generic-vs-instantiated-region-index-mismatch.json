@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-vs-instantiated-region-index-mismatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "generic-vs-instantiated-region-index-mismatch",
+  "category": "data-integrity",
+  "trigger": "Generic param precedes a borrow and instantiates with different region count.",
+  "guard_missing": "Mapping region indices via instantiated signature instead of raw positional indices.",
+  "root_cause": "Callee counts generic param as one region; caller counts concrete regions.",
+  "example": "Comparing generic param region index against instantiated arg index misses borrow.",
+  "fix_example": "Map call-site region indices back to generic signature before matching callee indices.",
+  "trap": "Both sides compute region indices from the same type representation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "prusti/prusti",
+    "pr_number": 1701,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JonasAlaif (NOASSERTION); verbatim comment not stored. Source: https://github.com/prusti/prusti/pull/1701#discussion_r4892752301 at prusti-encoder/src/encoders/mir_impure.rs:810.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

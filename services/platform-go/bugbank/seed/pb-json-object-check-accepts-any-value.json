@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-object-check-accepts-any-value",
+  "bank": "production",
+  "language": "Rust",
+  "class": "json-object-check-accepts-any-value",
+  "category": "api-contract",
+  "trigger": "JSON-object validation branch accepts any parsed JSON value without checking object type.",
+  "guard_missing": "Check that the parsed JSON value is an object before returning success.",
+  "root_cause": "JsonObjectOnly validation branch accepts any parsed JSON value without checking that it is an object.",
+  "example": "JsonObjectOnly validator returns Ok for arrays or strings, breaking downstream object-expecting dispatch.",
+  "fix_example": "Check that the parsed JSON value is an object and return a validation error otherwise.",
+  "trap": "Not a bug when the caller intentionally accepts any valid JSON value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intentee/paddler",
+    "pr_number": 229,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/intentee/paddler/pull/229#discussion_r3203925747 at paddler/src/tool_call_validator.rs:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

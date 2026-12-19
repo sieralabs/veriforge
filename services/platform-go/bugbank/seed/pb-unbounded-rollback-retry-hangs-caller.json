@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-rollback-retry-hangs-caller",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-rollback-retry-hangs-caller",
+  "category": "concurrency",
+  "trigger": "An unbind/cleanup hook persistently returns an error during resolution rollback.",
+  "guard_missing": "Retry loop in rollback has no max-attempt limit or cancellation check.",
+  "root_cause": "Unbounded retry loop in async rollback has no attempt limit or cancellation check, hanging caller when unbind fails.",
+  "example": "Rollback loops retrying failed on_workload_unbind forever, preventing resolve() from returning its error.",
+  "fix_example": "for _ in 0..MAX_RETRIES { ... } or leave cleanup to handle drop and return error immediately.",
+  "trap": "Not a bug if the retry loop has a bounded attempt count or timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wasmCloud/wasmCloud",
+    "pr_number": 6129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Aditya1404Sal (Apache-2.0); verbatim comment not stored. Source: https://github.com/wasmCloud/wasmCloud/pull/6129#discussion_r4839300208 at crates/wash-runtime/src/engine/workload.rs:1671.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-watcher-await-misses-abort-and-edits",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pre-watcher-await-misses-abort-and-edits",
+  "category": "concurrency",
+  "trigger": "Async I/O is awaited before registering abort and file-watcher listeners",
+  "guard_missing": "Listeners are not registered synchronously before yielding to async file reads",
+  "root_cause": "Awaiting async file I/O before registering abort and watcher listeners misses aborts and edits during the read.",
+  "example": "Awaiting readFile before fs.watch misses aborts and file saves occurring during the read",
+  "fix_example": "Register abort and watcher listeners synchronously before any await, or let the first rebuild establish baseline.",
+  "trap": "Safe when abort and watcher listeners are attached before any await.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/squad",
+    "pr_number": 2590,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/squad/pull/2590#discussion_r4791659920 at packages/squad-cli/src/cli/commands/build.ts:617.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-set-dedup-destroys-list-order",
+  "bank": "production",
+  "language": "Python",
+  "class": "set-dedup-destroys-list-order",
+  "category": "data-integrity",
+  "trigger": "Deduplicating an ordered list of paths by converting to a set and back to a list",
+  "guard_missing": "Use an order-preserving deduplication such as dict.fromkeys instead of set",
+  "root_cause": "Converting an ordered list of paths to a set for deduplication destroys deterministic ordering.",
+  "example": "Calling list(set(paths)) scrambles search-path precedence and produces non-deterministic builds",
+  "fix_example": "return list(dict.fromkeys(normalize(p) for p in items))",
+  "trap": "Not a bug when the collection order has no semantic effect on downstream consumers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pyinstaller/pyinstaller",
+    "pr_number": 9282,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bwoodsend (NOASSERTION); verbatim comment not stored. Source: https://github.com/pyinstaller/pyinstaller/pull/9282#discussion_r2449166306 at PyInstaller/building/build_main.py:638.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

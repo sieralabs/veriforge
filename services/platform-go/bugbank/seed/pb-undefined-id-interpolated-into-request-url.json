@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-id-interpolated-into-request-url",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-id-interpolated-into-request-url",
+  "category": "api-contract",
+  "trigger": "Optional or unparsed entity ID is interpolated directly into an API request URL",
+  "guard_missing": "Validate that the ID is defined and non-empty before building the URL",
+  "root_cause": "Interpolating an unvalidated optional ID with String() sends literal undefined in the request URL.",
+  "example": "String(item.id) when undefined sends a request to /api/v1/items/undefined",
+  "fix_example": "if (!item.id) throw new Error('missing id'); before interpolating encodeURIComponent(String(item.id)) into URL.",
+  "trap": "Caller guarantees ID is non-null before invoking the builder",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pt-plugins/PT-depiler",
+    "pr_number": 1474,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pt-plugins/PT-depiler/pull/1474#discussion_r3886623833 at src/packages/site/definitions/rousipro.ts:329.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

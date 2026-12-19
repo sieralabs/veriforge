@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-success-status-defaults-to-in-progress",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-success-status-defaults-to-in-progress",
+  "category": "error-handling",
+  "trigger": "Polling handler receives a terminal failure state when detailed progress info is absent",
+  "guard_missing": "Explicit check for terminal failure states before defaulting to in_progress",
+  "root_cause": "Defaulting any non-succeeded state to in_progress when processing_info is absent treats terminal failed",
+  "example": "Returning 'in_progress' for any state !== 'succeeded' causes infinite polling on 'failed' status.",
+  "fix_example": "if (state === 'succeeded') return COMPLETED; if (state === 'failed') return FAILED; return",
+  "trap": "API guarantees only 'succeeded' or 'in_progress' states exist when progress info is omitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yikart/AiToEarn",
+    "pr_number": 515,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/yikart/AiToEarn/pull/515#discussion_r3231453099 at project/aitoearn-backend/apps/aitoearn-server/src/core/channel/publishing/providers/twitter.service.ts:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-commonpath-raises-across-windows-drives",
+  "bank": "production",
+  "language": "Python",
+  "class": "commonpath-raises-across-windows-drives",
+  "category": "error-handling",
+  "trigger": "Calling `os.path.commonpath` on paths from different Windows drives raises `ValueError`.",
+  "guard_missing": "Catch `ValueError` around `os.path.commonpath` and reject cross-drive paths as outside root.",
+  "root_cause": "`os.path.commonpath` raises `ValueError` when `root` and `freq` reside on different Windows drives.",
+  "example": "A static file handler checks `commonpath` on Windows, crashing when targeting another drive.",
+  "fix_example": "`try: in_root = os.path.commonpath([root, freq]) == root; except ValueError: return None, None`",
+  "trap": "Not a bug when both paths are guaranteed to share the same drive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jasonacox/tinytuya",
+    "pr_number": 767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jasonacox/tinytuya/pull/767#discussion_r4534068983 at server/server.py:222.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

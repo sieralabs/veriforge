@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-embedded-server-installs-global-signal-handler",
+  "bank": "production",
+  "language": "Go",
+  "class": "embedded-server-installs-global-signal-handler",
+  "category": "concurrency",
+  "trigger": "Reusable server function registers process-wide signal.Notify handler when embedded in another service",
+  "guard_missing": "Accept a context or stop channel from caller and keep signal handling in",
+  "root_cause": "Reusable server registers process-wide signal.Notify, swallowing Ctrl+C and blocking shutdown for sibling servers.",
+  "example": "RunServer installs SIGINT/SIGTERM signal.Notify internally, swallowing Ctrl+C for sibling servers in the same",
+  "fix_example": "func RunServer(ctx context.Context, cfg ServerConfig) error { select { case <-ctx.Done(): ... }",
+  "trap": "Function is a dedicated standalone main entrypoint",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schollz/croc",
+    "pr_number": 1076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/schollz/croc/pull/1076#discussion_r2899060456 at src/pool/server.go:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

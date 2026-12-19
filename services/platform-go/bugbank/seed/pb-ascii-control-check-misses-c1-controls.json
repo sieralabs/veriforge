@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ascii-control-check-misses-c1-controls",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ascii-control-check-misses-c1-controls",
+  "category": "security",
+  "trigger": "Input contains Unicode C1 control characters like U+009C when only ASCII controls are rejected",
+  "guard_missing": "Check Unicode control characters with char::is_control or reject U+0080..=U+009F",
+  "root_cause": "Byte-level < 0x20 || == 0x7f checks miss multi-byte UTF-8 C1 control characters like U+009C, enabling terminal escape injection.",
+  "example": "Validating with bytes().any(|b| b < 0x20 || b == 0x7f) allows C1 ST (U+009C) injection.",
+  "fix_example": "if !uri.chars().any(|c| c.is_control()) { ... } to reject both C0 and C1 controls.",
+  "trap": "When input is strictly 7-bit ASCII or C1 controls are not interpreted downstream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zellij-org/zellij",
+    "pr_number": 4867,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zellij-org/zellij/pull/4867#discussion_r2954072835 at zellij-server/src/panes/grid.rs:3486.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

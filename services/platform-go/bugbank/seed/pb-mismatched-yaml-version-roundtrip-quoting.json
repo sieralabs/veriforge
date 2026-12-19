@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mismatched-yaml-version-roundtrip-quoting",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mismatched-yaml-version-roundtrip-quoting",
+  "category": "api-contract",
+  "trigger": "Reader parses with YAML 1.2 while writer serializes with YAML 1.1 compatibility",
+  "guard_missing": "Using matching YAML version schemas on both read and write paths",
+  "root_cause": "Reading with YAML 1.2 treats yes as a string, which YAML 1.1 writer then quotes.",
+  "example": "Parsing YAML 1.2 turns unquoted yes into string, then 1.1 writer quotes it as \"yes\".",
+  "fix_example": "Use matching YAML 1.1 schema options on both read and write paths.",
+  "trap": "When the target consumer expects YAML 1.2 strings rather than 1.1 booleans.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "appium/appium",
+    "pr_number": 23340,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mykola-mokhnach (Apache-2.0); verbatim comment not stored. Source: https://github.com/appium/appium/pull/23340#discussion_r4928921654 at packages/docutils/lib/fs.ts:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

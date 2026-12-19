@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-error-discards-created-resource",
+  "bank": "production",
+  "language": "Go",
+  "class": "drain-error-discards-created-resource",
+  "category": "error-handling",
+  "trigger": "Draining an unneeded response body fails after a successful resource creation status.",
+  "guard_missing": "Best-effort body drain that still returns the created resource identifier.",
+  "root_cause": "Returning an error when draining an unneeded 201 response body discards the created resource Location header.",
+  "example": "Returning an error when io.Copy fails on a 201 response discards the Location header.",
+  "fix_example": "Drain the unneeded response body best-effort and still return the created resource identifier.",
+  "trap": "The response body itself carries the created resource identifier or required payload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kerberos-io/agent",
+    "pr_number": 344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kerberos-io/agent/pull/344#discussion_r4341006037 at machinery/src/cloud/tus_client.go:429.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

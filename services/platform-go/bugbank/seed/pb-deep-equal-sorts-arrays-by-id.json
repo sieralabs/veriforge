@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deep-equal-sorts-arrays-by-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deep-equal-sorts-arrays-by-id",
+  "category": "api-contract",
+  "trigger": "Generic deepEqual helper sorts arrays of objects by id before comparing elements",
+  "guard_missing": "Preserve array order by default and make order-insensitive comparison opt-in",
+  "root_cause": "deepEqual unconditionally sorts arrays of objects by id, breaking comparisons where element order is semantically significant.",
+  "example": "deepEqual([{id: 1}, {id: 2}], [{id: 2}, {id: 1}]) returns true, breaking ordered priority lists.",
+  "fix_example": "function deepEqual(a, b, { ignoreArrayOrder = false } = {}) { ... }",
+  "trap": "Not a bug when the comparison function is explicitly documented as order-insensitive set equality.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sadmann7/tablecn",
+    "pr_number": 1120,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sadmann7/tablecn/pull/1120#discussion_r3006373695 at src/lib/utils.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

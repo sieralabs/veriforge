@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-macro-emits-unqualified-trait-method-call",
+  "bank": "production",
+  "language": "Rust",
+  "class": "macro-emits-unqualified-trait-method-call",
+  "category": "api-contract",
+  "trigger": "Proc-macro generates method-call syntax for a prelude trait in no_implicit_prelude code",
+  "guard_missing": "Use fully qualified trait function syntax instead of method syntax",
+  "root_cause": "Proc-macro emits `.collect()` method syntax, which fails to compile under `#![no_implicit_prelude]`",
+  "example": "quote!(iter.collect::<::std::vec::Vec<_>>()) fails without Iterator in scope; use ::core::iter::Iterator::collect",
+  "fix_example": "Emit fully qualified trait call `::core::iter::Iterator::collect::<::std::vec::Vec<_>>(...)` instead of method syntax.",
+  "trap": "The macro only targets crates that use the standard prelude",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asomers/mockall",
+    "pr_number": 698,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/asomers/mockall/pull/698#discussion_r4915830582 at mockall_derive/src/mock_function.rs:572. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/asomers/mockall/pull/698#discussion_r4915830475 at mockall_derive/src/lib.rs:211.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

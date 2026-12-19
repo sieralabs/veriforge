@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pooled-slack-withheld-on-admission-failure",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pooled-slack-withheld-on-admission-failure",
+  "category": "resource-lifecycle",
+  "trigger": "Chunked pool retains unused slack when later allocation fails budget",
+  "guard_missing": "Return unused pooled capacity to shared governor before denying allocation",
+  "root_cause": "Chunked pool retains unused slack when later exact allocation fails against shared budget.",
+  "example": "A small draw reserves a large chunk, causing a later exact allocation to fail despite sufficient free budget.",
+  "fix_example": "Reclaim or release unused pooled chunk capacity to the shared governor before denying allocation.",
+  "trap": "Not a bug when the pool already releases unused chunk capacity before retrying admission.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2172#discussion_r4780989745 at crates/storage/src/background/checkpoint/served.rs:286.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

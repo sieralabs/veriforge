@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-signing-error-skips-auth",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-signing-error-skips-auth",
+  "category": "security",
+  "trigger": "Token or credential signing fails and returns an error during client initialization",
+  "guard_missing": "if err != nil { return err } before continuing client setup",
+  "root_cause": "Signing error is silently ignored, continuing client setup without attaching authentication credentials.",
+  "example": "if token, err := sign(key, claims); err == nil { opts = append(opts, withCreds(token)) }",
+  "fix_example": "Check signing error and abort setup: `if err != nil { return nil, err }`",
+  "trap": "Authentication is intentionally optional and unauthenticated fallback is explicitly desired",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dragonflyoss/dragonfly",
+    "pr_number": 4488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dragonflyoss/dragonfly/pull/4488#discussion_r2595095148 at scheduler/scheduler.go:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

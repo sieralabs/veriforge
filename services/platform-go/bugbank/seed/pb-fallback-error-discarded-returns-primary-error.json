@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-error-discarded-returns-primary-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-error-discarded-returns-primary-error",
+  "category": "error-handling",
+  "trigger": "Fallback path fails and its error is ignored, returning the primary path's error",
+  "guard_missing": "Log or wrap the fallback error before returning",
+  "root_cause": "Ignoring ferr when the fallback API call fails returns the original primary error, masking the real failure cause.",
+  "example": "When fallback API call fails with 403, discarding its error returns the original 406 error.",
+  "fix_example": "Log ferr or wrap it with the primary error (fmt.Errorf(\"primary: %w; fallback: %w\", err, ferr)) before returning.",
+  "trap": "Fallback failure is expected and the primary error is always the actionable cause",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reviewdog/reviewdog",
+    "pr_number": 2823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shogo82148 (MIT); verbatim comment not stored. Source: https://github.com/reviewdog/reviewdog/pull/2823#discussion_r4068023540 at service/github/diff.go:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

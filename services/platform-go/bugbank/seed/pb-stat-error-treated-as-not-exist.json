@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-error-treated-as-not-exist",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-error-treated-as-not-exist",
+  "category": "error-handling",
+  "trigger": "os.Stat fails with EACCES or another I/O error on a gate or sentinel file",
+  "guard_missing": "Check errors.Is(err, fs.ErrNotExist) and fail closed on other stat errors",
+  "root_cause": "Treating any os.Stat error as missing file silently disables the gate on EACCES or I/O errors.",
+  "example": "Treating any os.Stat error as absent silently disables a lock or freeze gate on EACCES",
+  "fix_example": "Check errors.Is(err, fs.ErrNotExist) for absence and fail closed on other stat errors.",
+  "trap": "The gate is purely advisory and failing open on permission errors is intended",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastownhall/beads",
+    "pr_number": 6043,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by julianknutsen (MIT); verbatim comment not stored. Source: https://github.com/gastownhall/beads/pull/6043#discussion_r3884483060 at internal/migration/freeze.go:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

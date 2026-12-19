@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-visitor-state-keyed-by-name",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-visitor-state-keyed-by-name",
+  "category": "data-integrity",
+  "trigger": "An AST visitor stores per-function analysis state in a map keyed by function name",
+  "guard_missing": "Key visitor state by the AST node object or maintain a scope stack",
+  "root_cause": "Storing per-function visitor state keyed by name lets nested functions with identical names overwrite enclosing state.",
+  "example": "A nested function with the same name as its enclosing function overwrites the outer function's recorded return",
+  "fix_example": "Key the state map by the AST node object (self._state[node]) instead of node.name.",
+  "trap": "The language forbids nested functions or the visitor does not recurse into nested definitions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pylint-dev/pylint",
+    "pr_number": 11722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/pylint-dev/pylint/pull/11722#discussion_r4360613829 at pylint/checkers/refactoring/refactoring_checker.py:2430.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

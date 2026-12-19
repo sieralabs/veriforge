@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-skip-filter-computed-after-parent-drop",
+  "bank": "production",
+  "language": "Go",
+  "class": "skip-filter-computed-after-parent-drop",
+  "category": "data-integrity",
+  "trigger": "Destructive parent-level drop runs before computing which child items to skip recreating.",
+  "guard_missing": "Compute skip filters before parent drop or make drop child-aware.",
+  "root_cause": "DROP DATABASE executes before table skip filtering, deleting tables meant to be skipped.",
+  "example": "Restore drops the database first, then skips recreating a replicated table, deleting it.",
+  "fix_example": "Compute skipped tables before database drops, or avoid dropping databases with skipped tables.",
+  "trap": "Not a bug when skipped items are intentionally meant to be deleted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Altinity/clickhouse-backup",
+    "pr_number": 1619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Slach (NOASSERTION); verbatim comment not stored. Source: https://github.com/Altinity/clickhouse-backup/pull/1619#discussion_r4274450777 at pkg/backup/restore.go:579.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

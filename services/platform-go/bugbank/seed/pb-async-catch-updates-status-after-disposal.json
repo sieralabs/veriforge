@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-catch-updates-status-after-disposal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-catch-updates-status-after-disposal",
+  "category": "resource-lifecycle",
+  "trigger": "An async operation rejects after the watcher or component has been disposed",
+  "guard_missing": "Catch block writes status without checking whether the target is still active",
+  "root_cause": "Async catch block writes failure status without checking disposal, recreating state and emitting events after removal.",
+  "example": "A catch handler calls setStatus after retryLookup, recreating state for a removed entry",
+  "fix_example": "Move the status update inside the guarded retry path after verifying the watch is still active.",
+  "trap": "When the catch handler checks disposal state before mutating status or emitting events.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/patchwork-system",
+    "pr_number": 502,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/inkandswitch/patchwork-system/pull/502#discussion_r4657681650 at core/filesystem/src/module-watcher.ts:463.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-keydown-handler-ignores-ime-composition",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "keydown-handler-ignores-ime-composition",
+  "category": "ui-state",
+  "trigger": "User presses Enter or Escape to confirm or cancel an IME composition",
+  "guard_missing": "Keydown handler does not check isComposing or keyCode 229",
+  "root_cause": "Keydown handler processes Enter and Escape without checking isComposing or keyCode === 229 during IME composition.",
+  "example": "Pressing Enter during CJK input triggers search navigation or closes the input",
+  "fix_example": "onKeyDown={(e) => { if (e.nativeEvent.isComposing || e.keyCode === 229) return; /* handle Enter/Escape */ }}",
+  "trap": "When the input only accepts non-IME ASCII characters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timwuhaotian/the-pair",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timwuhaotian (Apache-2.0); verbatim comment not stored. Source: https://github.com/timwuhaotian/the-pair/pull/12#discussion_r4302291229 at src/renderer/src/components/PairConsole.tsx:743.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

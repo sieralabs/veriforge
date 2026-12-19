@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-execfile-maxbuffer-truncation-parsed-as-complete",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "execfile-maxbuffer-truncation-parsed-as-complete",
+  "category": "error-handling",
+  "trigger": "Subprocess stdout exceeds Node execFile default 1MB maxBuffer and is truncated",
+  "guard_missing": "Explicit maxBuffer sizing and bailing out on any error when stdout is incomplete",
+  "root_cause": "Checking error && !stdout parses truncated stdout when execFile hits maxBuffer, silently losing or corrupting",
+  "example": "Checking if (error && !stdout) still parses truncated stdout when execFile errors on maxBuffer.",
+  "fix_example": "Set an explicit maxBuffer, log when exceeded, and bail out on any error unless output is",
+  "trap": "The output parser only needs a prefix of stdout and handles partial trailing data",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "marktext/marktext",
+    "pr_number": 5519,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jocs (MIT); verbatim comment not stored. Source: https://github.com/marktext/marktext/pull/5519#discussion_r4078510499 at packages/desktop/src/main/app/envPath.ts:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

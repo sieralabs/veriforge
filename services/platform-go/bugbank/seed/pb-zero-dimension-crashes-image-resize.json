@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-dimension-crashes-image-resize",
+  "bank": "production",
+  "language": "Python",
+  "class": "zero-dimension-crashes-image-resize",
+  "category": "api-contract",
+  "trigger": "Image resize or thumbnail helper receives zero as a target dimension",
+  "guard_missing": "Reject non-positive dimensions at validation or skip resizing when dimension is zero",
+  "root_cause": "Passing max_side=0 to Image.thumbnail((0, 0)) bypasses validation and raises ZeroDivisionError during aspect scaling.",
+  "example": "Downscaling function passes max_side=0 to PIL Image.thumbnail((0, 0)), raising ZeroDivisionError",
+  "fix_example": "if max_side > 0: img.thumbnail((max_side, max_side))",
+  "trap": "When config validation already enforces positive integer dimensions before resizing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/QwenPaw",
+    "pr_number": 8785,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qbc2016 (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/QwenPaw/pull/8785#discussion_r4626742326 at src/qwenpaw/agents/utils/image_resize.py:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

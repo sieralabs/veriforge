@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generic-dirname-used-as-tool-marker",
+  "bank": "production",
+  "language": "Python",
+  "class": "generic-dirname-used-as-tool-marker",
+  "category": "data-integrity",
+  "trigger": "Repo safety guard treats a common top-level data directory as a tool-specific marker",
+  "guard_missing": "Require a tool-specific lockfile or config directory before opening",
+  "root_cause": "A repo guard treats a common data directory as a tool marker, allowing writes into unrelated repos.",
+  "example": "Ordinary git repo containing a data directory bypasses safety check and gets initialized as store",
+  "fix_example": "Require a tool-specific lockfile or config directory before opening the repository.",
+  "trap": "Tool owns the entire repository and no unrelated data directory exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zhangfengcdt/memoir",
+    "pr_number": 122,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zhangfengcdt/memoir/pull/122#discussion_r3254954503 at src/memoir/store/prolly_adapter.py:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

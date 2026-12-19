@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-run-timeout-kills-gui-process",
+  "bank": "production",
+  "language": "Python",
+  "class": "subprocess-run-timeout-kills-gui-process",
+  "category": "resource-lifecycle",
+  "trigger": "A long-lived GUI or detached process is launched via subprocess.run with a timeout",
+  "guard_missing": "Spawn with Popen detached without waiting for process exit",
+  "root_cause": "subprocess.run with a timeout waits for exit and kills a long-lived GUI process after the timeout expires.",
+  "example": "Calling subprocess.run(['code', dir], timeout=30) kills the newly opened editor after 30s",
+  "fix_example": "subprocess.Popen(cmd, stdout=..., stderr=..., start_new_session=True) without waiting for GUI exit; bound only startup validation.",
+  "trap": "The launched command is a short-lived CLI wrapper that exits immediately",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mcp-for-beginners",
+    "pr_number": 1290,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/mcp-for-beginners/pull/1290#discussion_r4781080829 at 10-StreamliningAIWorkflowsBuildingAnMCPServerWithAIToolkit/lab4/code/github_mcp_server/src/server.py:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

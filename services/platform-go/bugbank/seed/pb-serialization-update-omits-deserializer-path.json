@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serialization-update-omits-deserializer-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "serialization-update-omits-deserializer-path",
+  "category": "api-contract",
+  "trigger": "Serializer adds support for new value format while deserializer still rejects it",
+  "guard_missing": "Update deserializer or loader to parse the newly serialized format",
+  "root_cause": "Serializer emits a new fixed-offset format that the deserializer still passes directly to ZoneInfo, failing on load.",
+  "example": "marshal_tz(tz) emits \"UTC+02:00\", but load_tz(s) still passes s directly to ZoneInfo(s)",
+  "fix_example": "Update the deserializer to invoke the matching unmarshal helper for the new format before falling back to ZoneInfo.",
+  "trap": "When the serialized format is only ever consumed by external systems.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agronholm/apscheduler",
+    "pr_number": 1216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/agronholm/apscheduler/pull/1216#discussion_r4677251865 at src/apscheduler/_marshalling.py:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

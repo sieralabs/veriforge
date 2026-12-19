@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-paint-callback-runs-before-state-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "paint-callback-runs-before-state-update",
+  "category": "ui-state",
+  "trigger": "Frame paint callback inspects transition state or awaits completion during rendering.",
+  "guard_missing": "Transition state is updated after invoking the paint callback instead of before it.",
+  "root_cause": "`bindings.paint(frame)` runs before transition state update, exposing stale lifecycle state to paint callback.",
+  "example": "Start-frame paint callback sees `transitioning` as false and resolves `finished()` immediately.",
+  "fix_example": "Update transition state before calling `bindings.paint(frame)` and deliver end notifications after painting.",
+  "trap": "The paint callback is pure and never reads animation lifecycle state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nteract/semiotic",
+    "pr_number": 1859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/nteract/semiotic/pull/1859#discussion_r4890142809 at experiments/semiotic-4/packages/animation/src/animation.ts:343.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

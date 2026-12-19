@@ -22,6 +22,7 @@
     "job_id": { "type": "string", "pattern": "^open-[0-9a-f]{24}$" },
     "admission_id": { "type": "integer", "minimum": 1 },
     "status": { "type": "string", "enum": ["queued", "running", "completed", "failed", "cancelled"] },
+    "private": { "type": "boolean" },
     "repository": { "type": "string", "maxLength": 300 },
     "pull_request": { "type": "integer", "minimum": 1 },
     "pull_request_url": { "type": "string", "maxLength": 2048 },
@@ -137,7 +138,7 @@
             "properties": {
               "id": { "type": "string", "minLength": 1, "maxLength": 128 },
               "class": { "type": "string", "minLength": 1, "maxLength": 120 },
-              "language": { "type": "string", "enum": ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown"] },
+              "language": { "type": "string", "enum": ["Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML"] },
               "similarity": { "type": "number", "minimum": 0, "maximum": 1 }
             },
             "additionalProperties": false

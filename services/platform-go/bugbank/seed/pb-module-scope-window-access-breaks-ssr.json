@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-scope-window-access-breaks-ssr",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "module-scope-window-access-breaks-ssr",
+  "category": "api-contract",
+  "trigger": "Library module accesses window at top-level import time",
+  "guard_missing": "Check typeof window !== 'undefined' or defer access to mount lifecycle",
+  "root_cause": "Accessing window at module top-level throws ReferenceError during server-side rendering where window is undefined.",
+  "example": "Top-level window.addEventListener('error', ...) runs on import, throwing ReferenceError during SSR.",
+  "fix_example": "if (typeof window !== 'undefined') { /* or defer to mount */ }",
+  "trap": "Module is strictly client-only or guarded by a runtime environment check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bvaughn/react-error-boundary",
+    "pr_number": 191,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bvaughn (MIT); verbatim comment not stored. Source: https://github.com/bvaughn/react-error-boundary/pull/191#discussion_r1704758541 at src/ErrorBoundary.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

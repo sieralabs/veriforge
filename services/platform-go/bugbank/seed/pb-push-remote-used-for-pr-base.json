@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-push-remote-used-for-pr-base",
+  "bank": "production",
+  "language": "Go",
+  "class": "push-remote-used-for-pr-base",
+  "category": "api-contract",
+  "trigger": "Resolving a PR default base branch from the local push remote instead of the target repository.",
+  "guard_missing": "Querying the target repository for its default branch or verifying the remote matches it.",
+  "root_cause": "PR default base branch is resolved from the local push remote instead of target PR repository.",
+  "example": "Looking up the base branch from a fork push remote retargets the PR to the wrong branch.",
+  "fix_example": "Query the target PR repository for its default branch or verify the remote matches it.",
+  "trap": "The push remote is guaranteed to be the target PR repository.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/gh-stack",
+    "pr_number": 608,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/gh-stack/pull/608#discussion_r4433402610 at cmd/link.go:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-fastpath-skips-distributed-barrier",
+  "bank": "production",
+  "language": "Python",
+  "class": "local-fastpath-skips-distributed-barrier",
+  "category": "concurrency",
+  "trigger": "A rank returns locally from a cached state instead of joining a collective checkpoint.",
+  "guard_missing": "Missing check ensuring all ranks participate in the distributed checkpoint coordinator round.",
+  "root_cause": "Returning a cached pending restore locally skips the distributed checkpoint barrier, stalling other ranks.",
+  "example": "A restored worker returns its pending state locally while other ranks wait in an all-reduce.",
+  "fix_example": "Delegate to `self._sp.checkpoint()` whenever `self._sp is not None` so all ranks join.",
+  "trap": "Single-rank execution or operations that do not require cross-rank synchronization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datologyai/zephon",
+    "pr_number": 193,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jwills (Apache-2.0); verbatim comment not stored. Source: https://github.com/datologyai/zephon/pull/193#discussion_r4866420074 at zephon/_internal/pipeline.py:1791.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

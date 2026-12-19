@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-k8s-exec-probe-omits-timeout-seconds",
+  "bank": "production",
+  "language": "Go",
+  "class": "k8s-exec-probe-omits-timeout-seconds",
+  "category": "resource-lifecycle",
+  "trigger": "Kubernetes exec liveness probe omits timeoutSeconds, defaulting to 1 second.",
+  "guard_missing": "No explicit timeoutSeconds matching the probe script's internal HTTP timeouts.",
+  "root_cause": "Omitting timeoutSeconds defaults exec probe to 1s, shorter than interpreter startup plus HTTP timeouts.",
+  "example": "Starting Python and two 2-second HTTP checks exceeds 1 second, triggering false pod restarts.",
+  "fix_example": "Set explicit timeoutSeconds covering interpreter startup and all sequential HTTP request timeouts.",
+  "trap": "Not a bug when the exec probe consistently completes well under 1 second.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kaito-project/kaito",
+    "pr_number": 2364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zhuangqh (NOASSERTION); verbatim comment not stored. Source: https://github.com/kaito-project/kaito/pull/2364#discussion_r4406775915 at pkg/workspace/inference/lmcache_sidecar.go:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

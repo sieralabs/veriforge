@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-independent-filters-desync-paired-bounds",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "independent-filters-desync-paired-bounds",
+  "category": "data-integrity",
+  "trigger": "Two parallel bound arrays are filtered independently for finiteness before zipping into",
+  "guard_missing": "Filter paired points together so both bounds are dropped when either is",
+  "root_cause": "Filtering parallel bound arrays independently drops different indices, desyncing pairs and bridging gaps",
+  "example": "mins.filter(isFinite) and maxes.filter(isFinite) drop different indices, bridging gaps across mismatched points",
+  "fix_example": "Filter paired points together, dropping the index whenever either bound is non-finite.",
+  "trap": "When both arrays are guaranteed to have identical non-finite indices or are already",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mlflow/mlflow",
+    "pr_number": 28991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mlflow/mlflow/pull/28991#discussion_r4958657164 at mlflow/server/js/src/experiment-tracking/components/runs-charts/components/RunsMetricsLinePlot.tsx:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

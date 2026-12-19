@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-operator-precedence-skips-closing-quote-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "operator-precedence-skips-closing-quote-check",
+  "category": "api-contract",
+  "trigger": "Combining first == quote || ... && last == expected without parentheses",
+  "guard_missing": "Parenthesizing the first alternatives or checking last == first for every quote type",
+  "root_cause": "&& binds tighter than ||, so the bracket branch closing check is skipped for quote branches",
+  "example": "if a == '\"' || a == '\\'' || a == '[' && b == ']' strips 'x without matching '",
+  "fix_example": "if (first == '\"' && last == '\"') || (first == '[' && last == ']') { ... }",
+  "trap": "All quote characters are handled in separate match arms that each check last",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rusqlite/rusqlite",
+    "pr_number": 1835,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rusqlite/rusqlite/pull/1835#discussion_r3106599622 at src/vtab/mod.rs:1186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

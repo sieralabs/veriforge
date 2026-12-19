@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-walk-permission-skip-swallows-root-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "walk-permission-skip-swallows-root-error",
+  "category": "error-handling",
+  "trigger": "Directory walk callback skips permission errors on every path including the walk root.",
+  "guard_missing": "No check excluding the walk root path from the permission-error skip.",
+  "root_cause": "Returning SkipDir on permission errors for all paths swallows EACCES on the walk root itself.",
+  "example": "A recursive file walk returns SkipDir on EACCES without checking path != root, reporting empty success.",
+  "fix_example": "Only skip permission errors when the current path differs from the walk root path.",
+  "trap": "Not a bug when the root directory itself is optional and empty results are valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "guacsec/guac",
+    "pr_number": 3270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gaganhr94 (Apache-2.0); verbatim comment not stored. Source: https://github.com/guacsec/guac/pull/3270#discussion_r4203161408 at pkg/handler/collector/file/file.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

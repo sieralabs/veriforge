@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-boolean-return-corrupts-state",
+  "bank": "production",
+  "language": "Python",
+  "class": "ignored-boolean-return-corrupts-state",
+  "category": "error-handling",
+  "trigger": "Caller invokes a mutating method that returns a success boolean without checking the return value",
+  "guard_missing": "Checking the boolean return value and raising or aborting when the operation fails",
+  "root_cause": "Ignoring the boolean failure return from Collapse leaves the range uncollapsed for downstream operations.",
+  "example": "Calling range.Collapse() without checking its boolean result leaves the range uncollapsed for downstream operations",
+  "fix_example": "if not base.Collapse(to_end): raise CursorError(\"collapse failed\")",
+  "trap": "When the called method raises an exception on failure and its return value is purely",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CursorTouch/Windows-MCP",
+    "pr_number": 351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/CursorTouch/Windows-MCP/pull/351#discussion_r3652911210 at src/windows_mcp/text_cursor/ranges.py:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inner-clamp-omits-outer-cap",
+  "bank": "production",
+  "language": "Go",
+  "class": "inner-clamp-omits-outer-cap",
+  "category": "api-contract",
+  "trigger": "Value exceeds secondary cap but not primary limit",
+  "guard_missing": "Clamping limit to the secondary cap as well",
+  "root_cause": "Truncation triggers on exceeding maxDNS0Size, but limit is only set to q.MsgSize without clamping to maxDNS0Size.",
+  "example": "Entering truncation when rsize > q.MsgSize || rsize > maxDNS0Size, but setting limit = q.MsgSize without clamping to maxDNS0Size.",
+  "fix_example": "limit = min(int(q.MsgSize), maxDNS0Size) when q.MsgSize > maxUDPSize",
+  "trap": "Primary limit is already guaranteed to be <= secondary cap",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nextdns/nextdns",
+    "pr_number": 1155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nextdns/nextdns/pull/1155#discussion_r4487412287 at proxy/udp.go:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

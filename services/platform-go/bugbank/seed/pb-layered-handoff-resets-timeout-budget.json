@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-layered-handoff-resets-timeout-budget",
+  "bank": "production",
+  "language": "Rust",
+  "class": "layered-handoff-resets-timeout-budget",
+  "category": "concurrency",
+  "trigger": "Subsequent transport layer applies original timeout budget instead of remaining deadline after prior stage",
+  "guard_missing": "Deadline or remaining timeout is not propagated across connector handoff",
+  "root_cause": "Resetting set_timeout(details.timeout) after SOCKS setup gives the subsequent TLS handshake a fresh full budget instead of",
+  "example": "TLS handshake after 750ms SOCKS setup gets a fresh 1s timeout instead of 250ms",
+  "fix_example": "Propagate the original deadline or remaining timeout budget across the SOCKS-to-TLS connector handoff.",
+  "trap": "Each stage intentionally has an independent per-stage timeout contract",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algesten/ureq",
+    "pr_number": 1209,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by algesten (Apache-2.0); verbatim comment not stored. Source: https://github.com/algesten/ureq/pull/1209#discussion_r4303072080 at src/unversioned/transport/socks.rs:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

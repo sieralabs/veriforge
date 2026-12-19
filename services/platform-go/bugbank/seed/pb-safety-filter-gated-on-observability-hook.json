@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-safety-filter-gated-on-observability-hook",
+  "bank": "production",
+  "language": "Python",
+  "class": "safety-filter-gated-on-observability-hook",
+  "category": "error-handling",
+  "trigger": "A safety or auth-error filter is only installed when an observability hook is registered",
+  "guard_missing": "Always install the error-filtering wrapper and make only hook dispatch conditional",
+  "root_cause": "Auth-error filtering wrapper is only installed when an observability hook is registered, bypassing it otherwise.",
+  "example": "Fallback model excludes 401 errors only when a fallback-triggered hook is present",
+  "fix_example": "Always install the error-filtering wrapper and make only the hook dispatch conditional.",
+  "trap": "Not a bug when the hook itself is the only feature that needs wrapping",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vstorm-co/pydantic-deepagents",
+    "pr_number": 125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DEENUU1 (MIT); verbatim comment not stored. Source: https://github.com/vstorm-co/pydantic-deepagents/pull/125#discussion_r3324988701 at pydantic_deep/agent.py:589.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

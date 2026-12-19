@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-batch-commit-loses-pending-request",
+  "bank": "production",
+  "language": "Rust",
+  "class": "partial-batch-commit-loses-pending-request",
+  "category": "data-integrity",
+  "trigger": "First batch succeeds and consumes a one-shot request before later batch fails",
+  "guard_missing": "Missing rollback or error reporting for partially applied multi-batch state",
+  "root_cause": "First batch succeeds and consumes a one-shot request, while later batch failure skips restoration because no marker exists.",
+  "example": "Batch 1 posts and consumes review request, then batch 2 fails silently",
+  "fix_example": "Track partial batch markers and trigger restoration when earlier batches landed before a failure.",
+  "trap": "Not a bug when all batches are committed atomically in a single transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BridgLabs/opencodereview",
+    "pr_number": 110,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bpinheiroms (NOASSERTION); verbatim comment not stored. Source: https://github.com/BridgLabs/opencodereview/pull/110#discussion_r4585710384 at backend/src/github/review_batches.rs:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-guard-omits-direct-entrypoint",
+  "bank": "production",
+  "language": "Python",
+  "class": "lock-guard-omits-direct-entrypoint",
+  "category": "concurrency",
+  "trigger": "Concurrency lock guard is applied only in worker wrapper, not shared CLI entrypoint",
+  "guard_missing": "Direct CLI entrypoint lacks workspace lock and omits new host from guard",
+  "root_cause": "The workspace lock guard only wraps detached workers, letting direct CLI invocations race active workers on shared state.",
+  "example": "Invoking hook-run directly for a new host races an active worker on shared state",
+  "fix_example": "Move the workspace lock and admission guard into the shared entrypoint and remove the outer worker guard.",
+  "trap": "The direct CLI entrypoint is never invoked while workers are running",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NevaMind-AI/memU",
+    "pr_number": 802,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xnne-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/NevaMind-AI/memU/pull/802#discussion_r4520836841 at src/memu/hosts/hermes/hook.py:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

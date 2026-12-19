@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-plan-ids-from-multiple-matches",
+  "bank": "production",
+  "language": "Go",
+  "class": "duplicate-plan-ids-from-multiple-matches",
+  "category": "data-integrity",
+  "trigger": "loop emits a node keyed by logical id for every matching observed instance",
+  "guard_missing": "break after first match or key nodes by unique observed id",
+  "root_cause": "Emitting a node keyed by logical ID for every matching instance creates duplicate plan IDs.",
+  "example": "two networks sharing one compose key produce two removal nodes with the same id; second fails spuriously",
+  "fix_example": "if seen[logicalID] { continue }; seen[logicalID] = true or key nodes by unique instance.ID",
+  "trap": "when duplicates cannot exist because observed instances are unique per key",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14626,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14626#discussion_r4949072129 at pkg/compose/reconcile.go:2008.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

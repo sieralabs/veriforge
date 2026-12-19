@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-sentinel-collides-with-shell-output",
+  "bank": "production",
+  "language": "Python",
+  "class": "fixed-sentinel-collides-with-shell-output",
+  "category": "concurrency",
+  "trigger": "A command outputs the fixed sentinel string before finishing.",
+  "guard_missing": "Generate a unique unpredictable sentinel per invocation instead of a fixed string.",
+  "root_cause": "Fixed sentinel string in stdout buffer can be emitted by user command, ending polling prematurely.",
+  "example": "Appending `; echo <<exit>> $?` lets `printf '<<exit>> 9'` prematurely end output polling.",
+  "fix_example": "sentinel = f\"__exit_{uuid4().hex}__\" generated per invocation before sending command.",
+  "trap": "Not a bug if the sentinel is a per-call random token.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/claude-quickstarts",
+    "pr_number": 536,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sylvesterkaczmarek (MIT); verbatim comment not stored. Source: https://github.com/anthropics/claude-quickstarts/pull/536#discussion_r4506669569 at computer-use-demo/computer_use_demo/tools/bash.py:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

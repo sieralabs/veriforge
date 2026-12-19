@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-plain-object-in-check-hits-prototype",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "plain-object-in-check-hits-prototype",
+  "category": "api-contract",
+  "trigger": "`in` on plain object matches inherited Object.prototype properties",
+  "guard_missing": "Use Object.create(null), Map, or hasOwnProperty for membership",
+  "root_cause": "Using in on plain object matches inherited Object.prototype properties like constructor, causing wrong lookups.",
+  "example": "`<constructor>` matches Object.prototype.constructor in lookup, wrong parse behavior",
+  "fix_example": "if (Object.hasOwn(map, key)) { ... }",
+  "trap": "Keys from fixed whitelist excluding prototype names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "angular/angular",
+    "pr_number": 72376,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JeanMeche (MIT); verbatim comment not stored. Source: https://github.com/angular/angular/pull/72376#discussion_r4906631902 at packages/compiler/src/ml_parser/html_tags.ts:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

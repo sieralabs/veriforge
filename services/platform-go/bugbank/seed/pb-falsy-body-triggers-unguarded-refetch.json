@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-falsy-body-triggers-unguarded-refetch",
+  "bank": "production",
+  "language": "Python",
+  "class": "falsy-body-triggers-unguarded-refetch",
+  "category": "security",
+  "trigger": "Checking truthiness of fetched bytes content to decide whether a resource was already fetched",
+  "guard_missing": "Check content is not None or use an explicit fetched flag instead of truthiness",
+  "root_cause": "Checking truthiness of content treats a valid empty b\"\" response as unfetched, triggering an unguarded refetch.",
+  "example": "An attacker returns an empty 200 body b'', making `if content:` fall through to an unguarded refetch.",
+  "fix_example": "Reject empty bodies during the controlled fetch or check content is not None instead of truthiness.",
+  "trap": "When empty responses are rejected before constructing the wrapper object",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EverMind-AI/EverOS",
+    "pr_number": 656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gloryfromca (Apache-2.0); verbatim comment not stored. Source: https://github.com/EverMind-AI/EverOS/pull/656#discussion_r4730694920 at src/everos/component/parser/_core.py:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

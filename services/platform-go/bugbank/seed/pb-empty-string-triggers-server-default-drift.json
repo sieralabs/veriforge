@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-triggers-server-default-drift",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-triggers-server-default-drift",
+  "category": "api-contract",
+  "trigger": "Resource schema accepts empty string for an attribute the API replaces with defaults.",
+  "guard_missing": "Reject empty strings in input validation before sending create or update requests.",
+  "root_cause": "Accepting empty strings that the server replaces with defaults causes state drift.",
+  "example": "Terraform applies `branch=\"\"`, API sets `branch=\"main\"`, refresh errors.",
+  "fix_example": "Add a schema validator rejecting empty strings (`LengthAtLeast(1)`) on attributes with server defaults.",
+  "trap": "Not a bug when the remote API preserves empty strings verbatim.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "buildkite/terraform-provider-buildkite",
+    "pr_number": 1314,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by omehegan (MIT); verbatim comment not stored. Source: https://github.com/buildkite/terraform-provider-buildkite/pull/1314#discussion_r4373870536 at buildkite/resource_pipeline_webhook_trigger.go:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

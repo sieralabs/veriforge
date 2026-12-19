@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bind-mount-includes-propagation-flags",
+  "bank": "production",
+  "language": "Rust",
+  "class": "bind-mount-includes-propagation-flags",
+  "category": "api-contract",
+  "trigger": "Initial bind mount call passes propagation flags alongside MS_BIND",
+  "guard_missing": "Stripping propagation flags before bind mount and applying them via remount",
+  "root_cause": "Initial bind_mount receives full mount options including propagation flags, causing mount(2) to fail with EINVAL.",
+  "example": "Calling mount(2) with MS_BIND and MS_PRIVATE together fails with EINVAL on Linux.",
+  "fix_example": "Filter propagation flags out of options before bind_mount and apply them in a separate remount call.",
+  "trap": "When mount options are already filtered to exclude propagation flags before bind_mount.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kuasar-io/kuasar",
+    "pr_number": 252,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kuasar-io/kuasar/pull/252#discussion_r3294118068 at vmm/sandbox/src/storage/mod.rs:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

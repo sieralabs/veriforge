@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delimiter-split-ignores-quoted-strings",
+  "bank": "production",
+  "language": "Rust",
+  "class": "delimiter-split-ignores-quoted-strings",
+  "category": "api-contract",
+  "trigger": "Splitting a comma-separated configuration string with split(',') when values may contain quoted commas",
+  "guard_missing": "Parse the list with a quote-aware splitter instead of raw delimiter splitting",
+  "root_cause": "Splitting a CSS `font-family` stack with `split(',')` breaks quoted family names containing commas.",
+  "example": "Splitting font-family \"ACME, Inc\", Helvetica on commas breaks the quoted family name",
+  "fix_example": "Use a quote-aware parser to split comma-separated items while ignoring commas inside single or double quotes.",
+  "trap": "Not a bug if the input format forbids quoted values containing the delimiter",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastongouron/ironpress",
+    "pr_number": 251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gastongouron/ironpress/pull/251#discussion_r3884047127 at src/system_fonts.rs:246. Merged near-duplicate pattern: Generalized pattern from public PR review comment by gastongouron (MIT); verbatim comment not stored. Source: https://github.com/gastongouron/ironpress/pull/254#discussion_r3889211375 at src/system_fonts.rs:239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

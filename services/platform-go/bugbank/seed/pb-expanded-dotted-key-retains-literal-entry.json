@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expanded-dotted-key-retains-literal-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "expanded-dotted-key-retains-literal-entry",
+  "category": "api-contract",
+  "trigger": "Expanding a dotted field tag into nested path entries without removing the literal dotted key",
+  "guard_missing": "Delete the literal dotted entry from children after adding its nested lookup path",
+  "root_cause": "Expanding a dotted tag into nested paths without deleting the literal entry falsely flags flat keys.",
+  "example": "addDottedFieldPaths adds nested path but keeps info.children[\"a.b\"], falsely flagging flat \"a.b\" keys",
+  "fix_example": "addFieldPath(info, keys, info.children[name]); delete(info.children, name)",
+  "trap": "Not a bug if the unmarshaler actually reads both nested and literal flat keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeromicro/go-zero",
+    "pr_number": 5926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zeromicro/go-zero/pull/5926#discussion_r4816756903 at core/conf/config.go:328.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

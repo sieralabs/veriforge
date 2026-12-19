@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-debug-only-type-check-before-union-decode",
+  "bank": "production",
+  "language": "Rust",
+  "class": "debug-only-type-check-before-union-decode",
+  "category": "api-contract",
+  "trigger": "Wrapper with caller-provided signature returns values validated only against original signature",
+  "guard_missing": "Release-mode arity and type validation against the calling handle before decoding union values",
+  "root_cause": "Debug-only type assertions are stripped in release builds, allowing mismatched signatures to read",
+  "example": "Typed call_async uses debug_assert on result types before reading a RawValue union in",
+  "fix_example": "Validate result arity and types against the calling handle in release builds before",
+  "trap": "Caller signature is guaranteed identical to the wrapped function's original signature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wasmerio/wasmer",
+    "pr_number": 7183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by syrusakbary (MIT); verbatim comment not stored. Source: https://github.com/wasmerio/wasmer/pull/7183#discussion_r4632851447 at lib/api/src/backend/js/entities/function/mod.rs:661.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

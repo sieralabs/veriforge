@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-double-bom-strip-on-utf8-sig",
+  "bank": "production",
+  "language": "Python",
+  "class": "double-bom-strip-on-utf8-sig",
+  "category": "api-contract",
+  "trigger": "A file opened with utf-8-sig also has removeprefix(\"\\ufeff\") applied",
+  "guard_missing": "Checking that the codec did not already strip a BOM",
+  "root_cause": "Opening with utf-8-sig and calling removeprefix(\"\\ufeff\") strips two leading BOMs instead of rejecting the second.",
+  "example": "A JSON file with two leading BOMs succeeds instead of failing JSON parsing",
+  "fix_example": "Use utf-8-sig at file open only for plain utf-8 requests and remove removeprefix.",
+  "trap": "Multiple leading BOMs are intentionally tolerated by the parser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/836#discussion_r4851217316 at reme/config/config_parser.py:242. Merged near-duplicate pattern: Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/806#discussion_r4851217135 at reme/components/file_chunker/json_file_chunker.py:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

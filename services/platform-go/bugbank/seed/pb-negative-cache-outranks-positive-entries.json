@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-cache-outranks-positive-entries",
+  "bank": "production",
+  "language": "Rust",
+  "class": "negative-cache-outranks-positive-entries",
+  "category": "data-integrity",
+  "trigger": "Size-ranked cache stores small negative entries with same cost as large entries.",
+  "guard_missing": "Weight negative entries lower or let positive entries evict stale negatives.",
+  "root_cause": "Small negative entries share fixed cost, giving higher cost-per-byte and evicting valid entries.",
+  "example": "Null responses share REQUEST_COST with metadata, giving higher cost-per-byte and evicting metadata.",
+  "fix_example": "Assign lower cost to negative entries or allow positive metadata to evict stale negatives.",
+  "trap": "Negative entries use a separate cache tier or lower admission priority.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "txpipe/dolos",
+    "pr_number": 1674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hlolli (Apache-2.0); verbatim comment not stored. Source: https://github.com/txpipe/dolos/pull/1674#discussion_r4695621948 at crates/minibf/src/token_registry.rs:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exec-cmd-args-omits-program-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "exec-cmd-args-omits-program-name",
+  "category": "api-contract",
+  "trigger": "Overwriting exec.Cmd.Args without the program name as the first element",
+  "guard_missing": "Include the executable path or name as Args[0] when assigning Cmd.Args",
+  "root_cause": "Reassigning exec.Cmd.Args without the program name at index 0 drops the first flag as argv[0].",
+  "example": "Setting cmd.Args = []string{\"-Flag\", val} drops -Flag as argv[0] instead of passing it",
+  "fix_example": "cmd.Args = append([]string{exePath, \"-Flag\", ...}, args...) or pass arguments directly to exec.Command(exePath, args...).",
+  "trap": "When using exec.Command(prog, args...) directly without reassigning cmd.Args",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bazelbuild/bazelisk",
+    "pr_number": 732,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bazelbuild/bazelisk/pull/732#discussion_r2490709948 at core/wrapper_helpers.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

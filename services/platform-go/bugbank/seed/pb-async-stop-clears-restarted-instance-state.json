@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-stop-clears-restarted-instance-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-stop-clears-restarted-instance-state",
+  "category": "concurrency",
+  "trigger": "Async stop nulls the handle, awaits close, then clears a concurrent restart's state.",
+  "guard_missing": "Serialize lifecycle transitions or check instance generation before clearing shared state.",
+  "root_cause": "stop() nulls watcher before awaiting close, letting a concurrent start() create state that stop() clears.",
+  "example": "stop() clears this.watcher, awaits close(), and wipes handlers created by an intervening start().",
+  "fix_example": "Serialize stop/start or capture watcher generation before close() and skip cleanup if changed.",
+  "trap": "Not a bug when start() and stop() are externally serialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Helweg/open-codebase-index",
+    "pr_number": 179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Helweg (MIT); verbatim comment not stored. Source: https://github.com/Helweg/open-codebase-index/pull/179#discussion_r3663412345 at src/watcher/file-watcher.ts:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

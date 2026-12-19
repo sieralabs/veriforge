@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lazylock-initializer-panic-poisons-singleton",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lazylock-initializer-panic-poisons-singleton",
+  "category": "error-handling",
+  "trigger": "A LazyLock initializer calls a panicking constructor on transient resource failure",
+  "guard_missing": "Catching or avoiding panics inside LazyLock initialization",
+  "root_cause": "Calling a panicking constructor inside LazyLock on transient resource failure poisons the singleton for",
+  "example": "Calling Runtime::Builder::build() inside LazyLock panics on EAGAIN, poisoning the singleton for all future requests.",
+  "fix_example": "Guard LazyLock initialization with catch_unwind or use a non-panicking fallible constructor returning Result.",
+  "trap": "When the initializer returns Result without panicking or failure is fatal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supabase-community/postgres-language-server",
+    "pr_number": 1065,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by edjubert (MIT); verbatim comment not stored. Source: https://github.com/supabase-community/postgres-language-server/pull/1065#discussion_r4563928530 at crates/pgls_workspace/src/workspace/server/async_helper.rs:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

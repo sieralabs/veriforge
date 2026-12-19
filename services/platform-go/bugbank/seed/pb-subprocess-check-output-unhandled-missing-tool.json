@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-check-output-unhandled-missing-tool",
+  "bank": "production",
+  "language": "Python",
+  "class": "subprocess-check-output-unhandled-missing-tool",
+  "category": "error-handling",
+  "trigger": "Optional CLI lookup calls check_output without catching FileNotFoundError or CalledProcessError.",
+  "guard_missing": "Catch FileNotFoundError and CalledProcessError so optional lookup falls back gracefully.",
+  "root_cause": "Calling check_output without catching FileNotFoundError or CalledProcessError crashes when CLI is missing.",
+  "example": "check_output([\"gh\", \"auth\", \"token\"]) crashes when gh is uninstalled instead of falling back.",
+  "fix_example": "Wrap check_output in try/except (FileNotFoundError, CalledProcessError), log warning, and return.",
+  "trap": "Safe if the CLI tool is mandatory and crashing is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pact-foundation/pact-python",
+    "pr_number": 1552,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/pact-foundation/pact-python/pull/1552#discussion_r3090446467 at scripts/release.py:680.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

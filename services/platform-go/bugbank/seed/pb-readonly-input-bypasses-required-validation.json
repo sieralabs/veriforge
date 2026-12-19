@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readonly-input-bypasses-required-validation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "readonly-input-bypasses-required-validation",
+  "category": "ui-state",
+  "trigger": "an HTML input element has both required and readOnly attributes for native form validation",
+  "guard_missing": "avoid setting readOnly on inputs that must participate in HTML5 required constraint validation",
+  "root_cause": "Setting both required and readOnly on an HTML input causes browsers to treat empty inputs as valid.",
+  "example": "adding required to a readOnly dropdown input causes the browser to treat the empty field as valid",
+  "fix_example": "Remove readOnly from inputs that must participate in native HTML5 required validation.",
+  "trap": "Custom JS validation handles required checks instead of HTML5 validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react-toolbox/react-toolbox",
+    "pr_number": 857,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jimmywarting (MIT); verbatim comment not stored. Source: https://github.com/react-toolbox/react-toolbox/pull/857#discussion_r160902289 at components/dropdown/Dropdown.js:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

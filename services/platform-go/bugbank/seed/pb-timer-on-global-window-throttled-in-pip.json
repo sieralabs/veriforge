@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-on-global-window-throttled-in-pip",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timer-on-global-window-throttled-in-pip",
+  "category": "ui-state",
+  "trigger": "Component uses globalThis.window.setTimeout instead of ownerDocument.defaultView",
+  "guard_missing": "Schedule timers on the target document's defaultView window",
+  "root_cause": "globalThis.window.setTimeout uses the top-level window, getting throttled when rendered in PiP or iframe.",
+  "example": "globalThis.window.setTimeout(cb, delay) inside a Document PiP or iframe",
+  "fix_example": "(el.ownerDocument.defaultView ?? globalThis).setTimeout(cb, delay);",
+  "trap": "Component only ever renders in the top-level window",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "radix-ui/primitives",
+    "pr_number": 3516,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by arturbien (MIT); verbatim comment not stored. Source: https://github.com/radix-ui/primitives/pull/3516#discussion_r2071818548 at packages/react/avatar/src/avatar.tsx:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

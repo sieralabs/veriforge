@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-option-type-omits-supported-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "option-type-omits-supported-null",
+  "category": "api-contract",
+  "trigger": "TypeScript consumer passes null as documented for automatic option behavior",
+  "guard_missing": "include null in the public option property type union",
+  "root_cause": "Public TypeScript option type omits `null` despite runtime and JSDoc supporting it, rejecting valid calls at compile time.",
+  "example": "JSDoc documents passing null for auto-derivation, but option type is number | undefined",
+  "fix_example": "Include `null` in the public option property type union (`number | null`).",
+  "trap": "Runtime implementation rejects `null` and only accepts `undefined`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "katspaugh/wavesurfer.js",
+    "pr_number": 4383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/katspaugh/wavesurfer.js/pull/4383#discussion_r4217464895 at src/spectrogram-setup.ts:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

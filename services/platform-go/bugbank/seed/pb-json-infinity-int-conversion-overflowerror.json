@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-infinity-int-conversion-overflowerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "json-infinity-int-conversion-overflowerror",
+  "category": "error-handling",
+  "trigger": "JSON decodes oversized number as infinity; int() raises uncaught OverflowError",
+  "guard_missing": "Catch OverflowError with ValueError and TypeError on JSON int() calls",
+  "root_cause": "JSON decodes 1e400 as float infinity, so int() raises uncaught OverflowError before os.kill",
+  "example": "int(data[\"pid\"]) only catches ValueError and TypeError, so 1e400 raises OverflowError",
+  "fix_example": "Catch OverflowError alongside ValueError and TypeError when converting parsed JSON numbers with int()",
+  "trap": "Input is validated finite/integer before int(), or OverflowError is caught",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NousResearch/hermes-agent",
+    "pr_number": 171736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BearHuddleston (NOASSERTION); verbatim comment not stored. Source: https://github.com/NousResearch/hermes-agent/pull/171736#discussion_r4962885347 at persistence/sqlite/_state/common.py:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

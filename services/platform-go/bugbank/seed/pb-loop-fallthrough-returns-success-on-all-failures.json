@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-fallthrough-returns-success-on-all-failures",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-fallthrough-returns-success-on-all-failures",
+  "category": "error-handling",
+  "trigger": "A loop continues on per-item errors and falls through to a hardcoded success return.",
+  "guard_missing": "No boolean flag tracks whether at least one iteration succeeded before returning true.",
+  "root_cause": "Loop continues on per-item errors and falls through to hardcoded true return even when all fail.",
+  "example": "collectOPCUATelemetry continues on every read error and returns true even when all reads fail.",
+  "fix_example": "Track a boolean success flag initialized false, set true on success, and return it.",
+  "trap": "An empty or all-failing loop is intentionally treated as healthy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Edgenesis/shifu",
+    "pr_number": 1356,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tomqin93 (Apache-2.0); verbatim comment not stored. Source: https://github.com/Edgenesis/shifu/pull/1356#discussion_r2776779278 at pkg/deviceshifu/deviceshifuopcua/deviceshifuopcua.go:459.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

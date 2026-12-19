@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-plugin-mutation-persists-across-configs",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-plugin-mutation-persists-across-configs",
+  "category": "data-integrity",
+  "trigger": "A plugin instance is reused across multiple config resolutions with different environments.",
+  "guard_missing": "Conditional hook deletion mutates the shared plugin instead of scoping to config.",
+  "root_cause": "Config resolution deletes a hook on a shared plugin, stripping it from subsequent resolutions.",
+  "example": "Deleting transformIndexHtml in SvelteKit config strips the hook for a subsequent plain Vite run.",
+  "fix_example": "Scope hook behavior to the resolved config flag instead of deleting shared plugin properties.",
+  "trap": "A fresh plugin instance is created per config resolution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unocss/unocss",
+    "pr_number": 5441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zyyv (NOASSERTION); verbatim comment not stored. Source: https://github.com/unocss/unocss/pull/5441#discussion_r4751276834 at packages-integrations/svelte-scoped/src/_vite/globalStylesPlugin.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

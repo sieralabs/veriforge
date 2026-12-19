@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-log-tailer-skips-new-file-lines",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "log-tailer-skips-new-file-lines",
+  "category": "data-integrity",
+  "trigger": "Log tailer discovers a newly created file during runtime and seeks to EOF",
+  "guard_missing": "Distinguish initial startup baselining from runtime file creation and read from offset zero",
+  "root_cause": "Baselining every newly discovered log file to its current end skips initial lines written by newly spawned processes.",
+  "example": "New daemon writes a fatal startup error before first poll and tailer skips it",
+  "fix_example": "Baseline existing files only at startup and read files created while running from offset zero.",
+  "trap": "Historical lines in newly discovered files are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deepcoldy/botmux",
+    "pr_number": 5003,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deepcoldy (MIT); verbatim comment not stored. Source: https://github.com/deepcoldy/botmux/pull/5003#discussion_r4870465501 at src/services/bugfix-bot/log-tailer.ts:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

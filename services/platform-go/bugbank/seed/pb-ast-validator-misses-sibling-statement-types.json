@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-validator-misses-sibling-statement-types",
+  "bank": "production",
+  "language": "Go",
+  "class": "ast-validator-misses-sibling-statement-types",
+  "category": "api-contract",
+  "trigger": "A statement validator checks only one AST node type such as Select",
+  "guard_missing": "Reject other result-producing AST node types like set operations or SHOW",
+  "root_cause": "AST validator only rejects plain Select nodes, allowing sibling result-producing statements like UNION or SHOW.",
+  "example": "Function definition validator rejects plain SELECT but allows UNION or SHOW statements",
+  "fix_example": "Reject all result-producing AST statement types (e.g. set operations, SHOW) in the validator.",
+  "trap": "Other result-producing statement types are intentionally permitted in that context",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dolthub/go-mysql-server",
+    "pr_number": 4367,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fulghum (Apache-2.0); verbatim comment not stored. Source: https://github.com/dolthub/go-mysql-server/pull/4367#discussion_r4953432066 at sql/planbuilder/create_ddl.go:472.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

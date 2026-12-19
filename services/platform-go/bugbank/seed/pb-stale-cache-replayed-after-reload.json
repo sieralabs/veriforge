@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cache-replayed-after-reload",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-cache-replayed-after-reload",
+  "category": "data-integrity",
+  "trigger": "View toggle restores cached state after data reload",
+  "guard_missing": "Invalidate or refresh cached snapshot on reload",
+  "root_cause": "Cached full diff is not invalidated on reload, so toggling view replays stale pre-reload files and annotations.",
+  "example": "Toggling back to full view restores un-invalidated cache from before reload",
+  "fix_example": "Clear or refresh cached_diff = None whenever reload runs.",
+  "trap": "Cache is invalidated on every reload or head change.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agavra/tuicr",
+    "pr_number": 475,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pbjorklund (MIT); verbatim comment not stored. Source: https://github.com/agavra/tuicr/pull/475#discussion_r3598402757 at src/app/pr.rs:378.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

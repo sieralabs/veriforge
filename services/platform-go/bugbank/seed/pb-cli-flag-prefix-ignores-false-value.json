@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-prefix-ignores-false-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "cli-flag-prefix-ignores-false-value",
+  "category": "api-contract",
+  "trigger": "Manual CLI arg scan returns early on --flag= prefix without parsing boolean value",
+  "guard_missing": "Parse explicit boolean flag values and scan all args before deciding",
+  "root_cause": "Switch returns false on any --list= prefix, ignoring --list=false and preventing later flags from taking effect.",
+  "example": "Passing --list=false --set key=val triggers --list early return and skips write mode",
+  "fix_example": "Parse boolean flag values or scan all arguments before deciding whether to create the file.",
+  "trap": "Flag is non-boolean or any occurrence of the flag must disable the action.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/cri-tools",
+    "pr_number": 2144,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by saschagrunert (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/cri-tools/pull/2144#discussion_r3764135100 at cmd/crictl/main.go:338.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

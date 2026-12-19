@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-required-file-checked-then-filtered-out",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "required-file-checked-then-filtered-out",
+  "category": "api-contract",
+  "trigger": "A bundler validates that a required file exists before applying ignore rules that exclude it.",
+  "guard_missing": "Adding the required file to the always-included allowlist so ignore patterns cannot drop it.",
+  "root_cause": "Bundler checks required file existence before applying ignore rules that exclude it from the archive.",
+  "example": "A deploy command checks that Procfile exists, but a broad ignore rule omits it from the archive.",
+  "fix_example": "Add the required file to the always-included allowlist so ignore patterns cannot drop it.",
+  "trap": "When the ignore rule is intentionally meant to override the presence check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/source-deploy-retrieve",
+    "pr_number": 1873,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by WillieRuemmele (Apache-2.0); verbatim comment not stored. Source: https://github.com/forcedotcom/source-deploy-retrieve/pull/1873#discussion_r4645308778 at src/client/transports/computeSourceBundle.ts:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

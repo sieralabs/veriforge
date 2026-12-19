@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-double-read-atomic-pointer-nil-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "double-read-atomic-pointer-nil-race",
+  "category": "concurrency",
+  "trigger": "Reader checks pointer for nil, then reloads atomically while concurrent writer clears it.",
+  "guard_missing": "Load atomic pointer once into a local variable before checking nil.",
+  "root_cause": "Reader checks pointer for nil then reloads atomically while concurrent writer clears it to nil.",
+  "example": "`b.next != nil` then `atomic.LoadPointer(&b.next)` panics if another goroutine stores nil between reads.",
+  "fix_example": "Load atomic pointer once into a local variable, then check that local for nil before dereferencing.",
+  "trap": "Pointer only transitions nil to non-nil and is never cleared concurrently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "puzpuzpuz/xsync",
+    "pr_number": 214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by puzpuzpuz (Apache-2.0); verbatim comment not stored. Source: https://github.com/puzpuzpuz/xsync/pull/214#discussion_r4432167715 at map.go:1224.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

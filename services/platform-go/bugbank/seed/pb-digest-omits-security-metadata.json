@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-digest-omits-security-metadata",
+  "bank": "production",
+  "language": "Python",
+  "class": "digest-omits-security-metadata",
+  "category": "security",
+  "trigger": "An integrity digest hashes only the content bytes without binding associated security labels or version",
+  "guard_missing": "Including security labels and version fields in the canonical digest input",
+  "root_cause": "Hashing only content bytes without security labels or version allows tampering with stored labels without failing verification.",
+  "example": "Rewriting stored labels from confidential to public in the database passes digest verification and leaks data",
+  "fix_example": "sha256(canonical_encode(version, labels, content))",
+  "trap": "Not a bug if metadata is stored in a separate authenticated or read-only store.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/agent-governance-toolkit",
+    "pr_number": 4727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MohammadHaroonAbuomar (MIT); verbatim comment not stored. Source: https://github.com/microsoft/agent-governance-toolkit/pull/4727#discussion_r4921307524 at policy-engine/examples/ifc_agent/sqlite_host.py:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

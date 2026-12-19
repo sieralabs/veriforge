@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncated-float-cast-misaligns-crop-offset",
+  "bank": "production",
+  "language": "Python",
+  "class": "truncated-float-cast-misaligns-crop-offset",
+  "category": "api-contract",
+  "trigger": "Tile or crop origin is rounded upstream but offset is truncated via int cast",
+  "guard_missing": "Pass actual integer crop origin or match upstream rounding instead of truncating float offset",
+  "root_cause": "Casting float offset with int truncates upward-rounded crop origins, misaligning the placed mask by one pixel.",
+  "example": "Slicer rounds crop origin to 5, but int(offset) truncates 4.6 to 4, shifting mask",
+  "fix_example": "Pass the actual integer crop origin from the slicer instead of truncating float offset.",
+  "trap": "Upstream slicer truncates crop origins or offsets are always exact integers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "roboflow/supervision",
+    "pr_number": 3348,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/roboflow/supervision/pull/3348#discussion_r4945458169 at src/supervision/detection/inference/inference_slicer.py:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signed-int-cast-to-usize-wraps",
+  "bank": "production",
+  "language": "Rust",
+  "class": "signed-int-cast-to-usize-wraps",
+  "category": "api-contract",
+  "trigger": "Signed integer parameter cast directly to usize for indexing or allocation",
+  "guard_missing": "Check for negative values or use unsigned parameter types",
+  "root_cause": "Signed integer parameter is cast directly to unsigned `usize`, wrapping negative values to huge sizes and panicking.",
+  "example": "Casting negative i32 required_sum to usize wraps to huge size and panics",
+  "fix_example": "Use unsigned `usize` parameters or validate `val >= 0` before casting to `usize`.",
+  "trap": "Negative values are explicitly rejected before casting to usize",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TheAlgorithms/Rust",
+    "pr_number": 956,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TheAlgorithms/Rust/pull/956#discussion_r2570733968 at src/dynamic_programming/subset_sum.rs:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

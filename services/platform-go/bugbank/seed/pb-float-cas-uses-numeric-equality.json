@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-cas-uses-numeric-equality",
+  "bank": "production",
+  "language": "Python",
+  "class": "float-cas-uses-numeric-equality",
+  "category": "data-integrity",
+  "trigger": "Simulated atomic compare-and-swap compares floating-point values using numeric equality",
+  "guard_missing": "Compare bit patterns as same-width unsigned integers instead of float equality",
+  "root_cause": "Simulated atomic CAS uses numeric equality on floats instead of comparing bit patterns.",
+  "example": "CAS treats -0.0 as equal to 0.0 and fails to match identical NaN bits",
+  "fix_example": "View float values as same-width unsigned integers and compare their bit patterns.",
+  "trap": "Not a bug when only integer types are supported by atomic CAS",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Deep-Learning-Profiling-Tools/tilelens",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mark14wu (MIT); verbatim comment not stored. Source: https://github.com/Deep-Learning-Profiling-Tools/tilelens/pull/499#discussion_r4395268731 at tilelens/core/simulation/cutile.py:1133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-updated-despite-publish-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "state-updated-despite-publish-error",
+  "category": "error-handling",
+  "trigger": "A periodic rotation or sync updates current state even when publishing the new state fails",
+  "guard_missing": "Checking the publish error before updating the tracked current state",
+  "root_cause": "Rotation ignores the error from publish() and updates current state anyway, preventing future ticks from retrying.",
+  "example": "Calling publish(next) without checking its error, then setting current = next so future ticks skip retrying",
+  "fix_example": "if err := publish(next); err != nil { return err }; current = next",
+  "trap": "Publish is best-effort and callers intentionally advance state regardless of downstream failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-collector",
+    "pr_number": 16573,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dmathieu (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-collector/pull/16573#discussion_r4870192901 at config/configgrpc/certificate_balancer.go:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

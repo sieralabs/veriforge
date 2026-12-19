@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-deficit-short-circuits-recheck",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-deficit-short-circuits-recheck",
+  "category": "concurrency",
+  "trigger": "stale deficit exceeds concurrently shrunk resource size and short-circuits before rechecking current deficit",
+  "guard_missing": "rechecking the current deficit before acting on the stale comparison",
+  "root_cause": "Stale shortfall compared against a concurrently truncated WAL short-circuits to true without remeasuring the",
+  "example": "Comparing a stale storage shortfall against a concurrently truncated WAL short-circuits to true without",
+  "fix_example": "Recheck the current shortfall after WAL truncation or no-op before returning true.",
+  "trap": "Not a bug when the deficit and resource size are read under a shared lock",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/tgrep",
+    "pr_number": 235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/tgrep/pull/235#discussion_r4909678622 at tgrep-core/src/managed/collection.rs:2806.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

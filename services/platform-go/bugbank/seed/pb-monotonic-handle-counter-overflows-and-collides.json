@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-monotonic-handle-counter-overflows-and-collides",
+  "bank": "production",
+  "language": "Rust",
+  "class": "monotonic-handle-counter-overflows-and-collides",
+  "category": "resource-lifecycle",
+  "trigger": "Handle allocation counter reaches integer maximum and wraps or panics",
+  "guard_missing": "Check for overflow, skip reserved values, and verify ID is vacant",
+  "root_cause": "Unchecked next_handle += 1 panics on overflow in debug builds or wraps in release, emitting reserved/colliding handles.",
+  "example": "Incrementing next_handle += 1 without bounds check and inserting into a handle map",
+  "fix_example": "Loop to find next non-reserved, vacant handle ID and return allocation error if exhausted.",
+  "trap": "The counter is 64-bit and practically unreachable within process lifetime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vosen/ZLUDA",
+    "pr_number": 672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/vosen/ZLUDA/pull/672#discussion_r4058659233 at zluda_fft/src/plan.rs:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

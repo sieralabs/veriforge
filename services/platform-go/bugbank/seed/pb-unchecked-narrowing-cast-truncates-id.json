@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-narrowing-cast-truncates-id",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-narrowing-cast-truncates-id",
+  "category": "data-integrity",
+  "trigger": "Wider unsigned integer identifier is cast with `as` to a narrower signed type.",
+  "guard_missing": "Checked conversion with `try_into()` and explicit overflow error handling is missing.",
+  "root_cause": "Casting a wider integer to a narrower type with `as` silently truncates values exceeding bounds.",
+  "example": "Casting a `u64` database ID using `as i32` silently truncates values above `i32::MAX`.",
+  "fix_example": "Use `try_into()` with explicit overflow error handling instead of `as` when narrowing integer types.",
+  "trap": "Upstream invariants guarantee the value always fits in the target integer width.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FuelLabs/fuel-block-committer",
+    "pr_number": 187,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zees-dev (Apache-2.0); verbatim comment not stored. Source: https://github.com/FuelLabs/fuel-block-committer/pull/187#discussion_r2127571660 at packages/adapters/storage/src/mappings/eigen_tables.rs:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

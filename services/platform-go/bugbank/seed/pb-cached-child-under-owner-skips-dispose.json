@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-child-under-owner-skips-dispose",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cached-child-under-owner-skips-dispose",
+  "category": "resource-lifecycle",
+  "trigger": "when predicate transitions from true to false after child is created under parent owner",
+  "guard_missing": "disposing or re-keying child reactive scope when conditional visibility becomes false",
+  "root_cause": "Caching a child subtree under the parent component owner prevents reactive disposal when the",
+  "example": "Creating a subtree once under a parent reactive owner leaks child registrations when hidden.",
+  "fix_example": "Key a second memo on the boolean condition so children dispose on true-to-false transitions while",
+  "trap": "Intentional when hidden children must preserve state and stay registered while invisible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TanStack/form",
+    "pr_number": 2464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DemonStore (MIT); verbatim comment not stored. Source: https://github.com/TanStack/form/pull/2464#discussion_r4819122251 at packages/solid-form/src/Subscribe.public.ts:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

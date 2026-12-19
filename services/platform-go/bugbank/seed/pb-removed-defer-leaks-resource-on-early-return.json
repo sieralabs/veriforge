@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-defer-leaks-resource-on-early-return",
+  "bank": "production",
+  "language": "Go",
+  "class": "removed-defer-leaks-resource-on-early-return",
+  "category": "resource-lifecycle",
+  "trigger": "A function removes a deferred cleanup call during refactoring",
+  "guard_missing": "Close the resource explicitly on every early-return branch or keep the defer",
+  "root_cause": "Removing defer cleanup during refactoring leaves early-return error branches leaking the opened resource.",
+  "example": "Removing defer resp.Body.Close() leaves an early-return error branch leaking the HTTP response body",
+  "fix_example": "Keep defer resource.Close() or explicitly close the resource on every early-return error branch.",
+  "trap": "Ownership transfers to caller on all non-error paths and error paths close it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "syncthing/syncthing",
+    "pr_number": 10810,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by acolomb (MPL-2.0); verbatim comment not stored. Source: https://github.com/syncthing/syncthing/pull/10810#discussion_r4000072394 at cmd/syncthing/main.go:386.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

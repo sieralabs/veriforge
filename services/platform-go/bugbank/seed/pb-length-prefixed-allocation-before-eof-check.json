@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-length-prefixed-allocation-before-eof-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "length-prefixed-allocation-before-eof-check",
+  "category": "resource-lifecycle",
+  "trigger": "Parser allocates buffer from untrusted length prefix before checking remaining stream bytes.",
+  "guard_missing": "No remaining-bytes check or bounded streaming read before allocating full buffer.",
+  "root_cause": "Allocating a buffer from an untrusted length prefix before checking remaining bytes amplifies memory usage.",
+  "example": "Allocating vec![0u8; len] on a truncated archive entry triggers huge throwaway heap allocations.",
+  "fix_example": "Use reader.take(len).read_to_end(&mut buf) or check remaining bytes before allocating.",
+  "trap": "The length prefix is already bounded against remaining input size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zip-rs/zip2",
+    "pr_number": 1377,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ByGh00st (MIT); verbatim comment not stored. Source: https://github.com/zip-rs/zip2/pull/1377#discussion_r4785534619 at src/extra_fields/extra_field.rs:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

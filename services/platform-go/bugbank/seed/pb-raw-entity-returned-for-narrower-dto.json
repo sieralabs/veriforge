@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-entity-returned-for-narrower-dto",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "raw-entity-returned-for-narrower-dto",
+  "category": "api-contract",
+  "trigger": "Service method returns raw ORM entities where a narrower DTO type is declared",
+  "guard_missing": "Explicitly map entity fields to the DTO shape before returning",
+  "root_cause": "Returning raw ORM entities under a narrower DTO type leaks undocumented fields and violates the API contract.",
+  "example": "Returning raw database entities under a structurally compatible DTO leaks internal fields like updatedDate",
+  "fix_example": "Explicitly map each entity to the DTO shape, picking only documented fields before returning.",
+  "trap": "When serialization uses an explicit allowlist or class-transformer @Expose/@Exclude",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rolling-scopes/rsschool-app",
+    "pr_number": 3080,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MPL-2.0); verbatim comment not stored. Source: https://github.com/rolling-scopes/rsschool-app/pull/3080#discussion_r3497641818 at nestjs/src/courses/task-verifications/task-verifications.service.ts:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

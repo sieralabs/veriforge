@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-ptp-checks-uniformity-not-zero",
+  "bank": "production",
+  "language": "Python",
+  "class": "nested-ptp-checks-uniformity-not-zero",
+  "category": "data-integrity",
+  "trigger": "Applying np.ptp(np.ptp(arr, axis=0)) checks whether component ranges match each other, not zero.",
+  "guard_missing": "Checking np.all(ptps < eps) or np.max(ptps) < eps across all components.",
+  "root_cause": "Nesting np.ptp(np.ptp(arr, axis=0)) checks whether component ranges are equal rather than near zero.",
+  "example": "Keyframes [[0, 4], [3, 7]] have equal component ranges [3, 3], yielding nested ptp zero.",
+  "fix_example": "Check np.all(np.ptp(arr, axis=0) < eps) instead of nesting np.ptp.",
+  "trap": "Not a bug if the intent is genuinely to compare range uniformity across axes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KhronosGroup/glTF-Blender-IO",
+    "pr_number": 1467,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scurest (Apache-2.0); verbatim comment not stored. Source: https://github.com/KhronosGroup/glTF-Blender-IO/pull/1467#discussion_r709114746 at addons/io_scene_gltf2/blender/exp/gltf2_blender_gather_animation_sampler_keyframes.py:332.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

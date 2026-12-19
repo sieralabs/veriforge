@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-input-path-bypasses-sanitization",
+  "bank": "production",
+  "language": "Go",
+  "class": "secondary-input-path-bypasses-sanitization",
+  "category": "data-integrity",
+  "trigger": "Values from a secondary source are stored without primary input sanitization.",
+  "guard_missing": "Apply the same character sanitization and length limits before storing extracted values.",
+  "root_cause": "Extracted document values bypass upload sanitization and length limits, persisting malformed strings.",
+  "example": "Document-extracted names bypass sanitization, storing oversized or newline strings that break downstream endpoints.",
+  "fix_example": "Apply upload sanitization and length validation to extracted values, ignoring invalid ones.",
+  "trap": "Not a bug if extracted values are validated upstream before storage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seebom-labs/BOMHort",
+    "pr_number": 796,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by koksay (Apache-2.0); verbatim comment not stored. Source: https://github.com/seebom-labs/BOMHort/pull/796#discussion_r4903663381 at backend/cmd/parsing-worker/ownership.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

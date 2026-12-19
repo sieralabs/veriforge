@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cargo-build-omits-rerun-if-changed",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cargo-build-omits-rerun-if-changed",
+  "category": "data-integrity",
+  "trigger": "A Cargo build script reads repository state without emitting rerun-if-changed directives.",
+  "guard_missing": "No cargo:rerun-if-changed directive tracks the git HEAD or ref files.",
+  "root_cause": "Cargo build script reads git HEAD without emitting rerun-if-changed directives, embedding stale commit hashes.",
+  "example": "Running git rev-parse in build.rs without rerun directives embeds stale commit hashes after checkout.",
+  "fix_example": "Emit cargo:rerun-if-changed for .git/HEAD and the current ref when a .git directory exists.",
+  "trap": "When the build script intentionally runs only once or has no external inputs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arcjet/gravity",
+    "pr_number": 154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arcjet/gravity/pull/154#discussion_r2777510992 at cmd/gravity/build.rs:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

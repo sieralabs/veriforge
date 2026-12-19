@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inclusive-range-check-allows-zero-divisor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inclusive-range-check-allows-zero-divisor",
+  "category": "api-contract",
+  "trigger": "Range validation uses an inclusive lower bound of zero before dividing by that value",
+  "guard_missing": "Exclude zero from the valid range when the parameter is used as a divisor",
+  "root_cause": "Inclusive lower-bound range validation allows zero, causing division by zero when the value is used as a divisor.",
+  "example": "Checking 0 <= p <= 1 allows p=0, causing division by zero in 1 / p",
+  "fix_example": "Exclude zero and NaN from the valid range when the parameter is used as a divisor.",
+  "trap": "Not a bug if zero is handled by an early return before division.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "t28hub/auto-palette",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/t28hub/auto-palette/pull/253#discussion_r2899851481 at crates/auto-palette/src/segmentation/fastdbscan/algorithm.rs:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-malformed-response-cached-as-not-found",
+  "bank": "production",
+  "language": "Rust",
+  "class": "malformed-response-cached-as-not-found",
+  "category": "data-integrity",
+  "trigger": "Validation failure on a 200 response is wrapped in the same negative-cache variant as 404",
+  "guard_missing": "Return a transient error variant on invalid payloads and reserve negative caching for 404",
+  "root_cause": "Invalid 200 response mapping returns None and gets wrapped in the negative-cache variant reserved for 404.",
+  "example": "An empty identifier in an upstream 200 response is cached as unknown for an hour",
+  "fix_example": "Return Unavailable when response mapping returns None, reserving Answered(None) strictly for 404 responses.",
+  "trap": "Malformed upstream responses are permanent and should be negatively cached.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "juspay/decision-engine",
+    "pr_number": 595,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/juspay/decision-engine/pull/595#discussion_r4838165926 at src/types/card/card_info_api.rs:282.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

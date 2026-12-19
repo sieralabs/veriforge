@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refresh-error-overwrites-known-revoked-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "refresh-error-overwrites-known-revoked-state",
+  "category": "data-integrity",
+  "trigger": "A background refresh fails with a transient error and resets state to unknown",
+  "guard_missing": "Refresh error handling does not preserve a previously known negative status",
+  "root_cause": "A transient refresh error overwrites a previously known revoked status with unknown and deletes the cache entry.",
+  "example": "An RPC timeout on focus refresh replaces REVOKED with UNKNOWN and enables actions",
+  "fix_example": "When refreshing and the new result is unknown, preserve the previous known status.",
+  "trap": "Not a bug when failing open on transient errors is explicitly required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "decentraland/marketplace",
+    "pr_number": 2752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by decentraland-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/decentraland/marketplace/pull/2752#discussion_r4732680773 at webapp/src/modules/order/hooks.ts:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

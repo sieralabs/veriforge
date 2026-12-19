@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quoting-syntax-counted-in-identifier-length",
+  "bank": "production",
+  "language": "Python",
+  "class": "quoting-syntax-counted-in-identifier-length",
+  "category": "api-contract",
+  "trigger": "Wrapping an identifier in quotes before length validation",
+  "guard_missing": "Strip or exclude quoting delimiters before checking maximum identifier length",
+  "root_cause": "Wrapping an identifier in backticks before validation counts two delimiter characters toward the 255-character limit.",
+  "example": "Backticks added around a 255-char identifier push its length to 257 and fail validation.",
+  "fix_example": "Strip or exclude surrounding quoting delimiters before validating maximum logical identifier length.",
+  "trap": "When the target system limits raw wire bytes including quotes rather than logical identifier length",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "databricks/dbt-databricks",
+    "pr_number": 1732,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sd-db (Apache-2.0); verbatim comment not stored. Source: https://github.com/databricks/dbt-databricks/pull/1732#discussion_r4348158671 at dbt/adapters/databricks/relation.py:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

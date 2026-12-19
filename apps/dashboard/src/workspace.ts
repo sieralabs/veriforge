@@ -11,6 +11,7 @@ import {
   type OpenReviewMode,
   type OpenReviewResult,
 } from './open-review'
+import { markOnboardingMilestone } from './onboarding'
 import { sessionReviewFromOpenResult, upsertSessionReview } from './session-reviews'
 import {
   buildOsvAdvisoryUrl,
@@ -25,11 +26,8 @@ import {
   filterFindingsBySource,
   FINDING_SOURCE_FILTERS,
   installWorkbenchStyle,
-  QUICK_START_CARDS,
   STARTER_SNIPPETS,
-  WORKBENCH_TABS,
   type FindingSourceFilter,
-  type QuickStartId,
   type WorkbenchTab,
 } from './workspace-workbench'
 
@@ -240,7 +238,7 @@ function sanitizeCoverage(raw: unknown): OpenReviewResult['coverage'] {
     chunks_failed: finiteOrZero(cov.chunks_failed),
     files_total: finiteOrZero(cov.files_total),
     files_reviewed: finiteOrZero(cov.files_reviewed),
-    complete: Boolean(cov.complete),
+    complete: cov.complete === true,
     failed_chunks: failedChunks,
     ...(citationsVerified !== undefined ? { citations_verified: citationsVerified } : {}),
     ...(citationsDropped !== undefined ? { citations_dropped: citationsDropped } : {}),
@@ -1015,10 +1013,506 @@ function safeReportFilename(jobId: string): string {
 
 export type WorkspaceFocus = 'all' | 'verify' | 'secure'
 
+export type DeepScanSeverity = 'critical' | 'high' | 'medium' | 'low'
+export type DeepScanStatus = 'open' | 'in_progress' | 'resolved' | 'dismissed'
+
+export type DeepScanFindingRow = Readonly<{
+  id: string
+  title: string
+  category: string
+  cwe?: string
+  status: DeepScanStatus
+  ageIso?: string
+  repository: string
+  location?: string
+  impact: string
+  severity: DeepScanSeverity
+  source: 'triage' | 'session-review' | 'session-security'
+  evidence?: string
+  remediation?: string
+  advisoryId?: string
+  pullRequestUrl?: string
+  jobId?: string
+}>
+
 export type MountWorkspaceOptions = Readonly<{
   focus?: WorkspaceFocus
   onNavigate?: (path: string) => void
+  fetchImpl?: typeof fetch
 }>
+
+const DEEP_SCAN_SEVERITY_LABELS: Record<DeepScanSeverity, string> = {
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+}
+
+const DEEP_SCAN_SEVERITY_BARS: Record<DeepScanSeverity, number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+}
+
+const DEEP_SCAN_SEVERITY_RANK: Record<DeepScanSeverity, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
+
+const DEEP_SCAN_STATUS_LABELS: Record<DeepScanStatus, string> = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  resolved: 'Resolved',
+  dismissed: 'Dismissed',
+}
+
+const DEEP_SCAN_STATUS_ORDER: Record<DeepScanStatus, number> = {
+  open: 0,
+  in_progress: 1,
+  resolved: 2,
+  dismissed: 3,
+}
+
+const VALID_DEEP_SCAN_STATUSES = new Set<string>(['open', 'in_progress', 'resolved', 'dismissed'])
+const EXPLICIT_CWE_PATTERN = /\b(CWE-\d{1,5})\b/i
+
+type SecurityMetaRule = Readonly<{
+  pattern: RegExp
+  category: string
+  cwe: string
+  defaultImpact: string
+}>
+
+const SECURITY_META_RULES: readonly SecurityMetaRule[] = [
+  {
+    pattern: /\b(sql\s*injection|sqli|unsanitized\s+sql|query\s+concatenation)\b/i,
+    category: 'SQL Injection',
+    cwe: 'CWE-89',
+    defaultImpact: 'Allows arbitrary database read or modification via unsanitized query input.',
+  },
+  {
+    pattern: /\b(path\s*traversal|directory\s*traversal|dot-dot|filepath\.join|\.\.\/)\b/i,
+    category: 'Path Traversal',
+    cwe: 'CWE-22',
+    defaultImpact: 'Allows reading or overwriting files outside the intended root directory.',
+  },
+  {
+    pattern: /\b(command\s*injection|os\s*command|shell\s*exec|execsync|child_process|subprocess|popen)\b/i,
+    category: 'Command Injection',
+    cwe: 'CWE-78',
+    defaultImpact: 'Enables arbitrary OS command execution in the server runtime.',
+  },
+  {
+    pattern: /\b(xss|cross-site\s*scripting|innerhtml|dangerouslysetinnerhtml|dom\s*injection)\b/i,
+    category: 'Cross-Site Scripting',
+    cwe: 'CWE-79',
+    defaultImpact: 'Allows attacker-controlled script execution inside user browser sessions.',
+  },
+  {
+    pattern: /\b(hardcoded\s*(secret|password|key|token|credential)|secret\s*leak|api\s*key\s*exposed|private\s*key)\b/i,
+    category: 'Hardcoded Secret',
+    cwe: 'CWE-798',
+    defaultImpact: 'Exposes static credentials that grant unauthorized system or API access.',
+  },
+  {
+    pattern: /\b(ssrf|server-side\s*request\s*forgery|metadata\s*endpoint)\b/i,
+    category: 'SSRF',
+    cwe: 'CWE-918',
+    defaultImpact: 'Allows pivoting outbound server requests to internal services or metadata hosts.',
+  },
+  {
+    pattern: /\b(prototype\s*pollution|__proto__|constructor\.prototype)\b/i,
+    category: 'Prototype Pollution',
+    cwe: 'CWE-1321',
+    defaultImpact: 'Allows mutating object prototypes to bypass security guards or corrupt runtime state.',
+  },
+  {
+    pattern: /\b(auth(?:entication|orization)?\s*bypass|idor|broken\s*access|privilege\s*escalation|csrf|jwt\s*(?:none|bypass|verify)|missing\s*auth)\b/i,
+    category: 'Access Control',
+    cwe: 'CWE-287',
+    defaultImpact: 'Permits unauthorized access or privilege escalation across tenant boundaries.',
+  },
+  {
+    pattern: /\b(code\s*injection|eval\s*\(|new\s+function|deserialization|pickle\.loads|yaml\.load)\b/i,
+    category: 'Code Injection',
+    cwe: 'CWE-94',
+    defaultImpact: 'Allows untrusted input to execute arbitrary code inside the application.',
+  },
+  {
+    pattern: /\b(open\s*redirect|unvalidated\s*redirect)\b/i,
+    category: 'Open Redirect',
+    cwe: 'CWE-601',
+    defaultImpact: 'Redirects authenticated users to attacker-controlled phishing destinations.',
+  },
+  {
+    pattern: /\b(weak\s*(crypto|hash|cipher)|md5|sha-?1|math\.random|insecure\s*random|tls\s*verify)\b/i,
+    category: 'Weak Cryptography',
+    cwe: 'CWE-327',
+    defaultImpact: 'Weakens confidentiality or integrity guarantees against practical attacks.',
+  },
+  {
+    pattern: /\b(redos|catastrophic\s*backtracking|regex\s*dos)\b/i,
+    category: 'ReDoS',
+    cwe: 'CWE-1333',
+    defaultImpact: 'Allows crafted inputs to stall event loops and cause denial of service.',
+  },
+  {
+    pattern: /\b(cve-\d|ghsa-|osv|vulnerable\s*(package|dependency)|supply\s*chain|dependency)\b/i,
+    category: 'Supply Chain',
+    cwe: 'CWE-1395',
+    defaultImpact: 'Inherits a known vulnerability from a third-party dependency version.',
+  },
+  {
+    pattern: /\b(information\s*(exposure|disclosure|leak)|sensitive\s*data|pii|stack\s*trace|data\s*exposure|leak)\b/i,
+    category: 'Data Exposure',
+    cwe: 'CWE-200',
+    defaultImpact: 'Exposes sensitive internal state, secrets, or user data to unauthorized callers.',
+  },
+]
+
+export function normalizeDeepScanSeverity(raw: unknown): DeepScanSeverity {
+  const label = safeSeverityLabel(raw)
+  if (label === 'critical' || label === 'high' || label === 'medium' || label === 'low') {
+    return label
+  }
+  return 'low'
+}
+
+export function inferDeepScanMeta(input: {
+  title: string
+  notes?: string
+  evidence?: string
+  ruleId?: string
+  advisoryId?: string
+  source?: string
+}): Readonly<{ category: string; cwe?: string; defaultImpact: string }> {
+  const combined = [input.title, input.notes, input.evidence, input.ruleId, input.advisoryId]
+    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+    .join(' ')
+
+  const explicitMatch = EXPLICIT_CWE_PATTERN.exec(combined)
+  const explicitCwe = explicitMatch ? explicitMatch[1]!.toUpperCase() : undefined
+
+  for (const rule of SECURITY_META_RULES) {
+    if (rule.pattern.test(combined)) {
+      return {
+        category: rule.category,
+        cwe: explicitCwe ?? rule.cwe,
+        defaultImpact: rule.defaultImpact,
+      }
+    }
+  }
+
+  if (input.source === 'dependency' || input.advisoryId) {
+    return {
+      category: 'Supply Chain',
+      cwe: explicitCwe ?? 'CWE-1395',
+      defaultImpact: 'Inherits a known vulnerability from a third-party dependency version.',
+    }
+  }
+
+  return {
+    category: 'Security Risk',
+    ...(explicitCwe ? { cwe: explicitCwe } : {}),
+    defaultImpact: 'Potential security weakness requiring verification and remediation.',
+  }
+}
+
+export function formatRelativeAge(iso: string | undefined, nowMs: number = Date.now()): string {
+  if (!iso) return '—'
+  const parsedMs = Date.parse(iso)
+  if (!Number.isFinite(parsedMs)) return '—'
+  const diffSec = Math.max(0, Math.floor((nowMs - parsedMs) / 1000))
+  if (diffSec < 60) return 'Just now'
+  const diffMin = Math.floor(diffSec / 60)
+  if (diffMin < 60) return `${diffMin}m ago`
+  const diffHours = Math.floor(diffMin / 60)
+  if (diffHours < 24) return `${diffHours}h ago`
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return `${diffDays}d ago`
+  if (diffDays < 365) return `${Math.min(11, Math.floor(diffDays / 30))}mo ago`
+  const diffYears = Math.max(1, Math.floor(diffDays / 365))
+  return `${diffYears}y ago`
+}
+
+function conciseImpactLine(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback
+  const firstLine = raw
+    .split(/[\r\n]+/)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0)
+  if (!firstLine) return fallback
+  const chars = Array.from(firstLine)
+  return chars.length > 180 ? `${chars.slice(0, 179).join('')}…` : firstLine
+}
+
+function isSafeHttpsGitHubUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('https://github.com/')) return false
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' && parsed.hostname === 'github.com'
+  } catch {
+    return false
+  }
+}
+
+export function parseDeepScanTriageRows(payload: unknown): DeepScanFindingRow[] {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return []
+  const record = payload as Record<string, unknown>
+  if (!Array.isArray(record.items)) return []
+
+  const rows: DeepScanFindingRow[] = []
+  for (const rawItem of record.items) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue
+    const item = rawItem as Record<string, unknown>
+    const id = optionalTrimmedString(item.id)
+    const title = optionalTrimmedString(item.title)
+    if (!id || !title) continue
+
+    const repository = optionalTrimmedString(item.repository) ?? 'Workspace'
+    const rawStatus = optionalTrimmedString(item.status)?.toLowerCase() ?? 'open'
+    const status: DeepScanStatus = VALID_DEEP_SCAN_STATUSES.has(rawStatus)
+      ? (rawStatus as DeepScanStatus)
+      : 'open'
+    const notes = optionalTrimmedString(item.notes)
+    const pullRequest = optionalTrimmedString(item.pull_request)
+    const pullRequestUrl = isSafeHttpsGitHubUrl(item.pull_request_url)
+      ? item.pull_request_url.trim()
+      : undefined
+    const jobId = optionalTrimmedString(item.job_id)
+    const ageIso = optionalTrimmedString(item.updated_at) ?? optionalTrimmedString(item.created_at)
+    const severity = normalizeDeepScanSeverity(item.severity)
+    const meta = inferDeepScanMeta({ title, notes })
+
+    rows.push({
+      id,
+      title,
+      category: meta.category,
+      ...(meta.cwe ? { cwe: meta.cwe } : {}),
+      status,
+      ...(ageIso ? { ageIso } : {}),
+      repository,
+      ...(pullRequest ? { location: pullRequest } : {}),
+      impact: conciseImpactLine(notes, meta.defaultImpact),
+      severity,
+      source: 'triage',
+      ...(notes ? { evidence: notes } : {}),
+      ...(pullRequestUrl ? { pullRequestUrl } : {}),
+      ...(jobId ? { jobId } : {}),
+    })
+  }
+  return rows
+}
+
+export function parseConnectedRepositories(payload: unknown): string[] {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return []
+  const record = payload as Record<string, unknown>
+  if (!Array.isArray(record.repositories)) return []
+  const repos = new Set<string>()
+  for (const entry of record.repositories) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const fullName = optionalTrimmedString((entry as Record<string, unknown>).full_name)
+    if (fullName) repos.add(fullName)
+  }
+  return Array.from(repos).sort((a, b) => a.localeCompare(b))
+}
+
+export function deepScanRowsFromWorkspaceFindings(
+  findings: readonly WorkspaceFinding[],
+  source: 'session-review' | 'session-security',
+  repository: string,
+  nowIso: string = new Date().toISOString(),
+): DeepScanFindingRow[] {
+  const repoLabel = optionalTrimmedString(repository) ?? 'Local snippet'
+  return findings.map((finding, index) => {
+    const title = safeFindingTitle(finding.title)
+    const sec = isSecurityFinding(finding) ? finding : undefined
+    const meta = inferDeepScanMeta({
+      title,
+      evidence: finding.evidence,
+      notes: sec?.remediation,
+      ruleId: sec?.ruleId,
+      advisoryId: sec?.vulnerabilityId,
+      source: sec?.source,
+    })
+    const location = formatFindingLocation(finding)
+    return {
+      id: `${source}:${index}:${title}:${location}`,
+      title,
+      category: meta.category,
+      ...(meta.cwe ? { cwe: meta.cwe } : {}),
+      status: 'open',
+      ageIso: nowIso,
+      repository: repoLabel,
+      ...(location !== 'Location not reported' ? { location } : {}),
+      impact: conciseImpactLine(sec?.remediation ?? finding.evidence, meta.defaultImpact),
+      severity: normalizeDeepScanSeverity(finding.severity),
+      source,
+      ...(optionalTrimmedString(finding.evidence) ? { evidence: finding.evidence } : {}),
+      ...(sec?.remediation ? { remediation: sec.remediation } : {}),
+      ...(sec?.vulnerabilityId ? { advisoryId: sec.vulnerabilityId } : {}),
+    }
+  })
+}
+
+export function filterDeepScanRows(
+  rows: readonly DeepScanFindingRow[],
+  repoFilter: string,
+  searchQuery: string,
+): DeepScanFindingRow[] {
+  const repo = repoFilter.trim().toLowerCase()
+  const query = searchQuery.trim().toLowerCase()
+
+  const filtered = rows.filter((row) => {
+    if (repo && row.repository.toLowerCase() !== repo) return false
+    if (!query) return true
+    const haystack = [
+      row.title,
+      row.category,
+      row.cwe ?? '',
+      row.repository,
+      row.location ?? '',
+      row.impact,
+      DEEP_SCAN_STATUS_LABELS[row.status],
+      row.advisoryId ?? '',
+    ]
+      .join(' ')
+      .toLowerCase()
+    return haystack.includes(query)
+  })
+
+  return filtered.sort((a, b) => {
+    const statusDiff = DEEP_SCAN_STATUS_ORDER[a.status] - DEEP_SCAN_STATUS_ORDER[b.status]
+    if (statusDiff !== 0) return statusDiff
+    const sevDiff = DEEP_SCAN_SEVERITY_RANK[a.severity] - DEEP_SCAN_SEVERITY_RANK[b.severity]
+    if (sevDiff !== 0) return sevDiff
+    const aMs = a.ageIso ? Date.parse(a.ageIso) : 0
+    const bMs = b.ageIso ? Date.parse(b.ageIso) : 0
+    if (Number.isFinite(aMs) && Number.isFinite(bMs) && bMs !== aMs) {
+      return bMs - aMs
+    }
+    return a.title.localeCompare(b.title)
+  })
+}
+
+export function buildDeepScanFixPrompt(row: DeepScanFindingRow): string {
+  const locationParts = [row.repository, row.location].filter(Boolean).join(' · ')
+  const extraEvidence = [
+    row.cwe ? `CWE: ${row.cwe} (${row.category})` : `Category: ${row.category}`,
+    `Impact: ${row.impact}`,
+    row.evidence ? `\n${row.evidence}` : '',
+    row.remediation ? `\nSuggested remediation: ${row.remediation}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  return buildFixPrompt(
+    {
+      severity: row.severity,
+      title: row.title,
+      file: locationParts || undefined,
+      evidence: extraEvidence,
+    },
+    row.repository,
+  )
+}
+
+function buildDeepScanSeverityMeter(severity: DeepScanSeverity): HTMLElement {
+  const meter = el('span', undefined, `vf-ds-sev-meter is-${severity}`)
+  meter.dataset.severity = severity
+  meter.setAttribute('aria-label', `Severity: ${DEEP_SCAN_SEVERITY_LABELS[severity]}`)
+  const bars = el('span', undefined, 'vf-ds-sev-bars')
+  bars.setAttribute('aria-hidden', 'true')
+  const filled = DEEP_SCAN_SEVERITY_BARS[severity]
+  for (let i = 0; i < 4; i += 1) {
+    bars.append(el('span', undefined, i < filled ? 'vf-ds-sev-bar is-filled' : 'vf-ds-sev-bar'))
+  }
+  meter.append(bars, el('span', DEEP_SCAN_SEVERITY_LABELS[severity], 'vf-ds-sev-label'))
+  return meter
+}
+
+const WORKSPACE_TABS: ReadonlyArray<{ id: WorkbenchTab; label: string; description: string }> = [
+  {
+    id: 'agent',
+    label: 'Coding Agent',
+    description: 'Multi-file project editor, AI edits with diff preview, and Isolated Sandbox',
+  },
+  {
+    id: 'verify',
+    label: 'Verify Code',
+    description: 'Line-verified code and diff review with coverage summary and report export',
+  },
+  {
+    id: 'secure',
+    label: 'Deep Scan',
+    description: 'Dependency Advisories, static runtime rules, and Security Scan',
+  },
+]
+
+const SOURCE_FILTER_LABELS: Record<FindingSourceFilter, string> = {
+  all: 'All',
+  'review-core': 'Security Scan',
+  dependency: 'Dependency Advisories',
+  runtime: 'Runtime',
+}
+
+function walkSubtree(root: unknown, visit: (node: HTMLElement) => void): void {
+  if (!root || typeof root !== 'object') return
+  const stack: unknown[] = [root]
+  while (stack.length > 0) {
+    const current = stack.pop()
+    if (!current || typeof current !== 'object') continue
+    const node = current as HTMLElement & { children?: ArrayLike<unknown> }
+    if (typeof node.tagName === 'string') {
+      visit(node)
+    }
+    if (node.children) {
+      for (let i = node.children.length - 1; i >= 0; i -= 1) {
+        stack.push(node.children[i])
+      }
+    }
+  }
+}
+
+function sanitizeCodingAgentLabels(container: HTMLElement, signal: AbortSignal): void {
+  const applyCleanCopy = (): void => {
+    let isSandboxMode = false
+    walkSubtree(container, (node) => {
+      const cls = node.className || ''
+      if (cls.includes('vf-execute-mode-btn') && node.textContent?.trim() === 'Sandbox Execute') {
+        isSandboxMode = node.getAttribute?.('aria-pressed') === 'true'
+      }
+    })
+    walkSubtree(container, (node) => {
+      const cls = node.className || ''
+      if (cls.includes('coding-disclosure-strip')) {
+        node.textContent =
+          'Files stay local to this session until you send a prompt or run in the Isolated Sandbox (10s limit, no network). Secret-like files are blocked.'
+      } else if (cls.includes('vf-execute-mode-hint')) {
+        node.textContent = isSandboxMode
+          ? 'Isolated Sandbox runs the selected Python or Node entrypoint (10s limit, no network).'
+          : 'Plan & Edit previews proposed file diffs before applying changes.'
+      } else if (cls.includes('coding-panel-title') && node.textContent?.includes('browser memory')) {
+        node.textContent = 'Project files'
+      } else if (cls.includes('coding-sub-heading') && node.textContent?.includes('E2B')) {
+        node.textContent = 'Isolated Sandbox'
+      }
+    })
+  }
+
+  applyCleanCopy()
+  container.addEventListener(
+    'click',
+    () => {
+      applyCleanCopy()
+    },
+    { signal },
+  )
+}
 
 export function mountWorkspacePage(
   root: HTMLElement,
@@ -1027,6 +1521,7 @@ export function mountWorkspacePage(
   installWorkspaceStyle()
   installWorkbenchStyle()
 
+  const mountController = new AbortController()
   const focus: WorkspaceFocus = options.focus ?? 'all'
   let activeTab: WorkbenchTab = defaultTabForFocus(focus)
   const effectiveReviewMode = (): OpenReviewMode =>
@@ -1034,28 +1529,24 @@ export function mountWorkspacePage(
 
   const main = el('div', undefined, 'shell workspace-page')
 
-  const headerCopyByFocus: Record<WorkspaceFocus, { eyebrow: string; title: string; copy: string }> = {
+  const headerCopyByFocus: Record<WorkspaceFocus, { title: string; copy: string }> = {
     all: {
-      eyebrow: 'VERIFORGE / WORKSPACE',
-      title: 'Coding Agent, Security Audit & E2B Sandbox',
-      copy: 'Switch seamlessly between the multi-file Coding Agent with isolated E2B execution, citation-verified Code & Diff Review, and OSV + runtime Security Audit. Every control runs against live Veriforge endpoints or browser engines.',
+      title: 'Coding Agent',
+      copy: 'Edit multi-file projects with diff previews and run code in an isolated sandbox.',
     },
     verify: {
-      eyebrow: 'VERIFORGE / VERIFY CODE',
-      title: 'Verify code & unified diffs',
-      copy: 'Paste source code or a unified diff to get citation-verified findings, explicit chunk and file coverage, a local fix prompt, and a downloadable Markdown report. Do not paste secrets or unauthorized code.',
+      title: 'Verify Code',
+      copy: 'Paste source code or a unified diff for line-verified findings, fix prompts, and Markdown reports.',
     },
     secure: {
-      eyebrow: 'VERIFORGE / SECURITY AUDIT',
-      title: 'Dependency audit, runtime scan & security review',
-      copy: 'Run client-side OSV.dev vulnerability checks on package.json, go.mod, Cargo.toml, or requirements.txt alongside 9 deterministic runtime security rules, or submit code for AI security-mode review (mode: security).',
+      title: 'Deep Scan',
+      copy: 'Review repository security findings, inspect severity and impact, or paste a snippet for an immediate scan.',
     },
   }
   const activeHeaderCopy = headerCopyByFocus[focus]
 
   const header = el('header', undefined, 'page-header workspace-header')
   header.append(
-    el('p', activeHeaderCopy.eyebrow),
     el('h1', activeHeaderCopy.title),
     el('p', activeHeaderCopy.copy, 'workspace-header-copy'),
   )
@@ -1069,13 +1560,13 @@ export function mountWorkspacePage(
     workbenchNotice.hidden = !message
   }
 
-  // CodeRabbit-style horizontal sub-tabs (shown on unified /workspace)
+  // Horizontal sub-tabs (shown on unified /workspace)
   const tabBar = el('div', undefined, 'vf-workbench-tabs')
   tabBar.setAttribute('role', 'tablist')
   tabBar.setAttribute('aria-label', 'Workspace mode')
   const tabButtons = new Map<WorkbenchTab, HTMLButtonElement>()
   if (focus === 'all') {
-    for (const tab of WORKBENCH_TABS) {
+    for (const tab of WORKSPACE_TABS) {
       const btn = el('button', tab.label, 'vf-workbench-tab') as HTMLButtonElement
       btn.type = 'button'
       btn.setAttribute('role', 'tab')
@@ -1090,34 +1581,6 @@ export function mountWorkspacePage(
   } else {
     tabBar.hidden = true
   }
-
-  // SecVibe-style Quick-Start Action Cards (100% wired to real Veriforge engines)
-  const quickStartGrid = el('div', undefined, 'vf-quickstart-grid')
-  quickStartGrid.setAttribute('aria-label', 'Quick start actions')
-  for (const card of QUICK_START_CARDS) {
-    const btn = el('button', undefined, 'vf-quickstart-card') as HTMLButtonElement
-    btn.type = 'button'
-    btn.dataset.quickStart = card.id
-    const top = el('div', undefined, 'vf-quickstart-top')
-    top.append(
-      el('span', card.title, 'vf-quickstart-title'),
-      el('span', card.badge, 'vf-quickstart-badge'),
-    )
-    btn.append(
-      top,
-      el('p', card.description, 'vf-quickstart-desc'),
-      el('span', `${card.actionLabel} →`, 'vf-quickstart-cta'),
-    )
-    btn.addEventListener('click', () => {
-      handleQuickStart(card.id)
-    })
-    quickStartGrid.append(btn)
-  }
-  const navRow = el('div', undefined, 'workspace-nav')
-  const prLink = el('a', 'Review a public GitHub PR (/review)', 'open-entry-link workspace-nav-link')
-  prLink.href = '/review'
-  navRow.append(prLink)
-  header.append(navRow)
 
   const grid = el('div', undefined, 'workspace-grid')
 
@@ -1138,6 +1601,16 @@ export function mountWorkspacePage(
 
   modeGroup.append(codeModeButton, diffModeButton)
 
+  const editorToolsRight = el('div', undefined, 'workspace-toolbar-right')
+
+  const sampleCodeButton = el('button', 'Sample code', 'workspace-sample-btn') as HTMLButtonElement
+  sampleCodeButton.type = 'button'
+  sampleCodeButton.dataset.sampleAction = 'security-code'
+
+  const sampleManifestButton = el('button', 'Sample manifest', 'workspace-sample-btn') as HTMLButtonElement
+  sampleManifestButton.type = 'button'
+  sampleManifestButton.dataset.sampleAction = 'dependency-manifest'
+
   const openFileButton = el('button', 'Open file', 'secondary-button workspace-compact-button') as HTMLButtonElement
   openFileButton.type = 'button'
 
@@ -1147,7 +1620,8 @@ export function mountWorkspacePage(
   hiddenFileInput.tabIndex = -1
   hiddenFileInput.setAttribute('aria-hidden', 'true')
 
-  editorTop.append(modeGroup, openFileButton, hiddenFileInput)
+  editorToolsRight.append(sampleCodeButton, sampleManifestButton, openFileButton, hiddenFileInput)
+  editorTop.append(modeGroup, editorToolsRight)
 
   const filenameRow = el('div', undefined, 'workspace-filename-row')
   const filenameLabel = el('label', 'Filename', 'workspace-field-label') as HTMLLabelElement
@@ -1164,7 +1638,7 @@ export function mountWorkspacePage(
 
   const filePrivacyNote = el(
     'p',
-    'Local files are read in your browser. Review runs send code to Veriforge; security checks inspect code locally and send only manifest package names/versions to OSV.dev.',
+    '',
     'muted workspace-privacy-note',
   )
 
@@ -1184,14 +1658,14 @@ export function mountWorkspacePage(
 
   const statusBar = el('div', undefined, 'workspace-editor-meta')
   const countMeta = el('span', `1 line · 0 / ${MAX_WORKSPACE_CHARS.toLocaleString('en-US')} chars`, 'muted')
-  statusBar.append(countMeta)
+  statusBar.append(countMeta, filePrivacyNote)
 
   const inlineError = el('p', '', 'workspace-inline-error')
   inlineError.setAttribute('role', 'alert')
   inlineError.hidden = true
 
   const actionRow = el('div', undefined, 'workspace-actions')
-  const runButton = el('button', 'Run review', 'primary-button workspace-action-button') as HTMLButtonElement
+  const runButton = el('button', 'Verify Code', 'primary-button workspace-action-button') as HTMLButtonElement
   runButton.type = 'button'
   const securityButton = el('button', 'Security checks', 'secondary-button workspace-action-button') as HTMLButtonElement
   securityButton.type = 'button'
@@ -1199,7 +1673,7 @@ export function mountWorkspacePage(
   clearButton.type = 'button'
   actionRow.append(runButton, securityButton, clearButton)
 
-  editorPanel.append(editorTop, filenameRow, filePrivacyNote, editorWrap, statusBar, inlineError, actionRow)
+  editorPanel.append(editorTop, filenameRow, editorWrap, statusBar, inlineError, actionRow)
 
   // Right pane: findings panel
   const findingsPanel = el('section', undefined, 'panel workspace-findings-panel')
@@ -1209,6 +1683,643 @@ export function mountWorkspacePage(
   let disposeCodingAgent: (() => void) | undefined
   let codingAgentBridge: CodingAgentBridge | undefined
   const codingContainer = el('div', undefined, 'workspace-coding-host')
+  const activeTimers = new Set<number>()
+  const scheduleTimer = (fn: () => void, ms: number): number => {
+    const id = window.setTimeout(() => {
+      activeTimers.delete(id)
+      fn()
+    }, ms)
+    activeTimers.add(id)
+    return id
+  }
+
+  // /secure Repository Deep Scan Findings Table state & DOM
+  let snippetWorkbenchOpen = focus !== 'secure'
+  let secureLoading = focus === 'secure'
+  let secureLoadEpoch = 0
+  let secureRepoFilter = ''
+  let secureSearchQuery = ''
+  let secureConnectedRepos: string[] = []
+  let secureTriageRows: DeepScanFindingRow[] = []
+  let secureSessionReviewRows: DeepScanFindingRow[] = []
+  let secureSessionSecurityRows: DeepScanFindingRow[] = []
+  let activeDrawerState:
+    | Readonly<{ mode: 'reproduce'; row: DeepScanFindingRow }>
+    | Readonly<{ mode: 'fix-fallback'; row: DeepScanFindingRow; promptText: string }>
+    | null = null
+  let drawerReturnFocusKey: string | undefined
+
+  let secureSection: HTMLElement | undefined
+  let secureRepoSelect: HTMLSelectElement | undefined
+  let secureSearchInput: HTMLInputElement | undefined
+  let securePasteSnippetBtn: HTMLButtonElement | undefined
+  let secureRunDeepScanBtn: HTMLButtonElement | undefined
+  let secureStatusBanner: HTMLParagraphElement | undefined
+  let secureTableBody: HTMLTableSectionElement | undefined
+  let secureDrawer: HTMLElement | undefined
+
+  const findSecureFocusTarget = (rootEl: HTMLElement | undefined, focusKey: string): HTMLElement | null => {
+    if (!rootEl || !focusKey) return null
+    let hit: HTMLElement | null = null
+    walkSubtree(rootEl, (node) => {
+      if (!hit && node.dataset?.focusKey === focusKey && !node.hidden && !(node as HTMLButtonElement).disabled) {
+        hit = node
+      }
+    })
+    return hit
+  }
+
+  const captureSecureTableFocusKey = (): string | undefined => {
+    if (typeof document === 'undefined' || !secureTableBody) return undefined
+    const active = document.activeElement as
+      | (HTMLElement & { dataset?: Record<string, string> })
+      | null
+    if (!active) return undefined
+    const isInside =
+      active === secureTableBody ||
+      (typeof secureTableBody.contains === 'function' && secureTableBody.contains(active))
+    if (!isInside) return undefined
+    return active.dataset?.focusKey?.trim() || undefined
+  }
+
+  const focusSecureTarget = (focusKey: string | undefined, fallback?: HTMLElement): void => {
+    if (focusKey) {
+      const target = findSecureFocusTarget(secureSection, focusKey)
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true })
+        return
+      }
+    }
+    const fb = fallback ?? secureSection
+    if (fb && typeof fb.focus === 'function') {
+      fb.focus({ preventScroll: true })
+    }
+  }
+
+  const getAllSecureRows = (): DeepScanFindingRow[] => [
+    ...secureSessionReviewRows,
+    ...secureSessionSecurityRows,
+    ...secureTriageRows,
+  ]
+
+  const setSecureStatus = (message: string, warn = false): void => {
+    if (secureStatusBanner) {
+      secureStatusBanner.textContent = message
+      secureStatusBanner.className = warn
+        ? 'vf-secure-status-banner is-warn'
+        : 'vf-secure-status-banner'
+      secureStatusBanner.hidden = !message
+    }
+  }
+
+  const syncSnippetWorkbenchVisibility = (): void => {
+    if (focus !== 'secure') return
+    grid.hidden = !snippetWorkbenchOpen
+    if (securePasteSnippetBtn) {
+      securePasteSnippetBtn.setAttribute('aria-expanded', String(snippetWorkbenchOpen))
+    }
+  }
+
+  const syncSecureRepoOptions = (): void => {
+    if (!secureRepoSelect) return
+    const allRepos = new Set<string>(secureConnectedRepos)
+    for (const row of getAllSecureRows()) {
+      if (row.repository && row.repository !== 'Workspace' && row.repository !== 'Local snippet') {
+        allRepos.add(row.repository)
+      }
+    }
+    const sortedRepos = Array.from(allRepos).sort((a, b) => a.localeCompare(b))
+    const allOpt = el('option', 'All repositories') as HTMLOptionElement
+    allOpt.value = ''
+    const optionsList: HTMLOptionElement[] = [allOpt]
+    for (const repo of sortedRepos) {
+      const opt = el('option', repo) as HTMLOptionElement
+      opt.value = repo
+      optionsList.push(opt)
+    }
+    if (secureRepoFilter && !sortedRepos.includes(secureRepoFilter)) {
+      secureRepoFilter = ''
+    }
+    secureRepoSelect.replaceChildren(...optionsList)
+    secureRepoSelect.value = secureRepoFilter
+  }
+
+  const renderSecureDrawer = (moveFocusIntoDrawer = false): void => {
+    if (!secureDrawer) return
+    if (!activeDrawerState) {
+      secureDrawer.hidden = true
+      secureDrawer.replaceChildren()
+      return
+    }
+    secureDrawer.hidden = false
+    const { row } = activeDrawerState
+    const head = el('div', undefined, 'vf-secure-drawer-head')
+    const headCopy = el('div')
+    const headingText =
+      activeDrawerState.mode === 'reproduce'
+        ? `Reproduce: ${row.title}`
+        : `Fix Prompt: ${row.title}`
+    headCopy.append(el('h3', headingText))
+    const metaParts = [row.repository, row.location, row.cwe, row.category].filter(Boolean)
+    headCopy.append(el('p', metaParts.join(' · '), 'vf-secure-drawer-meta'))
+
+    const closeBtn = el(
+      'button',
+      'Close',
+      'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+    ) as HTMLButtonElement
+    closeBtn.type = 'button'
+    closeBtn.dataset.action = 'close-secure-drawer'
+    closeBtn.dataset.focusKey = 'secure-drawer-close'
+    closeBtn.addEventListener('click', () => {
+      const returnKey = drawerReturnFocusKey
+      drawerReturnFocusKey = undefined
+      activeDrawerState = null
+      renderSecureDrawer(false)
+      renderSecureFindingsTable(false)
+      focusSecureTarget(returnKey, secureSection)
+    })
+    head.append(headCopy, closeBtn)
+
+    const nodes: HTMLElement[] = [head]
+    let drawerInitialFocus: HTMLElement = closeBtn
+    if (activeDrawerState.mode === 'reproduce') {
+      nodes.push(el('p', row.impact, 'vf-secure-drawer-body'))
+      if (row.evidence) {
+        const pre = el('pre', undefined, 'vf-secure-drawer-pre')
+        pre.append(el('code', row.evidence))
+        nodes.push(pre)
+      }
+      const actions = el('div', undefined, 'vf-secure-drawer-actions')
+      if (options.onNavigate) {
+        const verifyBtn = el(
+          'button',
+          'Open in Verify Code',
+          'vf-ds-btn vf-ds-btn-primary vf-secure-action-btn',
+        ) as HTMLButtonElement
+        verifyBtn.type = 'button'
+        verifyBtn.dataset.action = 'drawer-open-verify'
+        verifyBtn.addEventListener('click', () => {
+          options.onNavigate?.('/verify')
+        })
+        actions.append(verifyBtn)
+      }
+      const loadSnippetBtn = el(
+        'button',
+        'Load in snippet workbench',
+        'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+      ) as HTMLButtonElement
+      loadSnippetBtn.type = 'button'
+      loadSnippetBtn.dataset.action = 'drawer-load-snippet'
+      loadSnippetBtn.addEventListener('click', () => {
+        snippetWorkbenchOpen = true
+        syncSnippetWorkbenchVisibility()
+        const destinationCodeDraft = mode === 'code' ? textarea.value : drafts.code
+        setMode('code')
+        if (row.evidence && !destinationCodeDraft.trim()) {
+          textarea.value = row.evidence
+          drafts.code = row.evidence
+          updateEditorChrome()
+        } else if (row.evidence && destinationCodeDraft.trim()) {
+          setSecureStatus('Opened snippet workbench with your existing Code draft preserved.')
+        }
+        textarea.focus()
+      })
+      actions.append(loadSnippetBtn)
+      nodes.push(actions)
+    } else {
+      nodes.push(
+        el(
+          'p',
+          'Clipboard access was unavailable. Select and copy the AI fix prompt below, or open Coding Agent.',
+          'vf-secure-drawer-body',
+        ),
+      )
+      const promptBox = el('textarea', undefined, 'workspace-copy-textarea') as HTMLTextAreaElement
+      promptBox.readOnly = true
+      promptBox.rows = 7
+      promptBox.value = activeDrawerState.promptText
+      promptBox.setAttribute('aria-label', 'Deep scan fix prompt')
+      nodes.push(promptBox)
+      drawerInitialFocus = promptBox
+
+      if (options.onNavigate) {
+        const actions = el('div', undefined, 'vf-secure-drawer-actions')
+        const openAgentBtn = el(
+          'button',
+          'Open in Coding Agent',
+          'vf-ds-btn vf-ds-btn-primary vf-secure-action-btn',
+        ) as HTMLButtonElement
+        openAgentBtn.type = 'button'
+        openAgentBtn.dataset.action = 'drawer-open-workspace'
+        openAgentBtn.addEventListener('click', () => {
+          options.onNavigate?.('/workspace')
+        })
+        actions.append(openAgentBtn)
+        nodes.push(actions)
+      }
+    }
+
+    secureDrawer.replaceChildren(...nodes)
+    if (moveFocusIntoDrawer && typeof drawerInitialFocus.focus === 'function') {
+      drawerInitialFocus.focus({ preventScroll: true })
+    }
+  }
+
+  const renderSecureFindingsTable = (preserveTableFocus = true): void => {
+    if (!secureTableBody) return
+    const previousFocusKey = preserveTableFocus ? captureSecureTableFocusKey() : undefined
+    const allRows = getAllSecureRows()
+    const visibleRows = filterDeepScanRows(allRows, secureRepoFilter, secureSearchQuery)
+
+    if (secureLoading && allRows.length === 0) {
+      const tr = el('tr')
+      const td = el('td', undefined, 'vf-secure-empty-cell') as HTMLTableCellElement
+      td.colSpan = 4
+      td.setAttribute('colspan', '4')
+      const box = el('div', undefined, 'vf-secure-empty-box')
+      box.append(el('p', 'Loading deep scan findings…'))
+      td.append(box)
+      tr.append(td)
+      secureTableBody.replaceChildren(tr)
+      return
+    }
+
+    if (visibleRows.length === 0) {
+      const tr = el('tr')
+      const td = el('td', undefined, 'vf-secure-empty-cell') as HTMLTableCellElement
+      td.colSpan = 4
+      td.setAttribute('colspan', '4')
+      const box = el('div', undefined, 'vf-secure-empty-box')
+      if (allRows.length > 0 && (secureRepoFilter || secureSearchQuery.trim())) {
+        box.append(
+          el('h3', 'No findings match the current filters'),
+          el('p', 'Adjust the repository selector or search query to view all deep scan findings.'),
+        )
+        const clearFilterBtn = el(
+          'button',
+          'Clear filters',
+          'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+        ) as HTMLButtonElement
+        clearFilterBtn.type = 'button'
+        clearFilterBtn.dataset.action = 'clear-secure-filters'
+        clearFilterBtn.dataset.focusKey = 'secure-clear-filters'
+        clearFilterBtn.addEventListener('click', () => {
+          secureRepoFilter = ''
+          secureSearchQuery = ''
+          if (secureRepoSelect) secureRepoSelect.value = ''
+          if (secureSearchInput) secureSearchInput.value = ''
+          renderSecureFindingsTable(false)
+          focusSecureTarget(undefined, secureSearchInput ?? secureRepoSelect ?? secureSection)
+        })
+        box.append(clearFilterBtn)
+      } else {
+        box.append(
+          el('h3', 'No deep scan findings yet'),
+          el(
+            'p',
+            'Paste a source file or dependency manifest for an immediate deep scan, or connect repositories to surface findings here.',
+          ),
+        )
+        const openSnippetBtn = el(
+          'button',
+          'Paste snippet',
+          'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+        ) as HTMLButtonElement
+        openSnippetBtn.type = 'button'
+        openSnippetBtn.dataset.action = 'empty-open-snippet'
+        openSnippetBtn.dataset.focusKey = 'secure-empty-open-snippet'
+        openSnippetBtn.addEventListener('click', () => {
+          snippetWorkbenchOpen = true
+          syncSnippetWorkbenchVisibility()
+          textarea.focus()
+        })
+        box.append(openSnippetBtn)
+      }
+      td.append(box)
+      tr.append(td)
+      secureTableBody.replaceChildren(tr)
+      if (previousFocusKey) {
+        focusSecureTarget(previousFocusKey, secureSection)
+      }
+      return
+    }
+
+    const rowNodes = visibleRows.map((row) => {
+      const tr = el('tr')
+      tr.dataset.findingId = row.id
+      tr.dataset.severity = row.severity
+      tr.dataset.status = row.status
+
+      // Col 1: Finding (Title + Category + CWE badge + Repo + Status pill + Relative age)
+      const findingTd = el('td')
+      const findingCell = el('div', undefined, 'vf-secure-finding-cell')
+      findingCell.append(el('span', row.title, 'vf-secure-finding-title'))
+
+      const meta = el('div', undefined, 'vf-secure-finding-meta')
+      meta.append(el('span', row.category, 'vf-secure-finding-category'))
+      if (row.cwe) {
+        meta.append(el('span', row.cwe, 'vf-secure-cwe-badge'))
+      }
+      meta.append(el('span', row.repository, 'vf-secure-finding-repo'))
+      const statusClass =
+        row.status === 'in_progress' ? 'is-in-progress' : `is-${row.status}`
+      meta.append(
+        el('span', DEEP_SCAN_STATUS_LABELS[row.status], `vf-secure-status-pill ${statusClass}`),
+      )
+      const ageEl = el('time', formatRelativeAge(row.ageIso), 'vf-secure-age')
+      if (row.ageIso) {
+        ageEl.setAttribute('datetime', row.ageIso)
+      }
+      meta.append(ageEl)
+      findingCell.append(meta)
+      findingTd.append(findingCell)
+
+      // Col 2: Impact
+      const impactTd = el('td', undefined, 'vf-secure-impact-cell')
+      const impactSpan = el('span', row.impact, 'vf-secure-impact-text')
+      impactSpan.title = row.impact
+      impactTd.append(impactSpan)
+
+      // Col 3: Severity (4-bar .vf-ds-sev-meter)
+      const sevTd = el('td', undefined, 'vf-secure-severity-cell')
+      sevTd.append(buildDeepScanSeverityMeter(row.severity))
+
+      // Col 4: Actions (▷ Reproduce & ✦ Fix)
+      const actionsTd = el('td', undefined, 'vf-secure-actions-col')
+      const actionsGroup = el('div', undefined, 'vf-secure-actions-group')
+
+      const isReproducing =
+        activeDrawerState?.mode === 'reproduce' && activeDrawerState.row.id === row.id
+      const reproduceFocusKey = `secure-reproduce:${row.id}`
+      const reproduceBtn = el(
+        'button',
+        '▷ Reproduce',
+        'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+      ) as HTMLButtonElement
+      reproduceBtn.type = 'button'
+      reproduceBtn.dataset.action = 'reproduce-finding'
+      reproduceBtn.dataset.findingId = row.id
+      reproduceBtn.dataset.focusKey = reproduceFocusKey
+      reproduceBtn.setAttribute('aria-expanded', String(isReproducing))
+      reproduceBtn.addEventListener('click', () => {
+        if (activeDrawerState?.mode === 'reproduce' && activeDrawerState.row.id === row.id) {
+          drawerReturnFocusKey = undefined
+          activeDrawerState = null
+          renderSecureDrawer(false)
+          renderSecureFindingsTable(false)
+          focusSecureTarget(reproduceFocusKey, secureSection)
+        } else {
+          drawerReturnFocusKey = reproduceFocusKey
+          activeDrawerState = { mode: 'reproduce', row }
+          renderSecureFindingsTable(false)
+          renderSecureDrawer(true)
+        }
+      })
+
+      const fixFocusKey = `secure-fix:${row.id}`
+      const fixBtn = el(
+        'button',
+        '✦ Fix',
+        'vf-ds-btn vf-ds-btn-outline vf-secure-action-btn',
+      ) as HTMLButtonElement
+      fixBtn.type = 'button'
+      fixBtn.dataset.action = 'fix-finding'
+      fixBtn.dataset.findingId = row.id
+      fixBtn.dataset.focusKey = fixFocusKey
+      fixBtn.addEventListener('click', () => {
+        const promptText = buildDeepScanFixPrompt(row)
+        const openFallbackDrawer = (): void => {
+          drawerReturnFocusKey = fixFocusKey
+          activeDrawerState = { mode: 'fix-fallback', row, promptText }
+          renderSecureFindingsTable(false)
+          renderSecureDrawer(true)
+        }
+        const clip = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+        if (!clip || typeof clip.writeText !== 'function') {
+          openFallbackDrawer()
+          return
+        }
+        void clip
+          .writeText(promptText)
+          .then(() => {
+            if (mountController.signal.aborted) return
+            fixBtn.textContent = '✓ Copied'
+            setSecureStatus(`Copied AI fix prompt for "${row.title}" to clipboard.`)
+            scheduleTimer(() => {
+              if (!mountController.signal.aborted) {
+                fixBtn.textContent = '✦ Fix'
+              }
+            }, 2000)
+          })
+          .catch(() => {
+            if (!mountController.signal.aborted) {
+              openFallbackDrawer()
+            }
+          })
+      })
+
+      actionsGroup.append(reproduceBtn, fixBtn)
+      actionsTd.append(actionsGroup)
+
+      tr.append(findingTd, impactTd, sevTd, actionsTd)
+      return tr
+    })
+
+    secureTableBody.replaceChildren(...rowNodes)
+    if (previousFocusKey) {
+      focusSecureTarget(previousFocusKey, secureSection)
+    }
+  }
+
+  const loadSecureFindingsData = async (isManualRefresh = false): Promise<void> => {
+    if (focus !== 'secure' || mountController.signal.aborted) return
+    const fetchFn =
+      options.fetchImpl ??
+      (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : undefined)
+    if (!fetchFn) {
+      secureLoading = false
+      renderSecureFindingsTable()
+      return
+    }
+
+    const epoch = ++secureLoadEpoch
+    secureLoading = true
+    if (isManualRefresh) {
+      setSecureStatus(
+        secureRepoFilter
+          ? `Refreshing deep scan findings for ${secureRepoFilter}…`
+          : 'Refreshing deep scan findings…',
+      )
+    }
+    renderSecureFindingsTable()
+
+    const fetchJsonQuiet = async (url: string): Promise<{ ok: boolean; status: number; data: unknown }> => {
+      try {
+        const res = await fetchFn(url, {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+          signal: mountController.signal,
+        })
+        const data = await readJson(res)
+        return { ok: res.ok, status: res.status, data }
+      } catch {
+        return { ok: false, status: 0, data: null }
+      }
+    }
+
+    const [triageRes, dashRes] = await Promise.all([
+      fetchJsonQuiet('/v1/me/triage'),
+      fetchJsonQuiet('/v1/me/dashboard'),
+    ])
+
+    if (mountController.signal.aborted || epoch !== secureLoadEpoch) return
+    secureLoading = false
+
+    if (dashRes.ok) {
+      secureConnectedRepos = parseConnectedRepositories(dashRes.data)
+    }
+    if (triageRes.ok) {
+      secureTriageRows = parseDeepScanTriageRows(triageRes.data)
+      if (isManualRefresh) {
+        setSecureStatus(
+          secureRepoFilter
+            ? `Findings refreshed for ${secureRepoFilter}. Paste a snippet below to run an immediate ad-hoc deep scan.`
+            : 'Deep scan findings refreshed. Paste a snippet below to run an immediate ad-hoc deep scan.',
+        )
+      } else {
+        setSecureStatus('')
+      }
+    } else if (triageRes.status !== 401 && triageRes.status !== 403) {
+      setSecureStatus(
+        triageRes.status >= 400
+          ? `Could not load workspace findings (HTTP ${triageRes.status}). Use the inline snippet workbench below to run a local Deep Scan.`
+          : 'Could not reach Veriforge to load workspace findings. Use the inline snippet workbench below to run a local Deep Scan.',
+        true,
+      )
+    } else if (isManualRefresh) {
+      setSecureStatus(
+        'Could not refresh workspace findings. Use the inline snippet workbench below to run a local Deep Scan.',
+        true,
+      )
+    }
+
+    syncSecureRepoOptions()
+    renderSecureFindingsTable()
+  }
+
+  if (focus === 'secure') {
+    secureSection = el('section', undefined, 'vf-secure-section')
+    secureSection.dataset.role = 'secure-findings-section'
+    secureSection.tabIndex = -1
+    secureSection.setAttribute('tabindex', '-1')
+
+    const toolbar = el('div', undefined, 'vf-ds-toolbar vf-secure-toolbar')
+    toolbar.dataset.role = 'secure-toolbar'
+
+    const leftControls = el('div', undefined, 'vf-secure-toolbar-left')
+    secureRepoSelect = el('select', undefined, 'vf-select vf-secure-repo-select') as HTMLSelectElement
+    secureRepoSelect.dataset.role = 'secure-repo-select'
+    secureRepoSelect.setAttribute('aria-label', 'Filter by repository')
+    const defaultRepoOpt = el('option', 'All repositories') as HTMLOptionElement
+    defaultRepoOpt.value = ''
+    secureRepoSelect.append(defaultRepoOpt)
+    secureRepoSelect.addEventListener('change', () => {
+      secureRepoFilter = secureRepoSelect?.value ?? ''
+      renderSecureFindingsTable()
+    })
+
+    secureSearchInput = el('input', undefined, 'vf-input vf-secure-search-input') as HTMLInputElement
+    secureSearchInput.type = 'search'
+    secureSearchInput.placeholder = 'Search findings, CWE, or repo…'
+    secureSearchInput.dataset.role = 'secure-search-input'
+    secureSearchInput.setAttribute('aria-label', 'Search deep scan findings')
+    secureSearchInput.addEventListener('input', () => {
+      secureSearchQuery = secureSearchInput?.value ?? ''
+      renderSecureFindingsTable()
+    })
+
+    leftControls.append(secureRepoSelect, secureSearchInput)
+
+    const rightControls = el('div', undefined, 'vf-secure-toolbar-right')
+    securePasteSnippetBtn = el(
+      'button',
+      'Paste snippet',
+      'vf-ds-btn vf-ds-btn-outline vf-secure-toggle-snippet',
+    ) as HTMLButtonElement
+    securePasteSnippetBtn.type = 'button'
+    securePasteSnippetBtn.dataset.action = 'toggle-snippet-workbench'
+    securePasteSnippetBtn.setAttribute('aria-expanded', 'false')
+    securePasteSnippetBtn.addEventListener('click', () => {
+      snippetWorkbenchOpen = !snippetWorkbenchOpen
+      syncSnippetWorkbenchVisibility()
+      if (snippetWorkbenchOpen) {
+        textarea.focus()
+      }
+    })
+
+    secureRunDeepScanBtn = el(
+      'button',
+      'Run deep scan',
+      'vf-ds-btn vf-ds-btn-primary',
+    ) as HTMLButtonElement
+    secureRunDeepScanBtn.type = 'button'
+    secureRunDeepScanBtn.dataset.action = 'run-deep-scan'
+    secureRunDeepScanBtn.addEventListener('click', () => {
+      if (snippetWorkbenchOpen && textarea.value.trim().length > 0) {
+        runButton.click()
+        return
+      }
+      snippetWorkbenchOpen = true
+      syncSnippetWorkbenchVisibility()
+      void loadSecureFindingsData(true)
+      textarea.focus()
+    })
+
+    rightControls.append(securePasteSnippetBtn, secureRunDeepScanBtn)
+    toolbar.append(leftControls, rightControls)
+
+    secureStatusBanner = el('p', '', 'vf-secure-status-banner') as HTMLParagraphElement
+    secureStatusBanner.setAttribute('role', 'status')
+    secureStatusBanner.setAttribute('aria-live', 'polite')
+    secureStatusBanner.dataset.role = 'secure-status-banner'
+    secureStatusBanner.hidden = true
+
+    const tableWrap = el('div', undefined, 'vf-ds-table-wrap')
+    const table = el('table', undefined, 'vf-ds-table vf-secure-table')
+    table.dataset.role = 'secure-findings-table'
+
+    const thead = el('thead')
+    const headRow = el('tr')
+    const columns: ReadonlyArray<{ label: string; className?: string }> = [
+      { label: 'Finding' },
+      { label: 'Impact' },
+      { label: 'Severity' },
+      { label: 'Actions', className: 'vf-secure-actions-col' },
+    ]
+    for (const col of columns) {
+      const th = el('th', col.label, col.className)
+      th.setAttribute('scope', 'col')
+      headRow.append(th)
+    }
+    thead.append(headRow)
+
+    secureTableBody = el('tbody') as HTMLTableSectionElement
+    table.append(thead, secureTableBody)
+    tableWrap.append(table)
+
+    secureDrawer = el('section', undefined, 'vf-secure-drawer')
+    secureDrawer.dataset.role = 'secure-finding-drawer'
+    secureDrawer.setAttribute('aria-live', 'polite')
+    secureDrawer.tabIndex = -1
+    secureDrawer.setAttribute('tabindex', '-1')
+    secureDrawer.hidden = true
+
+    secureSection.append(toolbar, secureStatusBanner, tableWrap, secureDrawer)
+    grid.classList.add('vf-secure-workbench-wrap')
+  }
+
   if (focus === 'all') {
     disposeCodingAgent = mountCodingAgent(codingContainer, {
       primary: true,
@@ -1222,13 +2333,16 @@ export function mountWorkspacePage(
         textarea.value = file.content
         drafts.code = file.content
         updateEditorChrome()
-        setWorkbenchNotice(`Loaded ${file.path} from Coding Agent and running live OSV + runtime security checks…`)
+        setWorkbenchNotice(`Loaded ${file.path} into Deep Scan and running Security checks…`)
         securityButton.click()
       },
     })
-    main.append(header, tabBar, quickStartGrid, workbenchNotice, codingContainer, grid)
+    sanitizeCodingAgentLabels(codingContainer, mountController.signal)
+    main.append(header, tabBar, workbenchNotice, codingContainer, grid)
+  } else if (focus === 'secure' && secureSection) {
+    main.append(header, workbenchNotice, secureSection, grid)
   } else {
-    main.append(header, quickStartGrid, workbenchNotice, grid)
+    main.append(header, workbenchNotice, grid)
   }
   root.replaceChildren(main)
 
@@ -1247,6 +2361,7 @@ export function mountWorkspacePage(
   type WorkspaceRunViewState = {
     snapshot: WorkspaceSnapshot
     sourceLabel: string
+    scanRepository: string
     reviewState: ReviewRunState
     securityState: SecurityRunState
   }
@@ -1265,6 +2380,7 @@ export function mountWorkspacePage(
   let syncJumpAvailability: (() => void) | undefined
 
   function syncWorkbenchVisibility(): void {
+    const isSecurityMode = effectiveReviewMode() === 'security'
     if (focus === 'all') {
       const showAgent = activeTab === 'agent'
       codingContainer.hidden = !showAgent
@@ -1273,7 +2389,16 @@ export function mountWorkspacePage(
         btn.setAttribute('aria-selected', String(id === activeTab))
       })
     }
-    runButton.textContent = effectiveReviewMode() === 'security' ? 'Run security review' : 'Run review'
+    runButton.textContent = isSecurityMode ? 'Run Deep Scan' : 'Verify Code'
+    securityButton.hidden = !isSecurityMode
+    sampleCodeButton.hidden = !isSecurityMode
+    sampleManifestButton.hidden = !isSecurityMode
+    filePrivacyNote.textContent = isSecurityMode
+      ? 'Local files stay private until scanned. Dependency checks send only manifest package names and versions.'
+      : 'Local files are read locally before submission. Avoid pasting secrets or credentials.'
+    if (!currentView) {
+      renderEmptyFindings()
+    }
   }
 
   function setActiveTab(nextTab: WorkbenchTab): void {
@@ -1296,87 +2421,25 @@ export function mountWorkspacePage(
     syncWorkbenchVisibility()
   }
 
-  function handleQuickStart(id: QuickStartId): void {
-    if (id === 'sandbox-fix') {
-      if (focus !== 'all' && options.onNavigate) {
-        options.onNavigate('/workspace')
-        return
-      }
-      if (focus !== 'all') return
-      setActiveTab('agent')
-      const seeded = codingAgentBridge?.seedFileIfEmpty(
-        STARTER_SNIPPETS.pythonSandbox.path,
-        STARTER_SNIPPETS.pythonSandbox.content,
-      )
-      const active = codingAgentBridge?.getActiveFile()
-      const prompt = seeded
-        ? STARTER_SNIPPETS.pythonSandbox.prompt
-        : `Review ${active?.path ?? 'the active file'} for bugs or edge cases, propose minimal edits, and suggest an E2B sandbox run.`
-      codingAgentBridge?.prefillPrompt(prompt, true)
-      setWorkbenchNotice(
-        seeded
-          ? 'Loaded starter snippet main.py into browser memory. Send the turn to the Coding Agent or click Run in sandbox.'
-          : `Prefilled Coding Agent prompt for ${active?.path ?? 'your project'}. Review and click Send turn or Run in sandbox.`,
-      )
-      return
-    }
+  sampleCodeButton.addEventListener('click', () => {
+    setMode('code')
+    filenameInput.value = STARTER_SNIPPETS.securityAuditCode.filename
+    textarea.value = STARTER_SNIPPETS.securityAuditCode.content
+    drafts.code = textarea.value
+    setInlineError('')
+    updateEditorChrome()
+    textarea.focus()
+  })
 
-    if (id === 'dependency-scan') {
-      if (focus === 'all') setActiveTab('secure')
-      setMode('code')
-      const loadedSample = !textarea.value.trim()
-      if (loadedSample) {
-        filenameInput.value = STARTER_SNIPPETS.dependencyManifest.filename
-        textarea.value = STARTER_SNIPPETS.dependencyManifest.content
-        drafts.code = textarea.value
-        updateEditorChrome()
-      }
-      if (securityButton.disabled) {
-        setWorkbenchNotice('A review or security check is already running. Wait for it to finish before starting a dependency scan.')
-        return
-      }
-      setWorkbenchNotice(
-        loadedSample
-          ? 'Loaded sample package.json manifest and querying live api.osv.dev…'
-          : 'Running live OSV.dev dependency lookup and runtime security checks on current editor input…',
-      )
-      securityButton.click()
-      return
-    }
-
-    if (id === 'security-audit') {
-      if (focus === 'all') setActiveTab('secure')
-      setMode('code')
-      const loadedSample = !textarea.value.trim()
-      if (loadedSample) {
-        filenameInput.value = STARTER_SNIPPETS.securityAuditCode.filename
-        textarea.value = STARTER_SNIPPETS.securityAuditCode.content
-        drafts.code = textarea.value
-        updateEditorChrome()
-      }
-      if (securityButton.disabled) {
-        setWorkbenchNotice('A review or security check is already running. Wait for it to finish before starting a security audit.')
-        return
-      }
-      setWorkbenchNotice(
-        loadedSample
-          ? 'Loaded sample handler.js and running deterministic runtime security checks (no quota used)…'
-          : 'Running deterministic runtime security checks and OSV lookup on current editor input…',
-      )
-      securityButton.click()
-      return
-    }
-
-    if (id === 'verify-diff') {
-      if (focus === 'secure' && options.onNavigate) {
-        options.onNavigate('/verify')
-        return
-      }
-      if (focus === 'all') setActiveTab('verify')
-      setWorkbenchNotice('Paste source code or a unified diff below and click Run review for citation-verified findings.')
-      textarea.focus()
-    }
-  }
+  sampleManifestButton.addEventListener('click', () => {
+    setMode('code')
+    filenameInput.value = STARTER_SNIPPETS.dependencyManifest.filename
+    textarea.value = STARTER_SNIPPETS.dependencyManifest.content
+    drafts.code = textarea.value
+    setInlineError('')
+    updateEditorChrome()
+    textarea.focus()
+  })
   let currentView: WorkspaceRunViewState | undefined
   let liveReviewStatusNode: HTMLParagraphElement | undefined
   let liveReviewJobNode: HTMLParagraphElement | undefined
@@ -1449,19 +2512,86 @@ export function mountWorkspacePage(
     textarea.focus()
   }
 
+  const captureFindingsFocus = (): { focusKey?: string } | null => {
+    if (typeof document === 'undefined') return null
+    const active = document.activeElement as
+      | (HTMLElement & { dataset?: Record<string, string> })
+      | null
+    if (!active) return null
+    const isInside =
+      active === findingsPanel ||
+      (typeof findingsPanel.contains === 'function' && findingsPanel.contains(active))
+    if (!isInside) return null
+    return { focusKey: active.dataset?.focusKey?.trim() || undefined }
+  }
+
+  const findFindingsFocusTarget = (focusKey: string): HTMLElement | null => {
+    const walk = (node: unknown): HTMLElement | null => {
+      if (!node || typeof node !== 'object') return null
+      const candidate = node as HTMLElement & {
+        children?: ArrayLike<unknown>
+        dataset?: Record<string, string>
+      }
+      if (candidate.dataset?.focusKey === focusKey) return candidate
+      if (candidate.children) {
+        for (let i = 0; i < candidate.children.length; i += 1) {
+          const hit = walk(candidate.children[i])
+          if (hit) return hit
+        }
+      }
+      return null
+    }
+    return walk(findingsPanel)
+  }
+
+  const restoreFindingsFocus = (captured: { focusKey?: string } | null): void => {
+    if (!captured) return
+    if (captured.focusKey) {
+      const target = findFindingsFocusTarget(captured.focusKey)
+      const isDisabled =
+        target !== null &&
+        (Boolean((target as HTMLButtonElement).disabled) ||
+          target.hidden === true ||
+          target.getAttribute?.('aria-disabled') === 'true')
+      if (target && !isDisabled && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true })
+        return
+      }
+    }
+    findingsPanel.tabIndex = -1
+    findingsPanel.setAttribute('tabindex', '-1')
+    if (typeof findingsPanel.focus === 'function') {
+      findingsPanel.focus({ preventScroll: true })
+    }
+  }
+
   const renderEmptyFindings = (): void => {
-    syncJumpAvailability = undefined
-    liveReviewStatusNode = undefined
-    liveReviewJobNode = undefined
-    findingsPanel.replaceChildren(
-      el('h2', 'Findings', 'workspace-panel-heading'),
-      el('p', 'Findings will appear here after you run a review or security checks.', 'workspace-empty-lead'),
-      el(
-        'p',
-        'Run review submits your code (wrapped as a new-file unified diff) or pasted diff to Veriforge and runs client-side security checks in parallel. Security checks runs deterministic runtime rules and OSV.dev manifest lookup directly from your browser without using review quota.',
-        'muted',
-      ),
-    )
+    const previousFocus = captureFindingsFocus()
+    try {
+      syncJumpAvailability = undefined
+      liveReviewStatusNode = undefined
+      liveReviewJobNode = undefined
+      const isSecurityMode = effectiveReviewMode() === 'security'
+      findingsPanel.replaceChildren(
+        el('h2', 'Findings', 'workspace-panel-heading'),
+        el(
+          'p',
+          isSecurityMode
+            ? 'Findings will appear here after you run a Deep Scan or Security checks.'
+            : 'Findings will appear here after you verify code or a unified diff.',
+          'workspace-empty-lead',
+        ),
+        el(
+          'p',
+          isSecurityMode
+            ? 'Run Deep Scan for full security analysis, or use Security checks to run deterministic runtime rules and Dependency Advisories locally.'
+            : 'Verify Code checks your pasted file or unified diff and returns line-verified findings with fix prompts and Markdown export.',
+          'muted',
+        ),
+      )
+    } finally {
+      restoreFindingsFocus(previousFocus)
+    }
   }
 
   const renderSecurityStatusBox = (securityState: SecurityRunState): HTMLElement | undefined => {
@@ -1500,12 +2630,19 @@ export function mountWorkspacePage(
     return box
   }
 
+  const buildFindingBaseKey = (finding: WorkspaceFinding): string => {
+    const findingSource = isSecurityFinding(finding) ? finding.source : 'review-core'
+    return `${findingSource}|${optionalTrimmedString(finding.file) ?? ''}|${safeLineNumber(finding.line) ?? ''}|${safeFindingTitle(finding.title)}`
+  }
+
   const renderFindingCard = (
     finding: WorkspaceFinding,
     snapshot: WorkspaceSnapshot,
     jumpButtons: HTMLButtonElement[],
+    findingKey: string,
   ): HTMLElement => {
     const article = el('article', undefined, 'finding workspace-finding')
+    article.dataset.findingKey = findingKey
     const top = el('div', undefined, 'finding-header')
     top.append(el('h3', safeFindingTitle(finding.title)))
     const tags = el('div', undefined, 'finding-tags')
@@ -1535,6 +2672,7 @@ export function mountWorkspacePage(
       const locLabel = formatFindingLocation(finding)
       const jumpButton = el('button', locLabel, 'workspace-jump-button') as HTMLButtonElement
       jumpButton.type = 'button'
+      jumpButton.dataset.focusKey = `finding-jump:${findingKey}`
       jumpButton.title = 'Jump to line in editor'
       jumpButton.addEventListener('click', () => jumpToFinding(finding, snapshot))
       jumpButtons.push(jumpButton)
@@ -1558,6 +2696,7 @@ export function mountWorkspacePage(
 
       if (finding.vulnerabilityId) {
         const advisoryLink = el('a', `OSV advisory: ${finding.vulnerabilityId}`, 'workspace-advisory-link')
+        advisoryLink.dataset.focusKey = `finding-advisory:${findingKey}`
         advisoryLink.href = buildOsvAdvisoryUrl(finding.vulnerabilityId)
         advisoryLink.target = '_blank'
         advisoryLink.rel = 'noopener noreferrer'
@@ -1573,6 +2712,7 @@ export function mountWorkspacePage(
     )
     const copyButton = el('button', 'Copy fix prompt', 'secondary-button workspace-compact-button') as HTMLButtonElement
     copyButton.type = 'button'
+    copyButton.dataset.focusKey = `finding-copy:${findingKey}`
 
     const fallbackWrap = el('div', undefined, 'workspace-copy-fallback')
     fallbackWrap.hidden = true
@@ -1599,10 +2739,14 @@ export function mountWorkspacePage(
       void navigator.clipboard
         .writeText(promptText)
         .then(() => {
+          if (mountController.signal.aborted) return
           fallbackWrap.hidden = true
           copyButton.textContent = 'Copied fix prompt'
-          if (resetTimer !== undefined) window.clearTimeout(resetTimer)
-          resetTimer = window.setTimeout(() => {
+          if (resetTimer !== undefined) {
+            window.clearTimeout(resetTimer)
+            activeTimers.delete(resetTimer)
+          }
+          resetTimer = scheduleTimer(() => {
             copyButton.textContent = 'Copy fix prompt'
             resetTimer = undefined
           }, 2000)
@@ -1637,6 +2781,8 @@ export function mountWorkspacePage(
   }
 
   const renderWorkspaceView = (view: WorkspaceRunViewState): void => {
+    const previousFocus = captureFindingsFocus()
+    try {
     syncJumpAvailability = undefined
     liveReviewStatusNode = undefined
     liveReviewJobNode = undefined
@@ -1674,6 +2820,7 @@ export function mountWorkspacePage(
     if (canSendToAgent) {
       const sendToAgentBtn = el('button', 'Fix in Coding Agent', 'secondary-button workspace-compact-button') as HTMLButtonElement
       sendToAgentBtn.type = 'button'
+      sendToAgentBtn.dataset.focusKey = 'workspace-send-to-agent'
       sendToAgentBtn.addEventListener('click', () => {
         if (!codingAgentBridge) return
         const targetPath = snapshot.mode === 'code' ? (snapshot.filename?.trim() || DEFAULT_WORKSPACE_FILENAME) : 'changes.diff'
@@ -1704,6 +2851,7 @@ export function mountWorkspacePage(
     if (canDownload) {
       const downloadButton = el('button', 'Download report (.md)', 'secondary-button workspace-compact-button') as HTMLButtonElement
       downloadButton.type = 'button'
+      downloadButton.dataset.focusKey = 'workspace-download-report'
       downloadButton.addEventListener('click', () => {
         const reviewNote =
           reviewState.kind === 'running'
@@ -1751,6 +2899,7 @@ export function mountWorkspacePage(
       liveReviewJobNode = jobNode
       const stopButton = el('button', 'Stop waiting', 'secondary-button workspace-compact-button') as HTMLButtonElement
       stopButton.type = 'button'
+      stopButton.dataset.focusKey = 'workspace-stop-waiting'
       stopButton.addEventListener('click', () => {
         if (!reviewRunning) return
         const latestJobId =
@@ -1764,7 +2913,13 @@ export function mountWorkspacePage(
           renderWorkspaceView(currentView)
         }
       })
-      runningBox.append(statusNode, jobNode, stopButton)
+      const skeleton = el('div', undefined, 'vf-skeleton-stack')
+      skeleton.setAttribute('aria-hidden', 'true')
+      skeleton.append(
+        el('div', undefined, 'vf-skeleton vf-skeleton-line is-medium'),
+        el('div', undefined, 'vf-skeleton vf-skeleton-line is-short'),
+      )
+      runningBox.append(statusNode, jobNode, skeleton, stopButton)
       findingsPanel.append(runningBox)
     } else if (reviewState.kind === 'stopped') {
       const stoppedBox = el('div', undefined, 'workspace-running-box')
@@ -1844,8 +2999,6 @@ export function mountWorkspacePage(
     }
 
     const counts = countFindingsBySeverity(findings)
-    const knownTotal = WORKSPACE_SEVERITIES.reduce((sum, severity) => sum + counts[severity], 0)
-    const unknownCount = findings.length - knownTotal
     const presentSeverities = WORKSPACE_SEVERITIES.filter((severity) => counts[severity] > 0)
     if (activeFilter !== 'all' && !presentSeverities.includes(activeFilter)) {
       activeFilter = 'all'
@@ -1856,15 +3009,6 @@ export function mountWorkspacePage(
     ) {
       activeSourceFilter = 'all'
     }
-
-    const chipRow = el('div', undefined, 'workspace-severity-chips')
-    presentSeverities.forEach((severity) => {
-      chipRow.append(badge(`${counts[severity]} ${severity}`, `severity-${severity}`))
-    })
-    if (unknownCount > 0) {
-      chipRow.append(badge(`${unknownCount} unknown`, 'severity-unknown'))
-    }
-    findingsPanel.append(chipRow)
 
     const staleNotice = el(
       'p',
@@ -1912,8 +3056,14 @@ export function mountWorkspacePage(
       if (!visibleFindings.length) {
         list.replaceChildren(el('p', 'No findings match the current source and severity filters.', 'muted'))
       } else {
+        const keyCounts = new Map<string, number>()
         list.replaceChildren(
-          ...visibleFindings.map((finding) => renderFindingCard(finding, snapshot, jumpButtons)),
+          ...visibleFindings.map((finding) => {
+            const baseKey = buildFindingBaseKey(finding)
+            const occurrence = keyCounts.get(baseKey) ?? 0
+            keyCounts.set(baseKey, occurrence + 1)
+            return renderFindingCard(finding, snapshot, jumpButtons, `${baseKey}#${occurrence}`)
+          }),
         )
       }
       updateJumpAvailability()
@@ -1922,8 +3072,13 @@ export function mountWorkspacePage(
     for (const sourceOpt of FINDING_SOURCE_FILTERS) {
       const count = filterFindingsBySource(findings, sourceOpt.id).length
       if (sourceOpt.id !== 'all' && count === 0) continue
-      const btn = el('button', `${sourceOpt.label} (${count})`, 'vf-source-filter-pill') as HTMLButtonElement
+      const label =
+        sourceOpt.id === 'review-core' && effectiveReviewMode() !== 'security'
+          ? 'Code Review'
+          : SOURCE_FILTER_LABELS[sourceOpt.id]
+      const btn = el('button', `${label} (${count})`, 'vf-source-filter-pill') as HTMLButtonElement
       btn.type = 'button'
+      btn.dataset.focusKey = `workspace-source-filter:${sourceOpt.id}`
       btn.setAttribute('aria-pressed', String(activeSourceFilter === sourceOpt.id))
       btn.addEventListener('click', () => {
         if (activeSourceFilter === sourceOpt.id) return
@@ -1937,6 +3092,7 @@ export function mountWorkspacePage(
     const makeFilterButton = (label: string, value: SeverityFilter): HTMLButtonElement => {
       const button = el('button', label, 'workspace-filter-button') as HTMLButtonElement
       button.type = 'button'
+      button.dataset.focusKey = `workspace-severity-filter:${value}`
       button.setAttribute('aria-pressed', String(activeFilter === value))
       button.addEventListener('click', () => {
         if (activeFilter === value) return
@@ -1958,6 +3114,9 @@ export function mountWorkspacePage(
       findingsPanel.append(staleNotice, filterBar, list)
     }
     paintFilteredList()
+    } finally {
+      restoreFindingsFocus(previousFocus)
+    }
   }
 
   // Event listeners
@@ -2113,6 +3272,18 @@ export function mountWorkspacePage(
         if (runToken !== activeRunToken || securityController.signal.aborted) return
         if (currentView) {
           currentView.securityState = { kind: 'completed', result: securityResult }
+          if (securityResult.ran) {
+            markOnboardingMilestone('securityOrSandboxRun')
+          }
+          if (focus === 'secure') {
+            secureSessionSecurityRows = deepScanRowsFromWorkspaceFindings(
+              securityResult.findings,
+              'session-security',
+              currentView.scanRepository,
+            )
+            syncSecureRepoOptions()
+            renderSecureFindingsTable()
+          }
           renderWorkspaceView(currentView)
         }
       } catch {
@@ -2165,6 +3336,7 @@ export function mountWorkspacePage(
     currentView = {
       snapshot: prepared.snapshot,
       sourceLabel: prepared.sourceLabel,
+      scanRepository: secureRepoFilter || prepared.sourceLabel || 'Local snippet',
       reviewState: { kind: 'not_requested' },
       securityState: { kind: 'running' },
     }
@@ -2194,6 +3366,7 @@ export function mountWorkspacePage(
     currentView = {
       snapshot: prepared.snapshot,
       sourceLabel: prepared.sourceLabel,
+      scanRepository: secureRepoFilter || prepared.sourceLabel || 'Local snippet',
       reviewState: { kind: 'running', statusMessage: 'Submitting review input to Veriforge…' },
       securityState: { kind: 'running' },
     }
@@ -2225,7 +3398,19 @@ export function mountWorkspacePage(
 
         if (currentView && runToken === activeRunToken) {
           upsertSessionReview(sessionReviewFromOpenResult(result as OpenReviewResult, 'diff'))
+          if (result.status === 'completed') {
+            markOnboardingMilestone('reviewCompleted')
+          }
           currentView.reviewState = { kind: 'completed', result }
+          if (focus === 'secure' && result.status === 'completed') {
+            secureSessionReviewRows = deepScanRowsFromWorkspaceFindings(
+              sanitizeFindings(result.findings),
+              'session-review',
+              currentView.scanRepository,
+            )
+            syncSecureRepoOptions()
+            renderSecureFindingsTable()
+          }
           renderWorkspaceView(currentView)
         }
       } catch (error) {
@@ -2254,8 +3439,18 @@ export function mountWorkspacePage(
   updateEditorChrome()
   renderEmptyFindings()
   syncWorkbenchVisibility()
+  if (focus === 'secure') {
+    syncSnippetWorkbenchVisibility()
+    renderSecureFindingsTable()
+    void loadSecureFindingsData(false)
+  }
 
   return () => {
+    mountController.abort()
+    for (const id of activeTimers) {
+      window.clearTimeout(id)
+    }
+    activeTimers.clear()
     activeRunToken += 1
     activeReviewController?.abort()
     activeSecurityController?.abort()
@@ -2264,83 +3459,5 @@ export function mountWorkspacePage(
 }
 
 function installWorkspaceStyle(): void {
-  if (document.querySelector('style[data-veriforge-workspace]')) return
-  const style = document.createElement('style')
-  style.dataset.veriforgeWorkspace = ''
-  style.textContent = [
-    '.workspace-page.shell{max-width:1360px}',
-    '.workspace-page [hidden]{display:none!important}',
-    '.workspace-page .workspace-header{max-width:860px}',
-    '.workspace-page .page-header h1{font-size:clamp(2.1rem,5.5vw,4.2rem);line-height:.96;letter-spacing:-.05em;margin:0 0 18px}',
-    '.workspace-page .workspace-header-copy{color:#93a4ba;font-size:1rem;line-height:1.6;max-width:740px;margin:0}',
-    '.workspace-page .workspace-nav{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}',
-    '.workspace-page .workspace-nav-link{margin-top:0;font-size:.9rem}',
-    '.workspace-page .workspace-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start;margin-top:24px}',
-    '.workspace-page .workspace-editor-panel,.workspace-page .workspace-findings-panel{margin-top:0;min-width:0;max-width:100%}',
-    '.workspace-page .workspace-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}',
-    '.workspace-page .workspace-mode-group{display:inline-flex;background:#0a0e17;border:1px solid #263449;border-radius:8px;padding:3px;gap:4px}',
-    '.workspace-page .workspace-mode-button{background:transparent;border:0;border-radius:6px;color:#93a4ba;cursor:pointer;font-size:.82rem;font-weight:700;padding:7px 12px}',
-    '.workspace-page .workspace-mode-button[aria-pressed="true"]{background:#1c2d42;color:#79d7c5}',
-    '.workspace-page .workspace-compact-button{margin:0;padding:7px 12px;font-size:.8rem}',
-    '.workspace-page .workspace-filename-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}',
-    '.workspace-page .workspace-field-label{color:#93a4ba;font-size:.78rem;font-weight:700}',
-    '.workspace-page .workspace-filename-input{flex:1 1 200px;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:.86rem ui-monospace,monospace;padding:9px 12px}',
-    '.workspace-page .workspace-filename-input:focus,.workspace-page .workspace-textarea:focus,.workspace-page .workspace-copy-textarea:focus{border-color:#79d7c5;outline:2px solid #173c3a}',
-    '.workspace-page .workspace-privacy-note{margin:0 0 12px}',
-    '.workspace-page .workspace-editor-wrap{display:flex;min-width:0;max-width:100%;height:460px;background:#0a0e17;border:1px solid #355272;border-radius:10px;overflow:hidden}',
-    '.workspace-page .workspace-editor-wrap:focus-within{border-color:#79d7c5;outline:2px solid #173c3a}',
-    '.workspace-page .workspace-gutter{flex-shrink:0;margin:0;padding:14px 10px 32px 8px;min-width:46px;max-width:72px;background:#0d1422;border-right:1px solid #223044;color:#62758f;font:13px/20px ui-monospace,SFMono-Regular,Menlo,monospace;text-align:right;user-select:none;overflow:hidden;white-space:pre;border-radius:0}',
-    '.workspace-page .workspace-textarea{flex:1 1 auto;min-width:0;width:100%;height:100%;margin:0;padding:14px 12px;background:transparent;border:0;color:#e8edf5;font:13px/20px ui-monospace,SFMono-Regular,Menlo,monospace;resize:none;overflow:auto;white-space:pre;tab-size:2}',
-    '.workspace-page .workspace-textarea:focus{outline:none}',
-    '.workspace-page .workspace-editor-meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}',
-    '.workspace-page .workspace-inline-error{color:#ff9b9b;background:#482424;border:1px solid #7a3434;border-radius:8px;font-size:.84rem;line-height:1.45;margin:12px 0 0;padding:10px 12px;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}',
-    '.workspace-page .workspace-action-button{margin:0}',
-    '.workspace-page .workspace-action-button:disabled{cursor:wait;opacity:.55}',
-    '.workspace-page .workspace-panel-heading{font-size:1.35rem;margin:0}',
-    '.workspace-page .workspace-empty-lead{color:#d5dfec;font-size:.96rem;margin:12px 0 6px}',
-    '.workspace-page .workspace-error-copy{color:#ff9b9b;line-height:1.5;margin:12px 0 0;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-result-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}',
-    '.workspace-page .workspace-summary-meta{margin:8px 0 0;overflow-wrap:anywhere;line-height:1.5}',
-    '.workspace-page .open-coverage{color:#93a4ba;font-size:.82rem;margin:8px 0 0;overflow-wrap:anywhere}',
-    '.workspace-page .open-warnings{border:1px solid #5c4d25;border-radius:8px;color:#f6cd74;margin:14px 0;padding:10px 14px;overflow-wrap:anywhere}',
-    '.workspace-page .open-warnings p{margin:4px 0;font-size:.84rem}',
-    '.workspace-page .open-no-findings{color:#78e2b4;margin:16px 0 0}',
-    '.workspace-page .workspace-empty-nonreviewed{color:#f6cd74;margin:16px 0 0}',
-    '.workspace-page .workspace-severity-chips{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 10px}',
-    '.workspace-page .workspace-stale-notice{border:1px solid #5c4d25;background:#262012;border-radius:8px;color:#f6cd74;font-size:.82rem;line-height:1.45;margin:0 0 12px;padding:8px 12px}',
-    '.workspace-page .workspace-filter-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}',
-    '.workspace-page .workspace-filter-button{background:#0a0e17;border:1px solid #2a3a50;border-radius:999px;color:#93a4ba;cursor:pointer;font-size:.76rem;font-weight:700;padding:6px 11px}',
-    '.workspace-page .workspace-filter-button[aria-pressed="true"]{background:#1c2d42;border-color:#79d7c5;color:#e8edf5}',
-    '.workspace-page .finding-list{grid-template-columns:minmax(0,1fr)}',
-    '.workspace-page .finding h3{min-width:0;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-finding{min-width:0;max-width:100%}',
-    '.workspace-page .badge.citation-verified{border:1px solid #2c5c4d;color:#78e2b4;background:#12362d}',
-    '.workspace-page .badge.severity-unknown{color:#b6c2d1;background:#273346}',
-    '.workspace-page .badge.source-review-core{color:#91b8ff;background:#182c50;border:1px solid #2b4a80}',
-    '.workspace-page .badge.source-dependency{color:#d8b8ff;background:#30214a;border:1px solid #4e3775}',
-    '.workspace-page .badge.source-runtime{color:#79d7c5;background:#12362d;border:1px solid #2c5c4d}',
-    '.workspace-page .workspace-running-box{border:1px solid #2a3a50;background:#0d1524;border-radius:10px;padding:12px 14px;margin:12px 0;min-width:0;max-width:100%}',
-    '.workspace-page .workspace-running-box p{margin:4px 0;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-security-status{border:1px solid #263449;background:#0d1524;border-radius:10px;padding:12px 14px;margin:12px 0;min-width:0;max-width:100%}',
-    '.workspace-page .workspace-security-status p{margin:4px 0;font-size:.82rem;line-height:1.45;color:#cbd6e4;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-security-status .workspace-security-status-failed{color:#f6cd74}',
-    '.workspace-page .workspace-security-notes{margin:6px 0 0;padding-left:18px;color:#93a4ba;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-security-notes li{margin:2px 0}',
-    '.workspace-page .workspace-security-status .workspace-security-disclaimer{color:#8292a8;font-size:.76rem;margin-top:8px}',
-    '.workspace-page .workspace-security-remediation{margin:10px 0 0;padding:10px 12px;background:#0d1524;border:1px solid #223044;border-radius:8px;font-size:.82rem;line-height:1.45;color:#d5dfec;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-advisory-link{display:inline-block;margin-top:8px;color:#79d7c5;font:.78rem ui-monospace,monospace;text-decoration:underline;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-advisory-link:hover{color:#aef0e4}',
-    '.workspace-page .workspace-jump-button{background:none;border:0;color:#79d7c5;cursor:pointer;font:.78rem ui-monospace,monospace;margin:10px 0 0;padding:0;text-align:left;text-decoration:underline;overflow-wrap:anywhere}',
-    '.workspace-page .workspace-jump-button:hover:not(:disabled){color:#aef0e4}',
-    '.workspace-page .workspace-jump-button:disabled{color:#6f8198;cursor:not-allowed;opacity:.7;text-decoration:none}',
-    '.workspace-page .panel pre.workspace-evidence{margin:10px 0 0;padding:12px;font:.78rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #223044}',
-    '.workspace-page .workspace-remediation{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}',
-    '.workspace-page .workspace-remediation-note{margin:0}',
-    '.workspace-page .workspace-copy-fallback{margin-top:10px}',
-    '.workspace-page .workspace-copy-textarea{width:100%;min-width:0;background:#0a0e17;border:1px solid #355272;border-radius:8px;color:#e8edf5;font:.76rem/1.45 ui-monospace,monospace;margin-top:6px;padding:10px;resize:vertical}',
-    '@media(max-width:960px){.workspace-page .workspace-grid{grid-template-columns:minmax(0,1fr)}.workspace-page .workspace-editor-wrap{height:340px}}',
-    '@media(max-width:650px){.workspace-page .workspace-editor-panel,.workspace-page .workspace-findings-panel{padding:16px}.workspace-page .workspace-gutter{min-width:38px;padding:12px 6px 30px}.workspace-page .workspace-textarea{padding:12px 10px}}',
-  ].join('')
-  document.head.appendChild(style)
+  // Workspace styles are loaded statically via src/styles/workspace.css in src/main.ts.
 }

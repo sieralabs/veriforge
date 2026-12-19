@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-format-exc-outside-except-block",
+  "bank": "production",
+  "language": "Python",
+  "class": "format-exc-outside-except-block",
+  "category": "error-handling",
+  "trigger": "Calling traceback.format_exc() in callback receiving exception parameter outside active except block.",
+  "guard_missing": "Use traceback.format_exception(exc) on passed exception instead of traceback.format_exc().",
+  "root_cause": "traceback.format_exc() outside active except block returns NoneType: None instead of formatting exception.",
+  "example": "Middleware hook calls format_exc() with exception arg, logging NoneType: None.",
+  "fix_example": "Format passed exception directly using traceback.format_exception(exception, limit=30) instead of format_exc().",
+  "trap": "Not a bug when called directly inside active except block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Bogdanp/django_dramatiq",
+    "pr_number": 142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by spumer (NOASSERTION); verbatim comment not stored. Source: https://github.com/Bogdanp/django_dramatiq/pull/142#discussion_r1251813049 at django_dramatiq/middleware.py:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

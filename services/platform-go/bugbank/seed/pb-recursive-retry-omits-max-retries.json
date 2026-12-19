@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-retry-omits-max-retries",
+  "bank": "production",
+  "language": "Python",
+  "class": "recursive-retry-omits-max-retries",
+  "category": "error-handling",
+  "trigger": "A recursive retry function accepts max_retries but omits it in the recursive call",
+  "guard_missing": "Forward max_retries (and all configuration parameters) to the recursive retry call",
+  "root_cause": "Recursive retry call omits max_retries parameter, silently reverting to the default limit on subsequent attempts.",
+  "example": "def fetch(gw, retry_cnt=0, max_retries=3): ... return fetch(gw, retry_cnt + 1)",
+  "fix_example": "Forward max_retries (and all configuration parameters) in the recursive call: retry_fn(..., retry_cnt + 1, max_retries).",
+  "trap": "Not a bug if max_retries is a fixed constant not configurable by callers",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ValueCell-ai/valuecell",
+    "pr_number": 463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ValueCell-ai/valuecell/pull/463#discussion_r2584043258 at python/valuecell/agents/common/trading/utils.py:134. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ValueCell-ai/valuecell/pull/463#discussion_r2584043197 at python/valuecell/agents/common/trading/utils.py:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

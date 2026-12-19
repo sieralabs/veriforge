@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-secondary-resource-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-skips-secondary-resource-check",
+  "category": "resource-lifecycle",
+  "trigger": "Function returns early when primary list is empty, skipping secondary checks.",
+  "guard_missing": "Check remaining secondary resources independently before returning early.",
+  "root_cause": "Early return on empty primary list skips polling secondary resources during partial uninstall.",
+  "example": "Aborting node wait on empty pools skips polling nodes from other classes.",
+  "fix_example": "Check secondary resources independently and return early only when both lists are empty.",
+  "trap": "Secondary resources cannot exist when the primary resource list is empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DataDog/datadog-operator",
+    "pr_number": 3947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by celenechang (Apache-2.0); verbatim comment not stored. Source: https://github.com/DataDog/datadog-operator/pull/3947#discussion_r4948919212 at cmd/kubectl-datadog/autoscaling/cluster/uninstall/uninstall.go:425.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

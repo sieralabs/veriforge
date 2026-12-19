@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-graph-clone-omits-alias-edge-memoization",
+  "bank": "production",
+  "language": "Go",
+  "class": "graph-clone-omits-alias-edge-memoization",
+  "category": "data-integrity",
+  "trigger": "Deep-cloning an AST or graph copies child edges but leaves alias pointers uncloned",
+  "guard_missing": "Clone alias target edges using the same visited memoization map as child nodes",
+  "root_cause": "Graph clone copies Content children but leaves Alias pointers referencing uncloned original nodes.",
+  "example": "Cloning a YAML node tree copies anchored children while aliases still reference the original tree",
+  "fix_example": "c.Alias = cloneNodeTreeWith(n.Alias, copies)",
+  "trap": "Cloned graph is guaranteed to contain no alias references.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yaml/go-yaml",
+    "pr_number": 541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/yaml/go-yaml/pull/541#discussion_r4900367375 at internal/libyaml/representer.go:459.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-error-triggers-connection-backoff",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sync-error-triggers-connection-backoff",
+  "category": "error-handling",
+  "trigger": "Post-connection state synchronization fails with a transient error after subscribe succeeds",
+  "guard_missing": "Distinguishing post-connect sync errors from connection establishment failures",
+  "root_cause": "Collapsing post-connect sync errors into stream termination makes the supervisor apply exponential",
+  "example": "Collapsing a transient sync error into stream termination causes the supervisor to apply",
+  "fix_example": "Distinguish post-connect sync errors from connection establishment failures so transient sync errors do",
+  "trap": "Sync failures are caused by the same unreachable peer condition as subscribe failures",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "linera-io/linera-protocol",
+    "pr_number": 6695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ma2bd (Apache-2.0); verbatim comment not stored. Source: https://github.com/linera-io/linera-protocol/pull/6695#discussion_r3991437666 at linera-core/src/client/chain_client/mod.rs:3878.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

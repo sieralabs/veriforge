@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-order-scan-starves-siblings",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-order-scan-starves-siblings",
+  "category": "concurrency",
+  "trigger": "A periodic worker always scans eligible items from index zero and stops on error.",
+  "guard_missing": "Cursor tracking or round-robin rotation past the last attempted item.",
+  "root_cause": "Always scanning eligible items from index zero and stopping on error lets one failing item starve all siblings.",
+  "example": "A loop checks items in fixed order and aborts on first failure, starving later items.",
+  "fix_example": "Track the last attempted item ID and start the next scan after it, wrapping around once.",
+  "trap": "Items are independent and all eligible items are processed in one pass.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cartesi/rollups-node",
+    "pr_number": 845,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renatomaia (Apache-2.0); verbatim comment not stored. Source: https://github.com/cartesi/rollups-node/pull/845#discussion_r4968144130 at internal/prt/sentry_delivery.go:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

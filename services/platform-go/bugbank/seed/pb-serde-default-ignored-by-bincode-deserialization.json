@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-default-ignored-by-bincode-deserialization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-default-ignored-by-bincode-deserialization",
+  "category": "api-contract",
+  "trigger": "Adding a field with `#[serde(default)]` to a struct or enum serialized with bincode.",
+  "guard_missing": "Bump wire protocol version or add a new enum variant instead of `#[serde(default)]`.",
+  "root_cause": "Bincode serializes positionally without field names, so `#[serde(default)]` on new fields hits EOF.",
+  "example": "Bincode deserializes positionally, so `#[serde(default)]` on a new field hits EOF on old payloads.",
+  "fix_example": "Bump the wire protocol version or add a new enum variant instead of `#[serde(default)]`.",
+  "trap": "Not a bug when nodes upgrade atomically or a self-describing format is used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "freenet/freenet-core",
+    "pr_number": 3364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by iduartgomez (NOASSERTION); verbatim comment not stored. Source: https://github.com/freenet/freenet-core/pull/3364#discussion_r2876886135 at crates/core/src/operations/subscribe.rs:1485. Merged near-duplicate pattern: Generalized pattern from public PR review comment by iduartgomez (NOASSERTION); verbatim comment not stored. Source: https://github.com/freenet/freenet-core/pull/3284#discussion_r2872815441 at crates/core/src/operations/subscribe.rs:1520.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

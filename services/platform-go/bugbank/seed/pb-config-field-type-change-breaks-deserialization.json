@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-config-field-type-change-breaks-deserialization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "config-field-type-change-breaks-deserialization",
+  "category": "api-contract",
+  "trigger": "A persisted configuration field changes type from string to boolean without migration.",
+  "guard_missing": "Missing custom deserializer to accept both legacy string values and new boolean values.",
+  "root_cause": "Changing a persisted serde field from string to boolean breaks deserialization of existing config files.",
+  "example": "Changing a serde field from String to bool fails loading existing user config files.",
+  "fix_example": "Use #[serde(deserialize_with = \"...\")] to accept either bool or legacy string values and map them.",
+  "trap": "Not a bug if config files are versioned and migrated before deserialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qarmin/czkawka",
+    "pr_number": 1948,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/qarmin/czkawka/pull/1948#discussion_r3343923465 at krokiet/src/settings/model.rs:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

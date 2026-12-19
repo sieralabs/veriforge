@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncapped-client-delay-exhausts-listener-slots",
+  "bank": "production",
+  "language": "Go",
+  "class": "uncapped-client-delay-exhausts-listener-slots",
+  "category": "security",
+  "trigger": "A connection-limited HTTP listener runs a handler that sleeps for an uncapped client-supplied duration",
+  "guard_missing": "Clamp the delay duration to the server write timeout or use a context-aware timer",
+  "root_cause": "Uncapped client-controlled sleep holds connection-limited listener slots until handler returns, ignoring disconnect and write",
+  "example": "GET /x?delay=999999999 sleeps in time.Sleep, holding a LimitListener slot until restart",
+  "fix_example": "time.Sleep(min(time.Duration(delaySec)*time.Second, writeTimeout/2))",
+  "trap": "Safe when the delay parameter is clamped to a small maximum or bounded by request",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "projectdiscovery/interactsh",
+    "pr_number": 1610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dwisiswant0 (MIT); verbatim comment not stored. Source: https://github.com/projectdiscovery/interactsh/pull/1610#discussion_r4899166940 at pkg/server/http_server.go:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

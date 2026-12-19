@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-loop-snapshot-overwrites-callee-mutations",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pre-loop-snapshot-overwrites-callee-mutations",
+  "category": "data-integrity",
+  "trigger": "Loop snapshots collection, calls mutating helper, then overwrites target field",
+  "guard_missing": "Append directly to target field or re-read before assigning back",
+  "root_cause": "Reassigning pre-loop snapshot afterward overwrites entries appended by callee",
+  "example": "Loop caches obj.items, callee appends, then obj.items = cached clobbers it",
+  "fix_example": "Mutate message.$unknown directly via addUnknownField instead of reassigning a snapshot",
+  "trap": "Callee never mutates target field, or target field is merged",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bufbuild/protobuf-es",
+    "pr_number": 1610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timostamm (Apache-2.0); verbatim comment not stored. Source: https://github.com/bufbuild/protobuf-es/pull/1610#discussion_r4753869398 at packages/protobuf/src/from-binary.ts:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

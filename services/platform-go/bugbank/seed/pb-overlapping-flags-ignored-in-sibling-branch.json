@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overlapping-flags-ignored-in-sibling-branch",
+  "bank": "production",
+  "language": "Python",
+  "class": "overlapping-flags-ignored-in-sibling-branch",
+  "category": "api-contract",
+  "trigger": "Two boolean flags control one step, but sibling branches check only one flag.",
+  "guard_missing": "Combined boolean condition checked uniformly across every return branch.",
+  "root_cause": "Two overlapping flags control one step, but sibling return branches check only one flag.",
+  "example": "Forward pass checks defer_lm_head in default return, ignoring it when returning hidden states.",
+  "fix_example": "run_step = enable_step and not defer_step; apply run_step across all return branches.",
+  "trap": "Not a bug if sibling branches intentionally require the step regardless of secondary flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AI-Hypercomputer/maxtext",
+    "pr_number": 6649,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by snehalv2002 (Apache-2.0); verbatim comment not stored. Source: https://github.com/AI-Hypercomputer/maxtext/pull/6649#discussion_r4969240208 at src/maxtext/m3/models/qwen3_8_flash_next/modeling_qwen3_8_flash_next.py:3179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

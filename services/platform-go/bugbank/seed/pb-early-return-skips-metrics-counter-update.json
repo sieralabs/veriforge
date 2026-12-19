@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-metrics-counter-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-metrics-counter-update",
+  "category": "data-integrity",
+  "trigger": "An early return on a cache or replay hit exits before updating telemetry counters.",
+  "guard_missing": "No counter increment runs before returning the cached or replayed result.",
+  "root_cause": "Returning early on a replay hit exits before updating vision resolution telemetry counters.",
+  "example": "A replayed image result returns early, leaving forwarded, dropped, and replayed counters at zero.",
+  "fix_example": "Increment replay and dropped-part counters before returning the replayed result.",
+  "trap": "Not a bug when callers only count fresh, non-cached executions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Vizards/deepseek-v4-for-copilot",
+    "pr_number": 261,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Vizards/deepseek-v4-for-copilot/pull/261#discussion_r3890297444 at src/provider/vision/resolve-tool.ts:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

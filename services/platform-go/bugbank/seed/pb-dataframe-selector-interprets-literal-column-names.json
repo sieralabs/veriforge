@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dataframe-selector-interprets-literal-column-names",
+  "bank": "production",
+  "language": "Python",
+  "class": "dataframe-selector-interprets-literal-column-names",
+  "category": "api-contract",
+  "trigger": "Dataframe has column names containing regex or wildcard characters like ^a$ or *",
+  "guard_missing": "Target columns by position or literal selector instead of unescaped name expansion",
+  "root_cause": "Whole-frame fill_nan(None) treats column names with regex/wildcard characters (^a$, *) as selectors, mutating wrong",
+  "example": "Calling fill_nan(None) on a Polars DataFrame with column '^a$' overwrites column 'a'",
+  "fix_example": "Target float columns by position using literal selectors and preserve the prepared input for",
+  "trap": "Column names are validated identifiers without regex anchors or wildcard characters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "marimo-team/marimo",
+    "pr_number": 12400,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kirangadhave (Apache-2.0); verbatim comment not stored. Source: https://github.com/marimo-team/marimo/pull/12400#discussion_r4938437359 at marimo/_plugins/ui/_impl/charts/altair_transformer.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

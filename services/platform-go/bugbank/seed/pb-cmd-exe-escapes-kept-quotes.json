@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cmd-exe-escapes-kept-quotes",
+  "bank": "production",
+  "language": "Go",
+  "class": "cmd-exe-escapes-kept-quotes",
+  "category": "api-contract",
+  "trigger": "Passing a pre-quoted command string as an argument to cmd.exe /C via Go exec.Command",
+  "guard_missing": "Pass raw command line via SysProcAttr.CmdLine on Windows instead of quoted exec args",
+  "root_cause": "Passing pre-quoted command strings as `exec.Command` arguments on Windows causes Go to backslash-escape quotes, breaking `cmd.exe /C` parsing.",
+  "example": "exec.Command(\"cmd.exe\", \"/C\", \"\\\"C:\\\\Program Files\\\\app.exe\\\"\")",
+  "fix_example": "Pass the raw command line via `SysProcAttr.CmdLine` on Windows instead of pre-quoted `exec.Command` arguments.",
+  "trap": "Not a bug on POSIX shells or when SysProcAttr.CmdLine is used directly",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-sdk-go-v2",
+    "pr_number": 3609,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sbiscigl (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-sdk-go-v2/pull/3609#discussion_r4401866790 at config/internal/ini/tokenize.go:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

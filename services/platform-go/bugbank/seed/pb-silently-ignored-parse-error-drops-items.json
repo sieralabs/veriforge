@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-silently-ignored-parse-error-drops-items",
+  "bank": "production",
+  "language": "Go",
+  "class": "silently-ignored-parse-error-drops-items",
+  "category": "error-handling",
+  "trigger": "Parse error inside collection loop is silently ignored, dropping entries",
+  "guard_missing": "Return the parse error or use a deterministic fallback value",
+  "root_cause": "Parse error inside a collection loop is silently ignored, dropping entries without failing.",
+  "example": "Table name parser fails and is skipped, producing incomplete dependency list without error.",
+  "fix_example": "val, err := parse(item); if err != nil { return nil, err }",
+  "trap": "Unparseable entries are intentionally filtered out by design",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sqlc-dev/sqlc",
+    "pr_number": 4473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sqlc-dev/sqlc/pull/4473#discussion_r3369192252 at internal/compiler/source_tables.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

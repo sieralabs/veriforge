@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-display-error-format-drops-inner-cause",
+  "bank": "production",
+  "language": "Rust",
+  "class": "display-error-format-drops-inner-cause",
+  "category": "error-handling",
+  "trigger": "Logging switches from Debug to Display on an error enum omitting inner payload.",
+  "guard_missing": "Include inner error placeholder in Display format string or log Debug.",
+  "root_cause": "Switching from Debug to Display formatting omits inner error payloads when `#[error(...)]` lacks `{0}`.",
+  "example": "Changing {e:?} to {e} hides wrapped cause when #[error(\"auth error\")] omits {0}.",
+  "fix_example": "Include `{0}` in the `#[error(...)]` format string or keep Debug formatting for inner causes.",
+  "trap": "The Display implementation already formats all inner error fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Screenly/cli",
+    "pr_number": 339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sergey-borovkov (MIT); verbatim comment not stored. Source: https://github.com/Screenly/cli/pull/339#discussion_r4974542992 at src/cli.rs:668.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

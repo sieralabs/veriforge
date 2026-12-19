@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-extern-c-callback-panic-ub",
+  "bank": "production",
+  "language": "Rust",
+  "class": "extern-c-callback-panic-ub",
+  "category": "error-handling",
+  "trigger": "An extern \"C\" FFI callback panics via expect or user closure invocation",
+  "guard_missing": "Wrap callback body in std::panic::catch_unwind and avoid panicking operations",
+  "root_cause": "Calling expect or a user closure inside an extern \"C\" callback without catch_unwind causes UB on panic.",
+  "example": "unsafe extern \"C\" fn cb(ptr: *mut c_void) { val.try_into().expect(\"invalid\"); user_cb(); }",
+  "fix_example": "Avoid expect and wrap the callback body in std::panic::catch_unwind inside extern \"C\" FFI functions.",
+  "trap": "Crate is compiled with panic=abort or uses extern \"C-unwind\" ABI.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-rocksdb/rust-rocksdb",
+    "pr_number": 1066,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-rocksdb/rust-rocksdb/pull/1066#discussion_r2746812014 at src/db_options.rs:4987.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

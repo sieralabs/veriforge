@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-await-before-inflight-promise-assignment",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "await-before-inflight-promise-assignment",
+  "category": "concurrency",
+  "trigger": "Concurrent callers invoke an async deduplicated operation while an initial await is pending.",
+  "guard_missing": "Assign the shared in-flight promise synchronously before the first await.",
+  "root_cause": "Deduplicated method awaits cleanup before assigning the shared promise, letting concurrent callers proceed.",
+  "example": "Login method checks cached promise, awaits cleanup, and only then assigns the promise.",
+  "fix_example": "Assign the shared in-flight promise synchronously before awaiting cleanup or async work.",
+  "trap": "Safe when callers are serialized externally or awaited work is idempotent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AxaFrance/oidc-client",
+    "pr_number": 1740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by guillaume-chervet (MIT); verbatim comment not stored. Source: https://github.com/AxaFrance/oidc-client/pull/1740#discussion_r4433457574 at packages/oidc-client/src/oidc.ts:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

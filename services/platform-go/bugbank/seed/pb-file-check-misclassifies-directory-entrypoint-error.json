@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-check-misclassifies-directory-entrypoint-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "file-check-misclassifies-directory-entrypoint-error",
+  "category": "error-handling",
+  "trigger": "Import error handler checks isFile on target path for missing entrypoints.",
+  "guard_missing": "Distinguish directory entrypoints with index files from missing paths.",
+  "root_cause": "Checking isFile on ERR_MODULE_NOT_FOUND misclassifies missing transitive imports in directory index modules.",
+  "example": "A directory index importing a missing module reports the directory itself missing.",
+  "fix_example": "Distinguish entrypoint resolution failures from import failures inside resolved directory index modules.",
+  "trap": "Only single-file entrypoints are supported and directory imports are disallowed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NomicFoundation/hardhat",
+    "pr_number": 8841,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/NomicFoundation/hardhat/pull/8841#discussion_r4552998657 at packages/hardhat-verify/src/internal/module.ts:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-context-and-cancel-returned",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-context-and-cancel-returned",
+  "category": "api-contract",
+  "trigger": "A context wrapper function returns `nil, nil` instead of a valid context and cancel func.",
+  "guard_missing": "The stub or offline implementation omits returning `ctx` and a non-nil no-op cancel function.",
+  "root_cause": "A context wrapper stub returns nil, nil instead of a valid context and non-nil cancel function.",
+  "example": "An `OfflineBackend.WrapContext(ctx)` method returns `nil, nil`, causing callers running `defer cancel()` to panic.",
+  "fix_example": "return ctx, func() {}",
+  "trap": "All callers explicitly check both the context and cancel function for nil before use.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "decred/dcrwallet",
+    "pr_number": 2557,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jrick (ISC); verbatim comment not stored. Source: https://github.com/decred/dcrwallet/pull/2557#discussion_r2469647084 at wallet/network.go:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-error-code-conflated-with-transport-rejection",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-code-conflated-with-transport-rejection",
+  "category": "api-contract",
+  "trigger": "Server JSON-RPC error shares a numeric code used to detect local transport rejection.",
+  "guard_missing": "Verify transport response evidence instead of checking only the numeric error code.",
+  "root_cause": "Checking only JSON-RPC code -32005 conflates valid server errors with local transport rejections.",
+  "example": "Checking jerr.Code == -32005 marks an HTTP 200 rate-limit response as a transport error.",
+  "fix_example": "Distinguish transport rejections from server JSON-RPC errors using transport or response evidence.",
+  "trap": "Not a bug if the numeric code is reserved for local SDK errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "traceforce/mcp-xray",
+    "pr_number": 66,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/traceforce/mcp-xray/pull/66#discussion_r4402832346 at internal/pentest/exec.go:564.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "protocol-spec"
+    ]
+  }
+}

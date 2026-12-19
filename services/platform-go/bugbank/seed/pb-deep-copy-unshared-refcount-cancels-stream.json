@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deep-copy-unshared-refcount-cancels-stream",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deep-copy-unshared-refcount-cancels-stream",
+  "category": "resource-lifecycle",
+  "trigger": "Deep-copying an owned payload creates a separate stream hook instead of sharing refcount",
+  "guard_missing": "Shared refcount between source and copied payload hooks",
+  "root_cause": "Deep-copying an owned payload creates an independent stream hook, so disposing the source cancels the stream prematurely.",
+  "example": "Creating a new stream hook on deep copy so disposing the intermediate source cancels the stream before the copy uses it",
+  "fix_example": "Share refcount state between source and copied payload hooks instead of creating an independent hook.",
+  "trap": "The source payload is guaranteed to outlive all copies",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/capnweb",
+    "pr_number": 296,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kentonv (MIT); verbatim comment not stored. Source: https://github.com/cloudflare/capnweb/pull/296#discussion_r4555302485 at src/core.ts:1041.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

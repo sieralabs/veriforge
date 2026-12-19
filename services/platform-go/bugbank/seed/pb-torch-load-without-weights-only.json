@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-torch-load-without-weights-only",
+  "bank": "production",
+  "language": "Python",
+  "class": "torch-load-without-weights-only",
+  "category": "security",
+  "trigger": "Loading a PyTorch checkpoint with torch.load() without weights_only=True",
+  "guard_missing": "Pass weights_only=True to torch.load() when loading model state dicts",
+  "root_cause": "Calling torch.load() without weights_only=True unpickles arbitrary objects, enabling code execution from untrusted checkpoint files.",
+  "example": "torch.load(path, map_location=device) unpickles arbitrary objects, enabling code execution from untrusted files.",
+  "fix_example": "state_dict = torch.load(path, map_location=device, weights_only=True)",
+  "trap": "The checkpoint intentionally contains custom pickled Python objects from a trusted source.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "recommenders-team/recommenders",
+    "pr_number": 2315,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by miguelgfierro (MIT); verbatim comment not stored. Source: https://github.com/recommenders-team/recommenders/pull/2315#discussion_r3259354015 at recommenders/models/deeprec/models/graphrec/lightgcn.py:352.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

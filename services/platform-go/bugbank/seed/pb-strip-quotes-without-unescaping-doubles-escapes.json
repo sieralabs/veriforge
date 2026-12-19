@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strip-quotes-without-unescaping-doubles-escapes",
+  "bank": "production",
+  "language": "Python",
+  "class": "strip-quotes-without-unescaping-doubles-escapes",
+  "category": "api-contract",
+  "trigger": "Outer quote characters are stripped from an identifier before passing it to a quoting helper",
+  "guard_missing": "Unescape doubled internal quotes when stripping outer quotes",
+  "root_cause": "Stripping outer backticks leaves doubled internal backticks intact, so re-quoting doubles them again and corrupts the identifier.",
+  "example": "`a``b` becomes a``b after strip('`') and is re-quoted as `a````b`",
+  "fix_example": "Strip one enclosing quote pair and unescape doubled internal quotes before re-quoting each identifier segment.",
+  "trap": "Input identifiers are guaranteed unquoted or contain no escaped delimiters",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/data-formulator",
+    "pr_number": 561,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/data-formulator/pull/561#discussion_r4952857645 at py-src/data_formulator/data_loader/mysql_data_loader.py:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

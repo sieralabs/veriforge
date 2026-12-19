@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-override-ignores-explicit-false",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthy-override-ignores-explicit-false",
+  "category": "api-contract",
+  "trigger": "A runtime boolean flag is checked for truthiness before falling back to compile-time defaults.",
+  "guard_missing": "No strict typeof boolean check treats an explicit false as authoritative.",
+  "root_cause": "Checking a runtime boolean flag for truthiness falls through to compile-time defaults when the flag is explicitly false.",
+  "example": "Setting window.__ANALYTICS_DISABLED__ to false falls through to compile-time true, keeping analytics disabled.",
+  "fix_example": "if (typeof window?.flag === \"boolean\") return window.flag;",
+  "trap": "When the compile-time flag is intended as an unoverridable hard kill switch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DaKheera47/job-ops",
+    "pr_number": 590,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DaKheera47/job-ops/pull/590#discussion_r3356397352 at orchestrator/src/lib/analytics.ts:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

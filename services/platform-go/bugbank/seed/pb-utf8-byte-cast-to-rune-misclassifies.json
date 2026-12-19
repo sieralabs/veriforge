@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-utf8-byte-cast-to-rune-misclassifies",
+  "bank": "production",
+  "language": "Go",
+  "class": "utf8-byte-cast-to-rune-misclassifies",
+  "category": "api-contract",
+  "trigger": "A string scanner casts input[i-1] to rune at a UTF-8 byte offset.",
+  "guard_missing": "Decode the preceding rune with utf8.DecodeLastRuneInString instead of casting a single byte.",
+  "root_cause": "Casting input[i-1] to rune inspects the trailing UTF-8 byte of a multibyte character, misclassifying uppercase runes as lowercase.",
+  "example": "A Go case-boundary scanner casts the trailing byte 0xB5 of a multibyte rune to rune, matching µ.",
+  "fix_example": "prevRune, _ := utf8.DecodeLastRuneInString(input[:i]); unicode.IsLower(prevRune)",
+  "trap": "Not a bug when the input string is guaranteed to be pure ASCII.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 446,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/446#discussion_r4488735334 at env.go:528. Merged near-duplicate pattern: Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/446#discussion_r4476588420 at env.go:528.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

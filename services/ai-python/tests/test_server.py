@@ -77,26 +77,34 @@ class ValidationTests(unittest.TestCase):
         five = validate_review_job({**VALID_JOB, "bug_bank_hints": [VALID_HINT] * 5})
         self.assertEqual(len(five["bug_bank_hints"]), 5)
         self.assertEqual(five["bug_bank_hints"][0], VALID_HINT)
-        # Exactly 3000 total characters across 5 hints (600 chars per hint).
+        # Exactly 4500 total characters across 5 hints (900 chars per hint).
         at_total_cap = {
             "class": "c" * 120,
-            "trigger": "t" * 120,
-            "guard_missing": "g" * 120,
-            "example": "e" * 120,
-            "trap": "p" * 120,
+            "trigger": "t" * 240,
+            "guard_missing": "g" * 240,
+            "example": "e" * 240,
+            "trap": "p" * 60,
         }
         validated = validate_review_job({**VALID_JOB, "bug_bank_hints": [at_total_cap] * 5})
         self.assertEqual(len(validated["bug_bank_hints"]), 5)
+        curated = {
+            **VALID_HINT,
+            "category": "resource-lifecycle",
+            "root_cause": "close error discarded after buffered writes",
+            "fix_example": "err := f.Close(); return err",
+        }
+        validated = validate_review_job({**VALID_JOB, "bug_bank_hints": [curated]})
+        self.assertEqual(validated["bug_bank_hints"][0], curated)
 
     def test_bug_bank_hints_invalid_cases_are_rejected(self):
         at_total_cap = {
             "class": "c" * 120,
-            "trigger": "t" * 120,
-            "guard_missing": "g" * 120,
-            "example": "e" * 120,
-            "trap": "p" * 120,
+            "trigger": "t" * 240,
+            "guard_missing": "g" * 240,
+            "example": "e" * 240,
+            "trap": "p" * 60,
         }
-        over_total_cap = {**at_total_cap, "trap": "p" * 121}
+        over_total_cap = {**at_total_cap, "trap": "p" * 61}
         invalid_cases = [
             None,
             "not-a-list",
@@ -116,6 +124,10 @@ class ValidationTests(unittest.TestCase):
             [{**VALID_HINT, "example": "e" * 241}],
             [{**VALID_HINT, "trap": "p" * 241}],
             [at_total_cap, at_total_cap, at_total_cap, at_total_cap, over_total_cap],
+            [{**VALID_HINT, "category": "security"}],
+            [{**VALID_HINT, "category": "performance", "root_cause": "r", "fix_example": "f"}],
+            [{**VALID_HINT, "root_cause": "r", "fix_example": "f"}],
+            [{**VALID_HINT, "category": ["security"], "root_cause": "r", "fix_example": "f"}],
         ]
         for hints in invalid_cases:
             with self.subTest(hints=hints):
@@ -607,6 +619,34 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(payload, {"error": "invalid review job"})
         self.assertEqual(provider_calls, [])
 
+    def test_analyze_accepts_and_validates_context_files_and_diff_context(self):
+        valid_body = json.dumps(
+            {
+                **VALID_JOB,
+                "context_files": [{"path": "src/tokens.css", "content": ":root { --bg: #050505; }\n"}],
+                "diff_context": "=== src/tokens.css ===\n-  --bg: #ffffff;\n",
+            }
+        ).encode()
+        status, payload = self.request(
+            "POST", "/v1/analyze", valid_body, {"Content-Length": str(len(valid_body))}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["status"], "completed")
+
+        invalid_payloads = [
+            {**VALID_JOB, "context_files": "not-a-list"},
+            {**VALID_JOB, "context_files": [{"path": "a.ts", "content": "x"}, {"path": "a.ts", "content": "y"}]},
+            {**VALID_JOB, "context_files": [{"path": "a.ts\n--- injected ---", "content": "x"}]},
+            {**VALID_JOB, "context_files": [{"path": "a.ts", "content": "x", "extra": 1}]},
+            {**VALID_JOB, "diff_context": 123},
+            {**VALID_JOB, "diff_context": "x" * 65_537},
+        ]
+        for bad in invalid_payloads:
+            body = json.dumps(bad).encode()
+            status, payload = self.request("POST", "/v1/analyze", body, {"Content-Length": str(len(body))})
+            self.assertEqual(status, 400)
+            self.assertEqual(payload, {"error": "invalid review job"})
+
     def test_absolute_form_target_is_not_routed_to_analysis(self):
         body = json.dumps(VALID_JOB).encode()
         with socket.create_connection(("127.0.0.1", self.port), timeout=2) as connection:
@@ -646,6 +686,19 @@ class PipelineBudgetTests(unittest.TestCase):
             pipeline.adapter.request_timeout_seconds,
             "the guard refuses every attempt whose socket timeout exceeds the pipeline budget",
         )
+
+
+    def test_escape_log_controls_neutralizes_terminal_and_newline_injections(self):
+        from server import _escape_log_controls
+
+        raw = "GET /\x1b[31mred\r\nFAKE LOG\x07 HTTP/1.1"
+        escaped = _escape_log_controls(raw)
+        self.assertNotIn("\x1b", escaped)
+        self.assertNotIn("\r", escaped)
+        self.assertNotIn("\n", escaped)
+        self.assertNotIn("\x07", escaped)
+        self.assertIn("\\x1b", escaped)
+        self.assertIn("\\r\\n", escaped)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-url-path-used-for-filesystem",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-url-path-used-for-filesystem",
+  "category": "api-contract",
+  "trigger": "Using u.RawPath instead of u.Path for filesystem operations leaves percent-encoded characters unescaped.",
+  "guard_missing": "No URL path unescaping before passing the URL path to filesystem stat or copy calls.",
+  "root_cause": "Preferring u.RawPath over u.Path passes percent-encoded characters like %20 to filesystem calls.",
+  "example": "A local path containing spaces as %20 fails to resolve on disk when RawPath is used.",
+  "fix_example": "Use the decoded u.Path for local filesystem operations instead of u.RawPath.",
+  "trap": "Not a bug when RawPath is used for HTTP forwarding rather than local filesystem access.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-policy-agent/conftest",
+    "pr_number": 1227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/open-policy-agent/conftest/pull/1227#discussion_r3035023353 at downloader/file_getter_copy.go:32.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

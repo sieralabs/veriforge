@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resolved-empty-path-bypasses-empty-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "resolved-empty-path-bypasses-empty-check",
+  "category": "api-contract",
+  "trigger": "Empty relative path is resolved against a base directory before empty-path validation",
+  "guard_missing": "Validate raw path before resolution or reject resolved paths lacking a filename",
+  "root_cause": "Resolving an empty relative path against a base directory produces a non-empty directory path, bypassing empty checks.",
+  "example": "resolved := path.Join(baseDir, rawPath); if resolved == \"\" { return }",
+  "fix_example": "if rawPath == \"\" { return ErrEmpty } resolved := path.Join(baseDir, rawPath)",
+  "trap": "Not a bug when empty paths intentionally refer to the base directory itself",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "milvus-io/milvus",
+    "pr_number": 56986,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jiaqizho (Apache-2.0); verbatim comment not stored. Source: https://github.com/milvus-io/milvus/pull/56986#discussion_r4960025623 at internal/storagev2/packed/column_uncompressed_sizes.go:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

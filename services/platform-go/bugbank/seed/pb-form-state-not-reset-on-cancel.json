@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-form-state-not-reset-on-cancel",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "form-state-not-reset-on-cancel",
+  "category": "ui-state",
+  "trigger": "User toggles a form option, cancels, and reopens the modal form",
+  "guard_missing": "Reset form state to defaults on cancel and after successful submit",
+  "root_cause": "Canceling and reopening the modal preserves previous form checkbox state, causing unintended destructive actions on submit.",
+  "example": "A destructive checkbox remains checked across cancel and reopen, causing unintended action on submit.",
+  "fix_example": "Reset form state to default values on modal cancel and after successful submission.",
+  "trap": "Not a bug when the form intentionally preserves draft state across dismissals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/answer",
+    "pr_number": 1686,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robinv8 (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/answer/pull/1686#discussion_r4718050056 at ui/src/pages/Users/Settings/Account/components/ModifyPass/index.tsx:153.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-method-check-skipped-initial-handshake",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "auth-method-check-skipped-initial-handshake",
+  "category": "security",
+  "trigger": "Authentication method verification sits behind a re-auth guard, skipping initial handshake packets.",
+  "guard_missing": "Verify challenge authentication method matches the negotiated method on initial handshake.",
+  "root_cause": "Auth method verification sits behind a re-auth guard, skipping validation during initial handshake.",
+  "example": "MITM server downgrades SCRAM-SHA-512 to PLAIN during initial auth and receives credentials.",
+  "fix_example": "Hoist auth method comparison above connected check so both initial and re-auth paths enforce it.",
+  "trap": "Not a bug if initial handshake only supports a single fixed method.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2057#discussion_r4024642031 at src/lib/handlers/auth.ts:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

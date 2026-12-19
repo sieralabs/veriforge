@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-field-assigned-before-validation-leaves-dirty-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "field-assigned-before-validation-leaves-dirty-state",
+  "category": "data-integrity",
+  "trigger": "A setter assigns a struct field before validating it and returns an error",
+  "guard_missing": "Validating the input value before mutating the receiver field",
+  "root_cause": "Assigning p.signerKP before validating p.kind leaves the rejected key stored when setSigner returns an error.",
+  "example": "Assigning p.signerKP = kp before checking p.kind leaves the rejected key stored on error",
+  "fix_example": "Validate p.kind before assigning p.signerKP so failed calls leave the field unchanged.",
+  "trap": "When the struct is immediately discarded on error and never reused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nsc",
+    "pr_number": 858,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by derekcollison (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nsc/pull/858#discussion_r4899670015 at cmd/signerparams.go:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

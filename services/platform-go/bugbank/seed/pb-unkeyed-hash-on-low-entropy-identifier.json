@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unkeyed-hash-on-low-entropy-identifier",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unkeyed-hash-on-low-entropy-identifier",
+  "category": "security",
+  "trigger": "A low-entropy identifier such as an IPv4 address is hashed for privacy.",
+  "guard_missing": "Hashing uses an unkeyed digest like SHA-256 instead of a secret-keyed HMAC.",
+  "root_cause": "Using unkeyed SHA-256 on low-entropy IPv4 addresses allows trivial reversal via precomputed lookup tables.",
+  "example": "Using plain SHA-256 to anonymize IP addresses allows attackers to reverse hashes via enumeration.",
+  "fix_example": "Use HMAC with a secret key instead of an unkeyed hash for IP addresses.",
+  "trap": "Not a bug when the hash is only used for non-sensitive deduplication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/copilot-cli",
+    "pr_number": 4452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/github/copilot-cli/pull/4452#discussion_r3763027997 at evodron/packages/api/src/middleware/helpers.ts:7.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

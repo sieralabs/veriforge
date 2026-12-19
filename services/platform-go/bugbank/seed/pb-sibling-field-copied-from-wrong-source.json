@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sibling-field-copied-from-wrong-source",
+  "bank": "production",
+  "language": "Rust",
+  "class": "sibling-field-copied-from-wrong-source",
+  "category": "data-integrity",
+  "trigger": "paired structure rebuilt by copying a field from the sibling instead of its own source",
+  "guard_missing": "copying each member's own field rather than reusing the sibling's",
+  "root_cause": "Rebuilding a paired structure copies a field from the sibling (`k.codec`) instead of its own (`v.codec`).",
+  "example": "rebuilding paired key/value caches sets v.codec = k.codec.clone() instead of v.codec.clone()",
+  "fix_example": "KvCache::Rotating { k, v } => Cache { codec: v.codec.clone() }",
+  "trap": "Both paired members are guaranteed by construction to share the exact same field value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EricLBuehler/mistral.rs",
+    "pr_number": 2116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/EricLBuehler/mistral.rs/pull/2116#discussion_r3114707394 at mistralrs-core/src/kv_cache/mod.rs:612.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

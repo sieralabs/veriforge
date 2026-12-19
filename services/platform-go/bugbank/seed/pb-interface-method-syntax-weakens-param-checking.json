@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interface-method-syntax-weakens-param-checking",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "interface-method-syntax-weakens-param-checking",
+  "category": "api-contract",
+  "trigger": "An interface member is changed from function property syntax to method syntax",
+  "guard_missing": "Keep function property syntax on overridable interface callbacks under strictFunctionTypes",
+  "root_cause": "Interface method syntax enables bivariant parameter checking under strictFunctionTypes, allowing unsafe callback overrides to compile.",
+  "example": "interface Api { fn(x: Sub): void } allows assigning (x: Base) => void bivariantly",
+  "fix_example": "interface Api { apply: (op: Op) => void }",
+  "trap": "When bivariant method checking is intentionally desired for class-like interfaces",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ianstormtaylor/slate",
+    "pr_number": 6045,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dylans (MIT); verbatim comment not stored. Source: https://github.com/ianstormtaylor/slate/pull/6045#discussion_r4326188979 at packages/slate/src/interfaces/editor.ts:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

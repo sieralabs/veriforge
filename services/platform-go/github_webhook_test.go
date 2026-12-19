@@ -4,11 +4,13 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -227,4 +229,217 @@ func TestWebhookReservationSkipsReviewerIdentity(t *testing.T) {
 	if !a.ReserveWebhook("tenant-github", "org/repo") {
 		t.Fatal("reviewer-first webhook identity list was rejected despite eligible service identity")
 	}
+}
+
+func TestGitHubWebhookPopulatesReviewJobContextFiles(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	headSHA := "0123456789abcdef0123456789abcdef01234567"
+	prPayload := `{"repository":{"full_name":"org/repo"},"sender":{"login":"alice"},"action":"opened","pull_request":{"number":7,"head":{"sha":"` + headSHA + `"}}}`
+
+	t.Run("attaches full modified and relative-import context with secret masking", func(t *testing.T) {
+		files := map[string]string{
+			"src/handler.ts": "import { checkAuth } from \"./auth\";\nconst apiKey = \"sk-live-secretvalue1234567890\";\nexport function handle() { return checkAuth(); }\n",
+			"src/auth.ts":    "export function checkAuth(): boolean { return true; }\n",
+		}
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "Bearer gh_webhook_tok" {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return
+			}
+			if r.URL.Path == "/repos/org/repo/pulls/7" {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": headSHA},
+				})
+				return
+			}
+			if r.URL.Path == "/repos/org/repo/pulls/7/files" {
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode([]map[string]any{
+					{"filename": "src/handler.ts", "status": "modified"},
+					{"filename": "src/deleted.ts", "status": "removed"},
+				})
+				return
+			}
+			const prefix = "/repos/org/repo/contents/"
+			if strings.HasPrefix(r.URL.Path, prefix) {
+				if r.URL.Query().Get("ref") != headSHA {
+					http.Error(w, "wrong ref", http.StatusBadRequest)
+					return
+				}
+				p := strings.TrimPrefix(r.URL.Path, prefix)
+				if content, ok := files[p]; ok {
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write(encodeGitHubContentsFile(t, p, content))
+					return
+				}
+			}
+			http.NotFound(w, r)
+		}))
+		defer api.Close()
+
+		var submitted ReviewJob
+		handler := githubWebhookHandlerWith(webhookSubmitterFunc(func(job ReviewJob, _ string) (ReviewResult, bool, error) {
+			submitted = job
+			return ReviewResult{JobID: job.JobID, Status: StateQueued}, false, nil
+		}), GitHubWebhookConfig{
+			Secret:                []byte(webhookSecret),
+			Clock:                 func() time.Time { return now },
+			AllowedRepos:          map[string]bool{"org/repo": true},
+			TenantID:              "tenant-github",
+			TrustedRelayFreshness: true,
+			ContextFetcher:        newGitHubWebhookContextFetcher(api.URL, "gh_webhook_tok", defaultGitHubContextConfig()),
+		})
+
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, signedWebhookRequest(t, "pull_request", "delivery-ctx-1", now, prPayload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+		}
+		if len(submitted.ContextFiles) != 2 {
+			t.Fatalf("expected 2 ContextFiles on ReviewJob, got %d: %+v", len(submitted.ContextFiles), submitted.ContextFiles)
+		}
+		if submitted.ContextFiles[0].Path != "src/handler.ts" || submitted.ContextFiles[1].Path != "src/auth.ts" {
+			t.Fatalf("unexpected ContextFiles paths: %+v", submitted.ContextFiles)
+		}
+		if strings.Contains(submitted.ContextFiles[0].Content, "sk-live-secretvalue1234567890") {
+			t.Fatalf("secret was not masked in ReviewJob.ContextFiles: %s", submitted.ContextFiles[0].Content)
+		}
+		if !strings.Contains(submitted.ContextFiles[0].Content, "[REDACTED]") {
+			t.Fatalf("expected [REDACTED] in masked context: %s", submitted.ContextFiles[0].Content)
+		}
+	})
+
+	t.Run("fail-open on GitHub 500 still accepts webhook with empty context", func(t *testing.T) {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "upstream failure", http.StatusInternalServerError)
+		}))
+		defer api.Close()
+
+		var submitted ReviewJob
+		handler := githubWebhookHandlerWith(webhookSubmitterFunc(func(job ReviewJob, _ string) (ReviewResult, bool, error) {
+			submitted = job
+			return ReviewResult{JobID: job.JobID, Status: StateQueued}, false, nil
+		}), GitHubWebhookConfig{
+			Secret:                []byte(webhookSecret),
+			Clock:                 func() time.Time { return now },
+			AllowedRepos:          map[string]bool{"org/repo": true},
+			TenantID:              "tenant-github",
+			TrustedRelayFreshness: true,
+			ContextFetcher:        newGitHubWebhookContextFetcher(api.URL, "gh_webhook_tok", defaultGitHubContextConfig()),
+		})
+
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, signedWebhookRequest(t, "pull_request", "delivery-ctx-failopen", now, prPayload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202 fail-open, got %d body=%s", rec.Code, rec.Body.String())
+		}
+		if len(submitted.ContextFiles) != 0 {
+			t.Fatalf("expected empty ContextFiles on API failure, got %+v", submitted.ContextFiles)
+		}
+	})
+
+	t.Run("disabled context flag skips GitHub API calls", func(t *testing.T) {
+		var calls atomic.Int32
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			http.NotFound(w, r)
+		}))
+		defer api.Close()
+
+		t.Setenv("VERIFORGE_GITHUB_WEBHOOK_CONTEXT_ENABLED", "false")
+		cfg := githubContextConfigFromEnv()
+
+		var submitted ReviewJob
+		handler := githubWebhookHandlerWith(webhookSubmitterFunc(func(job ReviewJob, _ string) (ReviewResult, bool, error) {
+			submitted = job
+			return ReviewResult{JobID: job.JobID, Status: StateQueued}, false, nil
+		}), GitHubWebhookConfig{
+			Secret:                []byte(webhookSecret),
+			Clock:                 func() time.Time { return now },
+			AllowedRepos:          map[string]bool{"org/repo": true},
+			TenantID:              "tenant-github",
+			TrustedRelayFreshness: true,
+			ContextFetcher:        newGitHubWebhookContextFetcher(api.URL, "gh_webhook_tok", cfg),
+		})
+
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, signedWebhookRequest(t, "pull_request", "delivery-ctx-disabled", now, prPayload))
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d body=%s", rec.Code, rec.Body.String())
+		}
+		if calls.Load() != 0 {
+			t.Fatalf("expected 0 GitHub API calls when disabled, got %d", calls.Load())
+		}
+		if len(submitted.ContextFiles) != 0 {
+			t.Fatalf("expected empty ContextFiles when disabled, got %+v", submitted.ContextFiles)
+		}
+	})
+
+	t.Run("replayed delivery with failing context fetch returns 200 duplicate not 409", func(t *testing.T) {
+		var failUpstream atomic.Bool
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if failUpstream.Load() {
+				http.Error(w, "upstream down", http.StatusInternalServerError)
+				return
+			}
+			switch r.URL.Path {
+			case "/repos/org/repo/pulls/7":
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"head": map[string]any{"sha": headSHA},
+				})
+			case "/repos/org/repo/pulls/7/files":
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode([]map[string]any{
+					{"filename": "src/handler.ts", "status": "modified"},
+				})
+			case "/repos/org/repo/contents/src/handler.ts":
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(encodeGitHubContentsFile(t, "src/handler.ts", "export const ok = true;\n"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer api.Close()
+
+		orch := NewOrchestrator(RetryPolicy{})
+		handler := githubWebhookHandlerWith(orch, GitHubWebhookConfig{
+			Secret:                []byte(webhookSecret),
+			Clock:                 func() time.Time { return now },
+			AllowedRepos:          map[string]bool{"org/repo": true},
+			TenantID:              "tenant-github",
+			TrustedRelayFreshness: true,
+			ContextFetcher:        newGitHubWebhookContextFetcher(api.URL, "gh_webhook_tok", defaultGitHubContextConfig()),
+		})
+
+		first := httptest.NewRecorder()
+		handler.ServeHTTP(first, signedWebhookRequest(t, "pull_request", "delivery-replay-ctx", now, prPayload))
+		if first.Code != http.StatusAccepted {
+			t.Fatalf("first status = %d, body = %s", first.Code, first.Body.String())
+		}
+		var firstRes ReviewResult
+		if err := json.Unmarshal(first.Body.Bytes(), &firstRes); err != nil {
+			t.Fatalf("decode first result: %v", err)
+		}
+
+		// Simulate upstream failure on replay: must still return 200 with original job, not 409.
+		failUpstream.Store(true)
+		replay := httptest.NewRecorder()
+		handler.ServeHTTP(replay, signedWebhookRequest(t, "pull_request", "delivery-replay-ctx", now, prPayload))
+		if replay.Code != http.StatusOK {
+			t.Fatalf("replay status = %d, body = %s; want 200", replay.Code, replay.Body.String())
+		}
+		var replayRes ReviewResult
+		if err := json.Unmarshal(replay.Body.Bytes(), &replayRes); err != nil {
+			t.Fatalf("decode replay result: %v", err)
+		}
+		if replayRes.JobID != firstRes.JobID {
+			t.Fatalf("replay job_id = %q, want %q", replayRes.JobID, firstRes.JobID)
+		}
+		stored, ok := orch.job(scopedJobID(firstRes.JobID, "tenant-github"))
+		if !ok || len(stored.ContextFiles) != 1 || stored.ContextFiles[0].Path != "src/handler.ts" {
+			t.Fatalf("expected original stored job ContextFiles preserved, got ok=%v files=%+v", ok, stored.ContextFiles)
+		}
+	})
 }

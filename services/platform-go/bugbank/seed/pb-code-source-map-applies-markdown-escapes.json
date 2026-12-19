@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-code-source-map-applies-markdown-escapes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "code-source-map-applies-markdown-escapes",
+  "category": "ui-state",
+  "trigger": "Code block source-map alignment runs markdown backslash-escape handling on literal code.",
+  "guard_missing": "Disable backslash-escape collapsing when aligning literal code block source segments.",
+  "root_cause": "Code source-map alignment collapses markdown backslash escapes, shifting highlight ranges on literal backslashes.",
+  "example": "Doubled backslashes in a fenced code block collapse, shifting highlight ranges.",
+  "fix_example": "Disable backslash-escape collapsing when aligning literal code block source segments.",
+  "trap": "The code block format actually interprets backslash escapes before rendering.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "longbridge/gpui-kit",
+    "pr_number": 3281,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by huacnlee (NOASSERTION); verbatim comment not stored. Source: https://github.com/longbridge/gpui-kit/pull/3281#discussion_r4134815525 at crates/base/src/text/range_highlight.rs:452.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

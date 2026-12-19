@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tls12-curve-preferences-exclude-p256-cert",
+  "bank": "production",
+  "language": "Go",
+  "class": "tls12-curve-preferences-exclude-p256-cert",
+  "category": "api-contract",
+  "trigger": "A TLS 1.2 client excludes P-256 from CurvePreferences while connecting to P-256 servers.",
+  "guard_missing": "Include CurveP256 in CurvePreferences or require TLS 1.3 when excluding P-256.",
+  "root_cause": "Omitting CurveP256 while allowing TLS 1.2 causes handshake failures against servers using P-256 ECDSA certificates.",
+  "example": "A Go client enabling TLS 1.2 with only P-384 fails handshakes against P-256 certificates.",
+  "fix_example": "Include CurveP256 in CurvePreferences or require TLS 1.3 minimum when excluding P-256.",
+  "trap": "Not a bug when TLS 1.3 is enforced or all servers use P-384.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/console",
+    "pr_number": 2751,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kellen-miller (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/console/pull/2751#discussion_r4950593509 at backend/pkg/tls/policy.go:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

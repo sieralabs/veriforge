@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-typeof-number-drops-bson-long",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "typeof-number-drops-bson-long",
+  "category": "api-contract",
+  "trigger": "Driver returns BSON Long for numeric field checked with typeof number.",
+  "guard_missing": "Convert BSON Long or wrapper objects to primitive numbers first.",
+  "root_cause": "typeof number check rejects BSON Long, silently dropping TTL options.",
+  "example": "Checking typeof expireAfterSeconds === \"number\" drops BSON Long TTL options.",
+  "fix_example": "const val = isBsonLong(raw) ? raw.toNumber() : raw; if (typeof val === \"number\") { ... }",
+  "trap": "Driver always promotes integers to native JS numbers before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb-js/mongodb-mcp-server",
+    "pr_number": 1780,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb-js/mongodb-mcp-server/pull/1780#discussion_r4952788251 at packages/tools-mongodb/src/tools/metadata/collectionIndexes.ts:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

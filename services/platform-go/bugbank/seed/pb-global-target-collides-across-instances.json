@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-target-collides-across-instances",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-target-collides-across-instances",
+  "category": "ui-state",
+  "trigger": "Multiple component instances register per-instance shortcuts on shared document target",
+  "guard_missing": "Scope registration to instance element or check for existing registration",
+  "root_cause": "Binding per-instance shortcuts to global `document` causes duplicate registration errors when multiple instances",
+  "example": "Per-instance keyboard shortcuts are bound to global document, causing duplicate registration error on second",
+  "fix_example": "Scope shortcut registration to the instance element when editable, or skip if already registered",
+  "trap": "Only one instance can ever exist on a page, or registry allows duplicates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codex-team/editor.js",
+    "pr_number": 2891,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ldeaudit1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/codex-team/editor.js/pull/2891#discussion_r3195369412 at src/components/modules/toolbar/inline.ts:555.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

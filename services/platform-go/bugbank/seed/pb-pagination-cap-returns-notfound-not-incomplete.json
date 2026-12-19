@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-pagination-cap-returns-notfound-not-incomplete",
+  "bank": "production",
+  "language": "Rust",
+  "class": "pagination-cap-returns-notfound-not-incomplete",
+  "category": "error-handling",
+  "trigger": "Search loop hits max_pages cap and returns NotFound instead of an incomplete outcome",
+  "guard_missing": "Return distinct Incomplete outcome when page cap exhausts before search completes",
+  "root_cause": "Returning NotFound at the page cap conflates search exhaustion with proven absence, hiding possibly existing results.",
+  "example": "Reconcile returns NotFound after max_pages although settlement tx may exist on unscanned pages",
+  "fix_example": "if pages == max_pages { return Outcome::Incomplete; } return Outcome::NotFound only after full scan",
+  "trap": "Cap provably covers entire result set, so exhaustion equals proven absence",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Bug report bug-65cfdc41e7bb9f243a740763 part 3: CodeRabbit at crates/encore-stellar/src/reconcile.rs:250, missed by Veriforge review open-c7738e845426cc886f63d56d. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "coderabbit-miss",
+      "rust"
+    ],
+    "pr_number": 4
+  }
+}

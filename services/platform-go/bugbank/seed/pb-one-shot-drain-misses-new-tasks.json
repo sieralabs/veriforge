@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-one-shot-drain-misses-new-tasks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "one-shot-drain-misses-new-tasks",
+  "category": "concurrency",
+  "trigger": "Cleanup snapshots and deletes a pending-tasks map once before awaiting it",
+  "guard_missing": "Loop until the pending-tasks collection is empty before disposing shared context",
+  "root_cause": "Snapshotting and deleting a pending-tasks map once misses tasks registered during await, disposing context prematurely.",
+  "example": "const tasks = map.get(ctx); map.delete(ctx); await Promise.allSettled(tasks); ctx.dispose();",
+  "fix_example": "Loop `while (map.has(ctx))` deleting and awaiting `Promise.allSettled(tasks)` until no pending tasks remain.",
+  "trap": "No new tasks can be registered after cleanup begins",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/flowgram.ai",
+    "pr_number": 1258,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by louisyoungx (MIT); verbatim comment not stored. Source: https://github.com/bytedance/flowgram.ai/pull/1258#discussion_r4597914856 at packages/runtime/js-core/src/domain/engine/index.ts:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

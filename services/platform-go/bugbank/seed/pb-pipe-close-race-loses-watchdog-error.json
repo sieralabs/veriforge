@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pipe-close-race-loses-watchdog-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "pipe-close-race-loses-watchdog-error",
+  "category": "error-handling",
+  "trigger": "An exit goroutine closes a pipe before the watchdog calls CloseWithError",
+  "guard_missing": "Store the watchdog timeout error separately and prefer it over pipe-close errors",
+  "root_cause": "Closing a pipe on exit before the watchdog calls CloseWithError masks the timeout error with EOF.",
+  "example": "Payload Read returns generic EOF instead of ErrTimeout when exit races with watchdog",
+  "fix_example": "Store the watchdog timeout error separately and prefer it over generic pipe-close errors.",
+  "trap": "Not a bug if callers treat any pipe-close error identically to a watchdog timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/rig",
+    "pr_number": 473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/k0sproject/rig/pull/473#discussion_r4037852104 at remotefs/winfile.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

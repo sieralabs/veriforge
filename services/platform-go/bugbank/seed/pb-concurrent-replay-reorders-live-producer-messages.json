@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-replay-reorders-live-producer-messages",
+  "bank": "production",
+  "language": "Rust",
+  "class": "concurrent-replay-reorders-live-producer-messages",
+  "category": "concurrency",
+  "trigger": "Draining buffered early messages concurrently with live sends splits a producer sequence.",
+  "guard_missing": "No barrier holding live sends until buffered replay finishes draining.",
+  "root_cause": "Draining buffered early messages concurrently with live sends interleaves and reorders a producer sequence.",
+  "example": "Spawning async replay while `serve_inner` reads `peer_rx` interleaves `[0, 9, 1]`.",
+  "fix_example": "Flush buffered early messages synchronously to transport before starting the live receive loop.",
+  "trap": "When producers do not require ordering between pre-replay and post-replay messages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/rust-sdk",
+    "pr_number": 1647,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gocamille (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/rust-sdk/pull/1647#discussion_r4919705549 at crates/rmcp/src/service/server.rs:814.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

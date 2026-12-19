@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-loop-copy-address-returned",
+  "bank": "production",
+  "language": "Go",
+  "class": "range-loop-copy-address-returned",
+  "category": "data-integrity",
+  "trigger": "Function iterates a value slice with for _, v := range s and returns &v.",
+  "guard_missing": "No index-based iteration &s[i] is used when returning pointers to slice elements.",
+  "root_cause": "Returning the address of a range loop variable points to a copy, not the slice element.",
+  "example": "Lookup by UID returns &node from a value-range loop, giving callers a copy's address.",
+  "fix_example": "Iterate by index and return &slice[i] instead of &value.",
+  "trap": "Slice elements are already pointers ([]*T) or callers never mutate or compare pointer identity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NorskHelsenett/ror",
+    "pr_number": 704,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/NorskHelsenett/ror/pull/704#discussion_r2860616610 at pkg/kubernetes/interregators/factories/nodereportfactory/nodereport.go:60. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/NorskHelsenett/ror/pull/704#discussion_r2860616598 at pkg/kubernetes/interregators/factories/nodereportfactory/nodereport.go:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resource-acquired-before-try-finally-leaks",
+  "bank": "production",
+  "language": "Python",
+  "class": "resource-acquired-before-try-finally-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Temporary resource is created before a try-finally block whose initialization call can raise.",
+  "guard_missing": "Acquire the resource inside the try block or wrap initialization in a context manager.",
+  "root_cause": "Temporary file is created before try-finally, so a constructor exception leaks the file.",
+  "example": "Creating a temporary file before calling a constructor that can throw leaks the file on failure.",
+  "fix_example": "Acquire the temporary file inside a context manager or try-finally block wrapping the constructor.",
+  "trap": "Not a bug if the constructor cannot raise or the resource uses RAII.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sixty-north/cosmic-ray",
+    "pr_number": 473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abingham (MIT); verbatim comment not stored. Source: https://github.com/sixty-north/cosmic-ray/pull/473#discussion_r332199697 at src/cosmic_ray/work_db.py:292.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

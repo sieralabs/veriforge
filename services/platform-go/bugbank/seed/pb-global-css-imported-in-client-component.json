@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-css-imported-in-client-component",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-css-imported-in-client-component",
+  "category": "api-contract",
+  "trigger": "Third-party global stylesheet is imported inside a Next.js App Router client component",
+  "guard_missing": "Global CSS imports are not restricted to root layout or globals stylesheet",
+  "root_cause": "Importing a package's global CSS inside a 'use client' component violates Next.js App Router rules, breaking builds.",
+  "example": "A 'use client' provider imports a package's global .css file, breaking App Router builds.",
+  "fix_example": "Move import 'pkg/styles.css' from client components into the root layout.tsx or globals.css file.",
+  "trap": "The project uses Pages Router or a bundler configured for component-level global CSS.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sendaifun/solana-agent-kit",
+    "pr_number": 511,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/sendaifun/solana-agent-kit/pull/511#discussion_r2739115605 at web-dashboard/components/WalletProvider.tsx:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

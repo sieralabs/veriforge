@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loose-null-check-drops-explicit-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "loose-null-check-drops-explicit-null",
+  "category": "api-contract",
+  "trigger": "Code uses != null to filter examples, dropping explicit JSON null values.",
+  "guard_missing": "Check explicit presence or !== undefined instead of loose != null.",
+  "root_cause": "Using a loose != null check drops explicit JSON null values alongside undefined omitted values.",
+  "example": "Filtering example.value != null discards a valid null example and falls back to schema.",
+  "fix_example": "Check explicit property presence or !== undefined instead of != null to preserve explicit null values.",
+  "trap": "Not a bug when null and undefined both represent an omitted value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zuplo/zudoku",
+    "pr_number": 2937,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zuplo/zudoku/pull/2937#discussion_r4486948431 at packages/zudoku/src/lib/plugins/openapi/ParameterListItem.tsx:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

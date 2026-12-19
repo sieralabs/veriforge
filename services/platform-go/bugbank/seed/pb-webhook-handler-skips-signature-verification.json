@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-webhook-handler-skips-signature-verification",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "webhook-handler-skips-signature-verification",
+  "category": "security",
+  "trigger": "Webhook endpoint processes caller payload without verifying cryptographic signature.",
+  "guard_missing": "Verify raw request body against signature header before processing.",
+  "root_cause": "Handler trusts caller event payloads and credentials without checking signature header.",
+  "example": "Route passes req.body.event to processEvent, skipping signature check.",
+  "fix_example": "Verify raw body against signature header before parsing or processing any webhook event.",
+  "trap": "Not a bug on internal endpoints using mTLS or trusted gateways.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stripe/sync-engine",
+    "pr_number": 295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stripe/sync-engine/pull/295#discussion_r2978880109 at packages/fastify-app/src/routes/webhooks.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

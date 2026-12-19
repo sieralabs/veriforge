@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-filter-elif-bypasses-allowlist",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-filter-elif-bypasses-allowlist",
+  "category": "security",
+  "trigger": "An optional user filter branch runs in if/elif before the mandatory allowlist branch.",
+  "guard_missing": "Intersect the user filter with the configured allowlist instead of using elif.",
+  "root_cause": "Placing the mandatory allowlist in an elif branch after an optional filter lets callers bypass the restriction.",
+  "example": "Checking if user_group then elif allowed_groups lets any user_group bypass allowed_groups.",
+  "fix_example": "Apply the allowlist filter unconditionally and intersect any optional user filter with it.",
+  "trap": "Not a bug if the user filter is only exposed to privileged admins.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kodlyft/xpos",
+    "pr_number": 28,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kodlyft/xpos/pull/28#discussion_r3056962758 at xpos/api/items.py:183. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/kodlyft/xpos/pull/28#discussion_r3056962732 at xpos/api/items.py:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

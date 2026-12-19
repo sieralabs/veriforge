@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-collision-check-narrower-than-matcher",
+  "bank": "production",
+  "language": "Rust",
+  "class": "collision-check-narrower-than-matcher",
+  "category": "api-contract",
+  "trigger": "A collision or uniqueness check adds extra constraints without narrowing the corresponding request matcher",
+  "guard_missing": "Ensuring any two handlers that can match the same input are reported as colliding",
+  "root_cause": "Collision check adds extra type constraints without narrowing the request matcher, allowing two handlers to",
+  "example": "Adding a type check to collides_with while route matching ignores that type, causing ambiguous dispatch",
+  "fix_example": "Ensure collides_with returns true whenever both handlers can match the same request",
+  "trap": "The matcher was also updated to distinguish the same extra constraints",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rwf2/Rocket",
+    "pr_number": 2814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SergioBenitez (NOASSERTION); verbatim comment not stored. Source: https://github.com/rwf2/Rocket/pull/2814#discussion_r1706822637 at core/lib/src/router/collider.rs:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

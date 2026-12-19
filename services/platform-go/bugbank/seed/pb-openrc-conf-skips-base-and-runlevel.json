@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-openrc-conf-skips-base-and-runlevel",
+  "bank": "production",
+  "language": "Go",
+  "class": "openrc-conf-skips-base-and-runlevel",
+  "category": "api-contract",
+  "trigger": "Service inspector loads only the instance conf.d file, skipping base and runlevel configs.",
+  "guard_missing": "Follow OpenRC lookup order for base service, instance, and runlevel overrides.",
+  "root_cause": "Loading only the instance conf.d file skips OpenRC base service and runlevel configuration inheritance.",
+  "example": "Log discovery for worker.one misses /etc/conf.d/worker settings and returns an unsupported error.",
+  "fix_example": "Source base service, instance, and runlevel configuration files in OpenRC's lookup order.",
+  "trap": "Not a bug if the service manager lacks instance or runlevel configuration inheritance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k0sproject/rig",
+    "pr_number": 525,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/k0sproject/rig/pull/525#discussion_r4667999553 at initsystem/openrc.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

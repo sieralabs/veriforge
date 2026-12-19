@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ctr-iv-increment-overlaps-block-counter",
+  "bank": "production",
+  "language": "Go",
+  "class": "ctr-iv-increment-overlaps-block-counter",
+  "category": "security",
+  "trigger": "Per-fragment IV increments by one while AES-CTR advances counter per encrypted block.",
+  "guard_missing": "Advance next fragment IV by encrypted block count or reuse returned IV.",
+  "root_cause": "Incrementing 16-byte CTR IV by one per fragment overlaps per-block counter, reusing keystream across fragments.",
+  "example": "Incrementing 16-byte CTR IV by one per fragment causes subsequent fragments to reuse keystream.",
+  "fix_example": "Reuse updated IV returned by fragment encryptor for next fragment instead of fragment index.",
+  "trap": "Not a bug when each fragment uses a fresh key or non-overlapping nonce prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eyevinn/mp4ff",
+    "pr_number": 720,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tobbee (MIT); verbatim comment not stored. Source: https://github.com/Eyevinn/mp4ff/pull/720#discussion_r4573354942 at examples/stream-encrypt/encryptor.go:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

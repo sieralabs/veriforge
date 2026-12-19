@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-composite-header-sanitization-misses-parsed-values",
+  "bank": "production",
+  "language": "Go",
+  "class": "composite-header-sanitization-misses-parsed-values",
+  "category": "security",
+  "trigger": "A composite header like Cookie is sanitized, but rules inspect parsed individual cookie",
+  "guard_missing": "Register parsed sub-values as sanitized or treat derived collections as sanitized",
+  "root_cause": "Sanitizing a composite header only registers the whole header string, leaving parsed individual cookie",
+  "example": "Sanitizing Cookie header only adds 'a=SECRET; b=1' to secrets, leaking 'SECRET' in cookie logs",
+  "fix_example": "Mark derived parsed collections as sanitized or register each parsed sub-value in the secrets",
+  "trap": "Only the raw header string is ever logged or inspected without parsing sub-values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "corazawaf/coraza",
+    "pr_number": 1878,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fzipi (Apache-2.0); verbatim comment not stored. Source: https://github.com/corazawaf/coraza/pull/1878#discussion_r4753718091 at internal/corazawaf/auditlog_sanitise.go:485.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

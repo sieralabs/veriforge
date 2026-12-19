@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-platform-cert-pool-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "dropped-platform-cert-pool-fallback",
+  "category": "api-contract",
+  "trigger": "Replacing a wrapper with x509.SystemCertPool drops the Windows empty-pool fallback.",
+  "guard_missing": "Fallback to an empty cert pool or nil check when SystemCertPool errors.",
+  "root_cause": "Replacing the helper with x509.SystemCertPool removes the Windows empty-pool fallback when system cert loading fails.",
+  "example": "Direct SystemCertPool call fails on Windows where the previous helper returned an empty pool.",
+  "fix_example": "Fall back to x509.NewCertPool() when x509.SystemCertPool() returns an error or nil pool on Windows.",
+  "trap": "Target platform guarantees SystemCertPool succeeds or errors are intentionally fatal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudfoundry/bosh-docker-cpi-release",
+    "pr_number": 61,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudfoundry/bosh-docker-cpi-release/pull/61#discussion_r3114237924 at src/bosh-docker-cpi/cpi/factory.go:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

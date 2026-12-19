@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cpu-bound-parse-starves-async-executor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cpu-bound-parse-starves-async-executor",
+  "category": "concurrency",
+  "trigger": "Running CPU-heavy parsing directly on async worker threads starves I/O polling.",
+  "guard_missing": "Offload CPU-intensive parsing from async executor using `spawn_blocking` or a dedicated thread pool.",
+  "root_cause": "Running CPU-heavy parsing inline on async worker threads starves I/O polling and triggers request timeouts.",
+  "example": "Async handler awaits HTTP responses and parses large payloads inline, blocking socket reads.",
+  "fix_example": "`let body = fetch().await?; spawn_blocking(move || parse_metrics(&body, &metrics)).await`",
+  "trap": "Not a bug when parsing takes microseconds or runs on a blocking pool.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dfinity/ic",
+    "pr_number": 12532,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alin-at-dfinity (NOASSERTION); verbatim comment not stored. Source: https://github.com/dfinity/ic/pull/12532#discussion_r4949002179 at rs/recovery/subnet_merging/src/metrics_helper.rs:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

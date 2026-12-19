@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pr-lookup-matches-closed-branch-pr",
+  "bank": "production",
+  "language": "Python",
+  "class": "pr-lookup-matches-closed-branch-pr",
+  "category": "data-integrity",
+  "trigger": "Querying PR metadata by branch without filtering state returns old merged or closed PRs.",
+  "guard_missing": "Filter the PR lookup to open state before falling back to commit messages.",
+  "root_cause": "Querying PR metadata by branch without filtering state returns old merged or closed PRs.",
+  "example": "A reused branch name with no new PR inherits an old closed PR's description.",
+  "fix_example": "Filter PR lookup to OPEN state before falling back to commit messages.",
+  "trap": "Not a bug if branch names are guaranteed unique and never reused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MaterializeInc/materialize",
+    "pr_number": 41350,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bosconi (NOASSERTION); verbatim comment not stored. Source: https://github.com/MaterializeInc/materialize/pull/41350#discussion_r4895635447 at misc/python/materialize/cli/llm_check.py:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

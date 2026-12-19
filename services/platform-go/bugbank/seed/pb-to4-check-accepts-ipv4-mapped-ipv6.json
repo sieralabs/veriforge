@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-to4-check-accepts-ipv4-mapped-ipv6",
+  "bank": "production",
+  "language": "Go",
+  "class": "to4-check-accepts-ipv4-mapped-ipv6",
+  "category": "api-contract",
+  "trigger": "Validating IPv4-only input with net.ParseIP().To4() accepts IPv4-mapped IPv6 literals.",
+  "guard_missing": "Reject colon-formatted addresses or require canonical IPv4 string round-trip equality.",
+  "root_cause": "net.ParseIP().To4() returns non-nil for IPv4-mapped IPv6 literals, bypassing IPv4-only validation.",
+  "example": "net.ParseIP(\"::ffff:10.1.0.1\").To4() returns non-nil, passing an IPv6 literal to an IPv4-only flag.",
+  "fix_example": "if ip.To4() == nil || strings.Contains(addr, \":\") { return errors.New(\"must be IPv4\") }",
+  "trap": "Dual-stack listeners intentionally accept IPv4-mapped IPv6 addresses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "portainer/kubesolo",
+    "pr_number": 273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/portainer/kubesolo/pull/273#discussion_r4956041226 at internal/config/validate.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

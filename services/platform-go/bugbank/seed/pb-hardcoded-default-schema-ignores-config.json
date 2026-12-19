@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-default-schema-ignores-config",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-default-schema-ignores-config",
+  "category": "api-contract",
+  "trigger": "Database query hardcodes default schema name when callers configure custom schemas.",
+  "guard_missing": "Query using configured or session-stored schema instead of hardcoded literal.",
+  "root_cause": "Status query hardcodes default schema instead of reading configured custom schema.",
+  "example": "Status endpoint queries obj_description('default_schema') despite custom schema setup.",
+  "fix_example": "Read configured schema name from session or params and interpolate into regnamespace query.",
+  "trap": "Not a bug when system enforces one fixed schema without customization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stripe/sync-engine",
+    "pr_number": 295,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/stripe/sync-engine/pull/295#discussion_r2978880175 at packages/dashboard/src/app/api/installation-status/route.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

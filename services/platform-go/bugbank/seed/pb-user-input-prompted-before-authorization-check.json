@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-user-input-prompted-before-authorization-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "user-input-prompted-before-authorization-check",
+  "category": "security",
+  "trigger": "A command prompts the user for sensitive input before verifying authorization.",
+  "guard_missing": "Run the authorization check before prompting the user or reading secret input.",
+  "root_cause": "Prompting for and reading secret input before running the authorization check wastes user input when denied.",
+  "example": "A CLI prompts for a masked secret value and reads stdin before calling authorizeAccess.",
+  "fix_example": "if err := authorize(ctx, id); err != nil { return err }; secret := promptSecret()",
+  "trap": "Not a bug if authorization depends on the content of the user-supplied input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/secrets-engine",
+    "pr_number": 684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/secrets-engine/pull/684#discussion_r4230267151 at plugins/pass/commands/set.go:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

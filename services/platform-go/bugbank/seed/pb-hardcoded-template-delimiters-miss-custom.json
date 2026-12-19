@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-template-delimiters-miss-custom",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-template-delimiters-miss-custom",
+  "category": "api-contract",
+  "trigger": "A regex scans templates for hardcoded default delimiters like {{ or {%",
+  "guard_missing": "Read configured custom delimiters or use the template parser instead of hardcoded regex",
+  "root_cause": "Regex hardcodes default template delimiters, failing to detect variables when custom delimiters are configured.",
+  "example": "Detecting template variables with /\\{\\{\\s*name/ misses {{=<% %>=}} custom delimiters like <% name %>",
+  "fix_example": "Use the template parser or read configured delimiters instead of matching hardcoded regexes.",
+  "trap": "Not a bug when the template engine does not support custom delimiter configuration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "braintrustdata/autoevals",
+    "pr_number": 168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by colsondonohue (MIT); verbatim comment not stored. Source: https://github.com/braintrustdata/autoevals/pull/168#discussion_r2709444450 at js/llm.ts:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

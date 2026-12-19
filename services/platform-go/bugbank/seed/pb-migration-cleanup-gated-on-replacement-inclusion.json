@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-migration-cleanup-gated-on-replacement-inclusion",
+  "bank": "production",
+  "language": "Python",
+  "class": "migration-cleanup-gated-on-replacement-inclusion",
+  "category": "resource-lifecycle",
+  "trigger": "Deprecated entities are removed only when their replacement passes an inclusion gate.",
+  "guard_missing": "No unconditional removal of deprecated entries regardless of replacement enablement.",
+  "root_cause": "Deprecated entities are removed only when replacement passes an inclusion gate, leaving orphans.",
+  "example": "Removing old `sensor` rows only when new `select` is included leaves orphans.",
+  "fix_example": "Remove deprecated registry entries unconditionally when capability is bound, regardless of replacement inclusion.",
+  "trap": "When the old entity should remain active whenever its replacement is disabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mbillow/localthings",
+    "pr_number": 794,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mbillow (MIT); verbatim comment not stored. Source: https://github.com/mbillow/localthings/pull/794#discussion_r4520438395 at custom_components/localthings/__init__.py:279.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

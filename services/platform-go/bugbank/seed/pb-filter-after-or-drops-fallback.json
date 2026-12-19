@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filter-after-or-drops-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "filter-after-or-drops-fallback",
+  "category": "api-contract",
+  "trigger": "Primary option is Some with an invalid value, and a valid fallback is provided",
+  "guard_missing": "Filter primary option before chaining .or(fallback) instead of after",
+  "root_cause": "Filtering after .or(fallback) lets an invalid primary value shadow a valid fallback, returning None instead.",
+  "example": "primary.or(fallback).filter(is_valid) returns None when primary is invalid, ignoring valid fallback",
+  "fix_example": "primary.filter(is_valid).or(fallback).and_then(parse) — filter invalid primary values before falling back.",
+  "trap": "Intentional when an invalid primary value should abort rather than fall back",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Y2Z/monolith",
+    "pr_number": 551,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (0BSD); verbatim comment not stored. Source: https://github.com/Y2Z/monolith/pull/551#discussion_r4506536143 at src/core.rs:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

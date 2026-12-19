@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-void-update-runs-followup-on-missing",
+  "bank": "production",
+  "language": "Rust",
+  "class": "void-update-runs-followup-on-missing",
+  "category": "data-integrity",
+  "trigger": "State-patching helper returns void on missing target, so caller still runs follow-up actions.",
+  "guard_missing": "Return a boolean or error indicating target existed before triggering follow-up work.",
+  "root_cause": "Void state-patching helper hides missing targets, so callers still run follow-up wakes and recreate sessions.",
+  "example": "Resolving approval for a deleted session still wakes the agent, creating a new session.",
+  "fix_example": "Return a boolean from the patch helper and skip the follow-up wake when target was missing.",
+  "trap": "The follow-up action is idempotent and intentionally creates the target if missing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "librefang/librefang",
+    "pr_number": 8829,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houko (MIT); verbatim comment not stored. Source: https://github.com/librefang/librefang/pull/8829#discussion_r4855211142 at crates/librefang-kernel/src/kernel/mod.rs:2026.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

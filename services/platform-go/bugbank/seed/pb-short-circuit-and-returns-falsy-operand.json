@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-short-circuit-and-returns-falsy-operand",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "short-circuit-and-returns-falsy-operand",
+  "category": "api-contract",
+  "trigger": "Ternary x ? x.prop : undefined is refactored to x && x.prop when x can be falsy",
+  "guard_missing": "Using optional chaining x?.prop or explicit ternary returning undefined",
+  "root_cause": "x && x.prop returns false when x is false, breaking downstream checks expecting undefined.",
+  "example": "Replacing opts ? opts.timeout : undefined with opts && opts.timeout returns false when opts is false.",
+  "fix_example": "Use optional chaining x?.prop or an explicit ternary returning undefined.",
+  "trap": "When x is guaranteed to be an object or undefined, never false, null, 0, or ''.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "solidjs/solid",
+    "pr_number": 1368,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atk (MIT); verbatim comment not stored. Source: https://github.com/solidjs/solid/pull/1368#discussion_r1024854563 at packages/solid/src/reactive/signal.ts:702.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

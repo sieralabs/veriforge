@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duck-typed-attribute-check-misclassifies-unrelated-objects",
+  "bank": "production",
+  "language": "Python",
+  "class": "duck-typed-attribute-check-misclassifies-unrelated-objects",
+  "category": "api-contract",
+  "trigger": "Code uses getattr to check ownership instead of verifying the object type.",
+  "guard_missing": "Check isinstance before inspecting the ownership attribute.",
+  "root_cause": "Checking ownership with getattr misclassifies unrelated hashable objects that define a model attribute.",
+  "example": "Passing a hashable key object with a .model string attribute raises ValueError.",
+  "fix_example": "if isinstance(entity, Agent) and entity.model is not self.model: raise ValueError()",
+  "trap": "Function intentionally supports arbitrary duck-typed objects rather than a specific class.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mesa/mesa",
+    "pr_number": 4641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by falloficaruss (Apache-2.0); verbatim comment not stored. Source: https://github.com/mesa/mesa/pull/4641#discussion_r4923491374 at mesa/experimental/meta_agents/meta_agents_api.py:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

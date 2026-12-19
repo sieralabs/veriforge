@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-date-only-parsed-as-utc-midnight",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "date-only-parsed-as-utc-midnight",
+  "category": "ui-state",
+  "trigger": "A YYYY-MM-DD date-only string is passed to Date.parse or new Date.",
+  "guard_missing": "Parse date-only strings as local calendar dates instead of UTC midnight instants.",
+  "root_cause": "Passing YYYY-MM-DD strings to Date.parse interprets them as UTC midnight, shifting local calendar dates backward.",
+  "example": "2026-02-01 parses as UTC midnight and renders as January 31 in Americas timezones.",
+  "fix_example": "Parse YYYY-MM-DD strings as local calendar dates while leaving full timestamp strings unchanged.",
+  "trap": "The input string represents a UTC instant rather than a local calendar date.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 15054,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/15054#discussion_r4946675694 at app/components/HoverPreview/HoverPreviewIssue.tsx:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

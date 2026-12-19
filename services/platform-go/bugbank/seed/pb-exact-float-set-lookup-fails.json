@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-float-set-lookup-fails",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exact-float-set-lookup-fails",
+  "category": "data-integrity",
+  "trigger": "A Set.has() lookup checks an exact computed floating-point sum against stored float marks",
+  "guard_missing": "Search for a matching value within a scaled floating-point tolerance",
+  "root_cause": "Exact Set.has() lookup on computed IEEE-754 sums fails due to floating-point representation error.",
+  "example": "Set.has(0.1 + 0.2) returns false because IEEE-754 addition yields 0.30000000000000004",
+  "fix_example": "arr.some((v) => Math.abs(v - target) < 1e-9) instead of Set.has(target).",
+  "trap": "Integer-only values or values pre-rounded to fixed precision before both storage and lookup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mui/material-ui",
+    "pr_number": 50005,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ZeeshanTamboli (MIT); verbatim comment not stored. Source: https://github.com/mui/material-ui/pull/50005#discussion_r4859307496 at packages/mui-material/src/Slider/utils/getDraggedRange.ts:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

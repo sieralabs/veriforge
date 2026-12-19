@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-controller-cleanup-without-finalizer-leaks",
+  "bank": "production",
+  "language": "Go",
+  "class": "controller-cleanup-without-finalizer-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Parent resource is deleted while controller is offline without a finalizer",
+  "guard_missing": "Add a finalizer on the parent resource or run a periodic/startup sweep",
+  "root_cause": "Without a finalizer or periodic sweep, deleting parent resource while controller is offline leaks unowned resources.",
+  "example": "Controller restarts after Cluster deletion and never receives a reconcile event to delete cluster-scoped RBAC",
+  "fix_example": "Add a finalizer on parent resource or run a startup/periodic sweep for orphaned resources.",
+  "trap": "All dependent resources are owned and garbage-collected by Kubernetes itself",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudnative-pg/cloudnative-pg",
+    "pr_number": 9823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jmealo (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudnative-pg/cloudnative-pg/pull/9823#discussion_r3770203038 at internal/controller/cluster_controller.go:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

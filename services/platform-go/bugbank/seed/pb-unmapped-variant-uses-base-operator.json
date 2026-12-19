@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmapped-variant-uses-base-operator",
+  "bank": "production",
+  "language": "Python",
+  "class": "unmapped-variant-uses-base-operator",
+  "category": "api-contract",
+  "trigger": "Normalization helper returns unmapped controlled instruction unchanged, using base operator.",
+  "guard_missing": "Skip or reject unmapped controlled instructions instead of falling back.",
+  "root_cause": "Returning original instruction when unmapped causes noise on the base operator.",
+  "example": "Unmapped controlled gate returns itself, causing noise_model to noise uncontrolled gate.",
+  "fix_example": "Return None or skip noise when controlled instruction has no mapped equivalent.",
+  "trap": "When the rule is intended for the base operator regardless of controls.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "amazon-braket/amazon-braket-sdk-python",
+    "pr_number": 1356,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by speller26 (Apache-2.0); verbatim comment not stored. Source: https://github.com/amazon-braket/amazon-braket-sdk-python/pull/1356#discussion_r4487154297 at src/braket/circuits/noise_model/noise_model.py:462.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

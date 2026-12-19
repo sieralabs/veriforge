@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hidden-sql-column-collides-with-user",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hidden-sql-column-collides-with-user",
+  "category": "api-contract",
+  "trigger": "SQL compiler injects fixed hidden column name without checking user column names",
+  "guard_missing": "Allocate hidden column names disjoint from input and output columns",
+  "root_cause": "Injecting a fixed hidden column name without checking user columns causes ambiguous column errors.",
+  "example": "Generating __row in VALUES alias fails with ambiguous column when user has __row",
+  "fix_example": "`let col = \"__row\"; while (userCols.has(col)) col = `_${col}`;`",
+  "trap": "Hidden column prefix is validated and rejected in user schemas.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 10641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by effect-bot (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/10641#discussion_r4574989722 at packages/effect/src/dataframe/internal/sql.ts:708.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

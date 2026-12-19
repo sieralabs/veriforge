@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mcp-error-response-includes-structured-content",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mcp-error-response-includes-structured-content",
+  "category": "api-contract",
+  "trigger": "MCP tool error response sets structuredContent with error object while isError is true.",
+  "guard_missing": "Omit structuredContent in error responses when tool advertises a success outputSchema.",
+  "root_cause": "Error responses with structuredContent while isError is true fail client success-schema validation.",
+  "example": "Billing error handler returns isError true with structuredContent, failing client schema validation.",
+  "fix_example": "Omit structuredContent when isError is true and return error details in content text blocks.",
+  "trap": "Not a bug when tool defines no outputSchema or validates error payloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neondatabase/mcp-server-neon",
+    "pr_number": 488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robacourt (MIT); verbatim comment not stored. Source: https://github.com/neondatabase/mcp-server-neon/pull/488#discussion_r4706132293 at mcp/server/errors.ts:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

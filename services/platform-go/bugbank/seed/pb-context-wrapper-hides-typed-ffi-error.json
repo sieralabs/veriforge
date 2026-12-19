@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-context-wrapper-hides-typed-ffi-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "context-wrapper-hides-typed-ffi-error",
+  "category": "error-handling",
+  "trigger": "An FFI error is wrapped with generic context before returning to a top-level downcast.",
+  "guard_missing": "No error unwrapping or preservation of the original typed exception occurs.",
+  "root_cause": "Wrapping a typed FFI error with generic context hides it from top-level error downcasting.",
+  "example": "Wrapping a `PyErr` with `anyhow::Context` causes `ToPyResult` to emit `Exception` instead of `TypeError`.",
+  "fix_example": "Return the typed FFI error directly or downcast across the full error chain.",
+  "trap": "Not a bug if the error converter walks the full error chain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wingfoil-io/wingfoil",
+    "pr_number": 589,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/wingfoil-io/wingfoil/pull/589#discussion_r3655056618 at wingfoil-python/src/py_stream.rs:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

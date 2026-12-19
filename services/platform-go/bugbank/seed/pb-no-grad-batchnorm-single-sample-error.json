@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-no-grad-batchnorm-single-sample-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "no-grad-batchnorm-single-sample-error",
+  "category": "api-contract",
+  "trigger": "Forward pass under torch.no_grad() receives a single-row batch while model remains in training mode",
+  "guard_missing": "Switch model to eval() mode or skip BatchNorm training stats for single-row inference",
+  "root_cause": "Running a single-row forward pass under torch.no_grad() while BatchNorm remains in training mode raises ValueError.",
+  "example": "with torch.no_grad(): out = net(single_row) # raises ValueError if net has BatchNorm in train mode",
+  "fix_example": "Switch model to eval() mode or avoid single-row inference through training-mode BatchNorm.",
+  "trap": "Model has no BatchNorm layers or batch size exceeds one",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "thu-ml/tianshou",
+    "pr_number": 1367,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Trinkle23897 (MIT); verbatim comment not stored. Source: https://github.com/thu-ml/tianshou/pull/1367#discussion_r4918212071 at tianshou/algorithm/modelbased/icm.py:200.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

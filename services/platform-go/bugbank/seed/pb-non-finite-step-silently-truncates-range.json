@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-finite-step-silently-truncates-range",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-finite-step-silently-truncates-range",
+  "category": "api-contract",
+  "trigger": "Passing NaN or Infinity as step when only zero is rejected",
+  "guard_missing": "Check Number.isFinite on step alongside start and stop",
+  "root_cause": "Finiteness is not checked for step, so NaN or Infinity silently returns an empty or truncated range.",
+  "example": "range(0, 5, { step: NaN }) skips the loop and silently returns []",
+  "fix_example": "Check Number.isFinite(step) alongside start and end and throw RangeError when non-finite.",
+  "trap": "Step is guaranteed finite by a type or schema constraint.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/std",
+    "pr_number": 7229,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/std/pull/7229#discussion_r3681816845 at collections/range.ts:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

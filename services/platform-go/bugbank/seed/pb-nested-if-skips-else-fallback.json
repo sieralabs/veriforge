@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-if-skips-else-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "nested-if-skips-else-fallback",
+  "category": "data-integrity",
+  "trigger": "A special-case check is nested inside an outer type check with an else fallback.",
+  "guard_missing": "The inner condition lacks an else branch and cannot reach the outer fallback.",
+  "root_cause": "Nesting the value check inside the type check skips the else fallback when type matches.",
+  "example": "When DataType is timestamp and ColumnDefault is not current_timestamp, the default clause is skipped.",
+  "fix_example": "if col.Type == \"timestamp\" && isCurrentTimestamp(col.Default) { ... } else { formatDefault(value) }",
+  "trap": "The inner false branch is intentionally a no-op that should skip formatting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "schemahero/schemahero",
+    "pr_number": 714,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by laverya (Apache-2.0); verbatim comment not stored. Source: https://github.com/schemahero/schemahero/pull/714#discussion_r852318837 at pkg/database/postgres/column.go:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

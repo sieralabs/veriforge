@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-macro-expression-outer-block-attribute",
+  "bank": "production",
+  "language": "Rust",
+  "class": "macro-expression-outer-block-attribute",
+  "category": "api-contract",
+  "trigger": "A macro_rules! arm in expression position places an attribute on its outer block.",
+  "guard_missing": "Wrap the attributed block in an extra unannotated outer block for stable Rust.",
+  "root_cause": "Placing #[allow(...)] on a macro's outer block triggers E0658 in expression position.",
+  "example": "Expanding #[allow(clippy::...)] { ... } inside a let binding triggers E0658 on stable Rust.",
+  "fix_example": "Wrap the attributed block inside an unannotated outer block so the macro expands to a valid expression.",
+  "trap": "The macro only expands in statement or item position.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oxidecomputer/usdt",
+    "pr_number": 629,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/oxidecomputer/usdt/pull/629#discussion_r4586055953 at usdt-impl/src/common.rs:238.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

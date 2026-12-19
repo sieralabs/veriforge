@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-replay-token-consumed-before-fallible-step",
+  "bank": "production",
+  "language": "Go",
+  "class": "replay-token-consumed-before-fallible-step",
+  "category": "data-integrity",
+  "trigger": "A one-time replay token is recorded before fallible provisioning fails.",
+  "guard_missing": "No rollback deletes the reservation or defers recording until success.",
+  "root_cause": "Consuming the replay token before provisioning permanently blocks retries on failure.",
+  "example": "OIDC handler inserts replay token before IP allocation, burning retries on errors.",
+  "fix_example": "Consume the replay token after provisioning succeeds, or delete it on rollback.",
+  "trap": "Not a bug when replay consumption is intentionally single-attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/clawpatrol",
+    "pr_number": 753,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by magurotuna (MIT); verbatim comment not stored. Source: https://github.com/denoland/clawpatrol/pull/753#discussion_r3533778516 at cmd/clawpatrol/oidc_onboard.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

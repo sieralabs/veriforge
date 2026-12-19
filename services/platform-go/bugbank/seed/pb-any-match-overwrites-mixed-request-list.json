@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-any-match-overwrites-mixed-request-list",
+  "bank": "production",
+  "language": "Go",
+  "class": "any-match-overwrites-mixed-request-list",
+  "category": "api-contract",
+  "trigger": "Routing checks if list contains special item, then overwrites list with single value.",
+  "guard_missing": "Reject mixed-route item combinations or query each route separately and combine results.",
+  "root_cause": "Any-match routing sends mixed requests to one handler and overwrites array, dropping other items.",
+  "example": "containsAny(measures, \"pending\") matches mixed pending and failed_count requests, dropping failed_count.",
+  "fix_example": "Reject mixed-route combinations or split and query each route separately before combining results.",
+  "trap": "Not a bug when input list is validated to contain only homogeneous items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hookdeck/hookdeck-cli",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hookdeck/hookdeck-cli/pull/392#discussion_r4007556603 at pkg/gateway/mcp/tool_metrics.go:119. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hookdeck/hookdeck-cli/pull/392#discussion_r4007556545 at pkg/cmd/metrics_events.go:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

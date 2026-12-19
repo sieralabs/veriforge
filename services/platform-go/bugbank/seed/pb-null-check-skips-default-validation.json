@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-check-skips-default-validation",
+  "bank": "production",
+  "language": "Python",
+  "class": "null-check-skips-default-validation",
+  "category": "api-contract",
+  "trigger": "Version compatibility check is guarded by truthiness of an optional version parameter.",
+  "guard_missing": "Fallback default version is not resolved before comparing against the minimum version.",
+  "root_cause": "Guarding version comparison on optional parameter truthiness skips validation when None falls back to a default.",
+  "example": "Checking if opt_ver and opt_ver < MIN_VER skips validation when opt_ver is None and defaults.",
+  "fix_example": "Resolve the default version before comparing: (version or DEFAULT_VERSION) < MIN_VERSION.",
+  "trap": "The default version is guaranteed to meet or exceed the minimum required version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pex-tool/pex",
+    "pr_number": 3131,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jsirois (Apache-2.0); verbatim comment not stored. Source: https://github.com/pex-tool/pex/pull/3131#discussion_r3011942794 at pex/resolve/resolver_options.py:885.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

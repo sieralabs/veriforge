@@ -390,10 +390,10 @@ test("findings are printed with location, severity, title, and indented evidence
   });
 
   assert.equal(code, 1);
-  assert.match(stdout, /src\/app\.py:42  \[high\]  Hardcoded credential/);
+  assert.match(stdout, /src\/app\.py:42  \[Major\]  Hardcoded credential/);
   assert.match(stdout, /^ {6}password = 'hunter2'$/m);
-  assert.match(stdout, /src\/app\.py:7  \[low\]  Style nit/);
-  assert.match(stdout, /Summary: 2 finding\(s\) \(1 high, 1 low\)/);
+  assert.match(stdout, /src\/app\.py:7  \[Trivial\]  Style nit/);
+  assert.match(stdout, /Summary: 2 finding\(s\) \(1 Major, 1 Trivial\)/);
   assert.match(stdout, /Files reviewed: 2/);
   assert.match(stdout, /Model: muse-ember-1\.1 \(reviewed\)/);
   assert.match(stdout, /Job: open-0123456789abcdef01234567/);
@@ -647,7 +647,7 @@ test("null evidence does not crash the human report", async (t) => {
     fetchImpl: async () => new Response(JSON.stringify(completedResult(findings)), { status: 200, headers: { "content-type": "application/json" } }),
   });
   assert.equal(code, 0);
-  assert.match(stdout, /src\/app\.py  \[low\]  Nit/);
+  assert.match(stdout, /src\/app\.py  \[Trivial\]  Nit/);
 });
 
 test("ANSI escapes in server-derived text are stripped from human output", async (t) => {
@@ -1097,4 +1097,354 @@ test("bin wrapper exits 2 when dist/index.js is missing", async (t) => {
   );
   assert.equal(outcome.code, 2);
   assert.match(outcome.stderr, /not built yet/);
+});
+
+test("default review attaches full modified files and unchanged CSS token consumers while excluding secrets", async (t) => {
+  const dir = await makeRepo(t, {
+    "src/styles/tokens.css": ":root {\n  --legacy-primary: #111827;\n}\n",
+    "src/consumer.ts": "export const css = '.mode-btn { background: var(--legacy-primary); color: #ffffff; }';\n",
+    "src/helper.ts": "export function helper() { return 1; }\n",
+    "src/app.ts": "import { helper } from './helper.js';\nexport const x = helper();\n",
+    ".env.local": "SECRET_KEY=do-not-send\n",
+  });
+  await writeFile(path.join(dir, "src/styles/tokens.css"), ":root {\n  --legacy-primary: #f4f4f5;\n}\n");
+  await writeFile(path.join(dir, "src/app.ts"), "import { helper } from './helper.js';\nexport const x = helper() + 1;\n");
+
+  let sentBody: {
+    diff?: string;
+    full_files?: { path: string; content: string }[];
+    context_files?: { path: string; content: string }[];
+  } = {};
+  const { code, stderr } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentBody = JSON.parse(String(init?.body ?? "{}")) as typeof sentBody;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  const fullPaths = (sentBody.full_files ?? []).map((f) => f.path);
+  const ctxPaths = (sentBody.context_files ?? []).map((f) => f.path);
+  assert.ok(fullPaths.includes("src/styles/tokens.css"), `expected tokens.css in full_files: ${JSON.stringify(fullPaths)}`);
+  assert.ok(fullPaths.includes("src/app.ts"), `expected app.ts in full_files: ${JSON.stringify(fullPaths)}`);
+  assert.ok(ctxPaths.includes("src/consumer.ts"), `expected consumer.ts in context_files: ${JSON.stringify(ctxPaths)}`);
+  assert.ok(ctxPaths.includes("src/helper.ts"), `expected helper.ts in context_files: ${JSON.stringify(ctxPaths)}`);
+  assert.ok(!fullPaths.includes(".env.local") && !ctxPaths.includes(".env.local"), "sensitive .env.local must never be attached");
+});
+
+test("--no-context sends only the unified diff without full_files or context_files", async (t) => {
+  const dir = await makeRepo(t, {
+    "src/styles/tokens.css": ":root {\n  --legacy-primary: #111827;\n}\n",
+    "src/consumer.ts": "export const css = '.mode-btn { background: var(--legacy-primary); color: #ffffff; }';\n",
+  });
+  await writeFile(path.join(dir, "src/styles/tokens.css"), ":root {\n  --legacy-primary: #f4f4f5;\n}\n");
+
+  let sentBody: Record<string, unknown> = {};
+  const { code, stderr } = await runCliCaptured(["review", "--no-context", "--json"], {
+    cwd: dir,
+    fetchImpl: async (_input, init) => {
+      sentBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      return new Response(JSON.stringify(completedResult([])), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.equal(sentBody.full_files, undefined);
+  assert.equal(sentBody.context_files, undefined);
+  assert.match(stderr, /Only that diff leaves this machine/);
+});
+
+test("sanitizeLine handles many unterminated OSC prefixes in linear time", () => {
+  const payload = "\x1b]".repeat(25_000) + "clean";
+  const started = Date.now();
+  const out = sanitizeLine(payload);
+  assert.ok(Date.now() - started < 500, "sanitizeLine took too long on unterminated OSC sequences");
+  assert.ok(out.endsWith("clean"));
+  assert.ok(!out.includes("\x1b"));
+});
+
+test("--json emits compact JSON without indentation amplification", async (t) => {
+  const dir = await makeRepo(t, { "a.txt": "before\n" });
+  await writeFile(path.join(dir, "a.txt"), "after\n");
+  let nested: unknown = "leaf";
+  for (let i = 0; i < 40; i += 1) {
+    nested = { next: nested };
+  }
+  const { code, stdout } = await runCliCaptured(["review", "--json"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ ...completedResult([]), extra: nested }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  });
+  assert.equal(code, 0);
+  assert.ok(!stdout.trimEnd().includes("\n"), "JSON output should be compact single-line");
+  const parsed = JSON.parse(stdout) as { extra: unknown; cli_summary: { exit_code: number } };
+  assert.equal(parsed.cli_summary.exit_code, 0);
+  assert.ok(parsed.extra !== undefined);
+});
+
+test("report-bug --help prints subcommand usage and exits 0", async () => {
+  const { code, stdout } = await runCliCaptured(["report-bug", "--help"]);
+  assert.equal(code, 0);
+  assert.match(stdout, /veriforge report-bug/);
+  assert.match(stdout, /--title/);
+  assert.match(stdout, /--description/);
+  assert.match(stdout, /--category/);
+  assert.match(stdout, /--review-id/);
+});
+
+test("report-bug submits to POST /v1/open/bug-reports without git repo and prints human summary", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "veriforge-cli-bug-nogit-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const fake = await startServer((req, res) => {
+    assert.equal(req.method, "POST");
+    assert.equal(req.url, "/v1/open/bug-reports");
+    assert.equal(req.headers.authorization, undefined);
+    respond(res, 201, {
+      id: "bug-0123456789abcdef01234567",
+      status: "received",
+      title: "Missed race condition",
+      description: "Shared map accessed without lock",
+      category: "missed-bug",
+      review_id: "open-0123456789abcdef01234567",
+      created_at: "2026-12-17T08:00:00Z",
+      rate_limit: { limit: 30, remaining: 29, reset_at: "2026-12-17T09:00:00Z" },
+    });
+  });
+  t.after(() => fake.close());
+
+  const { code, stdout, stderr } = await runCliCaptured(
+    [
+      "report-bug",
+      "--title",
+      "Missed race condition",
+      "--description",
+      "Shared map accessed without lock",
+      "--category",
+      "missed-bug",
+      "--review-id",
+      "open-0123456789abcdef01234567",
+      "--base-url",
+      fake.url,
+    ],
+    { cwd: dir },
+  );
+
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.equal(fake.requests.length, 1);
+  assert.deepEqual(fake.requests[0]?.body, {
+    title: "Missed race condition",
+    description: "Shared map accessed without lock",
+    category: "missed-bug",
+    review_id: "open-0123456789abcdef01234567",
+  });
+  assert.match(stdout, /Bug report submitted\./);
+  assert.match(stdout, /ID: bug-0123456789abcdef01234567/);
+  assert.match(stdout, /Status: received/);
+  assert.match(stdout, /Category: missed-bug/);
+});
+
+test("report-bug --json prints server JSON and supports optional fields and leading-dash descriptions", async (t) => {
+  const payload = {
+    id: "bug-fedcba9876543210fedcba98",
+    status: "received",
+    title: "False positive on lock",
+    description: "- step 1\n- step 2",
+    category: "false-positive",
+    review_id: "open-fedcba9876543210fedcba98",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/9",
+    created_at: "2026-12-17T08:00:00Z",
+    rate_limit: { limit: 30, remaining: 28, reset_at: "2026-12-17T09:00:00Z" },
+  };
+  const fake = await startServer((_req, res) => {
+    respond(res, 201, payload);
+  });
+  t.after(() => fake.close());
+
+  const { code, stdout, stderr } = await runCliCaptured([
+    "report-bug",
+    "--title=False positive on lock",
+    "--description",
+    "- step 1\n- step 2",
+    "--category",
+    "false-positive",
+    "--review-id",
+    "open-fedcba9876543210fedcba98",
+    "--repo",
+    "octo/repo",
+    "--url",
+    "https://github.com/octo/repo/pull/9",
+    "--contact",
+    "dev@example.com",
+    "--json",
+    "--base-url",
+    fake.url,
+  ]);
+
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.deepEqual(JSON.parse(stdout), payload);
+  assert.deepEqual(fake.requests[0]?.body, {
+    title: "False positive on lock",
+    description: "- step 1\n- step 2",
+    category: "false-positive",
+    review_id: "open-fedcba9876543210fedcba98",
+    repo: "octo/repo",
+    url: "https://github.com/octo/repo/pull/9",
+    contact: "dev@example.com",
+  });
+});
+
+test("report-bug validates required options and category before calling the server", async () => {
+  let called = false;
+  const fetchImpl = (async () => {
+    called = true;
+    return new Response("{}");
+  }) as typeof fetch;
+
+  const missingTitle = await runCliCaptured(["report-bug", "--description", "desc"], { fetchImpl });
+  assert.equal(missingTitle.code, 2);
+  assert.match(missingTitle.stderr, /--title is required/);
+  assert.match(missingTitle.stderr, /veriforge report-bug --help/);
+
+  const missingDesc = await runCliCaptured(["report-bug", "--title", "bug"], { fetchImpl });
+  assert.equal(missingDesc.code, 2);
+  assert.match(missingDesc.stderr, /--description is required/);
+
+  const badCategory = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "desc", "--category", "nope"],
+    { fetchImpl },
+  );
+  assert.equal(badCategory.code, 2);
+  assert.match(badCategory.stderr, /invalid --category value/);
+
+  const missingFlagValue = await runCliCaptured(["report-bug", "--title", "--description", "desc"], { fetchImpl });
+  assert.equal(missingFlagValue.code, 2);
+  assert.match(missingFlagValue.stderr, /option --title requires a value/);
+
+  const longTitle = await runCliCaptured(
+    ["report-bug", "--title", "a".repeat(201), "--description", "desc"],
+    { fetchImpl },
+  );
+  assert.equal(longTitle.code, 2);
+  assert.match(longTitle.stderr, /--title must be at most 200 characters/);
+  assert.match(longTitle.stderr, /veriforge report-bug --help/);
+
+  const longDesc = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "a".repeat(10_001)],
+    { fetchImpl },
+  );
+  assert.equal(longDesc.code, 2);
+  assert.match(longDesc.stderr, /--description must be at most 10000 characters/);
+  assert.match(longDesc.stderr, /veriforge report-bug --help/);
+
+  assert.equal(called, false);
+});
+
+test("report-bug accepts trimmed title and description at maximum length", async (t) => {
+  const maxTitle = "a".repeat(200);
+  const maxDescription = "b".repeat(10_000);
+  const fake = await startServer((_req, res) => {
+    respond(res, 201, {
+      id: "bug-0123456789abcdef01234567",
+      status: "received",
+      title: maxTitle,
+      description: maxDescription,
+      category: "other",
+      created_at: "2026-12-17T08:00:00Z",
+      rate_limit: { limit: 30, remaining: 29, reset_at: "2026-12-17T09:00:00Z" },
+    });
+  });
+  t.after(() => fake.close());
+
+  const { code, stderr } = await runCliCaptured([
+    "report-bug",
+    "--title",
+    ` ${maxTitle} `,
+    "--description",
+    ` ${maxDescription} `,
+    "--base-url",
+    fake.url,
+  ]);
+
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  assert.equal(fake.requests.length, 1);
+  assert.deepEqual(fake.requests[0]?.body, {
+    title: maxTitle,
+    description: maxDescription,
+  });
+});
+
+test("report-bug returns exit 2 on HTTP errors and malformed responses", async () => {
+  const rateLimited = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "desc"],
+    {
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: { code: "rate_limited", message: "rate limit exceeded" } }), {
+          status: 429,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+  );
+  assert.equal(rateLimited.code, 2);
+  assert.match(rateLimited.stderr, /Veriforge API error 429: rate limit exceeded/);
+
+  const malformed = await runCliCaptured(
+    ["report-bug", "--title", "bug", "--description", "desc"],
+    {
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 201,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+  );
+  assert.equal(malformed.code, 2);
+  assert.match(malformed.stderr, /missing id or status/);
+});
+
+test("human review output renders findings strictly ordered critical -> high -> medium -> low -> info", async (t) => {
+  const dir = await makeRepo(t, { "app.ts": "export const x = 1;\n" });
+  await writeFile(path.join(dir, "app.ts"), "export const x = 2;\n");
+
+  const { code, stdout, stderr } = await runCliCaptured(["review", "--no-context", "--fail-on", "never"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify(
+          completedResult([
+            { severity: "low", file: "a.css", line: 1, title: "CSS hidden override" },
+            { severity: "medium", file: "b.go", line: 2, title: "Medium warning" },
+            { severity: "critical", file: "z.go", line: 3, title: "Proof digest defaults true" },
+            { severity: "high", file: "y.go", line: 4, title: "Blocking mutex on /healthz" },
+            { severity: "info", file: "c.md", line: 5, title: "Info note" },
+          ]),
+        ),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  });
+  assert.equal(code, 0, `stderr: ${stderr}`);
+  const critIdx = stdout.indexOf("[Critical]");
+  const majorIdx = stdout.indexOf("[Major]");
+  const minorIdx = stdout.indexOf("[Minor]");
+  const trivialIdx = stdout.indexOf("[Trivial]");
+  const nitpickIdx = stdout.indexOf("[Nitpick]");
+  assert.ok(
+    critIdx !== -1 && critIdx < majorIdx && majorIdx < minorIdx && minorIdx < trivialIdx && trivialIdx < nitpickIdx,
+    `expected severity-first order, got:\n${stdout}`,
+  );
+  assert.match(stdout, /Summary: 5 finding\(s\) \(1 Critical, 1 Major, 1 Minor, 1 Trivial, 1 Nitpick\)/);
+
+  // --fail-on accepts head-to-head aliases (major -> high)
+  const majorFail = await runCliCaptured(["review", "--no-context", "--fail-on", "major"], {
+    cwd: dir,
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify(completedResult([{ severity: "high", file: "y.go", line: 4, title: "Blocking mutex on /healthz" }])),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  });
+  assert.equal(majorFail.code, 1);
 });

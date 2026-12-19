@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-state-read-during-concurrent-init",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-state-read-during-concurrent-init",
+  "category": "concurrency",
+  "trigger": "Request handler reads init state concurrently while setup writes it.",
+  "guard_missing": "Synchronize publication and reads of init state using atomics or mutex.",
+  "root_cause": "Ping handler reads init state without synchronization while Connect writes it.",
+  "example": "Incoming ping handler reads InitializeResult without locking while Connect assigns it.",
+  "fix_example": "Publish and read init state via atomics or a mutex without blocking pings.",
+  "trap": "Handler is registered only after initialization completes and visibility is guaranteed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelcontextprotocol/go-sdk",
+    "pr_number": 1537,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/modelcontextprotocol/go-sdk/pull/1537#discussion_r4642452767 at mcp/client.go:1130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

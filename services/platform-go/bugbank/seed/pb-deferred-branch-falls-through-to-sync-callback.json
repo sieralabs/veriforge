@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-branch-falls-through-to-sync-callback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deferred-branch-falls-through-to-sync-callback",
+  "category": "concurrency",
+  "trigger": "Conditional branch schedules a deferred callback and falls through synchronously.",
+  "guard_missing": "Add early return or else branch after scheduling deferred callback.",
+  "root_cause": "Scheduling deferred callback without returning or else branch invokes synchronous callback twice.",
+  "example": "Scheduling successCallback in setTimeout without returning triggers a second synchronous call.",
+  "fix_example": "Return early after scheduling timeout, or place synchronous callback in else branch.",
+  "trap": "Deferred callback and synchronous call perform distinct non-duplicate actions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "plotly/dash-ag-grid",
+    "pr_number": 454,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/plotly/dash-ag-grid/pull/454#discussion_r3125995610 at src/lib/fragments/AgGrid.react.js:1433.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

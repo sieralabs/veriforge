@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-combined-min-bound-misattributes-error-type",
+  "bank": "production",
+  "language": "Rust",
+  "class": "combined-min-bound-misattributes-error-type",
+  "category": "error-handling",
+  "trigger": "Remaining input is smaller than remaining output and parsed length exceeds input",
+  "guard_missing": "Error mapping does not distinguish whether input or output was the limiting bound",
+  "root_cause": "Clamping max to min(input_rem, output_rem) returns OutputTooSmall instead of LiteralOutOfBounds on input truncation.",
+  "example": "max = min(in_rem, out_rem) returning OutputTooSmall hides input truncation",
+  "fix_example": "Translate bounds error to LiteralOutOfBounds when remaining input is smaller than remaining output capacity.",
+  "trap": "Callers treat all bounds errors identically without inspecting the error variant",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PSeitz/lz4_flex",
+    "pr_number": 236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PSeitz/lz4_flex/pull/236#discussion_r3776632415 at src/block/decompress.rs:366. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/PSeitz/lz4_flex/pull/236#discussion_r3776632359 at src/block/decompress_safe.rs:209.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

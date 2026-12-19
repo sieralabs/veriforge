@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-props-spread-overwrites-base-classname",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "trailing-props-spread-overwrites-base-classname",
+  "category": "ui-state",
+  "trigger": "Component sets base className before spreading caller-supplied props onto the element.",
+  "guard_missing": "Extract className from rest props and merge both classes before rendering.",
+  "root_cause": "Spreading caller props after className lets caller className overwrite the base class.",
+  "example": "Button renders className=\"btn\" then {...props}, so caller className=\"wide\" erases btn.",
+  "fix_example": "Extract className from rest props and merge both classes before passing to the element.",
+  "trap": "Not a bug when caller className intentionally replaces default styling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pixiv/charcoal",
+    "pr_number": 859,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mimokmt (Apache-2.0); verbatim comment not stored. Source: https://github.com/pixiv/charcoal/pull/859#discussion_r2845612826 at packages/react/src/components/Pagination/index.tsx:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

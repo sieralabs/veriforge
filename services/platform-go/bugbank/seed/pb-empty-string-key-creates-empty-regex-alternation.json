@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-key-creates-empty-regex-alternation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-string-key-creates-empty-regex-alternation",
+  "category": "api-contract",
+  "trigger": "A key map contains an empty-string key alongside non-empty keys",
+  "guard_missing": "Filter out empty-string keys before building the regex alternation",
+  "root_cause": "Including an empty-string key in a regex alternation produces /(a|)/, matching bare prefixes.",
+  "example": "Checking keys.length > 0 allows {\"\": 1, \"a\": 2} to build /(a|)/, matching bare prefixes",
+  "fix_example": "const nonEmpty = keys.filter((k) => k.length > 0); before building regex alternation.",
+  "trap": "When empty-string keys are filtered out or escaped/rejected before alternation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jestjs/jest",
+    "pr_number": 16345,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SimenB (MIT); verbatim comment not stored. Source: https://github.com/jestjs/jest/pull/16345#discussion_r3901894287 at packages/jest-each/src/table/interpolation.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

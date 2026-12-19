@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-check-emits-empty-form-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-check-emits-empty-form-field",
+  "category": "api-contract",
+  "trigger": "Form initializes optional input to empty string and checks !== undefined before emitting metadata",
+  "guard_missing": "Check for non-empty trimmed value instead of only !== undefined",
+  "root_cause": "Checking !== undefined on an empty-string initialized form field emits dependent metadata that fails backend validation.",
+  "example": "Editing an unpriced model emits a price unit with empty rate, failing validation",
+  "fix_example": "Check for a non-empty trimmed value before emitting dependent metadata and clear dependent keys when blank.",
+  "trap": "Not a bug when empty string is a valid explicit opt-in value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astaxie/TokenHub",
+    "pr_number": 462,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by astaxie (Apache-2.0); verbatim comment not stored. Source: https://github.com/astaxie/TokenHub/pull/462#discussion_r4898472118 at frontend/features/admin/resources/payloads.tsx:295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

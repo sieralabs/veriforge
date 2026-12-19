@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-parser-check-skips-struct-recursion",
+  "bank": "production",
+  "language": "Go",
+  "class": "type-parser-check-skips-struct-recursion",
+  "category": "api-contract",
+  "trigger": "Pointer-to-struct container has no scalar key, but its element type has a custom parser.",
+  "guard_missing": "Skip container recursion only when the field has a scalar key or default binding.",
+  "root_cause": "Checking only if a custom parser exists for the element type skips recursion for keyless pointer containers.",
+  "example": "Custom parser for Child skips recursive parsing of Nested *Child with envPrefix.",
+  "fix_example": "if hasParser && hasScalarBinding(field) before skipping recursive struct traversal.",
+  "trap": "Field actually has a scalar key tag and should be parsed as a single value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caarlos0/env",
+    "pr_number": 442,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/442#discussion_r4476580358 at env.go:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

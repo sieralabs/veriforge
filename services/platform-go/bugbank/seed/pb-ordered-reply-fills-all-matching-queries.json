@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ordered-reply-fills-all-matching-queries",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ordered-reply-fills-all-matching-queries",
+  "category": "api-contract",
+  "trigger": "Two identical queries are batched and one matching reply arrives from an ordered stream",
+  "guard_missing": "Loop does not break after assigning the reply to the first unanswered matching query",
+  "root_cause": "Iterating all pending query matchers without breaking assigns a single ordered reply to every",
+  "example": "Iterating all pending query matchers without breaking assigns the first response to every duplicate",
+  "fix_example": "Break after assigning the first unanswered matching query unless the event is a broadcast sentinel.",
+  "trap": "Broadcast sentinel events that are intentionally meant to satisfy all waiting queries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "crossterm-rs/crossterm",
+    "pr_number": 1050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by philocalyst (MIT); verbatim comment not stored. Source: https://github.com/crossterm-rs/crossterm/pull/1050#discussion_r4813824993 at src/query.rs:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-misplaced-paren-passes-extra-arg",
+  "bank": "production",
+  "language": "Python",
+  "class": "misplaced-paren-passes-extra-arg",
+  "category": "api-contract",
+  "trigger": "A closing parenthesis is placed too early in nested function calls.",
+  "guard_missing": "Missing argument-count alignment between outer and inner function calls.",
+  "root_cause": "Closing parenthesis after first join argument passes second argument to exists instead of join.",
+  "example": "Calling exists(join(root), suffix) passes two arguments to exists instead of join, raising TypeError.",
+  "fix_example": "if os.path.exists(os.path.join(root, '.git'))",
+  "trap": "Outer function intentionally accepts optional extra arguments with different semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "e-m-b-a/embark",
+    "pr_number": 275,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/e-m-b-a/embark/pull/275#discussion_r2584123682 at embark/uploader/boundedexecutor.py:397.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

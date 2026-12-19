@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-process-global-in-universal-runtime",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-process-global-in-universal-runtime",
+  "category": "api-contract",
+  "trigger": "Helper reads `process.env` without checking `typeof process !== \"undefined\"`.",
+  "guard_missing": "Guard `process.env` access with `typeof process !== \"undefined\"` in runtime-agnostic code.",
+  "root_cause": "Accessing `process.env` without `typeof process !== \"undefined\"` throws `ReferenceError` in edge or browser runtimes.",
+  "example": "`isVercelSignedToken` reads `process.env.VERCEL`, throwing `ReferenceError` in edge or browser runtimes.",
+  "fix_example": "Guard `process.env` with `typeof process !== \"undefined\" && Boolean(process.env?.VAR)` in universal code.",
+  "trap": "Not a bug if the module only ever runs in Node.js.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/flags",
+    "pr_number": 589,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chriswdmr (MIT); verbatim comment not stored. Source: https://github.com/vercel/flags/pull/589#discussion_r4527590181 at packages/flags/src/lib/verify-access.ts:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

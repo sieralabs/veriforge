@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repack-outside-lock-drops-expiry-timer",
+  "bank": "production",
+  "language": "Go",
+  "class": "repack-outside-lock-drops-expiry-timer",
+  "category": "concurrency",
+  "trigger": "payload transferred between parked slots across a lock boundary",
+  "guard_missing": "expiry timer not preserved or rearmed when re-parking payload",
+  "root_cause": "Transferring payload between parked slots across a lock boundary drops its expiry timer, leaking it forever.",
+  "example": "completion received before lock acquisition gets displaced without TTL, leaking it forever",
+  "fix_example": "Preserve or rearm the payload's expiry timer atomically under the same lock when re-parking.",
+  "trap": "Transfer and expiry mutation happen atomically under one lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/dapr",
+    "pr_number": 11339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/dapr/pull/11339#discussion_r4950370942 at pkg/actors/targets/workflow/executor/executor.go:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

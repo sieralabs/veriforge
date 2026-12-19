@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-bbox-crop-drops-partially-offpage",
+  "bank": "production",
+  "language": "Python",
+  "class": "strict-bbox-crop-drops-partially-offpage",
+  "category": "error-handling",
+  "trigger": "Strict bounding-box crop rejects items extending past page bounds inside exception-suppressing loop",
+  "guard_missing": "Intersecting item bounds with page bbox before cropping",
+  "root_cause": "Strict bounding-box cropping raises on partially off-page items, and the surrounding except block silently skips them.",
+  "example": "crop(bbox) raises on partially off-page image and outer except silently skips OCR",
+  "fix_example": "bbox = intersect_bbox(item_bbox, page_bbox); if bbox: page.crop(bbox)",
+  "trap": "Out-of-bounds coordinates indicate corrupt metadata that should be rejected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/markitdown",
+    "pr_number": 2948,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/markitdown/pull/2948#discussion_r4762930135 at packages/markitdown-ocr/src/markitdown_ocr/_pdf_converter_with_ocr.py:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

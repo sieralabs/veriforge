@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-temp-lockfile-fallback-uid",
+  "bank": "production",
+  "language": "Go",
+  "class": "shared-temp-lockfile-fallback-uid",
+  "category": "resource-lifecycle",
+  "trigger": "User lookup fails and shared temp lockfile path uses static fallback UID.",
+  "guard_missing": "Fallback to per-install-location or user-private directory when current UID is unavailable.",
+  "root_cause": "Static fallback UID in shared temp directory causes cross-user lock contention or permission errors.",
+  "example": "Tool creates /tmp/app.unknown.lock on lookup failure, causing cross-user contention or permission errors.",
+  "fix_example": "Fall back to a per-install-location or user-private lock directory when UID is unavailable.",
+  "trap": "Single-user container or system where only one user runs the tool.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "warrensbox/terraform-switcher",
+    "pr_number": 777,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/warrensbox/terraform-switcher/pull/777#discussion_r3379440079 at lib/install.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

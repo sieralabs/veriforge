@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-negated-flag-skips-secondary-restriction",
+  "bank": "production",
+  "language": "Go",
+  "class": "negated-flag-skips-secondary-restriction",
+  "category": "security",
+  "trigger": "Secondary restriction check is gated on negated primary classification flag.",
+  "guard_missing": "Evaluate secondary restriction independently whenever its host or path criteria match.",
+  "root_cause": "Gating Azure restriction on negated privateRegistry skips it when host is in redirectSources.",
+  "example": "Setting `isRestricted = !isPrivate && checkScope(host)` skips enforcement when `isPrivate` is true.",
+  "fix_example": "Evaluate the secondary Azure restriction independently of privateRegistry when host or path matches.",
+  "trap": "Primary flag already enforces a strictly narrower security policy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dependabot/proxy",
+    "pr_number": 382,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/dependabot/proxy/pull/382#discussion_r4709023430 at internal/handlers/egress_allowlist.go:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "url-allowlist"
+    ]
+  }
+}

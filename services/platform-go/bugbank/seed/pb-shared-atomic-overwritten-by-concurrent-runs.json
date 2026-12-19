@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-atomic-overwritten-by-concurrent-runs",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-atomic-overwritten-by-concurrent-runs",
+  "category": "concurrency",
+  "trigger": "A server-wide atomic configuration field is overwritten at each run start during concurrent runs.",
+  "guard_missing": "Mode or configuration state is not scoped per run or immutable after creation.",
+  "root_cause": "A server-wide atomic delivery mode is overwritten on each run start, corrupting concurrent runs.",
+  "example": "Starting a replay run overwrites a shared atomic, switching a concurrent live run to replay.",
+  "fix_example": "Scope the resolved delivery atomic per publish or run rather than sharing it server-wide.",
+  "trap": "Not a bug when the server strictly enforces single-run execution without overlap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wingfoil-io/wingfoil",
+    "pr_number": 908,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 0-jake-0 (Apache-2.0); verbatim comment not stored. Source: https://github.com/wingfoil-io/wingfoil/pull/908#discussion_r3838416185 at crates/wingfoil/src/adapters/web/server.rs:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

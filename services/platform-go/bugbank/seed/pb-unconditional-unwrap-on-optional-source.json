@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-unwrap-on-optional-source",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unconditional-unwrap-on-optional-source",
+  "category": "error-handling",
+  "trigger": "Code calls unwrap on an Option returned by get() without handling None.",
+  "guard_missing": "Handle None gracefully with unwrap_or_else or propagate an error instead of panicking.",
+  "root_cause": "Calling s.get().unwrap() on a module source panics if the underlying source content is missing or removed.",
+  "example": "Calling s.get().unwrap() panics the process when optional source content has been removed.",
+  "fix_example": "Handle None from s.get() with a fallback value or error instead of calling unwrap().",
+  "trap": "Not a bug when an invariant guarantees the Option is always Some.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno_graph",
+    "pr_number": 579,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno_graph/pull/579#discussion_r2098681353 at src/fast_check/mod.rs:564.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

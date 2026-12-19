@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-col-description-uses-ordinal-position",
+  "bank": "production",
+  "language": "Go",
+  "class": "col-description-uses-ordinal-position",
+  "category": "data-integrity",
+  "trigger": "Postgres col_description is called with ordinal_position instead of pg_attribute attnum.",
+  "guard_missing": "Join pg_catalog.pg_attribute on table OID and column name to obtain attnum.",
+  "root_cause": "Passing ordinal_position to col_description instead of pg_attribute attnum returns wrong comments after drops.",
+  "example": "Querying column comments passes ic.ordinal_position to col_description, returning wrong comments after drops.",
+  "fix_example": "Join pg_catalog.pg_attribute on table OID and column name to pass attnum to col_description.",
+  "trap": "Not a bug if columns were never dropped or reordered since creation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fraenky8/tables-to-go",
+    "pr_number": 69,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/fraenky8/tables-to-go/pull/69#discussion_r3176043685 at pkg/database/postgresql.go:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inconsistent-nan-propagation-across-outputs",
+  "bank": "production",
+  "language": "Python",
+  "class": "inconsistent-nan-propagation-across-outputs",
+  "category": "data-integrity",
+  "trigger": "Two derived outputs from the same data use operations with opposite NaN propagation semantics.",
+  "guard_missing": "Derive both outputs from one computation or validate against NaN inputs upfront.",
+  "root_cause": "Two derived outputs from the same data use .dot() (propagates NaN) versus sum(min_count=1) (skips NaN).",
+  "example": "Matrix dot() turns an entire column NaN while elementwise multiply with sum(min_count=1) skips NaNs.",
+  "fix_example": "Derive both outputs from one computation or fail fast on NaN inputs upfront.",
+  "trap": "Not a bug if the two outputs intentionally specify different missing-data semantics.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pypsa-meets-earth/pypsa-earth",
+    "pr_number": 2040,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by energyLS (unknown); verbatim comment not stored. Source: https://github.com/pypsa-meets-earth/pypsa-earth/pull/2040#discussion_r4871225437 at scripts/build_industry_demand.py:457.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

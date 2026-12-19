@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-unwrap-strips-negated-subclass",
+  "bank": "production",
+  "language": "Python",
+  "class": "wrapper-unwrap-strips-negated-subclass",
+  "category": "data-integrity",
+  "trigger": "Unwrapping a base expression wrapper in a loop silently strips semantic subclasses like negation",
+  "guard_missing": "Stop unwrapping or preserve negation when encountering a negated wrapper subclass",
+  "root_cause": "Unwrapping a base expression wrapper in a loop strips semantic subclasses like negation.",
+  "example": "A loop unwrapping ExpressionWrapper strips NegatedExpression, turning NOT Exists(...) into Exists(...)",
+  "fix_example": "Stop unwrapping or preserve negation when encountering a negated wrapper subclass.",
+  "trap": "Not a bug when the wrapper hierarchy has no semantic subclasses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 634,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/634#discussion_r4777410839 at mssql/functions.py:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

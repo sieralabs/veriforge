@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-plain-ip-compared-to-cidr-string",
+  "bank": "production",
+  "language": "Go",
+  "class": "plain-ip-compared-to-cidr-string",
+  "category": "api-contract",
+  "trigger": "A plain IP address string is compared directly against a CIDR-formatted string",
+  "guard_missing": "No prefix parsing or suffix stripping normalizes the CIDR string before comparison",
+  "root_cause": "Comparing a plain IP string directly against a CIDR-formatted string fails even for identical addresses.",
+  "example": "Comparing 2001:db8::1 to 2001:db8::1/64 fails even though both represent the same address",
+  "fix_example": "Parse the CIDR string to extract its IP address before comparing with the plain IP.",
+  "trap": "Not a bug if both strings are guaranteed to use the same format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harvester/harvester-installer",
+    "pr_number": 1219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/harvester/harvester-installer/pull/1219#discussion_r2688836642 at pkg/console/install_panels.go:3044.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

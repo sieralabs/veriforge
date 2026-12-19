@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpropagated-request-abort-signal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unpropagated-request-abort-signal",
+  "category": "concurrency",
+  "trigger": "Spawning async stream or fetch without forwarding HTTP request abort signal.",
+  "guard_missing": "No request.signal propagation to downstream calls or check before stream enqueue.",
+  "root_cause": "Unforwarded abort signal wastes upstream quota and causes closed-controller TypeErrors.",
+  "example": "Client cancels fetch, but server keeps calling upstream and throws on closed stream.",
+  "fix_example": "Forward request.signal to downstream fetch, implement stream cancel(), and guard enqueue/close when aborted.",
+  "trap": "Operation is intentionally detached to complete in the background.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/opentv",
+    "pr_number": 428,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qd1993102 (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/opentv/pull/428#discussion_r4956385815 at server/freefall-engine.ts:1112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

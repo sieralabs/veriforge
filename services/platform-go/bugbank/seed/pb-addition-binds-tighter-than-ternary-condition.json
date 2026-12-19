@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-addition-binds-tighter-than-ternary-condition",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "addition-binds-tighter-than-ternary-condition",
+  "category": "api-contract",
+  "trigger": "An unparenthesized ternary follows addition, making the sum part of the ternary condition.",
+  "guard_missing": "Parenthesize the ternary expression so its result adds to the left operand.",
+  "root_cause": "Addition has higher precedence than `<=`, so `character + line` becomes the ternary condition.",
+  "example": "Unparenthesized ternary after addition parses the sum as condition, discarding the left operand.",
+  "fix_example": "Parenthesize the ternary, `base + (cond ? adj : 0)`, so the sum adds the adjustment.",
+  "trap": "Safe when the sum itself is intentionally compared against the threshold.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8766,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kylewalke (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8766#discussion_r4835327484 at packages/salesforcedx-vscode-apex-oas/src/oasUtils.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

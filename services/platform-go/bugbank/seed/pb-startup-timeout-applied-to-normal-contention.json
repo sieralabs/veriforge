@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-startup-timeout-applied-to-normal-contention",
+  "bank": "production",
+  "language": "Python",
+  "class": "startup-timeout-applied-to-normal-contention",
+  "category": "concurrency",
+  "trigger": "Overriding a shared wait timeout with a long startup timeout on a subclass",
+  "guard_missing": "Separate timeout fields for startup retry and steady-state lock contention",
+  "root_cause": "Overriding _write_wait_seconds with _START_SECONDS makes normal writer lock contention block 60s instead of 5s.",
+  "example": "Setting _write_wait_seconds = 60 for startup makes normal writer contention block 60s",
+  "fix_example": "Keep _write_wait_seconds = 5 for contention and use _startup_write_wait_seconds = 60 only in startup retry.",
+  "trap": "Both startup and steady-state contention intentionally share the same failure deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hydra-db/selfgraph",
+    "pr_number": 1785,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by arrry-hydraDB (Apache-2.0); verbatim comment not stored. Source: https://github.com/hydra-db/selfgraph/pull/1785#discussion_r4959353308 at src/selfgraph/stores/_local.py:438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

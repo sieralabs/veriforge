@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ipad-desktop-ua-misdetected-as-macos",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ipad-desktop-ua-misdetected-as-macos",
+  "category": "ui-state",
+  "trigger": "iPadOS 13+ in desktop mode reports MacIntel platform and Macintosh userAgent.",
+  "guard_missing": "Check navigator.maxTouchPoints > 1 to distinguish iPadOS from desktop macOS.",
+  "root_cause": "iPadOS 13+ desktop mode reports MacIntel/Macintosh without ipad, so /mac/ regex misclassifies iPads as macOS.",
+  "example": "/mac/i.test(platform) && !/ipad/i.test(platform) returns true on modern iPadOS WebViews.",
+  "fix_example": "return /mac/i.test(platform) && !/iphone|ipad|ipod/i.test(platform) && navigator.maxTouchPoints <= 1",
+  "trap": "Not a bug if iPadOS desktop mode is intentionally treated as macOS",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gptme/gptme",
+    "pr_number": 6465,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimeToBuildBob (MIT); verbatim comment not stored. Source: https://github.com/gptme/gptme/pull/6465#discussion_r4965368336 at webui/src/utils/tauri.ts:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

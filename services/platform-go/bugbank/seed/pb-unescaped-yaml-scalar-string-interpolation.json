@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-yaml-scalar-string-interpolation",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-yaml-scalar-string-interpolation",
+  "category": "security",
+  "trigger": "Interpolating untrusted strings directly into YAML templates using plain formatting.",
+  "guard_missing": "Use YAML-safe quoting, escaping, or a structured YAML serializer.",
+  "root_cause": "Unescaped YAML template interpolation breaks parsing or injects sibling keys.",
+  "example": "Description with colon-space or newline breaks YAML or injects sibling keys.",
+  "fix_example": "Quote YAML scalars, reject newlines, or marshal using structured YAML serializer.",
+  "trap": "Interpolated values are strictly validated enums or alphanumeric identifiers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 513,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/513#discussion_r4052113899 at forge-cli/internal/surface/initializ.go:356.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

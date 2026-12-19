@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-on-fallible-env-lookup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-on-fallible-env-lookup",
+  "category": "error-handling",
+  "trigger": "A fallible OS or environment lookup such as username retrieval is unwrapped",
+  "guard_missing": "No fallback value or error propagation when the system lookup returns an error.",
+  "root_cause": "Unconditionally calling .unwrap() on fallible whoami::username() panics in containers or restricted environments lacking",
+  "example": "Calling whoami::username().unwrap() panics in containers or restricted environments without a user entry.",
+  "fix_example": ".unwrap_or_else(|| whoami::username().unwrap_or_else(|_| \"unknown\".to_string())) or propagate the error.",
+  "trap": "Not a bug in infallible APIs or when panicking on missing OS identity",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eugeny/russh",
+    "pr_number": 635,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Eugeny/russh/pull/635#discussion_r2774056234 at russh-config/src/lib.rs:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

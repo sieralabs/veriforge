@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interface-member-breaks-implementers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "interface-member-breaks-implementers",
+  "category": "api-contract",
+  "trigger": "required member added to shared interface; other implementers not updated",
+  "guard_missing": "update all implementers or make member optional with safe default",
+  "root_cause": "Adding a required member to a shared interface breaks un-updated implementers.",
+  "example": "new required method breaks type checking for the second workbench class",
+  "fix_example": "`interface Shared { newMethod?(): void; }` or implement `newMethod()` on all classes.",
+  "trap": "Only one implementer exists and it was updated in same change.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode",
+    "pr_number": 353947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode/pull/353947#discussion_r4956030355 at src/vs/workbench/services/layout/browser/layoutService.ts:786.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

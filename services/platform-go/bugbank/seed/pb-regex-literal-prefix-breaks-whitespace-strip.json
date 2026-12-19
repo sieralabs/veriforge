@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-literal-prefix-breaks-whitespace-strip",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regex-literal-prefix-breaks-whitespace-strip",
+  "category": "api-contract",
+  "trigger": "A whitespace-stripping regex includes an accidental literal character before the whitespace class.",
+  "guard_missing": "Using `/\\s+/g` without stray literal prefixes when stripping whitespace.",
+  "root_cause": "The regex `/s\\s/g` requires a literal `'s'` before whitespace, leaving spaces around URLs.",
+  "example": "`CORS_ALLOWED_URLS.replace(/s\\s/g, \"\")` leaves spaces around comma-separated URLs.",
+  "fix_example": "`process.env.CORS_ALLOWED_URLS?.replace(/\\s+/g, '').split(',') || []`",
+  "trap": "The literal prefix is intentionally required by a specific token format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphile/starter",
+    "pr_number": 195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by benjie (NOASSERTION); verbatim comment not stored. Source: https://github.com/graphile/starter/pull/195#discussion_r481984936 at @app/server/src/middleware/installCors.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

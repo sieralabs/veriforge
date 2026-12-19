@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bytes-key-compared-to-str-literal",
+  "bank": "production",
+  "language": "Python",
+  "class": "bytes-key-compared-to-str-literal",
+  "category": "api-contract",
+  "trigger": "Undecoded bytes keys from client response are compared against str literals",
+  "guard_missing": "No bytes-to-str decoding or tuple membership check (b\"key\", \"key\")",
+  "root_cause": "Comparing undecoded bytes keys from client responses against str literals never matches.",
+  "example": "idx_def[i] == \"prefixes\" never matches b\"prefixes\" from undecoded Redis/Valkey response",
+  "fix_example": "Check membership against both str and bytes keys, or decode response keys first.",
+  "trap": "When the client is configured with decode_responses=True",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mem0ai/mem0",
+    "pr_number": 7928,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/mem0ai/mem0/pull/7928#discussion_r4582056993 at mem0/vector_stores/valkey.py:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

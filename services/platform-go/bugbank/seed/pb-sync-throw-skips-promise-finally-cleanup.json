@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-throw-skips-promise-finally-cleanup",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sync-throw-skips-promise-finally-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "A Promise-returning call throws synchronously before finally cleanup can attach",
+  "guard_missing": "No try-catch wraps the call to run cleanup on synchronous throw",
+  "root_cause": "A synchronous throw before returning a Promise skips `.finally()` cleanup, leaking the in-flight execution counter.",
+  "example": "Calling an async executor without try-catch leaks an in-flight counter when it throws synchronously.",
+  "fix_example": "Wrap the Promise-returning call in `try { ... } catch (err) { cleanup(); throw err; }`.",
+  "trap": "The called function is guaranteed never to throw synchronously before returning a Promise.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a2aproject/a2a-js",
+    "pr_number": 858,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JakubWorek (Apache-2.0); verbatim comment not stored. Source: https://github.com/a2aproject/a2a-js/pull/858#discussion_r4823081169 at src/server/request_handler/default_request_handler.ts:447.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

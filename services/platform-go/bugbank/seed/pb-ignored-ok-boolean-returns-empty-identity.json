@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-ok-boolean-returns-empty-identity",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-ok-boolean-returns-empty-identity",
+  "category": "security",
+  "trigger": "Claim getter's ok boolean is discarded, returning an empty identity with nil error",
+  "guard_missing": "Check the ok boolean and non-empty value, returning an error when absent",
+  "root_cause": "Discarding the ok boolean from jwtToken.Subject() returns an empty identity with nil error.",
+  "example": "Calling ident, _ := token.Subject() returns \"\", nil when the sub claim is missing.",
+  "fix_example": "Check !ok || ident == \"\" and return an authentication error.",
+  "trap": "Not a bug when anonymous or unauthenticated empty-subject identities are intentionally permitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aserto-dev/topaz",
+    "pr_number": 745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aserto-dev/topaz/pull/745#discussion_r3665812556 at topazd/authorizer/impl/jwt.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

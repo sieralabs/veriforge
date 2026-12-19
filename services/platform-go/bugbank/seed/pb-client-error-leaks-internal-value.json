@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-error-leaks-internal-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "client-error-leaks-internal-value",
+  "category": "security",
+  "trigger": "Validation or type error occurs on an internal runtime value",
+  "guard_missing": "Omit raw internal values from client-facing error messages",
+  "root_cause": "Embedding inspect(value) in a client-facing GraphQL error exposes internal data when error masking is disabled.",
+  "example": "Throwing a client-facing GraphQL error containing inspect(value) exposes internal data when error masking is disabled",
+  "fix_example": "Log inspect(value) in dev only and throw new GraphQLError('Expected an array')",
+  "trap": "Errors are always masked or stripped before reaching external clients",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphile/crystal",
+    "pr_number": 3190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by benjie (MIT); verbatim comment not stored. Source: https://github.com/graphile/crystal/pull/3190#discussion_r4098207633 at grafast/grafast/src/engine/OutputPlan.ts:1188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

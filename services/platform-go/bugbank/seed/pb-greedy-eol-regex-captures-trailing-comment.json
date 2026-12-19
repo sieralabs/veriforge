@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-greedy-eol-regex-captures-trailing-comment",
+  "bank": "production",
+  "language": "Go",
+  "class": "greedy-eol-regex-captures-trailing-comment",
+  "category": "api-contract",
+  "trigger": "A configuration or source line contains an inline comment after the matched value",
+  "guard_missing": "No comment-excluding character class or anchor before the end of the line",
+  "root_cause": "Greedy wildcard .* matches to end of line, capturing trailing inline comments as part of the parsed value.",
+  "example": "Using .* after an equals sign captures trailing # comments as part of the parsed value",
+  "fix_example": "Use a negated character class like ([^#]*) or quoted-string pattern to exclude trailing inline comments.",
+  "trap": "Not a bug when the input format does not support inline comments",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/skywalking-eyes",
+    "pr_number": 255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/skywalking-eyes/pull/255#discussion_r2635225430 at pkg/deps/ruby.go:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

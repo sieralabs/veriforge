@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-valueof-unions-named-keys-as-index",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "valueof-unions-named-keys-as-index",
+  "category": "api-contract",
+  "trigger": "A TypeScript ValueOf helper unions named property types, enabling index-signature widening.",
+  "guard_missing": "Check for an actual string index signature; return never for finite named-key objects.",
+  "root_cause": "ValueOf unions all named property types, so one wide field makes Lson extends ValueOf<O> true.",
+  "example": "Object { known: string; payload: Lson } matches Lson extends ValueOf<O> and loses known.",
+  "fix_example": "Restrict ValueOf to actual string index signatures and return never for finite named-key objects.",
+  "trap": "The helper is only applied to pure dictionary types with string index signatures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "liveblocks/liveblocks",
+    "pr_number": 3722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/liveblocks/liveblocks/pull/3722#discussion_r4061038787 at packages/liveblocks-core/src/crdts/Lson.ts:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-change-guard-skips-async-input",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "first-change-guard-skips-async-input",
+  "category": "ui-state",
+  "trigger": "Input starts null on firstChange and is populated asynchronously in a later change",
+  "guard_missing": "Track whether initialization has occurred instead of relying on firstChange",
+  "root_cause": "Gating setup on firstChange skips initialization when an input starts null and is populated asynchronously in later changes.",
+  "example": "Gating setup on change.firstChange && this.config misses async-populated inputs",
+  "fix_example": "if (!this.initialized && this.config) { this.initialized = true; enableFeature(); } instead of checking firstChange.",
+  "trap": "Input is always provided synchronously at component creation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NG-ZORRO/ng-zorro-antd",
+    "pr_number": 10024,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/NG-ZORRO/ng-zorro-antd/pull/10024#discussion_r4368785902 at components/table/src/cell/th-addon.component.ts:322.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proto-zero-enum-treated-as-accepted",
+  "bank": "production",
+  "language": "Go",
+  "class": "proto-zero-enum-treated-as-accepted",
+  "category": "api-contract",
+  "trigger": "Checking specific error statuses treats an unset protobuf zero-value enum as accepted.",
+  "guard_missing": "Require explicit equality with the expected success enum value before proceeding.",
+  "root_cause": "Checking only specific error statuses treats an unset protobuf zero-value enum as accepted.",
+  "example": "Unset status defaults to IN_PROGRESS, bypassing rejection and failing downstream.",
+  "fix_example": "Require explicit equality with the expected success enum value instead of rejecting known errors.",
+  "trap": "Not a bug when the zero enum value is explicitly defined as valid success.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k8ssandra/k8ssandra-operator",
+    "pr_number": 1886,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by burmanm (Apache-2.0); verbatim comment not stored. Source: https://github.com/k8ssandra/k8ssandra-operator/pull/1886#discussion_r4589860034 at controllers/medusa/medusarestorejob_controller.go:372.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-decorator-call-bypasses-call-guardrails",
+  "bank": "production",
+  "language": "Python",
+  "class": "ast-decorator-call-bypasses-call-guardrails",
+  "category": "security",
+  "trigger": "Sandboxed AST evaluator applies a decorator directly via decorator(func)",
+  "guard_missing": "Route decorator invocation through the sandbox's guarded call evaluator",
+  "root_cause": "Sandboxed AST evaluator invokes decorators directly via decorator(func), bypassing evaluate_call allowlist and dunder restrictions.",
+  "example": "for dec in decorators: func = dec(func) invokes forbidden callables bypassing evaluate_call",
+  "fix_example": "Route decorator invocation through the sandboxed call evaluator with the same allowlist checks.",
+  "trap": "Safe only if decorator expressions are already restricted to allowlisted callables",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 2777,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/2777#discussion_r3964036544 at src/smolagents/local_python_executor.py:577.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

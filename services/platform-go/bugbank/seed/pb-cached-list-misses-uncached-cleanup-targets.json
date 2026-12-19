@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-list-misses-uncached-cleanup-targets",
+  "bank": "production",
+  "language": "Go",
+  "class": "cached-list-misses-uncached-cleanup-targets",
+  "category": "data-integrity",
+  "trigger": "One-shot cleanup lists targets from an eventually-consistent local cache",
+  "guard_missing": "Authoritative server list before marking one-shot cleanup complete",
+  "root_cause": "One-shot cleanup lists from stale informer cache, missing existing objects and never retrying after clearing version.",
+  "example": "Cleanup lists informer cache, misses newly created resources, and clears sync state",
+  "fix_example": "List objects directly from the API server before deleting them in one-shot cleanup.",
+  "trap": "Cleanup runs periodically on every resync rather than one-shot.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubeovn/kube-ovn",
+    "pr_number": 8085,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubeovn/kube-ovn/pull/8085#discussion_r4663615222 at pkg/controller/vpc_dns.go:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

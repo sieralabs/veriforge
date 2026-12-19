@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-isoptional-bypasses-validateif-required-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "isoptional-bypasses-validateif-required-field",
+  "category": "api-contract",
+  "trigger": "Property combines ValidateIf with IsOptional, letting undefined bypass required validation",
+  "guard_missing": "Omit IsOptional or enforce IsDefined when ValidateIf requires the field",
+  "root_cause": "Combining @IsOptional() with @ValidateIf() lets undefined bypass required conditional validation.",
+  "example": "DTO combines ValidateIf(mode === 'whitelist'), ArrayMinSize(1), and IsOptional, accepting missing array",
+  "fix_example": "Remove @IsOptional() or add @IsDefined() when ValidateIf condition holds.",
+  "trap": "The field remains optional even when ValidateIf condition is true.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "team9ai/team9",
+    "pr_number": 46,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/team9ai/team9/pull/46#discussion_r3117780863 at apps/server/apps/gateway/src/applications/dto/dm-outbound-policy.dto.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

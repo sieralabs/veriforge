@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-wins-merge-discards-later-validators",
+  "bank": "production",
+  "language": "Python",
+  "class": "first-wins-merge-discards-later-validators",
+  "category": "api-contract",
+  "trigger": "Merging duplicate declarations with `setdefault` keeps first schema and drops later validators.",
+  "guard_missing": "Validate configured values against every declaration rather than only the first.",
+  "root_cause": "Merging parameter declarations with `setdefault` keeps only first schema and drops later validators.",
+  "example": "Unconstrained first declaration hides later `gt>0` constraint, letting negative values pass validation.",
+  "fix_example": "Validate values against every generator declaration while preserving first declaration's default.",
+  "trap": "Only first declaration is active at runtime and later ones are ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ros-tooling/generate_parameter_library",
+    "pr_number": 416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ros-tooling/generate_parameter_library/pull/416#discussion_r4580300601 at generate_parameter_library_py/generate_parameter_library_py/validate_config.py:667.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

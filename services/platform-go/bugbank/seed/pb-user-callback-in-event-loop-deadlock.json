@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-user-callback-in-event-loop-deadlock",
+  "bank": "production",
+  "language": "Go",
+  "class": "user-callback-in-event-loop-deadlock",
+  "category": "concurrency",
+  "trigger": "User-supplied callback runs synchronously inside the single-threaded event loop and calls back into it.",
+  "guard_missing": "Execute user-supplied validation outside the event loop before atomically installing the state.",
+  "root_cause": "Running user-supplied validation synchronously inside the single-threaded event loop deadlocks if the callback queries",
+  "example": "Scheduler loop calls custom IsValid which calls s.Jobs(), blocking forever on the same loop.",
+  "fix_example": "err := validateOutsideLoop(locSnapshot); if err == nil { installAtomically(job) }",
+  "trap": "Callback is guaranteed pure or cannot re-enter the event loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-co-op/gocron",
+    "pr_number": 1018,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-co-op/gocron/pull/1018#discussion_r4742511333 at scheduler.go:862.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

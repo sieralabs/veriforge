@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-request-buffered-reader-discards-pipelined-bytes",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-request-buffered-reader-discards-pipelined-bytes",
+  "category": "api-contract",
+  "trigger": "New buffered codec is constructed on every iteration of a connection loop",
+  "guard_missing": "Construct the buffered codec once before the connection loop",
+  "root_cause": "Constructing buffered reader per loop iteration discards over-read bytes from pipelined requests, hanging next read.",
+  "example": "A bufio.Reader inside the loop reads ahead into the next RPC request, then gets discarded, hanging the second",
+  "fix_example": "reader := bufio.NewReader(conn); for { req, err := decode(reader); ... }",
+  "trap": "The codec does not buffer ahead or the connection handles only one request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/consul",
+    "pr_number": 23940,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nitin-sachdev-29 (NOASSERTION); verbatim comment not stored. Source: https://github.com/hashicorp/consul/pull/23940#discussion_r4155042293 at agent/consul/rpc.go:456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

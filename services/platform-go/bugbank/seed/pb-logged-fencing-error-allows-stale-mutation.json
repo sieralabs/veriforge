@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-logged-fencing-error-allows-stale-mutation",
+  "bank": "production",
+  "language": "Go",
+  "class": "logged-fencing-error-allows-stale-mutation",
+  "category": "concurrency",
+  "trigger": "Active-controller check rejects a superseded worker, but caller only logs the error.",
+  "guard_missing": "Worker does not abort subsequent device writes when the active-controller guard fails.",
+  "root_cause": "Logging a fencing rejection without aborting lets a stale worker continue mutating devices during rollout.",
+  "example": "A stale worker logs a capability rejection and continues creating or pruning devices during rollout.",
+  "fix_example": "Gate device mutations on a fresh active-controller check and abort immediately if fencing fails.",
+  "trap": "Not a bug when the failed check is advisory and does not guard mutations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cisco-open/cisco-virtual-kubelet",
+    "pr_number": 203,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshhalley (Apache-2.0); verbatim comment not stored. Source: https://github.com/cisco-open/cisco-virtual-kubelet/pull/203#discussion_r4360540273 at internal/controlleradapter/nexusdashboard/inventory_sync.go:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

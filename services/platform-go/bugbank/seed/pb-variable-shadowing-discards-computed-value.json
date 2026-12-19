@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-variable-shadowing-discards-computed-value",
+  "bank": "production",
+  "language": "Rust",
+  "class": "variable-shadowing-discards-computed-value",
+  "category": "security",
+  "trigger": "Freshly populated variable is immediately shadowed by another binding before use",
+  "guard_missing": "Use the computed variable directly without rebinding the same identifier",
+  "root_cause": "Rebinding the same variable name immediately shadows the freshly populated CRNG seed with a separate hardware RNG draw.",
+  "example": "let mut seed = [0u8; 32]; fill_crng(&mut seed); let seed = fallback_rng()?;",
+  "fix_example": "let mut seed = [0u8; 32]; fill_crng(&mut seed); let rng = Rng::from_seed(seed);",
+  "trap": "Intentional fallback or transformation where the shadowed variable is genuinely unused",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/litebox",
+    "pr_number": 1711,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/litebox/pull/1711#discussion_r4365171309 at litebox_platform_lvbs/src/mshv/vsm.rs:819.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

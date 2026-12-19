@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-map-iteration-concurrent-delete",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-map-iteration-concurrent-delete",
+  "category": "concurrency",
+  "trigger": "Two goroutines concurrently iterate over a shared map reference and delete entries.",
+  "guard_missing": "Returning a map copy or holding the mutex across both iteration and deletion.",
+  "root_cause": "Iterating over shared map reference without lock while concurrent callers delete entries panics.",
+  "example": "GetAllListener returns the raw map after unlocking, so concurrent DoUnsubscribe calls panic on map iteration.",
+  "fix_example": "snapshot := copyMapUnderLock(); for k, v := range snapshot { ... }",
+  "trap": "The getter returns a shallow copy of the map or callers synchronize externally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go-pixiu",
+    "pr_number": 980,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by AlexStocks (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go-pixiu/pull/980#discussion_r4819214091 at pkg/adapter/dubboregistry/registry/nacos/registry.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

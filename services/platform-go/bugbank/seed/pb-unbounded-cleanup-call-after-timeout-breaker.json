@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-cleanup-call-after-timeout-breaker",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-cleanup-call-after-timeout-breaker",
+  "category": "concurrency",
+  "trigger": "A finally block calls an untimed remote method on an actor after a timeout breaker.",
+  "guard_missing": "Skipping the cleanup RPC or wrapping it with a short timeout.",
+  "root_cause": "Calling an untimed remote cleanup method in finally queues behind hung actor work and blocks indefinitely.",
+  "example": "After consecutive step timeouts trip a circuit breaker, finally awaits get_metrics without a timeout.",
+  "fix_example": "Skip the cleanup RPC after timeout breaker trips, or wrap it with a short timeout.",
+  "trap": "Not a bug when the remote actor cancels in-flight work immediately upon caller timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allenai/open-instruct",
+    "pr_number": 1887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alok-108 (Apache-2.0); verbatim comment not stored. Source: https://github.com/allenai/open-instruct/pull/1887#discussion_r4631073332 at open_instruct/vllm_utils.py:1339.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

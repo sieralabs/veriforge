@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-retry-budget-across-distinct-policies",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-retry-budget-across-distinct-policies",
+  "category": "error-handling",
+  "trigger": "Different failure-type retry branches share one retry state without policy identity",
+  "guard_missing": "Key retry budget state by policy identity or failure branch",
+  "root_cause": "Distinct failure-type retry branches share one retry state without policy identity, exhausting another policy's budget.",
+  "example": "Status retry spends the single counter, causing transport fallback to give up immediately",
+  "fix_example": "Key retry state by policy identity or failure branch so each policy preserves its own budget.",
+  "trap": "Not a bug when all failure branches intentionally share a single global retry budget.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golemcloud/golem",
+    "pr_number": 4921,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by runtologist (NOASSERTION); verbatim comment not stored. Source: https://github.com/golemcloud/golem/pull/4921#discussion_r4957535818 at golem-worker-executor/src/durable_host/p3/http/send/mod.rs:935.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

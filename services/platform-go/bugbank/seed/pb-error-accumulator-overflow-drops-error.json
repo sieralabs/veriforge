@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-accumulator-overflow-drops-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-accumulator-overflow-drops-error",
+  "category": "error-handling",
+  "trigger": "Breaking out when an error accumulator rejects an error without returning it.",
+  "guard_missing": "Return or attach the unaggregated error instead of only returning the accumulator.",
+  "root_cause": "Breaking on non-nil errs.Aggregate(err) without returning err drops the overflowed error.",
+  "example": "Calling err = errs.Aggregate(err) and breaking on non-nil err discards err.",
+  "fix_example": "if aggErr := errs.Aggregate(err); aggErr != nil { return count, aggErr }",
+  "trap": "The accumulator records the overflowed error internally before returning a non-nil sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dalibo/ldap2pg",
+    "pr_number": 649,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bersace (PostgreSQL); verbatim comment not stored. Source: https://github.com/dalibo/ldap2pg/pull/649#discussion_r1609573986 at internal/postgres/apply.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

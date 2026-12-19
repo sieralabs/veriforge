@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-quit-listener-not-awaited",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-quit-listener-not-awaited",
+  "category": "concurrency",
+  "trigger": "An async listener registers on a synchronous quit event that ignores returned promises.",
+  "guard_missing": "No `preventDefault()` until async flush completes, nor a synchronous flush.",
+  "root_cause": "Electron's `will-quit` ignores returned promises, letting the process exit before async shutdown completes.",
+  "example": "Electron `will-quit` awaits analytics shutdown, allowing process exit before flushing.",
+  "fix_example": "Call `event.preventDefault()` in `will-quit`, await async flush, and exit in `finally`.",
+  "trap": "Not a bug if the event emitter explicitly awaits promises returned by listeners.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenSource03/harnss",
+    "pr_number": 3,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/OpenSource03/harnss/pull/3#discussion_r2887453218 at electron/src/main.ts:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

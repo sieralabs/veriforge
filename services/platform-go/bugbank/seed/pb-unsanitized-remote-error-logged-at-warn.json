@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsanitized-remote-error-logged-at-warn",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsanitized-remote-error-logged-at-warn",
+  "category": "security",
+  "trigger": "Logging raw error body from untrusted remote server at default warning level",
+  "guard_missing": "Sanitizing remote error messages or restricting raw bodies to debug level",
+  "root_cause": "Logging unsanitized error bodies from an untrusted remote server at warn level exposes logs to injection.",
+  "example": "An attacker-controlled server returns crafted error text that is written into controller warning logs.",
+  "fix_example": "Log the sanitized error at warn level and restrict raw remote bodies to debug level.",
+  "trap": "When the remote server is strictly trusted or the log level is debug-only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cert-manager/cert-manager",
+    "pr_number": 9651,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wallrj (Apache-2.0); verbatim comment not stored. Source: https://github.com/cert-manager/cert-manager/pull/9651#discussion_r4876010238 at internal/vault/vault.go:999.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

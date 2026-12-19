@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-struct-omits-secondary-connection-close",
+  "bank": "production",
+  "language": "Go",
+  "class": "struct-omits-secondary-connection-close",
+  "category": "resource-lifecycle",
+  "trigger": "Constructor opens two client connections but only stores one on the returned struct",
+  "guard_missing": "Secondary connection is not stored or closed in the struct's Close method",
+  "root_cause": "Opening a secondary connection in a constructor without storing it on the struct prevents Close() from closing it.",
+  "example": "Opening both a runtime client and a raw gRPC client in a constructor while only closing the runtime",
+  "fix_example": "Store the secondary connection on the struct and close both connections in Close().",
+  "trap": "The primary client takes ownership of the secondary connection and closes it when closed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aquasecurity/tracee",
+    "pr_number": 5355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aquasecurity/tracee/pull/5355#discussion_r3641370562 at pkg/datastores/container/runtime/containerd.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

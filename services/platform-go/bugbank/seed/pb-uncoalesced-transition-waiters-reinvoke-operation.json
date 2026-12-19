@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncoalesced-transition-waiters-reinvoke-operation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uncoalesced-transition-waiters-reinvoke-operation",
+  "category": "concurrency",
+  "trigger": "Multiple callers queue on transition listener and each re-invokes operation.",
+  "guard_missing": "No single-flight guard deduplicates queued waiters before starting transition.",
+  "root_cause": "Multiple waiters on in-flight transition each re-invoke operation, sending duplicate protocol frames.",
+  "example": "Concurrent close calls register separate listeners, causing each waiter to send close.",
+  "fix_example": "Coalesce pending transition waiters so one continuation invokes operation while others share.",
+  "trap": "Not a bug when re-invoked operation is idempotent or single-flight guarded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ably/ably-pubsub-js",
+    "pr_number": 2369,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ably/ably-pubsub-js/pull/2369#discussion_r4857752314 at packages/core-impl/src/common/lib/client/realtimechannel.ts:508.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

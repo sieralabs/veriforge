@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-trailing-slash-strip-leaves-multiple",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-trailing-slash-strip-leaves-multiple",
+  "category": "api-contract",
+  "trigger": "URL path normalization removes only one trailing slash before splitting segments",
+  "guard_missing": "No loop or regex to strip all trailing slashes",
+  "root_cause": "Slicing only one trailing slash leaves additional trailing slashes intact, producing empty segments when splitting.",
+  "example": "Input /foo/bar// becomes /foo/bar/ and produces an empty trailing segment",
+  "fix_example": "Strip all trailing slashes with a loop or regex before splitting the path into segments.",
+  "trap": "Upstream router guarantees at most one trailing slash.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streamich/json-joy",
+    "pr_number": 1034,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/streamich/json-joy/pull/1034#discussion_r3312712813 at packages/ui/src/context/services/NiceUiNavService.ts:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

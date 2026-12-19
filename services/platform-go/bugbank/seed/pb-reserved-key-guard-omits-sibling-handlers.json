@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reserved-key-guard-omits-sibling-handlers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reserved-key-guard-omits-sibling-handlers",
+  "category": "security",
+  "trigger": "A reserved-key validation guard is added to write and list handlers but omitted elsewhere.",
+  "guard_missing": "No shared middleware or guard on sibling read and delete handlers.",
+  "root_cause": "Reserved-key validation was added to write and list handlers, leaving sibling read and delete handlers unprotected.",
+  "example": "PUT rejects reserved keys, but GET and DELETE on the same route still access them.",
+  "fix_example": "Apply the same reserved-key guard to sibling read and delete handlers on the route.",
+  "trap": "Sibling handlers are internal-only or intentionally exempt from key restrictions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "librefang/librefang",
+    "pr_number": 8730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houko (MIT); verbatim comment not stored. Source: https://github.com/librefang/librefang/pull/8730#discussion_r4523545818 at crates/librefang-api/src/routes/memory.rs:2183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-blocking-channel-send-in-completion-handler",
+  "bank": "production",
+  "language": "Go",
+  "class": "blocking-channel-send-in-completion-handler",
+  "category": "concurrency",
+  "trigger": "Completion handler sends to buffered channel without non-blocking default branch",
+  "guard_missing": "Use select with default branch to drop duplicate completion signals",
+  "root_cause": "Sending to a completion channel without a default branch blocks indefinitely if multiple completions arrive.",
+  "example": "Sending to a buffered completion channel without a default case blocks if multiple completions arrive.",
+  "fix_example": "select { case <-done: case ch <- err: default: }",
+  "trap": "Channel is guaranteed to be drained or sent to at most once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubeedge/kubeedge",
+    "pr_number": 7239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubeedge/kubeedge/pull/7239#discussion_r3781632819 at cloud/pkg/cloudstream/containermetrics_connection.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

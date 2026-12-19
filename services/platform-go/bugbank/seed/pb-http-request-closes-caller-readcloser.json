@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-request-closes-caller-readcloser",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-request-closes-caller-readcloser",
+  "category": "resource-lifecycle",
+  "trigger": "Caller-owned io.ReadCloser is passed directly as HTTP request body",
+  "guard_missing": "Wrap io.ReadCloser with io.NopCloser when caller retains ownership for retry or seek",
+  "root_cause": "Passing a caller-owned io.ReadCloser directly to an HTTP request lets transport close it.",
+  "example": "Passing os.File to http.NewRequest lets transport close the file, breaking subsequent Seek",
+  "fix_example": "Wrap the io.ReadCloser with io.NopCloser before passing it to the HTTP request.",
+  "trap": "Caller transfers ownership of the reader and expects request completion to close it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "surrealdb/surrealdb.go",
+    "pr_number": 438,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by welpie21 (Apache-2.0); verbatim comment not stored. Source: https://github.com/surrealdb/surrealdb.go/pull/438#discussion_r4398675756 at import_export.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

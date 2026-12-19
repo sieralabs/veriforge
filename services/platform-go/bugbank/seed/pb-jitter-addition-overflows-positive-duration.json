@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-jitter-addition-overflows-positive-duration",
+  "bank": "production",
+  "language": "Go",
+  "class": "jitter-addition-overflows-positive-duration",
+  "category": "data-integrity",
+  "trigger": "Adding positive jitter fraction to a large duration near max int64",
+  "guard_missing": "Clamp jitter or sum to maximum duration before addition",
+  "root_cause": "Adding positive jitter to a duration near `math.MaxInt64` overflows int64 and wraps negative.",
+  "example": "timeout + time.Duration(rand.Float64() * 0.1 * float64(timeout)) wraps negative when timeout is near math.MaxInt64",
+  "fix_example": "`if timeout > math.MaxInt64 - jitter { return math.MaxInt64 }; return timeout + jitter`",
+  "trap": "Timeout is validated well below max duration minus jitter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hashicorp/consul",
+    "pr_number": 24118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/hashicorp/consul/pull/24118#discussion_r4492156670 at agent/submatview/rpc_materializer.go:185.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-opaque-url-origin-null-string-collision",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "opaque-url-origin-null-string-collision",
+  "category": "security",
+  "trigger": "URL.origin returns literal string \"null\" for opaque schemes and matches unrelated contexts",
+  "guard_missing": "Filter out \"null\" origins before inserting into origin matching sets or maps",
+  "root_cause": "URL.origin returns literal \"null\" for opaque schemes, causing unrelated opaque contexts to collide.",
+  "example": "Storing new URL(url).origin in a Set causes about:blank frames to match extension",
+  "fix_example": "if (origin !== 'null') allowedOrigins.add(origin)",
+  "trap": "Opaque origins are excluded or compared by full URL rather than origin string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/playwright",
+    "pr_number": 44622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yury-s (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/playwright/pull/44622#discussion_r4849304117 at packages/playwright-core/src/tools/backend/tab.ts:302.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

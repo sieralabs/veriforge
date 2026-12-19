@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-extension-backend-mismatch-passes-wrong-handle",
+  "bank": "production",
+  "language": "Python",
+  "class": "extension-backend-mismatch-passes-wrong-handle",
+  "category": "api-contract",
+  "trigger": "Native extension exposes a stream method, but the input tensor belongs to a different backend.",
+  "guard_missing": "Verify the extension's compiled backend matches the tensor's device type before passing stream handles.",
+  "root_cause": "Checking only method existence passes a CUDA stream handle to an XPU-compiled extension.",
+  "example": "Checking hasattr(ext, 'submit_with_cuda_stream') passes a cudaStream_t to an XPU-built SYCL queue bridge.",
+  "fix_example": "if not ext_matches_device(ext, tensor.device): use_sync_fallback()",
+  "trap": "When the extension method dynamically dispatches based on tensor device type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kvcache-ai/ktransformers",
+    "pr_number": 2251,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kvcache-ai/ktransformers/pull/2251#discussion_r4934248946 at kt-kernel/python/sft/base.py:915.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

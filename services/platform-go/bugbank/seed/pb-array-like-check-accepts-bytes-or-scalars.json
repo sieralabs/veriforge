@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-array-like-check-accepts-bytes-or-scalars",
+  "bank": "production",
+  "language": "Python",
+  "class": "array-like-check-accepts-bytes-or-scalars",
+  "category": "api-contract",
+  "trigger": "Array-like check accepts bytes or numeric arrays for struct-array fields.",
+  "guard_missing": "Reject scalar, bytes, and numeric-array elements before list conversion.",
+  "root_cause": "Array-like check accepts bytearray or numeric arrays for struct fields, corrupting data.",
+  "example": "Passing bytearray or numeric NumPy array to struct field corrupts or crashes.",
+  "fix_example": "Reject str, bytes, bytearray, and scalar elements before converting input to list.",
+  "trap": "Helper already excludes bytes, strings, and scalar-element buffers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "foxglove/mcap",
+    "pr_number": 1980,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by clalancette (MIT); verbatim comment not stored. Source: https://github.com/foxglove/mcap/pull/1980#discussion_r4845456296 at python/mcap-ros2-support/mcap_ros2/_dynamic.py:476.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

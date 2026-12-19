@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unicode-case-fold-key-collision",
+  "bank": "production",
+  "language": "Go",
+  "class": "unicode-case-fold-key-collision",
+  "category": "api-contract",
+  "trigger": "Input contains Unicode character like U+0130 that lowercases to ASCII letter",
+  "guard_missing": "Use ASCII-only case folding instead of full Unicode strings.ToLower",
+  "root_cause": "Full Unicode ToLower maps non-ASCII characters like U+0130 to ASCII i, colliding distinct keys in lookups.",
+  "example": "Normalizing map keys with strings.ToLower maps U+0130 and i to same key",
+  "fix_example": "key = asciiLowercaseCanonical(name) // fold only ASCII A-Z",
+  "trap": "When full Unicode case-insensitive equivalence is intentionally required",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "coredns/coredns",
+    "pr_number": 8657,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/coredns/coredns/pull/8657#discussion_r4928084950 at plugin/auto/walk.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

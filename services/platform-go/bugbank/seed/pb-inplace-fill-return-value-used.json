@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-fill-return-value-used",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inplace-fill-return-value-used",
+  "category": "api-contract",
+  "trigger": "Caller uses the return value of an in-place buffer-filling function returning undefined.",
+  "guard_missing": "Read the passed-in buffer directly instead of assigning the function return value.",
+  "root_cause": "Using getRandomValues return value fails when implementations fill the buffer in place and return undefined.",
+  "example": "const bytes = getRandomValues(new Uint8Array(16)); bytes[6] = 0x40; throws when stub returns undefined.",
+  "fix_example": "Allocate the buffer in a variable, pass it to getRandomValues, and read that buffer.",
+  "trap": "Function is guaranteed by contract and all target environments to return the filled buffer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-observability/aws-rum-web",
+    "pr_number": 888,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TrevorBurnham (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-observability/aws-rum-web/pull/888#discussion_r3815989755 at packages/core/src/utils/random.ts:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

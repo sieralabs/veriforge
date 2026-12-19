@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-offset-wraps-unsigned-timestamp",
+  "bank": "production",
+  "language": "Go",
+  "class": "negative-offset-wraps-unsigned-timestamp",
+  "category": "api-contract",
+  "trigger": "A negative signed offset is added to zero decode time and cast to unsigned",
+  "guard_missing": "Clamp or use a signed type before converting the summed timestamp to unsigned",
+  "root_cause": "Adding a negative signed composition offset to zero decode time and casting to uint64 wraps near 2^64.",
+  "example": "Adding a negative composition offset to zero decode time wraps a uint64 timestamp near 2^64",
+  "fix_example": "Use a signed integer type for presentation time or clamp negative sums before converting to unsigned.",
+  "trap": "Not a bug when offsets are guaranteed non-negative or wraparound is the documented representation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Eyevinn/mp4ff",
+    "pr_number": 739,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tobbee (MIT); verbatim comment not stored. Source: https://github.com/Eyevinn/mp4ff/pull/739#discussion_r4798438093 at mp4/segmentlayout.go:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-directory-ensure-accepts-regular-file",
+  "bank": "production",
+  "language": "Go",
+  "class": "directory-ensure-accepts-regular-file",
+  "category": "api-contract",
+  "trigger": "A directory-creation helper returns nil when the target path already exists as a regular file.",
+  "guard_missing": "Verify the existing path is actually a directory via stat before returning success.",
+  "root_cause": "EnsureDirectoryExists returns nil when the target path already exists as a regular file.",
+  "example": "EnsureDirectoryExists returns nil on a regular file, causing drop-in directory walks to silently find nothing.",
+  "fix_example": "Stat the target path after EnsureDirectoryExists and return an error unless IsDir().",
+  "trap": "When the caller explicitly handles non-directory paths or only checks for path existence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "portainer/kubesolo",
+    "pr_number": 239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/portainer/kubesolo/pull/239#discussion_r4459933637 at pkg/kubernetes/kubelet/config.go:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

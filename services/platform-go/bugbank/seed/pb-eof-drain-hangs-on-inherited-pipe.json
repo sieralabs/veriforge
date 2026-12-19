@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eof-drain-hangs-on-inherited-pipe",
+  "bank": "production",
+  "language": "Go",
+  "class": "eof-drain-hangs-on-inherited-pipe",
+  "category": "concurrency",
+  "trigger": "Draining a child stdout pipe to EOF before Wait blocks on background descendants.",
+  "guard_missing": "No bound or timeout on pipe draining after the direct child process exits.",
+  "root_cause": "Draining stdout to EOF before Wait blocks indefinitely on background descendants that inherited the pipe.",
+  "example": "Calling io.Copy to EOF before cmd.Wait hangs forever if a child spawns a background daemon.",
+  "fix_example": "Wait on the direct child first, then bound or cancel pipe draining after it exits.",
+  "trap": "Not a bug when spawned commands never launch background descendants that inherit stdio.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helm/chart-testing",
+    "pr_number": 882,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cpanato (Apache-2.0); verbatim comment not stored. Source: https://github.com/helm/chart-testing/pull/882#discussion_r4527046568 at pkg/exec/exec.go:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

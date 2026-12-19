@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tls-session-resumption-bypasses-peer-verification",
+  "bank": "production",
+  "language": "Go",
+  "class": "tls-session-resumption-bypasses-peer-verification",
+  "category": "security",
+  "trigger": "TLS server uses custom VerifyPeerCertificate revocation check while session tickets remain enabled",
+  "guard_missing": "SessionTicketsDisabled not set to true on tls.Config",
+  "root_cause": "TLS session tickets allow clients to resume sessions without re-running custom VerifyPeerCertificate revocation",
+  "example": "Custom client-cert revocation check in VerifyPeerCertificate is skipped when a client resumes via session",
+  "fix_example": "Set SessionTicketsDisabled: true on tls.Config when using custom VerifyPeerCertificate checks.",
+  "trap": "Standard CA/expiry checks suffice or session ticket keys are rotated on revocation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastownhall/gastown",
+    "pr_number": 2648,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kirtangajjar (MIT); verbatim comment not stored. Source: https://github.com/gastownhall/gastown/pull/2648#discussion_r2913743887 at internal/proxy/server.go:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

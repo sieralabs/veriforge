@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-canceled-async-op-retains-stale-deadline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "canceled-async-op-retains-stale-deadline",
+  "category": "concurrency",
+  "trigger": "Dropping a pending async send during select leaves its old deadline on the writer.",
+  "guard_missing": "Clear or reset any leftover deadline on entry to the next send operation.",
+  "root_cause": "Dropping a pending async send during select leaves its expired deadline on the writer.",
+  "example": "A canceled send times out in the background, aborting the subsequent send on its first poll.",
+  "fix_example": "Reset any leftover send deadline on entry to the next send operation.",
+  "trap": "Not a bug if the timeout intentionally spans across canceled attempts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ClickHouse/clickhouse-rs",
+    "pr_number": 628,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by polyglotAI-bot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ClickHouse/clickhouse-rs/pull/628#discussion_r4936451530 at src/insert_formatted.rs:369.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

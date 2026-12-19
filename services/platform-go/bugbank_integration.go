@@ -1,17 +1,21 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
+	"github.com/sieralabs/veriforge/services/platform-go/eval"
 )
 
 // BugBankHint is the compressed production bug-bank pattern forwarded to the
@@ -19,9 +23,12 @@ import (
 // and never sent to the model.
 type BugBankHint struct {
 	Class        string `json:"class"`
+	Category     string `json:"category,omitempty"`
 	Trigger      string `json:"trigger"`
 	GuardMissing string `json:"guard_missing"`
+	RootCause    string `json:"root_cause,omitempty"`
 	Example      string `json:"example"`
+	FixExample   string `json:"fix_example,omitempty"`
 	Trap         string `json:"trap"`
 }
 
@@ -33,6 +40,7 @@ type BugBankInjectedEntry struct {
 	Class      string  `json:"class"`
 	Language   string  `json:"language"`
 	Similarity float64 `json:"similarity"`
+	Source     string  `json:"source,omitempty"`
 }
 
 // BugBankMetadata labels a review result when production bug-bank retrieval
@@ -75,12 +83,15 @@ func validateBugBankEntry(entry BugBankInjectedEntry) error {
 		return errors.New("bug_bank entry class is invalid")
 	}
 	switch entry.Language {
-	case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown":
+	case "Go", "Rust", "TypeScript", "Python", "Gno", "Markdown", "CSS", "TOML", "YAML":
 	default:
 		return errors.New("bug_bank entry language is invalid")
 	}
 	if math.IsNaN(entry.Similarity) || math.IsInf(entry.Similarity, 0) || entry.Similarity < 0 || entry.Similarity > 1 {
 		return errors.New("bug_bank entry similarity is out of range")
+	}
+	if entry.Source != "" && utf8.RuneCountInString(entry.Source) > 64 {
+		return errors.New("bug_bank entry source is invalid")
 	}
 	return nil
 }
@@ -267,6 +278,96 @@ func newBugBankRetrieverFromEnv() *bugbank.Retriever {
 	return newBugBankRetriever(os.Getenv, bugbank.SeedEntries)
 }
 
+func newRetrievalCostGuardFromEnv(getenv func(string) string) *bugbank.CostGuard {
+	costCfg := bugbank.CostGuardConfigFromEnv(getenv)
+	if costCfg.LedgerPath == "" {
+		if datasetDir := eval.DatasetDirFromEnv(getenv); datasetDir != "" {
+			costCfg.LedgerPath = filepath.Join(datasetDir, "bugbank-index", "cost-ledger.json")
+		}
+	}
+	return bugbank.NewCostGuard(costCfg)
+}
+
+// configureRetrievalExtensions attaches optional, flag-gated retrieval layers
+// (default OFF) onto retriever, reusing the worker-scoped costGuard across
+// production-bank reloads so in-flight reservations stay synchronized.
+func configureRetrievalExtensions(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard) {
+	_, _ = configureRetrievalExtensionsWithClient(retriever, getenv, costGuard, nil)
+}
+
+// configureRetrievalExtensionsWithClient attaches optional retrieval layers
+// and returns the exact file signature of the opened 0G .vfidx descriptor (or
+// "" when the file does not exist) along with whether that signature is known.
+func configureRetrievalExtensionsWithClient(retriever *bugbank.Retriever, getenv func(string) string, costGuard *bugbank.CostGuard, httpClient *http.Client) (string, bool) {
+	if retriever == nil || getenv == nil {
+		return "", false
+	}
+	var loadedIndexSig string
+	var loadedIndexSigKnown bool
+	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(getenv)
+	if zeroGCfg.Enabled {
+		datasetDir := eval.DatasetDirFromEnv(getenv)
+		indexPath := bugbank.ResolveZeroGIndexPath(zeroGCfg, datasetDir)
+		if indexPath == "" {
+			log.Printf("veriforge platform: 0G embedding enabled but index path is empty; failing open to local retrieval")
+		} else if index, stat, err := bugbank.LoadEmbeddingIndexWithStat(indexPath); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				loadedIndexSig = ""
+				loadedIndexSigKnown = true
+			}
+			log.Printf("veriforge platform: 0G embedding index load failed (%s), failing open to local retrieval: %s",
+				sanitizeForLog(indexPath), sanitizeForLog(err.Error()))
+		} else {
+			if costGuard == nil {
+				costGuard = newRetrievalCostGuardFromEnv(getenv)
+			}
+			if client, err := bugbank.NewZeroGEmbeddingClient(zeroGCfg, costGuard, httpClient); err != nil {
+				log.Printf("veriforge platform: 0G embedding client init failed, failing open to local retrieval: %s",
+					sanitizeForLog(err.Error()))
+			} else if retriever.SetZeroGEmbedding(client, index, zeroGCfg.MinSimilarity, zeroGCfg.TopK) {
+				loadedIndexSig = bugBankFileInfoSignature(stat)
+				loadedIndexSigKnown = true
+				hybridEnabled := bugbank.HybridRerankEnabledFromEnv(getenv)
+				retriever.SetHybridRerankEnabled(hybridEnabled)
+				covered, total := retriever.ZeroGCoverage()
+				log.Printf("veriforge platform: 0G embedding retrieval enabled (model=%s, dim=%d, indexed=%d, coverage=%d/%d, top_k=%d, min_similarity=%.2f, timeout=%s, hybrid_rerank=%t, monthly_cap=$%.2f)",
+					sanitizeForLog(index.Model()), index.Dim(), index.Count(), covered, total, zeroGCfg.TopK, zeroGCfg.MinSimilarity, zeroGCfg.Timeout, hybridEnabled, costGuard.BudgetUSD())
+			}
+		}
+	}
+
+	rerankCfg := bugbank.RerankConfigFromEnv(getenv)
+	if rerankCfg.Enabled {
+		reranker, err := bugbank.NewHTTPReranker(rerankCfg, nil)
+		if err != nil {
+			log.Printf("veriforge platform: local reranker init failed, failing open to recall order: %s",
+				sanitizeForLog(err.Error()))
+		} else {
+			retriever.SetReranker(reranker, rerankCfg.MaxCandidates, rerankCfg.MinScore)
+			log.Printf("veriforge platform: cross-encoder reranker enabled (model=%s, max_candidates=%d, min_score=%.2f, timeout=%s)",
+				sanitizeForLog(reranker.Name()), rerankCfg.MaxCandidates, rerankCfg.MinScore, rerankCfg.Timeout)
+		}
+	}
+
+	zeroGMCfg := bugbank.ZeroGMConfigFromEnv(getenv)
+	if zeroGMCfg.Enabled {
+		if costGuard == nil {
+			costGuard = newRetrievalCostGuardFromEnv(getenv)
+		}
+		zeroGMClient, err := bugbank.NewZeroGMClient(zeroGMCfg, costGuard, nil)
+		if err != nil {
+			log.Printf("veriforge platform: 0GM-2.0 memory client init failed, failing open: %s",
+				sanitizeForLog(err.Error()))
+		} else {
+			retriever.SetZeroGM(zeroGMClient, zeroGMCfg.MaxHints)
+			_, _, monthlyCap := costGuard.Snapshot()
+			log.Printf("veriforge platform: 0GM-2.0 memory recall enabled (model=%s, max_hints=%d, timeout=%s, monthly_cap=$%.2f)",
+				sanitizeForLog(zeroGMClient.Model()), zeroGMCfg.MaxHints, zeroGMCfg.Timeout, monthlyCap)
+		}
+	}
+	return loadedIndexSig, loadedIndexSigKnown
+}
+
 func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.Entry, error)) *bugbank.Retriever {
 	cfg := bugbank.ConfigFromEnv(getenv)
 	if !cfg.Enabled {
@@ -280,6 +381,7 @@ func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.
 	if res.retriever == nil {
 		return nil
 	}
+	configureRetrievalExtensions(res.retriever, getenv, nil)
 	log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
 		res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
 	return res.retriever
@@ -297,6 +399,9 @@ func (w *reviewWorker) initBugBankFromEnv() {
 		w.bugBankCfg = bugbank.Config{}
 		w.bugBankDirSig = ""
 		w.bugBankDirSigKnown = false
+		w.bugBankIndexPath = ""
+		w.bugBankIndexSig = ""
+		w.bugBankIndexSigKnown = false
 		return
 	}
 	w.bugBankCfg = cfg
@@ -308,13 +413,28 @@ func (w *reviewWorker) initBugBankFromEnv() {
 		return
 	}
 	w.bugBank = res.retriever
+	if w.retrievalCostGuard == nil {
+		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
+	}
+	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(os.Getenv)
+	indexPath := bugbank.ResolveZeroGIndexPath(zeroGCfg, eval.DatasetDirFromEnv(os.Getenv))
+	loadedIdxSig, loadedIdxSigKnown := configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
 	if sigErr == nil {
 		w.bugBankDirSig = sig
 		w.bugBankDirSigKnown = true
 	}
+	w.bugBankIndexPath = indexPath
+	if zeroGCfg.Enabled && indexPath != "" {
+		w.bugBankIndexSig = loadedIdxSig
+		w.bugBankIndexSigKnown = loadedIdxSigKnown
+	} else {
+		w.bugBankIndexSig = ""
+		w.bugBankIndexSigKnown = false
+	}
 	if res.retriever != nil {
 		log.Printf("veriforge platform: bug-bank retrieval enabled (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
 			res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), cfg.MinSimilarity, cfg.MaxEntries, cfg.MaxTokens)
+		w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, os.Getenv)
 	}
 }
 
@@ -335,7 +455,28 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 		log.Printf("veriforge platform: bug-bank refresh signature error, keeping previous retriever (%s): %s", sanitizeForLog(w.bugBankCfg.ProductionDir), sanitizeForLog(sigErr.Error()))
 		return w.bugBank
 	}
+	zeroGCfg := bugbank.ZeroGEmbedConfigFromEnv(os.Getenv)
+	indexPath := ""
+	if zeroGCfg.Enabled {
+		indexPath = bugbank.ResolveZeroGIndexPath(zeroGCfg, eval.DatasetDirFromEnv(os.Getenv))
+	}
 	if w.bugBankDirSigKnown && sig == w.bugBankDirSig {
+		if zeroGCfg.Enabled && indexPath != "" && w.bugBank != nil {
+			if idxSig, idxErr := bugBankFileSignature(indexPath); idxErr == nil {
+				if indexPath != w.bugBankIndexPath || !w.bugBankIndexSigKnown || idxSig != w.bugBankIndexSig {
+					if idxSig == "" {
+						w.bugBankIndexPath = indexPath
+						w.bugBankIndexSig = ""
+						w.bugBankIndexSigKnown = true
+					} else if loadedSig, ok := w.reloadZeroGIndexLocked(zeroGCfg, indexPath, os.Getenv); ok {
+						w.bugBankIndexPath = indexPath
+						w.bugBankIndexSig = loadedSig
+						w.bugBankIndexSigKnown = true
+					}
+				}
+			}
+			w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, os.Getenv)
+		}
 		return w.bugBank
 	}
 	res, err := loadBugBankRetrieverFromDir(w.bugBankCfg, bugbank.SeedEntries)
@@ -344,12 +485,25 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 		return w.bugBank
 	}
 	w.bugBank = res.retriever
+	if w.retrievalCostGuard == nil {
+		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
+	}
+	loadedIdxSig, loadedIdxSigKnown := configureRetrievalExtensionsWithClient(res.retriever, os.Getenv, w.retrievalCostGuard, w.autoIndexHTTPClient)
 	w.bugBankDirSig = sig
 	w.bugBankDirSigKnown = true
+	w.bugBankIndexPath = indexPath
+	if zeroGCfg.Enabled && indexPath != "" {
+		w.bugBankIndexSig = loadedIdxSig
+		w.bugBankIndexSigKnown = loadedIdxSigKnown
+	} else {
+		w.bugBankIndexSig = ""
+		w.bugBankIndexSigKnown = false
+	}
 	w.bugBankReloadCount++
 	if res.retriever != nil {
 		log.Printf("veriforge platform: bug-bank retriever refreshed (embedder=%s, seed_entries=%d, dir_entries=%d, total_indexed=%d, min_similarity=%.2f, max_entries=%d, max_tokens=%d)",
 			res.embedderName, res.seedCount, res.dirCount, res.retriever.EntryCount(), w.bugBankCfg.MinSimilarity, w.bugBankCfg.MaxEntries, w.bugBankCfg.MaxTokens)
+		w.maybeTriggerZeroGAutoIndexLocked(zeroGCfg, indexPath, os.Getenv)
 	}
 	return w.bugBank
 }
@@ -359,12 +513,38 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 // similarity floor (or when disabled/empty), it leaves job unchanged and
 // returns nil metadata.
 func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMetadata) {
+	enriched, meta, _ := w.attachBugBankHintsWithEntries(context.Background(), job)
+	return enriched, meta
+}
+
+// attachBugBankHintsWithEntries is attachBugBankHints plus the full in-memory
+// retrieved entries (including optional base_severity and elevate_on metadata)
+// used by the deterministic post-citation severity calibrator.
+func (w *reviewWorker) attachBugBankHintsWithEntries(ctx context.Context, job ReviewJob) (ReviewJob, *BugBankMetadata, []bugbank.RetrievedEntry) {
 	if len(job.Contents) == 0 {
-		return job, nil
+		return job, nil, nil
 	}
 	retriever := w.currentBugBankRetriever()
 	if retriever == nil || retriever.EntryCount() == 0 {
-		return job, nil
+		return job, nil, nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	// Reserve the majority of the review context deadline for AI analysis:
+	// cap pre-model retrieval to at most 25% of remaining parent budget when
+	// the parent context has a deadline.
+	retrievalCtx := ctx
+	var cancelRetrieval context.CancelFunc
+	if dl, ok := ctx.Deadline(); ok {
+		if rem := time.Until(dl); rem > 0 {
+			budget := rem / 4
+			if budget < 200*time.Millisecond {
+				budget = rem / 2
+			}
+			retrievalCtx, cancelRetrieval = context.WithTimeout(ctx, budget)
+			defer cancelRetrieval()
+		}
 	}
 	items := make([]bugbank.QueryItem, len(job.Contents))
 	for i, item := range job.Contents {
@@ -374,18 +554,33 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 		}
 		items[i] = bugbank.QueryItem{Path: path, Content: item.Content, Kind: job.contentKind}
 	}
-	res := retriever.Retrieve(items)
+	res := retriever.RetrieveWithContext(retrievalCtx, items)
+	if res.FallbackReason != "" {
+		log.Printf("veriforge platform: bug-bank retrieval fallback=%s effective_source=%s entries=%d",
+			sanitizeForLog(res.FallbackReason), sanitizeForLog(res.Source), len(res.Entries))
+	}
 	if len(res.Entries) == 0 {
-		return job, nil
+		return job, nil, nil
 	}
 	hints := make([]BugBankHint, len(res.Entries))
 	traced := make([]BugBankInjectedEntry, len(res.Entries))
+	sourceCounts := make(map[string]int, 3)
 	for i, entry := range res.Entries {
+		src := entry.Source
+		if src == "" {
+			src = res.Source
+		}
+		if src != "" {
+			sourceCounts[src]++
+		}
 		hints[i] = BugBankHint{
 			Class:        entry.Hint.Class,
+			Category:     entry.Hint.Category,
 			Trigger:      entry.Hint.Trigger,
 			GuardMissing: entry.Hint.GuardMissing,
+			RootCause:    entry.Hint.RootCause,
 			Example:      entry.Hint.Example,
+			FixExample:   entry.Hint.FixExample,
 			Trap:         entry.Hint.Trap,
 		}
 		traced[i] = BugBankInjectedEntry{
@@ -393,11 +588,21 @@ func (w *reviewWorker) attachBugBankHints(job ReviewJob) (ReviewJob, *BugBankMet
 			Class:      entry.Class,
 			Language:   entry.Language,
 			Similarity: entry.Similarity,
+			Source:     src,
 		}
+	}
+	if len(sourceCounts) > 0 {
+		srcParts := make([]string, 0, len(sourceCounts))
+		for k, v := range sourceCounts {
+			srcParts = append(srcParts, k+"="+strconv.Itoa(v))
+		}
+		sort.Strings(srcParts)
+		log.Printf("veriforge platform: bug-bank hints attached source=%s breakdown=%s entries=%d tokens=%d",
+			sanitizeForLog(res.Source), strings.Join(srcParts, ","), len(res.Entries), res.TotalTokens)
 	}
 	job.BugBankHints = hints
 	return job, &BugBankMetadata{
 		Assisted: true,
 		Entries:  traced,
-	}
+	}, res.Entries
 }

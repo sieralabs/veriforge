@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-valueerror-catch-returns-client-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-valueerror-catch-returns-client-error",
+  "category": "error-handling",
+  "trigger": "An endpoint handler catches ValueError broadly and maps it to HTTP 400.",
+  "guard_missing": "Distinguish request validation errors from internal ValueError exceptions.",
+  "root_cause": "Catching ValueError broadly in the handler turns internal errors into HTTP 400, breaking client retries.",
+  "example": "A database float() conversion failure inside a handler returns 400, stopping retries.",
+  "fix_example": "Catch only explicit request validation errors as 400; let internal ValueError surface as 500.",
+  "trap": "Not a bug when ValueError is raised only by request-parsing helpers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gradio-app/trackio",
+    "pr_number": 669,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by znation (MIT); verbatim comment not stored. Source: https://github.com/gradio-app/trackio/pull/669#discussion_r3827037863 at trackio/asgi_app.py:324.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

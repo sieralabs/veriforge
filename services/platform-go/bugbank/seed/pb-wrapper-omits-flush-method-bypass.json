@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrapper-omits-flush-method-bypass",
+  "bank": "production",
+  "language": "Go",
+  "class": "wrapper-omits-flush-method-bypass",
+  "category": "api-contract",
+  "trigger": "HTTP ResponseWriter wrapper omits Flush/FlushError so ResponseController unwraps past it",
+  "guard_missing": "Implementing Flush or FlushError on the wrapper to intercept flushes",
+  "root_cause": "ResponseWriter wrapper omits Flush/FlushError, causing ResponseController to unwrap past it and skip wrapper logic.",
+  "example": "ResponseController.Flush() unwraps to the underlying writer, skipping wrapper header logic",
+  "fix_example": "func (w *wrapper) Flush() error { w.writeHeaders(); return w.rw.Flush() }",
+  "trap": "When the wrapper is never used with ResponseController or Flush",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "caddyserver/caddy",
+    "pr_number": 8402,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by steadytao (Apache-2.0); verbatim comment not stored. Source: https://github.com/caddyserver/caddy/pull/8402#discussion_r4534901141 at modules/caddyhttp/idletimeout.go:695.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

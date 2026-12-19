@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-needs-drop-check-allows-aliasing-copy",
+  "bank": "production",
+  "language": "Rust",
+  "class": "needs-drop-check-allows-aliasing-copy",
+  "category": "api-contract",
+  "trigger": "Bitwise-copy macro only checks !needs_drop::<T>() at compile time.",
+  "guard_missing": "Require Copy or shared-borrow constraint to prevent duplicating &mut or Cell types.",
+  "root_cause": "!needs_drop only checks cleanup, allowing bitwise copies of non-Copy types with exclusive borrows.",
+  "example": "Cursor holding &mut T passes !needs_drop, and C copies create aliased mutable references.",
+  "fix_example": "Require T: Copy in safe macro arm and isolate unverified cursors in an unsafe arm.",
+  "trap": "Not a bug if macro is private and only invoked on verified shared-borrow types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-zenoh/zenoh-c",
+    "pr_number": 1345,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by milyin (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-zenoh/zenoh-c/pull/1345#discussion_r4268433184 at src/transmute.rs:551. Merged near-duplicate pattern: Generalized pattern from public PR review comment by milyin (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-zenoh/zenoh-c/pull/1345#discussion_r4264988806 at src/transmute.rs:551.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

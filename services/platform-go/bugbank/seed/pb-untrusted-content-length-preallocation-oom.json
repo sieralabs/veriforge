@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untrusted-content-length-preallocation-oom",
+  "bank": "production",
+  "language": "Rust",
+  "class": "untrusted-content-length-preallocation-oom",
+  "category": "security",
+  "trigger": "Client sends large Content-Length header with small or empty body",
+  "guard_missing": "Cap initial buffer pre-allocation size instead of trusting Content-Length",
+  "root_cause": "Pre-allocating buffer capacity directly from untrusted Content-Length lets clients trigger OOM with small bodies.",
+  "example": "Allocating buffer with capacity from Content-Length header lets client trigger OOM with huge header",
+  "fix_example": "let cap = content_length.min(INITIAL_CAP); let mut buf = Vec::with_capacity(cap);",
+  "trap": "When Content-Length is already capped to a small maximum before allocation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/pingora",
+    "pr_number": 816,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zaidoon1 (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudflare/pingora/pull/816#discussion_r4192356173 at pingora-proxy/src/lib.rs:1700.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

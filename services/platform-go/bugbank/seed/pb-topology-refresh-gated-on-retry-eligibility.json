@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-topology-refresh-gated-on-retry-eligibility",
+  "bank": "production",
+  "language": "Go",
+  "class": "topology-refresh-gated-on-retry-eligibility",
+  "category": "error-handling",
+  "trigger": "Cluster topology refresh placed inside the command retry-eligibility guard",
+  "guard_missing": "Trigger topology refresh on transport errors before checking retry eligibility",
+  "root_cause": "Placing topology refresh inside retry-eligibility skips refreshing stale slot maps on NoRetry() transport errors.",
+  "example": "NoRetry() commands skip the retry block on transport error, leaving stale slot map.",
+  "fix_example": "if isTransportErr(err) { refreshTopology() }; if canRetry(cmd) { ... }",
+  "trap": "Topology refresh is also triggered on a background timer or separate path",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redis/go-redis",
+    "pr_number": 4471,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/redis/go-redis/pull/4471#discussion_r4772736605 at osscluster.go:2438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-model-reset-omits-logical-clock-metadata",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "model-reset-omits-logical-clock-metadata",
+  "category": "data-integrity",
+  "trigger": "Remote reset overwrites stored model and sequence number without updating logical clock metadata",
+  "guard_missing": "No recalculation of meta.time from the newly loaded model",
+  "root_cause": "Remote reset overwrites the model and sequence number without updating meta.time from the new model.",
+  "example": "Stale meta.time causes incorrect ahead/behind sync decisions after a remote reset",
+  "fix_example": "Recompute meta.time from model.clock.time - 1 before persisting the reset model and metadata.",
+  "trap": "meta.time is never read for sync or comparison.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streamich/json-joy",
+    "pr_number": 1019,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/streamich/json-joy/pull/1019#discussion_r3093354773 at packages/json-crdt-repo/src/local/level/LevelLocalRepo.ts:1037.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

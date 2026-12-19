@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relational-guard-passes-nonnumeric-nan-coercion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relational-guard-passes-nonnumeric-nan-coercion",
+  "category": "security",
+  "trigger": "Relational bounds check passes non-numeric arrays because NaN comparisons evaluate to false.",
+  "guard_missing": "Validate Number.isInteger(value) before relational bounds checks or object key indexing.",
+  "root_cause": "Non-numeric arrays pass relational bounds checks because NaN comparisons return false, coercing to string keys.",
+  "example": "Passing [1, 2] bypasses alias === 0 || alias > max and coerces to \"1,2\".",
+  "fix_example": "Validate Number.isInteger(value) at the boundary and before relational bounds checks or indexing.",
+  "trap": "Safe when input type is strictly validated as a finite integer at boundary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mqttjs/MQTT.js",
+    "pr_number": 2058,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by robertsLando (NOASSERTION); verbatim comment not stored. Source: https://github.com/mqttjs/MQTT.js/pull/2058#discussion_r4024485231 at src/lib/topic-alias-recv.ts:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

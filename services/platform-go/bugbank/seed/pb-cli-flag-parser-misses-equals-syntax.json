@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-flag-parser-misses-equals-syntax",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cli-flag-parser-misses-equals-syntax",
+  "category": "api-contract",
+  "trigger": "Caller passes a CLI flag using --flag=value syntax",
+  "guard_missing": "Manual arg scan only matches exact --flag and reads next arg",
+  "root_cause": "Manual argument scan matches only exact --flag tokens, ignoring --flag=value and falling back to defaults.",
+  "example": "args.iter().position(|a| a == \"--mode\") misses --mode=fast",
+  "fix_example": "Parse both --flag <val> and --flag=<val> or reuse the CLI parser",
+  "trap": "CLI grammar intentionally forbids equals-separated flag values",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cjpais/Handy",
+    "pr_number": 1099,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/cjpais/Handy/pull/1099#discussion_r2959565108 at src-tauri/src/lib.rs:482.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

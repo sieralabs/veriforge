@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-form-reset-sets-value-on-checkbox",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "form-reset-sets-value-on-checkbox",
+  "category": "ui-state",
+  "trigger": "Resetting a form field assigns input.value for a checkbox or radio input.",
+  "guard_missing": "No input type check to reset .checked instead of .value for checkboxes and radios.",
+  "root_cause": "Assigning input.value during field reset corrupts checkboxes and radios, which store state in .checked.",
+  "example": "el.value = defaults[name] || '' corrupts checkbox/radio values instead of resetting el.checked.",
+  "fix_example": "Check input.type for checkbox or radio and reset .checked instead of assigning .value.",
+  "trap": "The form only contains text-like inputs where .value represents the user's input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inertiajs/inertia",
+    "pr_number": 2503,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by skryukov (MIT); verbatim comment not stored. Source: https://github.com/inertiajs/inertia/pull/2503#discussion_r2275634999 at packages/vue3/src/form.ts:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamped-floor-violates-minimum-invariant",
+  "bank": "production",
+  "language": "Go",
+  "class": "clamped-floor-violates-minimum-invariant",
+  "category": "api-contract",
+  "trigger": "Minimum floor value exceeds maximum cap and is clamped down to the cap.",
+  "guard_missing": "Error check rejecting configurations where the required minimum floor exceeds the maximum cap.",
+  "root_cause": "Clamping a required minimum floor down to a lower maximum cap silently violates the minimum invariant.",
+  "example": "Clamping minTotalFee down to totalMaxFee lets transactions broadcast below the required minimum fee rate.",
+  "fix_example": "if minFloor > maxCap { return ErrFloorExceedsCap }",
+  "trap": "When the maximum cap is a hard safety limit meant to override.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "threshold-network/keep-core",
+    "pr_number": 4172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lrsaturnino (MIT); verbatim comment not stored. Source: https://github.com/threshold-network/keep-core/pull/4172#discussion_r3607611470 at pkg/tbtcpg/deposit_sweep.go:672.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

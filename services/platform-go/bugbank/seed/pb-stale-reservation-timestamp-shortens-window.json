@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-reservation-timestamp-shortens-window",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-reservation-timestamp-shortens-window",
+  "category": "concurrency",
+  "trigger": "Settling rate-limit reservation using start timestamp instead of current time",
+  "guard_missing": "Use current time and verify generation before updating expiry",
+  "root_cause": "Using start timestamp overwrites a newer bucket expiry with older deadline",
+  "example": "Slow attempt settles after newer bucket forms, resetting expiry to older deadline",
+  "fix_example": "Settle with current time and verify generation before mutating bucket expiry",
+  "trap": "Bucket identity and generation are checked before mutating bucket expiry",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astaxie/TokenHub",
+    "pr_number": 444,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by astaxie (Apache-2.0); verbatim comment not stored. Source: https://github.com/astaxie/TokenHub/pull/444#discussion_r4817751864 at backend/internal/server/admin_login_guard.go:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

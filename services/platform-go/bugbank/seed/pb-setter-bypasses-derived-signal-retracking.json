@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setter-bypasses-derived-signal-retracking",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "setter-bypasses-derived-signal-retracking",
+  "category": "ui-state",
+  "trigger": "Calling a derived signal's setter directly when an external store notifies",
+  "guard_missing": "Use a base signal plus a reactive memo instead of writing to a derived signal",
+  "root_cause": "Writing to a derived createSignal via its setter overwrites the value without re-running the computation",
+  "example": "Overwriting a derived signal via its setter skips re-running the computation, missing newly entered conditional",
+  "fix_example": "Use a base [snapshot, setSnapshot] signal plus createMemo(() => selector(snapshot())) instead.",
+  "trap": "When the derived computation never reads external reactive signals in conditional branches.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TanStack/form",
+    "pr_number": 2464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DemonStore (MIT); verbatim comment not stored. Source: https://github.com/TanStack/form/pull/2464#discussion_r4819122248 at packages/solid-form/src/useSelector.public.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

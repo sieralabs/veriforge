@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallible-lookup-aborts-status-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallible-lookup-aborts-status-update",
+  "category": "error-handling",
+  "trigger": "A fallible auxiliary lookup inside a status update returns early and skips persisting status.",
+  "guard_missing": "Separate the auxiliary lookup from status persistence or treat its failure as non-fatal.",
+  "root_cause": "Embedding fallible clusterList lookup in status update aborts pod IP status updates when admin tool fails.",
+  "example": "Failing an admin CLI probe aborts updateNameServiceStatus before updated pod IPs are written.",
+  "fix_example": "Decouple clusterList lookup from status updates or treat lookup failures as non-fatal.",
+  "trap": "Not a bug when the status update itself depends on the lookup result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/rocketmq-operator",
+    "pr_number": 183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RockteMQ-AI (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/rocketmq-operator/pull/183#discussion_r3902419963 at pkg/controller/nameservice/nameservice_controller.go:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

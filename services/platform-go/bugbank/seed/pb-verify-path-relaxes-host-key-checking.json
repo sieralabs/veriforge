@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-verify-path-relaxes-host-key-checking",
+  "bank": "production",
+  "language": "Rust",
+  "class": "verify-path-relaxes-host-key-checking",
+  "category": "security",
+  "trigger": "Status probe enforces strict host key checking while verification uses accept-new",
+  "guard_missing": "Require pre-existing trusted host keys in both probe and verification paths",
+  "root_cause": "Verification uses accept-new host key checking while status probe requires strict pre-existing trust.",
+  "example": "Verification command passes StrictHostKeyChecking=accept-new, silently trusting an unverified SSH host key",
+  "fix_example": "Require pre-existing trusted host keys in both probe and verification paths.",
+  "trap": "Host key is already pinned or verified out-of-band before running.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "darkmatter/nixmac",
+    "pr_number": 708,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by darkmatteragent (MIT); verbatim comment not stored. Source: https://github.com/darkmatter/nixmac/pull/708#discussion_r4797627158 at apps/native/src-tauri/src/system/github_local_auth.rs:339.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-asn1-parser-rejects-short-form-length",
+  "bank": "production",
+  "language": "Go",
+  "class": "asn1-parser-rejects-short-form-length",
+  "category": "api-contract",
+  "trigger": "ASN.1 DER parser only decodes long-form length octets and rejects valid short-form lengths.",
+  "guard_missing": "Check whether the length byte is below 0x80 and return a single-byte length offset.",
+  "root_cause": "Rejecting ASN.1 SEQUENCE length octets below 0x80 causes valid DER structures with short-form lengths to fail parsing.",
+  "example": "A DER header reader checks `b & 0x80` for multi-byte length and errors when `b < 0x80`.",
+  "fix_example": "Handle b[1] < 0x80 by returning a content offset of 2 for short-form lengths.",
+  "trap": "Not a bug when the protocol mandates definite long-form encoding for all fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gabriel-vasile/mimetype",
+    "pr_number": 838,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gabriel-vasile/mimetype/pull/838#discussion_r4305687108 at internal/magic/document.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

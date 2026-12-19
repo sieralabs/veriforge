@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preview-access-omits-open-window-guard",
+  "bank": "production",
+  "language": "Python",
+  "class": "preview-access-omits-open-window-guard",
+  "category": "security",
+  "trigger": "A visibility check grants nominators access without checking the open window.",
+  "guard_missing": "Require the active-window flag before applying the nominator preview exception.",
+  "root_cause": "Visibility check skips nominations_open, exposing rejected or pending nominees after close.",
+  "example": "Nominators can still view rejected or pending nominees after election close.",
+  "fix_example": "Require nominations_open before checking the nominator relation for preview access.",
+  "trap": "Not a bug if nominators get permanent read access to submissions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "python/pythondotorg",
+    "pr_number": 3095,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/python/pythondotorg/pull/3095#discussion_r4214348680 at apps/nominations/models.py:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

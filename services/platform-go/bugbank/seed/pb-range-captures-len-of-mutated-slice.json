@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-range-captures-len-of-mutated-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "range-captures-len-of-mutated-slice",
+  "category": "error-handling",
+  "trigger": "Using for i := range slice when the loop body shortens or appends to slice",
+  "guard_missing": "Use index loop checking len(slice) each iteration when callbacks mutate slice",
+  "root_cause": "Go range loop captures original slice length, panicking if body shortens slice or skipping appended items.",
+  "example": "Hook clears slice during range iteration, causing out-of-bounds panic on next captured index",
+  "fix_example": "Use index loop checking len(slice) each iteration: for i := 0; i < len(slice); i++.",
+  "trap": "Slice is never modified during iteration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielgtaylor/huma",
+    "pr_number": 775,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielgtaylor/huma/pull/775#discussion_r4410073808 at api.go:522.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

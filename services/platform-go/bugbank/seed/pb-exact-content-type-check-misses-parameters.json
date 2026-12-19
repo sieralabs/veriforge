@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exact-content-type-check-misses-parameters",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exact-content-type-check-misses-parameters",
+  "category": "api-contract",
+  "trigger": "Comparing raw Content-Type header with exact string equality instead of parsing media type",
+  "guard_missing": "Strip or parse Content-Type parameters before comparing the media type",
+  "root_cause": "Comparing raw Content-Type with exact equality fails when parameters like charset are present.",
+  "example": "Checking contentType === multipart/form-data fails when charset or boundary parameters are present",
+  "fix_example": "const mediaType = contentType.split(';')[0].trim().toLowerCase();",
+  "trap": "Not a bug when the caller already stripped parameters before passing contentType.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PaloAltoNetworks/docusaurus-openapi-docs",
+    "pr_number": 1677,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sserrata (MIT); verbatim comment not stored. Source: https://github.com/PaloAltoNetworks/docusaurus-openapi-docs/pull/1677#discussion_r4405360036 at packages/docusaurus-theme-openapi-docs/src/theme/ApiExplorer/buildPostmanRequest.ts:336.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

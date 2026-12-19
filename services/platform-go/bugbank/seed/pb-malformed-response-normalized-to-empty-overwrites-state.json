@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-malformed-response-normalized-to-empty-overwrites-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "malformed-response-normalized-to-empty-overwrites-state",
+  "category": "data-integrity",
+  "trigger": "A client helper normalizes a malformed or unreadable 2xx response into an empty collection.",
+  "guard_missing": "Reject invalid or null payloads before updating cached state or counts.",
+  "root_cause": "Normalizing a malformed or unreadable 2xx response to an empty array overwrites valid cached state.",
+  "example": "A bindings endpoint returns null on 2xx, normalizing servers to empty and resetting count.",
+  "fix_example": "Validate the response payload shape and reject null or malformed responses before updating cached state.",
+  "trap": "Not a bug when an empty array is a valid authoritative state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rome-os/rome",
+    "pr_number": 3619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yunfanye (MIT); verbatim comment not stored. Source: https://github.com/rome-os/rome/pull/3619#discussion_r4970599491 at packages/core/src/connections/kinds/discord-app/descriptor.ts:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

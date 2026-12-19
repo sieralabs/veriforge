@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-global-state-restore-race",
+  "bank": "production",
+  "language": "Python",
+  "class": "concurrent-global-state-restore-race",
+  "category": "concurrency",
+  "trigger": "Concurrent users save/restore same global setting without coordinating lifetimes",
+  "guard_missing": "Track active users under lock; restore only when final user exits",
+  "root_cause": "Concurrent users save and restore shared global state without tracking active users, clobbering each other's settings.",
+  "example": "Two threads change global timeout; first finisher restores old value while second still runs",
+  "fix_example": "Track active users under lock; restore global state only when count reaches zero.",
+  "trap": "execution serialized or runtime gives thread-local state",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "numpy/numpy",
+    "pr_number": 33569,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ngoldbaum (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/numpy/numpy/pull/33569#discussion_r4921203768 at numpy/testing/_private/utils.py:2831.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

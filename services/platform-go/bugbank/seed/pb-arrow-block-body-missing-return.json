@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-arrow-block-body-missing-return",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "arrow-block-body-missing-return",
+  "category": "ui-state",
+  "trigger": "Arrow function uses curly braces for a single expression without an explicit return.",
+  "guard_missing": "Return keyword or implicit-return parentheses around the arrow function body.",
+  "root_cause": "Arrow function uses a block body without return, so the computed style always evaluates to undefined.",
+  "example": "Computed callback evaluates a ternary inside braces, silently returning undefined instead of the value.",
+  "fix_example": "Add an explicit return statement or remove the curly braces for an implicit expression return.",
+  "trap": "The arrow function is intentionally a void callback that only performs side effects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huntabyte/bits-ui",
+    "pr_number": 1352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/huntabyte/bits-ui/pull/1352#discussion_r2029656271 at packages/bits-ui/src/lib/bits/avatar/avatar.svelte.ts:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

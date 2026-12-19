@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-int-cast-on-input",
+  "bank": "production",
+  "language": "Python",
+  "class": "unguarded-int-cast-on-input",
+  "category": "error-handling",
+  "trigger": "Calling int() on an unvalidated optional string or user parameter",
+  "guard_missing": "Try-except around int() conversion with fallback to default value",
+  "root_cause": "Calling int() on unvalidated input raises ValueError on non-numeric strings instead of falling back.",
+  "example": "port = int(params.get('port') or 3000) raises ValueError when params['port'] is non-numeric",
+  "fix_example": "Wrap int() conversion in try/except (TypeError, ValueError) and fall back to the default.",
+  "trap": "When the parameter is already validated upstream as an integer or numeric string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jhd3197/ServerKit",
+    "pr_number": 135,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jhd3197/ServerKit/pull/135#discussion_r3939160906 at backend/app/services/demo_deploy_service.py:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-split-transaction-state-event-desync",
+  "bank": "production",
+  "language": "Rust",
+  "class": "split-transaction-state-event-desync",
+  "category": "data-integrity",
+  "trigger": "Task state transition and its notification event are committed in two separate transactions.",
+  "guard_missing": "Commit state change and event together in one transaction or re-emit on recovery.",
+  "root_cause": "Task state and notification event commit separately, leaving tasks parked if a crash intervenes.",
+  "example": "Crash after committing AwaitingQuestion leaves the task parked without emitting QuestionAsked.",
+  "fix_example": "Commit state and event in one transaction, or re-emit missing events during boot recovery.",
+  "trap": "Re-emitting during boot recovery or using one transaction prevents permanent stalls.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bipa-app/agent-sdk",
+    "pr_number": 398,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/398#discussion_r3616880232 at crates/agent-server/src/worker/root_turn.rs:5079. Merged near-duplicate pattern: Generalized pattern from public PR review comment by luizParreira (MIT); verbatim comment not stored. Source: https://github.com/bipa-app/agent-sdk/pull/395#discussion_r3616883464 at crates/agent-server/src/worker/subagent.rs:1716.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

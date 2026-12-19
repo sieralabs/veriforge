@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-map-write-unnormalized-key-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-map-write-unnormalized-key-check",
+  "category": "data-integrity",
+  "trigger": "A merge writes defaults into an uninitialized map using unnormalized lookup keys",
+  "guard_missing": "Initialize the map if nil and normalize keys before checking existence",
+  "root_cause": "Writing defaults into a potentially nil map with unnormalized keys causes panics or overwrites.",
+  "example": "InitUserTags panics on nil map or overwrites a prefixed tag with a default",
+  "fix_example": "Initialize the map if nil and normalize keys before checking for existing entries.",
+  "trap": "Not a bug if the map is always initialized earlier and keys have no prefix variants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kentik/ktranslate",
+    "pr_number": 939,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kentik/ktranslate/pull/939#discussion_r4055082821 at pkg/kt/snmp.go:826.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

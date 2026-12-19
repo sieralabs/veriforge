@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optimistic-lock-retry-without-reread",
+  "bank": "production",
+  "language": "Go",
+  "class": "optimistic-lock-retry-without-reread",
+  "category": "concurrency",
+  "trigger": "Conflict retry loop re-applies the same stale object without re-reading latest version.",
+  "guard_missing": "Fetch current resource state inside retry callback before mutating and applying.",
+  "root_cause": "Retrying `ApplyStatus` on optimistic lock conflict without re-reading re-submits the same stale `resourceVersion`.",
+  "example": "`RetryOnConflict` calls `ApplyStatus` with unchanged copy, failing with same conflict every attempt.",
+  "fix_example": "Re-fetch the latest resource and re-apply mutations inside the `RetryOnConflict` callback.",
+  "trap": "Not a bug when retried closure re-fetches the object on each attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "reddit/achilles-sdk",
+    "pr_number": 116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by erik-ringsmuth (MIT); verbatim comment not stored. Source: https://github.com/reddit/achilles-sdk/pull/116#discussion_r3314218340 at pkg/fsm/io/outputs.go:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

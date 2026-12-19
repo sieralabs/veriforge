@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hoisted-allocation-shares-identity-across-calls",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hoisted-allocation-shares-identity-across-calls",
+  "category": "data-integrity",
+  "trigger": "An optimization hoists an object literal out of a helper function into an",
+  "guard_missing": "Restrict hoisting to single-call sites or memoize per call site to preserve distinct",
+  "root_cause": "Hoisting an object literal out of a helper shares one reference across multiple call sites.",
+  "example": "Calling a render helper twice in one render yields identical object references for",
+  "fix_example": "Only hoist for single-call sites or key memoized slots by call site.",
+  "trap": "Helper is called at most once per invocation or consumers ignore identity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oxc-project/oxc",
+    "pr_number": 30744,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by camc314 (MIT); verbatim comment not stored. Source: https://github.com/oxc-project/oxc/pull/30744#discussion_r4792414916 at crates/oxc_react_compiler/src/react_compiler_optimization/hoist_jsx_prop_literals.rs:1263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

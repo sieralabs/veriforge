@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-integer-mul-before-div-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "integer-mul-before-div-overflow",
+  "category": "data-integrity",
+  "trigger": "Multiplying two unsigned integers before dividing by a third in fixed-width arithmetic",
+  "guard_missing": "Checked multiplication or wider intermediate integer type before division",
+  "root_cause": "Multiplying two unsigned integers before dividing can overflow fixed-width arithmetic and panic on zero divisor.",
+  "example": "Computing progress bar width as (elapsed_ms * width) / duration_ms in u32 overflows before division",
+  "fix_example": "a.checked_mul(b).and_then(|v| v.checked_div(c)).unwrap_or(0)",
+  "trap": "Safe when operands are statically bounded so their product cannot exceed integer max",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hrkfdn/ncspot",
+    "pr_number": 1656,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/hrkfdn/ncspot/pull/1656#discussion_r2134823419 at src/ui/statusbar.rs:193.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

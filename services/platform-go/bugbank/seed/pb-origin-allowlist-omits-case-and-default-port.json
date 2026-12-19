@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-origin-allowlist-omits-case-and-default-port",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "origin-allowlist-omits-case-and-default-port",
+  "category": "api-contract",
+  "trigger": "Comparing configured origin hostnames against browser Origin without lowercasing or stripping default ports",
+  "guard_missing": "Lowercase hostnames and strip :80/:443 before comparing against URL.host",
+  "root_cause": "Comparing allowlist hosts without lowercasing or stripping :80/:443 fails to match normalized browser Origin",
+  "example": "Allowlist entry Example.com:443 never matches browser Origin header https://example.com",
+  "fix_example": "Lowercase each entry and strip :80 or :443 before comparing against URL.host.",
+  "trap": "Not a bug when the comparison target preserves original case and explicit default ports.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timgit/pg-boss",
+    "pr_number": 971,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timgit (MIT); verbatim comment not stored. Source: https://github.com/timgit/pg-boss/pull/971#discussion_r4337955202 at packages/dashboard/app/lib/config.server.ts:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

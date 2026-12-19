@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-follows-symlink-drops-dangling-entry-go",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-follows-symlink-drops-dangling-entry",
+  "category": "api-contract",
+  "trigger": "Discovery uses stat() instead of lstat(), dropping entries with dangling or directory-targeted symlinks",
+  "guard_missing": "Using lstat() to inspect the link itself and only skipping real directories",
+  "root_cause": "Using stat() follows symlinks, so dangling or directory-targeted manifest links fail S_ISREG or",
+  "example": "Batch scanner calls `path.stat()` on manifest files, silently skipping directories whose symlinked manifest",
+  "fix_example": "Use path.lstat() to inspect the link itself and skip only real directories (S_ISDIR)",
+  "trap": "Dangling or directory-targeted symlinks are intentionally excluded from discovery",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "asdf-vm/asdf",
+    "pr_number": 2303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/asdf-vm/asdf/pull/2303#discussion_r3915187793 at internal/versions/versions.go:458.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

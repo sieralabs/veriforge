@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-head-tag-bypasses-csp-injection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "missing-head-tag-bypasses-csp-injection",
+  "category": "security",
+  "trigger": "HTML document starts with doctype but lacks head and html tags",
+  "guard_missing": "Fallback CSP injection when expected structural tags are absent",
+  "root_cause": "Full-document check matches doctype without <head> or <html>, returning HTML unchanged and bypassing CSP injection.",
+  "example": "if (isFullDoc(html)) return injectIntoHead(html, csp); // skips CSP if no <head>",
+  "fix_example": "if (!hasCspMeta(html)) { return injectIntoHeadOrWrap(html, csp); }",
+  "trap": "HTML fragment path always wraps content with the CSP meta tag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "a-ghorbani/pocketpal-ai",
+    "pr_number": 705,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/a-ghorbani/pocketpal-ai/pull/705#discussion_r3168389488 at src/components/HtmlPreviewBubble/HtmlPreviewBubble.tsx:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

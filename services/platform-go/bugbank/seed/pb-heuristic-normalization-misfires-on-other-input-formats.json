@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-heuristic-normalization-misfires-on-other-input-formats",
+  "bank": "production",
+  "language": "Rust",
+  "class": "heuristic-normalization-misfires-on-other-input-formats",
+  "category": "api-contract",
+  "trigger": "heuristic rewrite designed for one input shape applied to values of other shapes",
+  "guard_missing": "reject unsupported schemes/formats before normalizing",
+  "root_cause": "Applying a format-specific heuristic rewrite to other input shapes silently produces wrong values.",
+  "example": "name/version fallback rewrites file: and https: dependency values into plausible-looking but wrong aliases",
+  "fix_example": "`if !matches_expected_scheme(val) { return Err(UnsupportedFormat); } normalize(val)`",
+  "trap": "Input domain is guaranteed to contain only the expected shape.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "denoland/deno",
+    "pr_number": 36727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bartlomieju (MIT); verbatim comment not stored. Source: https://github.com/denoland/deno/pull/36727#discussion_r3894098629 at libs/resolver/pnpm_lockfile_import.rs:528.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

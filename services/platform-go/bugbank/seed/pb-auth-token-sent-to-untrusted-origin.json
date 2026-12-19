@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auth-token-sent-to-untrusted-origin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "auth-token-sent-to-untrusted-origin",
+  "category": "security",
+  "trigger": "Client attaches stored auth token to requests for arbitrary user-supplied URLs",
+  "guard_missing": "Origin/path allowlist check before attaching credentials to outbound request",
+  "root_cause": "Attaching stored bearer tokens to arbitrary user-supplied URLs leaks credentials to untrusted hosts.",
+  "example": "const token = getToken(); fetch(userUrl, { headers: { Authorization: token } })",
+  "fix_example": "const headers = isTrustedOrigin(url) ? { Authorization: token } : undefined; fetch(url, { headers })",
+  "trap": "URL is already validated against a strict trusted-origin allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/skills",
+    "pr_number": 1903,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by quuu (MIT); verbatim comment not stored. Source: https://github.com/vercel-labs/skills/pull/1903#discussion_r3771382548 at src/add.ts:605.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

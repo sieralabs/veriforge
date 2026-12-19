@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-chart-bar-scale-diverges-from-ceiling-axis",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "chart-bar-scale-diverges-from-ceiling-axis",
+  "category": "ui-state",
+  "trigger": "Chart bar height uses smaller max domain or multiplier than its labeled ceiling plane",
+  "guard_missing": "Compute bar heights and ceiling plane from the same linear domain max",
+  "root_cause": "Capping yMax below the 30s ceiling label and multiplying by 1.15 visually distorts values.",
+  "example": "yMax = Math.max(20000, maxMs); barH = (ms / yMax) * maxH * 1.15; // 30s ceiling",
+  "fix_example": "yMax = Math.max(30000, maxMs); barH = (ms / yMax) * maxH; // linear scale",
+  "trap": "Reference ceiling and bars share the same scale domain and linear mapping without extra factor",
+  "provenance": {
+    "source": "veriforge-bug-report",
+    "repository": "encore402/encore402",
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T09:50:00Z",
+    "note": "Bug report bug-05ffef88204b4e79fa3e2591: adjudicated valid missed-bug, reachable failing scenario verified from report excerpt. Adjudicated 2026-12-18.",
+    "held_out": false,
+    "tags": [
+      "bug-report",
+      "typescript"
+    ],
+    "commit_sha": "diff-96977e0704f73c84"
+  }
+}

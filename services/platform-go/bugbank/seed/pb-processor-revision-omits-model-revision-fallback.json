@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-processor-revision-omits-model-revision-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "processor-revision-omits-model-revision-fallback",
+  "category": "api-contract",
+  "trigger": "Caller specifies model_revision without setting tokenizer_revision",
+  "guard_missing": "Fall back to model_revision when tokenizer_revision is None",
+  "root_cause": "Model loads from model_revision while processor uses None tokenizer_revision, silently loading processor from main branch.",
+  "example": "Model loads from pinned revision while processor silently loads from main branch",
+  "fix_example": "Fall back to model_revision when tokenizer_revision is None so model and processor versions match.",
+  "trap": "Tokenizer or processor is intentionally pinned to a different revision.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allenai/open-instruct",
+    "pr_number": 1816,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alok-108 (Apache-2.0); verbatim comment not stored. Source: https://github.com/allenai/open-instruct/pull/1816#discussion_r4648253812 at open_instruct/finetune.py:610.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

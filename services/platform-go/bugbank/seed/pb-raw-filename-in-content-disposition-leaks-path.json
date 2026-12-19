@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-filename-in-content-disposition-leaks-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-filename-in-content-disposition-leaks-path",
+  "category": "security",
+  "trigger": "A multipart upload formats Content-Disposition using an unstripped file path",
+  "guard_missing": "Applying filepath.Base to strip directory components before formatting the header",
+  "root_cause": "Formatting `Content-Disposition` with an unstripped `filename` leaks local directory paths in the HTTP header.",
+  "example": "Formatting Content-Disposition with raw filename exposes local server directory paths",
+  "fix_example": "`escapeQuotes(filepath.Base(filename))` before formatting the `Content-Disposition` header.",
+  "trap": "Not a bug when the caller guarantees only a bare filename is passed",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sashabaranov/go-openai",
+    "pr_number": 994,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/sashabaranov/go-openai/pull/994#discussion_r2097180083 at internal/form_builder.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

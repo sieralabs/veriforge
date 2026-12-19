@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-login-shell-unqualified-command-hijack",
+  "bank": "production",
+  "language": "Rust",
+  "class": "login-shell-unqualified-command-hijack",
+  "category": "security",
+  "trigger": "Executing an unqualified command inside a login shell that sources user profiles",
+  "guard_missing": "Use an absolute path or builtin command wrapper to bypass shell functions",
+  "root_cause": "Invoking unqualified wslpath inside bash -lc lets a user login profile function or earlier PATH entry hijack execution.",
+  "example": "Running `wslpath` unqualified in `bash -lc` lets a login profile function or PATH entry hijack it.",
+  "fix_example": "Use an absolute path or builtin command wrapper to bypass shell functions.",
+  "trap": "When the shell is invoked non-interactively with --noprofile --norc or an absolute path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ThinkInAIXYZ/deepchat",
+    "pr_number": 2698,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zerob13 (Apache-2.0); verbatim comment not stored. Source: https://github.com/ThinkInAIXYZ/deepchat/pull/2698#discussion_r4940718920 at resources/dim-sdk/windows-wsl.rs:3.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

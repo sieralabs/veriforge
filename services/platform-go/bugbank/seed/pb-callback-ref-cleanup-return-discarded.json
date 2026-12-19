@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callback-ref-cleanup-return-discarded",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "callback-ref-cleanup-return-discarded",
+  "category": "resource-lifecycle",
+  "trigger": "composed callback ref drops inner ref's returned cleanup function",
+  "guard_missing": "wrapper fails to return forwarded ref invocation result",
+  "root_cause": "Composed callback ref invokes inner ref without returning its cleanup function, leaking React 19 cleanup.",
+  "example": "wrapping a consumer ref without returning its result leaks React 19 cleanup",
+  "fix_example": "Return the forwarded ref call result: `return innerRef(node);`",
+  "trap": "when inner ref is object ref or returns nothing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "primer/react",
+    "pr_number": 9106,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/primer/react/pull/9106#discussion_r4954874162 at packages/react/src/experimental/TextInput/TextInput.features.stories.tsx:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

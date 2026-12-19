@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-check-without-token-boundaries",
+  "bank": "production",
+  "language": "Python",
+  "class": "substring-check-without-token-boundaries",
+  "category": "api-contract",
+  "trigger": "A short name is checked with substring containment against a longer unrelated name",
+  "guard_missing": "Enforcing word or token boundaries when matching names",
+  "root_cause": "Substring containment `a in b` matches partial words inside unrelated longer names, inflating match scores.",
+  "example": "Checking 'queen' in 'queens-of-the-stone-age' awards full artist match credit",
+  "fix_example": "Split both strings into tokens and check whole-token membership instead of raw substring containment.",
+  "trap": "Not a bug when fuzzy partial-word matching is intentionally desired",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spotDL/spotify-downloader",
+    "pr_number": 2756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/spotDL/spotify-downloader/pull/2756#discussion_r4373436833 at spotdl/utils/matching.py:328.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

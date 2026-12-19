@@ -47,6 +47,10 @@ const (
 	// Enforcing it at admission prevents accepted jobs that the model
 	// adapter would reject before analysis.
 	maxReviewTotalContentChars = 400000
+	maxReviewContextFiles      = 20
+	maxReviewContextFileChars  = 100000
+	maxReviewContextTotalChars = 200000
+	maxReviewDiffContextChars  = 65536
 )
 
 var platformMetrics = NewMetrics()
@@ -85,6 +89,8 @@ type ReviewJob struct {
 	Mode                 string         `json:"mode"`
 	Files                []string       `json:"files,omitempty"`
 	Contents             ReviewContents `json:"contents,omitempty"`
+	ContextFiles         ReviewContents `json:"context_files,omitempty"`
+	DiffContext          string         `json:"diff_context,omitempty"`
 	BugBankHints         []BugBankHint  `json:"bug_bank_hints,omitempty"`
 	contentKind          bugbank.ContentKind
 	contentOriginalPaths []string
@@ -212,14 +218,16 @@ type ErrorResponse struct {
 // without stored coverage knows the input was chunked-scale even when the
 // excerpts themselves are gone.
 type openReviewJobMetadata struct {
-	Truncated         bool                `json:"truncated,omitempty"`
-	Warnings          []string            `json:"warnings,omitempty"`
-	Coverage          *openReviewCoverage `json:"coverage,omitempty"`
-	Oversized         bool                `json:"oversized,omitempty"`
-	CitationsRun      bool                `json:"citations_run,omitempty"`
-	CitationsVerified int                 `json:"citations_verified,omitempty"`
-	CitationsDropped  int                 `json:"citations_dropped,omitempty"`
-	BugBank           *BugBankMetadata    `json:"bug_bank,omitempty"`
+	Private             bool                `json:"private,omitempty"`
+	Truncated           bool                `json:"truncated,omitempty"`
+	Warnings            []string            `json:"warnings,omitempty"`
+	Coverage            *openReviewCoverage `json:"coverage,omitempty"`
+	Oversized           bool                `json:"oversized,omitempty"`
+	CitationsRun        bool                `json:"citations_run,omitempty"`
+	CitationsVerified   int                 `json:"citations_verified,omitempty"`
+	CitationsDropped    int                 `json:"citations_dropped,omitempty"`
+	BugBank             *BugBankMetadata    `json:"bug_bank,omitempty"`
+	AuthenticatedUserID string              `json:"authenticated_user_id,omitempty"`
 }
 
 func cloneOpenReviewJobMetadata(in *openReviewJobMetadata) *openReviewJobMetadata {
@@ -785,6 +793,12 @@ func validateReviewJob(job ReviewJob) error {
 			return errors.New("contents total must be at most 2000000 characters")
 		}
 	}
+	if err := validateReviewContextFiles(job.ContextFiles); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(job.DiffContext) > maxReviewDiffContextChars {
+		return errors.New("diff_context must be at most 65536 characters")
+	}
 	// A single-pass job keeps the exact old forwarded-size check: it is
 	// still forwarded whole, so it must fit the AI service body limit
 	// after JSON encoding. The incoming body size alone does not
@@ -797,8 +811,16 @@ func validateReviewJob(job ReviewJob) error {
 	if isSinglePassContents(job.Contents) {
 		masked := job
 		masked.Contents = maskedReviewContents(job.Contents)
+		masked.ContextFiles = maskedReviewContents(job.ContextFiles)
+		masked.DiffContext = maskMultilineCredentials(job.DiffContext)
 		if _, err := encodeReviewJobForAI(masked); err != nil {
-			return errors.New("review job exceeds the maximum forwarded size")
+			// Optional context_files / diff_context can be shed at dispatch if they
+			// push a near-cap single-pass job past maxAIForwardedBytes.
+			masked.ContextFiles = nil
+			masked.DiffContext = ""
+			if _, err := encodeReviewJobForAI(masked); err != nil {
+				return errors.New("review job exceeds the maximum forwarded size")
+			}
 		}
 		return nil
 	}
@@ -1221,6 +1243,15 @@ func newHandlerWithAuthorizer(authorizer *Authorizer) http.Handler {
 }
 
 func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Handler {
+	userAccounts, err := newUserAccountServiceFromEnv()
+	if err != nil {
+		log.Printf("veriforge platform: %v", err)
+		userAccounts = newUnavailableUserAccountService(err)
+	}
+	return newHandlerWithOrchestratorAndUsers(o, authorizer, userAccounts)
+}
+
+func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
@@ -1235,7 +1266,9 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 		comparatorRecorder = recorder
 	}
 	openReviews := newOpenReviewService(o)
+	openReviews.setUserAccounts(userAccounts)
 	codingAgent := newCodingAgentService(openReviews)
+	bugReports := newBugReportService(openReviews)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
 	// Missed-finding reads use the review_read authorization and mutations
 	// use the owner/operator missed_adjudicate authorization, gated like the
@@ -1247,6 +1280,8 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/missed-findings/{item_id}/export", missed.exportHandler())
 	mux.HandleFunc("POST /v1/open/reviews", openReviews.submitHandler())
 	mux.HandleFunc("GET /v1/open/reviews/{job_id}", openReviews.statusHandler())
+	mux.HandleFunc("POST /v1/open/bug-reports", bugReports.submitHandler())
+	mux.HandleFunc("GET /v1/open/bug-reports/{id}", bugReports.getHandler())
 	mux.HandleFunc("POST /v1/open/coding/turns", codingAgent.submitTurnHandler())
 	mux.HandleFunc("GET /v1/open/coding/turns/{job_id}", codingAgent.getTurnHandler())
 	mux.HandleFunc("POST /v1/open/coding/run", codingAgent.runHandler())
@@ -1255,6 +1290,7 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/webhooks/github", githubWebhookHandlerWithAuthorizer(o, authorizer, webhookConfig))
 	mux.HandleFunc("POST /v1/webhooks/github-app", githubApp.webhookHandler())
+	userAccounts.registerRoutes(mux)
 	return observeMiddleware(platformMetrics, mux)
 }
 
@@ -1332,8 +1368,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform lifecycle configuration error: %v", err)
 	}
+	userAccounts, err := newUserAccountServiceFromEnv()
+	if err != nil {
+		log.Fatalf("platform user accounts configuration error: %v", err)
+	}
 	newReviewWorkerFromEnv(orchestrator).start()
-	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestrator(orchestrator, authorizer), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestratorAndUsers(orchestrator, authorizer, userAccounts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

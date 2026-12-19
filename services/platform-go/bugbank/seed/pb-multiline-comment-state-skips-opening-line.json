@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multiline-comment-state-skips-opening-line",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "multiline-comment-state-skips-opening-line",
+  "category": "api-contract",
+  "trigger": "A line starts with a block delimiter followed by an opening multiline comment",
+  "guard_missing": "Line-start delimiter check runs after advancing multiline comment state for the whole line",
+  "root_cause": "Advancing multiline comment state before checking line-start delimiters causes lines like '--- <!--'",
+  "example": "inComment = updateCommentState(line); if (inComment) continue; if (line.startsWith('---')) ...",
+  "fix_example": "Check line-start delimiters before advancing comment state for trailing tokens on the same",
+  "trap": "Comment state is only updated after checking line-start delimiters or tracks column offsets",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "slidevjs/slidev",
+    "pr_number": 2561,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/slidevjs/slidev/pull/2561#discussion_r3199064584 at packages/parser/src/core.ts:366. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/slidevjs/slidev/pull/2561#discussion_r3199064577 at packages/parser/src/core.ts:287.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

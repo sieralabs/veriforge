@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-httptrace-callbacks-unsynchronized-shared-struct",
+  "bank": "production",
+  "language": "Go",
+  "class": "httptrace-callbacks-unsynchronized-shared-struct",
+  "category": "concurrency",
+  "trigger": "Writing shared struct fields from httptrace.ClientTrace callbacks without synchronization.",
+  "guard_missing": "Protecting fields written in ClientTrace callbacks with a mutex or atomics.",
+  "root_cause": "ClientTrace callbacks mutate shared struct fields unsynchronized, causing data races.",
+  "example": "DNSStart and GotFirstResponseByte mutate requestTiming concurrently, causing a data race.",
+  "fix_example": "Protect shared timing fields with a mutex or atomics across callbacks and readers.",
+  "trap": "Safe when all shared trace struct fields use a mutex or atomic types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flashcatcloud/categraf",
+    "pr_number": 1472,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/flashcatcloud/categraf/pull/1472#discussion_r3518429383 at inputs/http_response/http_response.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

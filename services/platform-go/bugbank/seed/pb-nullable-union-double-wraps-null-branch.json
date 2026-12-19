@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-union-double-wraps-null-branch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullable-union-double-wraps-null-branch",
+  "category": "api-contract",
+  "trigger": "A schema rewriter wraps a oneOf or anyOf union with a null branch unconditionally.",
+  "guard_missing": "No check inspects existing union branches to see if null is already admitted.",
+  "root_cause": "Rewriter wraps oneOf or anyOf with a null branch without checking if null already exists.",
+  "example": "Rewriting { nullable: true, oneOf: [{ type: 'string' }, { type: 'null' }] } nests null twice.",
+  "fix_example": "if (!branches.some(isNullBranch)) { branches.push({ type: 'null' }); }",
+  "trap": "Not a bug if downstream schema consumers deduplicate identical branches in oneOf/anyOf.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/swagger",
+    "pr_number": 4064,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by simonboeuf-kpler (MIT); verbatim comment not stored. Source: https://github.com/nestjs/swagger/pull/4064#discussion_r3819443837 at lib/utils/rewrite-nullable-for-oas31.util.ts:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cfg-feature-gates-omit-default-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cfg-feature-gates-omit-default-fallback",
+  "category": "api-contract",
+  "trigger": "Mutually exclusive cfg features gate every trait impl without a fallback.",
+  "guard_missing": "No default impl exists when all optional features are disabled.",
+  "root_cause": "Exclusive cfg(feature) gates on all trait impls break default-features = false builds.",
+  "example": "Three cfg-gated impls cover three features, so compiling with none fails.",
+  "fix_example": "Add a fallback #[cfg(not(any(...)))] impl so builds with no features compile.",
+  "trap": "A compile_error! guard intentionally requires selecting one feature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mrhooray/crc-rs",
+    "pr_number": 101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by akhilles (Apache-2.0); verbatim comment not stored. Source: https://github.com/mrhooray/crc-rs/pull/101#discussion_r1161181932 at src/crc128/default.rs:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

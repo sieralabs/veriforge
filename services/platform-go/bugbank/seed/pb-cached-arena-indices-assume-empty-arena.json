@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-arena-indices-assume-empty-arena",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cached-arena-indices-assume-empty-arena",
+  "category": "data-integrity",
+  "trigger": "Cached AST or module with baked-in arena indices is appended to a non-empty arena",
+  "guard_missing": "Check that target arena is in the expected initial state or remap cached indices",
+  "root_cause": "Cached module with baked-in arena indices is appended to a non-empty arena, misaligning token references.",
+  "example": "Thread-local builtin module cache extends token_arena when prior tokens exist, misaligning token_id references",
+  "fix_example": "Use the cache only when arenas are in their initial empty state, or remap indices.",
+  "trap": "The cache is only used on a freshly initialized arena with fixed initial layout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harehare/mq",
+    "pr_number": 1785,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/harehare/mq/pull/1785#discussion_r3293805936 at crates/mq-lang/src/module.rs:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

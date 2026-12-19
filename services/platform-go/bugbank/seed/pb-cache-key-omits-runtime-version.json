@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-runtime-version",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-omits-runtime-version",
+  "category": "data-integrity",
+  "trigger": "A persistent transform cache key hashes only a boolean feature flag across",
+  "guard_missing": "No runtime version included in the cache key when version-dependent behavior is",
+  "root_cause": "Omitting the runtime version from a persistent cache key lets older runtimes reuse incompatible cached transforms.",
+  "example": "Hashing 'strip-types' without the Node version lets older runtimes reuse incompatible cached output",
+  "fix_example": "const key = hash({ flag: 'strip-types', nodeVersion: process.version });",
+  "trap": "The cached output format and syntax support are identical across all runtime versions",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jestjs/jest",
+    "pr_number": 16421,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jestjs/jest/pull/16421#discussion_r3908890332 at packages/jest-transform/src/ScriptTransformer.ts:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

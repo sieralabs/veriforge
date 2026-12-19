@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-float-scale-overflow-produces-nan",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "float-scale-overflow-produces-nan",
+  "category": "error-handling",
+  "trigger": "Decimal scaling via exponent shift overflows to Infinity before unscaling",
+  "guard_missing": "Finite check on scaled value before shifting exponent back",
+  "root_cause": "Exponent-shifted scaling overflows to Infinity, causing unscaling 'Infinitye-p' to evaluate to NaN.",
+  "example": "Number(`${Math.round(Number(`${m}e${exp + p}`))}e-${p}`) evaluates to NaN when scaled value overflows",
+  "fix_example": "if (!Number.isFinite(adjusted)) return value; before shifting exponent back.",
+  "trap": "When precision is 0 or input is already non-finite.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "toss/es-toolkit",
+    "pr_number": 2227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ytahirkose (MIT); verbatim comment not stored. Source: https://github.com/toss/es-toolkit/pull/2227#discussion_r4843777528 at src/math/round.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

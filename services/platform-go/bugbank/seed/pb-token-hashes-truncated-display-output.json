@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-token-hashes-truncated-display-output",
+  "bank": "production",
+  "language": "Python",
+  "class": "token-hashes-truncated-display-output",
+  "category": "data-integrity",
+  "trigger": "Identity or idempotency token is hashed from a truncated display representation.",
+  "guard_missing": "Hash the full untruncated payload rather than the truncated display slice.",
+  "root_cause": "Hashing a truncated display tail for an idempotency token causes collisions past the truncation limit.",
+  "example": "Two prompts sharing a 400-character prefix produce identical tokens when hashed from truncated tail.",
+  "fix_example": "Compute the token hash from the full untruncated payload rather than the truncated display slice.",
+  "trap": "Hash is computed solely for UI deduplication of identical rendered views.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/cli-agent-orchestrator",
+    "pr_number": 1688,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/cli-agent-orchestrator/pull/1688#discussion_r4911204510 at examples/ui/apps/cao-shelf/kiro-crew/backend/cao_shelf/actions.py:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

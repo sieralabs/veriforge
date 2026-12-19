@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sort-comparator-mishandles-one-sided-nil",
+  "bank": "production",
+  "language": "Go",
+  "class": "sort-comparator-mishandles-one-sided-nil",
+  "category": "api-contract",
+  "trigger": "Sort comparator only handles both-non-nil and falls through when one operand is nil",
+  "guard_missing": "Explicitly order nil vs non-nil operands to preserve strict weak ordering",
+  "root_cause": "Sort comparator only checks a != nil && b != nil, falling through when one operand is nil.",
+  "example": "Sorting errors by optional position leaves one-nil pairs unordered, breaking transitivity.",
+  "fix_example": "if posA != nil && posB == nil { return -1 }; if posA == nil && posB != nil { return 1 }",
+  "trap": "All elements are guaranteed non-nil or nil is handled in a separate branch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cerbos/cerbos",
+    "pr_number": 3252,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by haines (Apache-2.0); verbatim comment not stored. Source: https://github.com/cerbos/cerbos/pull/3252#discussion_r3481840036 at internal/parser/parser.go:1206.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

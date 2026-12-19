@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cargo-cfg-checks-nonexistent-default-feature",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cargo-cfg-checks-nonexistent-default-feature",
+  "category": "api-contract",
+  "trigger": "Code gates compilation on #[cfg(feature = \"default\")] or #[cfg(not(feature = \"default\"))]",
+  "guard_missing": "Gate on an explicit Cargo feature name rather than assuming Cargo defines \"default\"",
+  "root_cause": "Cargo does not define a 'default' cfg feature, so #[cfg(not(feature = \"default\"))] compiles the",
+  "example": "A module gates its database backend on cfg(feature = \"default\"), causing normal builds to compile",
+  "fix_example": "Gate on an explicit feature name like #[cfg(feature = \"sqlite\")] instead of \"default\".",
+  "trap": "Not a bug if Cargo.toml explicitly declares a feature literally named \"default\" for that crate",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "szabodanika/microbin",
+    "pr_number": 336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/szabodanika/microbin/pull/336#discussion_r3009056835 at src/util/db.rs:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

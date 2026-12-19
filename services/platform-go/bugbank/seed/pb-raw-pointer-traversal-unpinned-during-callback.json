@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-pointer-traversal-unpinned-during-callback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-pointer-traversal-unpinned-during-callback",
+  "category": "resource-lifecycle",
+  "trigger": "Unsafe raw-pointer traversal of Rc chain invokes arbitrary callback with derived reference",
+  "guard_missing": "Clone the target Rc or value before invoking the callback",
+  "root_cause": "Traversing an Rc chain via raw pointers lets an arbitrary callback drop or mutate nodes, dangling the reference.",
+  "example": "let ptr = &*rc; walk_chain(ptr); f(unsafe { &*ptr }) allows f to drop rc",
+  "fix_example": "Clone the target Rc or inner value before invoking f(val)",
+  "trap": "When the callback is internal and proven not to mutate or drop the chain",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yewstack/yew",
+    "pr_number": 4088,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by WorldSEnder (Apache-2.0); verbatim comment not stored. Source: https://github.com/yewstack/yew/pull/4088#discussion_r3009915363 at packages/yew/src/dom_bundle/position.rs:219.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

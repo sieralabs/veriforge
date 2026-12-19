@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reader-returns-zero-nil-on-timeout",
+  "bank": "production",
+  "language": "Go",
+  "class": "reader-returns-zero-nil-on-timeout",
+  "category": "error-handling",
+  "trigger": "Read catches net.Error timeout and clears err = nil when context has no deadline.",
+  "guard_missing": "Return ErrTimeout or context error instead of (0, nil) on read timeout.",
+  "root_cause": "Clearing net.Error timeout to nil returns (0, nil), causing callers without a deadline to loop forever.",
+  "example": "Read clears timeout error to nil and returns (0, nil), causing GetBytes to loop forever.",
+  "fix_example": "if netErr.Timeout() { return 0, ErrTimeout } (or ctx.Err() if canceled).",
+  "trap": "Caller explicitly handles (0, nil) with a bounded retry counter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nats.go",
+    "pr_number": 2293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotrpio (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nats.go/pull/2293#discussion_r4798373443 at object.go:1310.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

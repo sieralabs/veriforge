@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-destructive-take-before-ownership-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "destructive-take-before-ownership-check",
+  "category": "resource-lifecycle",
+  "trigger": "A borrowed resource handle is passed where an owned handle is expected",
+  "guard_missing": "Verify the entry is Owned before calling take() to remove it from the table",
+  "root_cause": "Calling take() before checking ownership removes a borrowed handle from the table on error, breaking subsequent valid uses.",
+  "example": "Calling table.take() before checking ownership clears a borrowed handle on error, breaking later valid uses.",
+  "fix_example": "Verify the table entry is Owned before calling take() so borrowed handles are not removed on error.",
+  "trap": "take() is only called after confirming the handle entry is Owned",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hyperlight-dev/hyperlight",
+    "pr_number": 2190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jsturtevant (Apache-2.0); verbatim comment not stored. Source: https://github.com/hyperlight-dev/hyperlight/pull/2190#discussion_r4894409429 at src/hyperlight_component_util/src/hl.rs:432.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

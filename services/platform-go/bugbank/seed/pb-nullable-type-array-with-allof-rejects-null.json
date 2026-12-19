@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-type-array-with-allof-rejects-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullable-type-array-with-allof-rejects-null",
+  "category": "api-contract",
+  "trigger": "Rewriting nullable schema adds null to type array when allOf or null is present.",
+  "guard_missing": "Guard skipping type-array rewrite when allOf, $ref, or type null is present.",
+  "root_cause": "Converting nullable: true to type: [T, 'null'] on allOf/$ref schemas still fails allOf validation.",
+  "example": "Converting nullable: true on an allOf schema to type: ['object', 'null'] fails allOf validation.",
+  "fix_example": "Skip type-array rewriting for composite schemas ($ref, allOf, anyOf, oneOf) and guard type: 'null'.",
+  "trap": "Not a bug when schema lacks allOf or $ref and type isn't null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/swagger",
+    "pr_number": 4064,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by simonboeuf-kpler (MIT); verbatim comment not stored. Source: https://github.com/nestjs/swagger/pull/4064#discussion_r3819381184 at lib/utils/rewrite-nullable-for-oas31.util.ts:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interpolation-escapes-displayed-user-text",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "interpolation-escapes-displayed-user-text",
+  "category": "ui-state",
+  "trigger": "Display text HTML-escaped in interpolation, rendered literally in trusted UI",
+  "guard_missing": "Disable escaping for text-only contexts or use framework-safe interpolation",
+  "root_cause": "HTML-escaping display text before literal UI rendering shows raw entities like `&amp;`.",
+  "example": "Notebook title ampersand shows as &amp; in menu, not intended character",
+  "fix_example": "Use text-only interpolation without HTML escaping: `menuItem.textContent = title`.",
+  "trap": "Text is inserted as raw HTML where escaping is required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/grafana",
+    "pr_number": 133534,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nicwestvold (AGPL-3.0); verbatim comment not stored. Source: https://github.com/grafana/grafana/pull/133534#discussion_r4952570135 at public/app/features/notebook/addPanel/addPanelModal.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

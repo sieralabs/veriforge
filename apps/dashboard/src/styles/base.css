@@ -30,7 +30,7 @@ body {
 }
 
 ::selection {
-  background: rgba(232, 139, 72, 0.28);
+  background: rgba(52, 211, 153, 0.28);
   color: var(--text-primary);
 }
 

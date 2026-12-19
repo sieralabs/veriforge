@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-outer-quote-trim-misses-internal-quotes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "outer-quote-trim-misses-internal-quotes",
+  "category": "security",
+  "trigger": "A shell path guard trims quotes only at token boundaries, missing mid-word quotes and escapes",
+  "guard_missing": "Unquote and unescape shell words fully before normalizing or checking paths",
+  "root_cause": "Trimming quotes only at token ends leaves mid-word quotes and escapes intact, bypassing path normalization checks.",
+  "example": "`token.trim_matches(|c| c == '\"')` leaves `/tmp/\"../etc\"` unnormalized to bypass path checks",
+  "fix_example": "Unquote and unescape characters across the entire shell word before normalizing or checking the path.",
+  "trap": "When the input is already shell-expanded argv rather than raw shell syntax",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-aos/aos-ce",
+    "pr_number": 259,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshuajbouw (Apache-2.0); verbatim comment not stored. Source: https://github.com/unicity-aos/aos-ce/pull/259#discussion_r4511565129 at capsules/capsule-shell/src/lib.rs:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

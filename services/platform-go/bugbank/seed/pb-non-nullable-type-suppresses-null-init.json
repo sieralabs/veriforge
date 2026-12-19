@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-nullable-type-suppresses-null-init",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "non-nullable-type-suppresses-null-init",
+  "category": "api-contract",
+  "trigger": "Property is typed as non-nullable while initialized to `null` using a type assertion.",
+  "guard_missing": "Include `| null` in the property type instead of casting `null as any`.",
+  "root_cause": "Typing an async-populated field as non-nullable while initialized to null allows unchecked early access.",
+  "example": "`results: Doc[]` initialized with `null as any` lets callers run `.results.forEach()` before async load.",
+  "fix_example": "Include null in the property type and narrow it where initialized results are required.",
+  "trap": "Not a bug if the property is synchronously assigned non-null before any external access.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "share/sharedb",
+    "pr_number": 790,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/share/sharedb/pull/790#discussion_r4741839997 at src/client/query.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

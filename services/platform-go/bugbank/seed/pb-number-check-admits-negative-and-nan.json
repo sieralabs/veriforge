@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-number-check-admits-negative-and-nan",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "number-check-admits-negative-and-nan",
+  "category": "api-contract",
+  "trigger": "Replacing truthiness check with typeof/isNumber to allow zero admits negative numbers and NaN",
+  "guard_missing": "Check Number.isFinite(x) and non-negative bound alongside type check",
+  "root_cause": "Checking only typeof/isNumber to allow zero also admits negative numbers and NaN.",
+  "example": "if (isNumber(limit) && limit < len) allows -1, slicing from end and inflating remainder",
+  "fix_example": "if (Number.isFinite(limit) && limit >= 0 && limit < len)",
+  "trap": "Negative values and NaN are already rejected upstream or intentionally handled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ant-design/ant-design",
+    "pr_number": 60031,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ytahirkose (MIT); verbatim comment not stored. Source: https://github.com/ant-design/ant-design/pull/60031#discussion_r4819722737 at components/avatar/AvatarGroup.tsx:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mark-safe-on-unescaped-user-string",
+  "bank": "production",
+  "language": "Python",
+  "class": "mark-safe-on-unescaped-user-string",
+  "category": "security",
+  "trigger": "A display helper decorated with mark_safe returns a raw user-controlled string or model",
+  "guard_missing": "Escape user-controlled text with format_html or escape before marking output HTML-safe",
+  "root_cause": "Decorating a display helper with mark_safe disables HTML escaping on a raw user-controlled object name.",
+  "example": "Decorating a method with mark_safe while returning an unescaped object name enables stored XSS.",
+  "fix_example": "Remove mark_safe or explicitly escape the user-controlled string with format_html before marking it safe.",
+  "trap": "Not a bug if the returned value is a static literal or already escaped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allegro/ralph",
+    "pr_number": 3948,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/allegro/ralph/pull/3948#discussion_r3340289573 at src/ralph/data_center/admin.py:630.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

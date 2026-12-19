@@ -1,0 +1,780 @@
+/* Automations (/automations) — Light-First & Dark-Capable Semantic Tokens + Bordered Tables */
+
+/* Ensure HTML [hidden] always overrides author display rules (including inline-flex buttons) */
+[hidden],
+.vf-auto-root [hidden],
+.vf-auto-root[hidden],
+.vf-auto-btn[hidden],
+.vf-auto-toggle-btn[hidden],
+.vf-auto-feedback[hidden],
+.vf-auto-test-result[hidden],
+.vf-auto-panel[hidden],
+.vf-auto-form-panel[hidden],
+.vf-auto-kpis[hidden] {
+  display: none !important;
+}
+
+.vf-auto-root {
+  position: relative;
+  color-scheme: inherit;
+  width: 100%;
+  max-width: var(--container-app, 1200px);
+  margin: 0 auto;
+  padding: 0 0 48px;
+  display: grid;
+  gap: 24px;
+  color: var(--text-primary);
+  background: transparent;
+}
+
+/* Clean 1-Row Header */
+.vf-auto-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+.vf-auto-header-copy {
+  display: grid;
+  gap: 4px;
+  max-width: 660px;
+  min-width: 0;
+}
+
+.vf-auto-header h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.028em;
+  color: var(--text-primary);
+}
+
+.vf-auto-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.vf-auto-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Single Hairline-Divided Horizontal KPI Strip inside .vf-ds-card */
+.vf-auto-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding: 4px 0;
+}
+
+.vf-auto-kpi {
+  padding: 14px 20px;
+  border: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vf-auto-kpi:last-child {
+  border-right: 0;
+}
+
+.vf-auto-kpi-label {
+  font-size: 0.71rem;
+  font-weight: 560;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+}
+
+.vf-auto-kpi-value {
+  font-size: 1.5rem;
+  font-weight: 660;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.vf-auto-kpi-value.is-emerald {
+  color: var(--status-ok);
+}
+
+.vf-auto-kpi-value.is-amber {
+  color: var(--status-warn);
+}
+
+.vf-auto-kpi-hint {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+/* Flat Sections & Loading/Error Panels */
+.vf-auto-section,
+.vf-auto-panel {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.vf-auto-section-head,
+.vf-auto-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vf-auto-section-head h2,
+.vf-auto-panel-head h2,
+.vf-auto-form-head h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.vf-auto-section-head p,
+.vf-auto-panel-head p,
+.vf-auto-form-head p {
+  margin: 4px 0 0;
+  font-size: 0.81rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.vf-auto-count-meta {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+}
+
+/* Equal-Height Flex Column 1-Click Starter Templates Strip inside .vf-ds-card */
+.vf-auto-templates-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.vf-auto-template-item {
+  padding: 18px 20px;
+  border: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  transition: background-color 140ms ease;
+}
+
+.vf-auto-template-item:last-child {
+  border-right: 0;
+}
+
+.vf-auto-template-item:hover {
+  background: var(--bg-elevated);
+}
+
+.vf-auto-template-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vf-auto-template-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vf-auto-template-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.vf-auto-template-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+/* Spacious Full-Width Toggleable Create / Edit Form Panel (.vf-ds-card) */
+.vf-auto-form-panel {
+  display: grid;
+  gap: 18px;
+  padding: 22px 24px;
+}
+
+.vf-auto-form-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vf-auto-form {
+  display: grid;
+  gap: 16px;
+}
+
+.vf-auto-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.vf-auto-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vf-auto-field label {
+  font-size: 0.78rem;
+  font-weight: 580;
+  color: var(--text-secondary);
+}
+
+/* Higher specificity than .vf-app-shell input/select so padding never clips text */
+.vf-auto-root input.vf-auto-input,
+.vf-auto-root select.vf-auto-select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 36px;
+  line-height: 1.25;
+  padding: 0 11px;
+  border-radius: var(--radius-sm, 6px);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hover);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  transition: border-color 140ms ease;
+}
+
+.vf-auto-root select.vf-auto-select {
+  height: 36px;
+  padding: 0 10px;
+  line-height: normal;
+  color-scheme: inherit;
+  background-color: var(--bg-surface);
+  cursor: pointer;
+}
+
+.vf-auto-root input.vf-auto-input:hover:not(:disabled),
+.vf-auto-root select.vf-auto-select:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.vf-auto-root input.vf-auto-input.is-mono {
+  font-family: var(--font-mono);
+  font-size: 0.81rem;
+}
+
+.vf-auto-input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+
+.vf-auto-root input.vf-auto-input:focus-visible,
+.vf-auto-root select.vf-auto-select:focus-visible {
+  border-color: var(--accent-border);
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+.vf-auto-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.vf-auto-form-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vf-auto-form-hint {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+/* Buttons */
+.vf-auto-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-hover);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.79rem;
+  font-weight: 560;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.vf-auto-btn:hover:not(:disabled) {
+  background: var(--bg-interactive);
+  border-color: var(--border-strong);
+}
+
+.vf-auto-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.vf-auto-btn-primary {
+  background: var(--cta-primary-bg, var(--accent));
+  border-color: transparent;
+  color: var(--cta-primary-fg, var(--cta-text));
+  font-weight: 640;
+}
+
+.vf-auto-btn-primary:hover:not(:disabled) {
+  background: var(--cta-primary-hover, var(--accent-bright));
+  border-color: transparent;
+}
+
+/* Calm subtle outline button for starter template cards */
+.vf-auto-btn-outline {
+  background: var(--bg-surface);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.vf-auto-btn-outline:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
+}
+
+.vf-auto-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.vf-auto-btn-ghost:hover:not(:disabled) {
+  background: var(--bg-interactive);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.vf-auto-btn-danger {
+  background: transparent;
+  border-color: transparent;
+  color: var(--status-danger);
+}
+
+.vf-auto-btn-danger:hover:not(:disabled) {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+}
+
+.vf-auto-btn-sm {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 0.76rem;
+}
+
+.vf-auto-toggle-btn {
+  height: 30px;
+  padding: 0 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.vf-auto-toggle-btn[aria-pressed='true'] {
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+  color: var(--status-ok);
+}
+
+.vf-auto-toggle-btn[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--status-ok);
+}
+
+.vf-auto-toggle-btn[aria-pressed='false'] {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+/* Inline Pipeline Text */
+.vf-auto-pipeline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+}
+
+/* Concise single-line pipeline summary inside starter template cards */
+.vf-auto-pipeline-compact {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.vf-auto-pipe-trigger {
+  color: var(--accent-bright);
+}
+
+.vf-auto-pipe-arrow {
+  color: var(--text-tertiary);
+}
+
+.vf-auto-pipe-action {
+  color: var(--text-primary);
+}
+
+/* Bordered Flat Active Rules & Runs Tables (.vf-ds-table-wrap + .vf-ds-table) */
+.vf-auto-table-wrap,
+.vf-auto-runs-wrap {
+  width: 100%;
+}
+
+.vf-auto-table {
+  min-width: 720px;
+}
+
+.vf-auto-runs-table {
+  min-width: 640px;
+}
+
+.vf-auto-rule-row.is-editing td {
+  background: var(--accent-soft);
+}
+
+.vf-auto-rule-row.is-editing td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.vf-auto-rule-row.is-paused .vf-auto-rule-name {
+  color: var(--text-secondary);
+}
+
+.vf-auto-cell-rule {
+  min-width: 210px;
+}
+
+.vf-auto-cell-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.vf-auto-rule-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vf-auto-rule-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.vf-auto-rule-name {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: break-word;
+}
+
+.vf-auto-rule-state {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vf-auto-rule-state.is-active {
+  color: var(--status-ok);
+}
+
+.vf-auto-rule-state.is-paused {
+  color: var(--text-tertiary);
+}
+
+.vf-auto-rule-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.vf-auto-rule-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.vf-auto-meta-sep {
+  color: var(--text-tertiary);
+  user-select: none;
+}
+
+.vf-auto-meta-mono {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.vf-auto-meta-muted {
+  color: var(--text-tertiary);
+}
+
+.vf-auto-severity {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 560;
+}
+
+.vf-auto-severity.is-low {
+  color: var(--text-secondary);
+}
+
+.vf-auto-severity.is-medium {
+  color: var(--status-info);
+}
+
+.vf-auto-severity.is-high {
+  color: var(--status-warn);
+}
+
+.vf-auto-severity.is-critical {
+  color: var(--status-danger);
+}
+
+/* Inline Dry-Run Test Result */
+.vf-auto-test-result {
+  padding: 7px 10px;
+  border-left: 2px solid var(--status-ok);
+  border-radius: 0 var(--radius-xs, 4px) var(--radius-xs, 4px) 0;
+  background: var(--status-ok-bg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.77rem;
+  color: var(--status-ok);
+}
+
+.vf-auto-test-result.is-no-match {
+  border-left-color: var(--border-strong);
+  background: var(--status-neutral-bg);
+  color: var(--text-secondary);
+}
+
+.vf-auto-test-result.is-skipped {
+  border-left-color: var(--status-warn);
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
+
+/* Execution History Table Columns */
+.vf-auto-run-title-line {
+  display: grid;
+  gap: 2px;
+}
+
+.vf-auto-run-rule {
+  font-size: 0.85rem;
+  font-weight: 580;
+  color: var(--text-primary);
+}
+
+.vf-auto-run-trigger {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.vf-auto-run-status {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 620;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.vf-auto-run-status.is-matched {
+  color: var(--status-ok);
+}
+
+.vf-auto-run-status.is-no-match {
+  color: var(--text-tertiary);
+}
+
+.vf-auto-run-status.is-skipped {
+  color: var(--status-warn);
+}
+
+.vf-auto-run-summary {
+  margin: 0;
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.vf-auto-run-matched {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.vf-auto-run-time {
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+/* Feedback & Empty States */
+.vf-auto-feedback {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-subtle);
+}
+
+.vf-auto-feedback.is-ok {
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok-border);
+  color: var(--status-ok);
+}
+
+.vf-auto-feedback.is-error {
+  background: var(--status-danger-bg);
+  border-color: var(--status-danger-border);
+  color: var(--status-danger);
+}
+
+.vf-auto-empty {
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+/* Focus-visible outlines for every interactive control and fallback containers */
+.vf-auto-btn:focus-visible,
+.vf-auto-toggle-btn:focus-visible,
+.vf-auto-input:focus-visible,
+.vf-auto-select:focus-visible,
+.vf-auto-root:focus-visible,
+.vf-auto-section:focus-visible,
+.vf-auto-panel:focus-visible,
+.vf-auto-form-panel:focus-visible,
+.vf-auto-rule-row:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+  .vf-auto-templates-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vf-auto-template-item {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 16px;
+    height: auto;
+  }
+
+  .vf-auto-template-item:last-child {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .vf-auto-kpis,
+  .vf-auto-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vf-auto-kpi {
+    border-right: 0;
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 12px 16px;
+  }
+
+  .vf-auto-kpi:last-child {
+    border-bottom: 0;
+  }
+
+  .vf-auto-form-panel {
+    padding: 16px;
+  }
+}

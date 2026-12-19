@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-package-presence-used-as-device-availability",
+  "bank": "production",
+  "language": "Python",
+  "class": "package-presence-used-as-device-availability",
+  "category": "api-contract",
+  "trigger": "Optional backend package is installed on a machine without that hardware device",
+  "guard_missing": "Verify actual device availability rather than checking only package installation",
+  "root_cause": "Checking only package installation instead of actual device availability selects an unavailable backend over CUDA.",
+  "example": "Checking `find_spec('torch_npu')` before CUDA selects NPU backend on CUDA machines",
+  "fix_example": "Check actual device availability after importing the backend package, and order it after CUDA.",
+  "trap": "Environment only supports one backend and never installs unused backend packages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitsandbytes-foundation/bitsandbytes",
+    "pr_number": 1695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TimDettmers (MIT); verbatim comment not stored. Source: https://github.com/bitsandbytes-foundation/bitsandbytes/pull/1695#discussion_r2813558181 at bitsandbytes/cextension.py:323. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Qirui-jiao (Apache-2.0); verbatim comment not stored. Source: https://github.com/datajuicer/data-juicer/pull/1223#discussion_r4678006471 at data_juicer/ops/mapper/video_normal_map_mapper.py:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

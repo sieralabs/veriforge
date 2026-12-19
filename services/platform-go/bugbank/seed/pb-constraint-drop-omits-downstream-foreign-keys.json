@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constraint-drop-omits-downstream-foreign-keys",
+  "bank": "production",
+  "language": "Python",
+  "class": "constraint-drop-omits-downstream-foreign-keys",
+  "category": "data-integrity",
+  "trigger": "Dropping a referenced key constraint fails when downstream tables hold foreign keys.",
+  "guard_missing": "No collection and dropping of referencing foreign keys before dropping target constraint.",
+  "root_cause": "Dropping a referenced key constraint fails when downstream tables still hold foreign keys.",
+  "example": "Altering a child primary key fails because a grandchild table holds a foreign key.",
+  "fix_example": "Collect and drop all referencing foreign keys before dropping the target constraint, then recreate them.",
+  "trap": "Not a bug when the database automatically cascades or defers constraint checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/mssql-django",
+    "pr_number": 627,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/mssql-django/pull/627#discussion_r4184308525 at mssql/schema.py:1599.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-pass-analysis-misses-init-order",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-pass-analysis-misses-init-order",
+  "category": "api-contract",
+  "trigger": "A single-pass source-order analyzer visits a local copy before the package-level init assignment",
+  "guard_missing": "No two-pass collection of package-level assignments before resolving local copies",
+  "root_cause": "A single-pass source-order traversal visits local copies before later init() assignments, missing package-level probe types.",
+  "example": "A function using local := Late declared above func init() misses Late's type",
+  "fix_example": "Collect package-level init assignments in a first pass before resolving local variable copies.",
+  "trap": "Not a bug when package variables are always initialized at declaration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skudra-go/ant",
+    "pr_number": 18,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/skudra-go/ant/pull/18#discussion_r4485956067 at tools/antvet/analyzer/analyzer.go:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

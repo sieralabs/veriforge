@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-linux-mount-option-breaks-cross-platform-builds",
+  "bank": "production",
+  "language": "Go",
+  "class": "linux-mount-option-breaks-cross-platform-builds",
+  "category": "api-contract",
+  "trigger": "Hardcoding Linux-only SELinux volume mount flags in cross-platform container specs",
+  "guard_missing": "Gating OS-specific mount options on runtime platform checks",
+  "root_cause": "Hardcoding Linux-only SELinux mount flag ro,z fails container client validation on macOS and Windows.",
+  "example": "Passing ro,z unconditionally to a container volume mount fails client validation on macOS and Windows",
+  "fix_example": "Check runtime OS and append the z mount flag only on Linux.",
+  "trap": "Not a bug if the code only targets Linux hosts with SELinux enabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "knative/func",
+    "pr_number": 3751,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gauron99 (Apache-2.0); verbatim comment not stored. Source: https://github.com/knative/func/pull/3751#discussion_r4767186882 at pkg/buildpacks/builder.go:314.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

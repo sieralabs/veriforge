@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prompt-dismissal-falls-into-else-action",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prompt-dismissal-falls-into-else-action",
+  "category": "ui-state",
+  "trigger": "A prompt handler checks one button label and puts the other action in else",
+  "guard_missing": "Early return when the prompt result is undefined on dismissal",
+  "root_cause": "Dismissing a prompt returns undefined, which falls into the else branch and triggers the secondary action.",
+  "example": "Dismissing a notification dialog returns undefined, which falls through to else and opens a URL",
+  "fix_example": "Return early when the prompt result is undefined before branching on button labels.",
+  "trap": "Not a bug when the prompt API cannot be dismissed or else is a no-op.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jest-community/vscode-jest",
+    "pr_number": 756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Zyie (MIT); verbatim comment not stored. Source: https://github.com/jest-community/vscode-jest/pull/756#discussion_r694587840 at src/extensionManager.ts:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

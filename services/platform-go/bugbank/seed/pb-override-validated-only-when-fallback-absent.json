@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-override-validated-only-when-fallback-absent",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "override-validated-only-when-fallback-absent",
+  "category": "api-contract",
+  "trigger": "Optional override field has invalid type or blank value alongside a fallback",
+  "guard_missing": "Validate every present override field regardless of whether a fallback exists",
+  "root_cause": "Validation checks override type only when fallback is undefined, letting invalid or blank overrides pass.",
+  "example": "Checking typeof x.desc === 'string' only when generated === undefined lets non-strings pass.",
+  "fix_example": "Validate present override fields as non-blank strings unconditionally before checking fallback existence.",
+  "trap": "Downstream ignores the override whenever the fallback value is available.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "poooi/poi",
+    "pr_number": 2732,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/poooi/poi/pull/2732#discussion_r4184481923 at fcd/build.js:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

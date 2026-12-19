@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-subtraction-underflow-on-zero-count",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsigned-subtraction-underflow-on-zero-count",
+  "category": "error-handling",
+  "trigger": "Subtracting 1 from an unsigned count when the count can be zero",
+  "guard_missing": "Check count > 0 or use checked_sub/saturating_sub before subtracting 1",
+  "root_cause": "Subtracting 1 from an unsigned count panics with underflow when the count is zero.",
+  "example": "Computing ch.num_env - 1 when num_env == 0 panics with unsigned underflow",
+  "fix_example": "if count == 0 { return err; } or use count.checked_sub(1) before indexing.",
+  "trap": "An earlier validation guarantees the count is strictly positive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pdeljanov/Symphonia",
+    "pr_number": 473,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by baylesj (MPL-2.0); verbatim comment not stored. Source: https://github.com/pdeljanov/Symphonia/pull/473#discussion_r4190028008 at symphonia-codec-aac/src/aac/sbr/synth.rs:577. Merged near-duplicate pattern: Generalized pattern from public PR review comment by baylesj (MPL-2.0); verbatim comment not stored. Source: https://github.com/pdeljanov/Symphonia/pull/473#discussion_r4190027998 at symphonia-codec-aac/src/aac/sbr/mod.rs:530. Merged near-duplicate pattern: Generalized pattern from public PR review comment by mierak (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/mierak/rmpc/pull/848#discussion_r2749444176 at src/ui/panes/lyrics.rs:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

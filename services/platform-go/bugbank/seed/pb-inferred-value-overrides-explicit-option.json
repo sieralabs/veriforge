@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inferred-value-overrides-explicit-option",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inferred-value-overrides-explicit-option",
+  "category": "api-contract",
+  "trigger": "Nullish coalescing places inferred value before caller's explicit option.",
+  "guard_missing": "Check explicit caller option first; fall back to inferred value when absent.",
+  "root_cause": "Nullish coalescing places inferred value before explicit option, causing explicit option to be ignored.",
+  "example": "Passing `operationName` in options is ignored because `extractOperationName(query)` runs first.",
+  "fix_example": "Place explicit caller option before inferred fallback in coalescing expression.",
+  "trap": "Inferred value is only used for validation or when options are empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nearform/graphql-hooks",
+    "pr_number": 1151,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by simoneb (NOASSERTION); verbatim comment not stored. Source: https://github.com/nearform/graphql-hooks/pull/1151#discussion_r1457201342 at packages/graphql-hooks/src/useClientRequest.ts:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-allowlist-drops-aria-prop-outside-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "allowlist-drops-aria-prop-outside-guard",
+  "category": "ui-state",
+  "trigger": "Prop allowlist drops aria-disabled and manual assignment only runs when disabled is",
+  "guard_missing": "Forward aria-disabled whenever either disabled or props['aria-disabled'] is set",
+  "root_cause": "pickProps strips aria-disabled because it is omitted from the allowlist, and manual",
+  "example": "Passing aria-disabled={true} without disabled={true} is stripped by pickProps and never reaches the DOM.",
+  "fix_example": "if (disabled || props['aria-disabled']) { supportedProps['aria-disabled'] = disabled || props['aria-disabled']; }",
+  "trap": "The prop allowlist already includes aria-disabled or both props are always set together.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "react/react-native-web",
+    "pr_number": 2938,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kudo (MIT); verbatim comment not stored. Source: https://github.com/react/react-native-web/pull/2938#discussion_r4426678824 at packages/react-native-web/src/exports/TouchableWithoutFeedback/index.js:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

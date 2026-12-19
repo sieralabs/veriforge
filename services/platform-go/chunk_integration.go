@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 )
 
 // Automatic large-diff chunking integration. These knobs wire the
@@ -125,12 +127,14 @@ func chunkSegmentAliases(chunk reviewChunk, chunkIndex int, reservedJobPaths map
 // chunkSegmentAliases for the same chunk and index.
 func chunkSubJob(parent ReviewJob, chunk reviewChunk, chunkIndex int, aliases []string) ReviewJob {
 	sub := ReviewJob{
-		JobID:       parent.JobID,
-		Repository:  parent.Repository,
-		PullRequest: cloneOpenPullRequest(parent.PullRequest),
-		CommitSHA:   parent.CommitSHA,
-		Mode:        parent.Mode,
-		contentKind: parent.contentKind,
+		JobID:        parent.JobID,
+		Repository:   parent.Repository,
+		PullRequest:  cloneOpenPullRequest(parent.PullRequest),
+		CommitSHA:    parent.CommitSHA,
+		Mode:         parent.Mode,
+		ContextFiles: append([]ReviewContentItem(nil), parent.ContextFiles...),
+		DiffContext:  parent.DiffContext,
+		contentKind:  parent.contentKind,
 	}
 	seen := make(map[string]bool, len(chunk.Contents))
 	contents := make([]ReviewContentItem, len(chunk.Contents))
@@ -1166,12 +1170,21 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 	// describe verification events, not the final deduplicated list.)
 	citations := citationStats{}
 	var chunkBugBanks []*BugBankMetadata
+	var chunkBugBankEntries []bugbank.RetrievedEntry
+	seenBugBankEntryID := make(map[string]struct{})
 	for _, result := range results {
 		if !result.Failed {
 			citations.Verified += result.Citations.Verified
 			citations.Dropped += result.Citations.Dropped
 			if result.BugBank != nil {
 				chunkBugBanks = append(chunkBugBanks, result.BugBank)
+			}
+			for _, entry := range result.BugBankEntries {
+				if _, dup := seenBugBankEntryID[entry.ID]; dup {
+					continue
+				}
+				seenBugBankEntryID[entry.ID] = struct{}{}
+				chunkBugBankEntries = append(chunkBugBankEntries, entry)
 			}
 		}
 	}
@@ -1184,6 +1197,17 @@ func (w *reviewWorker) analyzeChunked(ctx context.Context, job ReviewJob, cancel
 		// happened.
 		return analysisOutcome{coverage: &coverage}, fmt.Errorf("chunked analyze canceled: %w", err)
 	}
+	if summary.ChunksReviewed > 0 {
+		var detErr error
+		findings, citations, detErr = applyDeterministicCSSFindings(jobCtx, findings, citations, job.Contents, maskedReviewContents(job.ContextFiles))
+		if detErr != nil {
+			if jobCtx.Err() != nil {
+				return analysisOutcome{coverage: &coverage}, fmt.Errorf("chunked analyze canceled: %w", detErr)
+			}
+			return analysisOutcome{coverage: &coverage}, fmt.Errorf("deterministic CSS check failed: %w", detErr)
+		}
+	}
+	findings = calibrateAndSortFindings(findings, job.Contents, chunkBugBankEntries)
 
 	anyHTTP := false
 	for _, execution := range executions {
@@ -1233,8 +1257,41 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 	// failed above discards its findings and its counts together.
 	result.Citations = outcome.citations
 	result.BugBank = cloneBugBankMetadata(outcome.bugBank)
+	result.BugBankEntries = outcome.bugBankEntries
 	result.Findings = remapChunkFindingsToAliases(outcome.findings, chunk, aliases)
 	return result, execution
+}
+
+// applyDeterministicCSSFindings runs deterministic CSS/accessibility checks on
+// the reviewed contents (with optional read-only context files), verifies every
+// emitted finding through verifyFindingCitations, and merges non-duplicate
+// findings into the review outcome.
+func applyDeterministicCSSFindings(
+	ctx context.Context,
+	findings []ReviewFinding,
+	citations citationStats,
+	contents []ReviewContentItem,
+	contextFiles []ReviewContentItem,
+) ([]ReviewFinding, citationStats, error) {
+	detRaw := runDeterministicCSSChecks(contents, contextFiles)
+	if len(detRaw) == 0 {
+		return findings, citations, nil
+	}
+	detVerified, detStats, err := verifyFindingCitations(ctx, detRaw, contents)
+	if err != nil {
+		return findings, citations, err
+	}
+	if len(detVerified) == 0 {
+		return findings, citations, nil
+	}
+	before := len(findings)
+	merged := mergeDeterministicFindings(findings, detVerified)
+	added := len(merged) - before
+	if added > 0 {
+		citations.Verified += added
+	}
+	_ = detStats
+	return merged, citations, nil
 }
 
 // analyze reviews one job. A single-pass job keeps one analyze call for the
@@ -1246,7 +1303,20 @@ func (w *reviewWorker) analyzeChunk(ctx context.Context, parent ReviewJob, chunk
 func (w *reviewWorker) analyze(ctx context.Context, job ReviewJob) (analysisOutcome, error) {
 	if isSinglePassContents(job.Contents) {
 		job.Contents = maskedReviewContents(job.Contents)
-		return w.analyzeOnce(ctx, job)
+		outcome, err := w.analyzeOnce(ctx, job)
+		if err != nil {
+			return outcome, err
+		}
+		if outcome.modelStatus == "reviewed" {
+			outcome.findings, outcome.citations, err = applyDeterministicCSSFindings(
+				ctx, outcome.findings, outcome.citations, job.Contents, maskedReviewContents(job.ContextFiles),
+			)
+			if err != nil {
+				return analysisOutcome{}, err
+			}
+		}
+		outcome.findings = calibrateAndSortFindings(outcome.findings, job.Contents, outcome.bugBankEntries)
+		return outcome, nil
 	}
 	return w.analyzeChunked(ctx, job, nil)
 }
@@ -1290,6 +1360,17 @@ func (w *reviewWorker) analyzeClaimed(ctx context.Context, claimed claimedJob) (
 			// like the chunked path does instead of a transport error
 			// that would read as a provider failure.
 			return analysisOutcome{}, fmt.Errorf("analyze canceled: %w", ctxErr)
+		}
+		if err == nil && outcome.modelStatus == "reviewed" {
+			outcome.findings, outcome.citations, err = applyDeterministicCSSFindings(
+				jobCtx, outcome.findings, outcome.citations, job.Contents, maskedReviewContents(job.ContextFiles),
+			)
+			if ctxErr := jobCtx.Err(); ctxErr != nil && ctx.Err() == nil {
+				return analysisOutcome{}, fmt.Errorf("analyze canceled: %w", ctxErr)
+			}
+		}
+		if err == nil {
+			outcome.findings = calibrateAndSortFindings(outcome.findings, job.Contents, outcome.bugBankEntries)
 		}
 		return outcome, err
 	}

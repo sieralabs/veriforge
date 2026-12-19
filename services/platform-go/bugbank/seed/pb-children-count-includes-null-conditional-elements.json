@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-children-count-includes-null-conditional-elements",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "children-count-includes-null-conditional-elements",
+  "category": "ui-state",
+  "trigger": "Trailing conditional expression produces null or false inside React Children.count.",
+  "guard_missing": "Filter children with Children.toArray and isValidElement before counting or cloning.",
+  "root_cause": "Children.count counts null and boolean values, causing last-item cloning to throw.",
+  "example": "Children.count counts trailing false as last item, making cloneElement(null) throw.",
+  "fix_example": "Filter children with Children.toArray and isValidElement before counting or cloning elements.",
+  "trap": "Not a bug when all children are guaranteed valid React elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zendeskgarden/react-components",
+    "pr_number": 2165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zendeskgarden/react-components/pull/2165#discussion_r4264117080 at src/elements/breadcrumb/Breadcrumb.tsx:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

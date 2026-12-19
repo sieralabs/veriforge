@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-accept-loop-started-before-metadata-ready",
+  "bank": "production",
+  "language": "Go",
+  "class": "accept-loop-started-before-metadata-ready",
+  "category": "concurrency",
+  "trigger": "A listener starts its accept goroutine before endpoint metadata is populated.",
+  "guard_missing": "Gate accepting connections on endpoint metadata initialization completing first.",
+  "root_cause": "Accept goroutine starts before Promise continuation populates endpoint metadata, racing `onAccept` against readiness.",
+  "example": "An incoming connection triggers `onAccept` while listener address and URLs are still empty.",
+  "fix_example": "Deliver initial endpoint metadata synchronously via callback before starting the accept goroutine.",
+  "trap": "Safe when accepted connections do not read listener metadata until after readiness.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gosuda/portal-tunnel",
+    "pr_number": 866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DPS0340 (MIT); verbatim comment not stored. Source: https://github.com/gosuda/portal-tunnel/pull/866#discussion_r4916294491 at cmd/portal-tunnel/wasm/main.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

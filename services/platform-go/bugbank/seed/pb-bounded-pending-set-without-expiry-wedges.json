@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-pending-set-without-expiry-wedges",
+  "bank": "production",
+  "language": "Go",
+  "class": "bounded-pending-set-without-expiry-wedges",
+  "category": "resource-lifecycle",
+  "trigger": "A bounded pending set only removes entries on completion without timeout eviction",
+  "guard_missing": "TTL expiry or periodic eviction for stale pending entries",
+  "root_cause": "Capping pending requests without timeout eviction lets forged hashes occupy all slots permanently, blocking legitimate requests.",
+  "example": "A peer sends max-capacity forged hashes that never resolve, permanently blocking legitimate requests",
+  "fix_example": "Evict stale pending entries via TTL expiry or periodic cleanup so capacity recovers over time.",
+  "trap": "Not a bug when every inserted entry is guaranteed to complete or time out.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iotexproject/iotex-core",
+    "pr_number": 4844,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/iotexproject/iotex-core/pull/4844#discussion_r3345689097 at actsync/actionsync.go:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

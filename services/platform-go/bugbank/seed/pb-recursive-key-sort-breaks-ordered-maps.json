@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-key-sort-breaks-ordered-maps",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "recursive-key-sort-breaks-ordered-maps",
+  "category": "data-integrity",
+  "trigger": "Recursively sorting object keys reorders order-sensitive maps like package exports",
+  "guard_missing": "Preserve key order in order-sensitive subtrees instead of sorting everything",
+  "root_cause": "Recursive key sorting reorders order-sensitive maps like conditional exports, hiding precedence changes",
+  "example": "Canonicalize helper sorts every nested object, hiding precedence changes between node and default",
+  "fix_example": "Normalize only unordered top-level keys and preserve key order inside order-sensitive subtrees like exports",
+  "trap": "Safe when all nested objects are unordered dictionaries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/go-spdx",
+    "pr_number": 174,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/go-spdx/pull/174#discussion_r4539569392 at packages/license-categories/script/prepare-publication.mjs:28. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/go-spdx/pull/181#discussion_r4541953297 at packages/license-categories/script/prepare-publication.mjs:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

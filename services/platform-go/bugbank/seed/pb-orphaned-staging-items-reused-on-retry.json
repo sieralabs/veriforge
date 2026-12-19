@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-orphaned-staging-items-reused-on-retry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "orphaned-staging-items-reused-on-retry",
+  "category": "data-integrity",
+  "trigger": "Upload commits items to reusable staging container before post-transfer integrity check fails",
+  "guard_missing": "Isolate upload attempts or clean up committed items on validation failure",
+  "root_cause": "Failed upload leaves committed items in a reusable staging container, so retries register stale data from failed",
+  "example": "A retry after removing a changed file reuses the staging container and registers stale items",
+  "fix_example": "try { await upload(); await verify(); } catch (err) { await cleanupStagedItems(); throw err; }",
+  "trap": "Not a bug if each retry creates a fresh container or cleans up failed items",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/azure-sdk-for-js",
+    "pr_number": 41146,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glharper (MIT); verbatim comment not stored. Source: https://github.com/Azure/azure-sdk-for-js/pull/41146#discussion_r4932466718 at sdk/ai/ai-projects/src/api/localUploadFiles.ts:244.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

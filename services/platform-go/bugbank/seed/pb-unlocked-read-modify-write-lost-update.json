@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-read-modify-write-lost-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unlocked-read-modify-write-lost-update",
+  "category": "concurrency",
+  "trigger": "Two concurrent edit requests read the same file version and overwrite each other's changes",
+  "guard_missing": "Lock the read-modify-write sequence or enforce an atomic version precondition on write",
+  "root_cause": "Concurrent edits read the same file version and POST full-file overwrites, silently discarding each other's changes.",
+  "example": "Fetching a file, replacing a unique substring in memory, and POSTing the full file back",
+  "fix_example": "Serialize read-modify-write per file or enforce an atomic version precondition on write.",
+  "trap": "Edits are serialized per file or writes include an atomic version/ETag check",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/open-design",
+    "pr_number": 9814,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by PerishCode (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/open-design/pull/9814#discussion_r4821625107 at apps/daemon/src/mcp.ts:2497. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Crosstalk-Solutions/project-nomad/pull/1395#discussion_r4138365012 at admin/app/services/rag_service.ts:520.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

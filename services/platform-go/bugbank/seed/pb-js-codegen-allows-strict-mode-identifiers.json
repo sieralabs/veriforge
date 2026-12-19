@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-js-codegen-allows-strict-mode-identifiers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "js-codegen-allows-strict-mode-identifiers",
+  "category": "api-contract",
+  "trigger": "A JS code generator emits a class or strict-mode binding named eval or arguments",
+  "guard_missing": "Reject strict-mode reserved identifiers eval and arguments during validation",
+  "root_cause": "Identifier validation accepts eval and arguments, which are forbidden as strict-mode JS class bindings and throw SyntaxError.",
+  "example": "Macro allows exporting a JS class named eval, causing SyntaxError at require time",
+  "fix_example": "Reject eval and arguments alongside other reserved words in the JS identifier validator.",
+  "trap": "The generated code uses non-strict var bindings or quotes property names",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neon-bindings/neon",
+    "pr_number": 1137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/neon-bindings/neon/pull/1137#discussion_r4901318559 at crates/neon-macros/src/export/class.rs:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

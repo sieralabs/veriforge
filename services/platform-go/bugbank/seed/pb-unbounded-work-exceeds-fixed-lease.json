@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-work-exceeds-fixed-lease",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-work-exceeds-fixed-lease",
+  "category": "concurrency",
+  "trigger": "Worker runs an unbounded operation under a fixed-duration lease without heartbeat renewal.",
+  "guard_missing": "Bound the operation with a timeout shorter than the lease or extend it.",
+  "root_cause": "Running an unbounded finalizer under a fixed lease lets expired leases be reclaimed and re-executed.",
+  "example": "Finalizing with context.WithoutCancel lets slow work outlive the lease, causing duplicate redelivery.",
+  "fix_example": "Bound the finalizer with a context timeout shorter than the lease or heartbeat-extend it.",
+  "trap": "The operation is bounded by a context timeout shorter than the lease duration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mininglamp-OSS/octo-server",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by OctoBoooot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Mininglamp-OSS/octo-server/pull/588#discussion_r3585157844 at internal/cardactiondispatch/dispatcher.go:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

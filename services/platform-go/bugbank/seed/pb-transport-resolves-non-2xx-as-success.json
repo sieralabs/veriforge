@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transport-resolves-non-2xx-as-success",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "transport-resolves-non-2xx-as-success",
+  "category": "error-handling",
+  "trigger": "A transport helper resolves with any HTTP status code, including 429 or 5xx.",
+  "guard_missing": "No status code check rejects or signals retry for non-2xx responses.",
+  "root_cause": "Transport helper resolves with any HTTP status code, causing callers to treat 429 and 5xx as success.",
+  "example": "Resolving `res.statusCode` unconditionally makes the caller treat 429 rate limits as successful exports.",
+  "fix_example": "Retry on 429 respecting Retry-After and reject other non-2xx status codes.",
+  "trap": "Not a bug when the caller inspects the returned status code and handles retries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/otel",
+    "pr_number": 234,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kakadiadarpan (unknown); verbatim comment not stored. Source: https://github.com/vercel/otel/pull/234#discussion_r4482086411 at packages/otel/src/exporters/unix-socket.ts:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

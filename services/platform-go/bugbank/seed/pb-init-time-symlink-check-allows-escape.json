@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-init-time-symlink-check-allows-escape",
+  "bank": "production",
+  "language": "Go",
+  "class": "init-time-symlink-check-allows-escape",
+  "category": "security",
+  "trigger": "Filesystem or mount wrapper checks for symlinks only at initialization, not",
+  "guard_missing": "Recheck symlink confinement on each access path rather than relying solely",
+  "root_cause": "Checking symlinks only at initialization allows post-init symlink replacement to escape filesystem confinement.",
+  "example": "NewRootMappingFs checks isSymlinkOrHasSymlinkParent once, allowing post-init symlink replacement to escape confinement.",
+  "fix_example": "`func (fs *RootFs) Open(p string) error { if err := checkSymlink(p); err != nil { return err } ... }`",
+  "trap": "Underlying filesystem is immutable or opened with `O_NOFOLLOW`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gohugoio/hugo",
+    "pr_number": 15303,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/gohugoio/hugo/pull/15303#discussion_r3950101887 at hugofs/rootmapping_fs.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

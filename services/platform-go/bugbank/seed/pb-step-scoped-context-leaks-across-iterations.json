@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-step-scoped-context-leaks-across-iterations",
+  "bank": "production",
+  "language": "Go",
+  "class": "step-scoped-context-leaks-across-iterations",
+  "category": "data-integrity",
+  "trigger": "A loop overwrites the shared iteration context with each step's mutated context.",
+  "guard_missing": "No separation between base configuration and per-step output bindings when updating loop context.",
+  "root_cause": "Loop overwrites shared context with runStep's return value, leaking step-scoped catch and timeouts.",
+  "example": "A step-level error handler or timeout attached in one iteration remains active for subsequent steps.",
+  "fix_example": "Keep base test context immutable per iteration and merge only intended output bindings.",
+  "trap": "Not a bug when step mutations are intentionally cumulative across the workflow.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kyverno/chainsaw",
+    "pr_number": 2745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kyverno/chainsaw/pull/2745#discussion_r4813584079 at pkg/runner/runner.go:191.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

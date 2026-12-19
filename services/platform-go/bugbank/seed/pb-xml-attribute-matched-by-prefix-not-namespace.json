@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-xml-attribute-matched-by-prefix-not-namespace",
+  "bank": "production",
+  "language": "Python",
+  "class": "xml-attribute-matched-by-prefix-not-namespace",
+  "category": "api-contract",
+  "trigger": "Matching XML attributes by prefix or suffix instead of namespace URI selects wrong attribute.",
+  "guard_missing": "Namespace-aware lookup such as getAttributeNS with the target namespace URI.",
+  "root_cause": "Matching XML attributes by prefix suffix instead of namespace URI selects an unrelated ignorable attribute.",
+  "example": "attr.name.endswith(\":id\") picks ext:id instead of the relationships namespace id.",
+  "fix_example": "Look up attributes by namespace URI and local name using getAttributeNS(ns_uri, local_name).",
+  "trap": "XML schema forbids other namespaces on that element.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/skills",
+    "pr_number": 1964,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BichengWang (unknown); verbatim comment not stored. Source: https://github.com/anthropics/skills/pull/1964#discussion_r4239362395 at skills/pptx/scripts/clean.py:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

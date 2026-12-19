@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-log-emitted-before-subscriber-init",
+  "bank": "production",
+  "language": "Rust",
+  "class": "log-emitted-before-subscriber-init",
+  "category": "error-handling",
+  "trigger": "Startup config validation emits a warning before the global logging subscriber is registered.",
+  "guard_missing": "Logging initialization is not ordered before startup validation checks.",
+  "root_cause": "Startup validation emits warning before logging subscriber is initialized, silently dropping the diagnostic.",
+  "example": "A daemon validates settings during startup and logs a warning before initializing tracing.",
+  "fix_example": "Initialize logging subscriber before running startup config validation checks.",
+  "trap": "Logs emitted after subscriber setup or routed to stderr directly are not dropped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 2253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cdk-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/2253#discussion_r4940485998 at crates/cdk-mintd/src/lib.rs:675.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

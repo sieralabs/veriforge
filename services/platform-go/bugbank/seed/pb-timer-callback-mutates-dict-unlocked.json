@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-callback-mutates-dict-unlocked",
+  "bank": "production",
+  "language": "Python",
+  "class": "timer-callback-mutates-dict-unlocked",
+  "category": "concurrency",
+  "trigger": "Background timer callback pops from shared dictionary without acquiring protecting lock",
+  "guard_missing": "Acquire the shared dictionary lock inside the timer callback",
+  "root_cause": "A background timer callback pops from a shared dictionary without acquiring the lock protecting it.",
+  "example": "threading.Timer callback mutates _INDEXING concurrently with request handlers reading or writing it",
+  "fix_example": "with lock: shared_dict.pop(key, None)",
+  "trap": "Dictionary is thread-local or only mutated from a single thread.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zhangfengcdt/memoir",
+    "pr_number": 129,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/zhangfengcdt/memoir/pull/129#discussion_r3334838558 at src/memoir/ui/handlers/watch_handler.py:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

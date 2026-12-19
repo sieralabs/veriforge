@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-output-file-overwrites-source-input",
+  "bank": "production",
+  "language": "Go",
+  "class": "output-file-overwrites-source-input",
+  "category": "data-integrity",
+  "trigger": "Writing converted or merged output to a path aliasing an input file.",
+  "guard_missing": "Compare output file identity against all source paths using os.SameFile before writing.",
+  "root_cause": "Writing merged output without checking path identity overwrites a source file when output aliases an input.",
+  "example": "Passing the same file for --kubeconfig and --outfile overwrites the source despite preservation guarantees.",
+  "fix_example": "Compare output file identity against all source paths using os.SameFile before writing.",
+  "trap": "In-place modification is requested or output path is verified distinct from sources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/kubelogin",
+    "pr_number": 823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/kubelogin/pull/823#discussion_r4329808389 at pkg/internal/converter/convert.go:509.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-normalization-before-applicability-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "eager-normalization-before-applicability-check",
+  "category": "api-contract",
+  "trigger": "Input is lowercased before checking target script, ignoring lower=False.",
+  "guard_missing": "Return original token unchanged when it misses target script.",
+  "root_cause": "Folding lowercases every token before Cyrillic check, breaking lower=False.",
+  "example": "Mixed-case Latin text with lower=False still returns lowercased tokens.",
+  "fix_example": "Return original token in non-Cyrillic branch; let postprocessing handle optional lowercasing.",
+  "trap": "Lowercasing is required for all tokens regardless of config flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 781,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/781#discussion_r4716380215 at reme/components/tokenizer/russian_tokenizer.py:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

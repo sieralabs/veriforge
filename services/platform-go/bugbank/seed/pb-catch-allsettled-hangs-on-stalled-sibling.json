@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-catch-allsettled-hangs-on-stalled-sibling",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "catch-allsettled-hangs-on-stalled-sibling",
+  "category": "concurrency",
+  "trigger": "Parallel execution catch block awaits Promise.allSettled on remaining sibling tasks",
+  "guard_missing": "Bound sibling drain with timeout/cancellation or decouple caller failure from cleanup",
+  "root_cause": "Catch block awaits Promise.allSettled on all sibling tasks, hanging indefinitely if any sibling promise never",
+  "example": "One branch rejects, catch awaits Promise.allSettled(executions), hanging forever if a sibling never settles.",
+  "fix_example": "catch (err) { failCaller(err); void Promise.race([allSettled(tasks), timeout]); }",
+  "trap": "All sibling tasks honor a universal cancellation signal or bounded timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/flowgram.ai",
+    "pr_number": 1258,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by louisyoungx (MIT); verbatim comment not stored. Source: https://github.com/bytedance/flowgram.ai/pull/1258#discussion_r4582729592 at packages/runtime/js-core/src/domain/engine/index.ts:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

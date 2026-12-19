@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-lookup-across-async-await",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stale-lookup-across-async-await",
+  "category": "concurrency",
+  "trigger": "State looked up under a dropped lock becomes stale across an async probe.",
+  "guard_missing": "No re-check of the shared map after the async existence probe completes.",
+  "root_cause": "State looked up before an async probe becomes stale if another task updates it during the await.",
+  "example": "A handler checks inflight fetches, awaits storage, and misses a newly started fetch.",
+  "fix_example": "Re-check the shared map after the async probe completes before taking the immediate path.",
+  "trap": "Not a bug if the state cannot change concurrently during the async probe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "inkandswitch/subduction",
+    "pr_number": 334,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/inkandswitch/subduction/pull/334#discussion_r4294682361 at subduction_core/src/subduction.rs:4029.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

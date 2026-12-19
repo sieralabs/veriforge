@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-utf16-split-breaks-surrogate-pairs",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "utf16-split-breaks-surrogate-pairs",
+  "category": "api-contract",
+  "trigger": "A string is split into characters with split(\"\") before per-character filtering or transformation.",
+  "guard_missing": "No code-point iteration such as Array.from() or spread [...text] to preserve surrogate pairs.",
+  "root_cause": "`split(\"\")` splits UTF-16 code units rather than Unicode code points, breaking non-BMP characters like emoji.",
+  "example": "Calling text.split(\"\") in a slugifier splits non-BMP emoji into broken UTF-16 surrogates.",
+  "fix_example": "Iterate code points with `[...text]` or `Array.from(text)` instead of `text.split(\"\")`.",
+  "trap": "Safe when input is guaranteed to contain only BMP characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huntabyte/shadcn-svelte",
+    "pr_number": 2729,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/huntabyte/shadcn-svelte/pull/2729#discussion_r3909907600 at docs/scripts/build-search-data.ts:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

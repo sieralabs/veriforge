@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-seeded-flag-skips-subsequent-state-updates",
+  "bank": "production",
+  "language": "Python",
+  "class": "seeded-flag-skips-subsequent-state-updates",
+  "category": "data-integrity",
+  "trigger": "Flagged initial sync skips sending host-side state mutations on subsequent runs",
+  "guard_missing": "Diffing or tracking changed keys since last sync instead of skipping state",
+  "root_cause": "A seeded flag skips sending host-side state after the first run, dropping mutations made between runs.",
+  "example": "After seeding an executor once, mutating state between runs is ignored when reset is false",
+  "fix_example": "Track previously sent state and push changed keys plus additional args on subsequent runs.",
+  "trap": "Host state is immutable after initial seed or never read by the executor",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 3144,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/3144#discussion_r4527968027 at src/smolagents/agents.py:502.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

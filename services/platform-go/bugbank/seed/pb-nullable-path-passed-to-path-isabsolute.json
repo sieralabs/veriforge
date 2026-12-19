@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-path-passed-to-path-isabsolute",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullable-path-passed-to-path-isabsolute",
+  "category": "error-handling",
+  "trigger": "A nullable config path is passed directly to path.isAbsolute() and path.join()",
+  "guard_missing": "Check that the path option is non-null before calling path.isAbsolute()",
+  "root_cause": "Passing a nullable config path directly to path.isAbsolute() throws TypeError when no config file exists.",
+  "example": "When no tsconfig exists, tsConfigOption is null and path.isAbsolute(null) throws TypeError",
+  "fix_example": "const resolved = opt && !path.isAbsolute(opt) ? path.join(root, opt) : opt;",
+  "trap": "When the config path is guaranteed to be a non-empty string",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nrwl/nx",
+    "pr_number": 37891,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by leosvelperez (MIT); verbatim comment not stored. Source: https://github.com/nrwl/nx/pull/37891#discussion_r4720788572 at packages/webpack/src/plugins/nx-webpack-plugin/lib/apply-base-config.ts:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

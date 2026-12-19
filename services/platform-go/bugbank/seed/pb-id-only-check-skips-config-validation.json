@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-id-only-check-skips-config-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "id-only-check-skips-config-validation",
+  "category": "data-integrity",
+  "trigger": "Reconciliation checks only whether a resource ID exists without comparing its configuration",
+  "guard_missing": "Compare the existing resource fields against the desired specification before skipping updates",
+  "root_cause": "Checking only lifecycle rule IDs skips updates when existing rules have outdated configuration.",
+  "example": "Checking only S3 lifecycle rule IDs skips updating rules whose expiration days changed",
+  "fix_example": "Compare existing rule fields against desired configuration before skipping the update.",
+  "trap": "Immutable resources whose IDs encode a content hash do not need field comparison",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goodrain/rainbond",
+    "pr_number": 2452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/goodrain/rainbond/pull/2452#discussion_r2613259611 at pkg/component/storage/s3_storage.go:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

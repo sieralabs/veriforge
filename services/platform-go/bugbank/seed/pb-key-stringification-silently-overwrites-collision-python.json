@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-key-stringification-silently-overwrites-collision-python",
+  "bank": "production",
+  "language": "Python",
+  "class": "key-stringification-silently-overwrites-collision",
+  "category": "data-integrity",
+  "trigger": "Dictionary contains distinct keys that normalize to the same string, such as 1 and '1'",
+  "guard_missing": "Detect colliding normalized keys and raise an error or disambiguate",
+  "root_cause": "Normalizing dictionary keys to strings overwrites earlier entries when distinct keys like `1` and `'1'` collide.",
+  "example": "`{str(k): v for k, v in d.items()}` silently overwrites earlier entries on collision.",
+  "fix_example": "Detect colliding normalized keys during conversion and raise an error or use a lossless fallback.",
+  "trap": "Input dictionaries whose keys are guaranteed to be unique strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keplergl/kepler.gl",
+    "pr_number": 4670,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/keplergl/kepler.gl/pull/4670#discussion_r4808899834 at bindings/python/keplergl/trips.py:188. Merged near-duplicate pattern: Generalized pattern from public PR review comment by caarlos0 (MIT); verbatim comment not stored. Source: https://github.com/caarlos0/env/pull/363#discussion_r4476581854 at env.go:1003.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

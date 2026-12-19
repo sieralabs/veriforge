@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-null-string-dereferenced-when-sized",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-null-string-dereferenced-when-sized",
+  "category": "security",
+  "trigger": "A caller passes null for an optional C string field included in the struct size.",
+  "guard_missing": "Pass an empty C string literal pointer instead of null when the field is sized.",
+  "root_cause": "Passing null for an optional C string field included in struct size causes the callee to dereference null.",
+  "example": "Passing ptr::null() for an optional name field causes the C callee to dereference null and segfault.",
+  "fix_example": "Pass an empty C string literal pointer instead of null when the field is sized.",
+  "trap": "Not a bug when the C callee explicitly checks for null before dereferencing the pointer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "libbpf/libbpf-rs",
+    "pr_number": 1477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by danielocfb (NOASSERTION); verbatim comment not stored. Source: https://github.com/libbpf/libbpf-rs/pull/1477#discussion_r4404540788 at libbpf-rs/src/btf/dump.rs:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

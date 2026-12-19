@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oci-ref-digest-cut-retains-tag",
+  "bank": "production",
+  "language": "Go",
+  "class": "oci-ref-digest-cut-retains-tag",
+  "category": "api-contract",
+  "trigger": "An OCI reference containing both a tag and a digest is split only on @",
+  "guard_missing": "Stripping the tag after splitting off the digest",
+  "root_cause": "Splitting an OCI reference on @digest retains the :tag suffix in the image name.",
+  "example": "Splitting registry/image:1.0@sha256:abc at @ leaves :1.0 attached to the image name",
+  "fix_example": "Strip any :tag after the last slash even when @digest is present.",
+  "trap": "Input references never combine both a tag and a digest",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ossf/allstar",
+    "pr_number": 941,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/ossf/allstar/pull/941#discussion_r4833340043 at pkg/policies/action/action.go:771.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

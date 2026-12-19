@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-field-stripping-causes-record-collision",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "field-stripping-causes-record-collision",
+  "category": "data-integrity",
+  "trigger": "Stripping a distinguishing field from stored records matched by value makes distinct entries",
+  "guard_missing": "Assign stable unique IDs before stripping fields used in equality matching.",
+  "root_cause": "Stripping a distinguishing field from stored records matched by value makes distinct entries indistinguishable.",
+  "example": "Removing headers from saved history items causes favoriting or deleting item B to match",
+  "fix_example": "Assign stable unique IDs to records and use them for lookup before stripping fields.",
+  "trap": "Records already carry unique IDs used for lookup, or stripped fields are never part",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphql/graphiql",
+    "pr_number": 4853,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by trevor-scheer (MIT); verbatim comment not stored. Source: https://github.com/graphql/graphiql/pull/4853#discussion_r4902586698 at packages/graphiql-toolkit/src/storage/history.ts:169.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

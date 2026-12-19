@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-comma-in-regex-character-class",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "comma-in-regex-character-class",
+  "category": "api-contract",
+  "trigger": "A comma is placed inside a regex character class `[1-5,7]` as a separator",
+  "guard_missing": "Omit commas inside `[...]` character classes since commas match literal `,`",
+  "root_cause": "Placing a comma inside `[1-5,7]` makes the regex match a literal `,` character.",
+  "example": "`/[1-5,7]/` accidentally matches a literal comma character in addition to digits",
+  "fix_example": "Remove the comma inside the character class: `[1-57]` instead of `[1-5,7]`.",
+  "trap": "When a literal comma is intentionally part of the matched character set",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "uuidjs/uuid",
+    "pr_number": 681,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by broofa (MIT); verbatim comment not stored. Source: https://github.com/uuidjs/uuid/pull/681#discussion_r1083493912 at src/regex.js:1.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

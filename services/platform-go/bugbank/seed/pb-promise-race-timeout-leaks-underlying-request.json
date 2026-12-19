@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-race-timeout-leaks-underlying-request",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-race-timeout-leaks-underlying-request",
+  "category": "resource-lifecycle",
+  "trigger": "Promise.race times out a network request without aborting the underlying socket/request",
+  "guard_missing": "AbortController signal passed to cancel the underlying request on timeout",
+  "root_cause": "Promise.race stops awaiting the request on timeout without aborting it, leaking the underlying",
+  "example": "await Promise.race([client.get(id), new Promise((_, rej) => setTimeout(rej, 10000))]);",
+  "fix_example": "const ac = new AbortController(); setTimeout(() => ac.abort(), ms); await fetch(url, { signal: ac.signal",
+  "trap": "The underlying client has its own matching socket timeout or is non-cancellable by design",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yarnpkg/berry",
+    "pr_number": 7206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/yarnpkg/berry/pull/7206#discussion_r3507799935 at packages/plugin-typescript/sources/typescriptUtils.ts:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

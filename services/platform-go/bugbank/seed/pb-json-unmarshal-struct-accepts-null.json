@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-unmarshal-struct-accepts-null",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-unmarshal-struct-accepts-null",
+  "category": "api-contract",
+  "trigger": "json.Unmarshal decodes top-level JSON null into a Go struct value without error",
+  "guard_missing": "Unmarshal into a struct pointer and reject nil after decoding",
+  "root_cause": "`json.Unmarshal` into a struct value succeeds on top-level `null`, leaving zero-value fields that pass error checks.",
+  "example": "Unmarshaling JSON null into a response struct leaves zero-value fields and passes error checks.",
+  "fix_example": "`var resp *Resp; if err := json.Unmarshal(out, &resp); err != nil || resp == nil { return err }`",
+  "trap": "Not a bug when null is an intentional no-op or default-value input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "owncast/owncast",
+    "pr_number": 5188,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/owncast/owncast/pull/5188#discussion_r4048979635 at services/plugins/server.go:619.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

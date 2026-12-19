@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-response-preserved-on-full-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-response-preserved-on-full-retry",
+  "category": "data-integrity",
+  "trigger": "A full retry starts after a completed failed response was recorded",
+  "guard_missing": "Preserve prior response metadata only for filtered follow-up runs, not full retries",
+  "root_cause": "Guarding response replacement with !finishedExtractResp preserves stale error and count metadata on ordinary full retries.",
+  "example": "Guarding response replacement with !finished(prev) keeps stale errors and counts on full retry",
+  "fix_example": "Preserve the prior response only for filtered follow-up runs, installing the new response on full retries.",
+  "trap": "When the previous response is cleared before a full retry is scheduled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Unpackerr/unpackerr",
+    "pr_number": 887,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Unpackerr/unpackerr/pull/887#discussion_r4661502394 at pkg/unpackerr/handlers.go:485.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

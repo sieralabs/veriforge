@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-writefile-on-open-createtemp-leaks-fd",
+  "bank": "production",
+  "language": "Go",
+  "class": "writefile-on-open-createtemp-leaks-fd",
+  "category": "resource-lifecycle",
+  "trigger": "Code calls WriteFile on an already-open CreateTemp file without closing it",
+  "guard_missing": "Write directly to the open file handle and close it on all paths",
+  "root_cause": "Calling os.WriteFile on an open CreateTemp file re-opens it and leaks the handle on error.",
+  "example": "os.CreateTemp opens a file, then os.WriteFile re-opens it and leaks the handle on error",
+  "fix_example": "Write directly to the open file handle, close it, and remove it on error.",
+  "trap": "Not a bug if the temporary file handle is closed before calling os.WriteFile.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pivotal-cf/om",
+    "pr_number": 823,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by krsri (Apache-2.0); verbatim comment not stored. Source: https://github.com/pivotal-cf/om/pull/823#discussion_r4070661472 at vmlifecycle/vmmanagers/vsphere.go:279.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

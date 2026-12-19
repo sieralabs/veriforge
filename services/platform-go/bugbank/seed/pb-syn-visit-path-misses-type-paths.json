@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-syn-visit-path-misses-type-paths",
+  "bank": "production",
+  "language": "Rust",
+  "class": "syn-visit-path-misses-type-paths",
+  "category": "api-contract",
+  "trigger": "syn::visit::Visit implementation overrides visit_path instead of visit_type_path",
+  "guard_missing": "Override visit_type_path to inspect paths appearing in type positions",
+  "root_cause": "Overriding visit_path in syn::visit::Visit only visits use-statement paths, missing type parameters in visit_type_path.",
+  "example": "Overriding visit_path in syn visitor misses type parameters in struct fields, omitting required bounds",
+  "fix_example": "Override visit_type_path instead of visit_path when inspecting type positions in syn::visit::Visit",
+  "trap": "Not a bug when the visitor only intends to inspect use-statement paths",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elastio/bon",
+    "pr_number": 364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Veetaha (Apache-2.0); verbatim comment not stored. Source: https://github.com/elastio/bon/pull/364#discussion_r2771052561 at bon-macros/src/builder/builder_gen/generic_setters.rs:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

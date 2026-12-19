@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aria-hide-misses-slotted-light-dom",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "aria-hide-misses-slotted-light-dom",
+  "category": "ui-state",
+  "trigger": "Target element inside shadow root wraps a slot containing light DOM children",
+  "guard_missing": "Traversal checks composed ancestors but omits slot-assigned light DOM nodes",
+  "root_cause": "Composed containment check skips slot-assigned light DOM children, hiding slotted dialog content with aria-hidden.",
+  "example": "ariaHideOutside hides slotted dialog text because containsComposed skips elements assigned to a slot",
+  "fix_example": "Collect slot.assignedElements({ flatten: true }) for target slots into visibleNodes before walking DOM.",
+  "trap": "Not a bug when the target element contains no slot elements",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "solidjs-community/solid-primitives",
+    "pr_number": 1173,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (MIT); verbatim comment not stored. Source: https://github.com/solidjs-community/solid-primitives/pull/1173#discussion_r4873682853 at packages/interaction/src/index.ts:175.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

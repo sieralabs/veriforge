@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-conflict-snapshot-reverts-untouched-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-conflict-snapshot-reverts-untouched-fields",
+  "category": "ui-state",
+  "trigger": "Second save conflict falls back to initial snapshot instead of latest reload.",
+  "guard_missing": "Refresh fallback snapshot whenever a conflict reload updates untouched fields.",
+  "root_cause": "Second save conflict falls back to initial opening snapshot instead of latest reloaded revision.",
+  "example": "Reloading after conflict updates untouched fields, but second conflict reverts to initial snapshot.",
+  "fix_example": "Refresh the fallback snapshot whenever a conflict reload updates untouched fields from server.",
+  "trap": "Fallback snapshot is updated on each reload or all fields were edited.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wanaku-ai/wanaku",
+    "pr_number": 2399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by orpiske (Apache-2.0); verbatim comment not stored. Source: https://github.com/wanaku-ai/wanaku/pull/2399#discussion_r4887988117 at ui/admin/src/Pages/Evaluators/EvaluatorModal.tsx:249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

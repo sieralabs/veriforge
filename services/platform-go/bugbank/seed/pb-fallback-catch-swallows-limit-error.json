@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-catch-swallows-limit-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fallback-catch-swallows-limit-error",
+  "category": "error-handling",
+  "trigger": "Catching all errors in a fallback path and returning a default instead of rethrowing limit errors",
+  "guard_missing": "Rethrowing execution or resource limit errors in the catch block",
+  "root_cause": "A broad catch block in a subscript fallback swallows ExecutionLimitError and falls back to index zero instead of aborting.",
+  "example": "A subscript fallback catches an execution limit error and reads index zero instead.",
+  "fix_example": "catch (err) { if (err instanceof ExecutionLimitError) throw err; return fallbackValue; }",
+  "trap": "When the fallback intentionally handles all possible errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel-labs/just-bash",
+    "pr_number": 734,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jamalkamaladdin (unknown); verbatim comment not stored. Source: https://github.com/vercel-labs/just-bash/pull/734#discussion_r4796893467 at packages/just-bash/src/interpreter/expansion/variable.ts:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

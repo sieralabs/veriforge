@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-io-reader-eof-with-bytes-rejected",
+  "bank": "production",
+  "language": "Go",
+  "class": "io-reader-eof-with-bytes-rejected",
+  "category": "api-contract",
+  "trigger": "Custom readFull helper returns io.EOF when the final Read returns n > 0 with io.EOF",
+  "guard_missing": "missing check for nRead == target after Read returns io.EOF",
+  "root_cause": "Returning io.ErrUnexpectedEOF whenever io.EOF occurs with nRead > 0 rejects valid reads where nRead == target.",
+  "example": "A reader returning the remaining bytes together with io.EOF causes readFull to fail despite reading all bytes.",
+  "fix_example": "If `err == io.EOF && nRead == target`, return `buf[:nRead], nil` instead of an error.",
+  "trap": "Not a bug when the caller wraps the reader in a helper that suppresses EOF.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "at-wat/ebml-go",
+    "pr_number": 236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by at-wat (Apache-2.0); verbatim comment not stored. Source: https://github.com/at-wat/ebml-go/pull/236#discussion_r4355939467 at value.go:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

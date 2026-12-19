@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-linux-errno-on-unix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hardcoded-linux-errno-on-unix",
+  "category": "api-contract",
+  "trigger": "A Unix-gated module hardcodes Linux-specific errno constants like ENAMETOOLONG.",
+  "guard_missing": "Using platform-specific libc constants instead of hardcoded Linux errno numbers.",
+  "root_cause": "Hardcoding Linux-specific `ENAMETOOLONG` errno under `#[cfg(unix)]` mismatches BSD and macOS where the constant differs.",
+  "example": "Hardcoding ENAMETOOLONG = 36 under cfg(unix) fails on macOS where ENAMETOOLONG is 63.",
+  "fix_example": "Use platform-specific constants from the `libc` crate instead of hardcoded Linux errno numbers.",
+  "trap": "When the code is gated to Linux only with cfg(target_os = \"linux\").",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tower-rs/tower-http",
+    "pr_number": 744,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jplatte (unknown); verbatim comment not stored. Source: https://github.com/tower-rs/tower-http/pull/744#discussion_r4148855728 at tower-http/src/services/fs/serve_dir/mod.rs:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

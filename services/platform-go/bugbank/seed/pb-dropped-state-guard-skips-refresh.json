@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dropped-state-guard-skips-refresh",
+  "bank": "production",
+  "language": "Go",
+  "class": "dropped-state-guard-skips-refresh",
+  "category": "data-integrity",
+  "trigger": "Removing a processing-state guard routes idle items into a no-op cancellation branch.",
+  "guard_missing": "No `state == stateProcessing` guard ensures idle items refresh their blocked status.",
+  "root_cause": "Removing the processing-state guard routes idle blocked clusters into cancellation instead of refreshing state.",
+  "example": "An idle blocked cluster hits `cancelUpdate` instead of refreshing, leaving it eligible for scheduling.",
+  "fix_example": "Keep `existing.state == stateProcessing` in the cancellation branch so idle blocked clusters refresh.",
+  "trap": "Not a bug if `cancelUpdate` also refreshes the stored item metadata.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zalando-incubator/cluster-lifecycle-manager",
+    "pr_number": 983,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zalando-incubator/cluster-lifecycle-manager/pull/983#discussion_r4654989601 at controller/cluster_list.go:157.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

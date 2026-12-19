@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-runtime-check-leaks-any-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-runtime-check-leaks-any-field",
+  "category": "api-contract",
+  "trigger": "A parser checks some properties of an untyped payload but returns another unvalidated.",
+  "guard_missing": "Validate or coerce optional payload fields to their declared runtime type before returning.",
+  "root_cause": "Function validates required numeric fields on an any payload but returns optional fields unvalidated.",
+  "example": "Checking typeof majorEventType === \"number\" while returning doorNo directly from an any-typed object.",
+  "fix_example": "Validate or coerce optional fields from untyped payloads to their declared runtime type.",
+  "trap": "Not a bug if upstream schema validation already guarantees the field type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "koush/scrypted",
+    "pr_number": 2219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/koush/scrypted/pull/2219#discussion_r4555874756 at plugins/hikvision-doorbell/src/alert-events.ts:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

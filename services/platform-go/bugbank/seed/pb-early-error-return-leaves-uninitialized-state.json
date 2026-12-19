@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-error-return-leaves-uninitialized-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-error-return-leaves-uninitialized-state",
+  "category": "error-handling",
+  "trigger": "Error return before initialization leaves struct downstream cannot handle, panics",
+  "guard_missing": "Report load errors as diagnostics or fully initialize before returning",
+  "root_cause": "Returning an error before full initialization leaves a zero-value struct that downstream callers panic on.",
+  "example": "Config-load failure returns zero result, finished=false; caller proceeds and panics",
+  "fix_example": "Initialize struct defaults before returning or return nil/diagnostics so callers never use partial state.",
+  "trap": "callers check error, never touch partial result",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/TypeScript",
+    "pr_number": 65873,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakebailey (Apache-2.0); verbatim comment not stored. Source: https://github.com/microsoft/TypeScript/pull/65873#discussion_r4936998193 at tsc/internal/compiler/fileloader.go:201.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

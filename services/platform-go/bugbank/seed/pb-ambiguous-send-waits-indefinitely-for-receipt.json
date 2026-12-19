@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ambiguous-send-waits-indefinitely-for-receipt",
+  "bank": "production",
+  "language": "Go",
+  "class": "ambiguous-send-waits-indefinitely-for-receipt",
+  "category": "concurrency",
+  "trigger": "Ambiguous send failure records request as in-flight and blocks waiting for receipt.",
+  "guard_missing": "Add bounded wait timeout or fallback when request never reached server mempool.",
+  "root_cause": "Ambiguous send failure records transaction and blocks indefinitely waiting for nonexistent receipt.",
+  "example": "Connection reset during write never reaches node, yet monitor hangs until disconnect.",
+  "fix_example": "Rebroadcast signed transaction with short timeout before storing and monitoring it.",
+  "trap": "Monitor has bounded timeout or verifies transaction exists before waiting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethersphere/bee",
+    "pr_number": 5718,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by martinconic (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ethersphere/bee/pull/5718#discussion_r4694047775 at pkg/transaction/transaction.go:288.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

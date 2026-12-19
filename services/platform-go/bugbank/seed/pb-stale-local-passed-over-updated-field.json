@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-local-passed-over-updated-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-local-passed-over-updated-field",
+  "category": "data-integrity",
+  "trigger": "Method assigns fallback to instance field but passes stale local variable.",
+  "guard_missing": "Pass updated instance field rather than pre-fallback local variable downstream.",
+  "root_cause": "Assigning fallback ID to field then passing stale local writes empty cookie.",
+  "example": "SessionManager sets this.userId = generateUUID() then passes empty local userId.",
+  "fix_example": "Pass this.userId instead of stale local userId to createOrRenewUserCookie.",
+  "trap": "Not a bug when downstream intentionally needs original pre-fallback value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-observability/aws-rum-web",
+    "pr_number": 888,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TrevorBurnham (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-observability/aws-rum-web/pull/888#discussion_r3815989781 at packages/core/src/sessions/SessionManager.ts:350.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

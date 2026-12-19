@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-generator-cleanup-misses-generatorexit-and-pretry",
+  "bank": "production",
+  "language": "Python",
+  "class": "generator-cleanup-misses-generatorexit-and-pretry",
+  "category": "resource-lifecycle",
+  "trigger": "Timeout fires before generator try-block or caller closes generator raising GeneratorExit",
+  "guard_missing": "Cancelling remote work on GeneratorExit and around pre-yield execution",
+  "root_cause": "Except block around yield misses pre-try timeouts and GeneratorExit, leaving remote queries",
+  "example": "Except block around yield misses pre-try execution timeouts and GeneratorExit, leaving queries running.",
+  "fix_example": "Wrap pre-yield execution in try/except and cancel remote work on GeneratorExit as well.",
+  "trap": "Remote query is automatically cancelled on connection drop or caller never aborts early.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/superset",
+    "pr_number": 46613,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aminghadersohi (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/superset/pull/46613#discussion_r4959112938 at superset/commands/streaming_export/base.py:476.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

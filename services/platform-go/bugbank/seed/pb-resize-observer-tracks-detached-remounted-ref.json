@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resize-observer-tracks-detached-remounted-ref",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "resize-observer-tracks-detached-remounted-ref",
+  "category": "ui-state",
+  "trigger": "Conditional layout remounts target element while keeping same ref object identity.",
+  "guard_missing": "Rebind `ResizeObserver` when underlying DOM node changes across conditional remounts.",
+  "root_cause": "Passing stable ref object to `useResizeObserver` leaves it observing detached node after conditional remounts.",
+  "example": "Passing stable ref to `useResizeObserver` leaves it observing detached node after mode switch.",
+  "fix_example": "Pass ref getter or rebind `ResizeObserver` when conditional layout remounts target.",
+  "trap": "Ref DOM element is never unmounted or replaced during component lifetime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudscape-design/components",
+    "pr_number": 5416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudscape-design/components/pull/5416#discussion_r4944456316 at src/internal/components/autosuggest-input/index.tsx:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-snapshot-recorded-before-element-tracking-init",
+  "bank": "production",
+  "language": "Python",
+  "class": "snapshot-recorded-before-element-tracking-init",
+  "category": "data-integrity",
+  "trigger": "Recording a shallow collection snapshot before initializing per-element change tracking on its items",
+  "guard_missing": "Initialize element change tracking before or alongside recording the collection snapshot",
+  "root_cause": "Recording a shallow collection snapshot before element change tracking starts causes later in-place element edits",
+  "example": "A shallow copy of a list of dataclasses is saved as the baseline before element",
+  "fix_example": "initialize_element_tracking(value); snapshots[field_name] = copy(value)",
+  "trap": "Elements are immutable or change tracking is already initialized prior to snapshot",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flet-dev/flet",
+    "pr_number": 7166,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FeodorFitsner (Apache-2.0); verbatim comment not stored. Source: https://github.com/flet-dev/flet/pull/7166#discussion_r4778095388 at sdk/python/packages/flet/src/flet/utils/object_model.py:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

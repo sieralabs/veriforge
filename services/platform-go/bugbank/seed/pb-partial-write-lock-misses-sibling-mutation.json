@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-write-lock-misses-sibling-mutation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-write-lock-misses-sibling-mutation",
+  "category": "concurrency",
+  "trigger": "A replacement path acquires a write lock while regular edits run unlocked.",
+  "guard_missing": "Acquire the same lock across all version-producing write paths.",
+  "root_cause": "Acquiring the write lock only on replacement lets concurrent regular edits read the same head.",
+  "example": "Replace locks by resource key, while concurrent create or update bypasses the lock.",
+  "fix_example": "Acquire the same write lock across all version-producing paths or reserve versions atomically.",
+  "trap": "Sibling write paths are serialized by an atomic database transaction or CAS.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TencentCloud/TencentDB-Agent-Memory",
+    "pr_number": 2054,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by noxlys (NOASSERTION); verbatim comment not stored. Source: https://github.com/TencentCloud/TencentDB-Agent-Memory/pull/2054#discussion_r4751357280 at MemoryCore/src/core/skill/skill-core.ts:299.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

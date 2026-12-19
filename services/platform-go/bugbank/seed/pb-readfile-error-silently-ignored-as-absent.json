@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readfile-error-silently-ignored-as-absent",
+  "bank": "production",
+  "language": "Go",
+  "class": "readfile-error-silently-ignored-as-absent",
+  "category": "error-handling",
+  "trigger": "Optional config file read checks only err == nil and ignores all errors.",
+  "guard_missing": "No os.IsNotExist(err) check to distinguish missing files from permission or I/O failures.",
+  "root_cause": "Checking only err == nil on optional file reads silently ignores permission and I/O errors as missing files.",
+  "example": "Reading .gitattributes with ReadFile fails with EACCES, but err == nil skips it silently.",
+  "fix_example": "if err == nil { parse(content) } else if !os.IsNotExist(err) { log.Printf(\"warning: %v\", err) }",
+  "trap": "Not a bug when any read failure is intentionally treated identically to a missing file.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-enry/go-enry",
+    "pr_number": 206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/go-enry/go-enry/pull/206#discussion_r2868919570 at cmd/enry/main.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

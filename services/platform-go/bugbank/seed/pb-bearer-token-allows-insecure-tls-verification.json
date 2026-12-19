@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bearer-token-allows-insecure-tls-verification",
+  "bank": "production",
+  "language": "Go",
+  "class": "bearer-token-allows-insecure-tls-verification",
+  "category": "security",
+  "trigger": "Config validation requires HTTPS for bearer tokens but permits disabling TLS verification.",
+  "guard_missing": "Reject disable_cert_verification when bearer token authentication is configured.",
+  "root_cause": "Config validation rejects disable_ssl: true for bearer tokens but still allows disable_cert_verification: true.",
+  "example": "S3 config rejects disable_ssl: true for authorization_token_file yet allows disable_cert_verification: true.",
+  "fix_example": "Reject disable_cert_verification: true for bearer tokens, requiring a custom CA bundle instead.",
+  "trap": "Not a bug when a custom CA bundle is configured instead.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Altinity/clickhouse-backup",
+    "pr_number": 1707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Slach (NOASSERTION); verbatim comment not stored. Source: https://github.com/Altinity/clickhouse-backup/pull/1707#discussion_r4836979814 at pkg/config/config.go:733.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

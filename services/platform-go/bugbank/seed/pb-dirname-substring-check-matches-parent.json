@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dirname-substring-check-matches-parent",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dirname-substring-check-matches-parent",
+  "category": "api-contract",
+  "trigger": "Code checks whether __dirname contains a build substring to detect compiled layout.",
+  "guard_missing": "Detect the actual resource path or use an explicit build indicator.",
+  "root_cause": "Substring matching on __dirname matches any ancestor named dist, misclassifying source checkouts.",
+  "example": "Checking __dirname.includes(\"dist\") misclassifies a source checkout under /work/dist/project.",
+  "fix_example": "Check fs.existsSync(candidatePath) or an explicit build flag instead of __dirname.includes('dist').",
+  "trap": "The check anchors to the immediate parent directory or uses package.json exports.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mempool/mempool",
+    "pr_number": 7037,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/mempool/mempool/pull/7037#discussion_r4795717482 at backend/src/tasks/price-updater.ts:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

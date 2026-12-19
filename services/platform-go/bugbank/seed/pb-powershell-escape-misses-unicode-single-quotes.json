@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-powershell-escape-misses-unicode-single-quotes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "powershell-escape-misses-unicode-single-quotes",
+  "category": "api-contract",
+  "trigger": "PowerShell single-quote escaping doubles ASCII apostrophes but skips Unicode quotes.",
+  "guard_missing": "Escape U+2018 through U+201B alongside ASCII apostrophes.",
+  "root_cause": "PowerShell treats Unicode curly quotes as delimiters, breaking unescaped quoted arguments.",
+  "example": "A file path with curly apostrophe prematurely ends PowerShell single-quoted argument.",
+  "fix_example": "Escape ASCII apostrophes and Unicode single-quote delimiters U+2018 through U+201B by doubling.",
+  "trap": "Not a bug for shells treating Unicode quotes as ordinary characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-python-environments",
+    "pr_number": 1946,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-python-environments/pull/1946#discussion_r4365272358 at src/features/terminal/runInTerminal.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

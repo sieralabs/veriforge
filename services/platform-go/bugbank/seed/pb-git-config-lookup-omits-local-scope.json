@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-config-lookup-omits-local-scope",
+  "bank": "production",
+  "language": "Go",
+  "class": "git-config-lookup-omits-local-scope",
+  "category": "api-contract",
+  "trigger": "Reading branch-specific git configuration with --get instead of --local",
+  "guard_missing": "Scope flag --local restricting git config lookup to the repository",
+  "root_cause": "Using git config --get without --local reads global config when the branch key is unset locally.",
+  "example": "Running git config --get for a branch key reads global config if unset locally.",
+  "fix_example": "runGit(ctx, dir, 'config', '--local', '--get', key)",
+  "trap": "Intentional fallback to user or system git configuration is desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "git-pkgs/forge",
+    "pr_number": 132,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/git-pkgs/forge/pull/132#discussion_r3525213287 at internal/git/git.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

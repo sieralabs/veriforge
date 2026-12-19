@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-exit-status-coalesced-to-zero",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-exit-status-coalesced-to-zero",
+  "category": "error-handling",
+  "trigger": "A child process is terminated by a signal so its exit status is null",
+  "guard_missing": "Checking result.status === null or result.signal before coalescing exit status",
+  "root_cause": "Coalescing `result.status ?? 0` treats `null` exit status from signal termination as success.",
+  "example": "Code computes const status = spawnSync(...).status ?? 0, treating a signal-killed process as exit 0.",
+  "fix_example": "Check `result.status === null` or `result.signal` before coalescing and report signal termination as failure.",
+  "trap": "Not a bug if signal termination is intentionally treated identically to a zero exit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "umputun/revdiff",
+    "pr_number": 206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/umputun/revdiff/pull/206#discussion_r3282771707 at plugins/pi/extensions/revdiff.ts:568.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

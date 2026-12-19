@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-last-two-labels-domain-trust-bypass",
+  "bank": "production",
+  "language": "Python",
+  "class": "last-two-labels-domain-trust-bypass",
+  "category": "security",
+  "trigger": "Origin trust check compares only the last two dot-separated hostname labels.",
+  "guard_missing": "Exact host matching for IPs and public-suffix-aware or explicit allowlist matching.",
+  "root_cause": "Trust check compares only the last two dot-separated host labels, conflating different IPs and public-suffix registrants.",
+  "example": "Splitting hostname[-2:] treats 10.0.0.1 and 192.168.0.1 or two .co.uk domains as same.",
+  "fix_example": "Compare exact hostname for IPs and non-allowlisted domains, or use a public-suffix-aware allowlist check.",
+  "trap": "Trust policy checks exact hostname or uses a public suffix list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vast-ai/vast-cli",
+    "pr_number": 513,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vast-ai/vast-cli/pull/513#discussion_r4077484873 at vastai/api/client.py:56. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vast-ai/vast-cli/pull/513#discussion_r4077563813 at vastai/api/client.py:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python",
+      "url-allowlist"
+    ]
+  }
+}

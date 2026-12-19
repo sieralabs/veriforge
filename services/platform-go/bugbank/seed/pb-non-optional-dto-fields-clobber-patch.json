@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-optional-dto-fields-clobber-patch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-optional-dto-fields-clobber-patch",
+  "category": "api-contract",
+  "trigger": "PATCH request serializes non-optional DTO fields with defaults when only a subset",
+  "guard_missing": "Make partial-update DTO fields optional and omit unset fields from serialized payload",
+  "root_cause": "Non-optional DTO fields serialize default values in PATCH requests, overwriting unset server",
+  "example": "Building a PATCH struct with non-Option bools serializes false defaults, resetting server-stored flags",
+  "fix_example": "Use Option<T> fields with skip_serializing_if = \"Option::is_none\" or send only explicitly provided JSON",
+  "trap": "When the PATCH endpoint replaces the entire resource rather than merging provided fields",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hindsightai/hindsight",
+    "pr_number": 3513,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sanderhoff-alt (MIT); verbatim comment not stored. Source: https://github.com/hindsightai/hindsight/pull/3513#discussion_r3879914435 at hindsight-cli/src/commands/mental_model.rs:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

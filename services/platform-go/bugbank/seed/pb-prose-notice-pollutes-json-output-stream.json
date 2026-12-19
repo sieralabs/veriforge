@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prose-notice-pollutes-json-output-stream",
+  "bank": "production",
+  "language": "Go",
+  "class": "prose-notice-pollutes-json-output-stream",
+  "category": "api-contract",
+  "trigger": "Command runs with --json flag and hits a notice-emitting error path",
+  "guard_missing": "Notice printer does not check jsonOutput flag before writing prose",
+  "root_cause": "Error notice writes plain prose to stderr even in --json mode, corrupting the JSON error stream.",
+  "example": "Error notice writes plain text to stderr before JSON error object, breaking JSON parsers",
+  "fix_example": "if !jsonOutput { fmt.Fprintf(os.Stderr, \"notice: %s\\n\", msg) }",
+  "trap": "When JSON output goes to stdout and prose notices go to a separate stream",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gastownhall/beads",
+    "pr_number": 6048,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by julianknutsen (MIT); verbatim comment not stored. Source: https://github.com/gastownhall/beads/pull/6048#discussion_r3884811447 at cmd/bd/version_tracking.go:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

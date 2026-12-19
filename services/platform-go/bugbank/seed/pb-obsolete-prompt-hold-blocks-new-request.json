@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-obsolete-prompt-hold-blocks-new-request",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "obsolete-prompt-hold-blocks-new-request",
+  "category": "concurrency",
+  "trigger": "Pending prompt holds lock after underlying request disappears or times out.",
+  "guard_missing": "Release prompt hold when request disappears and ignore late answers to obsolete prompts.",
+  "root_cause": "Obsolete prompt holds remain in session state after timeout, blocking subsequent requests with immediate cancel.",
+  "example": "First prompt times out, request file vanishes, second session gets canceled by stale hold.",
+  "fix_example": "Release the prompt hold when the request disappears and ignore late responses from obsolete prompts.",
+  "trap": "Prompt UI is modal and synchronously cancels when the underlying request expires.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "REditorSupport/vscode-R",
+    "pr_number": 2017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by renkun-ken (MIT); verbatim comment not stored. Source: https://github.com/REditorSupport/vscode-R/pull/2017#discussion_r4811315610 at src/toolConsent.ts:284.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

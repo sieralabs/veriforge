@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-class-expression-name-leaks-to-outer-scope",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "class-expression-name-leaks-to-outer-scope",
+  "category": "api-contract",
+  "trigger": "A named class expression shares a name with an outer binding",
+  "guard_missing": "Declare the class expression name in a class-local scope ended after traversal",
+  "root_cause": "Named ClassExpression declares its name in the enclosing scope instead of a class-local scope, shadowing outer bindings.",
+  "example": "Scope analyzer adds ClassExpression.name to the enclosing scope instead of a local scope",
+  "fix_example": "Create a local scope for ClassExpression, declare its name there, and end the scope after traversing.",
+  "trap": "For a ClassDeclaration whose name is legitimately bound in the enclosing scope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vuejs/language-tools",
+    "pr_number": 6184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vuejs/language-tools/pull/6184#discussion_r3854076252 at packages/language-core/lib/codegen/template/interpolation.ts:431.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

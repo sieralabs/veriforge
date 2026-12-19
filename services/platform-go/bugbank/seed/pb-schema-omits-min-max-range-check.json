@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-omits-min-max-range-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "schema-omits-min-max-range-check",
+  "category": "api-contract",
+  "trigger": "Validating min and max bounds independently in a schema without checking min <= max",
+  "guard_missing": "Add cross-field refinement enforcing min <= max in the validation schema",
+  "root_cause": "Validating min and max bounds independently without checking min <= max lets inverted ranges cause downstream 500s.",
+  "example": "Request with { min: 10, max: 1 } passes schema validation and causes 500 downstream",
+  "fix_example": "Add a schema .refine(...) check enforcing min <= max when both bounds are provided.",
+  "trap": "Not a bug when downstream logic treats inverted min/max bounds as an empty range.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timgit/pg-boss",
+    "pr_number": 746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/timgit/pg-boss/pull/746#discussion_r3003384018 at packages/proxy/src/contracts.ts:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

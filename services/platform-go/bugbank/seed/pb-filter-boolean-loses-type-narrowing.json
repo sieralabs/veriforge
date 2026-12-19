@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filter-boolean-loses-type-narrowing",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "filter-boolean-loses-type-narrowing",
+  "category": "api-contract",
+  "trigger": "Array of conditional strings filtered with `Boolean` retains falsy union types in TypeScript.",
+  "guard_missing": "Use an explicit type predicate in `filter` or pre-filtered array construction.",
+  "root_cause": "Filtering conditional expressions with `.filter(Boolean)` does not narrow falsy union types under strict TypeScript.",
+  "example": "Filtering `[cond && \"a\", cond2 && \"b\"]` with `.filter(Boolean)` leaves `false | undefined` in element type.",
+  "fix_example": "Use an explicit type predicate `(v): v is string => Boolean(v)` in `.filter()`.",
+  "trap": "Safe in non-strict TypeScript or when downstream consumers accept falsy values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "labring/aiproxy",
+    "pr_number": 587,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/labring/aiproxy/pull/587#discussion_r3294009291 at web/src/feature/log/components/LogTable.tsx:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

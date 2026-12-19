@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequence-check-rejects-set-collection",
+  "bank": "production",
+  "language": "Python",
+  "class": "sequence-check-rejects-set-collection",
+  "category": "api-contract",
+  "trigger": "Validating a collection parameter with isinstance(v, Sequence) when order is not required",
+  "guard_missing": "Allow set and frozenset alongside Sequence while still excluding str and bytes",
+  "root_cause": "Checking isinstance(v, Sequence) in a validator rejects valid unordered collections like set and frozenset.",
+  "example": "Passing a set of exception classes to a config validator fails because set is not a Sequence.",
+  "fix_example": "if isinstance(v, (str, bytes, bytearray)) or not isinstance(v, (Sequence, set, frozenset)): raise ValidationError",
+  "trap": "Ordering or indexing of elements is semantically required by the caller",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/adk-python",
+    "pr_number": 8527,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by its-amann (Apache-2.0); verbatim comment not stored. Source: https://github.com/google/adk-python/pull/8527#discussion_r4816744286 at src/google/adk/workflow/_retry_config.py:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

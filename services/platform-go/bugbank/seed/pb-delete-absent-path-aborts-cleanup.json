@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delete-absent-path-aborts-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "delete-absent-path-aborts-cleanup",
+  "category": "error-handling",
+  "trigger": "Cleanup loop removes optional files or directories and aborts on not-exist errors",
+  "guard_missing": "Ignore ErrNotExist or ENOENT when deleting optional cleanup targets",
+  "root_cause": "Cleanup loop aborts on not-exist errors when deleting optional paths that may already be absent.",
+  "example": "Cleanup deletes a list of IDE folders and fails when one folder is absent",
+  "fix_example": "Check errors.Is(err, fs.ErrNotExist) and continue the cleanup loop before returning other errors.",
+  "trap": "Target path is guaranteed to exist and its absence indicates a real failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zeabur/zbpack",
+    "pr_number": 171,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pan93412 (MPL-2.0); verbatim comment not stored. Source: https://github.com/zeabur/zbpack/pull/171#discussion_r1376075934 at internal/utils/copy_from_image.go:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

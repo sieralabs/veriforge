@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cgroup-probe-permission-error-aborts-admission",
+  "bank": "production",
+  "language": "Go",
+  "class": "cgroup-probe-permission-error-aborts-admission",
+  "category": "error-handling",
+  "trigger": "Cgroup memory probe fails with EACCES under AppArmor or SELinux",
+  "guard_missing": "Permission errors on cgroup files do not fall back to host memory",
+  "root_cause": "Cgroup memory probe propagates permission errors like EACCES instead of falling back to host memory availability.",
+  "example": "Probe propagates EACCES from cgroup sysfs reads, causing fatal memory admission failure.",
+  "fix_example": "if errors.Is(err, os.ErrPermission) { logOnce(err); return hostMem, nil } to fall back gracefully.",
+  "trap": "Cgroup access is required by policy and fallback to host memory is disallowed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "semihalev/sdns",
+    "pr_number": 741,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by semihalev (MIT); verbatim comment not stored. Source: https://github.com/semihalev/sdns/pull/741#discussion_r4728203698 at middleware/blocklist/compact_linux.go:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-flight-aliases-caller-slices",
+  "bank": "production",
+  "language": "Go",
+  "class": "async-flight-aliases-caller-slices",
+  "category": "concurrency",
+  "trigger": "Leader context cancels and returns while background flight goroutine still reads caller-owned input",
+  "guard_missing": "Copy mutable input slices before spawning a goroutine that can outlive the caller.",
+  "root_cause": "Leader returns on context cancellation while background flight goroutine still reads caller-owned mutable",
+  "example": "Singleflight Solve passes caller objectIDs slice into DoChan goroutine; cancelled caller returns and",
+  "fix_example": "inputsCopy := slices.Clone(inputs); group.DoChan(key, func() { return solve(inputsCopy) })",
+  "trap": "Not a bug when the caller waits for the goroutine or inputs are immutable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openfga/openfga",
+    "pr_number": 3495,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openfga/openfga/pull/3495#discussion_r4947358867 at pkg/storage/storagewrappers/singleflight_reader.go:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

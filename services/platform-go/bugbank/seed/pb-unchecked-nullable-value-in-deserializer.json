@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-nullable-value-in-deserializer",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-nullable-value-in-deserializer",
+  "category": "api-contract",
+  "trigger": "Deserializer invokes a value-conversion helper on a nullable or optional field without checking presence.",
+  "guard_missing": "Missing null or undefined check before passing a field value to the decoder.",
+  "root_cause": "Deserializer passes optional map values directly to bytesFromBase64, throwing on null or undefined.",
+  "example": "Calling bytesFromBase64 on an optional map entry throws when the value is null or undefined.",
+  "fix_example": "isSet(val) ? bytesFromBase64(val) : nullOrUndefined before invoking the byte decoder.",
+  "trap": "Not a bug when the schema or caller guarantees the field is always present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stephenh/ts-proto",
+    "pr_number": 1321,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bardrop (Apache-2.0); verbatim comment not stored. Source: https://github.com/stephenh/ts-proto/pull/1321#discussion_r4677303984 at src/main.ts:2670.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

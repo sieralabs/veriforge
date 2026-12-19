@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-sql-dialect-misses-escape-bypass",
+  "bank": "production",
+  "language": "Python",
+  "class": "default-sql-dialect-misses-escape-bypass",
+  "category": "security",
+  "trigger": "SQL comment/statement validation runs with default dialect against a target DB",
+  "guard_missing": "Reject or account for dialect-specific escapes like backslash or dollar-quoting when",
+  "root_cause": "Validating SQL with a default dialect tokenizer misses target-DB-specific escapes like MySQL backslashes, allowing hidden queries.",
+  "example": "Default tokenizer misses MySQL backslash-escaped quotes, letting a hidden query execute",
+  "fix_example": "tokenizeSql(query, { dialect: targetDbDialect })",
+  "trap": "When the target database strictly uses standard SQL escaping matching the default",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/airflow",
+    "pr_number": 78264,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kaxil (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/airflow/pull/78264#discussion_r4955173506 at providers/common/ai/src/airflow/providers/common/ai/utils/sql_validation.py:477.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

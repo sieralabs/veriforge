@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-disconnect-untracks-before-completion",
+  "bank": "production",
+  "language": "Python",
+  "class": "deferred-disconnect-untracks-before-completion",
+  "category": "resource-lifecycle",
+  "trigger": "Connection pool clears tracking and wakes waiters when scheduling a background",
+  "guard_missing": "Keep the connection tracked until the deferred disconnect finishes and only",
+  "root_cause": "Releasing a connection clears pool tracking before the deferred disconnect finishes, allowing new connections past the limit.",
+  "example": "release() schedules async disconnect and clears tracking set, causing MaxConnectionsError while",
+  "fix_example": "async def release(conn): await conn.disconnect(); pool.untrack(conn); pool.wake_waiter()",
+  "trap": "When the disconnect is synchronous or does not count against the pool",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redis/redis-py",
+    "pr_number": 4776,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/redis/redis-py/pull/4776#discussion_r4945175235 at redis/asyncio/cluster.py:2776.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

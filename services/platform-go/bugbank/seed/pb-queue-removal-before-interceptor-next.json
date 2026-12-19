@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-queue-removal-before-interceptor-next",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "queue-removal-before-interceptor-next",
+  "category": "concurrency",
+  "trigger": "A queued request is removed before invoking an interceptor hook that may not call next.",
+  "guard_missing": "Defer queue removal until the interceptor invokes `next`.",
+  "root_cause": "Queued request is deleted before invoking the interceptor, leaving the request unsettled if next is skipped.",
+  "example": "Deleting a pending request before `handleIncomingMessage` leaves the caller hanging if the hook skips `next`.",
+  "fix_example": "Defer queue removal until the interceptor invokes next, and recheck queue state before cancelling.",
+  "trap": "Not a bug when the interceptor is guaranteed to invoke next or settle the request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-languageserver-node",
+    "pr_number": 1925,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/microsoft/vscode-languageserver-node/pull/1925#discussion_r4392690183 at jsonrpc/src/common/connection.ts:847.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-ssh-config-breaks-nonssh",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-ssh-config-breaks-nonssh",
+  "category": "error-handling",
+  "trigger": "A multi-protocol git client initializes with an HTTPS or local-file URL while ~/.ssh/config is malformed.",
+  "guard_missing": "Gating SSH config loading on whether the repository URL uses the SSH protocol.",
+  "root_cause": "Unconditionally loading SSH config in `NewGit` fails HTTPS and local-file repository initialization.",
+  "example": "An unreadable ~/.ssh/config causes HTTPS repository initialization to fail unnecessarily.",
+  "fix_example": "Load and validate SSH configuration only when `repositoryURL` uses the SSH protocol.",
+  "trap": "Not a bug when the configured repository URL actually uses SSH.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zalando-incubator/cluster-lifecycle-manager",
+    "pr_number": 978,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/zalando-incubator/cluster-lifecycle-manager/pull/978#discussion_r4445919319 at channel/git.go:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

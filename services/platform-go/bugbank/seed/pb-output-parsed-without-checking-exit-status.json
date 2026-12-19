@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-output-parsed-without-checking-exit-status",
+  "bank": "production",
+  "language": "Rust",
+  "class": "output-parsed-without-checking-exit-status",
+  "category": "error-handling",
+  "trigger": "A CLI command fails with non-zero exit status while printing an existing resource URL in",
+  "guard_missing": "Output parser does not verify command exit success before setting creation state.",
+  "root_cause": "Parsing command output for a PR URL without checking exit status marks failed commands as",
+  "example": "Parsing `gh pr create` output for a PR URL sets `opened_pull_request` even when the command errored.",
+  "fix_example": "Check command exit status succeeded before setting `opened_pull_request` from parsed output.",
+  "trap": "The command output is only inspected after exit status has already been verified as zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPlaygrounds/rig",
+    "pr_number": 3741,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/0xPlaygrounds/rig/pull/3741#discussion_r4936281977 at plugins/rig-linear/src/lib.rs:456.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

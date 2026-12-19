@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-config-names-silently-override",
+  "bank": "production",
+  "language": "Rust",
+  "class": "duplicate-config-names-silently-override",
+  "category": "api-contract",
+  "trigger": "config list allows duplicate names; later entry silently overrides earlier",
+  "guard_missing": "reject duplicate names in validate() with a clear error",
+  "root_cause": "Allowing duplicate names in a config list causes later entries to silently override earlier ones.",
+  "example": "two remotes named catalog; second silently wins, no error",
+  "fix_example": "if !seen.insert(entry.name) { return Err(DuplicateName); } in validate()",
+  "trap": "override-by-later-entry is documented intended behavior",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vercel/next.js",
+    "pr_number": 97625,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sokra (MIT); verbatim comment not stored. Source: https://github.com/vercel/next.js/pull/97625#discussion_r4952735319 at turbopack/crates/turbopack/src/module_federation/config.rs:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

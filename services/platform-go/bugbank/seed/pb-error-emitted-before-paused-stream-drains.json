@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-emitted-before-paused-stream-drains",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-emitted-before-paused-stream-drains",
+  "category": "concurrency",
+  "trigger": "downstream backpressure pauses stream after buffering item",
+  "guard_missing": "defer error emission until stream resumes and drains",
+  "root_cause": "Emitting a pending error when _paused_packets is empty destroys the stream while buffered rows remain in a paused stream.",
+  "example": "checking only pending packet queue emits error while paused stream still holds buffered data",
+  "fix_example": "Defer error emission while the connection is paused until resume() drains the buffered stream.",
+  "trap": "Not a bug if the stream is not paused or the error requires immediate abort.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sidorares/node-mysql2",
+    "pr_number": 4603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sidorares/node-mysql2/pull/4603#discussion_r4255023711 at lib/base/connection.js:821.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

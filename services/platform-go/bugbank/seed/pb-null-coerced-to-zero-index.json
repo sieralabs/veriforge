@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-coerced-to-zero-index",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-coerced-to-zero-index",
+  "category": "api-contract",
+  "trigger": "Numeric coercion converts null input to zero before non-negative index validation.",
+  "guard_missing": "Reject null or undefined before applying numeric coercion to optional index fields.",
+  "root_cause": "Passing null to numeric coercion converts it to zero, which passes the non-negative index check.",
+  "example": "A parser passes a nullable stream index to Number(), turning null into 0 and selecting the first track.",
+  "fix_example": "if (value === null || value === undefined) return undefined; before numeric coercion.",
+  "trap": "Not a bug when null is explicitly defined as an alias for index zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TechSquidTV/Cliparr",
+    "pr_number": 150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/TechSquidTV/Cliparr/pull/150#discussion_r3443944227 at apps/server/src/providers/jellyfin/playback.ts:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

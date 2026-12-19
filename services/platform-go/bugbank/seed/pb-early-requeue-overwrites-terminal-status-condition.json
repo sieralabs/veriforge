@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-requeue-overwrites-terminal-status-condition",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-requeue-overwrites-terminal-status-condition",
+  "category": "data-integrity",
+  "trigger": "Earlier reconciler stage requeues or errors before reaching the terminal condition stage.",
+  "guard_missing": "Preserve existing terminal condition on early stop instead of overwriting unconditionally.",
+  "root_cause": "Early reconciler requeue overwrites terminal condition unconditionally instead of preserving it on early stop.",
+  "example": "Transient error in early reconciler clears Stalled=True set by a later upgrade reconciler.",
+  "fix_example": "Omit updating terminal condition when the pass stopped early without a terminal result.",
+  "trap": "Not a bug when condition reflects only the current pass outcome.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "opensearch-project/opensearch-k8s-operator",
+    "pr_number": 1692,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by synhershko (Apache-2.0); verbatim comment not stored. Source: https://github.com/opensearch-project/opensearch-k8s-operator/pull/1692#discussion_r4959831724 at opensearch-operator/pkg/reconcilers/conditions.go:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

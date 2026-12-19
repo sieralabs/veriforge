@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutable-current-id-stamps-late-event",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mutable-current-id-stamps-late-event",
+  "category": "concurrency",
+  "trigger": "An asynchronous final event is stamped with a mutable current ID reset by newer requests",
+  "guard_missing": "Bind a stable request ID to each pending operation and stamp events with it",
+  "root_cause": "Stamping asynchronous final events with a mutable current ID misattributes late arrivals to a newer request.",
+  "example": "A timed-out voice transcript arrives after a new utterance starts and receives the new ID",
+  "fix_example": "Attach an immutable request ID when starting each operation and stamp its final events with it.",
+  "trap": "Not a bug when the backend strictly cancels and drops all prior in-flight events.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "block/berd",
+    "pr_number": 448,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by morgmart (Apache-2.0); verbatim comment not stored. Source: https://github.com/block/berd/pull/448#discussion_r4415868906 at src-tauri/src/commands/native_voice.rs:1871.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

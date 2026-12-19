@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ast-allowlist-misses-nested-expressions",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ast-allowlist-misses-nested-expressions",
+  "category": "api-contract",
+  "trigger": "Template has disallowed identifiers inside helper args, hashes, or nested blocks.",
+  "guard_missing": "Validator checks only top-level paths instead of recursively checking nested expressions.",
+  "root_cause": "Checking only top-level paths lets disallowed nested expressions bypass the allowlist.",
+  "example": "Validator checks top-level nodes, letting an allowed helper pass unvalidated args.",
+  "fix_example": "Recursively walk the AST to validate every path in params, hashes, and blocks.",
+  "trap": "Not a bug if grammar forbids nested expressions and block statements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/metadata-action",
+    "pr_number": 662,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/metadata-action/pull/662#discussion_r3321395154 at src/meta.ts:492.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

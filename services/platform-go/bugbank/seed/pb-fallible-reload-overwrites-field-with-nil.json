@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallible-reload-overwrites-field-with-nil",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallible-reload-overwrites-field-with-nil",
+  "category": "error-handling",
+  "trigger": "Struct field is assigned directly from fallible reload returning nil on error.",
+  "guard_missing": "Assign to temporary variable and update struct field only when `err == nil`.",
+  "root_cause": "Struct field is overwritten by fallible reload returning nil on error, causing later panics.",
+  "example": "`x.idx, err = reloadIndex()` clobbers `x.idx` with nil on error, panicking later.",
+  "fix_example": "Assign reload result to a temporary variable and update struct field only when error is nil.",
+  "trap": "Struct is discarded immediately on error and never accessed again.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "iotexproject/iotex-core",
+    "pr_number": 5027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by envestcc (Apache-2.0); verbatim comment not stored. Source: https://github.com/iotexproject/iotex-core/pull/5027#discussion_r4278759577 at blockindex/indexer.go:356.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

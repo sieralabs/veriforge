@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ref-mutated-during-render",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ref-mutated-during-render",
+  "category": "ui-state",
+  "trigger": "Component assigns ref.current = value directly during render body",
+  "guard_missing": "Update ref inside useEffect/useLayoutEffect or use useCallbackRef instead of render",
+  "root_cause": "Assigning ref.current directly during render causes side effects and inconsistent state across concurrent renders.",
+  "example": "const valueRef = useRef(prop); valueRef.current = prop;",
+  "fix_example": "useLayoutEffect(() => { ref.current = value; }); or useCallbackRef instead of mutating during render.",
+  "trap": "Lazy ref initialization (if (!ref.current) ref.current = ...) when idempotent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "radix-ui/primitives",
+    "pr_number": 4291,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chaance (MIT); verbatim comment not stored. Source: https://github.com/radix-ui/primitives/pull/4291#discussion_r4933681139 at packages/react/checkbox/src/checkbox.tsx:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

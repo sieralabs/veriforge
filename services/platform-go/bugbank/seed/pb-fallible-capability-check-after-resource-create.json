@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallible-capability-check-after-resource-create",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallible-capability-check-after-resource-create",
+  "category": "data-integrity",
+  "trigger": "Capability discovery runs after resource creation, skipping post-create setup on retry.",
+  "guard_missing": "Run fallible capability checks before creating the resource for idempotent retries.",
+  "root_cause": "Capability discovery after creation causes transient errors to skip post-create tagging.",
+  "example": "Tagging lookup fails after router creation; retries find router and skip tagging.",
+  "fix_example": "Run fallible capability checks before creating the resource so retries remain idempotent.",
+  "trap": "Safe when retry path also applies tags to existing resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/cluster-api-provider-openstack",
+    "pr_number": 3319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/cluster-api-provider-openstack/pull/3319#discussion_r3801840759 at pkg/cloud/services/networking/router.go:203. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/cluster-api-provider-openstack/pull/3319#discussion_r3801840733 at pkg/cloud/services/networking/network.go:266. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/cluster-api-provider-openstack/pull/3319#discussion_r3801840701 at pkg/cloud/services/networking/network.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overwritten-dependency-list-gates-unrelated-work",
+  "bank": "production",
+  "language": "Go",
+  "class": "overwritten-dependency-list-gates-unrelated-work",
+  "category": "concurrency",
+  "trigger": "Shared dependency slice overwritten by special-case node, blocking unrelated dependents",
+  "guard_missing": "Accumulate base completion nodes separately from special-case nodes",
+  "root_cause": "Special-case node overwrites shared dependency slice, blocking unrelated downstream work until special-case completes.",
+  "example": "Orphan containers wait for provider teardown RPC replacing container ends",
+  "fix_example": "baseDeps := append([]Node{}, nodes...); specialDeps := append(baseDeps, teardownNode)",
+  "trap": "Special-case node must precede all downstream work.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/compose",
+    "pr_number": 14601,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by docker-agent (Apache-2.0); verbatim comment not stored. Source: https://github.com/docker/compose/pull/14601#discussion_r4844094880 at pkg/compose/reconcile.go:1892.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

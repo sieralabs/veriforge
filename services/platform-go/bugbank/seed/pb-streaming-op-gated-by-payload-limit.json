@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-streaming-op-gated-by-payload-limit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "streaming-op-gated-by-payload-limit",
+  "category": "api-contract",
+  "trigger": "A streaming fold opens a read transaction through a helper enforcing single-result payload limits.",
+  "guard_missing": "Bypassing the single-result payload limit for bounded streaming or fold reads.",
+  "root_cause": "A streaming fold uses a helper enforcing single-result payload limits, rejecting large folds.",
+  "example": "A fold with a small result limit fails before opening the transaction on a larger batch.",
+  "fix_example": "Bypass the single-result payload limit check for bounded streaming or fold reads.",
+  "trap": "Operation materializes the unchunked result in memory and needs the payload cap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2174,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2174#discussion_r4781174079 at src/api/graph_fold.rs:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

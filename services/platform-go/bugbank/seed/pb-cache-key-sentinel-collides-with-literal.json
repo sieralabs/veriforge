@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-sentinel-collides-with-literal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-sentinel-collides-with-literal",
+  "category": "data-integrity",
+  "trigger": "Cache key interpolates an unquoted sentinel string for unset options, colliding with literals.",
+  "guard_missing": "Encode option values with JSON serialization or type tags so unset differs from literals.",
+  "root_cause": "Interpolating an unquoted sentinel string for unset options causes cache keys to collide with literals.",
+  "example": "Formatting unset idField as \"none\" in a cache key collides with literal \"none\".",
+  "fix_example": "Serialize option values with JSON.stringify or type-tagged prefixes so unset differs from literal strings.",
+  "trap": "Not a bug if the sentinel string is forbidden by input validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FirebaseExtended/reactfire",
+    "pr_number": 738,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by armando-navarro (MIT); verbatim comment not stored. Source: https://github.com/FirebaseExtended/reactfire/pull/738#discussion_r3606885768 at src/firestore.tsx:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

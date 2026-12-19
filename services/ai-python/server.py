@@ -47,8 +47,12 @@ MAX_BODY_BYTES = 4_194_304
 MAX_CONTENT_FILES = 50
 MAX_CONTENT_CHARS_PER_FILE = 200_000
 MAX_CONTENT_CHARS_TOTAL = 400_000
+MAX_CONTEXT_FILES = 20
+MAX_CONTEXT_CHARS_PER_FILE = 100_000
+MAX_CONTEXT_CHARS_TOTAL = 200_000
+MAX_DIFF_CONTEXT_CHARS = 65_536
 MAX_BUG_BANK_HINTS = 5
-MAX_BUG_BANK_HINT_CHARS_TOTAL = 3_000
+MAX_BUG_BANK_HINT_CHARS_TOTAL = 4_500
 BUG_BANK_HINT_FIELD_LIMITS = {
     "class": 120,
     "trigger": 240,
@@ -56,10 +60,47 @@ BUG_BANK_HINT_FIELD_LIMITS = {
     "example": 240,
     "trap": 240,
 }
+# Curation fields (wave-3+): present together or not at all (legacy hints).
+BUG_BANK_HINT_CURATION_LIMITS = {
+    "category": 32,
+    "root_cause": 240,
+    "fix_example": 240,
+}
+BUG_BANK_HINT_CATEGORIES = frozenset(
+    {
+        "concurrency",
+        "error-handling",
+        "security",
+        "resource-lifecycle",
+        "api-contract",
+        "ui-state",
+        "data-integrity",
+    }
+)
 BUG_BANK_HINT_FIELDS = frozenset(BUG_BANK_HINT_FIELD_LIMITS)
 VALID_MODES = frozenset({"review", "security", "qa"})
 REQUIRED_JOB_FIELDS = frozenset({"job_id", "repository", "commit_sha", "mode"})
 LOGGER = logging.getLogger("veriforge.ai")
+
+_LOG_CONTROL_ESCAPES = {
+    "\r": "\\r",
+    "\n": "\\n",
+    "\t": "\\t",
+}
+
+
+def _escape_log_controls(text: str) -> str:
+    """Neutralize C0/C1 terminal control characters in HTTP request logs."""
+    out: list[str] = []
+    for ch in text:
+        code = ord(ch)
+        if ch in _LOG_CONTROL_ESCAPES:
+            out.append(_LOG_CONTROL_ESCAPES[ch])
+        elif code < 0x20 or 0x7F <= code <= 0x9F:
+            out.append(f"\\x{code:02x}")
+        else:
+            out.append(ch)
+    return "".join(out)
 _REQUEST_TOO_LARGE = object()
 def _build_pipeline() -> ReviewPipeline:
     """Use the Ember model adapter when configured; otherwise keep the
@@ -106,7 +147,9 @@ def validate_review_job(value: Any) -> dict[str, Any]:
     """Validate and return a review job without trusting model or client data."""
     if not isinstance(value, dict):
         raise InvalidReviewJob("review job must be an object")
-    if set(value) - (REQUIRED_JOB_FIELDS | {"pull_request", "files", "contents", "bug_bank_hints"}):
+    if set(value) - (
+        REQUIRED_JOB_FIELDS | {"pull_request", "files", "contents", "context_files", "diff_context", "bug_bank_hints"}
+    ):
         raise InvalidReviewJob("unsupported review job field")
     if not REQUIRED_JOB_FIELDS.issubset(value):
         raise InvalidReviewJob("missing required review job field")
@@ -157,6 +200,39 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         if total_content_chars > MAX_CONTENT_CHARS_TOTAL:
             raise InvalidReviewJob("contents exceed aggregate character limit")
         job["contents"] = validated_contents
+    if "context_files" in value:
+        context_files = value["context_files"]
+        if not isinstance(context_files, list) or len(context_files) > MAX_CONTEXT_FILES:
+            raise InvalidReviewJob("invalid context_files")
+        validated_context = []
+        seen_context_paths: set[str] = set()
+        total_context_chars = 0
+        for item in context_files:
+            if not isinstance(item, dict) or set(item) != {"path", "content"}:
+                raise InvalidReviewJob("invalid context_files")
+            path, content = item["path"], item["content"]
+            if (
+                not isinstance(path, str)
+                or not path
+                or len(path) > 512
+                or any(ord(ch) < 32 or 0x7F <= ord(ch) <= 0x9F or ch in "\u2028\u2029" for ch in path)
+            ):
+                raise InvalidReviewJob("invalid context_files")
+            if not isinstance(content, str) or len(content) > MAX_CONTEXT_CHARS_PER_FILE:
+                raise InvalidReviewJob("invalid context_files")
+            total_context_chars += len(content)
+            if path in seen_context_paths:
+                raise InvalidReviewJob("duplicate context_files path")
+            seen_context_paths.add(path)
+            validated_context.append({"path": path, "content": content})
+        if total_context_chars > MAX_CONTEXT_CHARS_TOTAL:
+            raise InvalidReviewJob("context_files exceed aggregate character limit")
+        job["context_files"] = validated_context
+    if "diff_context" in value:
+        diff_context = value["diff_context"]
+        if not isinstance(diff_context, str) or len(diff_context) > MAX_DIFF_CONTEXT_CHARS:
+            raise InvalidReviewJob("invalid diff_context")
+        job["diff_context"] = diff_context
     if "bug_bank_hints" in value:
         hints = value["bug_bank_hints"]
         if not isinstance(hints, list) or len(hints) > MAX_BUG_BANK_HINTS:
@@ -164,10 +240,17 @@ def validate_review_job(value: Any) -> dict[str, Any]:
         validated_hints: list[dict[str, str]] = []
         total_hint_chars = 0
         for item in hints:
-            if not isinstance(item, dict) or set(item) != BUG_BANK_HINT_FIELDS:
+            if not isinstance(item, dict) or not (
+                set(item) == BUG_BANK_HINT_FIELDS
+                or set(item) == BUG_BANK_HINT_FIELDS | set(BUG_BANK_HINT_CURATION_LIMITS)
+            ):
+                raise InvalidReviewJob("invalid bug_bank_hints")
+            if "category" in item and not (isinstance(item["category"], str) and item["category"] in BUG_BANK_HINT_CATEGORIES):
                 raise InvalidReviewJob("invalid bug_bank_hints")
             validated_item: dict[str, str] = {}
-            for field, max_len in BUG_BANK_HINT_FIELD_LIMITS.items():
+            for field, max_len in {**BUG_BANK_HINT_FIELD_LIMITS, **BUG_BANK_HINT_CURATION_LIMITS}.items():
+                if field not in item:
+                    continue
                 field_value = item[field]
                 if not isinstance(field_value, str) or not field_value.strip() or len(field_value) > max_len:
                     raise InvalidReviewJob("invalid bug_bank_hints")
@@ -270,7 +353,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(HTTPStatus.OK, result)
 
     def log_message(self, format: str, *args: object) -> None:
-        LOGGER.info("%s - %s", self.address_string(), format % args)
+        raw_message = format % args if args else format
+        LOGGER.info("%s - %s", _escape_log_controls(self.address_string()), _escape_log_controls(raw_message))
 
 
 class _PreloadedReader:

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pnpm-prefix-strip-breaks-cjs-require",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pnpm-prefix-strip-breaks-cjs-require",
+  "category": "api-contract",
+  "trigger": "Bundler strips .pnpm/.../node_modules/ prefix from a resolved CommonJS require path",
+  "guard_missing": "Preserve resolved path for CommonJS and unhoisted transitive dependencies",
+  "root_cause": "Stripping .pnpm node_modules prefix breaks restricted exports and unhoisted dependencies",
+  "example": "Rewriting .pnpm/pkg/node_modules/pkg/dist/a to pkg/dist/a fails with MODULE_NOT_FOUND",
+  "fix_example": "Preserve the resolved .pnpm path for CommonJS requires instead of stripping",
+  "trap": "All consumers use ESM or hoist dependencies with unrestricted exports",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nestjs/swagger",
+    "pr_number": 4350,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thekhegay (MIT); verbatim comment not stored. Source: https://github.com/nestjs/swagger/pull/4350#discussion_r4780663965 at lib/plugin/utils/plugin-utils.ts:857.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

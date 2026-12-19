@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-panic-handler-drops-recovered-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "panic-handler-drops-recovered-value",
+  "category": "error-handling",
+  "trigger": "A panic handler logs goroutine name and stack trace while omitting the recovered value.",
+  "guard_missing": "Include the recovered panic value in the logged error message.",
+  "root_cause": "Flattening structured panic logging into a string dropped the recovered panic value.",
+  "example": "Refactoring structured logging to a plain string leaves recoverResult unused, hiding panic causes.",
+  "fix_example": "Include fmt.Sprint(recoverResult) in the formatted panic error log alongside goroutine name.",
+  "trap": "The recovered value is already formatted into the stack trace elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "walles/moor",
+    "pr_number": 370,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/walles/moor/pull/370#discussion_r2655623192 at twin/panicHandler.go:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

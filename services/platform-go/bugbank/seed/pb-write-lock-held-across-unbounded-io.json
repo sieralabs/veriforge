@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-lock-held-across-unbounded-io",
+  "bank": "production",
+  "language": "Go",
+  "class": "write-lock-held-across-unbounded-io",
+  "category": "concurrency",
+  "trigger": "A method holds a write lock while performing network calls under a broad timeout.",
+  "guard_missing": "Wrap each network call in a short per-request timeout or release the lock beforehand.",
+  "root_cause": "Removing per-member timeouts lets slow network calls block RefreshState and readers while holding write lock.",
+  "example": "Refreshing member state holds an exclusive lock during RPCs, blocking readers on one slow peer.",
+  "fix_example": "ctxChild, cancel := perMemberTimeout.WithTimeout(ctx); defer cancel(); fetchMemberState(ctxChild, member)",
+  "trap": "Network calls execute outside the lock or use a strict per-call timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arangodb/kube-arangodb",
+    "pr_number": 2076,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arangodb/kube-arangodb/pull/2076#discussion_r3023049348 at pkg/deployment/member/state.go:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

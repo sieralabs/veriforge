@@ -74,7 +74,11 @@ _SENSITIVE_KEY = re.compile(
     r"(?:secret|token|credential|password|passwd|api[_-]?key|authorization|private[_-]?key|"
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
-_SENSITIVE_ASSIGNMENT = re.compile('(?i)(["\\\']?\\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\\b["\\\']?\\s*[:=]\\s*)("""(?:\\\\[\\s\\S]|(?!""")[^\\\\])*?"""|\'\'\'(?:\\\\[\\s\\S]|(?!\'\'\')[^\\\\])*?\'\'\'|"""[\\s\\S]*\\Z|\'\'\'[\\s\\S]*\\Z|"(?:\\\\[\\s\\S]|[^"\\\\])*"|\'(?:\\\\[\\s\\S]|[^\'\\\\])*\'|[^\\s;]+)')
+_SENSITIVE_ASSIGNMENT_KEY = re.compile(
+    r"^(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:token|secret|password|passwd))$",
+    re.I,
+)
+_CANDIDATE_ASSIGNMENT_PREFIX = re.compile(r"""(["']?)\b([A-Za-z0-9_-]+)\b\1(\s*[:=]\s*)""")
 _DIGEST_AUTHORIZATION = re.compile(
     r'''(?i)(["']?\bauthorization["']?\s*[:=]\s*)'''
     r'''(Digest\b(?:\s+[A-Za-z][A-Za-z0-9_-]*\s*=\s*(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[^,\s;}]+)'''
@@ -120,23 +124,76 @@ def redact_sensitive(value: Any) -> Any:
                 return prefix + credential[:1] + "[REDACTED]" + preserved + credential[:1]
             return prefix + "[REDACTED]" + preserved
 
-        def mask_assignment(match: re.Match[str]) -> str:
-            # Preserve every newline inside the masked value so redaction
-            # never collapses lines: excerpt line numbers (finding B).
-            # Triple-quoted values keep their quotes and inner newlines
-            # (finding A); single-quoted values keep inner newlines too.
-            prefix, credential = match.groups()
-            newlines = _preserved_breaks(credential)
-            if credential[:3] in {chr(34) * 3, chr(39) * 3}:
-                closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
-                tail = closing if closing else ("x" if newlines and not credential.endswith(("\n", "\r")) else "")
-                return f"{prefix}{credential[:3]}[REDACTED]{newlines}{tail}"
-            return f"{prefix}[REDACTED]{newlines}"
+        def _consume_assignment_value(text: str, start: int) -> int:
+            n = len(text)
+            j = start
+            while j < n:
+                ch = text[j]
+                if ch in ('"', "'"):
+                    if j + 2 < n and text[j : j + 3] == ch * 3:
+                        quote3 = ch * 3
+                        j += 3
+                        while j < n:
+                            if text[j] == "\\" and j + 1 < n:
+                                j += 2
+                                continue
+                            if text[j : j + 3] == quote3:
+                                j += 3
+                                break
+                            j += 1
+                        continue
+                    quote = ch
+                    j += 1
+                    while j < n:
+                        if text[j] == "\\" and j + 1 < n:
+                            j += 2
+                            continue
+                        if text[j] == quote:
+                            j += 1
+                            break
+                        j += 1
+                    continue
+                if ch.isspace() or ch == ";":
+                    break
+                if j > start and text[j - 1] in ('"', "'") and ch in ",)}]":
+                    break
+                j += 1
+            return j
+
+        def _redact_assignments(text: str) -> str:
+            out: list[str] = []
+            pos = 0
+            n = len(text)
+            for match in _CANDIDATE_ASSIGNMENT_PREFIX.finditer(text):
+                if match.start() < pos:
+                    continue
+                if not _SENSITIVE_ASSIGNMENT_KEY.match(match.group(2)):
+                    continue
+                val_start = match.end()
+                if val_start >= n:
+                    continue
+                val_end = _consume_assignment_value(text, val_start)
+                if val_end <= val_start:
+                    continue
+                credential = text[val_start:val_end]
+                newlines = _preserved_breaks(credential)
+                out.append(text[pos:val_start])
+                if credential[:3] in {chr(34) * 3, chr(39) * 3}:
+                    closing = credential[-3:] if len(credential) >= 6 and credential[-3:] == credential[:3] else ""
+                    tail = closing if closing else ("x" if newlines and not credential.endswith(("\n", "\r")) else "")
+                    out.append(f"{credential[:3]}[REDACTED]{newlines}{tail}")
+                else:
+                    out.append(f"[REDACTED]{newlines}")
+                pos = val_end
+            if not out:
+                return text
+            out.append(text[pos:])
+            return "".join(out)
 
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
         result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _SENSITIVE_ASSIGNMENT.sub(mask_assignment, result)
+        return _redact_assignments(result)
     return value
 
 
@@ -170,6 +227,26 @@ def _validate_findings(value: Any) -> list[dict[str, Any]]:
             raise ValueError("invalid finding")
         validated.append(redacted)
     return validated
+
+
+_INTERNAL_RUBRIC_FIELDS = frozenset({"reasoning_rubric", "reasoning_rubric_domains"})
+
+
+def attach_state_machine_rubric(job: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a shallow copy of *job* with deterministic invariant rubric metadata.
+
+    Any caller-supplied rubric fields are stripped first so untrusted input can
+    never inject instructions. Plain diffs without state-machine primitives are
+    returned without rubric keys (zero prompt bloat).
+    """
+    from reasoning_layer import build_job_state_machine_rubric
+
+    prepared = {key: value for key, value in job.items() if key not in _INTERNAL_RUBRIC_FIELDS}
+    rubric = build_job_state_machine_rubric(prepared)
+    if rubric.active:
+        prepared["reasoning_rubric"] = rubric.prompt_text
+        prepared["reasoning_rubric_domains"] = list(rubric.domains)
+    return prepared
 
 
 class ReviewPipeline:
@@ -355,6 +432,9 @@ class ReviewPipeline:
     def run(self, job: Mapping[str, Any]) -> dict[str, Any]:
         attempts = self.config.max_retries + 1
         last_error: ModelAdapterError | None = None
+        # Compute deterministic state-machine rubric once per job (zero extra
+        # LLM calls, never mutates caller's job mapping, strips spoofed keys).
+        prepared_job = attach_state_machine_rubric(job)
         # Whether ANY primary attempt timed out. The final error alone can
         # hide a timeout: when attempt 1 times out at the pipeline wait the
         # worker thread keeps running and holds the marker, so the retry
@@ -365,7 +445,7 @@ class ReviewPipeline:
         # fallback: skipped when no model adapter is configured or the job
         # has no excerpts (no provider request is sent), failed when a
         # configured adapter was attempted and the fallback was used.
-        _contents = job.get("contents")
+        _contents = prepared_job.get("contents")
         _empty = _contents is None or _contents == [] or _contents == ()
         # Only the real Ember adapter returns [] early for empty contents
         # without sending a request; other adapters (tests, deterministic)
@@ -374,9 +454,9 @@ class ReviewPipeline:
         model_status = "skipped" if not self._model_configured else "failed"
         for attempt in range(attempts):
             try:
-                findings = self._guarded_attempt(self.adapter, job, identity="primary")
+                findings = self._guarded_attempt(self.adapter, prepared_job, identity="primary")
                 return self._result(
-                    job,
+                    prepared_job,
                     "completed",
                     findings,
                     "skipped" if _ember_empty else (model_status if not self._model_configured else "reviewed"),
@@ -410,9 +490,9 @@ class ReviewPipeline:
         inflight_after_timeout = saw_timeout and isinstance(last_error, AttemptInFlightError)
         if self.model_fallback is not None and (final_is_timeout or inflight_after_timeout):
             try:
-                findings = self._guarded_attempt(self.model_fallback, job, identity="model-fallback")
+                findings = self._guarded_attempt(self.model_fallback, prepared_job, identity="model-fallback")
                 return self._result(
-                    job,
+                    prepared_job,
                     "completed",
                     findings,
                     "skipped" if _ember_empty else "reviewed",
@@ -426,12 +506,12 @@ class ReviewPipeline:
                 pass
 
         try:
-            findings = self._guarded_attempt(self.fallback, job, identity="deterministic-fallback")
-            return self._result(job, "completed", findings, "skipped" if _ember_empty else model_status)
+            findings = self._guarded_attempt(self.fallback, prepared_job, identity="deterministic-fallback")
+            return self._result(prepared_job, "completed", findings, "skipped" if _ember_empty else model_status)
         except Exception:
             error = last_error or ModelAdapterError("pipeline_error", "review pipeline failed")
             code = str(redact_sensitive(str(error.code))).strip() or "pipeline_error"
             message = str(redact_sensitive(str(error))).strip() or "review pipeline failed"
-            result = self._result(job, "failed", [], model_status)
+            result = self._result(prepared_job, "failed", [], model_status)
             result["error"] = {"code": code, "message": message, "retryable": bool(error.retryable)}
             return result

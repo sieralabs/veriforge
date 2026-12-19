@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-pydantic-method-on-dataclass",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-pydantic-method-on-dataclass",
+  "category": "api-contract",
+  "trigger": "A standard Python dataclass is passed to a helper expecting a Pydantic model.",
+  "guard_missing": "Missing isinstance or hasattr check before calling model_validate.",
+  "root_cause": "Calling model_validate unconditionally crashes when callers pass standard Python dataclasses lacking that method.",
+  "example": "Replacing model(**data) with model.model_validate(data) crashes on dataclasses.",
+  "fix_example": "Check if model is a Pydantic BaseModel before calling model_validate; otherwise call constructor.",
+  "trap": "Not a bug when parameter type is strictly restricted to Pydantic BaseModel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MarshalX/atproto",
+    "pr_number": 451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MarshalX (MIT); verbatim comment not stored. Source: https://github.com/MarshalX/atproto/pull/451#discussion_r1864988854 at packages/atproto_client/models/utils.py:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

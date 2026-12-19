@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-substring-stopword-removal-corrupts-tokens",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "substring-stopword-removal-corrupts-tokens",
+  "category": "api-contract",
+  "trigger": "Stop-word regex strips matching substrings before word tokenization",
+  "guard_missing": "Tokenize text into words first and filter only whole stop-word tokens",
+  "root_cause": "Global regex removes stop-word characters before word segmentation, splitting compound CJK words into broken tokens.",
+  "example": "Replacing Chinese stop-word characters globally splits compound words into broken tokens",
+  "fix_example": "segmenter.segment(run).filter(tok => !STOP_WORDS.has(tok))",
+  "trap": "Stop-word patterns are anchored to word boundaries",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KnowifyLab/Understand-Anything",
+    "pr_number": 863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/KnowifyLab/Understand-Anything/pull/863#discussion_r4941734750 at understand-anything-plugin/packages/core/src/search-tokenizer.ts:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

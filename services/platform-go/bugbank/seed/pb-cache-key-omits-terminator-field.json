@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-terminator-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cache-key-omits-terminator-field",
+  "category": "data-integrity",
+  "trigger": "Cache key serializes only the start code while cached values store both code and terminator",
+  "guard_missing": "Including the terminator field in the cache key alongside the start code",
+  "root_cause": "Cache key serializes only the start code while cached values depend on both start and terminator codes.",
+  "example": "Two sequences share a start code but differ in endCode, returning wrong cached visual",
+  "fix_example": "Include both code and endCode in the cache key string.",
+  "trap": "When every start code uniquely determines a single fixed terminator.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vuejs-ai/vue-tui",
+    "pr_number": 297,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/vuejs-ai/vue-tui/pull/297#discussion_r3921664447 at packages/runtime/src/paint/paint.ts:293.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

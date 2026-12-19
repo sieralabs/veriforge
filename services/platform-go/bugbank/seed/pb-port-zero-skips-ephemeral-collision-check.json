@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-port-zero-skips-ephemeral-collision-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "port-zero-skips-ephemeral-collision-check",
+  "category": "concurrency",
+  "trigger": "Binding port 0 before a later service binds a user-selected port in the ephemeral range",
+  "guard_missing": "Compare the OS-assigned port against the configured port after binding and retry on collision",
+  "root_cause": "Skipping collision check for port 0 lets the OS assign an ephemeral port already configured for",
+  "example": "A listener bound to port 0 is assigned port 50000, causing a later service configured for",
+  "fix_example": "After binding port 0, compare the assigned port against configured ports and retry or fail on",
+  "trap": "All services use OS-assigned port 0 or the configured port is outside the ephemeral range",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "replicate/cog",
+    "pr_number": 3154,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by markphelps (Apache-2.0); verbatim comment not stored. Source: https://github.com/replicate/cog/pull/3154#discussion_r3778247551 at pkg/cli/serve.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

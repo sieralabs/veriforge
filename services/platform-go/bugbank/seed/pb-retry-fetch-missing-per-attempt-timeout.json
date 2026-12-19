@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-fetch-missing-per-attempt-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-fetch-missing-per-attempt-timeout",
+  "category": "concurrency",
+  "trigger": "A mirror accepts the TCP connection but stalls before sending response headers",
+  "guard_missing": "Attach a fresh per-attempt AbortSignal.timeout to each retried fetch request",
+  "root_cause": "Retried fetch without a per-attempt timeout stalls when a mirror accepts TCP then hangs.",
+  "example": "Retrying `fetch(url, {method: 'HEAD'})` three times without a short timeout stalls fallback for 15",
+  "fix_example": "fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(ms) })",
+  "trap": "The underlying HTTP client already enforces a short per-attempt header timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "facebook/react-native",
+    "pr_number": 60947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chrfalch (MIT); verbatim comment not stored. Source: https://github.com/react/react-native/pull/60947#discussion_r4948243836 at packages/react-native/scripts/spm/download-spm-artifacts.js:381.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

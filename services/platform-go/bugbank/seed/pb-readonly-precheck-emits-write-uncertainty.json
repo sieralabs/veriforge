@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readonly-precheck-emits-write-uncertainty",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "readonly-precheck-emits-write-uncertainty",
+  "category": "error-handling",
+  "trigger": "Read-only preflight call fails with a transient error before any mutation.",
+  "guard_missing": "Override uncertain-delivery hints for pre-mutation read failures.",
+  "root_cause": "Read-only catalog fetch failure keeps write-uncertainty advice, misleading callers about mutations.",
+  "example": "Preflight catalog fetch rejects with ECONNRESET, yet warns the write may have applied.",
+  "fix_example": "try { catalog = await fetchCatalog(); } catch (err) { throw markBeforeEffect(err); }",
+  "trap": "Failed operation performed a side effect or error already indicates no write.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpod-mcp",
+    "pr_number": 224,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by briandconnelly (NOASSERTION); verbatim comment not stored. Source: https://github.com/runpod/runpod-mcp/pull/224#discussion_r4762926218 at src/specgen/tools/hub.ts:445.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

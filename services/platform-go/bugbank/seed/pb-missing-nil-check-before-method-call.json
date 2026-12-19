@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-nil-check-before-method-call",
+  "bank": "production",
+  "language": "Go",
+  "class": "missing-nil-check-before-method-call",
+  "category": "error-handling",
+  "trigger": "A helper function receives a nil pointer and calls a method on it before returning.",
+  "guard_missing": "No nil check on the pointer parameter before invoking its method or dereferencing.",
+  "root_cause": "Helper calls buf.Cap() before checking buf == nil, causing a nil-pointer panic when passed nil.",
+  "example": "func release(b *bytes.Buffer) { if b.Cap() > max { return }; pool.Put(b) } panics on nil.",
+  "fix_example": "if buf == nil || buf.Cap() > maxCap { return }",
+  "trap": "The parameter is guaranteed non-nil by all callers or checked before calling the helper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graph-gophers/graphql-go",
+    "pr_number": 691,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pavelnikolov (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/graph-gophers/graphql-go/pull/691#discussion_r2491968648 at internal/exec/pool.go:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

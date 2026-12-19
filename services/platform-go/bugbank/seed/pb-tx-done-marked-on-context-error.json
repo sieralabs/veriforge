@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tx-done-marked-on-context-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "tx-done-marked-on-context-error",
+  "category": "error-handling",
+  "trigger": "Post-commit hook marks tx done on context cancellation or deadline",
+  "guard_missing": "Skip marking tx done on `context.Canceled` or `context.DeadlineExceeded`",
+  "root_cause": "Hook marks tx done on context errors before `database/sql` sets `tx.done`.",
+  "example": "`afterTxCommit` calls `markTxDone` unconditionally, leaving subsequent `Rollback` uninstrumented.",
+  "fix_example": "Skip `markTxDone` on `context.Canceled` or `context.DeadlineExceeded` so `Rollback` stays instrumented.",
+  "trap": "Safe when underlying driver already closed tx before returning error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-go-compile-contrib",
+    "pr_number": 158,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kakkoyun (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-go-compile-contrib/pull/158#discussion_r4913699603 at instrumentation/database/sql/otelcsql/client.go:585.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

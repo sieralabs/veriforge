@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-comparison-bypasses-lower-bound-clamp",
+  "bank": "production",
+  "language": "Rust",
+  "class": "nan-comparison-bypasses-lower-bound-clamp",
+  "category": "api-contract",
+  "trigger": "A float NaN value fails a less-than-minimum check and falls through unclamped.",
+  "guard_missing": "Handle NaN explicitly or use f64::max with the minimum bound.",
+  "root_cause": "Comparing NaN with less-than returns false, so NaN bypasses the lower-bound clamp and reaches downstream LUT construction.",
+  "example": "Replacing x.max(1.0) with if x < 1.0 lets NaN reach downstream assertions.",
+  "fix_example": "Use f64::max(min_bound) or an explicit is_nan check so NaN values clamp to the minimum bound.",
+  "trap": "Not a bug when NaN inputs are already rejected before the branch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Enet4/dicom-rs",
+    "pr_number": 826,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by userepo (Apache-2.0); verbatim comment not stored. Source: https://github.com/Enet4/dicom-rs/pull/826#discussion_r3980589136 at pixeldata/src/transform.rs:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-top-n-limit-before-dedup-evicts-distinct",
+  "bank": "production",
+  "language": "Python",
+  "class": "top-n-limit-before-dedup-evicts-distinct",
+  "category": "data-integrity",
+  "trigger": "Top-N head(k) is applied before deduplicating identical event identities",
+  "guard_missing": "Deduplicate by event identity before applying the top-N limit",
+  "root_cause": "Applying `head(k)` before deduplicating identical event identities lets duplicate newest rows evict distinct older rows from the sequence.",
+  "example": "Two copies of newest event A fill max_length=2 and evict distinct older event B",
+  "fix_example": "`df.sort_values(sort_by).drop_duplicates(subset=event_id).groupby(keys).head(keep)`",
+  "trap": "Not a bug if downstream storage does not deduplicate or duplicates are desired",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7289,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7289#discussion_r4799054032 at sdk/python/feast/infra/compute_engines/backends/pandas_backend.py:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

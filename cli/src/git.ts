@@ -46,6 +46,11 @@ export interface DiffCollection {
  * directory is a symlink pointing outside the repository is rejected before it
  * is read or uploaded. O_NOFOLLOW alone only protects the final component.
  */
+function isRealPathStrictlyInside(realRoot: string, realTarget: string): boolean {
+  const rel = path.relative(realRoot, realTarget);
+  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
 export async function isInsideRealWorkTree(toplevel: string, target: string): Promise<boolean> {
   let realToplevel: string;
   let realTarget: string;
@@ -54,41 +59,50 @@ export async function isInsideRealWorkTree(toplevel: string, target: string): Pr
   } catch {
     return false;
   }
-  const rel = path.relative(realToplevel, realTarget);
-  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  return isRealPathStrictlyInside(realToplevel, realTarget);
 }
 
-/**
- * Confirms an already-open file handle still resolves inside the real toplevel.
- * On Linux, /proc/self/fd/<fd> resolves to the real path of the opened file even
- * when a parent directory was swapped for a symlink after the pre-open checks,
- * which closes the remaining TOCTOU window between the check and the read.
- * Where /proc is unavailable, fall back to re-resolving the path (best effort).
- */
-async function isOpenHandleInsideWorkTree(toplevel: string, handle: FileHandle, absPath: string): Promise<boolean> {
-  let realToplevel: string;
+async function isInsidePinnedRealWorkTree(pinnedRealToplevel: string, target: string): Promise<boolean> {
+  let realTarget: string;
   try {
-    realToplevel = await realpath(toplevel);
+    realTarget = await realpath(target);
   } catch {
     return false;
   }
+  return isRealPathStrictlyInside(pinnedRealToplevel, realTarget);
+}
+
+/**
+ * Confirms an already-open file handle resolves inside the pinned real toplevel.
+ * Resolves the live file descriptor (/proc/self/fd/<fd> on Linux, /dev/fd/<fd>
+ * on BSD/macOS) against the canonical root pinned before collection, and fails
+ * closed if the descriptor path cannot be resolved rather than falling back to
+ * rechecking a swappable pathname.
+ */
+async function isOpenHandleInsidePinnedWorkTree(pinnedRealToplevel: string, handle: FileHandle): Promise<boolean> {
   let realFile: string | undefined;
-  try {
-    realFile = await realpath(`/proc/self/fd/${handle.fd}`);
-  } catch {
-    realFile = undefined;
+  for (const fdPath of [`/proc/self/fd/${handle.fd}`, `/dev/fd/${handle.fd}`]) {
+    try {
+      realFile = await realpath(fdPath);
+      break;
+    } catch {
+      // Try next descriptor path; fail closed if none resolves.
+    }
   }
   if (realFile === undefined) {
-    return isInsideRealWorkTree(toplevel, absPath);
+    return false;
   }
-  const rel = path.relative(realToplevel, realFile);
-  return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+  return isRealPathStrictlyInside(pinnedRealToplevel, realFile);
 }
 
 // Every git invocation forces color off: `color.ui=always` in the user's config
 // would otherwise embed ANSI escapes in diff output (even when piped), which the
 // server parser rejects. --no-color additionally overrides color.diff=always.
 const NO_COLOR_ARGS = ["-c", "color.ui=never"];
+// Every tracked diff explicitly forces nonrecursive short submodule summaries so
+// inherited git config (e.g. diff.submodule=diff) cannot invoke submodule diff
+// helpers or textconv filters inside untrusted repository content.
+const SAFE_DIFF_ARGS = ["--no-color", "--no-ext-diff", "--no-textconv", "--submodule=short"];
 
 async function git(args: string[], cwd: string): Promise<string> {
   try {
@@ -164,6 +178,7 @@ function isBinary(buffer: Buffer): boolean {
 
 async function untrackedDiff(
   toplevel: string,
+  pinnedRealToplevel: string,
 ): Promise<{
   diff: string;
   skippedBinary: number;
@@ -209,7 +224,7 @@ async function untrackedDiff(
       // O_NOFOLLOW below only protects the final path component; resolve the whole
       // path and require it to stay inside the real toplevel so a symlinked parent
       // directory cannot disclose a file outside the repository.
-      if (!(await isInsideRealWorkTree(toplevel, absPath))) {
+      if (!(await isInsidePinnedRealWorkTree(pinnedRealToplevel, absPath))) {
         skippedOutsideRepo += 1;
         continue;
       }
@@ -237,7 +252,7 @@ async function untrackedDiff(
           const handleStats = await handle.stat();
           if (!handleStats.isFile()) {
             outcome = "special";
-          } else if (!(await isOpenHandleInsideWorkTree(toplevel, handle, absPath))) {
+          } else if (!(await isOpenHandleInsidePinnedWorkTree(pinnedRealToplevel, handle))) {
             outcome = "outside";
           } else {
             const capped = Buffer.alloc(MAX_UNTRACKED_BYTES + 1);
@@ -368,8 +383,477 @@ async function untrackedDiff(
  * - committed: without ref `git diff HEAD~1 HEAD`; with ref `git diff <ref>..HEAD`.
  * - base: `git diff <ref>` (working tree vs ref, untracked files included).
  */
+export interface RepoContextFile {
+  path: string;
+  content: string;
+}
+
+export interface RepoContextCollection {
+  fullFiles: RepoContextFile[];
+  contextFiles: RepoContextFile[];
+}
+
+const MAX_FULL_FILES = 50;
+const MAX_FULL_FILE_CHARS = 200_000;
+const MAX_FULL_TOTAL_CHARS = 360_000;
+const MAX_CONTEXT_FILES = 12;
+const MAX_CONTEXT_FILE_CHARS = 100_000;
+const MAX_CONTEXT_TOTAL_CHARS = 160_000;
+const MAX_SCAN_CANDIDATES = 400;
+
+const LOCKFILE_NAMES = new Set([
+  "package-lock.json",
+  "yarn.lock",
+  "pnpm-lock.yaml",
+  "cargo.lock",
+  "go.sum",
+  "poetry.lock",
+  "pipfile.lock",
+  "composer.lock",
+  "gemfile.lock",
+]);
+
+const CODE_CONTEXT_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".css",
+  ".scss",
+  ".html",
+  ".htm",
+  ".go",
+  ".py",
+  ".rs",
+  ".glsl",
+  ".vert",
+  ".frag",
+]);
+
+function isLockfile(relPath: string): boolean {
+  return LOCKFILE_NAMES.has(path.posix.basename(relPath).toLowerCase());
+}
+
+function isSensitiveContextPath(relPath: string): boolean {
+  const normalized = relPath.replace(/\\/g, "/");
+  const segments = normalized.toLowerCase().split("/");
+  for (const seg of segments) {
+    if (
+      seg === ".git" ||
+      seg === ".ssh" ||
+      seg === ".aws" ||
+      seg === ".gnupg" ||
+      seg === ".kube" ||
+      seg === ".docker" ||
+      seg.includes("credentials") ||
+      seg.includes("secret")
+    ) {
+      return true;
+    }
+  }
+  const base = segments[segments.length - 1] ?? "";
+  if (
+    base === ".env" ||
+    base.startsWith(".env.") ||
+    base === ".envrc" ||
+    base === ".npmrc" ||
+    base === ".netrc" ||
+    base === ".pypirc" ||
+    base === ".pgpass" ||
+    base === ".htpasswd"
+  ) {
+    return true;
+  }
+  if (
+    base.endsWith(".pem") ||
+    base.endsWith(".key") ||
+    base.endsWith(".p12") ||
+    base.endsWith(".pfx") ||
+    base.endsWith(".jks") ||
+    base.includes("id_rsa") ||
+    base.includes("id_ed25519") ||
+    base.startsWith(".git-cred")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isSafeRepoRelPath(relPath: string): boolean {
+  if (
+    !relPath ||
+    relPath.startsWith("/") ||
+    relPath.startsWith("-") ||
+    relPath.includes("\\") ||
+    relPath.includes(":") ||
+    relPath.includes("\0") ||
+    /[\r\n]/.test(relPath)
+  ) {
+    return false;
+  }
+  const segments = relPath.split("/");
+  return !segments.some((seg) => seg === "" || seg === "." || seg === "..");
+}
+
+function parseModifiedPathsFromDiff(diff: string): string[] {
+  const paths: string[] = [];
+  const seen = new Set<string>();
+  let inHeader = false;
+  let sawMinusHeader = false;
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith("diff --git ")) {
+      inHeader = true;
+      sawMinusHeader = false;
+      continue;
+    }
+    if (inHeader && line.startsWith("--- ")) {
+      sawMinusHeader = true;
+      continue;
+    }
+    if (inHeader && sawMinusHeader && line.startsWith("+++ b/")) {
+      inHeader = false;
+      sawMinusHeader = false;
+      const rel = line.slice(6).replace(/\t.*$/, "");
+      if (!rel || rel === "/dev/null" || seen.has(rel) || !isSafeRepoRelPath(rel) || isLockfile(rel) || isSensitiveContextPath(rel)) {
+        continue;
+      }
+      seen.add(rel);
+      paths.push(rel);
+      continue;
+    }
+    if (line.startsWith("@@ ")) {
+      inHeader = false;
+      sawMinusHeader = false;
+    }
+  }
+  return paths;
+}
+
+async function readSafeRepoTextFile(
+  toplevel: string,
+  pinnedRealToplevel: string,
+  relPath: string,
+  maxChars: number,
+): Promise<string | null> {
+  if (isSensitiveContextPath(relPath) || isLockfile(relPath)) {
+    return null;
+  }
+  const absPath = path.resolve(toplevel, relPath);
+  try {
+    const stats = await lstat(absPath);
+    if (stats.isSymbolicLink() || !stats.isFile() || stats.size > maxChars * 4) {
+      return null;
+    }
+    const realTarget = await realpath(absPath);
+    if (!isRealPathStrictlyInside(pinnedRealToplevel, realTarget)) {
+      return null;
+    }
+    const realRel = path.relative(pinnedRealToplevel, realTarget).replace(/\\/g, "/");
+    if (isSensitiveContextPath(realRel) || isLockfile(realRel)) {
+      return null;
+    }
+    const openFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+    const handle = await open(absPath, openFlags);
+    try {
+      const fstats = await handle.stat();
+      if (!fstats.isFile() || fstats.size > maxChars * 4) {
+        return null;
+      }
+      if (!(await isOpenHandleInsidePinnedWorkTree(pinnedRealToplevel, handle))) {
+        return null;
+      }
+      const buf = await handle.readFile();
+      if (isBinary(buf)) {
+        return null;
+      }
+      const text = buf.toString("utf8");
+      if (text.length > maxChars) {
+        return null;
+      }
+      return text;
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
+async function readFileForDiffMode(
+  toplevel: string,
+  pinnedRealToplevel: string,
+  relPath: string,
+  mode: DiffMode,
+  maxChars: number,
+): Promise<string | null> {
+  if (!isSafeRepoRelPath(relPath) || isSensitiveContextPath(relPath) || isLockfile(relPath)) {
+    return null;
+  }
+  if (mode.kind === "staged" || mode.kind === "committed") {
+    const spec = mode.kind === "staged" ? `:${relPath}` : `HEAD:${relPath}`;
+    try {
+      const sizeStr = (await git(["cat-file", "-s", spec], toplevel)).trim();
+      const size = Number.parseInt(sizeStr, 10);
+      if (!Number.isFinite(size) || size < 0 || size > maxChars * 4) {
+        return null;
+      }
+      const text = await git(["show", spec], toplevel);
+      if (text.includes("\0") || text.length > maxChars) {
+        return null;
+      }
+      return text;
+    } catch {
+      return null;
+    }
+  }
+  return readSafeRepoTextFile(toplevel, pinnedRealToplevel, relPath, maxChars);
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function extractDiffSignals(diff: string): { cssVars: Set<string>; cssClasses: Set<string>; relImports: Map<string, string[]> } {
+  const cssVars = new Set<string>();
+  const cssClasses = new Set<string>();
+  const relImports = new Map<string, string[]>();
+  let currentFile = "";
+  const varDefRe = /^\+\s*(--[a-zA-Z0-9_-]{2,})\s*:/;
+  const classSelRe = /\.([a-zA-Z][a-zA-Z0-9_-]{2,})/g;
+  const importRe = /(?:from\s+['"](\.[^'"]+)['"]|import\s+['"](\.[^'"]+)['"]|@import\s+['"](\.[^'"]+)['"])/g;
+
+  let inHeader = false;
+  let sawMinusHeader = false;
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.startsWith("diff --git ")) {
+      inHeader = true;
+      sawMinusHeader = false;
+      currentFile = "";
+      continue;
+    }
+    if (inHeader && line.startsWith("--- ")) {
+      sawMinusHeader = true;
+      continue;
+    }
+    if (inHeader && sawMinusHeader && line.startsWith("+++ b/")) {
+      inHeader = false;
+      sawMinusHeader = false;
+      currentFile = line.slice(6).replace(/\t.*$/, "");
+      continue;
+    }
+    if (line.startsWith("@@ ")) {
+      inHeader = false;
+      sawMinusHeader = false;
+      continue;
+    }
+    if (inHeader || !currentFile || !line.startsWith("+") || line.startsWith("+++")) {
+      continue;
+    }
+    if (/\.(css|scss)$/i.test(currentFile)) {
+      const vm = varDefRe.exec(line);
+      if (vm) {
+        cssVars.add(vm[1]);
+      }
+      // Capture class selectors on selector lines (excluding property declarations).
+      if (!line.includes(":") || line.includes("{")) {
+        for (const m of line.matchAll(classSelRe)) {
+          cssClasses.add(m[1]);
+        }
+      }
+    }
+    for (const m of line.matchAll(importRe)) {
+      const spec = m[1] || m[2] || m[3];
+      if (spec) {
+        const list = relImports.get(currentFile) ?? [];
+        list.push(spec);
+        relImports.set(currentFile, list);
+      }
+    }
+  }
+  return { cssVars, cssClasses, relImports };
+}
+
+function resolveImportCandidates(fromRelPath: string, spec: string): string[] {
+  const dir = path.posix.dirname(fromRelPath);
+  const cleaned = spec.replace(/[?#].*$/, "");
+  const base = path.posix.normalize(path.posix.join(dir, cleaned));
+  if (base.startsWith("..") || path.posix.isAbsolute(base)) {
+    return [];
+  }
+  const candidates = [base];
+  const ext = path.posix.extname(base);
+  if (ext === ".js" || ext === ".mjs") {
+    const stem = base.slice(0, -ext.length);
+    candidates.push(`${stem}.ts`, `${stem}.tsx`);
+  } else if (!ext) {
+    candidates.push(`${base}.ts`, `${base}.tsx`, `${base}.js`, `${base}.jsx`, `${base}.css`, `${base}/index.ts`, `${base}/index.tsx`);
+  }
+  return candidates;
+}
+
+/**
+ * Collects bounded full postimage files for modified diff entries plus
+ * read-only unchanged repository context files (direct imports and files
+ * referencing modified CSS custom properties or classes).
+ */
+export async function collectRepoContext(diff: string, mode: DiffMode, cwd: string): Promise<RepoContextCollection> {
+  const toplevel = await assertInsideWorkTree(cwd);
+  const pinnedRealToplevel = await realpath(toplevel);
+  const modifiedPaths = parseModifiedPathsFromDiff(diff);
+  const modifiedSet = new Set(modifiedPaths);
+
+  const fullFiles: RepoContextFile[] = [];
+  let fullChars = 0;
+  for (const relPath of modifiedPaths) {
+    if (fullFiles.length >= MAX_FULL_FILES || fullChars >= MAX_FULL_TOTAL_CHARS) {
+      break;
+    }
+    const content = await readFileForDiffMode(toplevel, pinnedRealToplevel, relPath, mode, MAX_FULL_FILE_CHARS);
+    if (content === null || content.trim().length === 0) {
+      continue;
+    }
+    if (fullChars + content.length > MAX_FULL_TOTAL_CHARS) {
+      continue;
+    }
+    fullFiles.push({ path: relPath, content });
+    fullChars += content.length;
+  }
+
+  const { cssVars, cssClasses, relImports } = extractDiffSignals(diff);
+  const fullImportRe = /(?:from\s+['"](\.[^'"]+)['"]|import\s+['"](\.[^'"]+)['"]|@import\s+['"](\.[^'"]+)['"])/g;
+  for (const ff of fullFiles) {
+    for (const m of ff.content.matchAll(fullImportRe)) {
+      const spec = m[1] || m[2] || m[3];
+      if (spec) {
+        const list = relImports.get(ff.path) ?? [];
+        if (!list.includes(spec)) {
+          list.push(spec);
+          relImports.set(ff.path, list);
+        }
+      }
+    }
+  }
+  const contextFiles: RepoContextFile[] = [];
+  const addedContext = new Set<string>();
+  let contextChars = 0;
+
+  // 1. Resolve direct relative imports first.
+  importLoop: for (const [fromPath, specs] of relImports.entries()) {
+    for (const spec of specs) {
+      for (const candidate of resolveImportCandidates(fromPath, spec)) {
+        if (contextFiles.length >= MAX_CONTEXT_FILES || contextChars >= MAX_CONTEXT_TOTAL_CHARS) {
+          break importLoop;
+        }
+        if (modifiedSet.has(candidate) || addedContext.has(candidate)) {
+          continue;
+        }
+        const content = await readFileForDiffMode(toplevel, pinnedRealToplevel, candidate, mode, MAX_CONTEXT_FILE_CHARS);
+        if (content !== null && contextChars + content.length <= MAX_CONTEXT_TOTAL_CHARS) {
+          contextFiles.push({ path: candidate, content });
+          addedContext.add(candidate);
+          contextChars += content.length;
+          break;
+        }
+      }
+    }
+  }
+
+  // 2. Discover unchanged consumers of modified CSS custom properties or classes
+  // within the same source tree(s).
+  if ((cssVars.size > 0 || cssClasses.size > 0) && contextFiles.length < MAX_CONTEXT_FILES) {
+    const searchRoots = new Set<string>();
+    for (const p of modifiedPaths) {
+      const dir = path.posix.dirname(p);
+      if (dir === "." || dir === "") {
+        searchRoots.add(".");
+        continue;
+      }
+      const dirParts = dir.split("/");
+      // Walk up one level from dedicated styles/css subfolders so sibling TS/HTML consumers are found.
+      const last = dirParts[dirParts.length - 1]?.toLowerCase() ?? "";
+      const rootParts =
+        dirParts.length >= 2 && (last === "styles" || last === "style" || last === "css")
+          ? dirParts.slice(0, -1)
+          : dirParts.slice(0, Math.min(dirParts.length, 3));
+      searchRoots.add(rootParts.join("/"));
+    }
+    let trackedOut = "";
+    try {
+      const lsArgs = ["ls-files", "-z", "--", ...Array.from(searchRoots)];
+      trackedOut = await git(lsArgs, toplevel);
+    } catch {
+      trackedOut = "";
+    }
+    const candidates = trackedOut
+      .split("\0")
+      .filter((p) => {
+        if (!p || modifiedSet.has(p) || addedContext.has(p) || isLockfile(p) || isSensitiveContextPath(p)) {
+          return false;
+        }
+        const ext = path.posix.extname(p).toLowerCase();
+        if (!CODE_CONTEXT_EXTENSIONS.has(ext)) {
+          return false;
+        }
+        // Skip test files when looking for runtime CSS/token consumers.
+        const base = path.posix.basename(p).toLowerCase();
+        if (base.includes(".test.") || base.includes(".spec.") || base.endsWith("_test.go")) {
+          return false;
+        }
+        return true;
+      })
+      .slice(0, MAX_SCAN_CANDIDATES);
+
+    const cssVarPatterns = Array.from(cssVars).map(
+      (v) => new RegExp(`var\\(\\s*${escapeRegExp(v)}(?![a-zA-Z0-9_-])`),
+    );
+    const classMatchPatterns = Array.from(cssClasses).map(
+      (cls) => new RegExp(`(?<![a-zA-Z0-9_-])${escapeRegExp(cls)}(?![a-zA-Z0-9_-])`),
+    );
+    const scored: { path: string; content: string; score: number }[] = [];
+    for (const relPath of candidates) {
+      const content = await readFileForDiffMode(toplevel, pinnedRealToplevel, relPath, mode, MAX_CONTEXT_FILE_CHARS);
+      if (content === null) {
+        continue;
+      }
+      let score = 0;
+      for (const vre of cssVarPatterns) {
+        if (vre.test(content)) {
+          score += 5;
+        }
+      }
+      for (const re of classMatchPatterns) {
+        if (re.test(content)) {
+          score += 1;
+        }
+      }
+      if (score > 0) {
+        scored.push({ path: relPath, content, score });
+      }
+    }
+    scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.path.localeCompare(b.path)));
+    for (const entry of scored) {
+      if (contextFiles.length >= MAX_CONTEXT_FILES) {
+        break;
+      }
+      if (contextChars + entry.content.length > MAX_CONTEXT_TOTAL_CHARS) {
+        continue;
+      }
+      contextFiles.push({ path: entry.path, content: entry.content });
+      addedContext.add(entry.path);
+      contextChars += entry.content.length;
+    }
+  }
+
+  return { fullFiles, contextFiles };
+}
+
 export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffCollection> {
   const toplevel = await assertInsideWorkTree(cwd);
+  const pinnedRealToplevel = await realpath(toplevel);
 
   let skippedBinary = 0;
   let skippedLarge = 0;
@@ -381,7 +865,7 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
 
   if (mode.kind === "staged") {
     // git diff --cached works in a repository without commits (compares against the empty tree).
-    diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--cached"], toplevel);
+    diff = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, "--cached"], toplevel);
   } else if (mode.kind === "committed") {
     await assertHeadExists(toplevel);
     if (mode.ref === undefined) {
@@ -392,10 +876,10 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
       if (headLine.split(/\s+/).length < 2) {
         throw new GitError("HEAD has no parent commit; pass a ref: veriforge review --committed <ref>");
       }
-      diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", "HEAD~1", "HEAD"], toplevel);
+      diff = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, "HEAD~1", "HEAD"], toplevel);
     } else {
       await assertRevisionExists(mode.ref, toplevel);
-      diff = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", `${mode.ref}..HEAD`], toplevel);
+      diff = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, `${mode.ref}..HEAD`], toplevel);
     }
   } else {
     const trackedRef = mode.kind === "base" ? mode.ref : "HEAD";
@@ -406,8 +890,8 @@ export async function collectDiff(mode: DiffMode, cwd: string): Promise<DiffColl
     // Trailing "--" separates the revision from paths: without it a ref that
     // also names a checkout path (e.g. --base v1 with a file called v1, or a
     // path named HEAD in default mode) makes git diff exit 128.
-    const tracked = await git(["diff", "--no-color", "--no-ext-diff", "--no-textconv", trackedRef, "--"], toplevel);
-    const untracked = await untrackedDiff(toplevel);
+    const tracked = await git(["-c", "diff.submodule=short", "diff", ...SAFE_DIFF_ARGS, trackedRef, "--"], toplevel);
+    const untracked = await untrackedDiff(toplevel, pinnedRealToplevel);
     diff = tracked + untracked.diff;
     skippedBinary = untracked.skippedBinary;
     skippedLarge = untracked.skippedLarge;

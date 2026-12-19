@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-shared-receiver-field-mutation",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-shared-receiver-field-mutation",
+  "category": "concurrency",
+  "trigger": "Concurrent client calls mutate a shared receiver field without sync.",
+  "guard_missing": "Mutex or atomic sync protecting writes to shared client field.",
+  "root_cause": "Mutating shared client field in request method causes a data race.",
+  "example": "HTTP client updates apiVersion in place concurrently, causing a race.",
+  "fix_example": "Avoid mutating shared receiver state per request or add synchronization.",
+  "trap": "Safe when receiver is never shared or only mutated at init.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fsouza/go-dockerclient",
+    "pr_number": 795,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fsouza (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/fsouza/go-dockerclient/pull/795#discussion_r316512246 at image.go:323.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spawn-in-reload-loop-leaks-tasks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "spawn-in-reload-loop-leaks-tasks",
+  "category": "resource-lifecycle",
+  "trigger": "A background task is spawned inside a reload or reconfigure loop without cancelling prior tasks.",
+  "guard_missing": "No handle or cancellation token stops the previous task before spawning a replacement.",
+  "root_cause": "Spawning a long-lived background task inside a reload loop leaks an uncancelled task on every reload.",
+  "example": "Each config reload spawns a new resolver monitor task while old monitors run forever.",
+  "fix_example": "Spawn the background task once before the reload loop, or cancel the previous task handle before spawning.",
+  "trap": "Not a bug when spawned tasks are short-lived and exit on completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "containers/aardvark-dns",
+    "pr_number": 628,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Luap99 (Apache-2.0); verbatim comment not stored. Source: https://github.com/containers/aardvark-dns/pull/628#discussion_r2329782877 at src/server/serve.rs:181.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

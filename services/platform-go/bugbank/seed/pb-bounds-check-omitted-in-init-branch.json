@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounds-check-omitted-in-init-branch",
+  "bank": "production",
+  "language": "Python",
+  "class": "bounds-check-omitted-in-init-branch",
+  "category": "api-contract",
+  "trigger": "Initial allocation branch runs before capacity check placed only in resize branch",
+  "guard_missing": "Check capacity limit before both initial allocation and resize branches",
+  "root_cause": "Placing the capacity check only in the resize branch lets initial allocation exceed `max_size`.",
+  "example": "if self.buf is None: alloc(n) elif prev + n > self.max: raise ValueError",
+  "fix_example": "Check max_size before both the initial allocation and resize branches.",
+  "trap": "When initial allocation size is guaranteed to be within the maximum limit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ml-explore/mlx-lm",
+    "pr_number": 1920,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ipazarbasi (MIT); verbatim comment not stored. Source: https://github.com/ml-explore/mlx-lm/pull/1920#discussion_r4656782254 at mlx_lm/models/cache.py:407.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

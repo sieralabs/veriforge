@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-classifier-splitter-parser-mismatch-bypasses-readonly",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "classifier-splitter-parser-mismatch-bypasses-readonly",
+  "category": "security",
+  "trigger": "SQL contains identifier-adjacent $$ that splitter treats as dollar-quote but parser does not",
+  "guard_missing": "Classify each split statement individually or split using the same parser",
+  "root_cause": "Classifier parser and executor splitter disagree, letting hidden statements execute.",
+  "example": "SELECT 1 AS a$$ -- $$ ; COMMIT; DELETE... classified as read, executed as 3 statements",
+  "fix_example": "Split statements using the same AST parser locations or classify each split statement individually.",
+  "trap": "Execution splits statements using the exact same AST parser as classification",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytebase/dbhub",
+    "pr_number": 541,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tianzhou (MIT); verbatim comment not stored. Source: https://github.com/bytebase/dbhub/pull/541#discussion_r4652867189 at src/utils/sql-access-policy.ts:112.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

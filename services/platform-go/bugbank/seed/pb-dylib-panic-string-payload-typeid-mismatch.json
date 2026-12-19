@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dylib-panic-string-payload-typeid-mismatch",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dylib-panic-string-payload-typeid-mismatch",
+  "category": "error-handling",
+  "trigger": "Dylib catches a formatted String panic and forwards raw Any payload to host.",
+  "guard_missing": "Dylib converts String panic payloads to a string slice before crossing boundary.",
+  "root_cause": "Dylib forwards a private-std String panic payload whose TypeId differs from the host std String.",
+  "example": "Host panic handler fails to downcast a String panic payload from a dynamically loaded library.",
+  "fix_example": "Convert String panic payloads to a static string slice inside the dylib before forwarding to host.",
+  "trap": "Both host and dylib share the exact same dynamically linked Rust standard library.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hydro-project/hydro",
+    "pr_number": 3258,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/hydro-project/hydro/pull/3258#discussion_r4590106459 at hydro_lang/src/sim/panic_guard.rs:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

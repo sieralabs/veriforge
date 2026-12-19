@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rest-parameter-wrapper-hides-function-arity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "rest-parameter-wrapper-hides-function-arity",
+  "category": "api-contract",
+  "trigger": "Wrapper uses rest parameters (...args) around callback whose .length is inspected by downstream code",
+  "guard_missing": "Preserve explicit parameter count on wrapper instead of using rest parameters",
+  "root_cause": "Rest parameter wrapper sets Function.length to zero, breaking downstream arity checks on callback.",
+  "example": "Wrapping fn(node) in (...args) => fn(...args) sets length to 0, breaking fn.length > 0 checks",
+  "fix_example": "const wrapped = (arg?: Arg) => fn?.(arg) preserving explicit parameter arity.",
+  "trap": "Not a bug when no caller or library inspects Function.length on the wrapper",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdv-next/antdv-next",
+    "pr_number": 1123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yanyubot (MIT); verbatim comment not stored. Source: https://github.com/antdv-next/antdv-next/pull/1123#discussion_r4615396436 at packages/antdv-next/src/config-provider/context.ts:726.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

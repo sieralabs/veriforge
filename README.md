@@ -453,20 +453,24 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 - **Source scanning is heuristic.** `/v1/scan` is a line-oriented pattern
   check, not a dataflow analysis: it can miss flows it does not model and
   can over-report. An empty scan result is not proof that a path is safe.
-- **Production bug-bank retrieval uses deterministic hashed n-gram embeddings
-  in v1 and ships with a small embedded seed.** Setting
-  `VERIFORGE_BUGBANK_ENABLED=true` enables pre-model retrieval over compressed
-  production entries (`class` / `trigger` / `guard-missing` / `example` /
-  `trap`, ~60–90 tokens each, capped at 5 entries / ~450 tokens; offline
-  provenance is never sent in prompts). The binary/local default remains opt-in
-  `false`, while `docker-compose.staging.yml` enables it by default
-  (overridable to `false`). When enabled, the platform merges a small embedded
-  reviewed seed shipped in the binary (2 adjudicated Markdown entries) with any
-  optional on-disk entries under `<VERIFORGE_EVAL_DATASET_DIR>/production/`
-  (on-disk entries win on ID collision). The v1 local embedder
-  (`HashedNGramEmbedder`) computes deterministic L2-normalized 384-dim signed
-  hashed n-gram TF vectors behind the `Embedder` interface — it is **not** a
-  neural embedding model and requires no paid API or model download.
+- **Production bug-bank retrieval combines 0G neural embeddings + zero-cost
+  IDF-BM25 Hybrid RRF with automatic fail-open to local deterministic hashed
+  n-grams.** Setting `VERIFORGE_BUGBANK_ENABLED=true` enables pre-model
+  retrieval over compressed production entries (`class` / `trigger` /
+  `guard-missing` / `example` / `trap`, ~60–90 tokens each; curated entries also
+  carry `category` / `root_cause` / `fix_example`, capped at 5 entries / ~750
+  tokens; offline provenance is never sent in prompts). The binary/local default
+  remains opt-in `false`, while `docker-compose.staging.yml` enables it by
+  default (overridable to `false`). When enabled, the platform merges an
+  embedded reviewed seed shipped in the binary (6,194 entries: 2 adjudicated
+  Markdown + 6,133 promoted public PR-review patterns + 59 adjudicated
+  bug-report patterns) with any optional on-disk entries under
+  `<VERIFORGE_EVAL_DATASET_DIR>/production/` (on-disk entries win on ID
+  collision). Production runs 0G `qwen3-embedding-8b` (4096-dim) paired with
+  in-process IDF-BM25 Hybrid RRF reranking (`<1ms`, `$0` marginal cost,
+  `source=0g-embed+hybrid`) and automatically fails open to the local
+  deterministic 384-dim `HashedNGramEmbedder` whenever external embedding is
+  disabled, errors, times out, or reaches the monthly list-price budget cap.
   Measurement/held-out fixtures are strictly excluded at both load and
   retrieval time.
 - **Defaults favor local safety over durability.** Lifecycle state is
@@ -490,6 +494,7 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 - [Ops staging hardening](docs/ops-staging-hardening.md)
 - [Security gateway README](services/security-rust/README.md)
 - [Eval CLI README](services/platform-go/eval/README.md)
+- [Evaluation results](https://veriforge.sieralabs.com/eval) — dated snapshot measurements (first-catch recall, held-out replay, round 4 fixture sets), rendered from 
 
 ## License
 

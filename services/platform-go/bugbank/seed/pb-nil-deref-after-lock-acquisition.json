@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-deref-after-lock-acquisition",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-deref-after-lock-acquisition",
+  "category": "concurrency",
+  "trigger": "Dereferencing a shared field after acquiring a lock when another goroutine can clear it",
+  "guard_missing": "Check whether the shared field is nil after acquiring the mutex",
+  "root_cause": "Another goroutine can clear the shared field while waiting for the lock, causing nil dereference.",
+  "example": "s.mu.RLock(); opts := s.rep.ClientOptions() panics if SetRepository(nil) ran while waiting",
+  "fix_example": "mu.RLock(); defer mu.RUnlock(); if field == nil { return nil }; field.Method()",
+  "trap": "Not a bug if the field is guaranteed non-nil for the object's lifetime",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kopia/kopia",
+    "pr_number": 5889,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kopia/kopia/pull/5889#discussion_r4750199094 at internal/server/server.go:1098.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

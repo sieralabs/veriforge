@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fast-path-leaks-partial-cache-results",
+  "bank": "production",
+  "language": "Python",
+  "class": "fast-path-leaks-partial-cache-results",
+  "category": "data-integrity",
+  "trigger": "A fast-path cache loop populates a result map before failing completeness and falling through",
+  "guard_missing": "Reset the result map when the fast-path completeness check fails before entering the fallback",
+  "root_cause": "Fast-path cache loop populates the result map before failing completeness, leaking partial entries into",
+  "example": "Cache lookup finds 2 of 3 font weights, breaks, and carries partial entries into",
+  "fix_example": "Reset result = {} when all_cached is false before entering the fallback download path.",
+  "trap": "The fallback path is intentionally designed to reuse partial cache hits and only fetch missing",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "originalankur/maptoposter",
+    "pr_number": 207,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/originalankur/maptoposter/pull/207#discussion_r2887364335 at font_management.py:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

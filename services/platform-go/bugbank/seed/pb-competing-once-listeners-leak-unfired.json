@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-competing-once-listeners-leak-unfired",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "competing-once-listeners-leak-unfired",
+  "category": "resource-lifecycle",
+  "trigger": "Promise attaches once() listeners for success and error events without mutual cleanup",
+  "guard_missing": "Remove the opposing listener when either event fires or use events.once()",
+  "root_cause": "Attaching once listeners for mutually exclusive events without removing the other leaves the unfired listener attached.",
+  "example": "new Promise((res, rej) => { emitter.once('connect', res); emitter.once('error', rej); })",
+  "fix_example": "Use events.once(emitter, event) or call off() on the opposing listener inside each handler.",
+  "trap": "When the emitter is short-lived and garbage-collected immediately after the event",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sidorares/node-mysql2",
+    "pr_number": 4178,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sidorares/node-mysql2/pull/4178#discussion_r2933851825 at lib/base/connection.js:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

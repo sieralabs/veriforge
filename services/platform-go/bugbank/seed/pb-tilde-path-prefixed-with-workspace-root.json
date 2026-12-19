@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tilde-path-prefixed-with-workspace-root",
+  "bank": "production",
+  "language": "Rust",
+  "class": "tilde-path-prefixed-with-workspace-root",
+  "category": "security",
+  "trigger": "Path containment guard prepends workspace directory to any path without a leading slash.",
+  "guard_missing": "Reject or expand tilde-prefixed paths before prepending the workspace root.",
+  "root_cause": "Prepending workspace root to non-slash paths turns tilde paths into workspace paths, bypassing containment.",
+  "example": "Prepending /work/ to ~/config/auth.json produces /work/~/config/auth.json, bypassing home-directory checks.",
+  "fix_example": "Reject or expand tilde-prefixed paths before prepending workspace root in the path containment check.",
+  "trap": "Tilde paths are explicitly rejected or expanded before the prefix check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BridgLabs/opencodereview",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bpinheiroms (NOASSERTION); verbatim comment not stored. Source: https://github.com/BridgLabs/opencodereview/pull/113#discussion_r4604474011 at backend/src/sandbox/runner.rs:871.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

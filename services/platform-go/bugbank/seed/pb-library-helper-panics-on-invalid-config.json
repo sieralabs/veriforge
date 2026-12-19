@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-library-helper-panics-on-invalid-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "library-helper-panics-on-invalid-config",
+  "category": "error-handling",
+  "trigger": "A library configuration helper calls panic when endpoint or config validation fails.",
+  "guard_missing": "Return an error from the helper instead of panicking on invalid user configuration.",
+  "root_cause": "A library configuration helper panics instead of returning an error when endpoint validation fails.",
+  "example": "A helper panics on mixed URL schemes from environment config, crashing the caller process.",
+  "fix_example": "func NewConfig(ep Endpoint) (Config, error) { if err := validate(ep); err != nil { return nil, err } }",
+  "trap": "Not a bug when the helper is a documented Must-style constructor intended to panic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "arangodb/go-driver",
+    "pr_number": 747,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/arangodb/go-driver/pull/747#discussion_r3142495519 at v2/connection/connection_configuration.go:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

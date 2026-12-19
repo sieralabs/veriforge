@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mut-ptr-field-breaks-smart-pointer-variance",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mut-ptr-field-breaks-smart-pointer-variance",
+  "category": "api-contract",
+  "trigger": "Owned smart pointer stores *mut T instead of NonNull<T> or *const T",
+  "guard_missing": "Use NonNull<T> for covariance and null-pointer niche optimization",
+  "root_cause": "Storing *mut T instead of NonNull<T> makes an owned smart pointer invariant and disables niche optimization.",
+  "example": "A custom Box<T> struct holds ptr: *mut T, making it invariant in T and disabling Option<Box<T>> niche optimization.",
+  "fix_example": "Store ptr: NonNull<T> (with PhantomData<T> if needed) for covariance and Option niche optimization.",
+  "trap": "Interior mutability types like UnsafeCell intentionally require invariance over T",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tokio-rs/loom",
+    "pr_number": 141,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Darksonn (MIT); verbatim comment not stored. Source: https://github.com/tokio-rs/loom/pull/141#discussion_r443036970 at src/boxed.rs:15.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-silent-seek-failure-returns-wrong-bytes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "silent-seek-failure-returns-wrong-bytes",
+  "category": "error-handling",
+  "trigger": "seek on a non-seekable backing stream silently ignored instead of failing",
+  "guard_missing": "no error or seekability check when requested offset differs from consumed position",
+  "root_cause": "Seeking a non-seekable stream is silently ignored, returning bytes from the wrong offset.",
+  "example": "file.slice(100) on a pipe-backed descriptor returns the first bytes of the file",
+  "fix_example": "if (!stream.seekable || pos !== offset) throw new Error(\"seek failed\")",
+  "trap": "when all backing handles are guaranteed seekable by construction",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "expo/expo",
+    "pr_number": 53082,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by expo-bot (MIT); verbatim comment not stored. Source: https://github.com/expo/expo/pull/53082#discussion_r4950285474 at packages/expo-file-system/src/FileHandle.ts:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-map-leaks-nonterminal-failure-entries",
+  "bank": "production",
+  "language": "Go",
+  "class": "state-map-leaks-nonterminal-failure-entries",
+  "category": "resource-lifecycle",
+  "trigger": "Operation ends in unretryable failure or is abandoned before normal termination.",
+  "guard_missing": "Evict unretryable failure states and add TTL or bounded eviction.",
+  "root_cause": "State map only deletes normal terminal states, leaking unretryable failures and abandoned entries.",
+  "example": "Transaction map only deletes committed or rolled-back entries, leaking unretryable failures forever.",
+  "fix_example": "Evict unretryable terminal states immediately and add TTL or bounded eviction for idle entries.",
+  "trap": "Entries are bounded by a fixed-size cache or cleaned by a sweeper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/incubator-seata-go",
+    "pr_number": 1148,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CAICAIIs (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/incubator-seata-go/pull/1148#discussion_r4855398319 at pkg/datasource/sql/db.go:435.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

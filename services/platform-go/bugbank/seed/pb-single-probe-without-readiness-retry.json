@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-probe-without-readiness-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-probe-without-readiness-retry",
+  "category": "concurrency",
+  "trigger": "Service restart returns before listening socket is bound",
+  "guard_missing": "Bounded readiness retry loop respecting shutdown",
+  "root_cause": "Probing immediately after daemon restart aborts setup on transient connection refusal before the socket binds.",
+  "example": "Probing localhost:53 once immediately after restarting a daemon aborts setup on transient ECONNREFUSED.",
+  "fix_example": "Add a bounded readiness retry loop that respects shutdown before failing setup.",
+  "trap": "Service readiness is already awaited before calling probe",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nextdns/nextdns",
+    "pr_number": 1138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nextdns/nextdns/pull/1138#discussion_r4365070746 at router/openwrt/relay_address.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

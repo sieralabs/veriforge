@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-char-length-cap-exceeds-byte-column",
+  "bank": "production",
+  "language": "Python",
+  "class": "char-length-cap-exceeds-byte-column",
+  "category": "api-contract",
+  "trigger": "Non-ASCII string passes character-count validation but exceeds database byte-length column",
+  "guard_missing": "Validate or truncate against UTF-8 byte length when storage uses byte semantics",
+  "root_cause": "Character-count validation passes multi-byte UTF-8 strings that exceed database columns sized in bytes.",
+  "example": "len(text) <= 512 passes in Python but fails insert into VARCHAR2(512 BYTE)",
+  "fix_example": "if len(text.encode(\"utf-8\")) > max_bytes: drop_or_truncate(text)",
+  "trap": "Safe when database column uses character semantics or input is ASCII-only",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hindsightai/hindsight",
+    "pr_number": 4646,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ebarkhordar (MIT); verbatim comment not stored. Source: https://github.com/hindsightai/hindsight/pull/4646#discussion_r4080805234 at hindsight-api-slim/hindsight_api/engine/retain/link_utils.py:333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

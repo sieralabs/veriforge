@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-error-from-fallible-cache-init",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-error-from-fallible-cache-init",
+  "category": "error-handling",
+  "trigger": "A fallible cache-warming call discards its returned error without logging or exiting.",
+  "guard_missing": "No error check handles failures from compiling or initializing the cached value.",
+  "root_cause": "Calling a fallible cache-warming function without checking its returned error hides compilation failures until later.",
+  "example": "Calling CachedExcludesAsRegexp() ignores its error, letting invalid regexes panic or fail later.",
+  "fix_example": "Check the returned error from cache initialization, log it, and exit on failure.",
+  "trap": "Not a bug when the function is infallible or errors are intentionally ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "editorconfig-checker/editorconfig-checker",
+    "pr_number": 488,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ccoVeille (MIT); verbatim comment not stored. Source: https://github.com/editorconfig-checker/editorconfig-checker/pull/488#discussion_r2311912094 at cmd/editorconfig-checker/main.go:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-silent-reconnect-loses-active-transaction-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "silent-reconnect-loses-active-transaction-state",
+  "category": "data-integrity",
+  "trigger": "A proxy drops and reconnects the backend connection after a mid-transaction query error.",
+  "guard_missing": "Retain the connection on SQL errors or abort the downstream session.",
+  "root_cause": "Dropping the connection on SQL errors causes reconnects without replaying transaction or session state.",
+  "example": "Reconnecting pooled backend after SQL error inside BEGIN runs next UPDATE in autocommit.",
+  "fix_example": "Retain connection on recoverable SQL errors, or close downstream session when unreplayable state exists.",
+  "trap": "Session is stateless with no active transaction, temporary tables, or session variables.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trickstercache/trickster",
+    "pr_number": 1109,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by houyuwushang (Apache-2.0); verbatim comment not stored. Source: https://github.com/trickstercache/trickster/pull/1109#discussion_r3827867300 at pkg/backends/mysql/protocol.go:969.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

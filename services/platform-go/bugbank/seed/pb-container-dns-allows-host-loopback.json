@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-container-dns-allows-host-loopback",
+  "bank": "production",
+  "language": "Go",
+  "class": "container-dns-allows-host-loopback",
+  "category": "api-contract",
+  "trigger": "A container DNS validator accepts host loopback IPs other than the embedded DNS address",
+  "guard_missing": "Rejecting IsLoopback() addresses except the container runtime embedded DNS IP",
+  "root_cause": "Container DNS validator accepts host loopback IPs other than the embedded DNS address, breaking container DNS.",
+  "example": "Configuring 127.0.0.53 as a container resolver routes DNS to the container own loopback",
+  "fix_example": "Reject ip.IsLoopback() unless the address equals the container runtime embedded DNS IP.",
+  "trap": "Not a bug when the resolver runs inside the same network namespace as the host.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eclipse-enclave/enclave",
+    "pr_number": 249,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by EclipseSourceAI (MIT); verbatim comment not stored. Source: https://github.com/eclipse-enclave/enclave/pull/249#discussion_r4755147105 at internal/network/resolver.go:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

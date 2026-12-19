@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-postgrest-filter-ignores-escapes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unquoted-postgrest-filter-ignores-escapes",
+  "category": "api-contract",
+  "trigger": "Commas or parens in PostgREST .or() filter are backslash-escaped without quotes.",
+  "guard_missing": "Wrap filter value in double quotes and escape backslashes and quotes.",
+  "root_cause": "PostgREST only honors backslash escapes inside double-quoted filter strings.",
+  "example": "Escaping Smith, John as Smith\\, John without quotes still splits into two terms.",
+  "fix_example": "Wrap the filter value in double quotes and escape internal backslashes and quotes.",
+  "trap": "Filter value is already wrapped in double quotes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NateBJones-Projects/OB1",
+    "pr_number": 411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alanshurafa (NOASSERTION); verbatim comment not stored. Source: https://github.com/NateBJones-Projects/OB1/pull/411#discussion_r4924763770 at extensions/professional-crm/index.ts:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

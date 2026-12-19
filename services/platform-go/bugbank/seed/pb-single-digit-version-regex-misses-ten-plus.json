@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-digit-version-regex-misses-ten-plus",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-digit-version-regex-misses-ten-plus",
+  "category": "api-contract",
+  "trigger": "Version check regex uses single-digit character class for minor version >= 10",
+  "guard_missing": "Regex does not match multi-digit minor versions",
+  "root_cause": "Character class [3-9] in version regex only matches single-digit minor versions, missing normalized versions like 510 (5.10+).",
+  "example": "Matching /^v-5[3-9]/ against normalized v-510 fails to match versions 5.10 and above.",
+  "fix_example": "/^glm-(?:5[3-9]|5\\d{2,}|[6-9]\\d*)/ to match multi-digit minor and higher major versions.",
+  "trap": "Model or version scheme strictly caps minor versions at 9.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alibaba/page-agent",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/alibaba/page-agent/pull/713#discussion_r3941964169 at packages/llms/src/utils.ts:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signal-combinator-strips-passthrough-marker",
+  "bank": "production",
+  "language": "Rust",
+  "class": "signal-combinator-strips-passthrough-marker",
+  "category": "concurrency",
+  "trigger": "Wrapping an incoming request signal in AbortSignal.any strips its ignore-for-subrequests flag",
+  "guard_missing": "Exclude the request signal from AbortSignal.any unless passthrough is enabled",
+  "root_cause": "Wrapping an incoming request signal in AbortSignal.any strips its ignore-for-subrequests flag, causing unintended",
+  "example": "Background subrequest aborts on client disconnect because AbortSignal.any bypassed the passthrough gate.",
+  "fix_example": "Omit the request signal from AbortSignal.any unless passthrough is enabled; rely on future",
+  "trap": "Subrequest cancellation on client disconnect is explicitly desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/workers-rs",
+    "pr_number": 1126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rosalbito (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloudflare/workers-rs/pull/1126#discussion_r4532832711 at worker/src/global.rs:48.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-string-check-aborts-header-list",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "strict-string-check-aborts-header-list",
+  "category": "api-contract",
+  "trigger": "A raw header list contains a valid numeric or array value alongside strings.",
+  "guard_missing": "Allow valid non-string header values instead of rejecting the entire header list.",
+  "root_cause": "Rejecting any non-string header value aborts the entire raw header list on valid numbers or arrays.",
+  "example": "Rejecting non-string entries drops all headers when Content-Length is numeric.",
+  "fix_example": "Accept string, number, or string[] header values, or skip unsupported entries instead of returning undefined.",
+  "trap": "The protocol or API strictly forbids non-string header values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-telemetry/opentelemetry-js",
+    "pr_number": 7416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-telemetry/opentelemetry-js/pull/7416#discussion_r4901425537 at experimental/packages/opentelemetry-instrumentation-http/src/utils.ts:449.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

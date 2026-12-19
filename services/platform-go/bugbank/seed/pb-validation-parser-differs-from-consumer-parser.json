@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-parser-differs-from-consumer-parser",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "validation-parser-differs-from-consumer-parser",
+  "category": "api-contract",
+  "trigger": "Input validation uses one parser while downstream processing uses a different parser.",
+  "guard_missing": "Validate limits using the exact same parser that downstream processing invokes.",
+  "root_cause": "Validation uses commentParser while downstream image fetching uses a richer parser, letting crafted inputs bypass limits.",
+  "example": "Crafted Markdown hides image links in a code span for validation but exposes them downstream.",
+  "fix_example": "Validate image count using the exact same parser that downstream processing invokes.",
+  "trap": "Validation and downstream processing share the exact same parser instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "outline/outline",
+    "pr_number": 15017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/outline/outline/pull/15017#discussion_r4914272651 at server/routes/api/comments/schema.ts:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

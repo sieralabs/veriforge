@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decimal-sum-wraps-64bit-overflow",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "decimal-sum-wraps-64bit-overflow",
+  "category": "data-integrity",
+  "trigger": "Decimal sum accumulator uses 64-bit integer that wraps on overflow",
+  "guard_missing": "Check for overflow or use wider precision for decimal sums",
+  "root_cause": "Summing large decimals in a 64-bit integer accumulator wraps silently on overflow into a negative value.",
+  "example": "Summing ten 18-digit decimals wraps 64-bit accumulator to a negative number.",
+  "fix_example": "sum = checkedAdd64(sum, val); // or use BigInt / 128-bit accumulator",
+  "trap": "Inputs are bounded such that sum cannot exceed 64 bits",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Effect-TS/effect",
+    "pr_number": 10641,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by effect-bot (MIT); verbatim comment not stored. Source: https://github.com/Effect-TS/effect/pull/10641#discussion_r4574989688 at packages/effect/src/dataframe/internal/aggregate.ts:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

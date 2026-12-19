@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-breaks-constant-time-guarantee",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-breaks-constant-time-guarantee",
+  "category": "security",
+  "trigger": "A function returning a constant-time choice exits early on an input-dependent condition.",
+  "guard_missing": "Compute all branches in constant time and combine results without early returns.",
+  "root_cause": "Input-dependent early return leaks timing information in a function returning a constant-time Choice.",
+  "example": "A cryptographic check returns Choice(0) early when an intermediate point equals the input.",
+  "fix_example": "Remove the early return and compute all branches in constant time before combining results.",
+  "trap": "Not a bug if the early-exit condition depends only on public non-secret parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zkcrypto/bls12_381",
+    "pr_number": 83,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by str4d (Apache-2.0); verbatim comment not stored. Source: https://github.com/zkcrypto/bls12_381/pull/83#discussion_r845022199 at src/g1.rs:413.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

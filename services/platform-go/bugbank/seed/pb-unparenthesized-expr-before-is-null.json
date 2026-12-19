@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unparenthesized-expr-before-is-null",
+  "bank": "production",
+  "language": "Python",
+  "class": "unparenthesized-expr-before-is-null",
+  "category": "api-contract",
+  "trigger": "A compound boolean expression such as x OR y is interpolated before IS NULL",
+  "guard_missing": "No parenthesization check on the rendered subexpression when it requires grouping",
+  "root_cause": "Appending IS NULL to an unparenthesized compound SQL expression alters operator precedence, testing only the trailing operand.",
+  "example": "Interpolating x OR y into f\"{expr} IS NULL\" evaluates as x OR (y IS NULL) due to precedence",
+  "fix_example": "Wrap compound subexpressions in parentheses before appending IS NULL.",
+  "trap": "Safe when the subexpression is a simple column reference or already wrapped in parentheses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dbt-labs/metricflow",
+    "pr_number": 2150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/dbt-labs/metricflow/pull/2150#discussion_r4424514316 at metricflow/sql/render/expr_renderer.py:499.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-import-catches-only-importerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-import-catches-only-importerror",
+  "category": "error-handling",
+  "trigger": "Optional C/binary extension fails to load with OSError or RuntimeError due to ABI/shared-lib",
+  "guard_missing": "Catch (ImportError, OSError, RuntimeError) when falling back from optional native extensions",
+  "root_cause": "Catching only ImportError for optional binary extensions crashes on OSError or RuntimeError from",
+  "example": "try: from fastcluster import linkage; except ImportError: fallback() crashes if wheel has ABI",
+  "fix_example": "try: from opt_ext import fn except (ImportError, OSError, RuntimeError): from fallback import fn",
+  "trap": "The imported module is pure Python with no native shared library dependencies",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/sentence-transformers",
+    "pr_number": 3941,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/sentence-transformers/pull/3941#discussion_r3922192074 at sentence_transformers/multi_vector_encoder/modules/token_pooling.py:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

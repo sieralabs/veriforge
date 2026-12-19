@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-read-before-normalization-populates-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "map-read-before-normalization-populates-value",
+  "category": "data-integrity",
+  "trigger": "Code reads a map key before later normalization populates or validates it.",
+  "guard_missing": "Normalize and validate map entries before constructing downstream option structs.",
+  "root_cause": "Options struct reads a map key before the normalization call populates or validates that key.",
+  "example": "Options struct reads userDataVariables[\"TIMEOUT\"] before the normalization call runs.",
+  "fix_example": "normalizeVariables(userDataVariables); opts := Options{MaxTime: userDataVariables[\"TIMEOUT\"]}",
+  "trap": "Key is already normalized by the caller before entering the function.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openshift/osd-network-verifier",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshbranham (Apache-2.0); verbatim comment not stored. Source: https://github.com/openshift/osd-network-verifier/pull/313#discussion_r2127259676 at pkg/probes/curl/curl_json.go:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

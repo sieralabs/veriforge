@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-template-context-leaks-sensitive-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "template-context-leaks-sensitive-fields",
+  "category": "security",
+  "trigger": "User-controlled template string is evaluated against a full database user object.",
+  "guard_missing": "No allowlist projection strips secret fields before passing object to template.",
+  "root_cause": "Passing the full user object to template interpolation lets user templates expose secrets like totpSecret.",
+  "example": "Passing req.user to parseString lets templates interpolate secret fields like totpSecret.",
+  "fix_example": "Project the user object to an explicit allowlist of safe public fields before template interpolation.",
+  "trap": "Not a bug when the object is already projected to safe public fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "diced/zipline",
+    "pr_number": 1027,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/diced/zipline/pull/1027#discussion_r2996250258 at src/lib/uploader/formatFileName.ts:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

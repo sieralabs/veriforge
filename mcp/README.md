@@ -48,6 +48,7 @@ node mcp/bin/veriforge-mcp.js
 | `veriforge_review_pull_request` | Submit a public GitHub PR URL and return the open review result |
 | `veriforge_review_diff` | Submit unified diff text and return the open review result |
 | `veriforge_get_review` | Poll an `open-*` job while it is queued or running |
+| `veriforge_report_bug` | Submit a bug report (`missed-bug`, `false-positive`, `product-bug`, or `other`) without an API key |
 
 Review submission accepts `mode` (`review`, `security`, or `qa`), `wait`, and
 `wait_seconds`. Submissions default to `wait: false` so agents receive a job ID
@@ -55,6 +56,11 @@ for explicit polling; set `wait: true` only in runtimes with a longer tool
 deadline. Open-review recording lets polling return terminal recorded results
 after the platform's short in-memory lifecycle entry has been evicted, subject
 to the recording retention budget.
+
+`veriforge_report_bug` accepts required `title` and `description`, plus optional
+`category` (`missed-bug`, `false-positive`, `product-bug`, or `other`, default
+`other`), `review_id`, `repo`, `url`, and `contact`, and returns the stored
+report `id` and `status: "received"` as JSON.
 
 ## Deployment note
 

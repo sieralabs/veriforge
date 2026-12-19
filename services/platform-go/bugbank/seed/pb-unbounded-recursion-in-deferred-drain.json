@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-recursion-in-deferred-drain",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-recursion-in-deferred-drain",
+  "category": "resource-lifecycle",
+  "trigger": "Draining deferred-cleanup queue drops items whose destructors re-enter the drain function.",
+  "guard_missing": "Add a thread-local reentrancy guard to prevent nested drain calls.",
+  "root_cause": "Draining deferred-cleanup queue drops items whose destructors re-enter drain, causing unbounded recursion.",
+  "example": "Dropping queued task invokes cancel cleanup which calls run_deferred_cancels recursively.",
+  "fix_example": "Guard drain loop with a thread-local reentrancy flag so nested calls return immediately.",
+  "trap": "Destructors cannot trigger re-entrant drain calls or queue size is strictly bounded.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "csm/clojurust",
+    "pr_number": 440,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by csm (NOASSERTION); verbatim comment not stored. Source: https://github.com/csm/clojurust/pull/440#discussion_r4436418263 at crates/cljrs-async/src/fiber.rs:570.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

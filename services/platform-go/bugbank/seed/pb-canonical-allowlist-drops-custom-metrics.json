@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-canonical-allowlist-drops-custom-metrics",
+  "bank": "production",
+  "language": "Python",
+  "class": "canonical-allowlist-drops-custom-metrics",
+  "category": "data-integrity",
+  "trigger": "Telemetry payload filtered against canonical metric keys before logging",
+  "guard_missing": "Preserve non-canonical user keys instead of dropping them",
+  "root_cause": "Filtering telemetry payload by canonical metric keys silently drops custom user-provided metrics from external logger.",
+  "example": "Filtering metrics dict by canonical keys drops custom user-provided metrics from external logger",
+  "fix_example": "Forward all metric keys in payload; use canonical keys only for dashboard/axis configuration.",
+  "trap": "Intentional strict schema where only canonical keys are permitted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenPipe/ART",
+    "pr_number": 758,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bradhilton (Apache-2.0); verbatim comment not stored. Source: https://github.com/OpenPipe/ART/pull/758#discussion_r3590456612 at src/art/model.py:1030.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

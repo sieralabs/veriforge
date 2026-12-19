@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchanged-cursor-infinite-drain-loop",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchanged-cursor-infinite-drain-loop",
+  "category": "concurrency",
+  "trigger": "A backlog drain loop re-enqueues work when the cursor did not advance.",
+  "guard_missing": "Stop scheduling follow-up rounds when `cursorAfter` equals `cursorBefore`.",
+  "root_cause": "Backlog classification keeps hasMore true when cursorAfter equals cursorBefore, re-enqueuing the drain timer infinitely.",
+  "example": "A batch classifier returns `hasMore: true` whenever rows remain, even if the cursor stalled.",
+  "fix_example": "Clear hasMore or cap retries when cursorAfter equals cursorBefore after a drain round.",
+  "trap": "The loop caps retries or guarantees the cursor strictly advances on every non-empty batch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TencentCloud/TencentDB-Agent-Memory",
+    "pr_number": 2089,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by noxlys (NOASSERTION); verbatim comment not stored. Source: https://github.com/TencentCloud/TencentDB-Agent-Memory/pull/2089#discussion_r4895082404 at MemoryCore/src/utils/l1-backlog.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

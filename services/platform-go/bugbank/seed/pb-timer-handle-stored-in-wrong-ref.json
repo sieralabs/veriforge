@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-handle-stored-in-wrong-ref",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "timer-handle-stored-in-wrong-ref",
+  "category": "resource-lifecycle",
+  "trigger": "Cancelling a two-stage timer when the initial timeout handle was saved to the interval",
+  "guard_missing": "Store each timer handle in the matching ref that the cleanup routine clears",
+  "root_cause": "Saving setTimeout handle into intervalRef while cleanup clears initialRef leaves the initial timer uncancelled.",
+  "example": "Start stores `setTimeout` in `intervalRef`, while stop only calls `clearTimeout(initialRef.current)`.",
+  "fix_example": "initialRef.current = setTimeout(() => { intervalRef.current = setInterval(fn, delay); }, initialDelay);",
+  "trap": "Not a bug if cleanup clears both refs with clearTimeout and clearInterval.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Avaiga/taipy",
+    "pr_number": 2836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/Avaiga/taipy/pull/2836#discussion_r2971377031 at frontend/taipy-gui/src/components/Taipy/Button.tsx:69.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

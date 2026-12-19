@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-glob-validator-allows-backtracking-extglob",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "glob-validator-allows-backtracking-extglob",
+  "category": "security",
+  "trigger": "Untrusted glob pattern with overlapping extglob quantifiers is passed to synchronous matcher",
+  "guard_missing": "Rejecting nested or overlapping extglob groups in pattern validator",
+  "root_cause": "isSafeGlobPattern only bounds length and brace count, allowing nested extglobs like +(a|aa)b to trigger catastrophic backtracking.",
+  "example": "Validator only bounds length and brace count, allowing +(a|aa)b to freeze matcher",
+  "fix_example": "Reject repeated or nested extglob groups in isSafeGlobPattern, or use a linear-time glob matcher.",
+  "trap": "Matcher uses linear-time NFA engine immune to backtracking",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mongodb-js/vscode",
+    "pr_number": 1383,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mongodb-js/vscode/pull/1383#discussion_r4515716866 at src/utils/playground.ts:13.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

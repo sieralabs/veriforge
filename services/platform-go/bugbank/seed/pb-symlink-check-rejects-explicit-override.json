@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-check-rejects-explicit-override",
+  "bank": "production",
+  "language": "Rust",
+  "class": "symlink-check-rejects-explicit-override",
+  "category": "api-contract",
+  "trigger": "A caller-selected executable override path is a symlink, such as a package-manager",
+  "guard_missing": "Symlink restriction is not scoped to managed inventory paths, rejecting explicit user",
+  "root_cause": "Global `is_symlink()` check rejects explicit user-configured executable overrides that use package-manager shims",
+  "example": "A binary validator rejects all symlinks even when validating an explicit `RUNTIME_BIN`",
+  "fix_example": "Scope the no-symlink check to managed inventory paths; validate explicit overrides as",
+  "trap": "Symlinks are intentionally forbidden for all paths including explicit overrides for security.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unicity-aos/aos-ce",
+    "pr_number": 260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by joshuajbouw (Apache-2.0); verbatim comment not stored. Source: https://github.com/unicity-aos/aos-ce/pull/260#discussion_r4511566199 at crates/unicity-aos-bootstrap/src/lib.rs:636.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

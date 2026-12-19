@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-header-value-panics-in-handler",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-header-value-panics-in-handler",
+  "category": "error-handling",
+  "trigger": "HTTP route handler formats request-derived strings into header value and calls unwrap.",
+  "guard_missing": "Return HTTP error response instead of panicking on invalid header bytes.",
+  "root_cause": "Route handler formats request-derived parameters into header value and panics via unwrap on invalid bytes.",
+  "example": "Download endpoint builds ETag from name and version and unwraps HeaderValue::from_str.",
+  "fix_example": "Map header construction errors to an HTTP error response instead of calling unwrap.",
+  "trap": "Input strings are static ASCII constants or pre-validated against HTTP header rules.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kellnr/kellnr",
+    "pr_number": 1093,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by secana (Apache-2.0); verbatim comment not stored. Source: https://github.com/kellnr/kellnr/pull/1093#discussion_r2837608042 at crates/registry/src/cratesio_api.rs:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-pruning-mutates-if-condition",
+  "bank": "production",
+  "language": "Go",
+  "class": "schema-pruning-mutates-if-condition",
+  "category": "api-contract",
+  "trigger": "Schema pruning removes readOnly required fields inside an `if` condition block.",
+  "guard_missing": "Preserve required constraints inside conditional `if` blocks just like `not` blocks.",
+  "root_cause": "Pruning `required` fields inside `if` condition broadens condition, falsely triggering `then` assertions.",
+  "example": "Pruning `required` inside `if` makes condition match empty object, falsely triggering `then` branch.",
+  "fix_example": "Skip pruning `required` constraints inside `if` blocks, matching `not` block handling.",
+  "trap": "`if` block is never pruned or only assertion keywords are pruned.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pb33f/libopenapi-validator",
+    "pr_number": 343,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by daveshanley (MIT); verbatim comment not stored. Source: https://github.com/pb33f/libopenapi-validator/pull/343#discussion_r4588310475 at schema_validation/example_schema.go:264.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-semver-constraint-scan-misses-x-wildcard",
+  "bank": "production",
+  "language": "Go",
+  "class": "semver-constraint-scan-misses-x-wildcard",
+  "category": "api-contract",
+  "trigger": "checking if a version string is a semver constraint using punctuation characters only",
+  "guard_missing": "parse with semver constraint parser or detect x/X wildcard segments",
+  "root_cause": "Scanning only punctuation characters misses x/X semver wildcards, misclassifying range constraints like 1.x as exact versions.",
+  "example": "versionConstraintChars = \"=><!|~^ ,*\" treats \"1.x\" as an exact version",
+  "fix_example": "Parse with semver.NewConstraint or check for x/X wildcard segments instead of scanning only punctuation characters.",
+  "trap": "version format only supports comparator operators and not x-ranges",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "helmfile/helmfile",
+    "pr_number": 2768,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/helmfile/helmfile/pull/2768#discussion_r3938958332 at pkg/state/util.go:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclamped-delta-produces-negative-layout-padding",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unclamped-delta-produces-negative-layout-padding",
+  "category": "ui-state",
+  "trigger": "Layout padding is computed by adding a signed difference from a default value without clamping.",
+  "guard_missing": "Clamping the computed delta or final padding to a non-negative minimum value.",
+  "root_cause": "Adding an unclamped font-size delta to base padding produces negative padding when font size is smaller.",
+  "example": "Computing bottomPadding as basePadding + (fontSize - defaultFontSize) when fontSize is smaller than default.",
+  "fix_example": "const padding = basePadding + Math.max(0, size - defaultSize);",
+  "trap": "When the caller guarantees fontSize is always greater than or equal to defaultFontSize.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "troinine/ha-weather-forecast-card",
+    "pr_number": 112,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/troinine/ha-weather-forecast-card/pull/112#discussion_r2794764722 at src/components/wfc-forecast-chart.ts:362.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

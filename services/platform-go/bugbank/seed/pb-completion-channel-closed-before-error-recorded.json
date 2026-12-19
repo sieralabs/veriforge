@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-completion-channel-closed-before-error-recorded",
+  "bank": "production",
+  "language": "Go",
+  "class": "completion-channel-closed-before-error-recorded",
+  "category": "concurrency",
+  "trigger": "Async operation closes completion channel before setting error field and running error handler",
+  "guard_missing": "Defer closing the completion channel until after error state and callbacks finish",
+  "root_cause": "Retry path closes completion channel before setting error state and invoking the error handler.",
+  "example": "Retry path closes done channel before setting future error, so waiters see nil error",
+  "fix_example": "defer closeDoneFn()(); handleErr(err) so waiters see error state after handler runs.",
+  "trap": "When the error field is populated and callbacks run synchronously before closing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nats-io/nats.go",
+    "pr_number": 2299,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by piotrpio (Apache-2.0); verbatim comment not stored. Source: https://github.com/nats-io/nats.go/pull/2299#discussion_r4824675872 at js.go:859.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

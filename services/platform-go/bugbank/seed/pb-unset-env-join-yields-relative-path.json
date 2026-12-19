@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unset-env-join-yields-relative-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "unset-env-join-yields-relative-path",
+  "category": "security",
+  "trigger": "An environment variable base directory is unset or empty before joining a subdirectory.",
+  "guard_missing": "Validate that the resolved base directory is non-empty and absolute before joining.",
+  "root_cause": "Joining an unset or empty environment variable with a subdirectory produces a relative path under the working directory.",
+  "example": "filepath.Join(os.Getenv(\"LOCALAPPDATA\"), \"Programs\") produces relative \"Programs\" when LOCALAPPDATA is unset.",
+  "fix_example": "if base == \"\" || !filepath.IsAbs(base) { return err } before filepath.Join(base, sub)",
+  "trap": "Not a bug if relative paths are explicitly intended or base is validated",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goreleaser/nfpm",
+    "pr_number": 1238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by djgilcrease (MIT); verbatim comment not stored. Source: https://github.com/goreleaser/nfpm/pull/1238#discussion_r4952192319 at exe/stub/main.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

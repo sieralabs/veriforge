@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-member-unwrap-misses-nested-chains",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-member-unwrap-misses-nested-chains",
+  "category": "api-contract",
+  "trigger": "Unwrapping only one `MemberExpression` level misses deeper property chains like `module.exports.foo.bar`.",
+  "guard_missing": "Loop through nested `MemberExpression` objects to reach the root identifier.",
+  "root_cause": "Unwrapping one `MemberExpression` level leaves nested chains like `module.exports.foo.bar` unmatched.",
+  "example": "A lint rule unwraps one member level, missing assignments to deeply nested export properties.",
+  "fix_example": "`while (node.type === 'MemberExpression' && !node.computed) { node = node.object; }`",
+  "trap": "Not a bug when the rule intentionally targets only top-level property assignments.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jest-community/eslint-plugin-jest",
+    "pr_number": 1988,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jest-community/eslint-plugin-jest/pull/1988#discussion_r3584693512 at src/rules/no-export.ts:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

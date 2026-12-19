@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-typeerror-catch-masks-call-errors",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-typeerror-catch-masks-call-errors",
+  "category": "error-handling",
+  "trigger": "A call wrapped in `except TypeError` to detect unsupported kwargs raises `TypeError` internally.",
+  "guard_missing": "Inspect function signature beforehand or verify the `TypeError` message before falling back.",
+  "root_cause": "Catching broad TypeError around a call to detect unsupported kwargs masks internal TypeError bugs.",
+  "example": "Catching TypeError around `fn(a, b=1)` to retry `fn(a)` masks internal TypeError.",
+  "fix_example": "Inspect function signature beforehand or re-raise TypeError unless it indicates an unexpected keyword argument.",
+  "trap": "Not a bug when the called function cannot raise TypeError internally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OEvortex/llm4free",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/OEvortex/llm4free/pull/113#discussion_r2699493183 at webscout/server/routes.py:554.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

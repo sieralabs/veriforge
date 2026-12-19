@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-rollback-on-unchanged-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-rollback-on-unchanged-field",
+  "category": "data-integrity",
+  "trigger": "An update error triggers a compensating rollback call even when the rolled-back field was unchanged.",
+  "guard_missing": "No check verifies that the field was actually modified before issuing the rollback.",
+  "root_cause": "Running an owner rollback unconditionally on update failure can revert concurrent changes when owner was unchanged.",
+  "example": "A failed update runs an owner rollback on a non-cancellable context despite no owner change.",
+  "fix_example": "Guard the rollback call with a check that the owner field actually changed.",
+  "trap": "Not a bug when the update always mutates the rolled-back state before failing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "databricks/terraform-provider-databricks",
+    "pr_number": 6261,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by simonfaltum (NOASSERTION); verbatim comment not stored. Source: https://github.com/databricks/terraform-provider-databricks/pull/6261#discussion_r4631386410 at internal/providers/pluginfw/products/sharing/resource_share.go:435.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

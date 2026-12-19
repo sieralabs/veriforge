@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhandled-unicode-decode-error-on-read",
+  "bank": "production",
+  "language": "Python",
+  "class": "unhandled-unicode-decode-error-on-read",
+  "category": "error-handling",
+  "trigger": "Calling read_text() after an allowlist binary check without handling UnicodeDecodeError",
+  "guard_missing": "Catch UnicodeDecodeError and return a structured error or fallback",
+  "root_cause": "Binary file passing allowlist check crashes read_text() with unhandled UnicodeDecodeError.",
+  "example": "Binary file with unlisted extension passes media check and crashes read_text().",
+  "fix_example": "try: return path.read_text() except UnicodeDecodeError: return err(\"non-text\")",
+  "trap": "All non-text files are guaranteed to be caught before read_text()",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anthropics/anthropic-sdk-python",
+    "pr_number": 1638,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/anthropics/anthropic-sdk-python/pull/1638#discussion_r3345080477 at src/anthropic/lib/tools/agent_toolset.py:536.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

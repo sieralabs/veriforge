@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deep-merge-merges-arrays-by-index",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "deep-merge-merges-arrays-by-index",
+  "category": "api-contract",
+  "trigger": "Deep-merging default options with user options that contain a shorter or empty array",
+  "guard_missing": "Array values are merged element-by-element instead of replacing the default array",
+  "root_cause": "Deep-merge helper merges arrays element-by-element by index instead of replacing default arrays with configured arrays.",
+  "example": "Deep-merging { value: [\"A\", \"B\"] } with { value: [] } retains [\"A\", \"B\"]",
+  "fix_example": "Use a merge helper that replaces configured arrays wholesale while deep-merging plain objects.",
+  "trap": "Element-wise array merging is intentionally desired for positional tuple options.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevExpress/DevExtreme",
+    "pr_number": 37048,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DevExpress/DevExtreme/pull/37048#discussion_r4943263200 at packages/devextreme/js/__internal/grids/new/grid_core/options_controller/options_controller_base.ts:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

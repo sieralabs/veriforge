@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multi-root-config-hardcodes-first-workspace",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "multi-root-config-hardcodes-first-workspace",
+  "category": "api-contract",
+  "trigger": "Configuration resolution reads workspaceFolders[0] while artifacts are written per workspace root.",
+  "guard_missing": "Resolve configuration paths relative to each workspace folder or target file.",
+  "root_cause": "Configuration lookup always reads workspaceFolders[0], ignoring type declarations under other workspace roots.",
+  "example": "Type declarations under a second workspace folder are ignored because lookup checks workspaceFolders[0].",
+  "fix_example": "Resolve configuration paths relative to each workspace folder or target file.",
+  "trap": "When the feature only supports single-root workspaces by design.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "forcedotcom/salesforcedx-vscode",
+    "pr_number": 8702,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by madhur310 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/forcedotcom/salesforcedx-vscode/pull/8702#discussion_r4860198057 at packages/salesforcedx-vscode-lightning/src/typescriptPlugin.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

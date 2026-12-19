@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-payload-uploaded-before-admission-check-leaks",
+  "bank": "production",
+  "language": "Rust",
+  "class": "payload-uploaded-before-admission-check-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "Request payload uploads to blob storage before admission status is validated.",
+  "guard_missing": "Check target existence and admission status before uploading payload blobs.",
+  "root_cause": "Uploading payloads before admission checks leaves unreferenced blobs when requests are refused.",
+  "example": "Webhook handler uploads raw payload before checking if target is closed or unknown.",
+  "fix_example": "Run deduplication and admission checks before uploading payloads; clean up blobs if admission races.",
+  "trap": "Not a bug when uploaded blobs are garbage-collected or admission precedes upload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "golemcloud/golem",
+    "pr_number": 4846,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vigoo (NOASSERTION); verbatim comment not stored. Source: https://github.com/golemcloud/golem/pull/4846#discussion_r4950196402 at golem-worker-executor/src/worker/ingress.rs:1788.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

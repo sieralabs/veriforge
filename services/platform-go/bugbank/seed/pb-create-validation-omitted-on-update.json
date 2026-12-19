@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-validation-omitted-on-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "create-validation-omitted-on-update",
+  "category": "api-contract",
+  "trigger": "An admission validator enforces a constraint on create but omits it on update",
+  "guard_missing": "Run the same constraint check inside ValidateUpdate when relevant fields change",
+  "root_cause": "Enforcing a field constraint only in create validation allows invalid updates to pass admission.",
+  "example": "Updating a CPU workspace runtime annotation passes admission but fails reconciliation later",
+  "fix_example": "Run the same constraint check in update validation when relevant fields change.",
+  "trap": "Not a bug if the constrained fields are strictly immutable on update.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kaito-project/kaito",
+    "pr_number": 2431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/kaito-project/kaito/pull/2431#discussion_r4478458161 at api/v1beta1/workspace_validation.go:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

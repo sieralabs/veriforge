@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-expiry-treated-as-immortal-session",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-expiry-treated-as-immortal-session",
+  "category": "api-contract",
+  "trigger": "Zero expiry interval is gated on creation flags or skipped by sweeps",
+  "guard_missing": "Treating explicit zero expiry as immediate disconnect expiration regardless of origin",
+  "root_cause": "Zero expiry is gated on CleanStart, leaving resumed sessions alive after disconnect",
+  "example": "Resumed MQTT session gets zero expiry on disconnect, but sweep skips zero",
+  "fix_example": "Expire session on disconnect whenever expiry_interval equals zero regardless of CleanStart",
+  "trap": "Zero is explicitly documented in the protocol to mean no expiration",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "absmach/fluxmq",
+    "pr_number": 625,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dborovcanin (Apache-2.0); verbatim comment not stored. Source: https://github.com/absmach/fluxmq/pull/625#discussion_r4057925740 at mqtt/broker/v5_handler.go:711.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

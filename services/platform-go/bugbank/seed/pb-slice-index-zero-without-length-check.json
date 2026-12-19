@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slice-index-zero-without-length-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "slice-index-zero-without-length-check",
+  "category": "api-contract",
+  "trigger": "Accessing index zero of a parsed DNS question slice when the response contains no questions",
+  "guard_missing": "Check that the question slice is non-empty before indexing element zero",
+  "root_cause": "Indexing `a.Question[0]` without checking `len(a.Question) > 0` panics when a DNS response has no questions.",
+  "example": "A DNS response with an empty Question slice panics on Question[0].Qtype",
+  "fix_example": "Check slice length before indexing: `if len(a.Question) > 0 && a.Question[0].Qtype != dns.TypeCNAME`.",
+  "trap": "Not a bug if an earlier guard already verified the slice is non-empty",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "folbricht/routedns",
+    "pr_number": 497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by folbricht (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/folbricht/routedns/pull/497#discussion_r2901645120 at failback.go:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

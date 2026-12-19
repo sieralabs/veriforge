@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-slice-converted-to-empty-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-slice-converted-to-empty-slice",
+  "category": "api-contract",
+  "trigger": "A slice conversion helper allocates make([]U, len(src)) without checking if src is nil",
+  "guard_missing": "Return nil when the input slice is nil before allocating the output slice",
+  "root_cause": "Allocating make([]U, len(src)) unconditionally converts a nil input slice into a non-nil empty slice.",
+  "example": "func Convert(xs []A) []B { out := make([]B, len(xs)); ...; return out } turns nil into []B{}",
+  "fix_example": "if src == nil { return nil }; out := make([]B, len(src))",
+  "trap": "Downstream callers or serializers treat nil and empty slices identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rs/zerolog",
+    "pr_number": 752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rs/zerolog/pull/752#discussion_r2739338335 at globals_118.go:29. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/rs/zerolog/pull/752#discussion_r2739338324 at globals_118.go:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

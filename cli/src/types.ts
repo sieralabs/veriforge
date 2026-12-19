@@ -2,6 +2,28 @@ export type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type FailOn = Severity | "never";
 export type ReviewStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 export type ReviewMode = "review" | "security" | "qa";
+export type BugReportCategory = "missed-bug" | "false-positive" | "product-bug" | "other";
+
+export const BUG_REPORT_CATEGORIES: readonly BugReportCategory[] = [
+  "missed-bug",
+  "false-positive",
+  "product-bug",
+  "other",
+];
+
+export interface BugReportResult {
+  id?: string;
+  status?: string;
+  title?: string;
+  description?: string;
+  category?: BugReportCategory | string;
+  review_id?: string;
+  repo?: string;
+  url?: string;
+  created_at?: string;
+  rate_limit?: OpenRateLimit;
+  [key: string]: unknown;
+}
 
 export interface ReviewFinding {
   severity: string;

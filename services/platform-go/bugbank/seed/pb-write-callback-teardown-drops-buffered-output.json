@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-write-callback-teardown-drops-buffered-output",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "write-callback-teardown-drops-buffered-output",
+  "category": "concurrency",
+  "trigger": "Tearing down a transform stream in a write callback before draining.",
+  "guard_missing": "Drain remaining buffered chunks before removing listeners and destroying the stream.",
+  "root_cause": "Tearing down a stream in its write callback drops buffered unemitted output.",
+  "example": "A TLS wrapper removes its data listener in write, losing encrypted bytes.",
+  "fix_example": "Drain remaining buffered chunks from the readable side before removing listeners and destroying.",
+  "trap": "Not a bug if the stream flushes all output synchronously before callbacks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tediousjs/tedious",
+    "pr_number": 1825,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cheenamalhotra (MIT); verbatim comment not stored. Source: https://github.com/tediousjs/tedious/pull/1825#discussion_r4340078826 at src/message-io.ts:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

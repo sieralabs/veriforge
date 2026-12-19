@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-output-lacks-overall-timeout",
+  "bank": "production",
+  "language": "Rust",
+  "class": "subprocess-output-lacks-overall-timeout",
+  "category": "resource-lifecycle",
+  "trigger": "Subprocess stalls after establishing network connection where ConnectTimeout no longer applies",
+  "guard_missing": "Enforce an overall execution timeout and terminate subprocesses when it expires",
+  "root_cause": "Command::output() waits without a deadline, so stalled post-connect transfers hang indefinitely.",
+  "example": "Verification runs Command::output() on a remote fetch with no deadline, hanging UI indefinitely",
+  "fix_example": "Run subprocess with an overall deadline, kill it on timeout, and return a retryable error.",
+  "trap": "Subprocess is guaranteed to exit promptly or is already wrapped in a timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "darkmatter/nixmac",
+    "pr_number": 708,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by darkmatteragent (MIT); verbatim comment not stored. Source: https://github.com/darkmatter/nixmac/pull/708#discussion_r4797627223 at apps/native/src-tauri/src/system/github_local_auth.rs:341.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

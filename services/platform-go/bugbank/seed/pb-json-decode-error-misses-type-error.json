@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-decode-error-misses-type-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "json-decode-error-misses-type-error",
+  "category": "error-handling",
+  "trigger": "A non-string value such as int or None is passed to json.loads",
+  "guard_missing": "Check isinstance(val, str) before json.loads or also catch TypeError",
+  "root_cause": "Narrowing except Exception to except json.JSONDecodeError lets TypeError escape when json.loads receives non-string input.",
+  "example": "Narrowing except Exception to except json.JSONDecodeError around json.loads(arg)",
+  "fix_example": "if not isinstance(arg, str): return arg or except (json.JSONDecodeError, TypeError): in non-strict mode.",
+  "trap": "The caller guarantees arg is always a str before calling json.loads",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 3004,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ducanhnguyen223 (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/3004#discussion_r4296854853 at src/smolagents/models.py:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

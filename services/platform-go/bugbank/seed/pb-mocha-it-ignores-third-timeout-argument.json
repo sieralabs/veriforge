@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mocha-it-ignores-third-timeout-argument",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mocha-it-ignores-third-timeout-argument",
+  "category": "api-contract",
+  "trigger": "A test adapter passes timeout as the third argument to Mocha it.",
+  "guard_missing": "Set the timeout via the returned Mocha test object .timeout() method.",
+  "root_cause": "Passing timeout as the third argument to `it` is ignored by Mocha, leaving its two-second default.",
+  "example": "A suite configured with a high timeout still fails at Mocha default two seconds.",
+  "fix_example": "Apply timeout via `.timeout()` on the returned Mocha test object while keeping the third argument.",
+  "trap": "The adapter only targets Jest or Vitest, which accept timeout as the third argument.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pact-foundation/pact-js",
+    "pr_number": 1947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/pact-foundation/pact-js/pull/1947#discussion_r4462376136 at src/dsl/verifier/suite.ts:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

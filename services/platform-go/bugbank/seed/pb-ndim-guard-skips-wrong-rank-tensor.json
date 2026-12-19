@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ndim-guard-skips-wrong-rank-tensor",
+  "bank": "production",
+  "language": "Python",
+  "class": "ndim-guard-skips-wrong-rank-tensor",
+  "category": "api-contract",
+  "trigger": "Validation guard gates invariant check on tensor.ndim == N, silently passing other ranks.",
+  "guard_missing": "Reject or raise error when tensor.ndim != N instead of skipping the check.",
+  "root_cause": "Gating validation check on ndim == 2 silently passes malformed tensors with other ranks, causing distributed stalls.",
+  "example": "Checking `t.ndim == 2 and has_empty_row(t)` in pre-flight guard lets 3D tensor pass.",
+  "fix_example": "Explicitly reject tensors where ndim != 2 with a clear shape error before entering forward.",
+  "trap": "Intentional when non-2D tensors are handled by a separate valid code path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA-NeMo/Automodel",
+    "pr_number": 5252,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rnyak (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA-NeMo/Automodel/pull/5252#discussion_r4970170180 at nemo_automodel/recipes/retrieval/distill_bi_encoder.py:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

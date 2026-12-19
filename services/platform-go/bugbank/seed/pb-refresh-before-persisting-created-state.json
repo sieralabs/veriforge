@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-refresh-before-persisting-created-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "refresh-before-persisting-created-state",
+  "category": "resource-lifecycle",
+  "trigger": "Best-effort refresh runs after creation before persisting ready state and finalizer.",
+  "guard_missing": "Persist creation state and finalizer immediately after creation before best-effort refresh.",
+  "root_cause": "Best-effort refresh runs after creation before persisting ready state and finalizer, risking leaks.",
+  "example": "Create volume, call UpdateNodeVGStats() first, and delay saving Ready status, leaking on deletion.",
+  "fix_example": "Persist creation state and finalizer immediately after creation before running best-effort refresh.",
+  "trap": "Not a bug if refresh is required to compute the persisted state fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openebs/lvm-localpv",
+    "pr_number": 556,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/openebs/lvm-localpv/pull/556#discussion_r4837375844 at pkg/mgmt/volume/volume.go:214.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

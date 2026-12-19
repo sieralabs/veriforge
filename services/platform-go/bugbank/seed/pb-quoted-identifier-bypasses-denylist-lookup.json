@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-quoted-identifier-bypasses-denylist-lookup",
+  "bank": "production",
+  "language": "Go",
+  "class": "quoted-identifier-bypasses-denylist-lookup",
+  "category": "security",
+  "trigger": "Input value is wrapped in quotes or backticks before being checked against a denylist",
+  "guard_missing": "Strip quotes or restrict characters to alphanumerics before checking the denylist",
+  "root_cause": "Wrapping a charset or collation in quotes bypasses the denylist lookup while the SQL server still accepts it.",
+  "example": "Looking up `unsafeCharsets[cs]` misses `'sjis'`, which `SET NAMES 'sjis'` still accepts",
+  "fix_example": "Strip surrounding quotes before denylist lookup or restrict values to alphanumerics and underscores.",
+  "trap": "Downstream consumer rejects quoted values or quotes are stripped before lookup",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-sql-driver/mysql",
+    "pr_number": 1836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shogo82148 (MPL-2.0); verbatim comment not stored. Source: https://github.com/go-sql-driver/mysql/pull/1836#discussion_r4389624946 at dsn.go:239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

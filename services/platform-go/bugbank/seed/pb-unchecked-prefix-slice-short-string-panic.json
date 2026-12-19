@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-prefix-slice-short-string-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-prefix-slice-short-string-panic",
+  "category": "error-handling",
+  "trigger": "A fixed-length prefix slice is taken on a string returned by an external or pluggable hook.",
+  "guard_missing": "Check that the string length is at least the slice bound before slicing.",
+  "root_cause": "Slicing a fixed two-character prefix on a string from an external hook panics on shorter values.",
+  "example": "state[:2] panics with slice bounds out of range when a custom dialect returns a 1-char code.",
+  "fix_example": "if len(s) < 2 { return ErrKindInternal }; prefix := s[:2]",
+  "trap": "When the string length is guaranteed by a prior check or fixed-width format.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skudra-go/ant",
+    "pr_number": 361,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by borderss (MIT); verbatim comment not stored. Source: https://github.com/skudra-go/ant/pull/361#discussion_r4811427575 at errors_kind.go:174.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

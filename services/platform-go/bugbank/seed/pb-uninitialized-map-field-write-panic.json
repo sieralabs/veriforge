@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uninitialized-map-field-write-panic",
+  "bank": "production",
+  "language": "Go",
+  "class": "uninitialized-map-field-write-panic",
+  "category": "resource-lifecycle",
+  "trigger": "A struct constructor leaves a map field nil, panicking on the first map write.",
+  "guard_missing": "Missing make(map[K]V) initialization in the constructor or before writing.",
+  "root_cause": "Struct constructor omits make() for a map field, causing a runtime panic on first write.",
+  "example": "NewUserStore omits cache initialization, so s.cache[name] = user panics at runtime.",
+  "fix_example": "Initialize the map field with make(map[K]V) in the constructor.",
+  "trap": "When the map is lazily initialized before any write occurs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "koderover/zadig",
+    "pr_number": 5088,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lilianzhu (NOASSERTION); verbatim comment not stored. Source: https://github.com/koderover/zadig/pull/5088#discussion_r4623278317 at pkg/tool/aireviewsample/user_store.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

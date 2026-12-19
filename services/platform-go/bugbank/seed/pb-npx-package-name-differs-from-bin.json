@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-npx-package-name-differs-from-bin",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "npx-package-name-differs-from-bin",
+  "category": "api-contract",
+  "trigger": "Invoking npx with a package name whose bin name differs while offline",
+  "guard_missing": "Preferring an already-installed global binary before falling back to npx package resolution",
+  "root_cause": "Invoking npx with a package name whose binary name differs requires registry metadata resolution and fails offline.",
+  "example": "Hook runs npx pkg-agent when only bin pkg is installed globally, failing offline with ENOTCACHED",
+  "fix_example": "Check for an already-installed global binary before falling back to npx package resolution.",
+  "trap": "Not a bug when the package name matches the binary or network registry access is required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mex-memory/mex",
+    "pr_number": 262,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by theDakshJaitly (MIT); verbatim comment not stored. Source: https://github.com/mex-memory/mex/pull/262#discussion_r4178593940 at src/watch.ts:14.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

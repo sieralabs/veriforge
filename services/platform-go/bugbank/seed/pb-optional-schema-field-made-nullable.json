@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-schema-field-made-nullable",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-schema-field-made-nullable",
+  "category": "api-contract",
+  "trigger": "Non-required schema property is wrapped in Optional[T], allowing null values",
+  "guard_missing": "Keep field type non-nullable while allowing key omission via default",
+  "root_cause": "Wrapping non-required schema fields in Optional[T] conflates key omission with nullability, allowing null where schema rejects it.",
+  "example": "if prop not in required: typ = Optional[typ] # accepts null for non-nullable field",
+  "fix_example": "Keep the field type non-nullable and represent key optionality via a default or omission marker.",
+  "trap": "Target type system has no distinction between omitted key and null value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dottxt-ai/outlines",
+    "pr_number": 1939,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Sanjays2402 (Apache-2.0); verbatim comment not stored. Source: https://github.com/dottxt-ai/outlines/pull/1939#discussion_r3618999571 at src/outlines/types/json_schema_utils.py:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

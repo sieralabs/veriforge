@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defaulted-diff-sends-undefaulted-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "defaulted-diff-sends-undefaulted-update",
+  "category": "api-contract",
+  "trigger": "Diff comparison defaults fields on a clone while update sends the un-defaulted original.",
+  "guard_missing": "Update request omits the defaulted fields used during drift comparison.",
+  "root_cause": "Drift comparison defaults fields on a clone while update sends un-defaulted original, causing loops.",
+  "example": "Reconciler defaults cloned desired state for diffing, then patches with un-defaulted original, looping forever.",
+  "fix_example": "Send the defaulted object in the update request or omit defaulted fields from diffing.",
+  "trap": "Not a bug when the server resets omitted fields to the same defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/k8s-config-connector",
+    "pr_number": 18530,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ldanielmadariaga (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/k8s-config-connector/pull/18530#discussion_r4960576401 at pkg/controller/direct/compute/computeinstancegroupmanager_controller.go:426.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

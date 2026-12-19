@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-cached-before-payload-error-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "response-cached-before-payload-error-check",
+  "category": "data-integrity",
+  "trigger": "RPC succeeds at transport level but returns an application-level error field",
+  "guard_missing": "Checking response error field before caching the response",
+  "root_cause": "GetBlockByNonce caches response whenever err == nil without checking response.Error, caching and serving invalid error payloads.",
+  "example": "Client checks err == nil, caches response, then returns without inspecting response.Error",
+  "fix_example": "Check if response.Error != \"\" and continue before calling bp.cacheObject and returning &response.",
+  "trap": "Negative caching is intentionally desired for application-level errors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multiversx/mx-chain-proxy-go",
+    "pr_number": 509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/multiversx/mx-chain-proxy-go/pull/509#discussion_r2571445673 at process/blockProcessor.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

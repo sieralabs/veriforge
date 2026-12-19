@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-error-breaks-structured-error-contract",
+  "bank": "production",
+  "language": "Go",
+  "class": "bare-error-breaks-structured-error-contract",
+  "category": "error-handling",
+  "trigger": "Returning fmt.Errorf instead of the package structured error type.",
+  "guard_missing": "Return the structured error type rather than bare fmt.Errorf.",
+  "root_cause": "Returning fmt.Errorf breaks errors.As checks and loses structured metadata fields.",
+  "example": "Handshake helper returns fmt.Errorf, causing errors.As for Error struct to fail.",
+  "fix_example": "Return the package structured Error type instead of fmt.Errorf so errors.As works.",
+  "trap": "Safe when callers only check non-nil or the error string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rabbitmq/amqp091-go",
+    "pr_number": 433,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lukebakken (NOASSERTION); verbatim comment not stored. Source: https://github.com/rabbitmq/amqp091-go/pull/433#discussion_r4544924547 at connection.go:1440.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

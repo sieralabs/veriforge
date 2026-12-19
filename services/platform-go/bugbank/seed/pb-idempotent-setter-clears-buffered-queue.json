@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-idempotent-setter-clears-buffered-queue",
+  "bank": "production",
+  "language": "Go",
+  "class": "idempotent-setter-clears-buffered-queue",
+  "category": "data-integrity",
+  "trigger": "Channel setter is called repeatedly with the same channel on an active instance",
+  "guard_missing": "Return early when the new channel matches the existing channel",
+  "root_cause": "Re-binding the same channel unconditionally clears the overflow queue and retires the active drainer, dropping buffered items.",
+  "example": "Re-binding the same output channel unconditionally clears the overflow queue and drops buffered items.",
+  "fix_example": "Return early when the target already holds the same channel.",
+  "trap": "Re-binding is intended to flush and discard stale items from a prior stream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "keploy/keploy",
+    "pr_number": 5300,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Shivanipandey31 (Apache-2.0); verbatim comment not stored. Source: https://github.com/keploy/keploy/pull/5300#discussion_r4615359696 at pkg/agent/proxy/syncMock/syncMock.go:1086.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

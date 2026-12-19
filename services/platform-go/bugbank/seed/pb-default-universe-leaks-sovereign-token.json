@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-universe-leaks-sovereign-token",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-universe-leaks-sovereign-token",
+  "category": "security",
+  "trigger": "Telemetry client defaults to public universe domain despite custom API endpoints",
+  "guard_missing": "Require explicit universe configuration when custom non-default API endpoints are set",
+  "root_cause": "Defaulting universe domain to public cloud sends sovereign tokens to external endpoints",
+  "example": "Sovereign token goes to monitoring.googleapis.com because Compute defaulted universeDomain to googleapis.com",
+  "fix_example": "Fail closed when custom non-default endpoints are configured while universe domain defaults to public cloud",
+  "trap": "Safe if universe domain is explicit or endpoints still target googleapis.com",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleCloudPlatform/cloud-sql-nodejs-connector",
+    "pr_number": 690,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kgala2 (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleCloudPlatform/cloud-sql-nodejs-connector/pull/690#discussion_r4970965531 at src/telemetry.ts:1478.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

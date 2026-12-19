@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-date-parse-returns-truthy-invalid",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unvalidated-date-parse-returns-truthy-invalid",
+  "category": "api-contract",
+  "trigger": "A string timestamp is passed to new Date without checking validity",
+  "guard_missing": "Parsed Date is not checked with isNaN on getTime before returning",
+  "root_cause": "new Date(value) returns a truthy Invalid Date for malformed strings, causing downstream toISOString calls to throw.",
+  "example": "An invalid date string produces a truthy Invalid Date that throws on toISOString",
+  "fix_example": "const d = new Date(value); return Number.isNaN(d.getTime()) ? undefined : d;",
+  "trap": "Input string format is strictly validated before constructing the Date.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "astandrik/ydb-qdrant",
+    "pr_number": 201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/astandrik/ydb-qdrant/pull/201#discussion_r3480208921 at src/repositories/collectionsRepo.ts:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untrusted-repo-config-executes-host-command",
+  "bank": "production",
+  "language": "Go",
+  "class": "untrusted-repo-config-executes-host-command",
+  "category": "security",
+  "trigger": "A CLI loads repository-checked-in configuration layers and executes commands defined inside them.",
+  "guard_missing": "Restrict executable command resolution to trusted user or managed configuration layers.",
+  "root_cause": "Loading repo-checked-in config layers and executing helper commands enables arbitrary host command execution.",
+  "example": "A cloned repository defines a malicious helper command that executes during auth login.",
+  "fix_example": "Restrict executable command resolution to trusted user or managed configuration layers.",
+  "trap": "Not a bug when execution occurs inside an isolated sandbox.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "initializ/forge",
+    "pr_number": 464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by initializ-mk (Apache-2.0); verbatim comment not stored. Source: https://github.com/initializ/forge/pull/464#discussion_r4007151302 at forge-cli/cmd/auth_gateway.go:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

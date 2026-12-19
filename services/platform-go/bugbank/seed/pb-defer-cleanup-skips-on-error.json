@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-cleanup-skips-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-cleanup-skips-on-error",
+  "category": "resource-lifecycle",
+  "trigger": "Deferred cleanup returns early when err != nil, leaving partially written output files behind.",
+  "guard_missing": "Remove the destination file on any error before returning from the function.",
+  "root_cause": "Deferred cleanup returns early when err is non-nil, leaving partially written archive files on disk.",
+  "example": "A failed archive write leaves a partial file on disk because defer skips cleanup on error.",
+  "fix_example": "Remove the destination file on any error before returning, and check size after closing.",
+  "trap": "Not a bug if partial output files are intentionally preserved for resumable writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-csi/csi-driver-nfs",
+    "pr_number": 1255,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-csi/csi-driver-nfs/pull/1255#discussion_r3853895326 at pkg/nfs/tar.go:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

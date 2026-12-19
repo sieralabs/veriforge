@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fetch-called-without-abort-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fetch-called-without-abort-timeout",
+  "category": "concurrency",
+  "trigger": "An HTTP handler invokes an external fetch helper without passing an AbortSignal or timeout",
+  "guard_missing": "The outbound request lacks a deadline signal or client disconnect cancellation",
+  "root_cause": "Calling an outbound fetch helper without an AbortSignal or deadline lets stalled peers hang the handler indefinitely.",
+  "example": "Calling an inspection helper with no options leaves the handler awaiting forever on a stalled TCP peer",
+  "fix_example": "Pass an AbortSignal.timeout or request close signal into the outbound fetch helper.",
+  "trap": "Not a bug when the helper itself enforces a default request timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vinilana/invokta",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780445462 at packages/devtools/src/server.ts:519. Merged near-duplicate pattern: Generalized pattern from public PR review comment by vinilana (MIT); verbatim comment not stored. Source: https://github.com/vinilana/invokta/pull/42#discussion_r3780447474 at packages/devtools/src/server.ts:519.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

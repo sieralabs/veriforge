@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symmetric-tolerance-overflows-on-nonfinite-inputs",
+  "bank": "production",
+  "language": "Python",
+  "class": "symmetric-tolerance-overflows-on-nonfinite-inputs",
+  "category": "data-integrity",
+  "trigger": "Symmetric tolerance computes rtol * max(|a|, |b|) without guarding against inf or NaN.",
+  "guard_missing": "Gate the tolerance expression on |a - b| < inf so non-finite values yield null.",
+  "root_cause": "Unbounded symmetric tolerance produces NaN or inf on non-finite inputs, letting NaN wrongly match values.",
+  "example": "In SQL engines, NaN or inf produces NaN tolerance and wrongly matches finite values.",
+  "fix_example": "tolerance = when(abs(col1 - col2) < inf, greatest(atol, rtol * greatest(abs(col1), abs(col2))))",
+  "trap": "Non-finite values are filtered out before tolerance calculation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "capitalone/datacompy",
+    "pr_number": 614,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fdosani (Apache-2.0); verbatim comment not stored. Source: https://github.com/capitalone/datacompy/pull/614#discussion_r4674293950 at datacompy/comparator/numeric.py:498. Merged near-duplicate pattern: Generalized pattern from public PR review comment by fdosani (Apache-2.0); verbatim comment not stored. Source: https://github.com/capitalone/datacompy/pull/614#discussion_r4674281764 at datacompy/comparator/numeric.py:410.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

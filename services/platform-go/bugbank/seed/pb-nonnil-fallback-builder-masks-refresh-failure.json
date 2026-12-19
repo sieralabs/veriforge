@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonnil-fallback-builder-masks-refresh-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonnil-fallback-builder-masks-refresh-failure",
+  "category": "error-handling",
+  "trigger": "Refresh loop checks builder result for nil when builder always returns non-nil fallback.",
+  "guard_missing": "Returning an explicit error or status flag when configured providers fail.",
+  "root_cause": "Builder always returns a non-nil fallback keychain, so nil checks miss failures and overwrite cache.",
+  "example": "buildKeychain returns non-nil MultiKeychain with DefaultKeychain, overwriting working cache on outage.",
+  "fix_example": "Return an explicit error or boolean from the builder and retain last-good cache on failure.",
+  "trap": "Degraded fallback object is intentionally preferred over retaining stale credentials.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/artifact-attestations-opa-provider",
+    "pr_number": 212,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/artifact-attestations-opa-provider/pull/212#discussion_r3868572879 at pkg/authn/provider.go:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-copy-error-swallowed-on-windows",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-copy-error-swallowed-on-windows",
+  "category": "error-handling",
+  "trigger": "Symlink creation falls back to file copy, which fails and is ignored.",
+  "guard_missing": "Return copy error immediately when copying an existing regular file fails.",
+  "root_cause": "Windows fallback ignores copyFileWithMode errors on existing regular files and returns nil.",
+  "example": "On Windows, copyFileWithMode fails on disk error but returns nil.",
+  "fix_example": "Return copyErr immediately when copying an existing regular file fails.",
+  "trap": "Target is missing or a directory, which is intentionally skipped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aliyun/aliyun-cli",
+    "pr_number": 1390,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/aliyun/aliyun-cli/pull/1390#discussion_r3607291924 at cliext/maxc/maxc.go:436.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

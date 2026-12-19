@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-query-data-rendered-on-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-query-data-rendered-on-error",
+  "category": "ui-state",
+  "trigger": "A query hook result is passed to the UI without clearing cached data on refetch error",
+  "guard_missing": "Omit or clear the data prop when the query error flag is true",
+  "root_cause": "Passing `history.data` without checking `history.isError` renders stale cached data alongside the error state after a failed refetch.",
+  "example": "A failed background refetch keeps stale rows visible alongside the error banner",
+  "fix_example": "Pass `history: history.isError ? undefined : history.data` so stale cached data is cleared on refetch errors.",
+  "trap": "The UI intentionally displays stale data with a non-blocking warning indicator.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HexamindOrganisation/hexgate",
+    "pr_number": 577,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by victorludvig (MIT); verbatim comment not stored. Source: https://github.com/HexamindOrganisation/hexgate/pull/577#discussion_r4912964445 at platform/dashboard/src/routes/AgentHub.tsx:524.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-context-todo-drops-caller-cancellation",
+  "bank": "production",
+  "language": "Go",
+  "class": "context-todo-drops-caller-cancellation",
+  "category": "concurrency",
+  "trigger": "Function accepting a context passes context.TODO() to a downstream blocking or I/O call.",
+  "guard_missing": "Propagate caller context parameter instead of substituting context.TODO() or context.Background().",
+  "root_cause": "Passing context.TODO() to blocking I/O inside a context-accepting function drops caller cancellation and timeouts.",
+  "example": "Passing context.TODO() to archive extraction inside Install prevents caller timeouts from aborting.",
+  "fix_example": "Pass the caller's ctx parameter to extract.Archive instead of context.TODO().",
+  "trap": "Intentional detached background work that must outlive the request context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "easyp-tech/easyp",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/easyp-tech/easyp/pull/223#discussion_r3197204724 at internal/adapters/storage/install.go:52. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/openkruise/kruise/pull/2511#discussion_r3610440941 at pkg/controller/persistentpodstate/persistent_pod_state_event_handler.go:312.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

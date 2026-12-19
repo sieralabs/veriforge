@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-cancel-returns-stale-response",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-cancel-returns-stale-response",
+  "category": "concurrency",
+  "trigger": "Retry loop breaks on context cancellation after a prior attempt returned non-2xx.",
+  "guard_missing": "Close prior response body and clear response pointer before returning cancellation error.",
+  "root_cause": "Breaking on context cancellation after a failed attempt leaves prior response non-nil and unclosed.",
+  "example": "Attempt 1 gets 500; client cancels before attempt 2; loop returns err and stale resp.",
+  "fix_example": "On cancellation, close prior resp.Body, set resp = nil, and check ctx.Err() before backoff sleep.",
+  "trap": "Caller ignores returned response when err != nil or loop clears resp each iteration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/dubbo-go-pixiu",
+    "pr_number": 1111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by XnLemon (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/dubbo-go-pixiu/pull/1111#discussion_r4882631621 at pkg/filter/llm/proxy/filter.go:415.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

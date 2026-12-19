@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-predictable-companion-asset-unauthenticated-overwrite",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "predictable-companion-asset-unauthenticated-overwrite",
+  "category": "security",
+  "trigger": "A companion asset is resolved by predictable name suffix and can be uploaded",
+  "guard_missing": "Requiring authentication or server-side generation for companion assets tied to a primary object",
+  "root_cause": "Companion frame asset uses a predictable suffix and unauthenticated POST, allowing anyone to",
+  "example": "An unauthenticated user POSTs to /<videoId>-frame before extraction finishes, hijacking the video's thumbnail",
+  "fix_example": "Generate companion frames server-side after upload and reject all client POSTs to -frame",
+  "trap": "The upload endpoint enforces ownership or authentication on all object keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tldraw/tldraw",
+    "pr_number": 11833,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by driev (NOASSERTION); verbatim comment not stored. Source: https://github.com/tldraw/tldraw/pull/11833#discussion_r4887694448 at packages/dotcom-shared/src/videoFrames.ts:6.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

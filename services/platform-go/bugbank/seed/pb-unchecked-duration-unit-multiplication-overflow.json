@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-duration-unit-multiplication-overflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unchecked-duration-unit-multiplication-overflow",
+  "category": "error-handling",
+  "trigger": "Multiplying a parsed integer count by seconds per day or week overflows and panics.",
+  "guard_missing": "Use checked multiplication or TimeDelta::try_days/try_weeks and return an error on overflow.",
+  "root_cause": "Unchecked multiplication on days and weeks causes integer overflow panics instead of returning errors.",
+  "example": "parse_datetime multiplies count by 86400 without checked_mul, panicking on large inputs.",
+  "fix_example": "Use checked multiplication or TimeDelta::try_* methods and return an error on overflow.",
+  "trap": "Count is already bounds-checked to a small range before multiplication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/tough",
+    "pr_number": 948,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BurntSushi (unknown); verbatim comment not stored. Source: https://github.com/awslabs/tough/pull/948#discussion_r3368614971 at tuftool/src/datetime.rs:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

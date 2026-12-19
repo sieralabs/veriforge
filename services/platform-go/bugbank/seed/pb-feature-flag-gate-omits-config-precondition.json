@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-feature-flag-gate-omits-config-precondition",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "feature-flag-gate-omits-config-precondition",
+  "category": "api-contract",
+  "trigger": "Replay path checks feature flag and settled status without checking if timeout is",
+  "guard_missing": "Verify the prerequisite config option (commandTimeout) is set before skipping settled items",
+  "root_cause": "Replay checks the feature flag and isSettled without verifying commandTimeout is configured, skipping",
+  "example": "Enabling the flag without commandTimeout skips commands settled by other mechanisms like blockingTimeout.",
+  "fix_example": "if (flag && typeof commandTimeout === 'number' && !item.stream && item.command.isSettled)",
+  "trap": "isSettled can only ever become true when commandTimeout is configured.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redis/ioredis",
+    "pr_number": 2239,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by PavelPashov (MIT); verbatim comment not stored. Source: https://github.com/redis/ioredis/pull/2239#discussion_r4626244381 at lib/cluster/index.ts:1178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

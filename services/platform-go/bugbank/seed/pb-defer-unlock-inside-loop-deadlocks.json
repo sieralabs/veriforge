@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-defer-unlock-inside-loop-deadlocks",
+  "bank": "production",
+  "language": "Go",
+  "class": "defer-unlock-inside-loop-deadlocks",
+  "category": "concurrency",
+  "trigger": "Locking a mutex and calling defer Unlock inside a loop",
+  "guard_missing": "Unlocking at the end of each loop iteration instead of deferring",
+  "root_cause": "Calling defer Unlock inside a loop defers unlocking until function exit, deadlocking the next iteration.",
+  "example": "A message loop calls Lock then defer Unlock, holding the mutex until the function exits and deadlocking.",
+  "fix_example": "Call mu.Unlock() explicitly at the end of each loop iteration or wrap the body in a helper function.",
+  "trap": "Not a bug if the loop immediately returns after deferring unlock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPolygon/cdk-data-availability",
+    "pr_number": 94,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by begmaroman (NOASSERTION); verbatim comment not stored. Source: https://github.com/0xPolygon/cdk-data-availability/pull/94#discussion_r1647659539 at synchronizer/batches.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

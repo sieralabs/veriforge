@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-react-derived-reset-restores-stale-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "react-derived-reset-restores-stale-state",
+  "category": "ui-state",
+  "trigger": "Switching from failed key A to B without updating state, then switching back to A",
+  "guard_missing": "Persist state reset on key change or key the component by source",
+  "root_cause": "Deriving a temporary reset without updating state leaves old failure state that returns when switching back.",
+  "example": "current = state.key === key ? state : default; returning to key A restores old error",
+  "fix_example": "Persist state reset when the source key changes, or key the component by source.",
+  "trap": "Component is keyed by source or state is explicitly reset when key changes",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nexu-io/open-design",
+    "pr_number": 9929,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by PerishCode (Apache-2.0); verbatim comment not stored. Source: https://github.com/nexu-io/open-design/pull/9929#discussion_r4943895315 at apps/web/src/components/FileViewer.tsx:19636.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

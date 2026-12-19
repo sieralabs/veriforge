@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-factory-dispatch-key-collides-with-kwarg",
+  "bank": "production",
+  "language": "Python",
+  "class": "factory-dispatch-key-collides-with-kwarg",
+  "category": "api-contract",
+  "trigger": "Factory forwards full config dict including its dispatch key to target constructor.",
+  "guard_missing": "Separate registry dispatch key from constructor kwargs before instantiation.",
+  "root_cause": "Forwarding the full config dict including the dispatch key collides with the target class's own parameter.",
+  "example": "Registry selects class via backend key and passes all config fields to constructor.",
+  "fix_example": "Separate the registry dispatch key from constructor keyword arguments before instantiating the target class.",
+  "trap": "Target constructor intentionally accepts and uses the same dispatch key parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentscope-ai/ReMe",
+    "pr_number": 781,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ployts (Apache-2.0); verbatim comment not stored. Source: https://github.com/agentscope-ai/ReMe/pull/781#discussion_r4703537782 at reme/components/tokenizer/russian_tokenizer.py:39.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

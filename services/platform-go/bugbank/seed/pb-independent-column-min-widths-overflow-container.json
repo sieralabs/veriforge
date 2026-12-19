@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-independent-column-min-widths-overflow-container",
+  "bank": "production",
+  "language": "Rust",
+  "class": "independent-column-min-widths-overflow-container",
+  "category": "ui-state",
+  "trigger": "Multiple flexible columns clamp to independent minimum widths without capping their sum.",
+  "guard_missing": "Scale column widths proportionally or cap their sum to available container width.",
+  "root_cause": "Flexible columns clamp independently to minimum widths without capping their sum, overflowing narrow containers.",
+  "example": "Two columns with minimums 12 and 15 total 27 in a 20-column terminal.",
+  "fix_example": "Scale column widths proportionally when their minimum sum exceeds the available container width.",
+  "trap": "The layout engine automatically shrinks fixed-length constraints to fit the container.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jordond/jolt",
+    "pr_number": 67,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jordond/jolt/pull/67#discussion_r2677998652 at cli/src/ui/processes.rs:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

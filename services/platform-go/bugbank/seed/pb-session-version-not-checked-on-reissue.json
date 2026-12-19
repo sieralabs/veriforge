@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-session-version-not-checked-on-reissue",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "session-version-not-checked-on-reissue",
+  "category": "security",
+  "trigger": "A token-issuing endpoint accepts an old session token without verifying its version.",
+  "guard_missing": "No check comparing incoming token version against the account's current version.",
+  "root_cause": "Reissuing a current-version token without checking the incoming token version bypasses session invalidation.",
+  "example": "createWorkspace accepts a pre-disable token and mints a current-version token after re-enable.",
+  "fix_example": "Verify the incoming token version matches the account's current version before issuing a new token.",
+  "trap": "Not a bug if session tokens are statelessly revoked or version-checked in middleware.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hcengineering/platform",
+    "pr_number": 11055,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ArtyomSavchenko (EPL-2.0); verbatim comment not stored. Source: https://github.com/hcengineering/platform/pull/11055#discussion_r4165242541 at server/account/src/operations.ts:651.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

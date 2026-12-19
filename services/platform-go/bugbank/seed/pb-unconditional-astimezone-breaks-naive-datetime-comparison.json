@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-astimezone-breaks-naive-datetime-comparison",
+  "bank": "production",
+  "language": "Python",
+  "class": "unconditional-astimezone-breaks-naive-datetime-comparison",
+  "category": "api-contract",
+  "trigger": "Datetime comparison operator calls astimezone() unconditionally on operands",
+  "guard_missing": "Check tzinfo awareness and delegate naive comparisons to stdlib",
+  "root_cause": "Calling astimezone() unconditionally raises ValueError on naive datetimes and silently coerces naive operands instead of raising TypeError.",
+  "example": "Calling astimezone(UTC) on naive datetime raises ValueError or coerces naive to UTC",
+  "fix_example": "Delegate to datetime.__lt__ when either operand is naive; normalize to UTC only when both are timezone-aware.",
+  "trap": "All compared datetimes are guaranteed timezone-aware",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "python-pendulum/pendulum",
+    "pr_number": 985,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/python-pendulum/pendulum/pull/985#discussion_r3585491812 at src/pendulum/datetime.py:577.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

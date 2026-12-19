@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-window-rotation-evicts-active-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "window-rotation-evicts-active-entry",
+  "category": "data-integrity",
+  "trigger": "Eviction checks zero sample count right after rotating sliding-window buckets, dropping active entries.",
+  "guard_missing": "Track last access timestamp instead of relying solely on current window samples.",
+  "root_cause": "Checking zero sample count right after rotating sliding-window buckets drops active entries during quiet periods.",
+  "example": "metricer.tick() then remove breaker if Samples() == 0, evicting active breakers.",
+  "fix_example": "Track last access timestamp instead of evicting solely on zero samples after window rotation.",
+  "trap": "Zero samples in the current window is the intended eviction policy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/gopkg",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/bytedance/gopkg/pull/254#discussion_r2697392859 at cloud/circuitbreaker/panel.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

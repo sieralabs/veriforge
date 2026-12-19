@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subtraction-comparator-nan-on-infinity",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "subtraction-comparator-nan-on-infinity",
+  "category": "api-contract",
+  "trigger": "Numeric comparator subtracts two equal infinities, returning NaN instead of zero during checks.",
+  "guard_missing": "No equality or non-finite check before subtracting numbers in comparator.",
+  "root_cause": "Subtracting equal infinities in numeric comparator returns NaN, causing range bound comparisons to evaluate false.",
+  "example": "Comparator returns `a - b`, so `Infinity - Infinity` yields `NaN` and fails `>= 0`.",
+  "fix_example": "Handle equal infinities explicitly in comparator before subtracting, returning zero when operands are equal.",
+  "trap": "Not a bug when inputs are guaranteed finite numbers or NaN-free.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oliver-oloughlin/kvdex",
+    "pr_number": 314,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/oliver-oloughlin/kvdex/pull/314#discussion_r4074240822 at src/ext/kv/map/entry_handlers.ts:369.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

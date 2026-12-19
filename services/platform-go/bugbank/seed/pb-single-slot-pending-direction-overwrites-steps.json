@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-slot-pending-direction-overwrites-steps",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "single-slot-pending-direction-overwrites-steps",
+  "category": "ui-state",
+  "trigger": "Repeated navigation presses during deferred list catch-up overwrite pending direction.",
+  "guard_missing": "Pending state stores latest direction instead of accumulating signed step count.",
+  "root_cause": "Storing only latest pending direction overwrites earlier presses while deferred list lags.",
+  "example": "Two Enter presses while results lag set pendingDir=1 twice, advancing one step.",
+  "fix_example": "Accumulate signed pending steps (`pendingSteps += dir`) and replay when list catches up.",
+  "trap": "Navigation is idempotent or UI blocks input until list catches up.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timwuhaotian/the-pair",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by timwuhaotian (Apache-2.0); verbatim comment not stored. Source: https://github.com/timwuhaotian/the-pair/pull/12#discussion_r4303120867 at src/renderer/src/components/PairConsole.tsx:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

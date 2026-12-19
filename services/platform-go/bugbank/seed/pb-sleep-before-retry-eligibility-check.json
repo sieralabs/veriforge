@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sleep-before-retry-eligibility-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "sleep-before-retry-eligibility-check",
+  "category": "error-handling",
+  "trigger": "Rate-limit handler sleeps until reset before checking whether request body can be rewound for retry.",
+  "guard_missing": "Check retryability and body-rewind capability before sleeping for rate-limit backoff.",
+  "root_cause": "Rate-limit handler sleeps until reset before checking whether the request body can be rewound for",
+  "example": "Sleeping for rate-limit reset before checking if non-nil request body lacks GetBody wastes time then",
+  "fix_example": "if req.GetBody == nil && req.Body != nil && req.Body != http.NoBody { return resp",
+  "trap": "Body is nil or NoBody, or retryability is already guaranteed before the backoff sleep.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "google/go-github",
+    "pr_number": 4657,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevehipwell (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/google/go-github/pull/4657#discussion_r4361058628 at github/github.go:1539.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

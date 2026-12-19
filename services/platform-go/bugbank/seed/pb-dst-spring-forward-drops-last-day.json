@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dst-spring-forward-drops-last-day",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dst-spring-forward-drops-last-day",
+  "category": "data-integrity",
+  "trigger": "Adding one day across a DST spring-forward shifts the cursor past normalized local midnight",
+  "guard_missing": "Normalize the cursor with startOf('day') after each day increment before comparing",
+  "root_cause": "Chained .add(1, 'day') preserves pre-DST offset across spring-forward, shifting cursor past normalized local midnight.",
+  "example": "A loop using cursor.add(1, 'day').valueOf() <= lastDayMs drops the final day in March.",
+  "fix_example": "cursor = cursor.add(1, \"day\").startOf(\"day\")",
+  "trap": "Not a bug when operating in UTC or a timezone without daylight saving transitions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kcsujeet/ilamy-calendar",
+    "pr_number": 241,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kcsujeet (MIT); verbatim comment not stored. Source: https://github.com/kcsujeet/ilamy-calendar/pull/241#discussion_r3667174029 at packages/plugins/agenda/src/utils/group-events-by-day.ts:44. Merged near-duplicate pattern: Generalized pattern from public PR review comment by kcsujeet (MIT); verbatim comment not stored. Source: https://github.com/kcsujeet/ilamy-calendar/pull/241#discussion_r3667174149 at packages/calendar/src/features/calendar/components/year-view/year-view.tsx:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

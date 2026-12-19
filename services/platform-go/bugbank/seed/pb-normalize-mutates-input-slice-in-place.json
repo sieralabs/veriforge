@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-normalize-mutates-input-slice-in-place",
+  "bank": "production",
+  "language": "Go",
+  "class": "normalize-mutates-input-slice-in-place",
+  "category": "data-integrity",
+  "trigger": "Normalization helper modifies an element of the caller's input slice in-place before returning",
+  "guard_missing": "Shallow-copy the slice and clone the modified element before mutating fields",
+  "root_cause": "Normalization mutates the last element of the caller's slice in-place, corrupting shared history",
+  "example": "Function normalizes messages by setting msgs[len(msgs)-1].Role = User directly on caller's slice",
+  "fix_example": "out := slices.Clone(msgs); copy := *out[len(out)-1]; copy.Role = User; out[len(out)-1] = &copy",
+  "trap": "Caller explicitly documents in-place mutation and owns no shared references to the slice",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "danielmiessler/Fabric",
+    "pr_number": 2137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/danielmiessler/Fabric/pull/2137#discussion_r3370213886 at internal/domain/domain.go:108.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hasown-treats-explicit-undefined-as-present",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hasown-treats-explicit-undefined-as-present",
+  "category": "api-contract",
+  "trigger": "Checking option presence with Object.hasOwn when property exists with value undefined",
+  "guard_missing": "Checking property value against undefined instead of relying solely on Object.hasOwn",
+  "root_cause": "Object.hasOwn returns true for properties explicitly set to undefined, treating missing-equivalent options as present.",
+  "example": "Using Object.hasOwn(opts, key) treats { key: undefined } as set instead of missing",
+  "fix_example": "Check that the option property value is !== undefined instead of using Object.hasOwn.",
+  "trap": "Distinguishing explicit undefined from an omitted property is intentionally required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "messageformat/messageformat",
+    "pr_number": 457,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eemeli (MIT); verbatim comment not stored. Source: https://github.com/messageformat/messageformat/pull/457#discussion_r2315372740 at mf2/icu-messageformat-1/src/validate.ts:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

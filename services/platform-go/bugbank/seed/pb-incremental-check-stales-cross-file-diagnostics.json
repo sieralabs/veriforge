@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-incremental-check-stales-cross-file-diagnostics",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "incremental-check-stales-cross-file-diagnostics",
+  "category": "data-integrity",
+  "trigger": "Diagnostic stored on file A during file B's check stays when B changes.",
+  "guard_missing": "Trigger full re-check or invalidate cross-file diagnostics when kept files hold order-dependent errors.",
+  "root_cause": "Incremental checking keeps diagnostics for non-dependant files, leaving cross-file errors stale when fixed.",
+  "example": "Editing b.ts fixes a cycle, but a.ts is not re-checked and keeps its stale error.",
+  "fix_example": "Trigger a full re-check or invalidate cross-file diagnostics when kept files hold order-dependent error codes.",
+  "trap": "Diagnostics are strictly local to the file being checked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TypeStrong/fork-ts-checker-webpack-plugin",
+    "pr_number": 915,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by johnnyreilly (MIT); verbatim comment not stored. Source: https://github.com/TypeStrong/fork-ts-checker-webpack-plugin/pull/915#discussion_r4787998863 at src/typescript/worker/lib/program/program.ts:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-or-nothing-batch-version-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "all-or-nothing-batch-version-check",
+  "category": "data-integrity",
+  "trigger": "Batch mixes versioned entities and unversioned references",
+  "guard_missing": "Per-row version predicates or splitting versioned from unversioned items",
+  "root_cause": "Gating batch optimistic locking on every item having a version drops version checks for all rows.",
+  "example": "Gating batch optimistic locking on items.every(hasVersion) drops version checks for all rows when one lacks it.",
+  "fix_example": "Split versioned and unversioned items into separate updates, or generate per-row version predicates.",
+  "trap": "All items in a batch are guaranteed to be versioned",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mikro-orm/mikro-orm",
+    "pr_number": 8381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mikro-orm/mikro-orm/pull/8381#discussion_r4152255972 at packages/core/src/unit-of-work/ChangeSetPersister.ts:366.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

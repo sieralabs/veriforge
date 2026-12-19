@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-poll-loop-reschedules-after-target-close",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "poll-loop-reschedules-after-target-close",
+  "category": "resource-lifecycle",
+  "trigger": "Background poll reschedules while tasks appear running after target thread closes.",
+  "guard_missing": "Mark tasks finished on close or stop rescheduling when target vanishes.",
+  "root_cause": "Poll keeps rescheduling after thread close, ignoring thread-not-found errors.",
+  "example": "schedulePoll keeps polling backgroundTerminals/list every second, logging thread-not-found.",
+  "fix_example": "Mark the thread's tasks stopped when the list RPC fails with thread-not-found.",
+  "trap": "Not a bug when the target can transiently disappear and recover.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agentclientprotocol/codex-acp",
+    "pr_number": 841,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by EugeneTheDev (NOASSERTION); verbatim comment not stored. Source: https://github.com/agentclientprotocol/codex-acp/pull/841#discussion_r4912299286 at src/async-tasks/CodexBackgroundTasks.ts:340.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

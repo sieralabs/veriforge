@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stored-mutable-pointer-races-concurrent-marshal",
+  "bank": "production",
+  "language": "Go",
+  "class": "stored-mutable-pointer-races-concurrent-marshal",
+  "category": "concurrency",
+  "trigger": "Storing or returning a mutable struct pointer across a lock-protected boundary without copying.",
+  "guard_missing": "Deep-copy the struct on store and retrieval so callers cannot mutate locked state.",
+  "root_cause": "Storing or returning a mutable struct pointer across a lock boundary lets callers race with concurrent marshaling.",
+  "example": "UpdateGoal stores caller *Goal directly; concurrent UI edits race with background JSON marshaling.",
+  "fix_example": "Deep-copy the struct on both store and retrieval so the service owns its metadata.",
+  "trap": "When the struct is immutable or ownership is transferred.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dimetron/pi-go",
+    "pr_number": 439,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dimetron (MIT); verbatim comment not stored. Source: https://github.com/dimetron/pi-go/pull/439#discussion_r4370246602 at internal/session/store.go:945. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/eclipse-paho/paho.mqtt.golang/pull/708#discussion_r4081185551 at memstore.go:84.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

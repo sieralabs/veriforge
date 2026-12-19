@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-escaped-text-unescaped-href-attribute",
+  "bank": "production",
+  "language": "Python",
+  "class": "escaped-text-unescaped-href-attribute",
+  "category": "security",
+  "trigger": "An HTML anchor escapes the link label but interpolates the raw URL into href",
+  "guard_missing": "HTML-escaping the URL before interpolating it into the href attribute",
+  "root_cause": "Escaping only the link label while interpolating raw URLs into href allows HTML attribute injection.",
+  "example": "Interpolating raw value into href=\"{value}\" lets quotes break out of the attribute.",
+  "fix_example": "escaped = escape(url); return Markup(f'<a href=\"{escaped}\">{escaped}</a>') so both attribute and label are escaped.",
+  "trap": "The URL is validated to contain no quotes or HTML special characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fedora-infra/noggin",
+    "pr_number": 1593,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abompard (MIT); verbatim comment not stored. Source: https://github.com/fedora-infra/noggin/pull/1593#discussion_r3759558201 at noggin/utility/templates.py:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

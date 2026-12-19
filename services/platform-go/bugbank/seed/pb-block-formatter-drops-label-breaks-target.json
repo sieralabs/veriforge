@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-block-formatter-drops-label-breaks-target",
+  "bank": "production",
+  "language": "Rust",
+  "class": "block-formatter-drops-label-breaks-target",
+  "category": "api-contract",
+  "trigger": "A formatted block expression contains a labeled break or continue targeting that block.",
+  "guard_missing": "The duplicated block formatter omits the block's label when emitting braces.",
+  "root_cause": "The duplicated block formatter emits braces without the block's label, breaking any labeled `break` targeting it.",
+  "example": "A const-arg block formatter emits { break 'done; } without 'done:, failing compilation.",
+  "fix_example": "Delegate to `Block::fmt_pretty` or emit the block label before the opening brace.",
+  "trap": "Labeled blocks are disallowed in that syntactic position.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-lang/a-mir-formality",
+    "pr_number": 492,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nikomatsakis (Apache-2.0); verbatim comment not stored. Source: https://github.com/rust-lang/a-mir-formality/pull/492#discussion_r4362043162 at crates/formality-rust/src/to_rust/syntax.rs:236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

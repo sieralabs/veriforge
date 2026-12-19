@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-child-recovery-replays-parent-released-inputs",
+  "bank": "production",
+  "language": "Rust",
+  "class": "child-recovery-replays-parent-released-inputs",
+  "category": "data-integrity",
+  "trigger": "Child recovery accepts unspent inputs and replays after parent recovery released them.",
+  "guard_missing": "Rejecting unspent inputs or skipping replay when a parent owns the lifecycle.",
+  "root_cause": "Child recovery accepts unspent inputs released by parent recovery, replaying an abandoned operation.",
+  "example": "Parent recovery marks failed-send inputs unspent, then child swap recovery replays the swap.",
+  "fix_example": "Skip child replay when a parent owns the lifecycle, or reject unspent inputs.",
+  "trap": "Safe when the child operation is standalone with no parent lifecycle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cashubtc/cdk",
+    "pr_number": 3062,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by asmogo (NOASSERTION); verbatim comment not stored. Source: https://github.com/cashubtc/cdk/pull/3062#discussion_r4934601758 at crates/cdk/src/wallet/swap/saga/resume.rs:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

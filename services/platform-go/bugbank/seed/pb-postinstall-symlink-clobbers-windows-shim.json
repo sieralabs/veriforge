@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-postinstall-symlink-clobbers-windows-shim",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "postinstall-symlink-clobbers-windows-shim",
+  "category": "api-contract",
+  "trigger": "npm postinstall script unlinks and symlinks bin entry on Windows",
+  "guard_missing": "skip symlink creation when process.platform is win32",
+  "root_cause": "Unconditional postinstall script unlinks and symlinks the bin entry on Windows, clobbering existing .cmd/.ps1 shims.",
+  "example": "postinstall unlinks node_modules/.bin/cli and creates POSIX symlink, clobbering .cmd/.ps1 shims on Windows",
+  "fix_example": "Guard symlink creation on `process.platform !== 'win32'` until proper Windows shims are generated.",
+  "trap": "Postinstall script generates proper .cmd/.ps1 shims on Windows.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jackyzha0/quartz",
+    "pr_number": 2523,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jackyzha0/quartz/pull/2523#discussion_r3786934034 at quartz/bootstrap-postinstall.mjs:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

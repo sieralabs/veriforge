@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-annotated-check-before-type-alias-unwrap",
+  "bank": "production",
+  "language": "Python",
+  "class": "annotated-check-before-type-alias-unwrap",
+  "category": "api-contract",
+  "trigger": "Checking a type wrapper origin before unwrapping PEP 695 type aliases",
+  "guard_missing": "Unwrap type aliases before inspecting get_origin for Annotated or wrapper types",
+  "root_cause": "Checking get_origin for Annotated before unwrapping PEP 695 type aliases causes alias checks to fail.",
+  "example": "Type checker checks get_origin(t) is Annotated before unwrapping TypeAliasType, failing on type A = Annotated[T, m].",
+  "fix_example": "Unwrap PEP 695 type aliases before inspecting `get_origin(expected_type) is Annotated`.",
+  "trap": "The type checker intentionally does not unwrap PEP 695 type aliases at that stage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "agronholm/typeguard",
+    "pr_number": 648,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by atishay-kasliwal (NOASSERTION); verbatim comment not stored. Source: https://github.com/agronholm/typeguard/pull/648#discussion_r4742699188 at src/typeguard/_checkers.py:627.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

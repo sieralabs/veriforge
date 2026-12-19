@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-page-state-updated-before-fallible-fetch",
+  "bank": "production",
+  "language": "Python",
+  "class": "page-state-updated-before-fallible-fetch",
+  "category": "ui-state",
+  "trigger": "Caller updates current page index before awaiting the fallible page-fetch call.",
+  "guard_missing": "Commit page state only after the page-fetch call succeeds without raising.",
+  "root_cause": "Updating current_page before awaiting get_page leaves UI state pointing at an unrendered page if fetching raises.",
+  "example": "Setting `self.current_page = page` before `await source.get_page(page)` leaves stale state on IndexError.",
+  "fix_example": "Await get_page first and update current_page only after the fetch succeeds.",
+  "trap": "Not a bug if the page-fetch call cannot raise or state is rolled back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ballsdex-Team/BallsDex-DiscordBot",
+    "pr_number": 749,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Ballsdex-Team/BallsDex-DiscordBot/pull/749#discussion_r3123551495 at ballsdex/core/utils/menus/menus.py:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

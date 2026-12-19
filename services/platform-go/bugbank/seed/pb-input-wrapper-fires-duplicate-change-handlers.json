@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-input-wrapper-fires-duplicate-change-handlers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "input-wrapper-fires-duplicate-change-handlers",
+  "category": "ui-state",
+  "trigger": "Input wrapper forwards both onChange and onValueChange together.",
+  "guard_missing": "Omit native onChange forwarding when onValueChange is provided.",
+  "root_cause": "Forwarding both callbacks to the input primitive fires handlers twice per keystroke.",
+  "example": "Spreading form props with onValueChange invokes the handler twice per keystroke.",
+  "fix_example": "Pass onChange={onValueChange ? undefined : onChange} to suppress duplicate calls.",
+  "trap": "Safe when the underlying primitive does not fire both callbacks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "redpanda-data/console",
+    "pr_number": 2725,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by malinskibeniamin (unknown); verbatim comment not stored. Source: https://github.com/redpanda-data/console/pull/2725#discussion_r4703395773 at frontend/src/components/redpanda-ui/components/input.tsx:322.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

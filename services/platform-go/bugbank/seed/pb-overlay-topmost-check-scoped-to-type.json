@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overlay-topmost-check-scoped-to-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overlay-topmost-check-scoped-to-type",
+  "category": "ui-state",
+  "trigger": "A focus redirect checks only whether the overlay is topmost among its own",
+  "guard_missing": "Verify the host element still holds document.activeElement before redirecting focus",
+  "root_cause": "Focus redirect checks only same-type topmost overlay, causing focus ping-pong with other overlay types.",
+  "example": "A popover over a modal triggers modal focus redirection, ping-ponging focus until stack",
+  "fix_example": "if (host.contains(document.activeElement)) { redirectFocus(); }",
+  "trap": "Applications where only one overlay component type can ever be presented simultaneously.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ionic-team/ionic-framework",
+    "pr_number": 31805,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ShaneK (MIT); verbatim comment not stored. Source: https://github.com/ionic-team/ionic-framework/pull/31805#discussion_r4950272051 at core/src/components/modal/modal.tsx:1247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

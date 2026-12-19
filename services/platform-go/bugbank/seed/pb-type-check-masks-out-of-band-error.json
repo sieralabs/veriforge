@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-check-masks-out-of-band-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "type-check-masks-out-of-band-error",
+  "category": "error-handling",
+  "trigger": "Helper fails with out-of-band error and returns nil",
+  "guard_missing": "Check out-of-band error state before type-switching on return value",
+  "root_cause": "Type-switching on ResolveRef return value without checking cache.Err() masks templating errors behind a generic type-mismatch error.",
+  "example": "Type-switching on ResolveRef(...) without checking cache.Err() reports a type error instead of the template error.",
+  "fix_example": "v := ResolveRef(ref, cache); if err := cache.Err(); err != nil { return nil, err }",
+  "trap": "Helper cannot set out-of-band error without returning a distinct error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "go-task/task",
+    "pr_number": 2894,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/go-task/task/pull/2894#discussion_r3486324500 at variables.go:460.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

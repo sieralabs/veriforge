@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ipv4-detection-checks-ip-slice-length",
+  "bank": "production",
+  "language": "Go",
+  "class": "ipv4-detection-checks-ip-slice-length",
+  "category": "api-contract",
+  "trigger": "Code checks len(ip) == net.IPv4len on a net.IP returned by net.ParseCIDR",
+  "guard_missing": "Use ip.To4() != nil instead of checking slice length",
+  "root_cause": "Checking len(ip) == 4 fails because net.ParseCIDR can return a 16-byte slice for IPv4 addresses.",
+  "example": "_, cidr, _ := net.ParseCIDR(s); if len(cidr.IP) == net.IPv4len skips 16-byte IPv4",
+  "fix_example": "if ip.To4() != nil { /* handle IPv4 */ }",
+  "trap": "The IP slice is guaranteed to be 4-byte normalized before the length check",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flannel-io/flannel",
+    "pr_number": 2516,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flannel-io/flannel/pull/2516#discussion_r3666475272 at pkg/subnet/kube/kube.go:557.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

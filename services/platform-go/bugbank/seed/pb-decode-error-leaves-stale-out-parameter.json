@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decode-error-leaves-stale-out-parameter",
+  "bank": "production",
+  "language": "Go",
+  "class": "decode-error-leaves-stale-out-parameter",
+  "category": "data-integrity",
+  "trigger": "Decoding fails mid-way when destination out-parameter is only assigned at the end.",
+  "guard_missing": "Clear or reset destination out-parameter before starting fallible decode.",
+  "root_cause": "Out-parameter is assigned only after decode loop completes, leaving prior contents intact on mid-slice error.",
+  "example": "DecodeSlice returns early on error without clearing *s, leaving caller with stale slice contents.",
+  "fix_example": "Reset destination slice to nil before decoding elements so early error returns never leave stale data.",
+  "trap": "Caller relies on atomic update preserving previous value on decode failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SiaFoundation/core",
+    "pr_number": 419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SiaFoundation/core/pull/419#discussion_r3537926432 at types/encoding.go:305. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/SiaFoundation/core/pull/419#discussion_r3537926486 at types/encoding.go:334.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

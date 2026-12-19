@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmounted-component-swallows-mutation-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unmounted-component-swallows-mutation-error",
+  "category": "error-handling",
+  "trigger": "Async mutation error is only rendered in local state of unmountable component.",
+  "guard_missing": "Emit persistent global notification when component unmounts before rejection.",
+  "root_cause": "Catching async mutation rejection only in local state drops error if component unmounts first.",
+  "example": "Popover catches failed save in local state, hiding error after navigation unmounts it.",
+  "fix_example": "Emit persistent global error notification when mutation rejects after component unmounts.",
+  "trap": "Global mutation cache or query client already surfaces errors after unmount.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multica-ai/multica",
+    "pr_number": 12362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ADanMan (NOASSERTION); verbatim comment not stored. Source: https://github.com/multica-ai/multica/pull/12362#discussion_r4857079218 at packages/views/editor/inline-create-issue-popover.tsx:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

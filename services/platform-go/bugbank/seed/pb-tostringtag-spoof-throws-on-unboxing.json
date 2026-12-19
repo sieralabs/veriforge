@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tostringtag-spoof-throws-on-unboxing",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tostringtag-spoof-throws-on-unboxing",
+  "category": "api-contract",
+  "trigger": "Dispatching on Object.prototype.toString tag and calling primitive valueOf on a",
+  "guard_missing": "Handling TypeError from valueOf or verifying the internal slot before",
+  "root_cause": "Dispatching on Symbol.toStringTag and calling primitive valueOf throws TypeError on spoofed objects.",
+  "example": "Object with {[Symbol.toStringTag]: \"Number\"} matches \"[object Number]\" and throws in Number.prototype.valueOf.call.",
+  "fix_example": "try { return Number.prototype.valueOf.call(obj); } catch { return null; }",
+  "trap": "Objects are known genuine boxed primitives or valueOf is wrapped in try/catch",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jestjs/jest",
+    "pr_number": 16409,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by soltonigiri (MIT); verbatim comment not stored. Source: https://github.com/jestjs/jest/pull/16409#discussion_r3939988901 at packages/pretty-format/src/index.ts:188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

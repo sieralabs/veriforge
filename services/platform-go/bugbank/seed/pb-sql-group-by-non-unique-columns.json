@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-group-by-non-unique-columns",
+  "bank": "production",
+  "language": "Go",
+  "class": "sql-group-by-non-unique-columns",
+  "category": "data-integrity",
+  "trigger": "SQL query groups joined rows by non-unique attributes instead of the entity's primary key",
+  "guard_missing": "Include the unique entity ID in GROUP BY when aggregating across multi-tenant rows",
+  "root_cause": "GROUP BY uses non-unique PR columns, merging status rows from different repositories or instances.",
+  "example": "Grouping pull request statuses by number and provider merges distinct repositories sharing the same PR number",
+  "fix_example": "Select and GROUP BY the unique pr.id column so each pull request aggregates independently.",
+  "trap": "Not a bug when the grouped columns form a guaranteed unique composite key",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multica-ai/multica",
+    "pr_number": 9039,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Bohan-J (NOASSERTION); verbatim comment not stored. Source: https://github.com/multica-ai/multica/pull/9039#discussion_r4311184028 at server/internal/service/issue_wakeup_condition.go:310.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

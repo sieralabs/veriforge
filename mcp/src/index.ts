@@ -4,12 +4,19 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
-import { VeriforgeClient, type OpenReviewResult, type SubmitReviewOptions } from "@sieralabsveriforge/sdk";
+import {
+  VeriforgeClient,
+  type BugReportInput,
+  type BugReportResult,
+  type OpenReviewResult,
+  type SubmitReviewOptions,
+} from "@sieralabsveriforge/sdk";
 
 export interface VeriforgeReviewClient {
   submitPullRequestReview(pullRequestUrl: string, options?: SubmitReviewOptions): Promise<OpenReviewResult>;
   submitDiffReview(diff: string, options?: SubmitReviewOptions): Promise<OpenReviewResult>;
   getOpenReview(jobId: string): Promise<OpenReviewResult>;
+  reportBug(input: BugReportInput): Promise<BugReportResult>;
 }
 
 export interface VeriforgeMcpServerOptions {
@@ -89,6 +96,32 @@ export function createVeriforgeMcpServer(options: VeriforgeMcpServerOptions = {}
       },
     },
     async ({ job_id }) => jsonResult(await client.getOpenReview(job_id)),
+  );
+
+  server.registerTool(
+    "veriforge_report_bug",
+    {
+      title: "Report a Veriforge bug",
+      description: "Submit a bug report (missed bug, false positive, product bug, or other feedback) to Veriforge. No API key, account, or token is required.",
+      inputSchema: {
+        title: z.string().trim().min(1).max(200).describe("Short summary of the bug"),
+        description: z.string().trim().min(1).max(10000).describe("Detailed description, reproduction steps, or context"),
+        category: z.enum(["missed-bug", "false-positive", "product-bug", "other"]).optional().describe("Bug category: missed-bug, false-positive, product-bug, or other (default other)"),
+        review_id: z.string().max(128).optional().describe("Optional related Veriforge review job id, for example open-0123456789abcdef01234567"),
+        repo: z.string().max(256).optional().describe("Optional related repository, for example owner/repo"),
+        url: z.string().max(2048).optional().describe("Optional related pull request, issue, or page URL"),
+        contact: z.string().max(256).optional().describe("Optional contact email or handle for follow-up"),
+      },
+    },
+    async ({ title, description, category, review_id, repo, url, contact }) => jsonResult(await client.reportBug({
+      title,
+      description,
+      category,
+      reviewId: review_id,
+      repo,
+      url,
+      contact,
+    })),
   );
 
   return server;

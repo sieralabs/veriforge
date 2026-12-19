@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aliased-slice-fields-clobber-on-reuse",
+  "bank": "production",
+  "language": "Go",
+  "class": "aliased-slice-fields-clobber-on-reuse",
+  "category": "data-integrity",
+  "trigger": "Decoding into two reused slice fields that were initialized with the",
+  "guard_missing": "Using independent decoder-owned slices or checking backing-array aliasing before in-place reuse",
+  "root_cause": "Reusing two slice fields that share one backing array causes decoding into one slice to overwrite the other.",
+  "example": "Reusing dst.Params[:n] and dst.Results[:m] in-place overwrites Params when both share one slice.",
+  "fix_example": "dst.Params = make([]T, n); dst.Results = make([]T, m) // avoid shared backing array",
+  "trap": "Fields are always freshly allocated or never alias the same backing array",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jackc/pgx",
+    "pr_number": 2745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jackc (MIT); verbatim comment not stored. Source: https://github.com/jackc/pgx/pull/2745#discussion_r4764206771 at pgproto3/bind.go:134.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

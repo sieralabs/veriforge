@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-keyerror-catch-masks-internal-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "broad-keyerror-catch-masks-internal-error",
+  "category": "error-handling",
+  "trigger": "Loop catches bare KeyError around delegated lookup and continues to next source",
+  "guard_missing": "Checking exception args or using a dedicated not-found exception type",
+  "root_cause": "Catching bare KeyError swallows internal dictionary lookup bugs inside child registries as missing-skill errors.",
+  "example": "Registry lookup raises KeyError from an internal dict bug and is swallowed as missing skill",
+  "fix_example": "Raise a dedicated not-found exception or verify KeyError args match the missing key before continuing.",
+  "trap": "Callee guarantees KeyError is raised exclusively for missing keys",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DougTrajano/pydantic-ai-skills",
+    "pr_number": 44,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/DougTrajano/pydantic-ai-skills/pull/44#discussion_r3211945161 at pydantic_ai_skills/registries/combined.py:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

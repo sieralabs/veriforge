@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-with-exit-suppression-resumes-replaced-jump",
+  "bank": "production",
+  "language": "Python",
+  "class": "with-exit-suppression-resumes-replaced-jump",
+  "category": "error-handling",
+  "trigger": "Pending return/break/continue in with-block is replaced by inner __exit__ exception then suppressed by outer __exit__",
+  "guard_missing": "Track whether exit-time exception replaced the pending jump and avoid resuming it if suppressed",
+  "root_cause": "When an inner __exit__ raises and an outer __exit__ suppresses it, the code resumes the replaced jump.",
+  "example": "except ControlFlow as cf: ... if exc: raise exc; raise cf",
+  "fix_example": "Track whether an exit exception replaced the pending jump and avoid resuming it if suppressed.",
+  "trap": "When no __exit__ method raises an exception during unwinding",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/smolagents",
+    "pr_number": 2759,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ricky-7-Yan (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/smolagents/pull/2759#discussion_r3951213790 at src/smolagents/local_python_executor.py:1269.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

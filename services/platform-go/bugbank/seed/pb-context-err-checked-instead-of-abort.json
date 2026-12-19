@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-context-err-checked-instead-of-abort",
+  "bank": "production",
+  "language": "Go",
+  "class": "context-err-checked-instead-of-abort",
+  "category": "concurrency",
+  "trigger": "Caller cancels context right after write succeeds or before deferred abort disarms",
+  "guard_missing": "Return cancellation only if abort ran, and disarm abort immediately after confirmation",
+  "root_cause": "Checking ctx.Err() after write ignores whether abort ran, reporting failure after a sent message.",
+  "example": "Publish checks ctx.Err() after write returns, triggering duplicate retry on an already-sent message",
+  "fix_example": "Return cancellation only when abort ran, and disarm abort immediately after confirmation succeeds.",
+  "trap": "Operation is idempotent or abort is guaranteed to have executed before returning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dapr/components-contrib",
+    "pr_number": 4767,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nelson-parente (Apache-2.0); verbatim comment not stored. Source: https://github.com/dapr/components-contrib/pull/4767#discussion_r4927613104 at pubsub/rabbitmq/rabbitmq.go:587.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

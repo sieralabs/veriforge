@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-body-read-outside-try-block",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-body-read-outside-try-block",
+  "category": "error-handling",
+  "trigger": "Awaiting request body before try block lets stream errors bypass handling.",
+  "guard_missing": "Move body reading inside try block so aborted uploads return handled errors.",
+  "root_cause": "Awaiting request.arrayBuffer() before try lets stream rejections bypass the proxy error handler.",
+  "example": "Aborted upload makes request.arrayBuffer() reject unhandled instead of returning 502.",
+  "fix_example": "Move await request.arrayBuffer() inside try so body-read rejections return the 502 response.",
+  "trap": "Not a bug if outer middleware catches and formats body-read rejections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bigcommerce/catalyst",
+    "pr_number": 3215,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bigcommerce/catalyst/pull/3215#discussion_r3986344267 at core/proxies/with-ucp-proxy.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-source-writes-null-to-nonnullable",
+  "bank": "production",
+  "language": "Rust",
+  "class": "empty-source-writes-null-to-nonnullable",
+  "category": "data-integrity",
+  "trigger": "Merging empty source arrays with all-null indices into a sparse union with non-nullable fields",
+  "guard_missing": "Construct an all-null target array directly when all merge indices are None",
+  "root_cause": "Empty sources leave no placeholder row to copy, causing fallback to write nulls into non-nullable fields.",
+  "example": "Empty sources leave no placeholder value to copy, so extend_nulls_sparse writes nulls into non-nullable child",
+  "fix_example": "Return try_new_null_array directly when all merge indices are None.",
+  "trap": "When all child fields of the sparse union are nullable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/arrow-rs",
+    "pr_number": 12231,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mbutrovich (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/arrow-rs/pull/12231#discussion_r4950234262 at arrow-select/src/merge.rs:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

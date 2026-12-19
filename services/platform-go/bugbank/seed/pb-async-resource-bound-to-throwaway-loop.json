@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-resource-bound-to-throwaway-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "async-resource-bound-to-throwaway-loop",
+  "category": "concurrency",
+  "trigger": "Sync bootstrap code initializes and caches an event-loop-bound async pool using asyncio.run.",
+  "guard_missing": "Missing scheduling of pool initialization onto the long-lived serving event loop.",
+  "root_cause": "Initializing an event-loop-bound async pool inside asyncio.run() binds it to a closed throwaway loop.",
+  "example": "A sync helper runs asyncio.run() to create and cache a DB pool, failing later on the",
+  "fix_example": "Schedule pool initialization on the long-lived serving loop via asyncio.run_coroutine_threadsafe.",
+  "trap": "When the cached object is stateless or does not bind primitives to the creating event loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "awslabs/mcp",
+    "pr_number": 5248,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by scottschreckengaust (Apache-2.0); verbatim comment not stored. Source: https://github.com/awslabs/mcp/pull/5248#discussion_r4832903300 at src/postgres-mcp-server/awslabs/postgres_mcp_server/server.py:1263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

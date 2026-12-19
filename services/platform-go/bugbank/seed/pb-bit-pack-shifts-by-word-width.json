@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bit-pack-shifts-by-word-width",
+  "bank": "production",
+  "language": "Rust",
+  "class": "bit-pack-shifts-by-word-width",
+  "category": "api-contract",
+  "trigger": "Bit-packing loop shifts a word accumulator by bit_width when bit_width equals 64",
+  "guard_missing": "Special-case full-width fields without shifting by the word size",
+  "root_cause": "Shifting a u64 accumulator by position_bits panics when position_bits == 64 for u64 buckets.",
+  "example": "Packing u64 positions into a u64 key panics when position_bits is 64",
+  "fix_example": "key = if position_bits == 64 { position } else { (key << position_bits) | position };",
+  "trap": "Bit width is statically or dynamically constrained strictly below 64.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "github/rust-gems",
+    "pr_number": 147,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/github/rust-gems/pull/147#discussion_r3841622928 at crates/geo_filters/src/diff_count.rs:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

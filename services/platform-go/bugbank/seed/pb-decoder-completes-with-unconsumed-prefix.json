@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decoder-completes-with-unconsumed-prefix",
+  "bank": "production",
+  "language": "Rust",
+  "class": "decoder-completes-with-unconsumed-prefix",
+  "category": "api-contract",
+  "trigger": "A streaming decoder reports frame completion while buffered prefix remains unconsumed.",
+  "guard_missing": "Reject completion until the buffered magic prefix is actually consumed.",
+  "root_cause": "The streaming decoder reports frame completion while buffered magic prefix remains unconsumed, accepting truncated frames.",
+  "example": "Returning zero consumed and remaining bytes on buffered magic yields EOF for truncated frames.",
+  "fix_example": "Reject frame completion until the buffered magic prefix has actually been consumed.",
+  "trap": "The decoder only reports completion after consuming the full prefix.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nowledge-co/hawdb",
+    "pr_number": 2002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hawkingrei (Apache-2.0); verbatim comment not stored. Source: https://github.com/nowledge-co/hawdb/pull/2002#discussion_r4734043365 at crates/storage/src/compression/session.rs:207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

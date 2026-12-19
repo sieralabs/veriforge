@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drop-in-place-panics-causing-double-drop",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drop-in-place-panics-causing-double-drop",
+  "category": "resource-lifecycle",
+  "trigger": "Calling ptr::drop_in_place on a mutable reference before overwriting it with zeroed bytes",
+  "guard_missing": "Missing drop guard or ManuallyDrop wrapper to prevent double-drop if drop_in_place panics",
+  "root_cause": "Calling ptr::drop_in_place before overwriting with zeroes causes unwinding to double-drop if the destructor panics.",
+  "example": "Calling drop_in_place(target) then write_bytes(target, 0) causes unwinding to drop target twice on panic",
+  "fix_example": "let guard = ZeroGuard(target); ptr::drop_in_place(guard.0);",
+  "trap": "Safe when the type is Copy or has a trivial non-panicking destructor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lokathor/bytemuck",
+    "pr_number": 193,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a1phyr (Apache-2.0); verbatim comment not stored. Source: https://github.com/Lokathor/bytemuck/pull/193#discussion_r1219624306 at src/lib.rs:417.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

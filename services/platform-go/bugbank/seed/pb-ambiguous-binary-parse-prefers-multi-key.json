@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ambiguous-binary-parse-prefers-multi-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "ambiguous-binary-parse-prefers-multi-key",
+  "category": "api-contract",
+  "trigger": "Ambiguous serialized buffer valid as both single-key and multi-key defaults to multi-key",
+  "guard_missing": "Expected key-count metadata to disambiguate or reject ambiguous buffers",
+  "root_cause": "Preferring multi-key decoding on ambiguous binary buffers misparses single-key strings containing NUL bytes as multi-key",
+  "example": "Single-key string containing NUL bytes is parsed as two-key entity, breaking lookup",
+  "fix_example": "Pass expected key-count metadata to disambiguate, or reject ambiguous binary buffers instead of guessing.",
+  "trap": "Not a bug if the binary format unambiguously delimits keys without collision",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "feast-dev/feast",
+    "pr_number": 7283,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by franciscojavierarceo (Apache-2.0); verbatim comment not stored. Source: https://github.com/feast-dev/feast/pull/7283#discussion_r4798981839 at sdk/python/feast/infra/key_encoding_utils.py:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

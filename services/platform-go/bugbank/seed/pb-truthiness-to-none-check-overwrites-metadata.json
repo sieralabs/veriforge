@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthiness-to-none-check-overwrites-metadata",
+  "bank": "production",
+  "language": "Python",
+  "class": "truthiness-to-none-check-overwrites-metadata",
+  "category": "data-integrity",
+  "trigger": "Replacing a truthiness check with a None check treats empty strings as present.",
+  "guard_missing": "Check both non-None and non-empty string before overwriting existing downstream metadata.",
+  "root_cause": "Replacing a truthiness check with an explicit None check treats empty strings as present values.",
+  "example": "Changing if field.doc to if field.doc is not None overwrites table comments with empty strings.",
+  "fix_example": "Check that the string is both non-None and non-empty before overwriting downstream metadata.",
+  "trap": "An explicit empty string is intended to clear the downstream metadata.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apache/iceberg-python",
+    "pr_number": 4875,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-18T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Fokko (Apache-2.0); verbatim comment not stored. Source: https://github.com/apache/iceberg-python/pull/4875#discussion_r4967611676 at pyiceberg/catalog/glue.py:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

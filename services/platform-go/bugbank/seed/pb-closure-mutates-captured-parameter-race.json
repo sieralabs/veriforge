@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-closure-mutates-captured-parameter-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "closure-mutates-captured-parameter-race",
+  "category": "concurrency",
+  "trigger": "Reusable option closure mutates captured parameter during concurrent invocations",
+  "guard_missing": "Normalize parameter before returning closure or copy to local variable",
+  "root_cause": "Returned option closure mutates captured parameter `n`, causing a data race when invoked concurrently.",
+  "example": "Option factory returns func(s) { if n <= 0 { n = 0 }; s.max = n } and is called concurrently.",
+  "fix_example": "Normalize `if n <= 0 { n = 0 }` before returning `func(s) { s.max = n }`.",
+  "trap": "Not a bug when the closure is single-use or synchronized by caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graph-gophers/graphql-go",
+    "pr_number": 817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-17T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/graph-gophers/graphql-go/pull/817#discussion_r4441094620 at graphql.go:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
