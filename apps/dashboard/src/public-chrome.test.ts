@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 const publicChromeCss = readFileSync(new URL('./styles/public-chrome.css', import.meta.url), 'utf-8')
+const publicChromeSource = readFileSync(new URL('./public-chrome.ts', import.meta.url), 'utf-8')
 import { resetAuthClientState, setCachedAuthUser } from './auth-client'
 import { routeForPath } from './landing'
 import {
@@ -282,6 +283,12 @@ describe('public-chrome navigation and SaaS footer data', () => {
       const route = routeForPath(item.href)
       expect(route.page === 'landing' && route.notFound).toBe(false)
     }
+  })
+
+  it('does not render the stale open-access facts line in the footer', () => {
+    expect(publicChromeSource).not.toContain('req/hr/IP')
+    expect(publicChromeSource).not.toContain('vf-site-footer-meta')
+    expect(publicChromeCss).not.toContain('.vf-site-footer-meta')
   })
 
   it('defines a complete 3-column SaaS footer with zero dead links', () => {
