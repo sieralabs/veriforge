@@ -249,22 +249,23 @@ func extractPHPHandlerName(raw string) string {
 	return ""
 }
 
-// stripPHPCommentsAndQuotes removes PHP line/block comment text and replaces
-// quoted string contents with spaces while tracking block-comment state across
-// lines, so brace counting and capability/nonce regexes ignore commented code
-// and string-literal braces.
-func stripPHPCommentsAndStringsForBraceScan(line string, inBlockComment bool) (codeOnly string, codeWithStrings string, nextInBlock bool) {
+// stripPHPCommentsAndStringsForBraceScan removes PHP line/block comment text
+// and replaces quoted string contents with spaces while carrying block-comment
+// and quote state across lines, so brace counting and capability/nonce regexes
+// ignore commented code and multiline string-literal braces.
+func stripPHPCommentsAndStringsForBraceScan(line string, inBlockComment bool, quote byte) (codeOnly string, codeWithStrings string, nextInBlock bool, nextQuote byte) {
 	var bare strings.Builder
 	var withStr strings.Builder
 	bare.Grow(len(line))
 	withStr.Grow(len(line))
-	var quote byte
 	escaped := false
 	for i := 0; i < len(line); i++ {
 		ch := line[i]
 		if inBlockComment {
 			if ch == '*' && i+1 < len(line) && line[i+1] == '/' {
 				inBlockComment = false
+				bare.WriteByte(' ')
+				withStr.WriteByte(' ')
 				i++
 			}
 			continue
@@ -304,7 +305,7 @@ func stripPHPCommentsAndStringsForBraceScan(line string, inBlockComment bool) (c
 		bare.WriteByte(ch)
 		withStr.WriteByte(ch)
 	}
-	return bare.String(), withStr.String(), inBlockComment
+	return bare.String(), withStr.String(), inBlockComment, quote
 }
 
 func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
@@ -330,6 +331,7 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 			depth := 0
 			sawBrace := false
 			inBlock := false
+			var quote byte
 			limit := i + 160
 			if limit > len(lines) {
 				limit = len(lines)
@@ -341,8 +343,9 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 			capSeen := make(map[string]bool)
 			nonceSeen := make(map[string]bool)
 			for j := i; j < limit; j++ {
-				bareCode, activeCode, nextBlock := stripPHPCommentsAndStringsForBraceScan(lines[j], inBlock)
+				bareCode, activeCode, nextBlock, nextQuote := stripPHPCommentsAndStringsForBraceScan(lines[j], inBlock, quote)
 				inBlock = nextBlock
+				quote = nextQuote
 				for _, ch := range bareCode {
 					if ch == '{' {
 						depth++
