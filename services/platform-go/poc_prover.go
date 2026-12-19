@@ -962,42 +962,16 @@ if "sql" in title_l or "$wpdb->" in clean_line:
         print("Query uses $wpdb->prepare(); SQLi payload parameterized and neutralised.")
         print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_wpdb_prepare")
         sys.exit(10)
-    # Strip safe $wpdb table-name properties before checking for dynamic user variables.
-    sql_args = re.sub(r"\{?\$wpdb->(?:prefix|base_prefix|posts|postmeta|options|users|usermeta|comments|commentmeta|terms|term_taxonomy|term_relationships|links)\}?", "", call_window)
-    # Only pure numeric casts/functions (intval/absint/floatval/(int)/(float)) are safe in unquoted SQL contexts.
-    def _strip_numeric_sanitizers(expr: str) -> str:
-        expr = re.sub(r"\((?:int|integer|float|double)\)\s*\$[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]+\])*", "", expr)
-        # Iteratively peel balanced intval/absint/floatval(...) calls from innermost out.
-        for _ in range(4):
-            nxt = re.sub(r"\b(?:intval|absint|floatval)\s*\([^()]*\)", "", expr)
-            if nxt == expr:
-                break
-            expr = nxt
-        return expr
-
-    stripped_num_casts = _strip_numeric_sanitizers(sql_args)
-    if re.search(r"\b(?:intval|absint|floatval)\s*\(|\((?:int|integer|float|double)\)", call_window) and not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", stripped_num_casts):
-        print("Query input is numeric-sanitized via intval/absint/floatval/cast.")
-        print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_numeric_sanitization")
-        sys.exit(10)
-    non_wpdb_vars = re.findall(r"\$([A-Za-z_][A-Za-z0-9_]*)", re.sub(r"\$wpdb->[A-Za-z_]+", "", stripped_num_casts))
-    pre_sink_body = strip_php_comments("\n".join(lines[fn_start : line_no - 1]))
-    unsanitized_var = False
-    for v in non_wpdb_vars:
-        if v in ("_GET", "_POST", "_REQUEST", "_COOKIE"):
-            unsanitized_var = True
-            break
-        # Require EVERY assignment to $v before the sink (ignoring ==/!=/<=/>=) to be
-        # a complete pure-numeric expression with no concatenation or untrusted branch.
-        assigns = list(re.finditer(rf"\${re.escape(v)}\s*(\.?=)(?!=)\s*([^;]+);", pre_sink_body))
-        if assigns and all(
-            a.group(1) == "=" and _strip_numeric_sanitizers(a.group(2).strip()).strip() == ""
-            for a in assigns
-        ):
-            continue
-        unsanitized_var = True
-        break
-    if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", call_window) and unsanitized_var:
+    # Require a direct unguarded request superglobal in the $wpdb query call;
+    # indirect variables without a live PHP runtime return INCONCLUSIVE rather than guessing.
+    if re.search(r"(?i)\$wpdb\s*->\s*(?:query|get_results|get_var|get_row|get_col)\s*\(", call_window):
+        if not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", call_window):
+            print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:indirect_sql_variable_requires_php_runtime")
+            sys.exit(20)
+        if re.search(r"(?i)\b(?:intval|absint|floatval)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)\b|\(\s*(?:int|integer|float|double)\s*\)\s*\$_(?:GET|POST|REQUEST|COOKIE)\b", call_window):
+            print("Query input is numeric-cast via intval/absint/floatval/(int).")
+            print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_numeric_sanitization")
+            sys.exit(10)
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE wp_items (id INTEGER PRIMARY KEY, label TEXT, secret TEXT)")
         conn.execute("INSERT INTO wp_items (id, label, secret) VALUES (1, 'normal', 'pub'), (2, 'target', ?)", (CANARY,))
