@@ -3,8 +3,6 @@ import {
   fetchBankStats,
   formatBankCount,
   categoriesWithRemainder,
-  provenanceLabel,
-  sourceLabel,
   type BankAggregate,
 } from './bank-stats'
 import { resolveDocsSectionSlug } from './docs-page'
@@ -1095,10 +1093,10 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
     name: 'Free',
     badge: 'Open Access',
     price: '$0',
-    unit: '/ forever',
+    unit: '· 50 reviews / month',
     summary: 'For open-source maintainers and public pull requests.',
     bullets: [
-      'Instant public PR web reviews and verified findings',
+      '50 reviews / month with Bug Pattern Bank hints',
       '100% citation-verified alerts & browser security checks',
       'Local CLI, MCP server & Open REST API access',
       'Up to 50 files & 2M characters per pull request',
@@ -1111,15 +1109,15 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
     name: 'Pro',
     badge: 'Most Popular',
     price: '$15',
-    unit: '/ seat / month',
+    unit: '/ month · 200 reviews',
     summary: 'For engineering teams shipping private repositories.',
     bullets: [
       'Automatic GitHub App reviews on private repositories',
       'Managed LLM inference with priority review queue',
       'E2B Cloud Sandbox execution for Coding Agent turns',
-      'Team Self-Learning Bug Bank (6,828 curated patterns) + custom adjudications',
+      '200 reviews / month, full Security Pattern Bank hints, outcome history',
     ],
-    ctaLabel: 'Sign Up for Pro →',
+    ctaLabel: 'Join Pro Waitlist →',
     ctaHref: '/signup?plan=pro',
     featured: true,
     footnotePrefix: 'Live usage meters, spend alerts & Personal API Keys · ',
@@ -1128,18 +1126,18 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
   },
   {
     id: 'team',
-    name: 'Team / Self-Hosted',
-    badge: 'BYOK & Dedicated',
-    price: '$49',
-    unit: '/ team / month',
+    name: 'Team',
+    badge: 'Pooled credits',
+    price: '$30',
+    unit: '/ seat / month · 2-seat min',
     summary: 'For scale, compliance, or running in your own cloud.',
     bullets: [
-      'Dedicated cluster or self-hosted Docker stack (Go, Rust, Python & E2B)',
+      '500 reviews / seat / month pooled (1,000 minimum)',
       'Bring Your Own Model Keys (BYOK) & private isolated Bug Bank',
       'Custom rate limits, tenant auth & Rust Security Gateway policies',
       'Live Triage, Automations, Slack Bot & Analytics included',
     ],
-    ctaLabel: 'Sign Up for Team →',
+    ctaLabel: 'Join Team Waitlist →',
     ctaHref: '/signup?plan=team',
     footnotePrefix: 'Prefer to self-host today? ',
     footnoteLinkLabel: 'Read Self-Hosting Guide →',
@@ -1527,7 +1525,7 @@ function buildProofBand(): HTMLElement {
 }
 
 
-/* ---------- Section 2b: Live Bank Stats (Bug Bank + Security Bank) ---------- */
+/* ---------- Section 2b: Live Bank Stats (Bug Pattern Bank + Security Pattern Bank) ---------- */
 // Aggregate counts only, served by /v1/open/bank-stats. The security bank
 // lives in a private repository; only its signed aggregate snapshot reaches
 // the platform, so pattern contents are never published here.
@@ -1545,11 +1543,8 @@ function bankStatCard(title: string, fallbackTotal: string): {
     totalEl.textContent = `${formatBankCount(agg.total)} curated patterns`
     const items: (readonly [string, string])[] = [
       ['Index coverage', agg.coverage || `${agg.indexed}/${agg.index_total}`],
-      ['Provenance', provenanceLabel(agg)],
     ]
     if (agg.wave_count > 0) items.push(['Curation waves', String(agg.wave_count)])
-    const sources = sourceLabel(agg)
-    if (sources) items.push(['Sources', sources])
     items.push(['Top categories', ''])
     for (const [cat, n] of categoriesWithRemainder(agg, 6)) {
       items.push([cat, formatBankCount(n)])
@@ -1568,17 +1563,17 @@ function bankStatCard(title: string, fallbackTotal: string): {
 
 function buildBankStatsSection(signal: AbortSignal): HTMLElement {
   const section = el('section', undefined, 'vf-bank-stats')
-  section.setAttribute('aria-label', 'Bug Bank and Security Bank statistics')
+  section.setAttribute('aria-label', 'Bug Pattern Bank and Security Pattern Bank statistics')
   const container = el('div', undefined, 'vf-landing-container')
   const heading = el('h2', 'Two banks. Real bugs, real security patterns.', 'vf-bank-stats-heading')
   const sub = el(
     'p',
-    'Veriforge reviews before you open a PR, backed by a curated Bug Bank and a separate Security Bank. Aggregate counts only — pattern contents stay private.',
+    'Veriforge reviews before you open a PR, backed by a curated Bug Pattern Bank and a separate Security Pattern Bank. Aggregate counts only — pattern contents stay private.',
     'vf-bank-stats-sub',
   )
   const grid = el('div', undefined, 'vf-bank-stats-grid')
-  const bug = bankStatCard('SELF-LEARNING BUG BANK', '6,194 curated patterns')
-  const sec = bankStatCard('SECURITY BANK', 'Curated security patterns')
+  const bug = bankStatCard('SELF-LEARNING BUG PATTERN BANK', 'Curated bug patterns')
+  const sec = bankStatCard('SECURITY PATTERN BANK', 'Curated security patterns')
   grid.append(bug.card, sec.card)
   container.append(heading, sub, grid)
   section.append(container)
@@ -1588,7 +1583,7 @@ function buildBankStatsSection(signal: AbortSignal): HTMLElement {
     sec.fill(stats.security_bank)
     const secInBug = stats.bug_bank.by_category.security ?? 0
     if (secInBug > 0) {
-      sub.textContent += ` The Bug Bank itself includes ${formatBankCount(secInBug)} security-category patterns from PR reviews; the Security Bank is the separate dedicated security bank, deduped against Bug Bank classes so a pattern class is not counted twice.`
+      sub.textContent += ` The Bug Pattern Bank itself includes ${formatBankCount(secInBug)} security-category patterns from PR reviews; the Security Pattern Bank is the separate dedicated security pattern bank, deduped against Bug Pattern Bank classes so a pattern class is not counted twice.`
     }
   })
   return section

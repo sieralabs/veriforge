@@ -785,6 +785,20 @@ def _parse_findings(
     return findings
 
 
+def _log_usage(envelope) -> None:
+    """Metering: log provider token usage when present. Fail-open."""
+    try:
+        usage = envelope.get("usage") if isinstance(envelope, dict) else None
+        if isinstance(usage, dict):
+            LOGGER.info(
+                "model usage: prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+                usage.get("prompt_tokens"), usage.get("completion_tokens"),
+                usage.get("total_tokens"),
+            )
+    except Exception:
+        pass
+
+
 class EmberModelAdapter:
     """Chat Completions adapter. The class name records the default model;
     any OpenAI-compatible endpoint works through the same config."""
@@ -891,6 +905,7 @@ class EmberModelAdapter:
             frozenset(item["path"] for item in contents),
             _line_bounds(contents),
         )
+        _log_usage(envelope)
         LOGGER.info(
             "model review completed: model=%s findings=%d latency_ms=%d",
             self.config.model,
@@ -966,6 +981,7 @@ class EmberModelAdapter:
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ModelAdapterError("adapter_invalid_output", "model response is not JSON", retryable=False) from exc
         content = _message_content(envelope)
+        _log_usage(envelope)
         LOGGER.info(
             "chat completion finished: model=%s latency_ms=%d",
             self.config.model,

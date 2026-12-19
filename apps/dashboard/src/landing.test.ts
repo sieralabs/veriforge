@@ -982,8 +982,8 @@ describe('true zero-code SaaS product homepage', () => {
     ])
     expect(LANDING_PRICING_TIERS.map((t) => `${t.name}:${t.price}:${t.ctaLabel}`)).toEqual([
       'Free:$0:Sign Up Free →',
-      'Pro:$15:Sign Up for Pro →',
-      'Team / Self-Hosted:$49:Sign Up for Team →',
+      'Pro:$15:Join Pro Waitlist →',
+      'Team:$30:Join Team Waitlist →',
     ])
     expect(LANDING_PRICING_TIERS.map((t) => t.ctaHref)).toEqual([
       '/signup?plan=free',

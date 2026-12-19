@@ -2,8 +2,6 @@ import {
   fetchBankStats,
   formatBankCount,
   categoriesWithRemainder,
-  provenanceLabel,
-  sourceLabel,
 } from './bank-stats'
 import evalResultsData from './eval-results.json'
 import { observeReveals } from './motion'
@@ -802,10 +800,10 @@ export function mountEvalPage(
   const secTitle = el('h3', 'Curated security patterns')
   const secBody = el(
     'p',
-    'Separate Security Bank of curated security-bug patterns, served to paying customers through the Veriforge service. Aggregate counts only; pattern contents are never published.',
+    'Separate Security Pattern Bank of curated security-bug patterns, served to paying customers through the Veriforge service. Aggregate counts only; pattern contents are never published.',
   )
   const secKv = el('ul', undefined, 'vf-eval-kv-list')
-  secCard.append(el('span', 'SECURITY BANK (LIVE)', 'vf-eval-stat-kicker'), secTitle, secBody, secKv)
+  secCard.append(el('span', 'SECURITY PATTERN BANK (LIVE)', 'vf-eval-stat-kicker'), secTitle, secBody, secKv)
   void fetchBankStats().then((stats) => {
     const sec = stats?.security_bank
     if (!sec?.available) return
@@ -814,8 +812,6 @@ export function mountEvalPage(
       ['Total patterns', formatBankCount(sec.total)],
       ['Index coverage', sec.coverage || `${sec.indexed}/${sec.index_total}`],
       ['Curation waves', String(sec.wave_count)],
-      ['Provenance', provenanceLabel(sec)],
-      ['Sources', sourceLabel(sec)],
       ['Top categories', ''],
       ...categoriesWithRemainder(sec, 8).map(([cat, n]) => [cat, formatBankCount(n)] as const),
     ]

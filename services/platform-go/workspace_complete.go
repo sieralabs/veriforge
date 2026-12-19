@@ -711,7 +711,7 @@ func planSpecFor(plan string) billingPlanSpec {
 			Plan:               "pro",
 			Label:              "Pro",
 			MonthlyPriceUSD:    15,
-			ReviewsLimit:       500,
+			ReviewsLimit:       200,
 			SecurityScansLimit: 150,
 			APIKeysLimit:       15,
 			RepositoriesLimit:  50,
@@ -720,8 +720,8 @@ func planSpecFor(plan string) billingPlanSpec {
 		return billingPlanSpec{
 			Plan:               "team",
 			Label:              "Team",
-			MonthlyPriceUSD:    49,
-			ReviewsLimit:       2500,
+			MonthlyPriceUSD:    30,
+			ReviewsLimit:       1000,
 			SecurityScansLimit: 1000,
 			APIKeysLimit:       25,
 			RepositoriesLimit:  200,
@@ -731,7 +731,7 @@ func planSpecFor(plan string) billingPlanSpec {
 			Plan:               "free",
 			Label:              "Free",
 			MonthlyPriceUSD:    0,
-			ReviewsLimit:       30,
+			ReviewsLimit:       50,
 			SecurityScansLimit: 10,
 			APIKeysLimit:       3,
 			RepositoriesLimit:  5,
@@ -752,7 +752,12 @@ func buildBillingPayloadWithMetaLocked(acct *userAccountRecord, dash *userTenant
 	apiKeysCount := 0
 
 	if dash != nil {
-		reviewsUsed = len(dash.Reviews)
+		nowUTC := time.Now().UTC()
+		for _, rev := range dash.Reviews {
+			if rev.RecordedAt.UTC().Year() == nowUTC.Year() && rev.RecordedAt.UTC().Month() == nowUTC.Month() {
+				reviewsUsed++
+			}
+		}
 		reposCount = len(dash.Repositories)
 		for _, rev := range dash.Reviews {
 			if strings.EqualFold(strings.TrimSpace(rev.Status), "completed") {
@@ -2989,4 +2994,21 @@ func validateCreateSupplyChainInput(req createSupplyChainRequest) (ecosystem, pk
 		return "", "", "", "", errors.New("repository is required and must be valid")
 	}
 	return ecosystem, pkgName, version, repository, nil
+}
+
+// monthlyReviewQuota reports current UTC-month recorded reviews vs plan limit.
+// Team limit is the pooled floor: 500/seat x 2-seat minimum = 1,000.
+func (s *userAccountStore) monthlyReviewQuota(userID string) (used, limit int, plan string, err error) {
+	dash, err := s.getDashboard(userID)
+	if err != nil {
+		return 0, 0, "", err
+	}
+	spec := planSpecFor(dash.User.Plan)
+	nowUTC := time.Now().UTC()
+	for _, rev := range dash.Reviews {
+		if rev.RecordedAt.UTC().Year() == nowUTC.Year() && rev.RecordedAt.UTC().Month() == nowUTC.Month() {
+			used++
+		}
+	}
+	return used, spec.ReviewsLimit, spec.Plan, nil
 }
