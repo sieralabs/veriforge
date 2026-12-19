@@ -736,9 +736,11 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
   const nodes = Array.from(stage.querySelectorAll<HTMLElement>('.vf-growth-node'))
   if (!curvePath || !tracerDot || !nodes.length) return
 
-  const initialPillText = pill?.textContent?.trim() || '6,828 Curated Patterns'
+  const initialPillText = pill?.textContent?.trim() || 'Curated Patterns'
   const pillNumMatch = /^([0-9][0-9,]*)/.exec(initialPillText)
-  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1].replace(/,/g, '')) : 6828
+  // No hardcoded bank count: animate only if the pill itself carries a
+  // number (it normally shows generic copy; live totals render elsewhere).
+  const targetPatternCount = pillNumMatch ? Number(pillNumMatch[1].replace(/,/g, '')) : 0
   const startPatternCount = Math.max(0, targetPatternCount - 60)
 
   const applyFinalCurve = (): void => {
@@ -791,7 +793,7 @@ function mountGrowthMemoryEngine(root: ParentNode, signal: AbortSignal): void {
           if (nodes[1]) nodes[1].classList.toggle('is-active', progress >= 0.56)
           if (nodes[2]) nodes[2].classList.toggle('is-active', progress >= 0.92)
 
-          if (pill) {
+          if (pill && targetPatternCount > 0) {
             const count = Math.round(startPatternCount + progress * (targetPatternCount - startPatternCount))
             pill.textContent = `${count.toLocaleString('en-US')} Curated Patterns`
           }
