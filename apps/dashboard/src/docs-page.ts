@@ -766,7 +766,7 @@ export const DOCS_ARCHITECTURE_ROWS: readonly Readonly<{
     service: 'security-rust',
     runtime: 'Rust (:8091)',
     interface: 'Internal HTTP (Bearer)',
-    role: 'Intent validation for 9 allowlisted commands (/v1/validate, never executes) and heuristic path-traversal line scanning (/v1/scan).',
+    role: 'Intent validation for 9 allowlisted commands (/v1/validate, never executes) and a 21-rule deterministic pattern scan (/v1/scan: path traversal plus injection, auth, access-control, XSS, deserialization, SSRF, crypto, and DoS rules).',
   },
   {
     service: 'sandbox-runner',
@@ -876,7 +876,7 @@ export const DOCS_LIMITATIONS: readonly DocsLimitation[] = [
   },
   {
     title: 'Browser runtime checks and Rust /v1/scan are heuristic',
-    body: 'The 9 browser runtime rules in /secure and /workspace match syntactic sinks and patterns rather than performing full inter-procedural dataflow or taint analysis. Likewise, dependency scanning queries OSV.dev by manifest name/version only and does not analyze transitive lockfiles unless pinned.',
+    body: 'The 9 browser runtime rules in /secure and /workspace and the 21 Rust gateway rules behind POST /v1/scan (path traversal plus 20 rules across injection, auth, access control, XSS, deserialization, SSRF, crypto misuse, and denial of service) match syntactic sinks and configuration shapes rather than performing full inter-procedural dataflow or taint analysis; neither is a SAST replacement and an empty result is not proof that source is safe. Likewise, dependency scanning queries OSV.dev by manifest name/version only and does not analyze transitive lockfiles unless pinned.',
   },
   {
     title: 'Process-local rate limits and E2B stdlib-only runtime',

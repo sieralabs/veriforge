@@ -9,7 +9,7 @@ Go platform/orchestrator :8080
      +--> Python AI service :8090
      |      findings proposal (deterministic fallback without a model key)
      +--> Rust security gateway :8091
-     |      command allowlist + path-traversal scan (not a SAST tool)
+     |      command allowlist + 21-rule pattern scan (not a SAST tool)
      +--> Python sandbox broker (Unix socket)
      |      per-run E2B cloud sandboxes for workspace code runs
      v

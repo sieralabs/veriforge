@@ -71,10 +71,15 @@ PyPI, Maven, Packagist, NuGet, RubyGems). See
   [API reference](docs/api.md#command-validation)); every other command is
   denied. It validates intent only — it never executes commands or invokes a
   shell.
-- **Scans source for path traversal.** `POST /v1/scan` reports deterministic
-  findings when an unsanitized path source (CLI argument, environment
-  variable, request parameter, or path-named parameter) reaches a file
-  open/write/create without an intervening validation step.
+- **Scans source with 21 deterministic security rules.** `POST /v1/scan`
+  reports heuristic pattern findings: path traversal (an unsanitized path
+  source reaching a file open/write/create) plus 20 precision-first rules
+  across injection, auth, access control, XSS, deserialization, SSRF,
+  crypto misuse, and denial of service. Safe forms such as parameterized
+  queries, argument-array process execution, and sanitized HTML are
+  deliberately not reported; see the
+  [security gateway README](services/security-rust/README.md) for the exact
+  rule list and limits.
 - **Accepts GitHub webhooks.** Native webhooks verify the HMAC signature,
   bind to a configured tenant/repository identity, and use the event plus a
   SHA-256 body digest for replay semantics. See
@@ -137,7 +142,7 @@ PyPI, Maven, Packagist, NuGet, RubyGems). See
 | --- | --- | --- | --- |
 | Platform (Go) | `services/platform-go` | 8080 | Review API, job lifecycle, authorization, worker that calls the AI service |
 | AI service (Python) | `services/ai-python` | 8090 | `POST /v1/analyze` pipeline, model adapter, redaction, deterministic fallback |
-| Security gateway (Rust) | `services/security-rust` | 8091 | Command allowlist validation, path-traversal scan, token admin endpoints |
+| Security gateway (Rust) | `services/security-rust` | 8091 | Command allowlist validation, 21-rule deterministic source scan, token admin endpoints |
 | Dashboard (TypeScript) | `apps/dashboard` | 5173 dev | Operator UI for job lifecycle, findings, and provenance |
 | Sandbox broker (Python) | `services/sandbox-runner` | Unix socket | Brokers workspace code runs to per-run E2B cloud sandboxes; holds `E2B_API_KEY` |
 | Contracts | `contracts` | — | JSON Schemas shared by every service |
@@ -597,10 +602,14 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 - **The Rust gateway is not a SAST tool.** Command validation is an
   exact-match allowlist of nine command strings; the gateway checks command
   intent only and never executes commands. Source scanning (`/v1/scan`) is
-  one heuristic, line-oriented path-traversal pattern check, not a dataflow
-  analysis or a general security scanner: it can miss flows it does not
-  model and can over-report. An empty scan result is not proof that a path
-  is safe.
+  21 heuristic, statement-oriented pattern rules (path traversal plus 20
+  rules across injection, auth, access control, XSS, deserialization,
+  SSRF, crypto misuse, and denial of service), not a dataflow analysis, a
+  SAST tool, or a general security scanner: it recognizes fixed sink and
+  configuration shapes, can miss flows it does not model (for example a
+  dangerous value built in one statement and used in another), and can
+  over-report intentional configurations. An empty scan result is not
+  proof that source is safe.
 - **Production bug-bank retrieval combines 0G neural embeddings + zero-cost
   IDF-BM25 Hybrid RRF with automatic fail-open to local deterministic hashed
   n-grams.** Setting `VERIFORGE_BUGBANK_ENABLED=true` enables pre-model
