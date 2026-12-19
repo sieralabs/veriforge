@@ -1,3 +1,8 @@
+# WARNING: apply this overlay ONLY to the veriforge-staging project.
+# A second stack (check/test) with this overlay shares the same Traefik
+# router/service names, so Traefik load-balances HTML and bundles across
+# different builds and cached clients get 404 bundles (blank fallback).
+# After every deploy run scripts/check-public-ingress.sh.
 # Optional public ingress overlay for the staging droplet. Keep this separate
 # from docker-compose.staging.yml so loopback-only staging does not require
 # the droplet's external Coolify network.
