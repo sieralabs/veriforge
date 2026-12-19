@@ -2230,9 +2230,18 @@ const KNOWN_SECRET_TOKEN_PATTERNS: readonly RegExp[] = [
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{22,}\b/g,
-  /\bsk-(?:live|test|proj|ant-api03-)?[A-Za-z0-9_-]{20,}\b/g,
+  /sk-(?:proj-|ant-api03-)?[A-Za-z0-9_-]{20,}/g,
   /\bxox[baprs]-[0-9A-Za-z-]{15,}\b/g,
   /\bAIza[0-9A-Za-z_-]{35}\b/g,
+  /\bglpat-[A-Za-z0-9_-]{16,}\b/g,
+  /\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b/g,
+  /\bwhsec_[A-Za-z0-9_-]{16,}\b/g,
+  /\bya29\.[0-9A-Za-z_-]{20,}\b/g,
+  /\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b/g,
+  /\bnpm_[A-Za-z0-9]{30,}\b/g,
+  /\bhf_[A-Za-z0-9]{20,}\b/g,
+  /\bvf_(?:live|test)_[A-Za-z0-9_-]{12,}\b/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g,
   /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----[^\r\n]*/g,
 ]
 
@@ -2317,6 +2326,156 @@ function isObviousPlaceholder(value: string): boolean {
   return false
 }
 
+
+// Plain-literal secret detection mirrors services/ai-python/secret_redaction.py:
+// high-entropy or secret-shaped quoted literals are masked even under an
+// innocuous name, while placeholder, env-lookup, path, digest, UUID, and
+// ordinary identifier literals stay visible so traps remain recognisable.
+function shannonEntropy(value: string): number {
+  const chars = [...value]
+  if (chars.length === 0) return 0
+  const counts = new Map<string, number>()
+  for (const ch of chars) counts.set(ch, (counts.get(ch) ?? 0) + 1)
+  let entropy = 0
+  for (const n of counts.values()) {
+    const p = n / chars.length
+    entropy -= p * Math.log2(p)
+  }
+  return entropy
+}
+
+function characterClasses(value: string): number {
+  let classes = 0
+  if (/[a-z]/.test(value)) classes += 1
+  if (/[A-Z]/.test(value)) classes += 1
+  if (/[0-9]/.test(value)) classes += 1
+  if (/[^A-Za-z0-9]/.test(value)) classes += 1
+  return classes
+}
+
+const WORD_LIKE_LITERAL =
+  /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)+$|^[a-z]+(?:[A-Z][a-z]+)+[0-9]*$|^[A-Z][a-z]+(?:[A-Z][a-z]+)*[0-9]*$|^[A-Za-z]+[0-9]{1,4}$/
+const AUTH_LITERAL_CONTEXT =
+  /(?:auth|login|logon|connect|credential|session|cookie|bearer|signing|encrypt|decrypt|vault|passwd|password|secret|token|api[_-]?key|private[_-]?key|access[_-]?key|header)/i
+const GENERIC_LITERAL_ASSIGNMENT =
+  /\b(?:const|let|var|val|x|y|z|k|v|s|cfg|config|value|data|item|thing|key|auth|cred|settings|options|opts)\b[^=\n]{0,24}(?:[:=]|:=|=>)\s*$/i
+
+
+function isPlaceholderLiteralValue(value: string): boolean {
+  return (
+    /^(?:your[-_]|example[-_]|sample[-_]|dummy[-_]|fake[-_]|test[-_]|placeholder[-_]|replace[-_]|insert[-_]|enter[-_]|change[-_]?me\b|<|\$\{|{{)/i.test(
+      value,
+    ) ||
+    (value.length <= 64 &&
+      /(?:placeholder|changeme|change[-_]me|your[-_](?:api[-_]?key|token|secret|password|key)|replace[-_]with|insert[-_](?:your|api|token|secret|key))/i.test(
+        value,
+      )) ||
+    /^[xX*._-]{3,}$/.test(value) ||
+    /^(.)\1{3,}$/.test(value)
+  )
+}
+
+function isSecretShapedLiteral(inner: string, contextBefore: string, contextAfter: string): boolean {
+  const value = inner.trim()
+  if (value.length < 8 || value.length > 4096) return false
+  if (/\s/.test(value) || value.includes('://')) return false
+  if (isPlaceholderLiteralValue(value)) return false
+  if (contextAfter.trimStart().startsWith(':') && /^[A-Za-z0-9_-]+$/.test(value)) return false
+  if (
+    /(?:environ|getenv|process\.env|Deno\.env|ENV\s*\[)\W{0,24}$/i.test(contextBefore) &&
+    /^[A-Z][A-Z0-9_]*$/.test(value)
+  ) {
+    return false
+  }
+  if (
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value) ||
+    /^v?\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?$/.test(value) ||
+    /^\d{4}-\d{2}-\d{2}/.test(value) ||
+    /^(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?$/.test(value) ||
+    /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/.*)?$/i.test(value) ||
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) ||
+    /^#[0-9a-fA-F]{3,8}$/.test(value) ||
+    /^(?:[A-Za-z]:)?[./~]?[\w.-]+(?:\/[\w.-]+)+\/?$/.test(value) ||
+    /^\.?[\w-]+\.[A-Za-z0-9]{1,8}$/.test(value)
+  ) {
+    return false
+  }
+  const entropy = shannonEntropy(value)
+  const classes = characterClasses(value)
+  const hasDigit = /[0-9]/.test(value)
+  const authContext = AUTH_LITERAL_CONTEXT.test(contextBefore.slice(-120))
+  const genericAssignment = GENERIC_LITERAL_ASSIGNMENT.test(contextBefore.slice(-80))
+  if (/^(?:0x)?[0-9a-fA-F]{16,128}$/.test(value)) {
+    return authContext && value.length >= 24
+  }
+  const normalized = value
+    .toLowerCase()
+    .replace(/[013457@$]/g, (ch) => ({ '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' })[ch] ?? ch)
+    .replace(/[-_]/g, '')
+  if (
+    /(?:secret|password|passwd|credential|apikey|privatekey|accesstoken|authtoken|token)/.test(normalized) &&
+    !WORD_LIKE_LITERAL.test(value) &&
+    (hasDigit || value.length >= 14)
+  ) {
+    return true
+  }
+  if (authContext && value.length >= 10 && entropy >= 3.0 && classes >= 3) return true
+  if (WORD_LIKE_LITERAL.test(value)) return false
+  if (value.length >= 20 && entropy >= 4.0 && classes >= 3) return true
+  if (value.length >= 16 && entropy >= 3.7 && classes >= 3 && hasDigit) return true
+  if (authContext && value.length >= 16 && entropy >= 3.4 && classes >= 2) return true
+  if (genericAssignment && value.length >= 12 && entropy >= 3.5 && classes >= 3) return true
+  if (genericAssignment && value.length >= 10 && entropy >= 3.6 && classes >= 2) return true
+  return false
+}
+
+const QUOTED_LITERAL_PATTERN =
+  /(?<![A-Za-z0-9_])("((?:\\.|[^"\\\r\n])*)"|'((?:\\.|[^'\\\r\n])*)'|`((?:\\.|[^`\\])*)`)/g
+const UNQUOTED_TOKEN_PATTERN = /[A-Za-z0-9][A-Za-z0-9_+/=-]{23,}/g
+
+const ENV_FALLBACK_PATTERN =
+  /((?:os\.environ(?:\.get)?|os\.getenv|process\.env(?:\.[A-Za-z_][A-Za-z0-9_]*|\[\s*["'][^"']+["']\s*\])|Deno\.env\.get|(?:getenv|env))\s*(?:\(\s*["'][^"']+["']\s*)?(?:\[\s*["'][^"']+["']\s*\]\s*)?(?:,|\|\||\?\?|\bor\b)\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g
+
+function redactSecretLiterals(text: string): string {
+  let result = text.replace(
+    ENV_FALLBACK_PATTERN,
+    (match: string, prefix: string, quoted: string) => {
+      const inner = quoted.slice(1, -1)
+      if (isPlaceholderLiteralValue(inner)) return match
+      const quote = quoted[0] ?? '"'
+      return `${prefix}${quote}[REDACTED]${quote}`
+    },
+  )
+  result = result.replace(
+    QUOTED_LITERAL_PATTERN,
+    (match: string, _full: string, dq?: string, sq?: string, bq?: string, offset?: number, whole?: string) => {
+      const inner = dq ?? sq ?? bq ?? ''
+      if (inner.length > 4096) return match
+      const at = offset ?? 0
+      const source = whole ?? text
+      const contextBefore = source.slice(Math.max(0, at - 160), at).split('\n').pop() ?? ''
+      const contextAfter = source.slice(at + match.length, at + match.length + 24)
+      const analysis = inner.replace(/\\(.)/gs, '$1')
+      if (!isSecretShapedLiteral(analysis, contextBefore, contextAfter)) return match
+      const quote = match[0] ?? '"'
+      const breaks = (inner.match(/\n/g) ?? []).join('')
+      return `${quote}[REDACTED]${breaks}${quote}`
+    },
+  )
+  result = result.replace(
+    UNQUOTED_TOKEN_PATTERN,
+    (token: string, offset: number, whole: string) => {
+      if (token.length > 512) return token
+      const before = offset > 0 ? whole[offset - 1] : ''
+      if (before === '_') return token
+      const contextBefore = whole.slice(Math.max(0, offset - 160), offset).split('\n').pop() ?? ''
+      if (shannonEntropy(token) < 4.0) return token
+      return isSecretShapedLiteral(token, contextBefore, '') ? '[REDACTED]' : token
+    },
+  )
+  return result
+}
+
 export function redactSecretEvidence(line: string): string {
   let redacted = redactUrlCredentials(line)
   for (const pattern of KNOWN_SECRET_TOKEN_PATTERNS) {
@@ -2327,25 +2486,31 @@ export function redactSecretEvidence(line: string): string {
     SECRET_ASSIGNMENT_PATTERN.lastIndex = 0
     redacted = redacted.replace(
       SECRET_ASSIGNMENT_PATTERN,
-      (_full, prefix: string, lhs: string, dq?: string, sq?: string) =>
-        `${prefix}${lhs}${redactQuotedSecretGroup(dq, sq)}`,
+      (_full, prefix: string, lhs: string, dq?: string, sq?: string, bq?: string) =>
+        isPlaceholderLiteralValue(dq ?? sq ?? bq ?? '')
+          ? _full
+          : `${prefix}${lhs}${redactQuotedSecretGroup(dq, sq)}`,
     )
     if (ENV_LOOKUP_PATTERN.test(redacted)) {
       SECRET_ENV_FALLBACK_PATTERN.lastIndex = 0
       redacted = redacted.replace(
         SECRET_ENV_FALLBACK_PATTERN,
-        (_full, prefix: string, lhs: string, dq?: string, sq?: string) =>
-          `${prefix}${lhs}${redactQuotedSecretGroup(dq, sq)}`,
+        (_full, prefix: string, lhs: string, dq?: string, sq?: string, bq?: string) =>
+          isPlaceholderLiteralValue(dq ?? sq ?? bq ?? '')
+            ? _full
+            : `${prefix}${lhs}${redactQuotedSecretGroup(dq, sq)}`,
       )
       PY_ENV_DEFAULT_SECRET_PATTERN.lastIndex = 0
       redacted = redacted.replace(
         PY_ENV_DEFAULT_SECRET_PATTERN,
-        (_full, lhs: string, _keyQuote: string, dq?: string, sq?: string) =>
-          `${lhs}${redactQuotedSecretGroup(dq, sq)}`,
+        (_full, lhs: string, _keyQuote: string, dq?: string, sq?: string, bq?: string) =>
+          isPlaceholderLiteralValue(dq ?? sq ?? bq ?? '')
+            ? _full
+            : `${lhs}${redactQuotedSecretGroup(dq, sq)}`,
       )
     }
   }
-  return truncateEvidence(redacted)
+  return truncateEvidence(redactSecretLiterals(redacted))
 }
 
 const HASH_COMMENT_EXTENSIONS = new Set([

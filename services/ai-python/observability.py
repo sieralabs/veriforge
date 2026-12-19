@@ -11,10 +11,12 @@ from collections.abc import Mapping
 from threading import Lock
 from typing import Any
 
+from secret_redaction import redact_comprehensive
+
 _SECRET = re.compile(r"(?:authorization|token|secret|password|passwd|credential|api[_-]?key|private[_-]?key|access[_-]?key)", re.I)
 _SENSITIVE_ASSIGNMENT = re.compile(
     r"(?i)([\"']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|"
-    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD))\b[\"']?\s*[:=]\s*)"
+    r"private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD)|[a-z0-9_]*?(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|passwd))\b[\"']?\s*[:=]\s*)"
     r"(\"(?:\\[\s\S]|[^\"\\])*\"|'(?:\\[\s\S]|[^'\\])*'|[^\s;]+)"
 )
 _DIGEST_AUTHORIZATION = re.compile(
@@ -40,7 +42,8 @@ def _redact_text(value: str) -> str:
     result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
     result = _AUTHORIZATION.sub(mask_authorization, result)
     result = _BEARER.sub(r"\1[REDACTED]", result)
-    return _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
+    result = _SENSITIVE_ASSIGNMENT.sub(r"\1[REDACTED]", result)
+    return redact_comprehensive(result)
 
 
 def redact(value: Any) -> Any:

@@ -1679,7 +1679,9 @@ func sanitizeGitHubInlineText(s string) string {
 	// characters cannot reassemble into live HTML comments afterward.
 	cleaned := collapseInlineWhitespace(s)
 	cleaned = stripHTMLComments(cleaned)
-	return collapseInlineWhitespace(cleaned)
+	// Never copy a raw secret into a GitHub comment, even if a finding
+	// title or evidence somehow carried one past earlier redaction.
+	return collapseInlineWhitespace(redactSecretsInText(cleaned))
 }
 
 func truncateRunes(s string, maxRunes int) string {

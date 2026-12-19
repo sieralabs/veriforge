@@ -357,7 +357,7 @@ func planJobChunks(contents []ReviewContentItem) []reviewChunk {
 // sensitive key, a colon or equals sign, and whitespace. The masked value
 // handling itself is done below with explicit scanning so multiline values
 // can be masked before the chunk split.
-var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD)|authorization)\b["']?\s*[:=]\s*`)
+var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd)|authorization)\b["']?\s*[:=]\s*`)
 
 // pemBlockPattern matches a PEM private-key block from its BEGIN marker to
 // its END marker (or to the end of the content when the block is cut off).
@@ -419,7 +419,14 @@ func maskMultilineCredentials(content string) string {
 		return content
 	}
 	masked := maskMultilineCredentialAssignments(content)
-	return maskPEMPrivateKeys(masked)
+	masked = maskPEMPrivateKeys(masked)
+	// Known token formats, URL passwords, and secret-shaped plain
+	// literals carry no sensitive assignment prefix, so the multiline
+	// assignment scan cannot see them; mask them on the full content
+	// before the chunk split so no fragment reaches a chunk (or the
+	// provider) unrecognised. Placeholder and environment-lookup
+	// traps are preserved.
+	return maskKnownAndLiteralSecrets(masked)
 }
 
 // maskedReviewContents returns the contents exactly as the chunked worker
@@ -461,6 +468,14 @@ func maskMultilineCredentialAssignments(content string) string {
 		}
 		valueStart := pos + loc[1]
 		b.WriteString(content[pos:valueStart])
+		if envEnd := envReferenceSpan(content[valueStart:]); envEnd > 0 {
+			// Environment lookup trap: preserve the lookup verbatim.
+			// Continuation scanning still masks any fallback literal
+			// after it on the statement.
+			b.WriteString(content[valueStart : valueStart+envEnd])
+			pos = maskContinuationLines(&b, content, valueStart+envEnd, &continuationState{})
+			continue
+		}
 		pos = maskCredentialValue(&b, content, valueStart)
 	}
 	return b.String()

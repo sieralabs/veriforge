@@ -10,7 +10,7 @@ Canonical JSON uses UTF-8, sorted object keys, compact separators, and rejects n
 
 ## Redaction rules
 
-`ProvenanceRecord.create` recursively redacts values under keys matching secret, token, credential, password, passwd, API key, authorization, private key, access key, or environment-variable names. Strings also redact `Authorization` headers, bearer credentials, and common `NAME=value` assignments. Redaction happens before the record digest is calculated, so the stored digest covers exactly what is safe to disclose. Tuples are represented as JSON arrays.
+`ProvenanceRecord.create` recursively redacts values under keys matching secret, token, credential, password, passwd, API key, authorization, private key, access key, or environment-variable names. Strings also redact known token formats, PEM private keys, URL passwords, secret-shaped plain string literals, `Authorization` headers, bearer credentials, and common `NAME=value` assignments. Redaction happens before the record digest is calculated, so the stored digest covers exactly what is safe to disclose. Tuples are represented as JSON arrays.
 
 Redaction is not a substitute for access control: callers must still restrict who can read provenance records. A record should be created from the final output and artifact bytes, not from a path whose contents may change later.
 

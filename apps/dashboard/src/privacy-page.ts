@@ -58,7 +58,7 @@ export const PRIVACY_DATA_CARDS: readonly PrivacyCard[] = [
     bullets: [
       {
         lead: 'Pattern-based redaction ([REDACTED]): ',
-        body: 'Before dispatching diffs or fetched context to external LLM inference, Veriforge masks recognized API tokens, Bearer headers, PEM private keys, and secret-named assignments while preserving citation verification with [REDACTED] wildcards.',
+        body: 'Before dispatching diffs or fetched context to external LLM inference, Veriforge masks recognized API tokens, secret-shaped plain string literals, Bearer headers, PEM private keys, and secret-named assignments while preserving citation verification with [REDACTED] wildcards.',
       },
       {
         lead: 'Minimized embedding queries: ',
@@ -70,7 +70,7 @@ export const PRIVACY_DATA_CARDS: readonly PrivacyCard[] = [
       },
       {
         lead: 'Honest redaction boundary: ',
-        body: 'Pattern-based masking cannot detect arbitrary unnamed string literals. Treat review inputs as external transit and keep real production secrets out of pull requests.',
+        body: 'Shape-based masking catches known token formats and high-entropy or secret-bearing literals, and preserves placeholder and environment-lookup traps, but it cannot recognise a low-entropy passphrase with spaces under an innocuous name, a short PIN-like literal, a hex string indistinguishable from a digest, or a secret split across concatenated fragments. Treat review inputs as external transit and keep real production secrets out of pull requests.',
       },
     ],
   },

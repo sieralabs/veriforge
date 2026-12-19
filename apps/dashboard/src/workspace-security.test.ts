@@ -1462,6 +1462,25 @@ describe('self-review fix round 1 regressions', () => {
   })
 })
 
+describe('comprehensive secret redaction evidence', () => {
+  it('masks plain secret-shaped literals and preserves traps', () => {
+    const highEntropy = 'aB3dF6hJ9kL2mN5pQ8rS1tV4wX7yZ0'
+    expect(redactSecretEvidence(`cfg = "${highEntropy}"`)).not.toContain(highEntropy)
+    expect(redactSecretEvidence('const x = "s3cr3tvalue";')).toContain('[REDACTED]')
+    expect(redactSecretEvidence('login("FakePass123")')).not.toContain('FakePass123')
+    expect(redactSecretEvidence('password = os.environ["DB_PASSWORD"]')).toContain(
+      'os.environ["DB_PASSWORD"]',
+    )
+    expect(redactSecretEvidence('api_key = "your-api-key-here"')).toContain('your-api-key-here')
+    expect(redactSecretEvidence('label = "Dashboard2026"')).toContain('Dashboard2026')
+    expect(redactSecretEvidence('region = "us-east-1"')).toContain('us-east-1')
+    expect(redactSecretEvidence('cfg = process.env.API_TOKEN || "correct horse battery"')).not.toContain(
+      'correct horse battery',
+    )
+    expect(redactSecretEvidence(`x = ${highEntropy}`)).not.toContain(highEntropy)
+  })
+})
+
 describe('Devin review round 2 regressions', () => {
   it('1. scans 66KB inline base64 + document.write bundled JS without URL regex freeze and produces bounded evidence', () => {
     const base64Body = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'.repeat(1500)

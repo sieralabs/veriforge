@@ -127,11 +127,21 @@ Design rules enforced in code:
 2. Only the Go platform creates review jobs and publishes final findings.
 3. Repository code and submitted excerpts are untrusted input: findings are
    validated against the finding schema, and secret-shaped values are
-   redacted before publication. Redaction keys on sensitive field names and
-   credential-assignment patterns (for example `token = "..."` or an
-   `Authorization` value); a plain string literal such as
-   `const x = "s3cr3tvalue"` is not masked and would reach the model
-   provider unchanged. Never submit excerpts that contain secrets.
+   redacted before publication. Redaction masks sensitive field names,
+   credential assignments (for example `token = "..."` or an
+   `Authorization` value), known token formats (provider API keys,
+   GitHub/GitLab/Slack/AWS/Stripe/Google tokens, JWTs), PEM private keys,
+   URL userinfo passwords, and secret-shaped plain string literals —
+   high-entropy or secret-bearing values such as
+   `const x = "s3cr3tvalue"` — wherever they appear. Placeholder and
+   environment-lookup traps (`os.environ["API_KEY"]`,
+   `process.env.API_TOKEN`, `"your-api-key-here"`, `"changeme"`) are
+   preserved so safe code stays recognisable. Honest limit: shape-based
+   masking cannot recognise a low-entropy passphrase with spaces under an
+   innocuous name, a short PIN-like literal, a hex string
+   indistinguishable from a digest, or a secret split across concatenated
+   fragments with no secret-shaped fragment. Never submit excerpts that
+   contain real production secrets.
 4. Every service exposes `/healthz` and returns structured JSON errors.
 5. Resources are bounded: request-size caps, content limits (at most 50
    files and 2,000,000 characters in total; inputs above the single-call
