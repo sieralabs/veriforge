@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-address-timeout-leaves-dns-unbounded",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-address-timeout-leaves-dns-unbounded",
+  "category": "concurrency",
+  "trigger": "Per-address connect timeouts replace an overall deadline after DNS resolution",
+  "guard_missing": "DNS lookup uses the unbounded caller context without its own timeout",
+  "root_cause": "Per-address connect timeouts start after DNS resolution, leaving DNS lookups unbounded by the timeout flag.",
+  "example": "A 2s DNS lookup completes despite a 250ms connect timeout because per-address deadlines start afterward",
+  "fix_example": "Wrap the DNS lookup function in its own context timeout bounded by the connect timeout.",
+  "trap": "The caller context already carries an overall deadline or DNS is bypassed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timescale/tiger-cli",
+    "pr_number": 309,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sgichohi (Apache-2.0); verbatim comment not stored. Source: https://github.com/timescale/tiger-cli/pull/309#discussion_r4607880632 at internal/cmd/db_ping.go:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

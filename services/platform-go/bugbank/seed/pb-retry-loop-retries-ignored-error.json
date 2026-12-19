@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-loop-retries-ignored-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-loop-retries-ignored-error",
+  "category": "error-handling",
+  "trigger": "A retry predicate retries on any non-nil error even though a specific error is ignored afterward.",
+  "guard_missing": "Exclude the non-fatal error from the retry predicate so the loop exits immediately.",
+  "root_cause": "Retry predicate returns true for any non-nil error even though a specific error is ignored afterward.",
+  "example": "Retrying whenever `err != nil` wastes the retry budget on `ErrNotOwner` before ignoring it.",
+  "fix_example": "if errors.Is(err, ErrIgnored) { err = nil; return false }; return err != nil",
+  "trap": "When the ignored error is transient and retrying it is expected to succeed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lytics/grid",
+    "pr_number": 169,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mattayes (NOASSERTION); verbatim comment not stored. Source: https://github.com/lytics/grid/pull/169#discussion_r661022396 at mailbox.go:171.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

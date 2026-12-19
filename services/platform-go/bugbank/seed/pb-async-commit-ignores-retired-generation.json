@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-commit-ignores-retired-generation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "async-commit-ignores-retired-generation",
+  "category": "concurrency",
+  "trigger": "An async computation inserts session keys without re-checking if the generation was retired.",
+  "guard_missing": "Verify the attempt is still active under lock before committing keys.",
+  "root_cause": "Async key generation commits session keys without re-checking under lock whether the connection generation was retired.",
+  "example": "A cancelled handshake finishes key generation and inserts secrets for an already-retired attempt.",
+  "fix_example": "with_lifecycle_lock(|| { if attempt.is_current() { keys.insert(attempt, key); } })",
+  "trap": "Key insertion holds the lifecycle lock and aborts if the generation changed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RingsNetwork/rings",
+    "pr_number": 1411,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RyanKung (AGPL-3.0); verbatim comment not stored. Source: https://github.com/RingsNetwork/rings/pull/1411#discussion_r4803820025 at crates/core/src/swarm/transport/link_keys.rs:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

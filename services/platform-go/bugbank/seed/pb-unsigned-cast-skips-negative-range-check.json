@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-cast-skips-negative-range-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsigned-cast-skips-negative-range-check",
+  "category": "api-contract",
+  "trigger": "Numeric range validation converts non-float values with unsigned as_u64(), returning None for negatives.",
+  "guard_missing": "No signed as_i64() comparison branch for signed integer field types.",
+  "root_cause": "Casting signed integers with as_u64() returns None for negative values, bypassing range checks.",
+  "example": "Validating -20 against min -10 compares None < None as false, passing validation.",
+  "fix_example": "if let Some(v) = val.as_i64() { check_bounds(v, min.as_i64(), max.as_i64())?; }",
+  "trap": "All validated fields are strictly unsigned integer types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "peeriot/myrmic",
+    "pr_number": 99,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by devin-peeriot (unknown); verbatim comment not stored. Source: https://github.com/peeriot/myrmic/pull/99#discussion_r4482411921 at sdk/signal-layer/pipeline-codegen/src/validate.rs:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

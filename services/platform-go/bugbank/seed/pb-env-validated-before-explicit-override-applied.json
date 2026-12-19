@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-validated-before-explicit-override-applied",
+  "bank": "production",
+  "language": "Go",
+  "class": "env-validated-before-explicit-override-applied",
+  "category": "api-contract",
+  "trigger": "Parsing and validating environment-backed config before applying an explicit caller override",
+  "guard_missing": "Seeding or overriding the parameter before running strict config validation",
+  "root_cause": "ConnConfigWithTimeout calls pgx.ParseConfig before overriding timeout, failing on invalid PGCONNECT_TIMEOUT env values.",
+  "example": "An invalid PGCONNECT_TIMEOUT environment value fails the command despite an explicit timeout flag",
+  "fix_example": "Seed a valid connect_timeout before ParseConfig, then apply the explicit timeout override.",
+  "trap": "When the explicit override is applied prior to config validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timescale/tiger-cli",
+    "pr_number": 309,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sgichohi (Apache-2.0); verbatim comment not stored. Source: https://github.com/timescale/tiger-cli/pull/309#discussion_r4607880625 at internal/common/connection.go:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

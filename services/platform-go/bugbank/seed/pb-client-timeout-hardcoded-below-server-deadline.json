@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-timeout-hardcoded-below-server-deadline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "client-timeout-hardcoded-below-server-deadline",
+  "category": "api-contract",
+  "trigger": "Server configures an execution deadline exceeding the client's hardcoded timeout",
+  "guard_missing": "Client does not derive or negotiate its receive timeout from the server deadline",
+  "root_cause": "Client hardcodes a 60s socket timeout while server uses a larger configurable deadline, dropping late replies.",
+  "example": "A client assumes a 60s socket timeout while the server uses a larger configurable deadline",
+  "fix_example": "Derive client receive timeout from the advertised or protocol-fixed server deadline.",
+  "trap": "The protocol fixes the deadline or the server caps it below the client timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timbran-project/moor",
+    "pr_number": 531,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rdaum (AGPL-3.0); verbatim comment not stored. Source: https://github.com/timbran-project/moor/pull/531#discussion_r3889685843 at crates/zmq-client/src/rpc_client.rs:434.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

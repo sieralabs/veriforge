@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unresolved-member-skips-type-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unresolved-member-skips-type-check",
+  "category": "api-contract",
+  "trigger": "Skipping type validation when member or subscript target resolution returns undefined.",
+  "guard_missing": "Reporting a type error or falling back to base-target validation when resolution fails.",
+  "root_cause": "When member resolution returns undefined for subscripts, type checking is skipped and invalid code reaches codegen.",
+  "example": "A reference assignment to an array element returns undefined from member lookup and reaches codegen.",
+  "fix_example": "Report a type error or fall back to base-target validation when resolution returns undefined.",
+  "trap": "When unresolved targets are already rejected by an earlier pass.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Autonomy-Logic/STruCpp",
+    "pr_number": 250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marconetsf (GPL-3.0); verbatim comment not stored. Source: https://github.com/Autonomy-Logic/STruCpp/pull/250#discussion_r4165454333 at src/semantic/type-checker.ts:888.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

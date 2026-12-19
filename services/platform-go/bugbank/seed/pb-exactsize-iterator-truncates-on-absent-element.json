@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exactsize-iterator-truncates-on-absent-element",
+  "bank": "production",
+  "language": "Rust",
+  "class": "exactsize-iterator-truncates-on-absent-element",
+  "category": "api-contract",
+  "trigger": "ExactSizeIterator next returns None when an in-bounds indexed lookup yields None.",
+  "guard_missing": "Error propagation when an expected element is absent and checked index conversion.",
+  "root_cause": "ExactSizeIterator next casts index with as i32 and returns None on absent element, truncating iteration.",
+  "example": "Iterator casts usize to i32 and maps Ok(None) to None, silently truncating items.",
+  "fix_example": "Use checked index conversion and return Some(Err(...)) when an in-bounds element is absent.",
+  "trap": "Iterator is not ExactSizeIterator and is documented to stop on missing elements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "messense/mupdf-rs",
+    "pr_number": 246,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/messense/mupdf-rs/pull/246#discussion_r3449260680 at src/pdf/object.rs:526. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/messense/mupdf-rs/pull/246#discussion_r3449260669 at src/pdf/object.rs:480.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

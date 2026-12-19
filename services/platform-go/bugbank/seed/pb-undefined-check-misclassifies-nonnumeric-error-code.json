@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-check-misclassifies-nonnumeric-error-code",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-check-misclassifies-nonnumeric-error-code",
+  "category": "api-contract",
+  "trigger": "An API response parser treats any JSON body with `code !== undefined` as an API envelope.",
+  "guard_missing": "Verify `typeof parsed.code === \"number\"` before classifying the payload as an API error.",
+  "root_cause": "Checking code !== undefined misclassifies proxy payloads with non-numeric code as API errors, disabling retries.",
+  "example": "A proxy returning `{\"code\": \"INTERNAL_ERROR\"}` skips HTTP status fallback and disables retries.",
+  "fix_example": "if (typeof parsed?.code === \"number\") { return apiError(parsed); }",
+  "trap": "The upstream API contract guarantees code is always a number when present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OWOX/owox-data-marts",
+    "pr_number": 2042,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by romandubovyi (NOASSERTION); verbatim comment not stored. Source: https://github.com/OWOX/owox-data-marts/pull/2042#discussion_r4933564352 at packages/connectors/src/Sources/TikTokAds/TiktokMarketingApiProvider.js:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

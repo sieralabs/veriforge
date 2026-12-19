@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-explicit-delete-ignores-unmanaged-subtype",
+  "bank": "production",
+  "language": "Python",
+  "class": "explicit-delete-ignores-unmanaged-subtype",
+  "category": "api-contract",
+  "trigger": "Explicitly deleting a named resource silently no-ops when its subtype is unmanaged.",
+  "guard_missing": "Honor explicit delete requests by ID regardless of subtype or raise an error.",
+  "root_cause": "Explicitly deleting a named resource silently no-ops when facts skip its unmanaged subtype.",
+  "example": "Deleting a tracked object by ID reports unchanged when its type is outside allowlist.",
+  "fix_example": "Honor explicit delete requests by ID regardless of subtype, or fail instead of reporting no-op.",
+  "trap": "When performing an implicit sweep where unmanaged types should be preserved.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/cisco.ios",
+    "pr_number": 1403,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by komaldesai13 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/cisco.ios/pull/1403#discussion_r4877901216 at plugins/module_utils/network/ios/config/track_objects/track_objects.py:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-channel-send-unwrap-panics-on-disconnect",
+  "bank": "production",
+  "language": "Rust",
+  "class": "channel-send-unwrap-panics-on-disconnect",
+  "category": "error-handling",
+  "trigger": "Server event sender calls unwrap on channel send, panicking when a client disconnects.",
+  "guard_missing": "Handling or logging the send error instead of unwrapping when the receiver may drop.",
+  "root_cause": "Calling unwrap on channel send panics when the receiver has already dropped on disconnect.",
+  "example": "Calling tx.unbounded_send(msg).unwrap() in a client handler crashes the server if the receiver is dropped.",
+  "fix_example": "Handle the send error with logging instead of unwrapping: if let Err(e) = tx.send(msg) { warn!(e); }.",
+  "trap": "Not a bug when the receiver is guaranteed to outlive all senders.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bonsol-collective/bonsol",
+    "pr_number": 238,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bonsol-collective/bonsol/pull/238#discussion_r2549283523 at bonfire/src/main.rs:462.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

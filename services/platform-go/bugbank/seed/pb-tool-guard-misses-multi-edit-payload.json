@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tool-guard-misses-multi-edit-payload",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tool-guard-misses-multi-edit-payload",
+  "category": "api-contract",
+  "trigger": "A tool-call guard inspects single-string edit fields on a multi-edit payload.",
+  "guard_missing": "Iterate over the edits array and inspect each edit replacement string.",
+  "root_cause": "The tool guard inspects single-string edit fields, missing payloads that pass an array of edits.",
+  "example": "Guard checks input.newText, missing violations inside input.edits[].newText.",
+  "fix_example": "Iterate over the edits array and apply the guard check to each edit replacement string.",
+  "trap": "When the tool only ever emits single-string edit payloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651622 at pkgs/@akanjs/code/agent/AkanTtsr.ts:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

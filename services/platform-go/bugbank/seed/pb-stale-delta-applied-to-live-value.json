@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-delta-applied-to-live-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-delta-applied-to-live-value",
+  "category": "data-integrity",
+  "trigger": "Precomputed deltas from operation start are added to a freshly fetched current database value.",
+  "guard_missing": "No optimistic concurrency check or recalculation verifies the base value did not change.",
+  "root_cause": "Precomputed deltas from operation start are added to freshly fetched current database values.",
+  "example": "A player finishes another match mid-game, so adding precomputed ELO deltas corrupts their rating.",
+  "fix_example": "const deltas = computeEloDeltas(currentP1Elo, currentP2Elo, outcome);",
+  "trap": "Deltas are recomputed from the current value or guarded by an expected version.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codergautam/worldguessr",
+    "pr_number": 79,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/codergautam/worldguessr/pull/79#discussion_r2724806333 at ws/classes/Game.js:798.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-logout-requires-valid-session-breaks-idempotency",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "logout-requires-valid-session-breaks-idempotency",
+  "category": "api-contract",
+  "trigger": "Requiring active token authentication before executing a logout endpoint",
+  "guard_missing": "Treat already-revoked or expired sessions as idempotent logout success",
+  "root_cause": "Requiring active token authentication on logout rejects already-revoked sessions with 401 instead of succeeding idempotently.",
+  "example": "A client logs out with an already-revoked bearer token and receives a 401 error",
+  "fix_example": "Treat already-revoked or expired sessions as idempotent logout success and skip account cleanup.",
+  "trap": "The endpoint intentionally rejects unauthenticated callers for audit or security policy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 481,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CharlesCheung96 (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/481#discussion_r4980131995 at packages/gateway/src/http.ts:803.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

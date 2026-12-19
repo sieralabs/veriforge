@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rank-local-loop-breaks-fsdp-collectives",
+  "bank": "production",
+  "language": "Python",
+  "class": "rank-local-loop-breaks-fsdp-collectives",
+  "category": "concurrency",
+  "trigger": "Rank-local iteration count or early break drives FSDP forward/backward calls",
+  "guard_missing": "Synchronize padded iteration counts across ranks before FSDP forward and backward",
+  "root_cause": "Rank-local iteration counts or early breaks cause mismatched FSDP forward and backward collective schedules across ranks.",
+  "example": "Different sequence lengths per rank cause mismatched FSDP collective schedules and distributed deadlock",
+  "fix_example": "Synchronize padded iteration counts and backward dependencies across all ranks before FSDP calls.",
+  "trap": "When each rank runs an independent non-distributed model.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/355#discussion_r4574479807 at unirl/models/qwen3_omni/talker_ar.py:734.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

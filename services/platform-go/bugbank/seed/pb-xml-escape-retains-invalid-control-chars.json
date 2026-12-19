@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-xml-escape-retains-invalid-control-chars",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "xml-escape-retains-invalid-control-chars",
+  "category": "api-contract",
+  "trigger": "User-supplied text containing ASCII control characters is escaped for XML output.",
+  "guard_missing": "XML 1.0 disallowed control characters are not stripped or replaced before escaping.",
+  "root_cause": "XML escaper only escapes markup delimiters, leaving XML-invalid ASCII control characters intact.",
+  "example": "XML serializer escapes angle brackets and ampersands but leaves byte 0x01 intact, failing strict parsing.",
+  "fix_example": "Strip or replace XML 1.0 disallowed control characters before escaping markup delimiters.",
+  "trap": "Input is already validated against XML 1.0 character ranges before reaching the escaper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vycdev/Kromacut",
+    "pr_number": 64,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vycdev2 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vycdev/Kromacut/pull/64#discussion_r3887920594 at src/lib/generateCalibrationPrint.ts:616.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

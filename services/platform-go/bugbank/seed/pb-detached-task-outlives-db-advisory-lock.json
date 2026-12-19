@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-detached-task-outlives-db-advisory-lock",
+  "bank": "production",
+  "language": "Rust",
+  "class": "detached-task-outlives-db-advisory-lock",
+  "category": "concurrency",
+  "trigger": "Detached task writes shared storage after request transaction drops DB advisory lock.",
+  "guard_missing": "Hold distributed lock or DB lock until detached storage work completes.",
+  "root_cause": "Detached storage task outlives transaction, releasing DB advisory lock while local locks cannot serialize replicas.",
+  "example": "Second replica acquires released advisory lock and concurrently writes same shared file.",
+  "fix_example": "Hold cross-replica distributed lock or stage writes atomically until detached task completes.",
+  "trap": "Single-instance deployment without shared storage across multiple replicas.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Myriad-You/Myriad",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/Myriad-You/Myriad/pull/580#discussion_r4079691913 at backend/src/federation/file_transfer/storage.rs:427.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

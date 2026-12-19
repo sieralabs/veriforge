@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-signed-error-timestamp-cast-to-unsigned",
+  "bank": "production",
+  "language": "Rust",
+  "class": "signed-error-timestamp-cast-to-unsigned",
+  "category": "error-handling",
+  "trigger": "Time syscall returns negative error code that is subtracted and cast unsigned.",
+  "guard_missing": "Check for negative return values before timestamp arithmetic and unsigned casting.",
+  "root_cause": "Negative syscall return is subtracted and cast to u64, wrapping to huge timeout.",
+  "example": "Negative error timestamp makes (now - start) as u64 underflow and time out.",
+  "fix_example": "Check or clamp syscall timestamps to non-negative values before subtracting and casting.",
+  "trap": "Negative syscall return values are handled or clamped before arithmetic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NON-OS/microkernel",
+    "pr_number": 195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/NON-OS/microkernel/pull/195#discussion_r3408998712 at userland/capsule_net_tcp_smoke/src/wait.rs:36.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

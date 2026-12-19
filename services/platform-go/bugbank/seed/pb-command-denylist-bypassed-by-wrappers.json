@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-command-denylist-bypassed-by-wrappers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "command-denylist-bypassed-by-wrappers",
+  "category": "security",
+  "trigger": "Denied command is invoked via a wrapper, subshell, or control block.",
+  "guard_missing": "Unwrap wrappers, env assignments, and nested subcommands before checking deny rules.",
+  "root_cause": "Checking only the first word lets wrappers, env prefixes, and subshells bypass.",
+  "example": "Checking only the first word lets env rm or bash -c rm bypass.",
+  "fix_example": "Parse the shell AST to check nested commands, wrappers, and substitutions.",
+  "trap": "Runner executes one fixed binary without shell parsing or wrappers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904777716 at pkgs/@akanjs/code/agent/CodePolicyEngine.ts:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

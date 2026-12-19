@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-member-lookup-omits-inheritance-chain",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "member-lookup-omits-inheritance-chain",
+  "category": "api-contract",
+  "trigger": "Codegen or type checker resolves a derived-type member inherited from a base.",
+  "guard_missing": "Walk the base inheritance chain instead of inspecting only the type's own declarations.",
+  "root_cause": "Field lookup inspects only the type's own declarations without walking its base inheritance chain.",
+  "example": "Resolving a reference member on an extended function block fails when declared in its parent.",
+  "fix_example": "while (type) { const f = findOwnField(type, name); if (f) return f; type = type.base; }",
+  "trap": "Not a bug if the language or IR flattens inherited members beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Autonomy-Logic/STruCpp",
+    "pr_number": 250,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by marconetsf (GPL-3.0); verbatim comment not stored. Source: https://github.com/Autonomy-Logic/STruCpp/pull/250#discussion_r4165454339 at src/backend/codegen.ts:3346.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

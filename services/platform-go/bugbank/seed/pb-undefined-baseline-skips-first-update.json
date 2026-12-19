@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-baseline-skips-first-update",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-baseline-skips-first-update",
+  "category": "ui-state",
+  "trigger": "Monotonic counter guard returns early whenever stored baseline watermark is undefined.",
+  "guard_missing": "Treat undefined baseline as initial value so first update is processed.",
+  "root_cause": "Early return when baseline watermark is undefined causes first defined toggle update to be ignored.",
+  "example": "Checking handledToggle === undefined in early-return guard ignores first toggle update forever.",
+  "fix_example": "Default undefined baseline watermark to targetValue - 1 before comparing against incoming counter.",
+  "trap": "Not a bug if undefined baseline intentionally disables updates until initialized.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kewonit/aeris",
+    "pr_number": 20,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/kewonit/aeris/pull/20#discussion_r3066179916 at src/components/ui/status-bar-state.ts:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

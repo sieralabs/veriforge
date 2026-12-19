@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-mapped-to-null-drifts",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-mapped-to-null-drifts",
+  "category": "api-contract",
+  "trigger": "A resource state mapper converts an explicit empty string attribute into null.",
+  "guard_missing": "No schema validator rejects empty strings and no mapper preserves the planned empty string.",
+  "root_cause": "State mapper converts an explicit empty string attribute to null, causing state drift against the Terraform plan.",
+  "example": "Applying a plan with field='' returns null in state and triggers a drift error.",
+  "fix_example": "Preserve the supplied framework value directly or reject empty strings in the resource schema.",
+  "trap": "The schema rejects empty strings during plan validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SAP/terraform-provider-btp",
+    "pr_number": 1783,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/SAP/terraform-provider-btp/pull/1783#discussion_r4697270808 at btp/provider/type_destination_generic.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

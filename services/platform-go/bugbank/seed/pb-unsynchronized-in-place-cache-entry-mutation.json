@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-in-place-cache-entry-mutation",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-in-place-cache-entry-mutation",
+  "category": "concurrency",
+  "trigger": "Goroutine mutates cached struct expiry in-place after sync.Map load.",
+  "guard_missing": "No mutex, atomic, or immutable replacement protects concurrent reads/writes.",
+  "root_cause": "Goroutines mutate entry.expires in-place after sync.Map.Load during concurrent unsynchronized reads.",
+  "example": "Concurrent cache hits read and overwrite entry.expires, causing data race.",
+  "fix_example": "Store new &cachedAST{node: ast, expires: ...} in sync.Map or use atomics/mutex.",
+  "trap": "Not a bug when mutated field uses atomics or mutex.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "preslavrachev/gomjml",
+    "pr_number": 12,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/preslavrachev/gomjml/pull/12#discussion_r2266586823 at mjml/render.go:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

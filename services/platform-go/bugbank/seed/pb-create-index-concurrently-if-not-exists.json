@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-index-concurrently-if-not-exists",
+  "bank": "production",
+  "language": "Python",
+  "class": "create-index-concurrently-if-not-exists",
+  "category": "data-integrity",
+  "trigger": "An interrupted concurrent index build leaves an invalid index skipped by IF NOT EXISTS.",
+  "guard_missing": "No prior DROP INDEX CONCURRENTLY IF EXISTS removes leftover invalid indexes before creation.",
+  "root_cause": "Interrupted concurrent index creation leaves an invalid index that IF NOT EXISTS skips on retry.",
+  "example": "Re-running CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS skips the invalid index.",
+  "fix_example": "Run DROP INDEX CONCURRENTLY IF EXISTS in a separate RunSQL before CREATE UNIQUE INDEX CONCURRENTLY.",
+  "trap": "Not a bug when invalid indexes are dropped before re-creating the concurrent index.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pulp/pulpcore",
+    "pr_number": 8284,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gerrod3 (GPL-2.0); verbatim comment not stored. Source: https://github.com/pulp/pulpcore/pull/8284#discussion_r4850818946 at pulpcore/app/migrations/0164_unique_unversioned_repository_content.py:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

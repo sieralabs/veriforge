@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-png-ihdr-omits-filter-interlace-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "png-ihdr-omits-filter-interlace-check",
+  "category": "api-contract",
+  "trigger": "Decoding an interlaced PNG or unsupported filter method when IHDR only checks depth and color.",
+  "guard_missing": "Validating that IHDR filter and interlace method bytes are both zero.",
+  "root_cause": "PNG IHDR validation checks depth, color, and compression bytes but omits filter and interlace method checks.",
+  "example": "An interlaced PNG passes header checks and later fails with a misleading truncated error.",
+  "fix_example": "Validate that IHDR bytes 27 and 28 are zero and return Unsupported otherwise.",
+  "trap": "When the decoder implements Adam7 de-interlacing and all filter methods.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NON-OS/microkernel",
+    "pr_number": 153,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/NON-OS/microkernel/pull/153#discussion_r3247888679 at userland/toolkit/src/image/png/decoder.rs:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

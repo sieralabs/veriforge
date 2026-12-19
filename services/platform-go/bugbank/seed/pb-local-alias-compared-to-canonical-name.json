@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-local-alias-compared-to-canonical-name",
+  "bank": "production",
+  "language": "Go",
+  "class": "local-alias-compared-to-canonical-name",
+  "category": "api-contract",
+  "trigger": "Handler compares resolved local network alias against canonical request network name.",
+  "guard_missing": "Compare underlying channel or resolve request network name before comparing.",
+  "root_cause": "Comparing locally resolved network alias against canonical request network name rejects valid requests.",
+  "example": "Node with aliases default and tokens routes to default, failing tokens equality.",
+  "fix_example": "Compare underlying channel or resolve request network name to service before comparing.",
+  "trap": "Network names are globally unique and never aliased locally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LFDT-Panurus/panurus",
+    "pr_number": 3051,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Effi-S (Apache-2.0); verbatim comment not stored. Source: https://github.com/LFDT-Panurus/panurus/pull/3051#discussion_r4903405269 at token/services/network/fabric/endorsement/fsc/responder.go:298.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

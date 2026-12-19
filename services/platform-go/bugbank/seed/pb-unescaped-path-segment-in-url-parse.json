@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-path-segment-in-url-parse",
+  "bank": "production",
+  "language": "Go",
+  "class": "unescaped-path-segment-in-url-parse",
+  "category": "api-contract",
+  "trigger": "Unescaped path segment is concatenated into a URL string passed to url.Parse",
+  "guard_missing": "Path-segment escaping with url.PathEscape before concatenating into URL string",
+  "root_cause": "Concatenating unescaped reference.String() into a URL string lets # or ? alter path parsing.",
+  "example": "Building manifests/<tag> without escaping lets # or ? in tag truncate the path",
+  "fix_example": "Escape path segments with url.PathEscape(reference.String()) before concatenating into a URL string.",
+  "trap": "Caller passes an already-escaped path segment or full relative URL with query.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sapcc/keppel",
+    "pr_number": 827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/sapcc/keppel/pull/827#discussion_r4856673977 at internal/client/download.go:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-ack-response-destructure-throws",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-ack-response-destructure-throws",
+  "category": "error-handling",
+  "trigger": "Async socket ack resolves to null when peer invokes empty callback.",
+  "guard_missing": "Validate ack response is a non-null object before destructuring properties.",
+  "root_cause": "Destructuring emitWithAck response without null check throws on empty peer callback.",
+  "example": "Socket emitWithAck response is cast to object and destructured, throwing TypeError.",
+  "fix_example": "Verify response is a non-null object before destructuring addedAltIps and rejectedIpsToReasons.",
+  "trap": "Transport protocol guarantees ack payload is always a non-null object.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jsdelivr/globalping-probe",
+    "pr_number": 413,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexey-yarmosh (unknown); verbatim comment not stored. Source: https://github.com/jsdelivr/globalping-probe/pull/413#discussion_r3903314781 at src/helper/alt-ips-client.ts:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

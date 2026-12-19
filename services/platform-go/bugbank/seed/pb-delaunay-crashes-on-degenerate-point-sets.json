@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delaunay-crashes-on-degenerate-point-sets",
+  "bank": "production",
+  "language": "Python",
+  "class": "delaunay-crashes-on-degenerate-point-sets",
+  "category": "error-handling",
+  "trigger": "Triangulation calls Delaunay(coords) without handling fewer than three collinear points.",
+  "guard_missing": "Handle len(coords) < 3 explicitly and catch QhullError with fallback.",
+  "root_cause": "Calling Delaunay(coords) without point count check or QhullError catch crashes.",
+  "example": "Calling Delaunay on two-node or collinear network raises QhullError and aborts.",
+  "fix_example": "if len(coords) < 3: return trivial_edges(coords); try: Delaunay(coords) except QhullError: Delaunay(coords, qhull_options=\"QJ\")",
+  "trap": "Input coordinates are guaranteed at least three non-collinear points.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "PyPSA/pypsa-eur",
+    "pr_number": 2351,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bobbyxng (unknown); verbatim comment not stored. Source: https://github.com/PyPSA/pypsa-eur/pull/2351#discussion_r4455298972 at scripts/build_transmission_topology.py:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

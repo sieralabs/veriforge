@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-route-registration-omits-collision-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "dynamic-route-registration-omits-collision-check",
+  "category": "api-contract",
+  "trigger": "Configurable route path is persisted and mounted alongside existing static routes.",
+  "guard_missing": "Collision check against existing routes before persisting or mounting configured path.",
+  "root_cause": "Persisting configurable admin route paths without checking static routes causes Axum to panic on duplicates.",
+  "example": "Setting admin path to /new, already handling registration, panics router on duplicate route.",
+  "fix_example": "Validate configured route paths against existing static routes before persisting and mounting.",
+  "trap": "Router framework allows route shadowing or overwrites without panicking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by omidz4t (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/253#discussion_r4665059496 at crates/chatmail-admin/src/resources/settings.rs:845.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

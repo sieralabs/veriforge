@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bare-soname-dropped-by-isfile-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "bare-soname-dropped-by-isfile-check",
+  "category": "api-contract",
+  "trigger": "Resolving preload entries with abspath and isfile silently drops bare SONAMEs.",
+  "guard_missing": "Preserve bare library names resolved via loader search paths instead of requiring local files.",
+  "root_cause": "Checking abspath and isfile drops bare SONAMEs like libcuda.so.1 resolved via loader search paths.",
+  "example": "os.path.isfile(os.path.abspath(\"libcuda.so.1\")) fails and omits it from LD_PRELOAD.",
+  "fix_example": "Preserve or resolve bare SONAMEs via loader paths and report unhandled entries explicitly.",
+  "trap": "Only explicit filesystem paths are supported and bare SONAMEs are intentionally rejected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/468#discussion_r4574477309 at unirl/rollout/engine/sglang/backends/base.py:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

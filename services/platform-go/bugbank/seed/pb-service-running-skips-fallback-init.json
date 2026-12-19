@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-service-running-skips-fallback-init",
+  "bank": "production",
+  "language": "Python",
+  "class": "service-running-skips-fallback-init",
+  "category": "concurrency",
+  "trigger": "A daemon is running but has not finished network-dependent setup.",
+  "guard_missing": "Verify the daemon completed setup before skipping local fallback.",
+  "root_cause": "Checking if NTP runs skips RTC fallback even when offline and unsynchronized.",
+  "example": "Checking if chronyd runs skips RTC fallback when offline and unsynchronized.",
+  "fix_example": "Check clock sync status instead of service status before skipping clock floor and hwclock fallback.",
+  "trap": "The daemon guarantees readiness before returning from its start check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rhinstaller/anaconda",
+    "pr_number": 7486,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jstodola (GPL-2.0); verbatim comment not stored. Source: https://github.com/rhinstaller/anaconda/pull/7486#discussion_r4975735363 at pyanaconda/timezone.py:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

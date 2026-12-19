@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-prototype-patch-in-strict-mode",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-prototype-patch-in-strict-mode",
+  "category": "error-handling",
+  "trigger": "strict-mode module assigns directly to a DOM prototype method",
+  "guard_missing": "wrap the prototype assignment in try-catch or check property writability",
+  "root_cause": "Assigning directly to Node.prototype in strict mode throws a TypeError if the prototype is frozen.",
+  "example": "installDomMutationGuards assigns Node.prototype.removeChild, throwing TypeError if frozen",
+  "fix_example": "Wrap the prototype assignment in a try-catch block so frozen prototypes fail gracefully.",
+  "trap": "Not a bug when the environment guarantees writable DOM prototypes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codergautam/worldguessr",
+    "pr_number": 111,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/codergautam/worldguessr/pull/111#discussion_r3368874557 at lib/errorTracking.js:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

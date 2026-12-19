@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-writable-workspace-bind-exposes-git-hooks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "writable-workspace-bind-exposes-git-hooks",
+  "category": "security",
+  "trigger": "Sandbox binds workspace writable including .git while host runs git commands in it",
+  "guard_missing": "Bind .git read-only inside writable workspace or isolate host git execution",
+  "root_cause": "Sandbox binds .git writable inside workspace while host runs git commands, enabling unsandboxed hook execution.",
+  "example": "Sandboxed code writes core.fsmonitor in .git/config, executing arbitrary commands when the host runs git status.",
+  "fix_example": "Bind .git read-only inside writable workspaces or isolate host git execution.",
+  "trap": "Host never runs git in the workspace or .git is mounted read-only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651602 at pkgs/@akanjs/code/agent/OsSandbox.ts:232.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

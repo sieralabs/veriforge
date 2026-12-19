@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trailing-comma-creates-single-element-tuple",
+  "bank": "production",
+  "language": "Python",
+  "class": "trailing-comma-creates-single-element-tuple",
+  "category": "api-contract",
+  "trigger": "A stray trailing comma on a Python assignment wraps the value in a tuple.",
+  "guard_missing": "Remove the trailing comma so the target attribute receives the scalar value directly.",
+  "root_cause": "A trailing comma turns the assigned value into a single-element tuple, causing AttributeError on decode.",
+  "example": "self.path = f\"{base}{idx}\", assigns a one-tuple and later fails string method calls.",
+  "fix_example": "Remove the trailing comma from the assignment so the attribute holds the scalar value directly.",
+  "trap": "The assigned attribute is intentionally a single-element tuple expected by downstream unpacking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "X1Plus/X1Plus",
+    "pr_number": 458,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by WolfwithSword (NOASSERTION); verbatim comment not stored. Source: https://github.com/X1Plus/X1Plus/pull/458#discussion_r2012809467 at images/cfw/opt/x1plus/lib/python/x1plus/services/x1plusd/expansion/ft2232/ledstrip.py:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

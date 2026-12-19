@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tree-extraction-skips-root-attributes",
+  "bank": "production",
+  "language": "Python",
+  "class": "tree-extraction-skips-root-attributes",
+  "category": "data-integrity",
+  "trigger": "Archive extraction forwards attribute-preservation flag only when iterating child entries.",
+  "guard_missing": "Apply preserved attributes or xattrs to the root output directory itself.",
+  "root_cause": "extract_files passes xattrs only to extract_dents for child entries, discarding root inode xattrs.",
+  "example": "Looping over root children with xattrs=True leaves the extracted root directory without security labels.",
+  "fix_example": "Call _write_xattrs(ubifs, out_path, inodes[UBIFS_ROOT_INO], inodes) after extraction when xattrs is enabled.",
+  "trap": "Not a bug when the root directory has no attributes or is not created.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "onekey-sec/ubi_reader",
+    "pr_number": 138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by qkaiser (GPL-3.0); verbatim comment not stored. Source: https://github.com/onekey-sec/ubi_reader/pull/138#discussion_r3894507694 at ubireader/ubifs/output.py:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

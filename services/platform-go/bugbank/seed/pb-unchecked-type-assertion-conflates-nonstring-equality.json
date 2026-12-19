@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-type-assertion-conflates-nonstring-equality",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-type-assertion-conflates-nonstring-equality",
+  "category": "api-contract",
+  "trigger": "Equality comparator performs unchecked type assertions on map values",
+  "guard_missing": "Type assertion ignores the boolean ok flag before comparing values",
+  "root_cause": "Unchecked type assertions coerce non-string map values to empty strings, causing false equality.",
+  "example": "A non-string value asserts to an empty string and compares equal to a valid empty string",
+  "fix_example": "Check the boolean ok flag on both type assertions and return false if either fails.",
+  "trap": "Both sides are already validated to have the expected type before comparison.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tma1-ai/tma1",
+    "pr_number": 63,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tma1-ai/tma1/pull/63#discussion_r3518726638 at server/internal/hooks/install_shared.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

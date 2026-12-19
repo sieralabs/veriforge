@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-react-set-state-during-render",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "react-set-state-during-render",
+  "category": "ui-state",
+  "trigger": "Calling a React state setter directly in the component render body.",
+  "guard_missing": "No useEffect or memoized derivation avoids mutating state during render.",
+  "root_cause": "Calling a state setter directly in the render body triggers extra re-renders and violates React render purity.",
+  "example": "Invoking setSettings inside the provider body whenever a persisted flag is true.",
+  "fix_example": "Derive the overridden state in useMemo or move the state update into useEffect.",
+  "trap": "The state update is guarded by a condition that cannot re-trigger or is inside useEffect.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "digidem/mapeo-mobile",
+    "pr_number": 1051,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by achou11 (GPL-3.0); verbatim comment not stored. Source: https://github.com/digidem/mapeo-mobile/pull/1051#discussion_r1024496471 at src/frontend/context/SettingsContext.tsx:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

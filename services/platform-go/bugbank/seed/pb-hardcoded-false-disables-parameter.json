@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-false-disables-parameter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-false-disables-parameter",
+  "category": "api-contract",
+  "trigger": "feature or query parameter is guarded by a literal false conjunction",
+  "guard_missing": "remove the leftover false literal from the conditional expression",
+  "root_cause": "A leftover literal false in the conjunction permanently disables the pitch query parameter.",
+  "example": "pitchParam checks false && pitch !== null, preventing pitch from ever being included",
+  "fix_example": "Remove the false literal: const pitchParam = (pitch != null) ? `&pitch=${pitch}` : '';.",
+  "trap": "Not a bug when the feature is intentionally disabled pending rollout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codergautam/worldguessr",
+    "pr_number": 112,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/codergautam/worldguessr/pull/112#discussion_r3370950050 at components/streetview/streetView.js:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

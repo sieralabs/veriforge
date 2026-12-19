@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pre-dispatch-error-poisons-idempotency-intent",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pre-dispatch-error-poisons-idempotency-intent",
+  "category": "error-handling",
+  "trigger": "Idempotency intent is persisted before validation and not deleted on pre-dispatch failure.",
+  "guard_missing": "Cleanup pending intent record when validation or setup fails before dispatch.",
+  "root_cause": "Persisting idempotency intent before validation and keeping it on pre-dispatch errors blocks retries.",
+  "example": "Deterministic auth or validation error leaves empty intent that permanently blocks retries.",
+  "fix_example": "Delete pending intent and rethrow when a confirmed pre-dispatch error occurs.",
+  "trap": "When error occurs after remote dispatch and outcome is genuinely unknown.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 445,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a9ia (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/445#discussion_r4962245634 at packages/conversations/src/runtime.ts:2621.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

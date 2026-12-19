@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-delete-closes-dialog-on-promotion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "partial-delete-closes-dialog-on-promotion",
+  "category": "ui-state",
+  "trigger": "Dialog closes when target IDs differ from previous parent IDs after partial deletion.",
+  "guard_missing": "Compare new target IDs against all previous group member IDs, not just parents.",
+  "root_cause": "Comparing new target IDs only against previous parent IDs closes the dialog when a surviving copy is promoted.",
+  "example": "Deleting the disk parent promotes a surviving cloud copy, whose new ID closes the dialog.",
+  "fix_example": "Compare new target IDs against all previous group member IDs so promoted survivors keep the dialog open.",
+  "trap": "When deletion is atomic and no surviving copy can be promoted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aza547/wow-recorder",
+    "pr_number": 905,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/aza547/wow-recorder/pull/905#discussion_r4904340609 at src/renderer/DeleteDialog.tsx:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-env-check-causes-hydration-mismatch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "client-env-check-causes-hydration-mismatch",
+  "category": "ui-state",
+  "trigger": "SSR-rendered client component gates markup on typeof document !== undefined during initial render.",
+  "guard_missing": "Defer client-only rendering until after mount via state and effect.",
+  "root_cause": "Checking typeof document during render evaluates false on server and true on client, causing mismatch.",
+  "example": "Server renders false for typeof document !== undefined while client renders true, causing mismatch.",
+  "fix_example": "Track mount state with useState(false) and set true in useEffect so initial renders match.",
+  "trap": "Not a bug if component is strictly client-only and never server-rendered.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kewonit/aeris",
+    "pr_number": 20,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/kewonit/aeris/pull/20#discussion_r3055963681 at src/components/ui/control-panel.tsx:86.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

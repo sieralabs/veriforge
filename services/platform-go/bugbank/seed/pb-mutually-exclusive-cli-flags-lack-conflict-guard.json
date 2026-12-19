@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutually-exclusive-cli-flags-lack-conflict-guard",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mutually-exclusive-cli-flags-lack-conflict-guard",
+  "category": "api-contract",
+  "trigger": "Two opposing CLI flags are accepted together and one silently overrides the other.",
+  "guard_missing": "No conflicts_with constraint or validation rejecting mutually exclusive CLI options.",
+  "root_cause": "Mutually exclusive CLI flags lack a conflict constraint, letting one silently override the other.",
+  "example": "Defining --force and --skip-existing without conflicts_with so --force disables --skip-existing.",
+  "fix_example": "Add clap conflicts_with on the flag: #[arg(long, conflicts_with = \"force\")].",
+  "trap": "Not a bug when flag precedence is explicitly documented and intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conda/rattler",
+    "pr_number": 3190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wolfv (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/conda/rattler/pull/3190#discussion_r4596708725 at crates/rattler_upload/src/upload/opt.rs:437.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

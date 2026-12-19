@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exists-check-accepts-empty-module-directory",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "exists-check-accepts-empty-module-directory",
+  "category": "api-contract",
+  "trigger": "Module discovery checks only that the package directory path exists.",
+  "guard_missing": "Verify the required module manifest file exists inside the directory.",
+  "root_cause": "Checking only directory existence matches empty directories or plain files lacking a valid module manifest.",
+  "example": "An empty directory or plain file matches the module check and skips path setup.",
+  "fix_example": "Verify the required module manifest file exists inside the module directory or version subdirectory.",
+  "trap": "An empty directory itself is the valid sentinel for that feature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/login",
+    "pr_number": 648,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Azure/login/pull/648#discussion_r4848747719 at src/PowerShell/AzPSUtils.ts:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

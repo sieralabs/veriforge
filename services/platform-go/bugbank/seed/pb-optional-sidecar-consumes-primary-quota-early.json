@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-sidecar-consumes-primary-quota-early",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-sidecar-consumes-primary-quota-early",
+  "category": "resource-lifecycle",
+  "trigger": "Optional referrer replication runs during recursive child import before parent is stored.",
+  "guard_missing": "Defer optional sidecar writes until primary resource and required dependencies are stored.",
+  "root_cause": "Replicating optional sidecars during child import consumes quota before primary parent resource is stored.",
+  "example": "Optional sidecar exhausts quota, causing required parent manifest store to fail 409.",
+  "fix_example": "storeRequiredGraph(ctx, root); deferOptionalSidecars(ctx, root);",
+  "trap": "Sidecar resources are required atomically or parent quota is reserved upfront.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sapcc/keppel",
+    "pr_number": 827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/sapcc/keppel/pull/827#discussion_r4846949876 at internal/processor/manifests.go:810.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

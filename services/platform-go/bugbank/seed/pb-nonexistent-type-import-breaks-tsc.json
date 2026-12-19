@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonexistent-type-import-breaks-tsc",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nonexistent-type-import-breaks-tsc",
+  "category": "api-contract",
+  "trigger": "Type-only import references a symbol name not exported by the installed type declarations",
+  "guard_missing": "Import the actual exported type name and verify with tsc instead of type-erasing test runners",
+  "root_cause": "Type-only import references a symbol name not exported by the installed suncalc type declarations.",
+  "example": "Importing SunTimes instead of GetTimesResult passes tsx tests but fails tsc build with TS2305",
+  "fix_example": "Import the actual exported type name: import type { GetTimesResult } from 'suncalc'.",
+  "trap": "Not a bug when a local ambient declaration augments the module with that type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dfpc-coe/CloudTAK",
+    "pr_number": 1727,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/dfpc-coe/CloudTAK/pull/1727#discussion_r3882765604 at api/stateless/lib/sun.ts:2.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

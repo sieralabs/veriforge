@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-heuristic-prefix-strip-corrupts-matching-content",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "heuristic-prefix-strip-corrupts-matching-content",
+  "category": "data-integrity",
+  "trigger": "File lines start with digits and a colon, matching line-number prefixes.",
+  "guard_missing": "Strip line-number prefixes only when lines differ from unnumbered source.",
+  "root_cause": "Stripping leading N: prefixes corrupts raw lines starting with numbers, breaking edits.",
+  "example": "Parser strips 1: from '1: alpha', causing later hash edits to fail.",
+  "fix_example": "Strip line-number prefixes only when the on-disk line differs.",
+  "trap": "Input always comes from a numbered formatter, not raw files.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4905158037 at pkgs/@akanjs/code/tools/HashlineEditPack.ts:179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

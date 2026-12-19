@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-write-follows-symlink-target",
+  "bank": "production",
+  "language": "Rust",
+  "class": "file-write-follows-symlink-target",
+  "category": "data-integrity",
+  "trigger": "An installer writes a unit or config file to a path that may be a symlink.",
+  "guard_missing": "No symlink metadata check or unlink before writing the regular file.",
+  "root_cause": "fs::write follows symlinks, so writing a unit to a /dev/null symlink leaves it masked and reports success.",
+  "example": "Writing a systemd unit to a symlink pointing to /dev/null succeeds silently without replacing the link.",
+  "fix_example": "Check symlink_metadata, remove any existing symlink before writing the regular file, and verify written contents.",
+  "trap": "The target symlink is intentionally used to redirect writes to another managed location.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 222,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KamyarAT (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/222#discussion_r4326382608 at crates/chatmail/src/ctl/install/mod.rs:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

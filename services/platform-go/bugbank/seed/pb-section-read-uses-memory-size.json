@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-section-read-uses-memory-size",
+  "bank": "production",
+  "language": "Rust",
+  "class": "section-read-uses-memory-size",
+  "category": "api-contract",
+  "trigger": "Reading a binary section from disk uses its in-memory size instead of its raw file size.",
+  "guard_missing": "Read only raw_data_size bytes and leave the remaining memory_data_size bytes zero-initialized.",
+  "root_cause": "Reading a binary section from disk uses its in-memory size instead of its smaller raw file size.",
+  "example": "A BSS-like section has raw_data_size zero and nonzero memory_data_size, causing an unexpected EOF panic.",
+  "fix_example": "Read only raw_data_size bytes from the file and zero-initialize any remaining memory_data_size bytes.",
+  "trap": "Not a bug when raw file size is guaranteed to equal or exceed memory size.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "confidential-containers/td-shim",
+    "pr_number": 781,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gaojiaqi7 (NOASSERTION); verbatim comment not stored. Source: https://github.com/confidential-containers/td-shim/pull/781#discussion_r2663861136 at td-shim-tools/src/tee_info_hash.rs:333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

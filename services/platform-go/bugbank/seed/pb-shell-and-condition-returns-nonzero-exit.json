@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shell-and-condition-returns-nonzero-exit",
+  "bank": "production",
+  "language": "Go",
+  "class": "shell-and-condition-returns-nonzero-exit",
+  "category": "error-handling",
+  "trigger": "A shell command uses `cond && action` as its top-level statement without an else branch",
+  "guard_missing": "Using `if cond; then action; fi` or appending `|| true` when a false condition is valid",
+  "root_cause": "Top-level shell && command returns non-zero exit status when the directory check evaluates to false.",
+  "example": "Running `[ -d /etc/ssh/sshd_config.d ] && echo ...` via bash -c exits 1 when the directory is absent",
+  "fix_example": "Use an if-then-fi block or append || true so a missing directory exits zero.",
+  "trap": "Not a bug when the caller intentionally treats a missing directory as failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/spread",
+    "pr_number": 184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bboozzoo (GPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/spread/pull/184#discussion_r1880378929 at spread/lxd.go:496.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

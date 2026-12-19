@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-iframe-sandbox-combines-same-origin-scripts",
+  "bank": "production",
+  "language": "Go",
+  "class": "iframe-sandbox-combines-same-origin-scripts",
+  "category": "security",
+  "trigger": "Iframe with untrusted srcdoc enables both allow-same-origin and allow-scripts.",
+  "guard_missing": "Remove allow-scripts or allow-same-origin from iframe sandbox attribute.",
+  "root_cause": "Combining allow-same-origin and allow-scripts on untrusted srcdoc iframe lets scripts access parent origin.",
+  "example": "Preview iframe sets sandbox=\"allow-same-origin allow-scripts\" on user-editable srcdoc, allowing same-origin XSS.",
+  "fix_example": "Remove allow-scripts or allow-same-origin from iframe sandbox attribute for untrusted srcdoc.",
+  "trap": "Not a bug if srcdoc content is fully trusted and static.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gjovanovicst/golang-auth-api",
+    "pr_number": 15,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/gjovanovicst/golang-auth-api/pull/15#discussion_r3024948045 at internal/admin/gui_handler.go:3443.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

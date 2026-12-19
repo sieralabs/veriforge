@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-external-resource-created-before-input-resolution",
+  "bank": "production",
+  "language": "Go",
+  "class": "external-resource-created-before-input-resolution",
+  "category": "resource-lifecycle",
+  "trigger": "External resources are provisioned before resolving remote artifacts or charts.",
+  "guard_missing": "Resolve and validate artifacts before creating resources, or roll back.",
+  "root_cause": "External cluster and dataplane resources are created before chart resolution, orphaning them.",
+  "example": "Registering a dataplane before fetching a chart leaves orphaned records on failure.",
+  "fix_example": "Resolve and validate the default chart before creating external resources.",
+  "trap": "Resource creation is idempotent and cleaned by a deferred rollback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "airbytehq/abctl",
+    "pr_number": 199,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aldogonzalez8 (MIT); verbatim comment not stored. Source: https://github.com/airbytehq/abctl/pull/199#discussion_r3693247717 at internal/cmd/install/dataplane.go:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-submodule-call-bypasses-fsdp-unshard",
+  "bank": "production",
+  "language": "Python",
+  "class": "submodule-call-bypasses-fsdp-unshard",
+  "category": "api-contract",
+  "trigger": "Calling submodule or embedding accessor directly on root-wrapped FSDP module",
+  "guard_missing": "Invoke submodule inside an FSDP-visible forward boundary or wrap it separately",
+  "root_cause": "Calling a root-sharded submodule directly outside the root forward bypasses FSDP pre-forward unsharding.",
+  "example": "Calling get_input_embeddings() outside root forward bypasses FSDP pre-forward unshard hook",
+  "fix_example": "Move submodule calls inside an FSDP-visible forward boundary or wrap the submodule separately.",
+  "trap": "When the submodule is not sharded by a parent FSDP unit.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 355,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/355#discussion_r4574479800 at unirl/models/qwen3_omni/talker_prefix.py:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

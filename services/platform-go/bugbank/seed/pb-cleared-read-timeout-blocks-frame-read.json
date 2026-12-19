@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleared-read-timeout-blocks-frame-read",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cleared-read-timeout-blocks-frame-read",
+  "category": "concurrency",
+  "trigger": "Clearing SO_RCVTIMEO for idle waiting before reading length-prefixed frames",
+  "guard_missing": "Restoring a bounded read deadline once a frame starts arriving",
+  "root_cause": "Clearing socket read timeout for idle waiting removes the deadline for partial frame reads, blocking read_exact forever.",
+  "example": "A peer sending one length byte stalls read_exact forever when the read timeout is cleared.",
+  "fix_example": "Separate idle waiting from frame reads and restore a bounded read deadline once a frame begins.",
+  "trap": "Not a bug when frame reads use non-blocking IO with a separate deadline.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RingsNetwork/rings",
+    "pr_number": 1276,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RyanKung (AGPL-3.0); verbatim comment not stored. Source: https://github.com/RingsNetwork/rings/pull/1276#discussion_r4566829099 at crates/gateway/src/bindings/unix/helper.rs:400.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

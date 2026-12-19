@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inverted-error-check-panics-on-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "inverted-error-check-panics-on-success",
+  "category": "error-handling",
+  "trigger": "An if-else error check runs the success branch when err != nil and panics otherwise.",
+  "guard_missing": "Check err == nil before using decoded result, or panic immediately when err != nil.",
+  "root_cause": "An inverted if-else error check runs the success branch when err != nil and panics on success.",
+  "example": "hex.DecodeString returns nil error, so execution enters the else branch and panics.",
+  "fix_example": "Check err != nil first and panic or return early, then run the success path.",
+  "trap": "Not a bug when the else branch handles a non-error fallback rather than panicking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fetchai/fetchd",
+    "pr_number": 365,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Jonathansumner (NOASSERTION); verbatim comment not stored. Source: https://github.com/fetchai/fetchd/pull/365#discussion_r1629546476 at cmd/fetchd/cmd/genesis-asi-upgrade.go:577.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

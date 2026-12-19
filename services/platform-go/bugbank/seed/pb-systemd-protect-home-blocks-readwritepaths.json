@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-systemd-protect-home-blocks-readwritepaths",
+  "bank": "production",
+  "language": "Rust",
+  "class": "systemd-protect-home-blocks-readwritepaths",
+  "category": "api-contract",
+  "trigger": "Systemd unit sets ProtectHome=true while paths point under /home, /root, /run/user.",
+  "guard_missing": "ReadWritePaths cannot reopen directories hidden by ProtectHome=true, failing CHDIR.",
+  "root_cause": "ProtectHome=true hides /home, /root, and /run/user, so ReadWritePaths fails CHDIR.",
+  "example": "Unit sets WorkingDirectory=/home/app/state with ProtectHome=true, failing systemctl start at CHDIR.",
+  "fix_example": "Set ProtectHome=false when state or config directories reside under /home, /root, or /run/user.",
+  "trap": "ProtectHome=false or all unit paths live outside /home, /root, /run/user.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 220,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KamyarAT (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/220#discussion_r4303101041 at crates/chatmail/src/ctl/install/systemd.rs:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

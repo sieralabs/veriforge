@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffered-stdout-dispatched-after-process-exit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "buffered-stdout-dispatched-after-process-exit",
+  "category": "concurrency",
+  "trigger": "Child process exits while buffered stdout frames continue reaching control request handlers",
+  "guard_missing": "Alive or running check at control frame dispatch before invoking host tools",
+  "root_cause": "Buffered stdout frames still dispatch control_request handlers after process exit, running host tools for a dead CLI.",
+  "example": "A buffered tool-call frame executes side effects after the child process has exited",
+  "fix_example": "if (!this.processRunning) return; before dispatching incoming control_request frames in handleMessage.",
+  "trap": "When frame dispatch aborts once the process exit handler runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 465,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a9ia (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/465#discussion_r4974293766 at packages/harness-driver-claude-code/src/adapters/protocol.ts:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pep604-union-annotation-breaks-older-python",
+  "bank": "production",
+  "language": "Python",
+  "class": "pep604-union-annotation-breaks-older-python",
+  "category": "api-contract",
+  "trigger": "Code using X | Y type annotations is imported on Python 3.9 or earlier.",
+  "guard_missing": "Add from __future__ import annotations or use typing.Union and typing.Optional.",
+  "root_cause": "PEP 604 | union type annotations are evaluated at import time, crashing on Python 3.9 and older.",
+  "example": "A module uses dict | None in a signature without future annotations, crashing on Python 3.9.",
+  "fix_example": "Add from __future__ import annotations at the top of the module or use typing.Optional/Union.",
+  "trap": "The package requires Python 3.10 or newer as its minimum supported runtime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/amazon.aws",
+    "pr_number": 3288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mandar242 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/amazon.aws/pull/3288#discussion_r4968415811 at plugins/modules/lambda.py:726.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

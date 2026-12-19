@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-temp-mountpoint-rmdir-detaches-bind",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-temp-mountpoint-rmdir-detaches-bind",
+  "category": "security",
+  "trigger": "Parallel sandboxed runs share a temporary read-only mountpoint and rmdir it on exit.",
+  "guard_missing": "Per-run unique mountpoint or reference-counted cleanup before removing shared bind target.",
+  "root_cause": "Parallel runs share one temporary mountpoint and rmdir it on exit, detaching active binds.",
+  "example": "Process A removes temporary .git mountpoint on exit, detaching Process B's read-only bind.",
+  "fix_example": "Use per-run unique mountpoints or reference-counted cleanup before removing shared read-only bind targets.",
+  "trap": "Mountpoints are unique per run or never removed while another process is active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4905158031 at pkgs/@akanjs/code/agent/OsSandbox.ts:227.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-public-flags-misclassify-positive-syscall-return",
+  "bank": "production",
+  "language": "Rust",
+  "class": "public-flags-misclassify-positive-syscall-return",
+  "category": "api-contract",
+  "trigger": "Public wrapper accepts flags whose positive return values mean success.",
+  "guard_missing": "Validate allowed flags or handle positive returns instead of erroring.",
+  "root_cause": "Public flags allow NEW_LISTENER, whose positive fd return is mapped to ThreadSync.",
+  "example": "Exposing seccomp flags publicly while treating positive returns as ThreadSync errors.",
+  "fix_example": "Reject unsupported flag bits upfront, or handle positive returns per passed flags.",
+  "trap": "The flag parameter is private and callers only pass zero-or-negative-return flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-vmm/rust-vmm",
+    "pr_number": 128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andreeaflorescu (unknown); verbatim comment not stored. Source: https://github.com/rust-vmm/rust-vmm/pull/128#discussion_r4943986650 at seccompiler/src/lib.rs:378.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

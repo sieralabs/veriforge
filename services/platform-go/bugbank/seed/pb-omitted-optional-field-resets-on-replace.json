@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-optional-field-resets-on-replace",
+  "bank": "production",
+  "language": "Go",
+  "class": "omitted-optional-field-resets-on-replace",
+  "category": "api-contract",
+  "trigger": "Replacing a resource when an omitted optional field is treated as matching any existing value.",
+  "guard_missing": "Copying the existing field value onto the replacement object when omitted.",
+  "root_cause": "Equality check treats an omitted optional field as matching, but replacement writes nil and resets it to default.",
+  "example": "A value-only update recreates the resource with a default policy, losing the prior setting.",
+  "fix_example": "Copy `curObj.OptionalField` onto `newObj` when the desired optional field is nil before replacing.",
+  "trap": "When the replacement API preserves omitted fields server-side.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/knavigator",
+    "pr_number": 315,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ArangoGutierrez (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/knavigator/pull/315#discussion_r4904371433 at pkg/engine/configure_task.go:373.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

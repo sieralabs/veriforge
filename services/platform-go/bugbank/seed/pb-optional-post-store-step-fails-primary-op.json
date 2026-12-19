@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-post-store-step-fails-primary-op",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-post-store-step-fails-primary-op",
+  "category": "error-handling",
+  "trigger": "Primary pull returns error from optional referrer discovery after subject is stored.",
+  "guard_missing": "Handle optional post-store discovery errors as best-effort during foreground pulls.",
+  "root_cause": "Returning optional post-store step error fails primary operation after main resource is stored.",
+  "example": "Rate-limited optional endpoint fails image pull even after subject succeeded.",
+  "fix_example": "if err := replicateOptional(ctx); err != nil { logWarning(err) }; return primary, nil",
+  "trap": "Secondary resource is mandatory for correctness and cannot sync asynchronously.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sapcc/keppel",
+    "pr_number": 827,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/sapcc/keppel/pull/827#discussion_r4844087789 at internal/processor/manifests.go:811.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

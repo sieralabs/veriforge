@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-anchor-empty-href-without-preventdefault",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "anchor-empty-href-without-preventdefault",
+  "category": "ui-state",
+  "trigger": "An anchor element uses href=\"\" with an onClick handler that does not call event.preventDefault().",
+  "guard_missing": "Call event.preventDefault() in the click handler or use a button element instead.",
+  "root_cause": "An <a href=\"\"> with an onClick handler omits event.preventDefault(), triggering page reload on click.",
+  "example": "Clicking an <a href=\"\" onClick={handler}> link reloads the page and wipes component state.",
+  "fix_example": "Use <button type=\"button\" onClick={handler}> or call e.preventDefault() inside the onClick handler.",
+  "trap": "When the anchor is intentionally meant to trigger a full page navigation or reload.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/vscode-java-pack",
+    "pr_number": 1616,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/vscode-java-pack/pull/1616#discussion_r3193403449 at src/project-settings/assets/classpath/features/components/Hint.tsx:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

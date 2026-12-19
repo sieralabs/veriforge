@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pep646-variadic-generic-wrapped-in-tuple",
+  "bank": "production",
+  "language": "Python",
+  "class": "pep646-variadic-generic-wrapped-in-tuple",
+  "category": "api-contract",
+  "trigger": "PEP 646 variadic generic type annotation wraps multiple type arguments in tuple.",
+  "guard_missing": "Pass unpacked type arguments directly instead of wrapping in tuple.",
+  "root_cause": "Wrapping column types in tuple inside PEP 646 variadic generic denotes one tuple column.",
+  "example": "Select[tuple[Any, Any, Any, Any]] for four columns fails mypy assignment.",
+  "fix_example": "Pass unpacked column type arguments directly to variadic generic without tuple.",
+  "trap": "Query actually returns a single column whose type is a tuple.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GNS3/gns3-server",
+    "pr_number": 3009,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yueguobin (GPL-3.0); verbatim comment not stored. Source: https://github.com/GNS3/gns3-server/pull/3009#discussion_r4302939120 at gns3server/db/repositories/rbac.py:334.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

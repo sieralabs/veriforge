@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unfiltered-variant-passed-to-variant-helper",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unfiltered-variant-passed-to-variant-helper",
+  "category": "api-contract",
+  "trigger": "Passing all offer variants to a comparison helper that assumes a specific variant",
+  "guard_missing": "Checking the expected variant discriminant before performing the comparison",
+  "root_cause": "Helper assumes a specific variant argument without checking its discriminant, so unfiltered callers compare wrong variants.",
+  "example": "Passing monthly offers to findPricierMonthlyOffer compares monthly prices against each other.",
+  "fix_example": "Guard the helper by returning early when `arg.variant !== 'expected'` before comparing.",
+  "trap": "Not a bug when callers pre-filter inputs to the expected variant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OWOX/owox-data-marts",
+    "pr_number": 2044,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by romandubovyi (NOASSERTION); verbatim comment not stored. Source: https://github.com/OWOX/owox-data-marts/pull/2044#discussion_r4968971040 at apps/web/src/features/cloud-billing/app-pricing.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

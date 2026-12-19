@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-incomplete-denylist-bypasses-readonly-mode",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "incomplete-denylist-bypasses-readonly-mode",
+  "category": "security",
+  "trigger": "Read-only mode blocks a hand-maintained set of mutating tools, missing sub-agents or extensions.",
+  "guard_missing": "Enforce read-only mode using one shared mutability predicate across all registered tools.",
+  "root_cause": "Read-only mode checks a hand-maintained tool denylist that omits sub-agent and extension tools.",
+  "example": "mutatingTools Set omits task sub-agent and MCP tools, allowing writes during plan mode.",
+  "fix_example": "Block tools using one shared isMutating(tool) predicate across all registered tools.",
+  "trap": "When the tool registry is closed and all tools are statically enumerated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651672 at pkgs/@akanjs/code/tools/PlanModePack.ts:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

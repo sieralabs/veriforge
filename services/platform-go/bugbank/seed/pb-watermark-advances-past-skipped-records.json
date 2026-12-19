@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-watermark-advances-past-skipped-records",
+  "bank": "production",
+  "language": "Python",
+  "class": "watermark-advances-past-skipped-records",
+  "category": "data-integrity",
+  "trigger": "Advancing sync cursor to newest record after skipping unsynced items.",
+  "guard_missing": "Track skipped records separately or cap cursor before earliest skipped item.",
+  "root_cause": "Sync advances cursor to newest record, permanently skipping records missing from CSV.",
+  "example": "Records absent from unsynchronized CSV are skipped while cursor advances past.",
+  "fix_example": "Cap cursor at oldest skipped record date or track skipped records separately.",
+  "trap": "Skipped records are intentionally excluded permanently without backfill.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vulnerability-lookup/vulnerability-lookup",
+    "pr_number": 776,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cedricbonhomme (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vulnerability-lookup/vulnerability-lookup/pull/776#discussion_r4550628747 at vulnerabilitylookup/feeders/enisa_euvd.py:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-host-port-split-breaks-ipv6-literal",
+  "bank": "production",
+  "language": "Rust",
+  "class": "host-port-split-breaks-ipv6-literal",
+  "category": "api-contract",
+  "trigger": "A host:port string containing a bracketed IPv6 literal is split on colon",
+  "guard_missing": "URL or host parser does not handle bracketed IPv6 addresses before splitting port",
+  "root_cause": "Splitting `host:port` on `:` truncates bracketed IPv6 literals like `[::1]:5173` to `[`, breaking loopback origin matching.",
+  "example": "Splitting \"[::1]:5173\" on \":\" yields \"[\" instead of \"[::1]\"",
+  "fix_example": "Parse the origin with a URL parser or strip brackets before splitting the port.",
+  "trap": "When inputs are validated to be IPv4 addresses or DNS hostnames",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KamyarAT (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/150#discussion_r3852479587 at crates/chatmail-admin/src/cors.rs:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "url-allowlist"
+    ]
+  }
+}

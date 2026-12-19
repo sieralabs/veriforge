@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-synthesized-primitive-type-breaks-registry-assignability",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "synthesized-primitive-type-breaks-registry-assignability",
+  "category": "api-contract",
+  "trigger": "A type checker fabricates a primitive type wrapper from a return type name.",
+  "guard_missing": "Resolve method return types through the type registry like variable declarations.",
+  "root_cause": "Method return type resolution fabricates an elementary type instead of looking up registered struct types.",
+  "example": "A library method returning a struct fails assignability because its return type becomes a primitive.",
+  "fix_example": "Resolve method return types through the type registry using the same lookup as variable declarations.",
+  "trap": "Language primitives are the only valid return types in that context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Autonomy-Logic/STruCpp",
+    "pr_number": 268,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JulioSergioFS (GPL-3.0); verbatim comment not stored. Source: https://github.com/Autonomy-Logic/STruCpp/pull/268#discussion_r4555003280 at src/semantic/type-checker.ts:1303.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

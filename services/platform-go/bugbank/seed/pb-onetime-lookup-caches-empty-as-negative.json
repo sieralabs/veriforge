@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-onetime-lookup-caches-empty-as-negative",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "onetime-lookup-caches-empty-as-negative",
+  "category": "data-integrity",
+  "trigger": "A one-time query runs before an asynchronous write completes and returns empty",
+  "guard_missing": "Empty result is latched as a negative boolean instead of retrying later",
+  "root_cause": "One-time source lookup latches an empty result as false before async insert completes, mischarging later polls.",
+  "example": "An initial source lookup returns empty and permanently disables special-case billing on subsequent polls",
+  "fix_example": "Retry source lookup on subsequent polls when empty or failed until a source is found.",
+  "trap": "The queried record is guaranteed to be written before the lookup runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tma1-ai/tma1",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tma1-ai/tma1/pull/113#discussion_r4421234852 at server/web/js/agent-canvas.js:785.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

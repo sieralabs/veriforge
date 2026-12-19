@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-error-before-persisting-created-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cleanup-error-before-persisting-created-id",
+  "category": "error-handling",
+  "trigger": "Post-creation session cleanup throws before the newly created remote resource ID is persisted",
+  "guard_missing": "Missing persistence of the created ID before running best-effort cleanup",
+  "root_cause": "Awaiting session cleanup before persisting the created resource ID orphans it if cleanup throws.",
+  "example": "Closing a temporary RPC connection throws, orphaning the created remote thread and blocking retry",
+  "fix_example": "Treat post-creation cleanup as best-effort and return the created ID for durable persistence.",
+  "trap": "When cleanup failure means the remote resource creation itself was rolled back",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 445,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a9ia (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/445#discussion_r4962244056 at packages/runtime/src/host.ts:1089.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

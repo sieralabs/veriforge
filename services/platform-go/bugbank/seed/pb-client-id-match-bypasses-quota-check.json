@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-client-id-match-bypasses-quota-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "client-id-match-bypasses-quota-check",
+  "category": "security",
+  "trigger": "Import endpoint infers snapshot restore by matching client archive ID against URL parameter.",
+  "guard_missing": "Check whether target resource exists on server before skipping quota checks.",
+  "root_cause": "Trusting client-supplied archive project IDs to detect restores lets new imports bypass quota.",
+  "example": "Client uploads new archive with matching URL ID, bypassing node limits.",
+  "fix_example": "Determine snapshot restore from whether target project exists on server.",
+  "trap": "Server verifies target resource already exists before restoring.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GNS3/gns3-server",
+    "pr_number": 3095,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yueguobin (GPL-3.0); verbatim comment not stored. Source: https://github.com/GNS3/gns3-server/pull/3095#discussion_r4618116490 at gns3server/controller/import_project.py:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-input-retains-autofilled-sibling-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fallback-input-retains-autofilled-sibling-fields",
+  "category": "ui-state",
+  "trigger": "Fallback manual input updates only primary field after autofilled list empties",
+  "guard_missing": "Clear previously autofilled sibling fields when switching to manual entry",
+  "root_cause": "Fallback manual input updates only the primary lot field, leaving previously autofilled sibling fields stale.",
+  "example": "onChange={(val) => update({ ...state, lot: val })}",
+  "fix_example": "Clear previously autofilled sibling fields such as expiration, NDC, MVX, and manufacturer on manual entry.",
+  "trap": "Sibling fields are intentionally preserved as user-editable defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "masslight/ottehr",
+    "pr_number": 10835,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/masslight/ottehr/pull/10835#discussion_r4976735679 at apps/ehr/src/features/immunization/components/ImmunizationSentences.tsx:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

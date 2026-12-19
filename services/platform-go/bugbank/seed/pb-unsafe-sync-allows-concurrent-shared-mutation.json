@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsafe-sync-allows-concurrent-shared-mutation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsafe-sync-allows-concurrent-shared-mutation",
+  "category": "concurrency",
+  "trigger": "Type implements unsafe Sync while safe shared-reference API mutates state.",
+  "guard_missing": "Missing &mut self requirement, synchronization, or unsafe marker on mutation.",
+  "root_cause": "DisplayList implements unsafe Sync while from_display_list mutates through &DisplayList concurrently.",
+  "example": "DisplayList implements Sync while from_display_list takes &DisplayList and mutates unsynchronized.",
+  "fix_example": "Require &mut DisplayList for recording, make it unsafe, or split finalized types.",
+  "trap": "Shared-reference methods are thread-safe or mutation uses a mutex.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "messense/mupdf-rs",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/messense/mupdf-rs/pull/240#discussion_r3424991352 at src/display_list.rs:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

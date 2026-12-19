@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-id-allocator-reuses-deleted-ids-on-restart",
+  "bank": "production",
+  "language": "Rust",
+  "class": "id-allocator-reuses-deleted-ids-on-restart",
+  "category": "data-integrity",
+  "trigger": "An ID allocator initializes its counter from surviving live records after restart",
+  "guard_missing": "Allocation high-water mark is not persisted independently of live records",
+  "root_cause": "Restoring the ID counter only from surviving live records causes deleted IDs to be reused after restart.",
+  "example": "After all records are deleted and process restarts, allocator reuses ID 1",
+  "fix_example": "Persist the ID allocation high-water mark independently of live records and restore from it.",
+  "trap": "When IDs are ephemeral and never retained across restarts",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timbran-project/moor",
+    "pr_number": 553,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rdaum (AGPL-3.0); verbatim comment not stored. Source: https://github.com/timbran-project/moor/pull/553#discussion_r4111237524 at crates/kernel/src/tasks/schedule_q.rs:1123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

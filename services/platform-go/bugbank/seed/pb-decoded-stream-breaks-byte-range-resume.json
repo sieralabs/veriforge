@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decoded-stream-breaks-byte-range-resume",
+  "bank": "production",
+  "language": "Python",
+  "class": "decoded-stream-breaks-byte-range-resume",
+  "category": "api-contract",
+  "trigger": "Resumable download counts decoded disk bytes against encoded Content-Range headers.",
+  "guard_missing": "Disable transparent decompression or send Accept-Encoding identity for ranged downloads.",
+  "root_cause": "Transparently decompressing streamed chunks mismatches disk byte offsets against Content-Range headers.",
+  "example": "Streaming iter_content decompresses gzip responses, mismatching disk offsets and Content-Range.",
+  "fix_example": "Send Accept-Encoding identity or disable automatic decompression for ranged downloads.",
+  "trap": "The server sends identity encoding and no decompression occurs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vulnerability-lookup/vulnerability-lookup",
+    "pr_number": 866,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cedricbonhomme (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vulnerability-lookup/vulnerability-lookup/pull/866#discussion_r4825255290 at vulnerabilitylookup/medical_devices.py:929.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

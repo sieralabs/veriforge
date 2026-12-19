@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-subprocess-probe-wedges-mutex",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-subprocess-probe-wedges-mutex",
+  "category": "concurrency",
+  "trigger": "Spawning an external binary probe without a timeout while holding an async mutex",
+  "guard_missing": "Timeout and settled guard on child process listeners before acquiring or holding lock",
+  "root_cause": "isCommandAvailable spawns an external binary without a timeout while holding unlockInProgress, wedging the mutex.",
+  "example": "A hung dialog-tool probe never resolves, leaving the module-level unlock flag permanently true",
+  "fix_example": "Race spawn against a timeout, kill the child with SIGTERM, and settle once.",
+  "trap": "When the spawned probe enforces a strict timeout and settles once.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitwarden/mcp-server",
+    "pr_number": 179,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by theMickster (GPL-3.0); verbatim comment not stored. Source: https://github.com/bitwarden/mcp-server/pull/179#discussion_r3124804033 at src/utils/unlock.ts:283.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

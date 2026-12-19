@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prefix-migration-omits-shared-ddl-lock",
+  "bank": "production",
+  "language": "Go",
+  "class": "prefix-migration-omits-shared-ddl-lock",
+  "category": "concurrency",
+  "trigger": "Concurrent migrations with different table prefixes execute DDL on a shared function simultaneously.",
+  "guard_missing": "Shared advisory lock serializing creation or replacement of database-wide objects.",
+  "root_cause": "Migration step omits advisory transaction lock, so concurrent prefixed stores race creating shared functions.",
+  "example": "Two tenants run per-prefix migrations concurrently, executing CREATE OR REPLACE FUNCTION and failing.",
+  "fix_example": "Prepend SELECT pg_advisory_xact_lock(tag) to migration SQL before CREATE OR REPLACE FUNCTION.",
+  "trap": "Function names are prefixed per store or migrations run serially.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LFDT-Panurus/panurus",
+    "pr_number": 2968,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Effi-S (Apache-2.0); verbatim comment not stored. Source: https://github.com/LFDT-Panurus/panurus/pull/2968#discussion_r4839989133 at token/services/storage/db/sql/postgres/notifier.go:580.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

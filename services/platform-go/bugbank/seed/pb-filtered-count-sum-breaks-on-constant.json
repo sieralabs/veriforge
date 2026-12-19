@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-count-sum-breaks-on-constant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "filtered-count-sum-breaks-on-constant",
+  "category": "api-contract",
+  "trigger": "A query transpiler translates a filtered row count into a sum over the filter expression.",
+  "guard_missing": "No special handling when the filter expression is a constant scalar.",
+  "root_cause": "Constant boolean filter evaluates to scalar, so sum returns one instead of row count.",
+  "example": "Translating ROW_COUNT() FILTER (WHERE TRUE) emits sum(TRUE), returning 1 instead of row count.",
+  "fix_example": "Wrap constant filter in rep_len with dialect row count function before summing, or reject unsupported dialects.",
+  "trap": "The target dialect automatically broadcasts scalar booleans to vector length.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tidyverse/data-dict",
+    "pr_number": 203,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gaborcsardi (unknown); verbatim comment not stored. Source: https://github.com/tidyverse/data-dict/pull/203#discussion_r3773959361 at crates/data-dict/src/emit/r.rs:689.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

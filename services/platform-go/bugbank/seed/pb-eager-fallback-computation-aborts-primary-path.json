@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-eager-fallback-computation-aborts-primary-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "eager-fallback-computation-aborts-primary-path",
+  "category": "error-handling",
+  "trigger": "Fallback or hint data is loaded and validated unconditionally before checking if needed.",
+  "guard_missing": "Deferring fallback option loading until the primary selection path actually fails.",
+  "root_cause": "Fallback hint loop loads and validates all option manifests unconditionally before checking if needed.",
+  "example": "Command loops over alternative options for hints, failing when an unused option has bad manifest.",
+  "fix_example": "Guard fallback loop to run only when primary selection fails: if selectedID == \"\" { ... }.",
+  "trap": "Not a bug when all options must be validated upfront regardless of mode.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/inference-snaps",
+    "pr_number": 489,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/canonical/inference-snaps/pull/489#discussion_r4927343185 at modelctl/commands/use-engine.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

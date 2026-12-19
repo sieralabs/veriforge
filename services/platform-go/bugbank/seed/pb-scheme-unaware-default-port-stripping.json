@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scheme-unaware-default-port-stripping",
+  "bank": "production",
+  "language": "Rust",
+  "class": "scheme-unaware-default-port-stripping",
+  "category": "api-contract",
+  "trigger": "Stripping both :80 and :443 from host headers without checking the request scheme.",
+  "guard_missing": "Stripping only the default port matching the active HTTP or HTTPS scheme.",
+  "root_cause": "envelope_host strips both :80 and :443 regardless of scheme, causing wrong-port outbound dispatch.",
+  "example": "An HTTPS request to port 80 has :80 stripped and is dispatched to port 443.",
+  "fix_example": "Pass is_https to normalize_dispatch_host(host, is_https) so only the scheme default port strips.",
+  "trap": "When non-default scheme-port combinations are rejected earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Firma-AI/openfirma",
+    "pr_number": 441,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nappa85 (GPL-3.0); verbatim comment not stored. Source: https://github.com/Firma-AI/openfirma/pull/441#discussion_r3796048499 at crates/firma-sidecar/src/composio/mod.rs:1163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

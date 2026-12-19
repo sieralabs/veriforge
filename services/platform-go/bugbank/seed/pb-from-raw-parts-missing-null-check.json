@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-from-raw-parts-missing-null-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "from-raw-parts-missing-null-check",
+  "category": "api-contract",
+  "trigger": "FFI wrapper passes a nullable C pointer to `slice::from_raw_parts`",
+  "guard_missing": "Null-pointer check before calling `slice::from_raw_parts`, even when length is zero",
+  "root_cause": "Passing a nullable FFI pointer directly to slice::from_raw_parts causes undefined behavior when the pointer is null.",
+  "example": "`as_bytes` calls `slice::from_raw_parts(ptr, len)` on a C pointer that can be `NULL`",
+  "fix_example": "if ptr.is_null() { return Err(Error::NullPointer); } Ok(unsafe { slice::from_raw_parts(ptr, len) }.to_vec())",
+  "trap": "FFI function guaranteed by contract to return a non-null dangling pointer when empty.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "messense/mupdf-rs",
+    "pr_number": 245,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/messense/mupdf-rs/pull/245#discussion_r3440039814 at src/pdf/object.rs:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

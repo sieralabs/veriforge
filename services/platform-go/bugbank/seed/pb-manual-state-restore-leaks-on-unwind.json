@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-manual-state-restore-leaks-on-unwind",
+  "bank": "production",
+  "language": "Rust",
+  "class": "manual-state-restore-leaks-on-unwind",
+  "category": "resource-lifecycle",
+  "trigger": "Function temporarily mutates state and restores it manually after a fallible or panicking call.",
+  "guard_missing": "RAII Drop guard to restore original state during stack unwinding.",
+  "root_cause": "Temporary state mutation is restored manually after panicking call, skipping restoration during stack unwinding.",
+  "example": "Method clears page rotation, calls drawings(), and restores rotation afterward, leaking on panic.",
+  "fix_example": "Wrap temporary mutation in an RAII Drop guard that restores state on unwind and return.",
+  "trap": "Wrapped operation cannot panic and all early returns explicitly restore state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "messense/mupdf-rs",
+    "pr_number": 225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/messense/mupdf-rs/pull/225#discussion_r3341414819 at src/pdf/page.rs:1406.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

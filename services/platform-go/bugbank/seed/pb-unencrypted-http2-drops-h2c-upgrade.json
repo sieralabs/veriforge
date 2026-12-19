@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unencrypted-http2-drops-h2c-upgrade",
+  "bank": "production",
+  "language": "Go",
+  "class": "unencrypted-http2-drops-h2c-upgrade",
+  "category": "api-contract",
+  "trigger": "Replacing h2c.NewHandler with native unencrypted HTTP/2 drops HTTP/1.1 Upgrade: h2c support.",
+  "guard_missing": "Keep h2c.NewHandler if clients rely on HTTP/1.1 Upgrade rather than prior knowledge.",
+  "root_cause": "net/http SetUnencryptedHTTP2(true) supports prior knowledge only, dropping HTTP/1.1 Upgrade: h2c compatibility.",
+  "example": "Switching to SetUnencryptedHTTP2(true) breaks clients initiating h2c via HTTP/1.1 Upgrade.",
+  "fix_example": "Wrap handler with h2c.NewHandler if clients rely on HTTP/1.1 Upgrade: h2c handshakes.",
+  "trap": "All clients are guaranteed to use HTTP/2 prior knowledge.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tektoncd/results",
+    "pr_number": 1545,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tektoncd/results/pull/1545#discussion_r4654271355 at cmd/api/main.go:435.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "protocol-spec"
+    ]
+  }
+}

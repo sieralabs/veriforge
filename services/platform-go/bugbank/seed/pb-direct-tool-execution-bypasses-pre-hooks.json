@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-tool-execution-bypasses-pre-hooks",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "direct-tool-execution-bypasses-pre-hooks",
+  "category": "security",
+  "trigger": "Wrapper invokes tool execution directly without firing pre-execution hooks.",
+  "guard_missing": "Dispatch PreToolUse and permission hooks inside wrapper before calling execute.",
+  "root_cause": "Wrapper calls entry.execute directly without tool_call events, bypassing PreToolUse hooks.",
+  "example": "MCP wrapper calls entry.execute directly, bypassing hooks blocking destructive tools.",
+  "fix_example": "Dispatch PreToolUse and PermissionRequest hooks inside wrapper before invoking entry.execute.",
+  "trap": "Hooks are dispatched by underlying executor called by entry.execute.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651640 at pkgs/@akanjs/code/tools/AkanCodePlugins.ts:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
