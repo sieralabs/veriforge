@@ -11,31 +11,47 @@ whitespace ignored; any other value selects native verification without
 that check, so a typo silently leaves native deliveries accepted). This page lists the variables the services
 read and the defaults applied when they are unset.
 
-The staging bundle in `docker-compose.staging.yml` passes through only a
-subset: platform auth identities, the AI analyze URL, the model base
-URL/name/API key/timeout, the security tokens, the eval dataset
-directory, the production bug-bank enable flag (`VERIFORGE_BUGBANK_ENABLED`,
-defaulting to `true`), and the open-review rate/wait settings. Other values are fixed literals in the Compose file — platform
-auth mode `enforced`, platform port `8080`, the service ports, and
+For a local trial, `scripts/self-host.sh` generates the required secrets
+into a git-ignored, mode-`0600` `.env.selfhost`, points
+`VERIFORGE_EVAL_DATASET_DIR` at a local `.veriforge-data/` directory, and
+starts the Compose stack on loopback; see the README
+[Quick start](../README.md#self-host-in-one-command-docker). The rest of
+this page describes the variables themselves and the hardened staging
+procedure.
+
+The staging bundle in `docker-compose.staging.yml` passes through a large
+subset of the variables below from the env file: platform auth identities,
+the AI analyze URL, the model base URL/name/API key/timeout (plus the
+optional fallback model), the security tokens, the eval dataset directory,
+the production bug-bank flags (including the optional 0G embedding, 0GM-2.0,
+and reranker layers, all defaulting to off except
+`VERIFORGE_BUGBANK_ENABLED`, which defaults to `true` in Compose), the
+retention and capacity settings (`VERIFORGE_PLATFORM_RETENTION`,
+`VERIFORGE_PLATFORM_MAX_JOBS`, `VERIFORGE_PLATFORM_MAX_CONTENT_BYTES`), the
+open-review rate/budget/wait settings, the GitHub App and GitHub OAuth
+settings, the Dodo billing settings, and `E2B_API_KEY` for the sandbox
+broker. Durable state is on in Compose: `VERIFORGE_PLATFORM_STATE_PATH` is
+fixed inside the dataset volume, so jobs survive container recreates and
+terminal records are pruned after the retention default of `24h`. Other
+values are fixed literals in the Compose file — platform auth mode
+`enforced`, platform port `8080`, the service ports, and
 `VERIFORGE_LOG_LEVEL` `INFO` — so setting those in the staging env file
-does not change the containers; use a Compose override to change them. It
-does **not** pass
-`VERIFORGE_PLATFORM_STATE_PATH`, the retention/quota settings, or any
-`VERIFORGE_GITHUB_*` variable, so setting those in the staging env file alone
-does not enable durable state or webhooks — jobs stay process-local and are
-lost on restart. To enable durable state, add a Compose override that
-passes the variables into the platform service and mounts a persistent
-volume for the state path; the mounted directory must be writable by UID
-10001, the user the platform container runs as, or the first durable write
-fails and submissions return 503. Webhooks need both settings and ingress:
-add `VERIFORGE_GITHUB_WEBHOOK_SECRET`,
-`VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`, and
-`VERIFORGE_GITHUB_WEBHOOK_TENANT` to the platform environment in the
+does not change the containers; use a Compose override to change them.
+The native (non-App) GitHub webhook variables
+(`VERIFORGE_GITHUB_WEBHOOK_SECRET`,
+`VERIFORGE_GITHUB_ALLOWED_REPOSITORIES`,
+`VERIFORGE_GITHUB_WEBHOOK_TENANT`) are **not** passed through by Compose:
+to enable native webhooks, add them to the platform environment in a
 Compose override (setting them in `staging.env` alone does not pass them
-into the container), and place a TLS reverse proxy on a network that also
-reaches the platform on port 8080, route `POST /v1/webhooks/github` to it,
-and publish only the proxy — the platform publishes no port and sits on
-internal networks.
+into the container), and place a TLS reverse proxy that both publishes its
+TLS port externally and joins a network that also reaches the platform on
+port 8080, route `POST /v1/webhooks/github` through it, and publish only
+the proxy — the platform publishes no port and sits on internal networks. The installable GitHub App webhook
+(`POST /v1/webhooks/github-app`) is proxied by the dashboard nginx and
+needs its `VERIFORGE_GITHUB_APP_*` settings plus externally reachable
+ingress: base Compose publishes the dashboard only on loopback, so GitHub
+deliveries also require a TLS reverse proxy in front of it or the public
+ingress overlay (`docker-compose.public.yml`).
 
 ## Platform (`services/platform-go`)
 
@@ -100,7 +116,7 @@ Missed-finding adjudication and export additionally require a separate identity 
 
 Each submitted open review is atomically rewritten as one `open-<job>.json` record containing the PR URL, repository, findings, timestamps, model status and model identifier, and public CodeRabbit review comments when present (with one two-minute retry after an empty fetch). Comparator comments are retained for comparison only: they enter the bug bank only after an owner or operator confirms the candidate and explicitly exports it. In staging the default directory is inside the existing eval-dataset bind mount and must be writable by UID 10001.
 
-Production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`, binary default `false`, staging Compose default `true` and overridable to `false`) merges the embedded reviewed seed shipped in the platform binary (7858 entries: 2 adjudicated Markdown + 7797 promoted public PR-review patterns + 59 adjudicated bug-report patterns) with any validated `bank: "production"` entries in `VERIFORGE_BUGBANK_PRODUCTION_DIR` (optional; on-disk entries win on ID collision so operators can override a seed, and no host directory is required). It never reads the eval-dataset root `vb-*.json` fixtures, `open-reviews/`, `missed-findings/`, or any measurement/held-out bank. Entries use a brutally compressed format (`class`, `trigger`, `guard_missing`, `example`, `trap`, ~60–90 tokens each); curated entries additionally carry `category` (fixed taxonomy), `root_cause`, and `fix_example` together (~110–150 tokens), all 7858 embedded seed entries are curated, while operator-supplied legacy entries may omit all three; offline `provenance` is stored in seed/on-disk metadata only and never included in model prompts. In v1, embeddings are computed locally with a zero-dependency deterministic 384-dim signed hashed n-gram TF vector (`HashedNGramEmbedder`, L2-normalized) behind the `bugbank.Embedder` interface — this is not a neural embedding model, and no paid embedding API is called.
+Production bug-bank retrieval (`VERIFORGE_BUGBANK_ENABLED=true`, binary default `false`, staging Compose default `true` and overridable to `false`) merges the embedded reviewed seed shipped in the platform binary (7858 entries: 2 adjudicated Markdown + 7797 promoted public PR-review patterns + 59 adjudicated bug-report patterns) with any validated `bank: "production"` entries in `VERIFORGE_BUGBANK_PRODUCTION_DIR` (optional; on-disk entries win on ID collision so operators can override a seed, and no host directory is required). It never reads the eval-dataset root `vb-*.json` fixtures, `open-reviews/`, `missed-findings/`, or any measurement/held-out bank. Entries use a brutally compressed format (`class`, `trigger`, `guard_missing`, `example`, `trap`, ~60–90 tokens each); curated entries additionally carry `category` (fixed taxonomy), `root_cause`, and `fix_example` together (~110–150 tokens), all 7858 embedded seed entries are curated, while operator-supplied legacy entries may omit all three; offline `provenance` is stored in seed/on-disk metadata only and never included in model prompts. By default, embeddings are computed locally with a zero-dependency deterministic 384-dim signed hashed n-gram TF vector (`HashedNGramEmbedder`, L2-normalized) behind the `bugbank.Embedder` interface — this is not a neural embedding model, and no paid embedding API is called. The optional 0G neural embedding layer (`VERIFORGE_BUGBANK_0G_EMBED_ENABLED`, default `false` in Compose; the hosted deployment enables it) adds external embedding recall with hybrid reranking and fails open to the local embedder on error, timeout, or monthly budget cap.
 
 **Rollback note for durable snapshots:** if `VERIFORGE_PLATFORM_STATE_PATH` is set and a Markdown-, CSS-, or JavaScript-assisted review has been persisted, rolling back to a pre-sanitizer platform binary predating Markdown/CSS/JavaScript bug-bank support will fail snapshot load at startup because those older binaries reject `language: "Markdown"`, `language: "CSS"`, or `language: "JavaScript"` in `jobs.<id>.open_input.bug_bank.entries` (setting `VERIFORGE_BUGBANK_ENABLED=false` does not rewrite metadata already on disk; binaries with the snapshot sanitizer drop unknown `bug_bank` languages on snapshot load so rolling back to a sanitizer-enabled pre-CSS binary does not block startup). Before starting an older pre-sanitizer binary against an existing snapshot, stop the platform and either remove the snapshot file or strip `Markdown`, `CSS`, `JavaScript`, and `TOML` entries (removing `open_input.bug_bank` when no entries remain):
 
@@ -188,8 +204,10 @@ Leave `VERIFORGE_SECURITY_ADMIN_TOKEN` empty to disable the admin endpoints.
 | `VCS_REF` | Compose builds | Image revision label (`org.opencontainers.image.revision`) |
 
 Vite `VITE_*` variables are baked in at build time; the staging Compose
-service does not set them, so the staging dashboard serves demo data (see
-[Limitations](../README.md#limitations)).
+service does not set them, so the operator job queue serves demo data in
+every Compose deployment, hosted or self-hosted, while `/review`,
+`/workspace`, and the account pages run live against the platform (see
+[Dashboard and demo](../README.md#dashboard-and-demo)).
 
 ## Staging environment file
 
