@@ -2100,3 +2100,41 @@ func TestLifecycleSnapshotSanitizesUnknownBugBankEntries(t *testing.T) {
 		}
 	})
 }
+
+// Regression: staging/production compose mounts the eval dataset directory
+// but never set VERIFORGE_PLATFORM_STATE_PATH, so the platform silently ran
+// the in-memory orchestrator. Every container recreate (wave deploys) wiped
+// submitted jobs and poll returned 404 job_not_found for IDs submit had
+// just returned. With the dataset dir set, the lifecycle must default to a
+// durable state file inside it and survive a restart.
+func TestOrchestratorFromEnvDefaultsToDurableStateInDatasetDir(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("VERIFORGE_PLATFORM_STATE_PATH", "")
+	t.Setenv("VERIFORGE_EVAL_DATASET_DIR", dir)
+	t.Setenv("VERIFORGE_PLATFORM_MAX_CONTENT_BYTES", "")
+	t.Setenv("VERIFORGE_PLATFORM_MAX_JOBS", "")
+	t.Setenv("VERIFORGE_PLATFORM_RETENTION", "")
+
+	first, err := orchestratorFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.store == nil {
+		t.Fatal("orchestrator is in-memory despite dataset dir; submitted jobs would 404 after recreate")
+	}
+	if _, _, err := first.Submit(testJob(), "request-restart"); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted, err := orchestratorFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, ok := restarted.Get("job-1")
+	if !ok {
+		t.Fatal("submitted job not found after restart")
+	}
+	if result.Status != StateQueued {
+		t.Fatalf("recovered status = %s, want queued", result.Status)
+	}
+}
