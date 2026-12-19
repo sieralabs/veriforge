@@ -34,6 +34,40 @@
   <a href="#checks">Checks</a>
 </p>
 
+## Try it now
+
+**Web, no account:** paste a public GitHub pull request URL at
+[veriforge.sieralabs.com/review](https://veriforge.sieralabs.com/review) and
+get an evidence-backed review — no signup, no API key.
+
+**CLI, one line** — review your local uncommitted changes before you push:
+
+```bash
+npx @sieralabsveriforge/cli review
+```
+
+**MCP, for coding agents** — add the stdio server to your MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "veriforge": {
+      "command": "npx",
+      "args": ["-y", "@sieralabsveriforge/mcp"],
+      "env": { "VERIFORGE_BASE_URL": "https://veriforge.sieralabs.com" }
+    }
+  }
+}
+```
+
+Reviews are backed by two curated pattern banks — **8,142 Bug Patterns Bank +
+4,116 Security Patterns Bank = 12,258 patterns** (live count at
+[bank-stats](https://veriforge.sieralabs.com/v1/open/bank-stats), checked
+2026-12-20; the banks grow in curation waves, so the live number wins).
+Fixture results, TypeScript round 4 ([RESULT-round4.md](RESULT-round4.md),
+local model, no pattern-bank material): **8/8 planted bugs caught, 6/6 clean
+traps with zero findings**, 18.4 s mean latency.
+
 Veriforge turns a pull request or commit into a structured review result: the
 Go platform queues and authorizes the job, the Python AI service analyzes the
 submitted excerpts, and the Rust security gateway validates commands and scans
@@ -102,7 +136,6 @@ PyPI, Maven, Packagist, NuGet, RubyGems). See
   limitations.
   MCP-capable agents can use the `veriforge-mcp` stdio server, and the
   `veriforge` CLI reviews local uncommitted/committed changes from a terminal.
-  See [docs/api.md](docs/api.md#open-public-review).
 - **Provides a paste-code and diff workspace.** `/workspace` lets you paste
   source code (or open a local text file in the browser) or a unified diff and
   submit it to `POST /v1/open/reviews` without accounts or API keys, with
