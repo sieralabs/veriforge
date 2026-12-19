@@ -360,7 +360,7 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 	if billing.Plan != "free" || billing.PlanLabel != "Free" || billing.MonthlyPriceUSD != 0 {
 		t.Fatalf("unexpected default plan: %+v", billing)
 	}
-	if billing.Usage.ReviewsLimit != 30 || billing.Usage.SecurityScansLimit != 10 || billing.Usage.APIKeysLimit != 3 || billing.Usage.RepositoriesLimit != 5 {
+	if billing.Usage.ReviewsLimit != 50 || billing.Usage.SecurityScansLimit != 10 || billing.Usage.APIKeysLimit != 3 || billing.Usage.RepositoriesLimit != 5 {
 		t.Fatalf("unexpected free limits: %+v", billing.Usage)
 	}
 	if billing.Usage.ReviewsUsed != 0 || billing.Usage.SecurityScansUsed != 0 || billing.Usage.APIKeysCount != 0 || billing.Usage.RepositoriesCount != 0 {
@@ -430,7 +430,7 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 	if updated.Plan != "pro" || updated.PlanLabel != "Pro" || updated.MonthlyPriceUSD != 15 {
 		t.Fatalf("unexpected pro plan: %+v", updated)
 	}
-	if updated.Usage.ReviewsUsed != 2 || updated.Usage.ReviewsLimit != 500 ||
+	if updated.Usage.ReviewsUsed != 2 || updated.Usage.ReviewsLimit != 200 ||
 		updated.Usage.RepositoriesCount != 1 || updated.Usage.RepositoriesLimit != 50 ||
 		updated.Usage.APIKeysCount != 1 || updated.Usage.APIKeysLimit != 15 ||
 		updated.Usage.SecurityScansUsed != 2 || updated.Usage.SecurityScansLimit != 150 {
@@ -538,8 +538,8 @@ func TestWorkspaceCompleteBillingUsageAndRollback(t *testing.T) {
 	if err := json.Unmarshal(teamRec.Body.Bytes(), &teamBilling); err != nil {
 		t.Fatalf("decode team billing: %v", err)
 	}
-	if teamBilling.Plan != "team" || teamBilling.PlanLabel != "Team" || teamBilling.MonthlyPriceUSD != 49 ||
-		teamBilling.Usage.ReviewsLimit != 2500 || teamBilling.Usage.SecurityScansLimit != 1000 ||
+	if teamBilling.Plan != "team" || teamBilling.PlanLabel != "Team" || teamBilling.MonthlyPriceUSD != 30 ||
+		teamBilling.Usage.ReviewsLimit != 1000 || teamBilling.Usage.SecurityScansLimit != 1000 ||
 		teamBilling.Usage.APIKeysLimit != 25 || teamBilling.Usage.RepositoriesLimit != 200 {
 		t.Fatalf("unexpected team billing payload: %+v", teamBilling)
 	}

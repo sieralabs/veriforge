@@ -23,9 +23,9 @@ export type PricingTier = Readonly<{
 
 export const PRICING_HERO_GUARANTEES: readonly string[] = [
   'Verified code citations',
-  '6,518 curated Bug Bank patterns',
+  'Bug Pattern Bank + Security Pattern Bank hints',
   'Isolated per-user dashboard',
-  'Cancel anytime via Dodo Portal',
+  'No credit card for Free',
 ] as const
 
 export type PricingComparisonRow = Readonly<{
@@ -46,7 +46,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     kicker: 'OPEN ACCESS · PUBLIC REPOS',
     name: 'Free',
     price: '$0',
-    priceNote: 'Forever · Free account',
+    priceNote: '50 reviews / month · Free account',
     availabilityNote: 'Available now · Free GitHub/Email account, no credit card',
     badge: 'Available now',
     summary:
@@ -55,6 +55,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `${PRICING_FACTS.reviewsPerHourPerIp} requests / hour / IP across public PR reviews and workspace runs`,
       `Up to ${PRICING_FACTS.maxFiles} files and ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters per review`,
       `Automatic chunking into up to ${PRICING_FACTS.maxChunks} chunks (${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} chars/chunk)`,
+      '50 reviews / month with Bug Pattern Bank hints',
       '100% citation-verified findings and explicit coverage reporting',
       'Browser-local OSV.dev dependency audit + 9 static runtime security rules',
       'Local CLI, TypeScript SDK, and MCP server access',
@@ -69,8 +70,8 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     kicker: 'PRIVATE REPOS · MANAGED STACK',
     name: 'Pro',
     price: '$15',
-    priceNote: 'per seat / month',
-    availabilityNote: 'Available now · Instant checkout via Dodo Payments',
+    priceNote: '200 reviews / month',
+    availabilityNote: 'Join the waitlist · Billing opening soon',
     badge: 'Most Popular',
     highlighted: true,
     summary:
@@ -79,11 +80,12 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `Automatic GitHub App reviews on private repos (${PRICING_FACTS.githubAppReviewsPerHour} reviews / hr / installation)`,
       'Managed LLM inference with priority review queue (4 workers, depth 32)',
       `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
-      'Team Self-Learning Bug Bank (6,518 curated patterns) + custom defect adjudications',
+      '200 reviews / month with full Security Pattern Bank hints',
+      'Review outcome history + priority queue',
       'Private repo protection: omits public review links & skips public comparators',
       'Live usage meters, spend alerts & Personal API Keys (/settings/billing)',
     ],
-    ctaLabel: 'Sign Up for Pro →',
+    ctaLabel: 'Join Pro Waitlist →',
     ctaHref: '/signup?plan=pro',
     secondaryCtaLabel: 'View usage & API keys →',
     secondaryCtaHref: '/settings/billing',
@@ -91,22 +93,22 @@ export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: 'team-self-hosted',
     kicker: 'DEDICATED CLOUD OR SELF-HOSTED',
-    name: 'Team / Self-Hosted',
-    price: '$49',
-    priceNote: 'per team / month · or BYOK',
-    availabilityNote: 'Available now · Instant checkout via Dodo Payments',
-    badge: 'BYOK & Dedicated',
+    name: 'Team',
+    price: '$30',
+    priceNote: 'per seat / month · 2-seat minimum',
+    availabilityNote: 'Join the waitlist · Billing opening soon',
+    badge: 'Pooled credits',
     summary:
       'Dedicated VPS/cluster deployment or self-hosted Docker stack (Go + Rust + Python + E2B) with your own model keys and custom limits.',
     bullets: [
       'Dedicated deployment or full self-hosted stack from GitHub (Docker Compose ready)',
-      'Bring Your Own Model Keys (BYOK) & private isolated Self-Learning Bug Bank (6,518 curated patterns)',
+      '500 reviews / seat / month, pooled across the team (1,000 minimum)',
       'Configurable rate limits, IP allowlists, and enforced tenant bearer auth',
       'Rust Security Gateway policies + full operator /v1/missed-findings access',
       'Live Triage, Automations, Slack Bot & Analytics included',
       'Zero vendor lock-in — run on your own compute and model provider',
     ],
-    ctaLabel: 'Sign Up for Team →',
+    ctaLabel: 'Join Team Waitlist →',
     ctaHref: '/signup?plan=team',
     secondaryCtaLabel: 'Read Self-Hosting Guide',
     secondaryCtaHref: '/docs#configuration',
@@ -117,8 +119,8 @@ export const PRICING_COMPARISON_ROWS: readonly PricingComparisonRow[] = [
   {
     capability: 'Account & checkout',
     openAccess: 'Free GitHub/Email account (no credit card)',
-    githubApp: 'Instant checkout via Dodo Payments',
-    selfHosted: 'Instant checkout via Dodo Payments or BYOK',
+    githubApp: 'Waitlist · billing opening soon',
+    selfHosted: 'Waitlist · billing opening soon',
   },
   {
     capability: 'Default rate limit',
@@ -174,12 +176,12 @@ export const PRICING_FAQS: readonly PricingFaqItem[] = [
   {
     question: 'Is Veriforge really free? Is there a paid plan or billing today?',
     answer:
-      'Free ($0) covers public pull requests with zero credit card required. Pro ($15/seat/mo) and Team ($49/team/mo) unlock private repositories, managed LLM inference, and E2B cloud sandboxes via secure Dodo Payments checkout in /settings/billing, alongside live usage meters, spend alerts, invoices, and Personal API Keys.',
+      'Free ($0) covers public pull requests with zero credit card required. Free includes 50 reviews/month. Pro ($15/mo, 200 reviews/month) and Team ($30/seat/mo, 2-seat minimum, 500 reviews/seat pooled) are opening soon via waitlist; billing is not live yet, so no card is collected today.',
   },
   {
     question: 'How do accounts, API keys, and checkout work?',
     answer:
-      'Interactive dashboard routes (/dashboard, /review, /verify, /secure, /workspace, /settings) require a free GitHub or email account (no credit card) so your workspace stays isolated. Once signed in, you can mint Personal API Keys (vf_live_...) in /settings/billing for CLI, SDK, and CI automation, or upgrade instantly to Pro or Team via Dodo Payments.',
+      'Interactive dashboard routes (/dashboard, /review, /verify, /secure, /workspace, /settings) require a free GitHub or email account (no credit card) so your workspace stays isolated. Once signed in, you can mint Personal API Keys (vf_live_...) in /settings/billing for CLI, SDK, and CI automation, or join the Pro or Team waitlist.',
   },
   {
     question: 'What counts toward the 30 requests/hour/IP open-access limit?',
@@ -239,10 +241,10 @@ export function resolvePricingTierCta(
 ): Readonly<{ label: string; href: string; external?: boolean }> {
   if (isAuthenticated) {
     if (tier.id === 'pro') {
-      return { label: 'Upgrade to Pro →', href: '/settings/billing?upgrade=pro' }
+      return { label: 'Join Pro Waitlist →', href: '/signup?plan=pro' }
     }
     if (tier.id === 'team-self-hosted') {
-      return { label: 'Upgrade to Team →', href: '/settings/billing?upgrade=team' }
+      return { label: 'Join Team Waitlist →', href: '/signup?plan=team' }
     }
     if (tier.id === 'free') {
       return { label: 'Manage Free Plan →', href: '/settings/billing' }
@@ -289,7 +291,7 @@ export function mountPricingPage(
     el('h1', 'Transparent access. Real limits.'),
     el(
       'p',
-      'Start free ($0) on public repositories, or upgrade to Pro ($15/seat/mo) and Team ($49/team/mo) with instant Dodo Payments checkout. Every quota, payload cap, and timeout listed below comes directly from the running Veriforge backend.',
+      'Free ($0) includes 50 reviews/month. Pro ($15/mo, 200 reviews/month) and Team ($30/seat/mo, 500 reviews/seat pooled) are opening soon via waitlist; billing is not live yet and no card is collected today.',
       'vf-landing-lead',
     ),
   )
@@ -300,7 +302,7 @@ export function mountPricingPage(
     el('span', 'BILLING STATUS', 'vf-pricing-status-badge'),
     el(
       'p',
-      'Available now: Free ($0) requires a free GitHub or email account with zero credit card, while Pro ($15/seat/mo) and Team ($49/team/mo) unlock instant checkout and self-serve portal management via Dodo Payments in /settings/billing.',
+      'Free is available now with a GitHub or email account and no credit card. Paid plans are waitlist-only until billing goes live.',
     ),
   )
   heroInner.append(billingBanner)
@@ -472,7 +474,7 @@ export function mountPricingPage(
     el('h2', 'Run a citation-verified review in under a minute'),
     el(
       'p',
-      'Create a free GitHub or email account with zero credit card, or upgrade instantly via Dodo Payments for private repositories.',
+      'Create a free account, or join the Pro/Team waitlist for private repositories.',
     ),
   )
   const ctaActions = el('div', undefined, 'vf-pricing-cta-actions')

@@ -127,7 +127,7 @@ export const BILLING_PLAN_CATALOG: readonly PlanTierDefinition[] = [
     id: 'free',
     name: 'Free',
     priceDisplay: '$0',
-    cadenceDisplay: 'forever',
+    cadenceDisplay: '50 reviews/mo',
     tagline: 'Transparent starter limits for individual developers and public repositories.',
     features: [
       'Deterministic PR verification & security checks',
@@ -139,7 +139,7 @@ export const BILLING_PLAN_CATALOG: readonly PlanTierDefinition[] = [
     id: 'pro',
     name: 'Pro',
     priceDisplay: '$15',
-    cadenceDisplay: '/seat/mo',
+    cadenceDisplay: '/mo · 200 reviews',
     tagline: 'Private repository coverage, expanded monthly quotas, and proactive spend controls.',
     features: [
       'Private repositories with isolated verification runs',
@@ -1643,7 +1643,7 @@ export function mountBillingPage(
         ariaLabel = `${tier.name} is your current plan`
       } else if (checkoutEnabled) {
         if (tier.id === 'pro' || tier.id === 'team') {
-          const priceSuffix = tier.id === 'pro' ? '($15/mo)' : '($49/mo)'
+          const priceSuffix = tier.id === 'pro' ? '($15/mo)' : '($30/seat/mo)'
           btnLabel = isRedirectingThis
             ? 'Redirecting to Dodo Checkout…'
             : `Upgrade to ${tier.name} ${priceSuffix}`
