@@ -78,15 +78,26 @@ export function provenanceLabel(agg: BankAggregate): string {
   const parts: string[] = []
   if (human > 0) parts.push(`${formatBankCount(human)} human`)
   if (bot > 0) parts.push(`${formatBankCount(bot)} bot`)
-  if (unknown > 0) parts.push(`${formatBankCount(unknown)} author kind not recorded`)
+  if (unknown > 0) parts.push(`${formatBankCount(unknown)} author not recorded`)
   return parts.join(' · ')
+}
+
+// Short human-readable labels for raw source slugs, so the Sources row
+// stays within two lines on mobile. Unknown slugs fall back to a
+// de-hyphenated form rather than leaking internal naming.
+const SOURCE_LABELS: Readonly<Record<string, string>> = {
+  'public-github-pr-review-comment': 'GitHub PR reviews',
+  'veriforge-bug-report': 'bug reports',
+  'adjudicated-missed-finding-review': 'missed-finding reviews',
+  ghsa: 'GHSA advisories',
+  'review-comment': 'review comments',
 }
 
 export function sourceLabel(agg: BankAggregate): string {
   if (!agg.by_source_type) return ''
   return Object.entries(agg.by_source_type)
     .sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => `${formatBankCount(v)} ${k}`)
+    .map(([k, v]) => `${formatBankCount(v)} ${SOURCE_LABELS[k] ?? k.replaceAll('-', ' ')}`)
     .join(' · ')
 }
 
