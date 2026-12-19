@@ -201,6 +201,9 @@ func (r *Retriever) hybridRerankCandidates(items []QueryItem, candidates []Retri
 			sim = 1
 		}
 		score := hybridRRFEmbedWeight*rrfEmbed + hybridRRFLexWeight*rrfLex + hybridCosineTieBreaker*sim
+		if r.OutcomeWeightsEnabled() {
+			score *= r.outcomeWeightFor(cand.ID)
+		}
 		scored[embedRank] = scoredCandidate{
 			entry: cand,
 			rrf:   score,

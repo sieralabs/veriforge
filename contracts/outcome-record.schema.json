@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.sieralabs.com/contracts/outcome-record.schema.json",
+  "title": "Veriforge Outcome Record v1",
+  "description": "Metadata-only finding outcome record for the Veriforge Outcome Bank. Source code, file paths, diffs, and raw user/repository identifiers are strictly excluded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "finding_fingerprint",
+    "outcome",
+    "category",
+    "language",
+    "actor_hash",
+    "timestamp",
+    "source"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^out-[0-9a-f]{24}$"
+    },
+    "finding_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase SHA-256 hex digest identifying the finding without storing source code or finding text."
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "fixed",
+        "rejected",
+        "false_positive",
+        "ignored"
+      ]
+    },
+    "pattern_ids": {
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(pb|sb)-[a-z0-9][a-z0-9-]{1,124}$"
+      },
+      "description": "Optional pattern identifiers injected as hints for the review that produced this finding."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "concurrency",
+        "error-handling",
+        "security",
+        "resource-lifecycle",
+        "api-contract",
+        "ui-state",
+        "data-integrity",
+        "uncategorized"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "Go",
+        "Rust",
+        "TypeScript",
+        "JavaScript",
+        "Python",
+        "Gno",
+        "Markdown",
+        "CSS",
+        "TOML",
+        "YAML",
+        "Other"
+      ]
+    },
+    "actor_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase SHA-256 hex digest of the repository, installation, or account identifier."
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "github_app",
+        "cli",
+        "mcp",
+        "dashboard",
+        "api",
+        "seed_dogfood"
+      ]
+    }
+  }
+}

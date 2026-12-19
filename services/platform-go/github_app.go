@@ -85,6 +85,7 @@ type githubAppCachedToken struct {
 
 type githubAppService struct {
 	openReviews     *openReviewService
+	outcomes        *outcomeBankService
 	webhookSecret   []byte
 	appID           string
 	privateKey      *rsa.PrivateKey
@@ -133,6 +134,25 @@ type githubAppWebhookPayload struct {
 			SHA string `json:"sha"`
 		} `json:"head"`
 	} `json:"pull_request"`
+	Issue *struct {
+		Number      int `json:"number"`
+		PullRequest *struct {
+			URL string `json:"url"`
+		} `json:"pull_request"`
+	} `json:"issue"`
+	Comment *struct {
+		ID          int64  `json:"id"`
+		Body        string `json:"body"`
+		Path        string `json:"path"`
+		InReplyToID int64  `json:"in_reply_to_id"`
+	} `json:"comment"`
+}
+
+func (s *githubAppService) setOutcomeBank(outcomes *outcomeBankService) {
+	if s == nil {
+		return
+	}
+	s.outcomes = outcomes
 }
 
 type githubAppReviewRequest struct {
@@ -663,6 +683,9 @@ func (s *githubAppService) webhookHandler() http.HandlerFunc {
 			return
 
 		case "pull_request_review_comment", "issue_comment":
+			if s.handleCommentOutcomeEvent(w, event, payload) {
+				return
+			}
 			writeJSON(w, http.StatusOK, map[string]string{
 				"status": "ignored",
 				"reason": "comparator comments are collected by the review recording",
@@ -678,6 +701,87 @@ func (s *githubAppService) webhookHandler() http.HandlerFunc {
 			return
 		}
 	}
+}
+
+func (s *githubAppService) handleCommentOutcomeEvent(w http.ResponseWriter, event string, payload githubAppWebhookPayload) bool {
+	if s.outcomes == nil || payload.Action != "created" || payload.Comment == nil {
+		return false
+	}
+	// Check if comment starts with `/veriforge outcome` before doing any work.
+	firstLine := strings.TrimSpace(strings.SplitN(strings.ReplaceAll(payload.Comment.Body, "\r\n", "\n"), "\n", 2)[0])
+	fields := strings.Fields(firstLine)
+	if len(fields) < 2 || !strings.EqualFold(fields[0], "/veriforge") || !strings.EqualFold(fields[1], "outcome") {
+		return false
+	}
+	// Ignore bot senders so automated comments cannot manipulate outcome stats.
+	if payload.Sender != nil {
+		if strings.EqualFold(strings.TrimSpace(payload.Sender.Type), "Bot") ||
+			strings.HasSuffix(strings.ToLower(strings.TrimSpace(payload.Sender.Login)), "[bot]") {
+			writeJSON(w, http.StatusOK, map[string]string{
+				"status": "skipped",
+				"reason": "bot_sender",
+			})
+			return true
+		}
+	}
+	if payload.Installation == nil || payload.Installation.ID <= 0 || payload.Repository == nil {
+		writeError(w, http.StatusBadRequest, "invalid_outcome_event", "installation and repository fields are required")
+		return true
+	}
+	owner, repo, ok := parseGitHubFullName(strings.TrimSpace(payload.Repository.FullName))
+	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid_outcome_event", "repository full_name must be owner/repo")
+		return true
+	}
+	fullName := canonicalGitHubFullName(owner + "/" + repo)
+
+	prNumber := 0
+	if payload.PullRequest != nil && payload.PullRequest.Number > 0 {
+		prNumber = payload.PullRequest.Number
+	} else if event == "issue_comment" && payload.Issue != nil && payload.Issue.PullRequest != nil && payload.Issue.Number > 0 {
+		prNumber = payload.Issue.Number
+	}
+	if prNumber < 1 {
+		writeJSON(w, http.StatusOK, map[string]string{
+			"status": "ignored",
+			"reason": "comment is not on a pull request",
+		})
+		return true
+	}
+	if payload.Comment.ID <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid_outcome_event", "comment id must be positive")
+		return true
+	}
+
+	stored, updated, handled, err := s.outcomes.recordGitHubAppOutcome(
+		payload.Installation.ID,
+		fullName,
+		prNumber,
+		payload.Comment.ID,
+		payload.Comment.InReplyToID,
+		payload.Comment.Path,
+		payload.Comment.Body,
+	)
+	if !handled {
+		return false
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_outcome_command", err.Error())
+		return true
+	}
+	status := http.StatusCreated
+	if updated {
+		status = http.StatusOK
+	}
+	writeJSON(w, status, map[string]any{
+		"status":              "recorded",
+		"id":                  stored.ID,
+		"updated":             updated,
+		"finding_fingerprint": stored.FindingFingerprint,
+		"outcome":             stored.Outcome,
+		"source":              stored.Source,
+	})
+	return true
 }
 
 func (s *githubAppService) handlePullRequestEvent(w http.ResponseWriter, payload githubAppWebhookPayload) {

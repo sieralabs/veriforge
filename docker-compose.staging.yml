@@ -49,6 +49,11 @@ services:
       # job IDs return 404 on poll.
       VERIFORGE_PLATFORM_STATE_PATH: "/var/lib/veriforge/eval-dataset/platform-state.json"
       VERIFORGE_PLATFORM_RETENTION: "24h"
+      # Durable Outcome Bank v1 store (0600 JSON, 90d raw metadata pruned into
+      # 24-month aggregate rollups). Learning-loop hint weights default OFF until
+      # live outcome volumes clear minimum-sample thresholds and are measured safe.
+      VERIFORGE_OUTCOME_BANK_PATH: "/var/lib/veriforge/eval-dataset/outcome-bank.json"
+      VERIFORGE_OUTCOME_WEIGHTS_ENABLED: "${VERIFORGE_OUTCOME_WEIGHTS_ENABLED:-false}"
       VERIFORGE_BUG_REPORTS_DIR: "/var/lib/veriforge/eval-dataset/bug-reports"
       VERIFORGE_USERS_DIR: "/var/lib/veriforge/eval-dataset/users"
       # Production bug-bank retrieval defaults to enabled in the staging/production
