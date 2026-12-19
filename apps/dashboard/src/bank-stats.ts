@@ -74,7 +74,29 @@ export function topCategories(
 export function provenanceLabel(agg: BankAggregate): string {
   const human = agg.by_author_kind.human ?? 0
   const bot = agg.by_author_kind.bot ?? 0
-  if (bot === 0) return `${formatBankCount(human)} human`
-  if (human === 0) return `${formatBankCount(bot)} bot`
-  return `${formatBankCount(human)} human · ${formatBankCount(bot)} bot`
+  const unknown = agg.by_author_kind.unknown ?? 0
+  const parts: string[] = []
+  if (human > 0) parts.push(`${formatBankCount(human)} human`)
+  if (bot > 0) parts.push(`${formatBankCount(bot)} bot`)
+  if (unknown > 0) parts.push(`${formatBankCount(unknown)} author kind not recorded`)
+  return parts.join(' · ')
+}
+
+export function sourceLabel(agg: BankAggregate): string {
+  if (!agg.by_source_type) return ''
+  return Object.entries(agg.by_source_type)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `${formatBankCount(v)} ${k}`)
+    .join(' · ')
+}
+
+// Top categories plus an explicit remainder so the rows sum to the total.
+export function categoriesWithRemainder(
+  agg: BankAggregate,
+  limit = 6,
+): readonly (readonly [string, number])[] {
+  const top = topCategories(agg, limit)
+  const shown = top.reduce((sum, [, n]) => sum + n, 0)
+  const rest = agg.total - shown
+  return rest > 0 ? [...top, ['other categories', rest] as const] : top
 }

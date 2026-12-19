@@ -1,8 +1,9 @@
 import {
   fetchBankStats,
   formatBankCount,
+  categoriesWithRemainder,
   provenanceLabel,
-  topCategories,
+  sourceLabel,
 } from './bank-stats'
 import evalResultsData from './eval-results.json'
 import { observeReveals } from './motion'
@@ -814,7 +815,9 @@ export function mountEvalPage(
       ['Index coverage', sec.coverage || `${sec.indexed}/${sec.index_total}`],
       ['Curation waves', String(sec.wave_count)],
       ['Provenance', provenanceLabel(sec)],
-      ...topCategories(sec, 8).map(([cat, n]) => [cat, formatBankCount(n)] as const),
+      ['Sources', sourceLabel(sec)],
+      ['Top categories', ''],
+      ...categoriesWithRemainder(sec, 8).map(([cat, n]) => [cat, formatBankCount(n)] as const),
     ]
     if (sec.updated_at) rows.push(['Updated', sec.updated_at.slice(0, 10)])
     secKv.replaceChildren(
