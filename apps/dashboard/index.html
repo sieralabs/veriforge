@@ -66,10 +66,84 @@
         color: #f4f4f5;
         margin: 0;
       }
+      /* Boot fallback: visible until the app mounts and replaces #app.
+         If the hashed bundle fails to load (e.g. stale cached HTML
+         pointing at deleted assets), this is never a blank page. */
+      #vf-boot {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        box-sizing: border-box;
+        text-align: center;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      #vf-boot p {
+        margin: 0;
+        color: #a1a1aa;
+        font-size: 15px;
+        line-height: 1.5;
+        max-width: 420px;
+      }
+      #vf-boot button {
+        background: #e88b48;
+        color: #050505;
+        border: 0;
+        border-radius: 8px;
+        padding: 12px 24px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="vf-boot" role="status">
+        <p>Loading Veriforge…</p>
+        <noscript><p>Veriforge needs JavaScript enabled to run.</p></noscript>
+      </div>
+    </div>
+    <script>
+      // Boot watchdog (no external deps): if the app has not mounted
+      // within 8s, or a hashed bundle fails to load, replace the loading
+      // note with a reload prompt. A successful mount replaces #app
+      // children, removing #vf-boot, which makes this a no-op. The reload
+      // URL carries a cache-busting query so stale cached HTML is bypassed.
+      ;(function () {
+        function showBootError() {
+          var boot = document.getElementById('vf-boot')
+          if (!boot || boot.dataset.failed) return
+          boot.dataset.failed = '1'
+          var message = document.createElement('p')
+          message.textContent =
+            'Veriforge could not load. This usually means your browser cached an older version of the page.'
+          var button = document.createElement('button')
+          button.type = 'button'
+          button.textContent = 'Reload Veriforge'
+          button.addEventListener('click', function () {
+            var url = new URL(window.location.href)
+            url.searchParams.set('v', String(Date.now()))
+            window.location.replace(url.toString())
+          })
+          boot.replaceChildren(message, button)
+        }
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event.target
+            if (!target || (target.tagName !== 'SCRIPT' && target.tagName !== 'LINK')) return
+            var source = target.src || target.href || ''
+            if (source.indexOf('/assets/') !== -1) showBootError()
+          },
+          true,
+        )
+        window.setTimeout(showBootError, 8000)
+      })()
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

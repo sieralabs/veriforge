@@ -30,12 +30,15 @@ export type FooterColumn = Readonly<{
 
 export const ANNOUNCEMENT_STORAGE_KEY = 'veriforge.announcement.bugbank108.dismissed'
 
+// Fallback copy carries no pattern counts: banner numbers come only from
+// the live /v1/open/bank-stats totals, never from a hardcoded copy or the
+// embedding index count, so the banner can never disagree with the API.
 export const ANNOUNCEMENT_BAR = {
   prefix: 'New:',
-  body: '7,093 curated patterns in the Self-Learning Bug Bank + citation-verified PR reviews — ',
+  body: 'Curated Bug Pattern Bank + Security Pattern Bank patterns + citation-verified PR reviews — ',
   cta: 'Start reviewing free →',
   fullText:
-    'New: 7,093 curated patterns in the Self-Learning Bug Bank + citation-verified PR reviews — Start reviewing free →',
+    'New: Curated Bug Pattern Bank + Security Pattern Bank patterns + citation-verified PR reviews — Start reviewing free →',
   href: '/signup?next=/review',
 } as const
 
@@ -263,7 +266,8 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
     const body = el('span', ` ${ANNOUNCEMENT_BAR.body}`, 'vf-announcement-body')
     void fetchBankStats(options.signal).then((stats) => {
       const sec = stats?.security_bank
-      if (!stats || !sec?.available || sec.total <= 0) return
+      const bug = stats?.bug_bank
+      if (!stats || !bug?.available || bug.total <= 0 || !sec?.available || sec.total <= 0) return
       body.textContent = ` ${formatBankCount(stats.bug_bank.total)} curated Bug Pattern Bank patterns + ${formatBankCount(sec.total)} curated Security Pattern Bank patterns + citation-verified PR reviews — `
     })
     const cta = el('span', ANNOUNCEMENT_BAR.cta, 'vf-announcement-cta')
