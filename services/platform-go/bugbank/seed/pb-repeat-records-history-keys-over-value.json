@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeat-records-history-keys-over-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "repeat-records-history-keys-over-value",
+  "category": "ui-state",
+  "trigger": "Dot-repeat records raw history-navigation keystrokes instead of the resolved search pattern.",
+  "guard_missing": "Store the accepted pattern in the repeat buffer rather than navigation keys.",
+  "root_cause": "Dot-repeat records raw history-navigation keystrokes instead of the resolved search pattern, replaying against reordered history.",
+  "example": "Repeating a history-recalled search replays Up arrows against reordered history, matching the wrong term.",
+  "fix_example": "Store the accepted search pattern in the repeat buffer instead of navigation keystrokes.",
+  "trap": "When repeating a literal non-history motion or command.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unstablebuild/rune",
+    "pr_number": 237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ernestrc (GPL-3.0); verbatim comment not stored. Source: https://github.com/unstablebuild/rune/pull/237#discussion_r4777527912 at internal/text/vi/handler.go:3249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

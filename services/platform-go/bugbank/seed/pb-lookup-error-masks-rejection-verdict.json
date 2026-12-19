@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookup-error-masks-rejection-verdict",
+  "bank": "production",
+  "language": "Go",
+  "class": "lookup-error-masks-rejection-verdict",
+  "category": "error-handling",
+  "trigger": "Returning a secondary lookup error instead of the already-determined rejection verdict",
+  "guard_missing": "Wrapping or joining the rejection verdict with the secondary lookup error",
+  "root_cause": "Returning a secondary lookup error discards the already-determined rejection verdict, leaving the bad block eligible.",
+  "example": "Bad block triggers ancestor lookup; lookup fails and returns only IO error, hiding rejection",
+  "fix_example": "return errors.Join(invalidPayloadError(nil, reason), err)",
+  "trap": "Not a bug if callers treat any returned error identically as a rejection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "erigontech/erigon",
+    "pr_number": 27698,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by domiwei (LGPL-3.0); verbatim comment not stored. Source: https://github.com/erigontech/erigon/pull/27698#discussion_r4974762587 at cl/phase1/execution_client/execution_client_direct.go:218.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

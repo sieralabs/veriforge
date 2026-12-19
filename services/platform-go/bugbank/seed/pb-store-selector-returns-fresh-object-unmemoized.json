@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-store-selector-returns-fresh-object-unmemoized",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "store-selector-returns-fresh-object-unmemoized",
+  "category": "ui-state",
+  "trigger": "Store selector returns a new object literal on every snapshot without shallow equality",
+  "guard_missing": "scalar selectors or a shallow equality comparator",
+  "root_cause": "Store selector returns a fresh object literal on every snapshot without shallow equality, causing infinite re-renders.",
+  "example": "useStore(s => ({ a: s.a, b: s.b })) triggers Maximum update depth exceeded",
+  "fix_example": "const setSettings = useStore(s => s.setSettings); const sync = useStore(s => s.sync);",
+  "trap": "When the store hook uses shallow equality by default or useShallow",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chatboxai/chatbox",
+    "pr_number": 3769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by themez (GPL-3.0); verbatim comment not stored. Source: https://github.com/chatboxai/chatbox/pull/3769#discussion_r3629968289 at src/renderer/routes/settings/general.tsx:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

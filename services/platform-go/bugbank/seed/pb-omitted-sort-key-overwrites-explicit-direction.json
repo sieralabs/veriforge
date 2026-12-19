@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-omitted-sort-key-overwrites-explicit-direction",
+  "bank": "production",
+  "language": "Go",
+  "class": "omitted-sort-key-overwrites-explicit-direction",
+  "category": "api-contract",
+  "trigger": "Caller omits sort field while passing false for a non-pointer boolean sort-direction parameter.",
+  "guard_missing": "Distinguish an explicit false from an omitted value before defaulting sort direction.",
+  "root_cause": "Defaulting SortBy when empty unconditionally overwrites non-pointer SortDescending, clobbering an explicit false.",
+  "example": "Query with sort_descending=false and no sort_by gets overwritten to descending when sort_by defaults.",
+  "fix_example": "Use a pointer *bool for SortDescending and apply the default only when nil.",
+  "trap": "Not a bug if the direction field is a pointer and defaulted when nil.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NdoleStudio/httpsms",
+    "pr_number": 990,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/NdoleStudio/httpsms/pull/990#discussion_r4906268809 at api/pkg/requests/message_incoming_request.go:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-projection-dict-subscript-keyerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "post-projection-dict-subscript-keyerror",
+  "category": "api-contract",
+  "trigger": "ListSerializer.to_representation subscripts a field on response dicts after dynamic projection.",
+  "guard_missing": "Reading from source instances or checking key presence before subscripting projected dicts.",
+  "root_cause": "Subscripting a projected output dict raises KeyError when dynamic projection omits that field.",
+  "example": "row[\"account\"].partition(\"(\") raises KeyError when ?fields=id omits account.",
+  "fix_example": "Read fields from source instances or check key presence with row.get(\"account\") first.",
+  "trap": "Safe when field projection is disabled or the key is guaranteed present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jumpserver/jumpserver",
+    "pr_number": 18336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/jumpserver/jumpserver/pull/18336#discussion_r4822994091 at apps/terminal/serializers/session.py:327.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

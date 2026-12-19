@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exe-suffix-check-breaks-nonwindows",
+  "bank": "production",
+  "language": "Python",
+  "class": "exe-suffix-check-breaks-nonwindows",
+  "category": "api-contract",
+  "trigger": "Checking for a .exe filename suffix fails on Linux and macOS.",
+  "guard_missing": "Executable name check is not platform-aware or suffix-agnostic.",
+  "root_cause": "Checking player executable names with endswith(\"mpv.exe\") fails on POSIX systems where binaries lack .exe.",
+  "example": "Testing path.endswith(\"mpv.exe\") rejects valid \"mpv\" binaries on POSIX systems.",
+  "fix_example": "Match the executable basename or stem without requiring a .exe suffix.",
+  "trap": "The code path is gated to Windows targets only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mps-youtube/yewtube",
+    "pr_number": 640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tommysolsen (GPL-3.0); verbatim comment not stored. Source: https://github.com/mps-youtube/yewtube/pull/640#discussion_r120390881 at mps_youtube/commands/play.py:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-contrast-repair",
+  "bank": "production",
+  "language": "Rust",
+  "class": "early-return-skips-contrast-repair",
+  "category": "ui-state",
+  "trigger": "Injected-cell branch applies overlay background and returns early, skipping contrast repair.",
+  "guard_missing": "Run foreground contrast repair after applying overlay background on injected cells.",
+  "root_cause": "Early return after inheriting overlay background skips foreground contrast repair, causing unreadable text.",
+  "example": "Dim inlay hint inherits highlight background without contrast repair, becoming unreadable.",
+  "fix_example": "Run foreground contrast repair against inherited background before returning in injected-cell branch.",
+  "trap": "Injected cells also inherit a guaranteed high-contrast foreground color.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sinelaw/fresh",
+    "pr_number": 3622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sinelaw (GPL-3.0); verbatim comment not stored. Source: https://github.com/sinelaw/fresh/pull/3622#discussion_r4521865474 at crates/fresh-editor/src/view/ui/split_rendering/char_style.rs:303.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

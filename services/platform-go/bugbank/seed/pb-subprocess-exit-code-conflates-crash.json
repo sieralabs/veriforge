@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subprocess-exit-code-conflates-crash",
+  "bank": "production",
+  "language": "Python",
+  "class": "subprocess-exit-code-conflates-crash",
+  "category": "error-handling",
+  "trigger": "Subprocess validator exits 1 for both invalid input and unhandled exceptions",
+  "guard_missing": "Distinct exit codes for validation failure versus crash or stderr check",
+  "root_cause": "Validator subprocess exits 1 for invalid arguments, conflating validation failure with unhandled Python exceptions that also exit 1.",
+  "example": "Child script exits 1 on invalid schema, but Python also exits 1 on uncaught exceptions",
+  "fix_example": "Use a distinct exit code like 2 for invalid arguments and treat 1 or stderr as validator errors.",
+  "trap": "Child explicitly catches all exceptions and uses distinct exit codes for errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AstrBotDevs/AstrBot",
+    "pr_number": 11181,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mantoujun12 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/AstrBotDevs/AstrBot/pull/11181#discussion_r4979747987 at astrbot/core/agent/runners/tool_loop_agent_runner.py:2071.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

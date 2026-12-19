@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-config-snapshot-after-wait",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-config-snapshot-after-wait",
+  "category": "concurrency",
+  "trigger": "A handler validates a target against a captured config snapshot after an async wait",
+  "guard_missing": "Re-read and validate against the live config when committing the post-wait state",
+  "root_cause": "Handler validates target against a captured config snapshot after an async wait, missing concurrent reloads.",
+  "example": "A DNS fallback checks a stale config after resolver wait, recreating a blocked escalation",
+  "fix_example": "Re-read and validate against live config when committing post-wait state, coordinated with reload pruning.",
+  "trap": "Config is immutable or the operation is aborted when config reloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DanielLavrushin/b4",
+    "pr_number": 800,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/800#discussion_r4934164910 at src/nfq/dns.go:188.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

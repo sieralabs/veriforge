@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-transient-error-evicts-valid-checkpoint",
+  "bank": "production",
+  "language": "Go",
+  "class": "transient-error-evicts-valid-checkpoint",
+  "category": "error-handling",
+  "trigger": "A transient database or readback error occurs while refreshing a saved checkpoint.",
+  "guard_missing": "No distinction between transient read errors and confirmed authority mismatches.",
+  "root_cause": "Checkpoint refresh treats transient DB errors like authority mismatches, evicting valid checkpoints.",
+  "example": "Temporary DB error deletes the only still-authorized checkpoint before the next exit.",
+  "fix_example": "Preserve prior checkpoint evidence on transient read errors and retry boundedly while enforcing launch authorization.",
+  "trap": "When the error is a confirmed authorization mismatch rather than transient.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7497#discussion_r4877278394 at internal/web/service/xray_checkpoint_refresh.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

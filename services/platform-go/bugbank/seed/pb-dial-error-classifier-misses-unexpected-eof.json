@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dial-error-classifier-misses-unexpected-eof",
+  "bank": "production",
+  "language": "Go",
+  "class": "dial-error-classifier-misses-unexpected-eof",
+  "category": "error-handling",
+  "trigger": "Dial error classifier checks net.OpError and DeadlineExceeded but omits io.ErrUnexpectedEOF.",
+  "guard_missing": "Checking errors.Is(err, io.ErrUnexpectedEOF) or io.EOF for pre-handshake closes.",
+  "root_cause": "Dial error classifier checks net.OpError and DeadlineExceeded, omitting io.ErrUnexpectedEOF on pre-handshake closes.",
+  "example": "WebSocket dialer connects over TCP; peer closes before replying, returning ErrUnexpectedEOF.",
+  "fix_example": "Add errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) to unreachable error cases.",
+  "trap": "Safe when caller treats all nil-response dial errors as unreachable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grafana/k6",
+    "pr_number": 6782,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/grafana/k6/pull/6782#discussion_r4976394626 at internal/js/modules/k6/browser/common/connection.go:174.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

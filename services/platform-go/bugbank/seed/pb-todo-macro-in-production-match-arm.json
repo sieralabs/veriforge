@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-todo-macro-in-production-match-arm",
+  "bank": "production",
+  "language": "Rust",
+  "class": "todo-macro-in-production-match-arm",
+  "category": "error-handling",
+  "trigger": "Leaving a todo!() macro inside a reachable production match arm",
+  "guard_missing": "No graceful handling, no-op branch, or explicit unreachable invariant",
+  "root_cause": "Leaving todo!() in a production match arm panics and crashes the process if that variant is ever received.",
+  "example": "Matching an unhandled enum variant with todo!() panics the process if ever emitted",
+  "fix_example": "Handle the variant gracefully, ignore it as a no-op, or mark it explicitly unreachable.",
+  "trap": "Code is behind a test-only cfg or unimplemented stub feature gate",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Spotifyd/spotifyd",
+    "pr_number": 1360,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by eladyn (GPL-3.0); verbatim comment not stored. Source: https://github.com/Spotifyd/spotifyd/pull/1360#discussion_r2281032836 at src/process.rs:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

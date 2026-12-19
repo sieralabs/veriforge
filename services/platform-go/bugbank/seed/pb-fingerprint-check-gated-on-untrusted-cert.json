@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fingerprint-check-gated-on-untrusted-cert",
+  "bank": "production",
+  "language": "Go",
+  "class": "fingerprint-check-gated-on-untrusted-cert",
+  "category": "security",
+  "trigger": "TLS client connects using a system CA or stored certificate.",
+  "guard_missing": "Fetch and verify peer certificate whenever a fingerprint flag is provided.",
+  "root_cause": "Nesting fingerprint verification inside untrusted-certificate branch skips checking when connecting via system CA or stored cert.",
+  "example": "Initial connection succeeds via system CA, leaving certificate nil and skipping fingerprint verification.",
+  "fix_example": "Fetch and verify peer certificate against expected fingerprint whenever fingerprint flag is provided.",
+  "trap": "Fingerprint verification is only meant for untrusted self-signed certificates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/lxd",
+    "pr_number": 19190,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/lxd/pull/19190#discussion_r4800992775 at lxc/remote.go:532.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

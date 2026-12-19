@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-oauth-redirect-allows-unsafe-schemes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "oauth-redirect-allows-unsafe-schemes",
+  "category": "security",
+  "trigger": "OAuth redirect URI validation parses URLs without restricting schemes to HTTPS or loopback HTTP.",
+  "guard_missing": "Require https or http on loopback hostnames, and reject URL fragments.",
+  "root_cause": "Redirect URI validation accepts any scheme, allowing javascript: XSS or cleartext http: interception.",
+  "example": "Validation accepts javascript:alert(1) or http://client.example.com, enabling XSS or token interception.",
+  "fix_example": "Parse URL, reject fragments, and allow only https: or http: on loopback (127.0.0.1, [::1], localhost).",
+  "trap": "Not a bug when an explicit allowlist restricts redirects to https or loopback http.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ghostfolio/ghostfolio",
+    "pr_number": 8478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dtslvr (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ghostfolio/ghostfolio/pull/8478#discussion_r4730214500 at apps/api/src/app/endpoints/oauth/oauth-client.service.ts:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

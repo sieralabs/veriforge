@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readonly-file-open-breaks-set-times",
+  "bank": "production",
+  "language": "Rust",
+  "class": "readonly-file-open-breaks-set-times",
+  "category": "api-contract",
+  "trigger": "Opening a file read-only before calling a handle-based timestamp update method.",
+  "guard_missing": "No write or write-attributes permission requested when opening the file handle.",
+  "root_cause": "File::open lacks write-attributes permission required by set_times on Windows, failing metadata updates.",
+  "example": "File::open(path) then file.set_times(times) fails on Windows with access denied.",
+  "fix_example": "Open file with OpenOptions requesting write or write-attributes permission before calling set_times.",
+  "trap": "Platform allows metadata updates on read-only descriptors without write-attributes access.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ReagentX/imessage-exporter",
+    "pr_number": 717,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/ReagentX/imessage-exporter/pull/717#discussion_r2915776025 at imessage-exporter/src/app/compatibility/converters/common.rs:135.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

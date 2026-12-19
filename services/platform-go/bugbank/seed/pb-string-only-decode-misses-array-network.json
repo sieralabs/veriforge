@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-only-decode-misses-array-network",
+  "bank": "production",
+  "language": "Go",
+  "class": "string-only-decode-misses-array-network",
+  "category": "api-contract",
+  "trigger": "A polymorphic JSON field encoded as an array is decoded only as a string.",
+  "guard_missing": "No array-aware unmarshaler handles both string and string-slice representations.",
+  "root_cause": "Decoding a polymorphic network field only as a string fails on array values like [\"udp\"] and falls back to TCP.",
+  "example": "Decoding [\"udp\"] as a string fails and falls back to TCP readiness checks.",
+  "fix_example": "Use a custom unmarshaler accepting both string and string-slice representations for network settings.",
+  "trap": "When the schema strictly guarantees the field is always a scalar string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7497#discussion_r4877698696 at internal/xray/readiness_sockets.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-alternate-dispatch-path-omits-shared-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "alternate-dispatch-path-omits-shared-state",
+  "category": "data-integrity",
+  "trigger": "Two dispatch paths share state, but only one path updates it on each event.",
+  "guard_missing": "Updating the shared state across every dispatch branch.",
+  "root_cause": "Two dispatch paths share last_click state, but only the CGEvent path updates it on events.",
+  "example": "HID click path omits updating last_click, causing the fallback CGEvent path to read stale counts.",
+  "fix_example": "Update last_click on the alternate HID dispatch path whenever it processes a click event.",
+  "trap": "The alternate path is never interleaved with the primary path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jtroo/kanata",
+    "pr_number": 2155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MadPigeon (LGPL-3.0); verbatim comment not stored. Source: https://github.com/jtroo/kanata/pull/2155#discussion_r3757052235 at src/oskbd/macos.rs:1507.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

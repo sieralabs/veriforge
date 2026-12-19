@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-multi-target-hook-uses-first-only",
+  "bank": "production",
+  "language": "Go",
+  "class": "multi-target-hook-uses-first-only",
+  "category": "data-integrity",
+  "trigger": "A deletion hook silently uses only `Targets[0]` when multiple targets exist.",
+  "guard_missing": "Execute the hook per target or require explicit target selection.",
+  "root_cause": "A single deletion hook silently reads only `Targets[0]`, leaving other backup targets uncleared or targeting the wrong topology.",
+  "example": "A `preDelete` hook reads `Status.Targets[0]`, leaving other backup targets uncleared.",
+  "fix_example": "Execute the deletion hook per target or require explicit target selection in the hook spec.",
+  "trap": "The API guarantees at most one target is ever populated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "apecloud/kubeblocks",
+    "pr_number": 10734,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by leon-ape (AGPL-3.0); verbatim comment not stored. Source: https://github.com/apecloud/kubeblocks/pull/10734#discussion_r3708983100 at pkg/dataprotection/backup/deleter.go:394.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

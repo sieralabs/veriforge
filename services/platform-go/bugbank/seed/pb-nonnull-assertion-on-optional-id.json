@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonnull-assertion-on-optional-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nonnull-assertion-on-optional-id",
+  "category": "api-contract",
+  "trigger": "An API response item has an optional identifier field",
+  "guard_missing": "Filter out items with missing identifiers instead of using a non-null assertion",
+  "root_cause": "Non-null assertion on an optional API identifier field pushes undefined into selection lists when items omit IDs.",
+  "example": "Mapping nodes with n.id! pushes undefined into the selection list",
+  "fix_example": "Filter out missing IDs before mapping: `nodes.map(n => n.id).filter((id): id is string => Boolean(id))`.",
+  "trap": "The schema guarantees id is always present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chaitin/PandaWiki",
+    "pr_number": 1774,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/chaitin/PandaWiki/pull/1774#discussion_r2979800220 at web/admin/src/pages/setting/component/AddRecommendContent.tsx:249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-latched-chunked-skips-duplicate-te-scan",
+  "bank": "production",
+  "language": "Rust",
+  "class": "latched-chunked-skips-duplicate-te-scan",
+  "category": "security",
+  "trigger": "Header sanitization skips TE checks once earlier line latches chunked.",
+  "guard_missing": "Inspect every Transfer-Encoding header regardless of latched chunked state.",
+  "root_cause": "Gating TE validation on body_size != Chunked skips subsequent headers.",
+  "example": "Gating TE scan lets a second Transfer-Encoding: identity header pass.",
+  "fix_example": "Remove body_size != Chunked gate; reject any TE header not ending in chunked.",
+  "trap": "Parser rejects or strips duplicate Transfer-Encoding headers earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1293#discussion_r3578890239 at lib/src/protocol/kawa_h1/editor.rs:572.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

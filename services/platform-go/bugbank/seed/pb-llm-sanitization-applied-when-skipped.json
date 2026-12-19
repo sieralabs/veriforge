@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-llm-sanitization-applied-when-skipped",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "llm-sanitization-applied-when-skipped",
+  "category": "data-integrity",
+  "trigger": "AI output sanitization runs even when the backend skipped AI processing",
+  "guard_missing": "Apply AI tag stripping only when translation actually ran and was not skipped",
+  "root_cause": "AI tag stripping runs even when translation was skipped, corrupting legitimate tags in original titles.",
+  "example": "Stripping thinking tags from a cached original title deletes legitimate tag-like user content",
+  "fix_example": "Apply tag stripping only when AI translation actually ran and was not skipped.",
+  "trap": "The backend always returns AI-generated text and never returns raw original content.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DevXDojo/MrRSS",
+    "pr_number": 712,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DevXDojo/MrRSS/pull/712#discussion_r2817488456 at frontend/src/composables/article/useArticleTranslation.ts:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

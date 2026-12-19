@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ffi-struct-offset-mismatch-corrupts-memory",
+  "bank": "production",
+  "language": "Rust",
+  "class": "ffi-struct-offset-mismatch-corrupts-memory",
+  "category": "api-contract",
+  "trigger": "Passing a Rust FFI struct field whose C layout changed.",
+  "guard_missing": "Gate execution on compatible runtime versions or use C-side offsets.",
+  "root_cause": "Passing &mut config.prefix to C FFI uses a shifted Rust struct offset on Python 3.13+, corrupting memory.",
+  "example": "Writing to a Rust-bound C struct field with wrong offset on newer runtimes corrupts memory.",
+  "fix_example": "Guard against Python 3.13+ at compile or runtime, or compute the field pointer using C-side offsets.",
+  "trap": "Build configuration guarantees the C ABI version matches the bindings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "meta/sapling",
+    "pr_number": 1335,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/meta/sapling/pull/1335#discussion_r3393339131 at eden/scm/lib/commands/cmdpy/src/python.rs:212.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

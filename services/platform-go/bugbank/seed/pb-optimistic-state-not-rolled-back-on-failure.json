@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optimistic-state-not-rolled-back-on-failure",
+  "bank": "production",
+  "language": "Rust",
+  "class": "optimistic-state-not-rolled-back-on-failure",
+  "category": "ui-state",
+  "trigger": "Async request fails or times out after UI state was optimistically marked started.",
+  "guard_missing": "Roll back optimistic state flag on task failure or set it after confirmation.",
+  "root_cause": "Optimistic UI flag host_started is set before request_start() succeeds and never rolled back.",
+  "example": "Setting host_started=true before spawning request_start leaves the UI stuck if the request errors.",
+  "fix_example": "Set host_started only after request_start() succeeds, or reset it in the error handler.",
+  "trap": "Not a bug if the error handler resets the flag or updates after confirmation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TeamFlos/phira",
+    "pr_number": 888,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/TeamFlos/phira/pull/888#discussion_r3890273339 at phira/src/mp/panel.rs:301.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

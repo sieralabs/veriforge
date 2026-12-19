@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-rechecks-current-index-before-next",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-rechecks-current-index-before-next",
+  "category": "api-contract",
+  "trigger": "A strided loop rechecks the current index bound instead of the next element bound before indexing.",
+  "guard_missing": "The guard before accessing index y+1 does not check y+1 against the upper bound.",
+  "root_cause": "Checking the current index against the upper bound before reading y+1 panics on odd-sized dimensions.",
+  "example": "In a step-2 loop over y < bound, checking y < bound before reading y+1 reads out of bounds.",
+  "fix_example": "Check y+1 < bound before reading the next row and treat an out-of-bounds row as white.",
+  "trap": "Not a bug if the dimension is guaranteed even or the container pads out-of-bounds reads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Mrs4s/go-cqhttp",
+    "pr_number": 2558,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Mrs4s/go-cqhttp/pull/2558#discussion_r3436119597 at cmd/gocq/login.go:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

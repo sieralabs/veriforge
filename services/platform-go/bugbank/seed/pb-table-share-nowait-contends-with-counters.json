@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-table-share-nowait-contends-with-counters",
+  "bank": "production",
+  "language": "Go",
+  "class": "table-share-nowait-contends-with-counters",
+  "category": "concurrency",
+  "trigger": "A table-wide SHARE MODE NOWAIT lock runs concurrently with periodic counter writes.",
+  "guard_missing": "No bounded wait or config-specific lock avoids contending with routine row updates.",
+  "root_cause": "A table-wide SHARE MODE NOWAIT lock conflicts with periodic counter writes, aborting one-shot recovery on overlap.",
+  "example": "Traffic writer ROW EXCLUSIVE locks cause NOWAIT to abort one-shot config recovery.",
+  "fix_example": "Use a bounded retry or a config-specific lock that does not contend with routine counter updates.",
+  "trap": "When no concurrent transactions write to the locked tables.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7451#discussion_r4839425214 at internal/web/service/xray_recovery.go:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

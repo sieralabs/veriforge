@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-fk-dereference-raises-attributeerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "nullable-fk-dereference-raises-attributeerror",
+  "category": "error-handling",
+  "trigger": "Accessing .pk on a nullable foreign-key relation instead of using the raw _id column.",
+  "guard_missing": "Checking the relation for None or comparing the _id field directly.",
+  "root_cause": "Dereferencing token.asset.pk on a nullable SET_NULL foreign key raises AttributeError when asset is None.",
+  "example": "Reading token.asset.pk raises AttributeError after the referenced asset is deleted with SET_NULL.",
+  "fix_example": "Compare token.asset_id directly instead of token.asset.pk, or check token.asset is not None.",
+  "trap": "The foreign key is non-nullable or guaranteed present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jumpserver/jumpserver",
+    "pr_number": 18353,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/jumpserver/jumpserver/pull/18353#discussion_r4837407335 at apps/tickets/serializers/ticket/ticket.py:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

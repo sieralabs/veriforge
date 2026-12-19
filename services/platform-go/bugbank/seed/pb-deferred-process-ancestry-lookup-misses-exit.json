@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-deferred-process-ancestry-lookup-misses-exit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "deferred-process-ancestry-lookup-misses-exit",
+  "category": "concurrency",
+  "trigger": "Short-lived client exits while its message waits in an async queue before ancestry lookup.",
+  "guard_missing": "Process ancestry is not captured synchronously on receipt before queuing for dispatch.",
+  "root_cause": "Deferring ancestry lookup until async queue dispatch misses short-lived clients that exit after writing.",
+  "example": "A pipe server queues bytes with client PID, then resolves parent after helper exits.",
+  "fix_example": "Capture process ancestry synchronously on message receipt before enqueuing it for asynchronous dispatch.",
+  "trap": "Not a bug if the client stays alive until ancestry resolution completes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Kuddev/pebrel",
+    "pr_number": 1126,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Kuddev (GPL-3.0); verbatim comment not stored. Source: https://github.com/Kuddev/pebrel/pull/1126#discussion_r4731798591 at pebrel_app/src/ai_hook/windows.rs:152.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-toctou-gap-between-snapshot-and-registration",
+  "bank": "production",
+  "language": "Go",
+  "class": "toctou-gap-between-snapshot-and-registration",
+  "category": "concurrency",
+  "trigger": "Setup snapshots field A as nil before registering field B, missing concurrent arrival.",
+  "guard_missing": "Re-checking field A after registering field B under the same lock.",
+  "root_cause": "Snapshotting CallerRemoteTrack before Bridge registration misses tracks arriving in the gap.",
+  "example": "Track arrives after snapshot before bridge assignment, sees nil bridge, stays undrained.",
+  "fix_example": "Re-check CallerRemoteTrack under the lock after Bridge registration and wire it if present.",
+  "trap": "Safe when snapshot and registration execute atomically under one lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 489,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/489#discussion_r3519952016 at internal/calling/webrtc.go:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

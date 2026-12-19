@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-memory-probe-error-assumes-sufficient",
+  "bank": "production",
+  "language": "Rust",
+  "class": "memory-probe-error-assumes-sufficient",
+  "category": "error-handling",
+  "trigger": "Memory availability check returns true on probe error via permissive fallback",
+  "guard_missing": "Return false or propagate error when memory detection fails",
+  "root_cause": "gpu_has_room uses map_or(true, ...) on detect_memory(), treating probe errors as sufficient free VRAM.",
+  "example": "A GPU memory check uses map_or(true, ...) so probe failures report sufficient VRAM",
+  "fix_example": "Return false on memory probe failure via map_or(false, ...) or propagate the error.",
+  "trap": "Never a bug when the caller explicitly treats unknown memory as unconstrained.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nobodywho-ooo/nobodywho",
+    "pr_number": 885,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by madsmtm (EUPL-1.2); verbatim comment not stored. Source: https://github.com/nobodywho-ooo/nobodywho/pull/885#discussion_r4854348627 at nobodywho/core/src/memory.rs:156.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

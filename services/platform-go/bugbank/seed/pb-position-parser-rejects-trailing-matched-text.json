@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-position-parser-rejects-trailing-matched-text",
+  "bank": "production",
+  "language": "Go",
+  "class": "position-parser-rejects-trailing-matched-text",
+  "category": "api-contract",
+  "trigger": "A path:line parser rejects the entire position when matched text follows a colon.",
+  "guard_missing": "Stop position parsing at non-digit delimiters instead of requiring whole-suffix parsing.",
+  "root_cause": "Position parser rejects LINE:COL when non-colon text follows, causing Cut to treat whole line as path.",
+  "example": "Parsing grep output data.csv:3:100,200 fails on comma after 100, returning whole line as path.",
+  "fix_example": "When LINE:COL is followed by non-colon text, fall back to parsing LINE alone.",
+  "trap": "Input is strictly a standalone location string without trailing matched content.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unstablebuild/rune",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ernestrc (GPL-3.0); verbatim comment not stored. Source: https://github.com/unstablebuild/rune/pull/223#discussion_r4593541959 at internal/workspace/linecol/linecol.go:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

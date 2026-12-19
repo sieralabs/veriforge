@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-sync-file-read-probe",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-sync-file-read-probe",
+  "category": "error-handling",
+  "trigger": "A capability probe calls readFileSync on an optional file without catching errors.",
+  "guard_missing": "Wrap readFileSync in try-catch to return false when the file is missing.",
+  "root_cause": "Calling readFileSync in a probe without catching ENOENT crashes when the file is absent.",
+  "example": "Startup helper calls readFileSync on a bundle before download completes, crashing with ENOENT.",
+  "fix_example": "Wrap readFileSync in try-catch and return false when the file does not exist.",
+  "trap": "The file always exists at startup and missing it is fatal.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Vencord/Vesktop",
+    "pr_number": 1206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Vencord/Vesktop/pull/1206#discussion_r2595795554 at src/main/utils/vencordLoader.ts:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

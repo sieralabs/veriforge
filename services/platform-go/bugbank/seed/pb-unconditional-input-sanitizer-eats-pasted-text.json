@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-input-sanitizer-eats-pasted-text",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unconditional-input-sanitizer-eats-pasted-text",
+  "category": "data-integrity",
+  "trigger": "Input sanitizer unconditionally strips broad pattern that appears in pasted text.",
+  "guard_missing": "Gate sanitizer on active protocol mode and validate field ranges.",
+  "root_cause": "Unconditional sanitizer deletes valid pasted text when win32-input-mode is off.",
+  "example": "Stripping bracketed digit-semicolon sequences deletes matching substrings in pasted text.",
+  "fix_example": "Gate sanitizer on active win32-input-mode and validate Vk and Kd field ranges.",
+  "trap": "Stripped sequence has an escape prefix that cannot appear in text.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sinelaw/fresh",
+    "pr_number": 3602,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sinelaw (GPL-3.0); verbatim comment not stored. Source: https://github.com/sinelaw/fresh/pull/3602#discussion_r4521879934 at crates/fresh-winterm/src/vt_input.rs:450.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-completion-ranges-not-rebased",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inflight-completion-ranges-not-rebased",
+  "category": "ui-state",
+  "trigger": "An async completion response is stored verbatim without rebasing for keystrokes typed in flight.",
+  "guard_missing": "Rebase or discard stale textEdit ranges against edits made since request dispatch.",
+  "root_cause": "Async completion response stores textEdit ranges verbatim without rebasing for keystrokes typed while in flight.",
+  "example": "Typing a character before completion arrives leaves the range end behind the cursor.",
+  "fix_example": "Rebase or discard stale textEdit ranges against buffer edits made since request dispatch.",
+  "trap": "When the request is cancelled or superseded on every buffer modification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sinelaw/fresh",
+    "pr_number": 3734,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sinelaw (GPL-3.0); verbatim comment not stored. Source: https://github.com/sinelaw/fresh/pull/3734#discussion_r4521860715 at crates/fresh-editor/src/app/popup_actions.rs:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

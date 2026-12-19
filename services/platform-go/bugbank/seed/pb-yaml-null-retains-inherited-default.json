@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-null-retains-inherited-default",
+  "bank": "production",
+  "language": "Go",
+  "class": "yaml-null-retains-inherited-default",
+  "category": "api-contract",
+  "trigger": "Unmarshaling YAML with a blank or null key into a pre-populated config struct",
+  "guard_missing": "Resetting the field to its unscheduled sentinel before unmarshaling or handling explicit null values",
+  "root_cause": "Unmarshaling YAML with explicit null leaves the pre-populated preset default intact instead of unscheduled.",
+  "example": "Preset struct sets field to 505600; YAML has `key: null`, leaving 505600 intact",
+  "fix_example": "Reset config.ForkEpoch = math.MaxUint64 before unmarshaling YAML.",
+  "trap": "Not a bug if the struct starts zero-initialized or null explicitly means inherit preset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "erigontech/erigon",
+    "pr_number": 28047,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lystopad (LGPL-3.0); verbatim comment not stored. Source: https://github.com/erigontech/erigon/pull/28047#discussion_r4976597252 at cl/clparams/config.go:1310. Merged near-duplicate pattern: Generalized pattern from public PR review comment by lystopad (LGPL-3.0); verbatim comment not stored. Source: https://github.com/erigontech/erigon/pull/28046#discussion_r4976563362 at cl/clparams/config.go:1360.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

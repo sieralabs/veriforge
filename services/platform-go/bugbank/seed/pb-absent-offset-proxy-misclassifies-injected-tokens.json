@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-absent-offset-proxy-misclassifies-injected-tokens",
+  "bank": "production",
+  "language": "Rust",
+  "class": "absent-offset-proxy-misclassifies-injected-tokens",
+  "category": "ui-state",
+  "trigger": "Renderer uses absent source byte offset to detect hints, misclassifying multi-character replacements.",
+  "guard_missing": "Tag hint cells explicitly at splice time instead of inferring from missing offset.",
+  "root_cause": "Using absent source byte offset misclassifies multi-character conceal replacements as injected hint cells.",
+  "example": "Conceal replacement sets offset only on first glyph, leaving remaining glyphs styled differently.",
+  "fix_example": "Tag hint cells explicitly at splice time instead of inferring from missing source offsets.",
+  "trap": "When every non-hint token carries a valid source byte offset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sinelaw/fresh",
+    "pr_number": 3622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sinelaw (GPL-3.0); verbatim comment not stored. Source: https://github.com/sinelaw/fresh/pull/3622#discussion_r4521866674 at crates/fresh-editor/src/view/ui/split_rendering/orchestration/render_line/cells.rs:736.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

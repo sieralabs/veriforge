@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-slice-check-misses-empty-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-slice-check-misses-empty-slice",
+  "category": "api-contract",
+  "trigger": "Caller checks `data == nil` for presence while downstream logic requires `len(data) > 0`",
+  "guard_missing": "Length check `len(data) == 0` to reject zero-byte payloads",
+  "root_cause": "Checking data == nil lets a zero-byte non-nil slice pass, skipping upload and failing downstream with an empty ID.",
+  "example": "Zero-byte file returns non-nil empty slice, skips upload check, and fails downstream with empty ID",
+  "fix_example": "if len(data) == 0 { return sendNotFound(r) }",
+  "trap": "Zero-byte payloads are valid and handled identically to non-empty payloads downstream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/499#discussion_r3901232725 at internal/handlers/messages_forward.go:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

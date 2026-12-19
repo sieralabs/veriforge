@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-state-mutation-unrestored-on-wait-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "state-mutation-unrestored-on-wait-failure",
+  "category": "resource-lifecycle",
+  "trigger": "Resource activation mutates mode then fails waiting for device path",
+  "guard_missing": "Error path omits restoring previous resource mode after wait failure",
+  "root_cause": "Volume activation mutates volmode before waiting for the device path and returns without restoring it on wait failure.",
+  "example": "Changing volume mode before waiting for device path leaves volume exposed when wait times out.",
+  "fix_example": "Restore the previous volmode on waitForVolumeDiskPath error when activateVolume changed it.",
+  "trap": "Not a bug when the caller rolls back or deactivates the resource on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/lxd",
+    "pr_number": 19755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/lxd/pull/19755#discussion_r4951795810 at lxd/storage/drivers/driver_zfs_volumes.go:2651.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

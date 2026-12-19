@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-try-finally-without-catch-unhandled-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "try-finally-without-catch-unhandled-rejection",
+  "category": "error-handling",
+  "trigger": "Async await inside try-finally block without a catch handler",
+  "guard_missing": "Add a catch block to handle or report rejections",
+  "root_cause": "Awaiting an async call inside try-finally without a catch block leaves rejections unhandled.",
+  "example": "try { await api.save(val); } finally { setSaving(false); } leaves rejection unhandled",
+  "fix_example": "Add a catch block to log or handle the rejection before finally runs.",
+  "trap": "When the caller awaits the surrounding async function and catches its rejection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Heroic-Games-Launcher/HeroicGamesLauncher",
+    "pr_number": 6176,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by flavioislima (GPL-3.0); verbatim comment not stored. Source: https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/pull/6176#discussion_r4790907120 at src/frontend/screens/Settings/components/SteamLinuxRuntimeSettings.tsx:31.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

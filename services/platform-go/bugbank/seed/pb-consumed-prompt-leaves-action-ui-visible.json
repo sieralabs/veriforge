@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-consumed-prompt-leaves-action-ui-visible",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "consumed-prompt-leaves-action-ui-visible",
+  "category": "ui-state",
+  "trigger": "Dismissing a one-shot browser prompt clears the saved event without hiding its trigger UI.",
+  "guard_missing": "Hide or remove the trigger UI when the user dismisses the one-shot prompt.",
+  "root_cause": "Dismissing the one-shot browser prompt clears deferredPrompt without hiding the install banner, leaving a dead button.",
+  "example": "Clearing deferredPrompt after user dismissal leaves an install banner whose button does nothing.",
+  "fix_example": "Remove or hide the install banner when the user dismisses the prompt.",
+  "trap": "Safe when the UI is immediately re-armed by a new prompt event or disabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "monkeytypegame/monkeytype",
+    "pr_number": 8575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by fehmer (GPL-3.0); verbatim comment not stored. Source: https://github.com/monkeytypegame/monkeytype/pull/8575#discussion_r4568217332 at frontend/src/ts/elements/pwa-install-banner.tsx:70.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

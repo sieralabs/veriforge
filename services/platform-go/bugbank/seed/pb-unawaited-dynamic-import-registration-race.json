@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-dynamic-import-registration-race",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unawaited-dynamic-import-registration-race",
+  "category": "concurrency",
+  "trigger": "Startup registers handlers in unawaited import().then() callbacks while app code runs immediately.",
+  "guard_missing": "Static imports or awaiting registration promises before allowing dependent feature calls.",
+  "root_cause": "Unawaited import().then() registers handlers asynchronously, racing with immediate app initialization and early calls.",
+  "example": "App mounts UI before import().then() sets resolver, causing early calls to fail.",
+  "fix_example": "Use static imports or await registration promises before allowing dependent feature calls.",
+  "trap": "Lazy feature is gated behind readiness check or triggered after startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RSSNext/Folo",
+    "pr_number": 4964,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/RSSNext/Folo/pull/4964#discussion_r3068032689 at apps/desktop/layer/renderer/src/main.tsx:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-discards-accumulated-batch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-discards-accumulated-batch",
+  "category": "error-handling",
+  "trigger": "A loop accumulates results across items and returns early on a single item failure.",
+  "guard_missing": "No error notification or partial-result handling prevents silent discard of prior items.",
+  "root_cause": "Returning early on one failed item fetch silently discards all previously accumulated results without notifying callers.",
+  "example": "Iterating records to build an export array and returning early on null drops everything.",
+  "fix_example": "Surface an actionable error on item fetch failure or skip failed items while reporting partial results.",
+  "trap": "When the operation is atomic and callers handle empty returns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7422,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7422#discussion_r4822185488 at frontend/src/pages/inbounds/InboundsPage.tsx:440.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

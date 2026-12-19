@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mode-branch-drops-configured-parameter",
+  "bank": "production",
+  "language": "Python",
+  "class": "mode-branch-drops-configured-parameter",
+  "category": "api-contract",
+  "trigger": "Alternative processing mode constructs its transform without forwarding caller-configured options.",
+  "guard_missing": "Forwarding the interpolation parameter into the alternative mode constructor.",
+  "root_cause": "Alternative preprocessing branch constructs transform without forwarding caller-configured interpolation parameter.",
+  "example": "Full-frame mode constructs ClassifyLetterBox(size) and ignores caller interpolation mode.",
+  "fix_example": "Pass configured interpolation option into the alternative transform constructor.",
+  "trap": "Safe when alternative mode intentionally fixes and documents that parameter ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/ultralytics",
+    "pr_number": 27477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/ultralytics/pull/27477#discussion_r4756429276 at ultralytics/data/augment.py:3028.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

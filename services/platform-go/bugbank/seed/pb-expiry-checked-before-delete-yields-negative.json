@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expiry-checked-before-delete-yields-negative",
+  "bank": "production",
+  "language": "Go",
+  "class": "expiry-checked-before-delete-yields-negative",
+  "category": "error-handling",
+  "trigger": "Remaining lifetime is computed before a blocking delete, allowing deadline expiration.",
+  "guard_missing": "Recomputing remaining lifetime after deletion and returning expired if non-positive.",
+  "root_cause": "Computing remaining lifetime before blocking delete misses deadline passing during deletion.",
+  "example": "Deadline passing during cache deletion yields negative lifetime and unusable token.",
+  "fix_example": "Compute remaining lifetime after deletion and return expired error if non-positive.",
+  "trap": "Safe when token generator rejects non-positive lifetimes and caller propagates errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinode/chat",
+    "pr_number": 1023,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/tinode/chat/pull/1023#discussion_r4370419649 at server/auth/code/auth_code.go:144.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

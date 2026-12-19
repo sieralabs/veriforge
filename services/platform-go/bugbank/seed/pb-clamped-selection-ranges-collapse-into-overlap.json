@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clamped-selection-ranges-collapse-into-overlap",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "clamped-selection-ranges-collapse-into-overlap",
+  "category": "ui-state",
+  "trigger": "Clamping out-of-bounds selection ranges to doc end collapses them together.",
+  "guard_missing": "Filter or deduplicate clamped ranges to preserve non-overlapping selection invariants.",
+  "root_cause": "Clamping out-of-bounds ranges to doc length squashes them together, creating overlapping selections.",
+  "example": "Mapping ranges with min(pos, docLen) creates overlaps when multiple selections exceed bounds.",
+  "fix_example": "Filter out ranges exceeding doc length and update mainIndex instead of clamping to docLen.",
+  "trap": "Editor selection API automatically merges or deduplicates overlapping ranges.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Zettlr/Zettlr",
+    "pr_number": 6543,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nathanlesage (GPL-3.0); verbatim comment not stored. Source: https://github.com/Zettlr/Zettlr/pull/6543#discussion_r3922665526 at source/common/modules/markdown-editor/index.ts:408.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-destructive-handoff-removes-sockets-before-bounds-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "destructive-handoff-removes-sockets-before-bounds-check",
+  "category": "resource-lifecycle",
+  "trigger": "Worker removes live sockets for IPC handoff before checking transfer limits.",
+  "guard_missing": "Validate transfer bounds before detaching sockets or restore on failure.",
+  "root_cause": "Removing sockets before checking transfer limits loses listeners on send failure.",
+  "example": "Removing admission cap exceeds SCM transfer limit, leaving worker without sockets.",
+  "fix_example": "Check transfer bounds before detaching sockets, batch transfers, and restore on failure.",
+  "trap": "Protocol supports arbitrary batches or rolls back detached sockets on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1943,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1943#discussion_r4717611827 at lib/src/server.rs:4116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

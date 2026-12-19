@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-debug-exposes-enclosing-sensitive-fields",
+  "bank": "production",
+  "language": "Rust",
+  "class": "derived-debug-exposes-enclosing-sensitive-fields",
+  "category": "security",
+  "trigger": "Inner field implements redacted Debug, but enclosing struct derives Debug and logs sensitive fields.",
+  "guard_missing": "Implement custom redacted Debug on enclosing struct or project only safe metadata.",
+  "root_cause": "Redacting inner field Debug leaves enclosing struct's derived Debug exposing sensitive sibling fields in logs.",
+  "example": "Logging retained task struct prints raw audit targets and lease data despite inner redaction.",
+  "fix_example": "Implement custom redacted Debug on enclosing struct or log only safe metadata fields.",
+  "trap": "When the enclosing struct is never formatted with Debug in logs or errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1297,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1297#discussion_r3613665813 at bin/src/command/server.rs:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

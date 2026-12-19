@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unassigned-broadcast-leaks-content-without-permission",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unassigned-broadcast-leaks-content-without-permission",
+  "category": "security",
+  "trigger": "Alerting on unassigned org-wide broadcasts without checking user permissions.",
+  "guard_missing": "Role or resource permission checks before displaying broadcast content.",
+  "root_cause": "Alerting on unassigned org-wide broadcasts without permission checks leaks customer messages to unauthorized roles.",
+  "example": "Billing-only users receive desktop notifications containing customer message previews.",
+  "fix_example": "Check user read permissions before alerting, or filter broadcasts server-side by authorized recipients.",
+  "trap": "Not a bug when all org members can view unassigned items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/485#discussion_r4060355518 at frontend/src/services/websocket.ts:359.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

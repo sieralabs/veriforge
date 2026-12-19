@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusion-checks-rule-id-not-target",
+  "bank": "production",
+  "language": "Go",
+  "class": "exclusion-checks-rule-id-not-target",
+  "category": "api-contract",
+  "trigger": "Two hostnames share an IP address and only one matches an escalation rule",
+  "guard_missing": "Check destination IP membership in the rule routing table rather than matched-set identity",
+  "root_cause": "Exclusion checks matched set ID instead of destination IP membership, misrouting shared-IP packets.",
+  "example": "Excluding a backup route by set ID still lets shared-IP packets route through it",
+  "fix_example": "Base exclusion on destination IP membership in the rule routing table rather than matched-set identity.",
+  "trap": "Rules have disjoint destination sets that never share underlying IPs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DanielLavrushin/b4",
+    "pr_number": 779,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/779#discussion_r4870155653 at src/nfq/injectroute.go:331.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

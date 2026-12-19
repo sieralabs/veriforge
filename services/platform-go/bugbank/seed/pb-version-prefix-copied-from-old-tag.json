@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-version-prefix-copied-from-old-tag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "version-prefix-copied-from-old-tag",
+  "category": "api-contract",
+  "trigger": "Version update helper copies the `v` prefix from the current version onto the new version.",
+  "guard_missing": "Use the new version's actual tag format instead of preserving the old prefix.",
+  "root_cause": "Copying the old version prefix onto the new version produces nonexistent tags when upstream changes tag style.",
+  "example": "Updating `v0.4.10` to `0.5.0` prepends `v`, producing nonexistent tag `v0.5.0`.",
+  "fix_example": "Use the new version's actual tag format instead of copying the old prefix.",
+  "trap": "Not a bug when the registry requires keeping the original prefix regardless of upstream changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "renovatebot/renovate",
+    "pr_number": 48991,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by RahulGautamSingh (AGPL-3.0); verbatim comment not stored. Source: https://github.com/renovatebot/renovate/pull/48991#discussion_r4947777975 at lib/modules/versioning/semver-coerced/index.ts:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

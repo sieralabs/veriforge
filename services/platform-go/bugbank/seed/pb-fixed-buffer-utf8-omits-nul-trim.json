@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-buffer-utf8-omits-nul-trim",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fixed-buffer-utf8-omits-nul-trim",
+  "category": "api-contract",
+  "trigger": "A fixed-size byte array is decoded as UTF-8 without stripping trailing NUL padding",
+  "guard_missing": "Trimming trailing zero bytes before UTF-8 conversion and string comparison",
+  "root_cause": "Fixed-size byte array is decoded as UTF-8 without trimming trailing NUL bytes, causing string lookup to fail.",
+  "example": "str::from_utf8(&track_info.name) includes trailing NUL bytes, causing origin lookup to fail",
+  "fix_example": "Trim trailing zero bytes from the fixed buffer before converting to UTF-8 and comparing strings.",
+  "trap": "When the fixed buffer is always exact-length with no NUL padding",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "datahaven-xyz/datahaven",
+    "pr_number": 444,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gonzamontiel (GPL-3.0); verbatim comment not stored. Source: https://github.com/datahaven-xyz/datahaven/pull/444#discussion_r2974610592 at operator/precompiles/referenda/src/lib.rs:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

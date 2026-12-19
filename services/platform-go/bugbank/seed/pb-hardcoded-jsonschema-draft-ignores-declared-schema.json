@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-jsonschema-draft-ignores-declared-schema",
+  "bank": "production",
+  "language": "Python",
+  "class": "hardcoded-jsonschema-draft-ignores-declared-schema",
+  "category": "api-contract",
+  "trigger": "JSON schema validation hardcodes Draft202012Validator instead of checking $schema",
+  "guard_missing": "Use validator_for(schema) to pick the validator for the declared draft",
+  "root_cause": "Hardcoding Draft202012Validator ignores $schema, misvalidating draft-04/07 schemas and dropping valid arguments.",
+  "example": "Draft-04 boolean exclusiveMinimum fails Draft202012Validator and silently drops valid dynamic arguments",
+  "fix_example": "Select the validator matching the declared dialect using jsonschema.validators.validator_for(schema).",
+  "trap": "All accepted schemas target Draft 2020-12 or lack $schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AstrBotDevs/AstrBot",
+    "pr_number": 11181,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mantoujun12 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/AstrBotDevs/AstrBot/pull/11181#discussion_r4979776508 at astrbot/core/agent/runners/tool_loop_agent_runner.py:2057.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

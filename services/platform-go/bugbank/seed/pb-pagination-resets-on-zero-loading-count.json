@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-resets-on-zero-loading-count",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagination-resets-on-zero-loading-count",
+  "category": "ui-state",
+  "trigger": "Pagination resets to page zero whenever total item count is zero, including during loading.",
+  "guard_missing": "Guard the page-reset effect with count > 0 or a loaded state flag.",
+  "root_cause": "Removing the count > 0 guard causes pagination to reset to page zero while filtered data is loading.",
+  "example": "User opens page 3 of a filtered table; while count=0 during fetch, effect resets page to 0.",
+  "fix_example": "Restore the `count > 0` guard in the page-reset effect condition.",
+  "trap": "Not a bug when count=0 is only acted upon after data loading has completed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluewave-labs/Checkmate",
+    "pr_number": 4067,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajhollid (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bluewave-labs/Checkmate/pull/4067#discussion_r4418215866 at client/src/Components/design-elements/Table.tsx:594.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

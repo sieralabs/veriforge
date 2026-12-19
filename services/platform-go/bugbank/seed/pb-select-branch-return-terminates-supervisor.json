@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-branch-return-terminates-supervisor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "select-branch-return-terminates-supervisor",
+  "category": "concurrency",
+  "trigger": "An optional watcher branch in a supervisor select loop returns on completion.",
+  "guard_missing": "Disable or log the failed watcher branch instead of returning.",
+  "root_cause": "Optional watcher branch returns directly from supervisor loop, terminating unrelated instances.",
+  "example": "tokio::select! awaits optional watcher and returns its Result, shutting down unrelated instances.",
+  "fix_example": "Log and disable the failed watcher branch instead of returning from the supervisor loop.",
+  "trap": "When the watched resource is the loop's sole purpose and failure must abort.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EasyTier/EasyTier",
+    "pr_number": 2883,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/EasyTier/EasyTier/pull/2883#discussion_r4681068654 at easytier/src/core.rs:1484.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

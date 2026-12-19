@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serializer-field-omits-allow-null",
+  "bank": "production",
+  "language": "Python",
+  "class": "serializer-field-omits-allow-null",
+  "category": "api-contract",
+  "trigger": "A serializer field omits allow_null=True when the underlying model attribute is nullable.",
+  "guard_missing": "Set allow_null=True on serializer fields backed by nullable model attributes.",
+  "root_cause": "Omitting allow_null=True causes serialization or validation errors when the nullable attribute is None.",
+  "example": "DecimalField without allow_null=True generates a non-nullable OpenAPI schema for a nullable database column.",
+  "fix_example": "Set allow_null=True on serializer fields backed by nullable model attributes.",
+  "trap": "Underlying model field is non-nullable or always populated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openedx/openedx-platform",
+    "pr_number": 39592,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ormsbee (AGPL-3.0); verbatim comment not stored. Source: https://github.com/openedx/openedx-platform/pull/39592#discussion_r4981360698 at lms/djangoapps/course_api/serializers.py:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

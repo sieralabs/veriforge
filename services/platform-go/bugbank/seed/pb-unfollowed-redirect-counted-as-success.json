@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unfollowed-redirect-counted-as-success",
+  "bank": "production",
+  "language": "Go",
+  "class": "unfollowed-redirect-counted-as-success",
+  "category": "api-contract",
+  "trigger": "An HTTP probe with redirects disabled treats any 200-399 status as found.",
+  "guard_missing": "Follow redirects and require a 200 OK on the expected domain.",
+  "root_cause": "Disabling redirects and treating 200-399 as found counts 301 redirects to parking pages as valid.",
+  "example": "HTTP requests returning 301 redirects to parking pages are counted as valid domains.",
+  "fix_example": "Follow redirects with https:// fallback to http:// and require 200 OK on the same domain.",
+  "trap": "When the caller specifically checks whether a URL issues a redirect.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ibnaleem/gosearch",
+    "pr_number": 128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ibnaleem (GPL-3.0); verbatim comment not stored. Source: https://github.com/ibnaleem/gosearch/pull/128#discussion_r4253297268 at internal/modules/search/search.go:138.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

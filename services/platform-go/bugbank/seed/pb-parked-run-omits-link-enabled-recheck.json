@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parked-run-omits-link-enabled-recheck",
+  "bank": "production",
+  "language": "Rust",
+  "class": "parked-run-omits-link-enabled-recheck",
+  "category": "concurrency",
+  "trigger": "A concurrent disable commits before a pending run inserts and resume omits rechecking.",
+  "guard_missing": "Re-verify the parent link is enabled before starting parked runs.",
+  "root_cause": "Parked waiting_analysis run never rechecks link enabled or AutoResolve existence, racing with pause/delete.",
+  "example": "Pausing a link before park inserts waiting row lets run start after analysis.",
+  "fix_example": "In overtaken, check if link is missing/paused or AutoResolve is gone and end run.",
+  "trap": "Link pause/delete atomically aborts in-flight triggers before parking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openobserve/openobserve",
+    "pr_number": 17856,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Subhra264 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/openobserve/openobserve/pull/17856#discussion_r4924332877 at src/core/src/autoresolve/analysis_wait.rs:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

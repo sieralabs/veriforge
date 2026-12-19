@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-struct-wrong-field-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-struct-wrong-field-path",
+  "category": "api-contract",
+  "trigger": "A JSON response struct maps a field at the wrong nesting level or key name",
+  "guard_missing": "Struct tags matching the actual external JSON schema nesting and field names",
+  "root_cause": "Struct maps a JSON field at the top level instead of its nested object path.",
+  "example": "Decoding docker inspect JSON into top-level ImageName leaves it empty when the API nests Config.Image",
+  "fix_example": "Move the struct field and JSON tag into the nested configuration struct matching the schema.",
+  "trap": "The target JSON producer genuinely emits that exact top-level field name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "89luca89/distrobox",
+    "pr_number": 2139,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/89luca89/distrobox/pull/2139#discussion_r3482167862 at pkg/containermanager/providers/docker.go:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

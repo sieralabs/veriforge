@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-select-leaks-uncancelled-query-goroutine",
+  "bank": "production",
+  "language": "Go",
+  "class": "timeout-select-leaks-uncancelled-query-goroutine",
+  "category": "resource-lifecycle",
+  "trigger": "Returning on a select timeout without cancelling the query leaks stuck goroutines.",
+  "guard_missing": "Pass a cancellable context or driver query timeout so timed-out operations abort.",
+  "root_cause": "CheckHealth spawns an uncancelled query goroutine and returns on time.After, leaking on DB hang.",
+  "example": "Health check spawns a DB query goroutine and returns on time.After without cancellation.",
+  "fix_example": "Pass a context or driver query timeout to Run so the query aborts on timeout.",
+  "trap": "Not a bug when the underlying operation respects a bounded socket or driver timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinode/chat",
+    "pr_number": 994,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/tinode/chat/pull/994#discussion_r3163340312 at server/db/rethinkdb/adapter.go:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

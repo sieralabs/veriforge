@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oom-retry-retains-old-allocation",
+  "bank": "production",
+  "language": "Python",
+  "class": "oom-retry-retains-old-allocation",
+  "category": "resource-lifecycle",
+  "trigger": "OOM retry constructs a replacement GPU resource while old resource reference remains alive.",
+  "guard_missing": "Release old GPU allocation before constructing replacement during OOM retry.",
+  "root_cause": "OOM retry constructs a replacement GPU loader while the old wrapper still retains its allocation.",
+  "example": "On batch-halving OOM retry, old loader keeps GPU ring allocated while new loader allocates.",
+  "fix_example": "Release and clear the old loader's GPU allocation before constructing its replacement during OOM retry.",
+  "trap": "Old allocation is freed or cleared before the replacement is constructed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/ultralytics",
+    "pr_number": 27655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/ultralytics/pull/27655#discussion_r4860443325 at ultralytics/models/yolo/detect/train.py:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

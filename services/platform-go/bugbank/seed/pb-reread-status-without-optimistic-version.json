@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reread-status-without-optimistic-version",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "reread-status-without-optimistic-version",
+  "category": "concurrency",
+  "trigger": "Transaction re-reads status under default isolation without locking or version checks.",
+  "guard_missing": "Use shared revision guard or row lock spanning render and transition.",
+  "root_cause": "Re-reading status under default isolation lets concurrent send and edit transactions commit inconsistently.",
+  "example": "Send transaction renders old content while concurrent edit commits new content.",
+  "fix_example": "Use a shared optimistic revision guard or row lock spanning rendering and state transition.",
+  "trap": "Database uses serializable isolation or acquires an explicit row update lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "documenso/documenso",
+    "pr_number": 3395,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/documenso/documenso/pull/3395#discussion_r4202436511 at packages/lib/server-only/envelope-content/assert-content-can-be-changed.ts:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

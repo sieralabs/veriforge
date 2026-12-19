@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-cardinality-zero-excludes-null-arrays",
+  "bank": "production",
+  "language": "Go",
+  "class": "sql-cardinality-zero-excludes-null-arrays",
+  "category": "data-integrity",
+  "trigger": "A SQL WHERE clause checks cardinality(array_col) = 0 on a nullable array column.",
+  "guard_missing": "Missing COALESCE(cardinality(col), 0) = 0 or explicit IS NULL check.",
+  "root_cause": "SQL cardinality(NULL) = 0 evaluates to NULL, silently excluding rows with NULL array columns.",
+  "example": "A query filters for unrestricted rows using cardinality(allowed_types) = 0, silently excluding rows where allowed_types is NULL.",
+  "fix_example": "COALESCE(cardinality(array_col), 0) = 0",
+  "trap": "Not a bug when the column is constrained NOT NULL in the schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "getlago/lago",
+    "pr_number": 919,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by toommz (AGPL-3.0); verbatim comment not stored. Source: https://github.com/getlago/lago/pull/919#discussion_r4963365860 at events-processor/models/wallets.go:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

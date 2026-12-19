@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-flag-cleared-before-final-wait",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-flag-cleared-before-final-wait",
+  "category": "concurrency",
+  "trigger": "Caller context cancels while awaiting finalization after cleanup guard was disabled.",
+  "guard_missing": "Wait error handler omits cancelling remote operation when context is cancelled.",
+  "root_cause": "Setting destOpCancelled before WaitContext disables deferred cleanup, leaving remote operation running if ctx cancels.",
+  "example": "Disabling deferred cancellation before waiting on remote operation leaves target task running on cancel.",
+  "fix_example": "Cancel the destination operation when WaitContext exits with a cancelled context.",
+  "trap": "Not a bug when the remote operation shares and respects the cancellable context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/lxd",
+    "pr_number": 19580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/lxd/pull/19580#discussion_r4742334788 at lxd/replicator_run.go:1273.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

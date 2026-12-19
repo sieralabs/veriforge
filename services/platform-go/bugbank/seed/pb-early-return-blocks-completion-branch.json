@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-blocks-completion-branch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-blocks-completion-branch",
+  "category": "api-contract",
+  "trigger": "An early return on a missing field precedes a branch handling payloads without that field",
+  "guard_missing": "Handle the fieldless completion branch before returning early on the missing field",
+  "root_cause": "Early return on missing message field runs before checking is_completion, dropping completion payloads without message.",
+  "example": "Returning when message is absent skips the subsequent is_completion branch because completion events omit message",
+  "fix_example": "Handle resp.is_completion before the !resp.message early return.",
+  "trap": "Not a bug when the later branch also requires the guarded field to be present.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nextai-translator/nextai-translator",
+    "pr_number": 897,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maltoze (AGPL-3.0); verbatim comment not stored. Source: https://github.com/nextai-translator/nextai-translator/pull/897#discussion_r1268942866 at src/common/translate.ts:527.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

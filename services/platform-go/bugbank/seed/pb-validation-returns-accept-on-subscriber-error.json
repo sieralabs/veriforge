@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-returns-accept-on-subscriber-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-returns-accept-on-subscriber-error",
+  "category": "error-handling",
+  "trigger": "A validation helper returns an accept result even when the subscriber call fails.",
+  "guard_missing": "Return or propagate the subscriber error instead of returning ValidationAccept.",
+  "root_cause": "Validation helper returns ValidationAccept even when the subscriber call fails, letting errored messages pass silently.",
+  "example": "Returning ValidationAccept when subscriber fails lets invalid or errored messages pass silently.",
+  "fix_example": "if err := subscriber(ctx, msg); err != nil { return pubsub.ValidationReject, err }",
+  "trap": "Not a bug if subscriber errors are explicitly expected and asserted by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OffchainLabs/prysm",
+    "pr_number": 18058,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nalepae (GPL-3.0); verbatim comment not stored. Source: https://github.com/OffchainLabs/prysm/pull/18058#discussion_r4943489226 at beacon-chain/sync/spectest_exports.go:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

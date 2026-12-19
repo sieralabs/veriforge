@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sort-comparator-returns-undefined-on-fallthrough",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sort-comparator-returns-undefined-on-fallthrough",
+  "category": "api-contract",
+  "trigger": "Array sort comparator returns -1 in an if branch and falls through implicitly.",
+  "guard_missing": "Explicit numeric return values for all comparison outcomes.",
+  "root_cause": "Comparator returns -1 in one branch and undefined otherwise, causing unstable sorting.",
+  "example": "Comparator returns -1 when a > b and undefined otherwise, causing unstable sorting.",
+  "fix_example": "items.sort((a, b) => (a.key > b.key ? -1 : a.key < b.key ? 1 : 0))",
+  "trap": "Safe when every comparator code path returns a finite number.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "siyuan-note/siyuan",
+    "pr_number": 17675,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/siyuan-note/siyuan/pull/17675#discussion_r3441458527 at app/src/layout/util.ts:77.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

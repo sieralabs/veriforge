@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-detach-overwrites-prior-evidence-on-noop",
+  "bank": "production",
+  "language": "Go",
+  "class": "detach-overwrites-prior-evidence-on-noop",
+  "category": "data-integrity",
+  "trigger": "A repeated or no-op detach delta includes an ID not currently linked.",
+  "guard_missing": "No check verifies a prior active link existed before overwriting frozen evidence.",
+  "root_cause": "Detach checks only post-operation link absence, overwriting frozen evidence when an unlinked ID is passed.",
+  "example": "CaptureFormerPeerReplicasTx checks only post-operation absence and overwrites frozen identity evidence.",
+  "fix_example": "Verify a prior active link existed before capturing or overwriting frozen identity evidence.",
+  "trap": "When the detach operation only ever receives newly unlinked IDs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7512,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7512#discussion_r4880181345 at internal/database/node_client_replica.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

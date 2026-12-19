@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bool-constructor-parses-false-string-true",
+  "bank": "production",
+  "language": "Python",
+  "class": "bool-constructor-parses-false-string-true",
+  "category": "api-contract",
+  "trigger": "Calling Python bool() directly on a string input to parse a boolean value",
+  "guard_missing": "Map explicit truthy and falsy string literals instead of calling bool() on strings",
+  "root_cause": "Calling Python bool() directly on non-empty strings like 'false' evaluates to True.",
+  "example": "Passing the string 'false' or '0' to bool() evaluates to True instead of False",
+  "fix_example": "Map explicit truthy and falsy string literals to booleans instead of calling bool() directly.",
+  "trap": "The input value is already a boolean or integer rather than a string.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elebumm/RedditVideoMakerBot",
+    "pr_number": 2482,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/elebumm/RedditVideoMakerBot/pull/2482#discussion_r3042312152 at utils/console.py:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

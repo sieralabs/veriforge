@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-map-assertion-misses-typed-map",
+  "bank": "production",
+  "language": "Go",
+  "class": "map-assertion-misses-typed-map",
+  "category": "api-contract",
+  "trigger": "Any-typed field holds map[string]string in memory but is asserted only to map[string]any.",
+  "guard_missing": "Use type switch or fallback assertion handling both map[string]any and map[string]string.",
+  "root_cause": "Type assertion checks only map[string]any, silently falling back when in-memory producer stores map[string]string.",
+  "example": "Asserting metadata[\"titles\"].(map[string]any) falls back to default when producer stores map[string]string.",
+  "fix_example": "Use a type switch handling both map[string]any and map[string]string.",
+  "trap": "When value is always populated via JSON unmarshaling into map[string]any.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "future-architect/vuls",
+    "pr_number": 2610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/future-architect/vuls/pull/2610#discussion_r3650327389 at detector/vuls2/vendor.go:1333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

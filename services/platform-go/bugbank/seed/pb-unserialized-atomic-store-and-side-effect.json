@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unserialized-atomic-store-and-side-effect",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unserialized-atomic-store-and-side-effect",
+  "category": "concurrency",
+  "trigger": "Two concurrent tasks update a shared atomic value and apply it to a separate component",
+  "guard_missing": "A shared mutex serializing both the atomic store and the dependent component update together",
+  "root_cause": "Concurrent tasks updating an atomic variable and a separate limiter without locking can apply values out of order.",
+  "example": "Task A stores X and pauses; task B stores and applies Y; task A resumes and applies X",
+  "fix_example": "Guard both the atomic store and the dependent limiter update with a shared mutex.",
+  "trap": "Not a bug when updates are serialized by a single actor or single atomic state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rustdesk/rustdesk-server",
+    "pr_number": 748,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rustdesk/rustdesk-server/pull/748#discussion_r4500368137 at src/relay_server.rs:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-symlink-resolution-mismatch-bypasses-name-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "symlink-resolution-mismatch-bypasses-name-check",
+  "category": "security",
+  "trigger": "Name validation resolves symlinks before extracting the filename, while the loader uses unresolved names.",
+  "guard_missing": "Use the same unresolved or resolved path helper in both validation and loading.",
+  "root_cause": "Name validation uses the resolved symlink target stem while the loader registers the unresolved stem.",
+  "example": "Symlink evil.py points to safe.py; validator checks safe.py, then loader registers evil.py.",
+  "fix_example": "Derive module names with one shared helper using unresolved paths, or reject symlinks.",
+  "trap": "Not a bug when symlinks are rejected or both use identical resolution.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "blacklanternsecurity/bbot",
+    "pr_number": 3593,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pjhartlieb (AGPL-3.0); verbatim comment not stored. Source: https://github.com/blacklanternsecurity/bbot/pull/3593#discussion_r4401511897 at bbot/core/modules.py:378.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

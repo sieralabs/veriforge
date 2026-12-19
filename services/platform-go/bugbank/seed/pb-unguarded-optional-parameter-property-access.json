@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-optional-parameter-property-access",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-optional-parameter-property-access",
+  "category": "error-handling",
+  "trigger": "Accessing properties on an optional or nullable parameter without checking for undefined",
+  "guard_missing": "Use optional chaining or a nullish guard before reading properties on optional parameters",
+  "root_cause": "Reading properties directly from an optional parameter without a nullish guard throws TypeError when omitted.",
+  "example": "Reading params.focus directly throws TypeError when the caller omits the optional params object",
+  "fix_example": "Use optional chaining or a nullish check before accessing properties on optional parameters.",
+  "trap": "When the parameter has a default empty object value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OctoPrint/OctoPrint",
+    "pr_number": 5353,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jacopotediosi (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OctoPrint/OctoPrint/pull/5353#discussion_r3031170051 at src/octoprint/static/js/app/viewmodels/files.js:648.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

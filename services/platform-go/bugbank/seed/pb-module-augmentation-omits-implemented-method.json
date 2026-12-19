@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-augmentation-omits-implemented-method",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "module-augmentation-omits-implemented-method",
+  "category": "api-contract",
+  "trigger": "Extension implements a command method that is missing from its TypeScript module augmentation.",
+  "guard_missing": "Declare the implemented command signature in the module augmentation interface.",
+  "root_cause": "Module augmentation omits an implemented command method, causing TypeScript compilation errors at call sites.",
+  "example": "Calling editor.chain().deleteTab() fails type-checking because Commands interface omits deleteTab.",
+  "fix_example": "Add deleteTab: () => ReturnType to the augmented Commands interface.",
+  "trap": "When the method is internal and never exposed through the augmented command chain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docmost/docmost",
+    "pr_number": 2381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/docmost/docmost/pull/2381#discussion_r3745013239 at packages/editor-ext/src/lib/tabs/tabs.ts:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

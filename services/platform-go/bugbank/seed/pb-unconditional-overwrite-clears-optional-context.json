@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-overwrite-clears-optional-context",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-overwrite-clears-optional-context",
+  "category": "data-integrity",
+  "trigger": "Secondary call without optional context overwrites an existing pending slot.",
+  "guard_missing": "Preserve existing optional context with nullish coalescing when updating the slot.",
+  "root_cause": "Unconditionally assigning the retry slot overwrites existing optional context with undefined.",
+  "example": "Internal refresh calls start without analytics options, overwriting stored analyticsContext with undefined.",
+  "fix_example": "Merge context using nullish coalescing: analyticsContext: analyticsContext ?? existing?.analyticsContext.",
+  "trap": "Not a bug if the new call intentionally supersedes the prior context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mengxi-ream/read-frog",
+    "pr_number": 2746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mengxi-ream (GPL-3.0); verbatim comment not stored. Source: https://github.com/mengxi-ream/read-frog/pull/2746#discussion_r4908811247 at src/entrypoints/subtitles.content/adapter/subtitles-starter.ts:239.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

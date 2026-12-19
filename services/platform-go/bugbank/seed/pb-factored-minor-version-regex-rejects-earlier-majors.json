@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-factored-minor-version-regex-rejects-earlier-majors",
+  "bank": "production",
+  "language": "Python",
+  "class": "factored-minor-version-regex-rejects-earlier-majors",
+  "category": "api-contract",
+  "trigger": "Regex factors minor-version upper bound outside alternation over earlier major versions.",
+  "guard_missing": "Missing separate major-only match branch for versions below capped major.",
+  "root_cause": "Factoring minor-version upper bound outside alternation rejects valid higher minors of earlier majors.",
+  "example": "Changing (?:[1-6]|7\\.[0-7]) to (?:(?:[1-6]|7)\\.[0-7]) rejects 1.8 through 6.9.",
+  "fix_example": "Keep earlier major versions in separate branch without capped minor-version constraint.",
+  "trap": "Earlier major versions also require same minor-version upper bound.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paramiko/paramiko",
+    "pr_number": 2516,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jun66j5 (LGPL-2.1); verbatim comment not stored. Source: https://github.com/paramiko/paramiko/pull/2516#discussion_r2126584809 at paramiko/auth_handler.py:324.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

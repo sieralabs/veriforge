@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-state-reset-on-noop-selection",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unconditional-state-reset-on-noop-selection",
+  "category": "ui-state",
+  "trigger": "Re-selecting active target resets connection state to Idle while reconnect skips unchanged.",
+  "guard_missing": "Only reset connection state to Idle when selected target actually changes.",
+  "root_cause": "Re-selecting active target unconditionally resets status to Idle while reconnect skips unchanged targets.",
+  "example": "Clicking already-connecting speaker resets status to Idle because device key unchanged.",
+  "fix_example": "Only reset status to Idle when newly selected target differs from current target.",
+  "trap": "Re-selecting same target always tears down and restarts connection.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grapedjuice/ytm-rs",
+    "pr_number": 333,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ninso112 (GPL-3.0); verbatim comment not stored. Source: https://github.com/grapedjuice/ytm-rs/pull/333#discussion_r4683340782 at src/audio.rs:1678.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

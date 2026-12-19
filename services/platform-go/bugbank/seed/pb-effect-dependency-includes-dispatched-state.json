@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-effect-dependency-includes-dispatched-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "effect-dependency-includes-dispatched-state",
+  "category": "ui-state",
+  "trigger": "Effect depends on state object that it unconditionally updates via reducer dispatch.",
+  "guard_missing": "Dependency array includes dispatched state without equality guard or ref indirection.",
+  "root_cause": "useEffect depends on state object that it unconditionally dispatches to, causing an infinite re-trigger loop.",
+  "example": "Including state in useEffect dependencies while dispatching a new object causes infinite loops.",
+  "fix_example": "Read state via a ref outside dependencies, or return early when relevant fields match.",
+  "trap": "Not a bug if effect bails out when relevant fields already match.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chaitin/PandaWiki",
+    "pr_number": 1786,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/chaitin/PandaWiki/pull/1786#discussion_r3084642070 at web/admin/src/components/CustomModal/components/config/HeaderConfig.tsx:117.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

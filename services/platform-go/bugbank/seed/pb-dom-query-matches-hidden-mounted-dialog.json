@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dom-query-matches-hidden-mounted-dialog",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "dom-query-matches-hidden-mounted-dialog",
+  "category": "ui-state",
+  "trigger": "document.querySelector('[role=\"dialog\"]') matches dialogs kept mounted in the DOM while closed.",
+  "guard_missing": "Visibility or open-state check on the matched element and its ancestors.",
+  "root_cause": "document.querySelector('[role=\"dialog\"]') matches closed keepMounted dialogs with hidden ancestors, blocking auto-focus.",
+  "example": "A closed keepMounted MUI Dialog stays in the DOM and blocks composer auto-focus.",
+  "fix_example": "Filter matched dialog elements for visibility and open state, checking for hidden ancestors.",
+  "trap": "Not a bug when closed dialogs are unmounted rather than hidden.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chatboxai/chatbox",
+    "pr_number": 3890,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by themez (GPL-3.0); verbatim comment not stored. Source: https://github.com/chatboxai/chatbox/pull/3890#discussion_r3931892849 at src/renderer/hooks/useShortcut.tsx:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-singleton-notification-handle-closes-unrelated-alerts",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "singleton-notification-handle-closes-unrelated-alerts",
+  "category": "ui-state",
+  "trigger": "Storing one global notification handle and closing it on every new alert",
+  "guard_missing": "Keying active notification handles by entity or conversation identifier",
+  "root_cause": "Storing a single global notification handle and closing it on new alerts dismisses unrelated contact notifications.",
+  "example": "A new message from contact B closes contact A's unread desktop notification.",
+  "fix_example": "Track active notifications per entity ID or rely on per-entity notification tags.",
+  "trap": "Not a bug when the UI intentionally allows only one active notification at a time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "shridarpatil/whatomate",
+    "pr_number": 485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shridarpatil (AGPL-3.0); verbatim comment not stored. Source: https://github.com/shridarpatil/whatomate/pull/485#discussion_r4060355538 at frontend/src/services/websocket.ts:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-websocket-feed-ignores-endpoint-change",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "websocket-feed-ignores-endpoint-change",
+  "category": "ui-state",
+  "trigger": "The target endpoint address changes while a WebSocket feed remains active",
+  "guard_missing": "Include the endpoint address in effect dependencies, clear state, and reconnect on change",
+  "root_cause": "WebSocket feed effect ignores endpoint address changes, keeping the old connection open when active stays true.",
+  "example": "Switching the saved router address leaves the open socket streaming old router connections",
+  "fix_example": "Include endpoint address in effect dependencies, clear cached maps and snapshots, and reconnect on change.",
+  "trap": "The feed is unmounted and remounted whenever the endpoint address changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DanielLavrushin/b4",
+    "pr_number": 794,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/DanielLavrushin/b4/pull/794#discussion_r4906803834 at extensions/browser/src/popup/net.ts:122.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

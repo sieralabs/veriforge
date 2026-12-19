@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-master-mutates-state-before-worker-admission",
+  "bank": "production",
+  "language": "Rust",
+  "class": "master-mutates-state-before-worker-admission",
+  "category": "data-integrity",
+  "trigger": "Coordinator mutates state using narrower admission check than workers enforce.",
+  "guard_missing": "Enforce full worker admission predicate before mutating state or roll back.",
+  "root_cause": "Master mutates state with narrower check, leaving worker-rejected routes persisted.",
+  "example": "Master accepts overlapping route that workers reject, leaving rejected state persisted.",
+  "fix_example": "Enforce full worker admission predicate before mutating state; canonicalize ALPN as sorted set.",
+  "trap": "Coordinator state updates only after all workers acknowledge admission.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1290,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1290#discussion_r3569126143 at command/src/state.rs:1230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

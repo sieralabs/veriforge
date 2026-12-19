@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-access-check-before-slow-generation",
+  "bank": "production",
+  "language": "Go",
+  "class": "stale-access-check-before-slow-generation",
+  "category": "security",
+  "trigger": "Authorization is checked before slow generation without re-verifying before returning the result.",
+  "guard_missing": "Re-evaluate access permissions after generation to catch mid-flight revocations.",
+  "root_cause": "Checking permissions only before slow generation lets revoked requests still return generated data.",
+  "example": "Handler checks config access, generates links slowly, and returns them after admin revocation.",
+  "fix_example": "Re-check access permissions after generation and discard or filter revoked results.",
+  "trap": "Access revocation is not required to apply to in-flight requests.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7633,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by NikanZeyaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7633#discussion_r4967171073 at internal/web/service/tgbot/tgbot_client.go:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

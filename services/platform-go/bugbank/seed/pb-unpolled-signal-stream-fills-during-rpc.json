@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpolled-signal-stream-fills-during-rpc",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unpolled-signal-stream-fills-during-rpc",
+  "category": "concurrency",
+  "trigger": "Signal stream created before an async RPC is unpolled while awaiting the reply.",
+  "guard_missing": "Signal stream is not drained concurrently with the in-flight RPC call.",
+  "root_cause": "Creating a bounded signal stream before an async RPC without polling it lets unrelated signals fill the buffer.",
+  "example": "Subscribing to a bounded broadcast stream before an RPC stalls when unrelated signals fill the buffer.",
+  "fix_example": "Drain the signal stream concurrently with the in-flight RPC call.",
+  "trap": "The signal stream is unbounded or polled in a separate background task.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "niri-wm/niri",
+    "pr_number": 3482,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by greyxp1 (GPL-3.0); verbatim comment not stored. Source: https://github.com/niri-wm/niri/pull/3482#discussion_r4712646849 at src/utils/spawning.rs:438.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-defeats-nullish-coalescing",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-string-defeats-nullish-coalescing",
+  "category": "api-contract",
+  "trigger": "Passing an empty string fallback to a callee that uses nullish coalescing",
+  "guard_missing": "Pass undefined instead of an empty string when the callee provides a default",
+  "root_cause": "Caller passes file.type ?? \"\" to a callee using ??, preventing its fallback to item.path.",
+  "example": "A caller passes file.type ?? \"\", preventing the hook from falling back to item.path.",
+  "fix_example": "Pass file.type directly (or undefined) so the callee's nullish coalescing fallback can run.",
+  "trap": "Not a bug if empty string is an intentional sentinel to suppress the fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "streetwriters/notesnook",
+    "pr_number": 10567,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ammarahm-ed (GPL-3.0); verbatim comment not stored. Source: https://github.com/streetwriters/notesnook/pull/10567#discussion_r4522283484 at apps/mobile/app/share/share.tsx:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

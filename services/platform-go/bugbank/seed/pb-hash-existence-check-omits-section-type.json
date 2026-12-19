@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hash-existence-check-omits-section-type",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hash-existence-check-omits-section-type",
+  "category": "api-contract",
+  "trigger": "Batch validation checks hash membership in combined set without verifying section type.",
+  "guard_missing": "Validation does not verify code hashes reference code and data hashes reference data.",
+  "root_cause": "validate_batch checks combined set without verifying code_hash and data_hash match their section types.",
+  "example": "Accepting any section hash for code_hash fails later during typed lookup.",
+  "fix_example": "Verify code_hash references a code section and data_hash references a data section.",
+  "trap": "Section hashes are already partitioned by type before membership check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "namada-net/namada",
+    "pr_number": 5036,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/namada-net/namada/pull/5036#discussion_r3968101429 at crates/tx/src/types.rs:962.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

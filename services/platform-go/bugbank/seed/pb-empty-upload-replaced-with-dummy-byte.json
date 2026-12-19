@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-upload-replaced-with-dummy-byte",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-upload-replaced-with-dummy-byte",
+  "category": "api-contract",
+  "trigger": "An upload handler replaces a zero-length request body with a dummy newline byte",
+  "guard_missing": "Preserving zero-byte uploads or gating client workarounds to specific user agents",
+  "root_cause": "Replacing zero-length upload bodies with a dummy byte prevents creating or truncating empty files.",
+  "example": "Replacing Content-Length zero PUT bodies with a newline prevents creating or truncating empty files",
+  "fix_example": "Preserve zero-byte uploads by default and gate the workaround to specific broken user agents.",
+  "trap": "A broken client requires non-empty bodies and the workaround is scoped to it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AlistGo/alist",
+    "pr_number": 9612,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/AlistGo/alist/pull/9612#discussion_r3754723161 at server/webdav/webdav.go:317.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

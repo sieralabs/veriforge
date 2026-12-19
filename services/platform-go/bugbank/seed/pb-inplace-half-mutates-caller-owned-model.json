@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inplace-half-mutates-caller-owned-model",
+  "bank": "production",
+  "language": "Python",
+  "class": "inplace-half-mutates-caller-owned-model",
+  "category": "data-integrity",
+  "trigger": "An export helper calls model.half() directly on a caller-owned model",
+  "guard_missing": "The model is not copied before applying in-place half-precision conversion",
+  "root_cause": "Export helper calls model.half() directly on caller-owned model, mutating its weights in place and breaking later FP32 use.",
+  "example": "FP16 export mutates the caller's model weights in place, breaking subsequent FP32 inference",
+  "fix_example": "Copy the model before calling .half() when exporting in FP16 without a recipe.",
+  "trap": "The caller explicitly transfers ownership or discards the model after export.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ultralytics/ultralytics",
+    "pr_number": 27479,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by UltralyticsAssistant (AGPL-3.0); verbatim comment not stored. Source: https://github.com/ultralytics/ultralytics/pull/27479#discussion_r4757150265 at ultralytics/utils/export/executorch.py:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

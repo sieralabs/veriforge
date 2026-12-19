@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-unpack-drops-querydict-multivalues",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-unpack-drops-querydict-multivalues",
+  "category": "api-contract",
+  "trigger": "Unpacking request.data with {**request.data} on form-encoded QueryDict or None bodies.",
+  "guard_missing": "Missing .copy() on QueryDict or None check before merging extra fields.",
+  "root_cause": "Unpacking request.data with {**request.data} drops multi-value QueryDict fields and raises TypeError when request.data is None.",
+  "example": "Using {**request.data, id: x} keeps only the last value of multi-value form fields.",
+  "fix_example": "Copy request.data with .copy() if available or dict(request.data or {}) before setting extra fields.",
+  "trap": "Not a bug when the endpoint strictly accepts non-null JSON object payloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "1Panel-dev/MaxKB",
+    "pr_number": 8426,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shaohuzhang1 (GPL-3.0); verbatim comment not stored. Source: https://github.com/1Panel-dev/MaxKB/pull/8426#discussion_r4944040313 at apps/portal/views/category.py:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

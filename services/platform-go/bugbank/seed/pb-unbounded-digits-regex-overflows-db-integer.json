@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-digits-regex-overflows-db-integer",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-digits-regex-overflows-db-integer",
+  "category": "api-contract",
+  "trigger": "User supplies an arbitrarily long digit string matching \\d+ in an ID field.",
+  "guard_missing": "Bounding integer bit-width or database column range alongside digit regex.",
+  "root_cause": "Unbounded \\d+ lets oversized integers reach database queries, causing overflow 500s.",
+  "example": "Regex (\\d+) passes oversized numeric string to ORM filter(id=...), causing 500 overflow.",
+  "fix_example": "Bound digit length or parse integer with range check, raising ValidationError on overflow.",
+  "trap": "Safe if database column is arbitrary-precision text or overflow is caught.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paperless-ngx/paperless-ngx",
+    "pr_number": 14954,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/paperless-ngx/paperless-ngx/pull/14954#discussion_r4891894737 at src/documents/serialisers.py:1494.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

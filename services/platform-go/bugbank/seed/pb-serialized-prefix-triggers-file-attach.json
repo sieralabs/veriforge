@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serialized-prefix-triggers-file-attach",
+  "bank": "production",
+  "language": "Python",
+  "class": "serialized-prefix-triggers-file-attach",
+  "category": "api-contract",
+  "trigger": "Serialized string starts with attach prefix, so multipart builder attaches non-file attribute",
+  "guard_missing": "No type check verifies underlying attribute is an actual file object before attaching",
+  "root_cause": "Multipart builder checks only the serialized attach:// prefix without verifying the attribute is a file object.",
+  "example": "Caller passes string starting with attach:// and builder adds invalid multipart file entry",
+  "fix_example": "Check isinstance(attr, InputFile) before adding files[name] = attr in the multipart conversion loop.",
+  "trap": "String values are already validated or rejected before serialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "eternnoir/pyTelegramBotAPI",
+    "pr_number": 2622,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/eternnoir/pyTelegramBotAPI/pull/2622#discussion_r3856920344 at telebot/asyncio_helper.py:2978. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/eternnoir/pyTelegramBotAPI/pull/2622#discussion_r3856920299 at telebot/apihelper.py:3093.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

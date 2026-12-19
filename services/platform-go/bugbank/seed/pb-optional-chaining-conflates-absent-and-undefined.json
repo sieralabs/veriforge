@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-conflates-absent-and-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-conflates-absent-and-undefined",
+  "category": "ui-state",
+  "trigger": "Optional chaining comparison treats absent state object identically to an undefined property.",
+  "guard_missing": "Check whether state object is null before comparing its property.",
+  "root_cause": "Optional chaining evaluates to undefined when state is null, matching undefined property and falsely dismissing.",
+  "example": "Comparing dismissal?.stream !== state.stream fails when both sides are undefined.",
+  "fix_example": "Check `dismissal === null || dismissal.stream !== state.stream` so null state is never conflated.",
+  "trap": "When the compared property is guaranteed to be non-undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Stremio/stremio-web",
+    "pr_number": 1424,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Botsy (GPL-2.0); verbatim comment not stored. Source: https://github.com/Stremio/stremio-web/pull/1424#discussion_r3967662656 at src/routes/Player/Player.js:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullish-coalescing-on-unawaited-promise",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nullish-coalescing-on-unawaited-promise",
+  "category": "concurrency",
+  "trigger": "Nullish coalescing operator evaluates between two async calls before awaiting them.",
+  "guard_missing": "No await on the primary promise before applying the fallback operator.",
+  "root_cause": "Applying '??' to unawaited Promises always selects the non-null left Promise, skipping the fallback read.",
+  "example": "Writing await (readJson(a) ?? readJson(b)) always treats the left Promise as non-null.",
+  "fix_example": "Await the primary async read first, then await the fallback read only when the result is nullish.",
+  "trap": "The left-hand expression is synchronous and can actually evaluate to null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vastsa/PI-Desktop",
+    "pr_number": 1761,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vastsa (LGPL-3.0); verbatim comment not stored. Source: https://github.com/vastsa/PI-Desktop/pull/1761#discussion_r4314668072 at apps/desktop/electron/main/importers/model-config.ts:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

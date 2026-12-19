@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interned-handle-eq-omits-interner-id",
+  "bank": "production",
+  "language": "Rust",
+  "class": "interned-handle-eq-omits-interner-id",
+  "category": "api-contract",
+  "trigger": "Comparing interned handles created by separate interner instances collides on identical numeric IDs.",
+  "guard_missing": "Missing interner identity tag in handle equality and hashing.",
+  "root_cause": "Interned handle equality only compares numeric IDs without an interner identity, colliding across separate interner instances.",
+  "example": "Deriving `PartialEq` on a handle wrapping only a `u32` index across multiple interners.",
+  "fix_example": "Include an interner identity tag alongside the numeric ID in handle equality and hashing.",
+  "trap": "Not a bug when a single global interner is used for the entire process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aleo-labs-protocol/leo",
+    "pr_number": 29570,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mohammadfawaz (GPL-3.0); verbatim comment not stored. Source: https://github.com/aleo-labs-protocol/leo/pull/29570#discussion_r3646407386 at crates/ast/src/types/type_.rs:113.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-config-dtype-compared-without-string-normalization",
+  "bank": "production",
+  "language": "Python",
+  "class": "config-dtype-compared-without-string-normalization",
+  "category": "api-contract",
+  "trigger": "Deserialized config dtype string compared directly against framework dtype objects.",
+  "guard_missing": "Normalize string dtype names to framework dtype objects before comparison.",
+  "root_cause": "Comparing deserialized config dtype directly against framework dtype objects fails when stored as string.",
+  "example": "Loader checks config.torch_dtype in (torch.float16, torch.bfloat16) when config stores strings.",
+  "fix_example": "Normalize string dtype names to framework dtype objects before comparing against supported dtypes.",
+  "trap": "Config loader guarantees dtype is already parsed into objects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oobabooga/textgen",
+    "pr_number": 7452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/oobabooga/textgen/pull/7452#discussion_r3030997863 at modules/transformers_loader.py:131.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

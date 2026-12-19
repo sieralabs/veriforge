@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raf-callback-stalls-in-background-tab",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "raf-callback-stalls-in-background-tab",
+  "category": "ui-state",
+  "trigger": "Deferring navigation and guard reset into requestAnimationFrame when the tab may be backgrounded.",
+  "guard_missing": "No non-rendering timer fallback like setTimeout when frames pause.",
+  "root_cause": "Deferring guard reset and navigation into requestAnimationFrame stalls permanently if the tab is backgrounded.",
+  "example": "A one-shot guard set before requestAnimationFrame stays true if the tab becomes hidden.",
+  "fix_example": "Use setTimeout(0) instead of requestAnimationFrame so cleanup and navigation run in background tabs.",
+  "trap": "Not a bug when the callback only updates visual state while visible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "scriptscat/scriptcat",
+    "pr_number": 1594,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/scriptscat/scriptcat/pull/1594#discussion_r3638559912 at src/pages/install/useInstallData.ts:142.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

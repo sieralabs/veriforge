@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-authz-check-uses-creator-not-actor",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "authz-check-uses-creator-not-actor",
+  "category": "security",
+  "trigger": "Authorization check validates target access against resource creator instead of acting user.",
+  "guard_missing": "Use authenticated acting principal ID when checking target resource permissions.",
+  "root_cause": "Target collection authorization checks ownership against resource creator ID instead of authenticated acting user ID.",
+  "example": "Moving shared item checks `collection.userId == item.creatorId` instead of `req.user.id`.",
+  "fix_example": "Query collection ownership and share records using `req.user.id` instead of `ownerUserId`.",
+  "trap": "Only the resource creator is ever permitted to perform the action.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZimengXiong/ExcaliDash",
+    "pr_number": 225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/ZimengXiong/ExcaliDash/pull/225#discussion_r3662571585 at backend/src/routes/dashboard/drawingCreateUpdateRoutes.ts:245.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

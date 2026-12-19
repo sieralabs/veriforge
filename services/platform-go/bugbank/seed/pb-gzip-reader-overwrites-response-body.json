@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-gzip-reader-overwrites-response-body",
+  "bank": "production",
+  "language": "Go",
+  "class": "gzip-reader-overwrites-response-body",
+  "category": "resource-lifecycle",
+  "trigger": "gzip.NewReader overwrites resp.Body and ignores errors, leaking underlying body",
+  "guard_missing": "Separate reader variable, deferred gzipReader.Close(), and error return",
+  "root_cause": "Overwriting resp.Body with gzip.NewReader leaves gzReader unclosed because defer closes the original response body.",
+  "example": "Assigning gzip.NewReader(resp.Body) back to resp.Body skips closing the original body",
+  "fix_example": "Keep resp.Body separate, defer gzReader.Close(), and read from gzReader or wrap both in a ReadCloser.",
+  "trap": "Custom wrapper closes both the decompressor and the underlying ReadCloser.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Jguer/yay",
+    "pr_number": 2710,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by textfuel (GPL-3.0); verbatim comment not stored. Source: https://github.com/Jguer/yay/pull/2710#discussion_r2558532278 at cmd.go:450.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

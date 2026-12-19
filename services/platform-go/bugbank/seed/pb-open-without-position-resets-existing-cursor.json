@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-open-without-position-resets-existing-cursor",
+  "bank": "production",
+  "language": "Go",
+  "class": "open-without-position-resets-existing-cursor",
+  "category": "ui-state",
+  "trigger": "An open-at-location helper unconditionally moves the cursor to (0, 0) when no line is given.",
+  "guard_missing": "Only call SetCursor when a target line was explicitly provided.",
+  "root_cause": "Opening an already-open file without a line number unconditionally resets the cursor to (0, 0).",
+  "example": "Clicking a plain file link jumps an already-open document cursor back to 1:1.",
+  "fix_example": "Only call SetCursor when an explicit target line was provided.",
+  "trap": "When opening a brand-new buffer that has no prior cursor position.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unstablebuild/rune",
+    "pr_number": 223,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ernestrc (GPL-3.0); verbatim comment not stored. Source: https://github.com/unstablebuild/rune/pull/223#discussion_r4544642758 at internal/ide/workspace_handler.go:5246.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

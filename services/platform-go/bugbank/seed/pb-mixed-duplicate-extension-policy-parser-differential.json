@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mixed-duplicate-extension-policy-parser-differential",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mixed-duplicate-extension-policy-parser-differential",
+  "category": "security",
+  "trigger": "Proxy applies first-wins and last-wins to extensions while forwarding raw bytes.",
+  "guard_missing": "Track seen extensions independently and reject duplicates before forwarding.",
+  "root_cause": "First-wins SNI and last-wins ALPN with raw forwarding cause routing differentials.",
+  "example": "Keeping first SNI and last ALPN creates a backend routing differential.",
+  "fix_example": "Track seen_sni and seen_alpn independently; reject duplicate routing extensions before forwarding.",
+  "trap": "Proxy re-serializes canonicalized extensions instead of forwarding original bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sozu-proxy/sozu",
+    "pr_number": 1290,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FlorentinDUBOIS (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sozu-proxy/sozu/pull/1290#discussion_r3569126146 at lib/src/protocol/tcp_preread/parser.rs:319.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

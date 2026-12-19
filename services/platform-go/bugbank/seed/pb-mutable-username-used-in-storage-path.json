@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutable-username-used-in-storage-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "mutable-username-used-in-storage-path",
+  "category": "data-integrity",
+  "trigger": "Persistent file or media storage paths are keyed by a mutable username.",
+  "guard_missing": "Missing use of an immutable user identifier such as user ID.",
+  "root_cause": "Keying persistent media directory paths on mutable usernames orphans stored files whenever a user renames their account.",
+  "example": "User uploads are saved under a username directory, breaking all links when the user renames.",
+  "fix_example": "Key persistent media storage paths on an immutable identifier such as the user ID instead of username.",
+  "trap": "When usernames are strictly immutable or paths are migrated atomically on rename.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "writefreely/writefreely",
+    "pr_number": 734,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thebaer (AGPL-3.0); verbatim comment not stored. Source: https://github.com/writefreely/writefreely/pull/734#discussion_r1320021069 at pad.go:404.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

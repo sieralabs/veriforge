@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-saturating-sub-masks-capacity-underflow",
+  "bank": "production",
+  "language": "Rust",
+  "class": "saturating-sub-masks-capacity-underflow",
+  "category": "api-contract",
+  "trigger": "Remaining capacity uses saturating_sub for a mandatory item emitted outside the allocator.",
+  "guard_missing": "Checking remaining capacity covers the reservation and returning an underflow error.",
+  "root_cause": "saturating_sub clamps capacity to zero, masking underflow when a mandatory item is emitted.",
+  "example": "allotted.saturating_sub(marker_bytes) clamps to zero; prepending marker exceeds block limit.",
+  "fix_example": "if allotted < reserved { return Err(CapacityError); } allotted -= reserved;",
+  "trap": "Safe when zero remaining capacity prevents emitting the reserved item.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "namada-net/namada",
+    "pr_number": 5045,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/namada-net/namada/pull/5045#discussion_r4014663547 at crates/node/src/shell/block_alloc.rs:172.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subset-readiness-check-ignores-extra-entries",
+  "bank": "production",
+  "language": "Go",
+  "class": "subset-readiness-check-ignores-extra-entries",
+  "category": "security",
+  "trigger": "A readiness check verifies only subset membership by email instead of exact roster.",
+  "guard_missing": "No exact-set comparison or credential identity check detects extra or rekeyed users.",
+  "root_cause": "Readiness checks only subset membership by email, accepting extra revoked users and undetected credential rotations.",
+  "example": "A stale process with an extra revoked user or rotated credential passes readiness.",
+  "fix_example": "Validate the exact expected user roster and verify credential identity against the launched process.",
+  "trap": "When the control API only exposes a partial view by design.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7497,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7497#discussion_r4873791069 at internal/xray/readiness.go:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

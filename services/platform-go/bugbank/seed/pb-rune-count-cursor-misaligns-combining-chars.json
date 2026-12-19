@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rune-count-cursor-misaligns-combining-chars",
+  "bank": "production",
+  "language": "Go",
+  "class": "rune-count-cursor-misaligns-combining-chars",
+  "category": "ui-state",
+  "trigger": "Computing terminal cursor offset with rune count misaligns on zero-width combining characters.",
+  "guard_missing": "Derive cursor offset from rendered buffer cell width rather than UTF-8 rune count.",
+  "root_cause": "Cursor offset uses utf8.RuneCountInString instead of buffer cell width, misaligning combining characters.",
+  "example": "Recalling text with a combining accent places the cursor one cell past the character.",
+  "fix_example": "Compute cursorOffset from the buffer's cell count after writing text rather than counting runes.",
+  "trap": "Not a bug when the target buffer indexes by Unicode code points.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "unstablebuild/rune",
+    "pr_number": 237,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ernestrc (GPL-3.0); verbatim comment not stored. Source: https://github.com/unstablebuild/rune/pull/237#discussion_r4777527918 at internal/handler/less.go:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

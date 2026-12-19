@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-randint-bounds-and-count",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-randint-bounds-and-count",
+  "category": "api-contract",
+  "trigger": "Handler passes unvalidated user integers directly to random.randint and range.",
+  "guard_missing": "No lower bound check on sides or upper bound check on count.",
+  "root_cause": "Passing unvalidated user integers to randint and range causes ValueError or excessive memory allocation.",
+  "example": "roll_dice(sides=0) raises ValueError; count=100000000 allocates massive list.",
+  "fix_example": "Validate minimum sides, minimum count, and reasonable upper bound before generating rolls.",
+  "trap": "Callers enforce schema minimum and maximum bounds before invoking function.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oobabooga/textgen",
+    "pr_number": 7425,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/oobabooga/textgen/pull/7425#discussion_r2928663066 at user_data/tools/roll_dice.py:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exponent-cap-allows-bigint-dos",
+  "bank": "production",
+  "language": "Python",
+  "class": "exponent-cap-allows-bigint-dos",
+  "category": "security",
+  "trigger": "Untrusted expression raises a large base to a capped exponent or chains multiplications",
+  "guard_missing": "Evaluator caps exponent only without bounding base magnitude, result size, or AST depth",
+  "root_cause": "Capping only the exponent allows large bases or chained multiplications to allocate huge big-ints, causing CPU/memory DoS.",
+  "example": "Safe math evaluator allows 999999999**10000 because exponent <= 10000, causing CPU/memory DoS",
+  "fix_example": "Bound expression length, AST node count, and operand or result magnitude before evaluating.",
+  "trap": "Not a bug when inputs are trusted or arithmetic uses bounded-precision floats.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oobabooga/textgen",
+    "pr_number": 7425,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/oobabooga/textgen/pull/7425#discussion_r2940048153 at user_data/tools/calculate.py:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-internal-grpc-dial-omits-no-proxy",
+  "bank": "production",
+  "language": "Go",
+  "class": "internal-grpc-dial-omits-no-proxy",
+  "category": "security",
+  "trigger": "Internal gRPC client dials non-loopback local listen address while HTTPS_PROXY is configured",
+  "guard_missing": "No grpc.WithNoProxy() option to bypass proxy for self-connections",
+  "root_cause": "Internal gRPC dialer uses a non-loopback address without disabling proxy routing for self-connections.",
+  "example": "Dialing 10.0.0.5 without WithNoProxy routes internal gateway traffic through HTTPS_PROXY",
+  "fix_example": "Pass grpc.WithNoProxy() when dialing internal self-connections.",
+  "trap": "Proxy bypass is guaranteed by NO_PROXY or loopback-only binding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zitadel/zitadel",
+    "pr_number": 13213,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/zitadel/zitadel/pull/13213#discussion_r4759873249 at internal/api/grpc/server/gateway.go:189.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-default-falls-back-to-old",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-default-falls-back-to-old",
+  "category": "data-integrity",
+  "trigger": "Nullish coalescing falls back to stored metadata when the new type has undefined defaults.",
+  "guard_missing": "Explicitly clear stored metadata when switching to a type that defines no metadata.",
+  "root_cause": "Nullish coalescing falls back to stored metadata when switching to a type with undefined defaults.",
+  "example": "Switching a text field to a metadata-free signature type retains old text metadata and fails validation.",
+  "fix_example": "Explicitly clear stored metadata when switching to a field type that defines no metadata.",
+  "trap": "Every valid type defines a non-null default metadata object in the lookup table.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "documenso/documenso",
+    "pr_number": 3431,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sviat-barbutsa (AGPL-3.0); verbatim comment not stored. Source: https://github.com/documenso/documenso/pull/3431#discussion_r4277686830 at packages/lib/server-only/field/update-envelope-fields.ts:104. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/RSSNext/Folo/pull/4964#discussion_r3068032694 at apps/desktop/layer/renderer/src/modules/settings/tabs/ai/byok/ByokProviderModalContent.tsx:72.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

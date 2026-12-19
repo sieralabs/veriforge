@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-numeric-regex-passes-overflowing-int",
+  "bank": "production",
+  "language": "Go",
+  "class": "numeric-regex-passes-overflowing-int",
+  "category": "api-contract",
+  "trigger": "Regex numeric rule accepts overflowing digits, and downstream Atoi errors are ignored.",
+  "guard_missing": "Reject integer parsing errors in validation instead of defaulting to MaxInt.",
+  "root_cause": "Regex accepts overflowing digits, and err == nil skips bounds checks when Atoi overflows.",
+  "example": "limit=9999999999999999999999999999999999999999 passes regex, defaults to MaxInt, and panics during slice preallocation.",
+  "fix_example": "Reject strconv.Atoi errors explicitly in validation before checking numeric range bounds.",
+  "trap": "Not a bug when the validator parses the integer and rejects overflow errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NdoleStudio/httpsms",
+    "pr_number": 990,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/NdoleStudio/httpsms/pull/990#discussion_r4906268764 at api/pkg/validators/message_handler_validator.go:391.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

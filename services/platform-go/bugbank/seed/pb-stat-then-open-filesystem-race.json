@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-then-open-filesystem-race",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-then-open-filesystem-race",
+  "category": "security",
+  "trigger": "A file is checked with stat before a blocking open call.",
+  "guard_missing": "No non-blocking open or pre-open check prevents blocking on a swapped special file.",
+  "root_cause": "Checking with stat before a blocking open allows a swapped FIFO to hang before fstat runs.",
+  "example": "os.Stat sees a regular file, then open blocks on a swapped FIFO before fstat.",
+  "fix_example": "Open the file with O_NONBLOCK and validate file type and size via fstat on the open descriptor.",
+  "trap": "When the path is opened with O_NONBLOCK before fstat.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "MHSanaei/3x-ui",
+    "pr_number": 7450,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by HamedSanaei (GPL-3.0); verbatim comment not stored. Source: https://github.com/MHSanaei/3x-ui/pull/7450#discussion_r4836137606 at internal/xray/build_cost.go:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

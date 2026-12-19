@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-request-handler-mutates-global-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "request-handler-mutates-global-config",
+  "category": "concurrency",
+  "trigger": "A per-request handler writes request-derived state into a shared global configuration struct.",
+  "guard_missing": "Missing per-request state isolation or synchronization around writes to shared configuration.",
+  "root_cause": "Writing request-derived metadata into a shared global config causes data races under concurrent requests.",
+  "example": "An HTTP handler opens a database session and assigns its digest to a global config field.",
+  "fix_example": "Store digest on per-request state or guard global config writes with a mutex.",
+  "trap": "Not a bug in single-threaded CLI execution where only one request runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "future-architect/vuls",
+    "pr_number": 2600,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/future-architect/vuls/pull/2600#discussion_r3534265657 at detector/vuls2/vuls2.go:204. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/cloudreve/cloudreve/pull/3501#discussion_r3589064189 at pkg/filemanager/driver/remote/remote.go:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
