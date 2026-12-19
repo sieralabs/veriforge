@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-records-resource-after-shutdown-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "create-records-resource-after-shutdown-cleanup",
+  "category": "concurrency",
+  "trigger": "Remote resource is created unlocked and recorded in owned-set after shutdown cleanup.",
+  "guard_missing": "Check shutdown flag under lock before recording; destroy resource if stopped.",
+  "root_cause": "create calls external API unlocked, so shutdown cleanup clears map before create inserts ID.",
+  "example": "CreateSidecar finishes after stopAll clears owned, then inserts ID, leaving it orphaned.",
+  "fix_example": "Check shutdown flag under mutex before inserting into owned, and destroy resource if stopped.",
+  "trap": "Shutdown waits for all in-flight create calls before running cleanup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 593,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by michael-webster (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/593#discussion_r4050236082 at internal/watchd/provision.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

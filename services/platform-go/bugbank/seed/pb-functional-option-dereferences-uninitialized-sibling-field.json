@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-functional-option-dereferences-uninitialized-sibling-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "functional-option-dereferences-uninitialized-sibling-field",
+  "category": "api-contract",
+  "trigger": "A functional option mutates a pointer field before another option initializes it.",
+  "guard_missing": "Nil-check or lazily initialize the target struct field before dereferencing.",
+  "root_cause": "Functional option dereferences a struct pointer field before initialization, causing a nil panic.",
+  "example": "Calling WithTLSConfig before WithHTTPServer dereferences a nil server pointer at startup.",
+  "fix_example": "Check for `nil` and lazily initialize the target struct field before mutating subfields.",
+  "trap": "The constructor pre-initializes the field with a non-nil default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "palantir/go-baseapp",
+    "pr_number": 62,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bluekeyes (Apache-2.0); verbatim comment not stored. Source: https://github.com/palantir/go-baseapp/pull/62#discussion_r704910721 at baseapp/params.go:116.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

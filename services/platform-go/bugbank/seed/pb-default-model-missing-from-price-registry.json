@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-model-missing-from-price-registry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "default-model-missing-from-price-registry",
+  "category": "api-contract",
+  "trigger": "The default model constant is updated to a name absent from the price registry.",
+  "guard_missing": "Register the new default model in the price book and alias map together.",
+  "root_cause": "Default model constant was updated to an unregistered name, causing normalization to return null.",
+  "example": "Changing default build model to an unregistered name causes normalization to return null.",
+  "fix_example": "Register the new default model in the price book and alias map, and test normalization.",
+  "trap": "The new model name is already registered in the price book.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 454,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/454#discussion_r4473794529 at packages/core/src/render-workspace-kickstart.ts:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

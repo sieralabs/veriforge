@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lazy-sigint-registration-drops-startup-signals",
+  "bank": "production",
+  "language": "Rust",
+  "class": "lazy-sigint-registration-drops-startup-signals",
+  "category": "concurrency",
+  "trigger": "A lazy signal future is polled only after startup completes, missing early interrupts.",
+  "guard_missing": "Missing eager signal handler registration before slow startup initialization.",
+  "root_cause": "Lazy signal future only registers its OS handler on first poll, missing interrupts sent during startup.",
+  "example": "Polling tokio::signal::ctrl_c() after binding a listener drops Ctrl-C sent to PID 1 during startup.",
+  "fix_example": "Register SIGINT handler eagerly alongside SIGTERM before slow startup initialization begins.",
+  "trap": "Processes where default OS SIGINT termination during startup is desired.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "radiosilence/fastmail-cli",
+    "pr_number": 96,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by radiosilence (MIT); verbatim comment not stored. Source: https://github.com/radiosilence/fastmail-cli/pull/96#discussion_r4431269770 at src/mcp/mod.rs:695.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

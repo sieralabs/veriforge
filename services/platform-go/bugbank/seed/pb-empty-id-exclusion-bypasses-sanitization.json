@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-id-exclusion-bypasses-sanitization",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-id-exclusion-bypasses-sanitization",
+  "category": "api-contract",
+  "trigger": "Invalid empty-ID items are excluded from a lookup map, and empty map skips sanitization.",
+  "guard_missing": "Track whether any tool-call blocks existed before filtering out empty IDs.",
+  "root_cause": "Excluding empty IDs from the call map makes messages with only empty-ID calls bypass sanitization.",
+  "example": "An assistant message with only empty-ID tool calls yields an empty map and passes unsanitized.",
+  "fix_example": "Track whether any tool-call blocks existed before filtering empty IDs so invalid blocks are stripped.",
+  "trap": "Empty-ID tool calls are rejected at ingestion before reaching message sanitization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 997,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/997#discussion_r3767285946 at internal/memory/lcm/assembler.go:510.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

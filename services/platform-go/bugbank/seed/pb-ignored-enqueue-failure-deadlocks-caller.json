@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-enqueue-failure-deadlocks-caller",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-enqueue-failure-deadlocks-caller",
+  "category": "concurrency",
+  "trigger": "Synchronous wrapper ignores false return from queue dispatch and returns.",
+  "guard_missing": "Panic or return error when enqueueing fails on inactive queue.",
+  "root_cause": "Wrapper ignores false enqueue return, dropping thunks that callers block waiting to complete.",
+  "example": "Caller blocks on channel signaled by a thunk that was silently dropped.",
+  "fix_example": "Check boolean enqueue result and panic or return error when queue is inactive.",
+  "trap": "Fire-and-forget callers never wait for enqueued thunk completion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wirenboard/wb-rules",
+    "pr_number": 201,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/wirenboard/wb-rules/pull/201#discussion_r3506381483 at wbrules/engine.go:1065.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

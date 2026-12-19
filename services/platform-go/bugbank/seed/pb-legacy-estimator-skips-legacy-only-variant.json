@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-legacy-estimator-skips-legacy-only-variant",
+  "bank": "production",
+  "language": "Rust",
+  "class": "legacy-estimator-skips-legacy-only-variant",
+  "category": "api-contract",
+  "trigger": "Legacy size or fee estimator calls a split-format helper that omits legacy-only variants.",
+  "guard_missing": "Handle legacy-only variants explicitly in the legacy measurement path instead of split helpers.",
+  "root_cause": "Legacy estimator calls a split-form helper omitting legacy-only variants, leaving proof lengths empty.",
+  "example": "Legacy archive estimator calls split-form matcher, leaving V0 claim proof lengths empty.",
+  "fix_example": "Handle legacy-only variants explicitly in the legacy measurement path instead of calling split helpers.",
+  "trap": "All legacy-supported variants have split-form representations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dashpay/platform",
+    "pr_number": 7175,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thepastaclaw (MIT); verbatim comment not stored. Source: https://github.com/dashpay/platform/pull/7175#discussion_r4986314406 at packages/rs-dpp/src/state_transition/state_transitions/document/batch_transition/state_transition_estimated_fee_validation.rs:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-below-retry-backoff-disables-retry",
+  "bank": "production",
+  "language": "Go",
+  "class": "timeout-below-retry-backoff-disables-retry",
+  "category": "error-handling",
+  "trigger": "An operation timeout is shrunk below the retry backoff delay, preventing retries.",
+  "guard_missing": "Missing timeout budget large enough to accommodate at least one retry backoff.",
+  "root_cause": "Shrinking operation timeout below retry backoff delay aborts the operation before any retry can execute.",
+  "example": "Setting a 1s timeout with a 1s backoff aborts before any retry during leader election.",
+  "fix_example": "Keep failure requeue with backoff and set timeout larger than retry backoff plus leader election duration.",
+  "trap": "Fail-fast paths where retries are intentionally disabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pingcap/ticdc",
+    "pr_number": 7101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 3AceShowHand (Apache-2.0); verbatim comment not stored. Source: https://github.com/pingcap/ticdc/pull/7101#discussion_r4960029205 at coordinator/gccleaner/cleaner.go:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

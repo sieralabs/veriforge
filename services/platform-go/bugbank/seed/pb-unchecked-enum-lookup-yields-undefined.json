@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-enum-lookup-yields-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unchecked-enum-lookup-yields-undefined",
+  "category": "api-contract",
+  "trigger": "Indexing a TypeScript enum with an unvalidated string key from persisted or external settings.",
+  "guard_missing": "Fallback default when the enum lookup evaluates to undefined.",
+  "root_cause": "Indexing a TypeScript enum with an unvalidated persisted string returns `undefined` at runtime when missing.",
+  "example": "Reading a stale string key from saved config into a reverse-mapped enum passes undefined.",
+  "fix_example": "Fall back to a default enum member when the bracket lookup evaluates to `undefined`.",
+  "trap": "Not a bug when the input key is already validated against the enum schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/powerbi-visuals-gantt",
+    "pr_number": 547,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/powerbi-visuals-gantt/pull/547#discussion_r3377976162 at src/gantt.ts:1854.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

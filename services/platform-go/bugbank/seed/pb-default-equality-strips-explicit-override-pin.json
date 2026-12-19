@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-default-equality-strips-explicit-override-pin",
+  "bank": "production",
+  "language": "Go",
+  "class": "default-equality-strips-explicit-override-pin",
+  "category": "data-integrity",
+  "trigger": "Sparse override persistence drops fields matching current builtin default.",
+  "guard_missing": "Track explicit field ownership instead of diffing against mutable defaults.",
+  "root_cause": "Dropping fields matching current defaults loses explicit pins when defaults later change.",
+  "example": "Admin pins version matching today's default; later default upgrade loses the pin.",
+  "fix_example": "Track explicit changed and reset field names instead of diffing mutable defaults.",
+  "trap": "Users explicitly click reset to inherit defaults instead of submitting matching values.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 964,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/964#discussion_r3743522974 at internal/manifestplugins/override.go:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

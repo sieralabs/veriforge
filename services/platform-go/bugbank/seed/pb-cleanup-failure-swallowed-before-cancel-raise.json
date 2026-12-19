@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-failure-swallowed-before-cancel-raise",
+  "bank": "production",
+  "language": "Python",
+  "class": "cleanup-failure-swallowed-before-cancel-raise",
+  "category": "error-handling",
+  "trigger": "State persistence fails during cancellation cleanup and only logs a warning",
+  "guard_missing": "Cleanup failure is not propagated or retried before raising cancellation",
+  "root_cause": "Swallowing a state-snapshot fetch error with a warning before raising cancellation persists stale session state.",
+  "example": "Swallowing a snapshot fetch error before raising cancel persists stale session state",
+  "fix_example": "Retry the snapshot fetch or propagate its failure instead of swallowing it before raising the cancellation exception.",
+  "trap": "Partial state loss on cancellation is acceptable",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-python",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by helloopenworld (NOASSERTION); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-python/pull/392#discussion_r4909494209 at trpc_agent_sdk/plugins/dsh/_agent.py:196.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-error-skips-body-close",
+  "bank": "production",
+  "language": "Go",
+  "class": "drain-error-skips-body-close",
+  "category": "resource-lifecycle",
+  "trigger": "HTTP response body drain returns early on copy error without closing the body.",
+  "guard_missing": "Close the response body in a defer or on the drain error path.",
+  "root_cause": "Returning early when io.Copy fails skips Body.Close(), leaking the underlying HTTP response body and connection.",
+  "example": "DiscardBody returns an io.Copy error before calling Body.Close, leaking the underlying network connection.",
+  "fix_example": "Defer Body.Close() before draining or close the body on the drain error path before returning.",
+  "trap": "Not a bug when Body.Close is deferred before draining the response body.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "allegro/akubra",
+    "pr_number": 92,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wookie41 (Apache-2.0); verbatim comment not stored. Source: https://github.com/allegro/akubra/pull/92#discussion_r200266635 at storages/backend/backend.go:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

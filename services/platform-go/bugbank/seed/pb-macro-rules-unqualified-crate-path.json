@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-macro-rules-unqualified-crate-path",
+  "bank": "production",
+  "language": "Rust",
+  "class": "macro-rules-unqualified-crate-path",
+  "category": "api-contract",
+  "trigger": "An exported Rust macro invokes a crate-local helper function without a $crate:: path prefix.",
+  "guard_missing": "Qualify all crate-local items inside macro_rules! definitions with $crate::.",
+  "root_cause": "Exported macro_rules! references crate-local items without $crate::, breaking compilation in downstream crates.",
+  "example": "A #[macro_export] macro calls helper() directly, failing to compile in downstream crates lacking that import.",
+  "fix_example": "Prefix crate-local function calls inside exported macro_rules! with $crate::.",
+  "trap": "The macro is crate-private and only invoked where the helper is already in scope.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CharlyCst/miralis",
+    "pr_number": 372,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CharlyCst (MIT); verbatim comment not stored. Source: https://github.com/CharlyCst/miralis/pull/372#discussion_r1905308807 at crates/tracing/src/lib.rs:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

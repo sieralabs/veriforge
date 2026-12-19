@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-type-meet-narrows-empty-lookup-result",
+  "bank": "production",
+  "language": "Rust",
+  "class": "type-meet-narrows-empty-lookup-result",
+  "category": "api-contract",
+  "trigger": "Intersecting aggregate result type with lookup narrows type even when lookup matches nothing.",
+  "guard_missing": "Use type meet only to reject incompatible reads while retaining original aggregate type.",
+  "root_cause": "bind_aggregate_vars stores meet of held and filled, narrowing aggregate type via zero-row lookup.",
+  "example": "Min aggregate over number narrows to UserId via zero-count lookup, bypassing explicit cast.",
+  "fix_example": "Use meet only to reject incompatible types, while retaining held as aggregate result type.",
+  "trap": "Lookup is guaranteed to match at least one row with that subtype.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flowlog-rs/flowlog",
+    "pr_number": 752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flowlog-rs/flowlog/pull/752#discussion_r4985439058 at flowlog-parser/src/pipeline/typecheck/subtype.rs:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

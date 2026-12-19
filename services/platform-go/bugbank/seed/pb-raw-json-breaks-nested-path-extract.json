@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-json-breaks-nested-path-extract",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-json-breaks-nested-path-extract",
+  "category": "api-contract",
+  "trigger": "Dependency upgrade changes a struct field to raw JSON bytes",
+  "guard_missing": "Field extractor does not unmarshal the raw JSON before reading nested keys",
+  "root_cause": "Upgrading dependency changes struct field to json.RawMessage, breaking reflection-based nested path extraction.",
+  "example": "Reading nested.field via reflection returns nil once parent becomes json.RawMessage",
+  "fix_example": "Replace nested path extraction with custom transform that unmarshals json.RawMessage before reading nested keys.",
+  "trap": "Field extractor natively parses json.RawMessage",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "turbot/steampipe-plugin-github",
+    "pr_number": 560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cbruno10 (Apache-2.0); verbatim comment not stored. Source: https://github.com/turbot/steampipe-plugin-github/pull/560#discussion_r3991381977 at github/table_github_package_version.go:8.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

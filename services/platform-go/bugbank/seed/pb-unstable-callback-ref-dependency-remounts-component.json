@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unstable-callback-ref-dependency-remounts-component",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unstable-callback-ref-dependency-remounts-component",
+  "category": "ui-state",
+  "trigger": "Consumer passes an inline callback ref to a component wrapping it in useCallback",
+  "guard_missing": "Callback ref dependency array includes the unstable prop directly",
+  "root_cause": "Including an unstable ref prop in useCallback dependencies recreates the callback ref, toggling container state.",
+  "example": "Putting containerRef in useCallback deps recreates the ref and remounts on every render",
+  "fix_example": "Store the latest forwarded ref in a mutable ref so useCallback keeps empty dependencies.",
+  "trap": "Consumer always passes a stable ref object or memoized callback",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ukorvl/lightweight-charts-react-components",
+    "pr_number": 399,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ukorvl/lightweight-charts-react-components/pull/399#discussion_r3474043255 at lib/src/chart/CustomChart.tsx:44. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ukorvl/lightweight-charts-react-components/pull/399#discussion_r3474043211 at lib/src/chart/OptionsChart.tsx:28. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ukorvl/lightweight-charts-react-components/pull/399#discussion_r3474043174 at lib/src/chart/ChartWrapper.tsx:24. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ukorvl/lightweight-charts-react-components/pull/399#discussion_r3474043237 at lib/src/chart/YieldCurveChart.tsx:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

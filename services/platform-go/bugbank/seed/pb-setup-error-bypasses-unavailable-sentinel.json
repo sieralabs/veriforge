@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-setup-error-bypasses-unavailable-sentinel",
+  "bank": "production",
+  "language": "Go",
+  "class": "setup-error-bypasses-unavailable-sentinel",
+  "category": "error-handling",
+  "trigger": "Best-effort client returns path-resolution error bare instead of wrapping as unavailable.",
+  "guard_missing": "Wrap setup or path-lookup errors with unavailable sentinel before returning.",
+  "root_cause": "SocketPath() failure returns bare error instead of wrapping ErrDaemonUnavailable, surfacing as fatal.",
+  "example": "Connect wraps ErrUnavailable, but SocketPath failure returns bare and surfaces as fatal.",
+  "fix_example": "if err != nil { return nil, fmt.Errorf(\"%w: %w\", ErrUnavailable, err) }",
+  "trap": "Callers expect setup failures to abort rather than degrade gracefully.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by michael-webster (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/580#discussion_r4050128265 at internal/watchd/client.go:298.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

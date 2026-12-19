@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-name-coalesce-masks-error-code",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-name-coalesce-masks-error-code",
+  "category": "error-handling",
+  "trigger": "Logging e?.name ?? e?.code always evaluates to e.name because Error.name is a truthy string.",
+  "guard_missing": "Check e?.code before e?.name, or log both properties together.",
+  "root_cause": "e?.name ?? e?.code evaluates e.name first; standard Error objects have truthy name 'Error', hiding e.code.",
+  "example": "A socket ETIMEDOUT error has name 'Error', so nullish coalescing logs 'Error' and hides 'ETIMEDOUT'.",
+  "fix_example": "Log e?.code ?? e?.name or both properties together, and include the error stack.",
+  "trap": "Not a bug when custom error objects intentionally omit the name property.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-category-api",
+    "pr_number": 3522,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Simone319 (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-category-api/pull/3522#discussion_r3803421510 at packages/amplify-e2e-tests/src/cleanup-e2e-resources.ts:206.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

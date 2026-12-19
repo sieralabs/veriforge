@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-decode-ignores-payload-timestamp",
+  "bank": "production",
+  "language": "Go",
+  "class": "decode-ignores-payload-timestamp",
+  "category": "data-integrity",
+  "trigger": "A codec decodes a payload timestamp while setting the event timestamp to now.",
+  "guard_missing": "Hydrate the canonical event timestamp from payload and sync edits back on encode.",
+  "root_cause": "Decode leaves @timestamp in Fields and sets canonical Timestamp to now, losing edits on Encode.",
+  "example": "Decoder sets Event.Timestamp to time.Now(), leaving @timestamp in Fields unsynchronized on encode.",
+  "fix_example": "Hydrate canonical Timestamp from @timestamp on decode and sync edits back into the encoded document.",
+  "trap": "Not a bug when the wire format lacks timestamps and ingestion time is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infinilabs/framework",
+    "pr_number": 443,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/infinilabs/framework/pull/443#discussion_r4576692123 at core/pipeline/codec_document.go:38.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

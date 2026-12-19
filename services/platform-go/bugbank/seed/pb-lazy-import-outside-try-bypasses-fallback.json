@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lazy-import-outside-try-bypasses-fallback",
+  "bank": "production",
+  "language": "Python",
+  "class": "lazy-import-outside-try-bypasses-fallback",
+  "category": "error-handling",
+  "trigger": "Lazy import of an optional module fails with ImportError outside try block.",
+  "guard_missing": "Missing try-except coverage around lazy import statements.",
+  "root_cause": "Moving lazy imports outside try block causes ImportError to bypass non-fatal fallback handling and crash.",
+  "example": "Moving a lazy import above the try block crashes startup on missing dependency.",
+  "fix_example": "Keep lazy import statements inside the try block so ImportError is handled by fallback.",
+  "trap": "Required core dependencies that should fail fast at startup if missing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AD-SDL/MADSci",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/AD-SDL/MADSci/pull/233#discussion_r2892881163 at src/madsci_common/madsci/common/manager_base.py:288. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/AD-SDL/MADSci/pull/233#discussion_r2892881197 at src/madsci_node_module/madsci/node_module/abstract_node_module.py:215.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

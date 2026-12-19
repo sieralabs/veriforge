@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonblocking-channel-send-drops-partial-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonblocking-channel-send-drops-partial-state",
+  "category": "concurrency",
+  "trigger": "Producer sends partial per-tick state over a 1-buffered channel using non-blocking select.",
+  "guard_missing": "Drain and merge the pending buffered map before sending the new state.",
+  "root_cause": "Non-blocking send to 1-buffered channel drops newest partial state map when previous tick is unread.",
+  "example": "Goroutine drops newest keyspace refresh map when consumer has not drained previous tick.",
+  "fix_example": "Drain and merge pending buffered map with new state, or store under mutex with signal channel.",
+  "trap": "When each message is a full state snapshot superseding any older buffered value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pingcap/ticdc",
+    "pr_number": 7101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 3AceShowHand (Apache-2.0); verbatim comment not stored. Source: https://github.com/pingcap/ticdc/pull/7101#discussion_r4960029221 at coordinator/coordinator.go:276.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-frame-rate-calculation-ignores-fps-base",
+  "bank": "production",
+  "language": "Python",
+  "class": "frame-rate-calculation-ignores-fps-base",
+  "category": "api-contract",
+  "trigger": "Effective frame rate is read from fps without dividing by fps_base",
+  "guard_missing": "The fps_base denominator is omitted when computing the true frame rate",
+  "root_cause": "Reading render.fps without dividing by render.fps_base miscalculates effective frame rate for fractional rates.",
+  "example": "Reading render.fps directly treats 24 with fps_base=2 as 24 fps instead of 12",
+  "fix_example": "Divide fps by fps_base when computing the effective frame rate.",
+  "trap": "fps_base is always 1 in the target environment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skybrush-io/studio-blender",
+    "pr_number": 91,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ntamas (GPL-3.0); verbatim comment not stored. Source: https://github.com/skybrush-io/studio-blender/pull/91#discussion_r4354826845 at src/modules/sbstudio/plugin/tasks/light_effects/session.py:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

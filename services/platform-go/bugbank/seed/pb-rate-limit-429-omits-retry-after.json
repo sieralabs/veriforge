@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rate-limit-429-omits-retry-after",
+  "bank": "production",
+  "language": "Python",
+  "class": "rate-limit-429-omits-retry-after",
+  "category": "api-contract",
+  "trigger": "Returning HTTP 429 without Retry-After header triggers client fallback to long lockout message.",
+  "guard_missing": "Include Retry-After header with remaining window seconds on 429 rate-limit responses.",
+  "root_cause": "Rate-limited 429 response omits Retry-After header, causing clients to fall back to 15-minute lockout message.",
+  "example": "60-second IP throttle returns 429 without Retry-After, causing UI to show 15-minute lockout.",
+  "fix_example": "Set Retry-After to remaining window seconds on 429 responses while keeping fallback for per-link lockouts.",
+  "trap": "Client does not fall back to a longer default lockout duration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "frappe/suite",
+    "pr_number": 1388,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BreadGenie (AGPL-3.0); verbatim comment not stored. Source: https://github.com/frappe/suite/pull/1388#discussion_r4738931998 at suite/drive/http/routes.py:916.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

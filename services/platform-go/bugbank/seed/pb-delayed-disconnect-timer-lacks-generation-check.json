@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-delayed-disconnect-timer-lacks-generation-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "delayed-disconnect-timer-lacks-generation-check",
+  "category": "concurrency",
+  "trigger": "Client disconnects and reconnects before the delayed cleanup timer fires",
+  "guard_missing": "Timer callback does not verify a connection generation counter before cancelling",
+  "root_cause": "A delayed disconnect cleanup task cancels the session without checking if the client reconnected during the timeout window.",
+  "example": "Spawning a 10s cancel task on disconnect can cancel a newly reconnected session",
+  "fix_example": "Increment a connection generation counter on connect and skip cancellation in the timer if the generation changed.",
+  "trap": "Session is single-use and cannot be reconnected",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tidewave-ai/tidewave_app",
+    "pr_number": 41,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by josevalim (Apache-2.0); verbatim comment not stored. Source: https://github.com/tidewave-ai/tidewave_app/pull/41#discussion_r2499003471 at tidewave-core/src/acp_proxy.rs:627.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

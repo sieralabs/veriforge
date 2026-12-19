@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-waitgroup-wait-before-error-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "waitgroup-wait-before-error-check",
+  "category": "concurrency",
+  "trigger": "Handler waits on a sibling goroutine WaitGroup before checking the primary call error.",
+  "guard_missing": "Cancellable context or returning the primary error before waiting on slow siblings.",
+  "root_cause": "Waiting on the sibling WaitGroup before checking the primary error forces failed requests to block on slow siblings.",
+  "example": "A failed ListExecutionEvents still blocks on a slow GetLatestExecutionEventSeq call.",
+  "fix_example": "Cancel the sibling context on primary error, or return the primary error without waiting for unnecessary sibling results.",
+  "trap": "Not a bug when the sibling is fast or shares a cancelled context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "orka-agents/orka",
+    "pr_number": 1891,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/orka-agents/orka/pull/1891#discussion_r4977283573 at internal/api/execution_event_handlers.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abandoned-waiter-retains-bounded-queue-slot",
+  "bank": "production",
+  "language": "Go",
+  "class": "abandoned-waiter-retains-bounded-queue-slot",
+  "category": "concurrency",
+  "trigger": "A canceled waiter is marked abandoned but stays in a bounded channel until dequeued.",
+  "guard_missing": "Remove canceled waiters immediately from a mutex-guarded queue to free capacity.",
+  "root_cause": "Canceled waiters stay in a bounded channel until dequeued, exhausting capacity while head-of-line blocks.",
+  "example": "Canceled requests fill a 32-slot channel while head-of-line blocks, rejecting new valid requests.",
+  "fix_example": "Use a mutex-guarded deque so canceled waiters are removed immediately to free queue capacity.",
+  "trap": "The queue is unbounded or head-of-line drains immediately without blocking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/962#discussion_r3746170136 at internal/agent/session/turnqueue/queue.go:141.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

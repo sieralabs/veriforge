@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeated-start-overwrites-task-handle",
+  "bank": "production",
+  "language": "Python",
+  "class": "repeated-start-overwrites-task-handle",
+  "category": "resource-lifecycle",
+  "trigger": "Calling start or listen repeatedly spawns new background tasks and overwrites tracked handle.",
+  "guard_missing": "Reuse a single background nursery or track all spawned task handles.",
+  "root_cause": "Each listen() call spawns a new nursery and overwrites tracked handle, leaking earlier tasks.",
+  "example": "Repeated listen() calls spawn new nurseries and overwrite self._nursery, leaving earlier tasks untracked.",
+  "fix_example": "Spawn one long-lived nursery guarded by a lock, or reject repeated calls.",
+  "trap": "When the method is idempotent or rejects calls after the first start.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "libp2p/py-libp2p",
+    "pr_number": 1308,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/libp2p/py-libp2p/pull/1308#discussion_r3074243492 at libp2p/transport/tcp/tcp.py:143.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

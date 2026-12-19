@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-silent-exec-error-leaves-empty-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "silent-exec-error-leaves-empty-state",
+  "category": "error-handling",
+  "trigger": "Subprocess command fails when looking up metadata and error is silently ignored",
+  "guard_missing": "No error check or warning when subprocess lookup fails before fallback",
+  "root_cause": "Ignoring the git remote lookup error leaves the URL empty and silently triggers stale fallback resolution.",
+  "example": "A failing git remote lookup leaves the URL empty and silently uses a stale fallback.",
+  "fix_example": "Check the subprocess error and either return a wrapped error or emit a warning.",
+  "trap": "Not a bug when command failure is genuinely optional and empty string is handled identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 575,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jesseworld22 (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/575#discussion_r3971692683 at internal/sidecar/rsync.go:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

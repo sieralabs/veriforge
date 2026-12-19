@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-count-prefixed-list-regex-ignores-length",
+  "bank": "production",
+  "language": "Python",
+  "class": "count-prefixed-list-regex-ignores-length",
+  "category": "api-contract",
+  "trigger": "Regex matches a count-prefixed list without verifying that the element count matches the prefix",
+  "guard_missing": "Validate that the parsed element count equals the declared prefix count",
+  "root_cause": "Regex matches any parenthesized group after an integer prefix without verifying that element count equals the prefix.",
+  "example": "A regex matching N (...) accepts 2 (1 2 3) without checking that two elements were given",
+  "fix_example": "Validate that the number of parsed elements in the sublist matches the integer count prefix.",
+  "trap": "The prefix number is not a strict element count in the grammar",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gerlero/foamlib",
+    "pr_number": 772,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gerlero (GPL-3.0); verbatim comment not stored. Source: https://github.com/gerlero/foamlib/pull/772#discussion_r3065237501 at src/foamlib/_files/_parsing/_parser.py:418.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

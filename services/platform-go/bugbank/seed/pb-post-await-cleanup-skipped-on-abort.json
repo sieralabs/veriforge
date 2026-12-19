@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-await-cleanup-skipped-on-abort",
+  "bank": "production",
+  "language": "Rust",
+  "class": "post-await-cleanup-skipped-on-abort",
+  "category": "concurrency",
+  "trigger": "An async task is aborted or returns early before reaching its post-await cleanup.",
+  "guard_missing": "A drop guard or finally block ensuring cleanup runs on cancellation.",
+  "root_cause": "Post-await cleanup is skipped when an async task is aborted or cancelled during the await.",
+  "example": "Calling registry.mark_finished(id) after step().await leaves the peer active if aborted.",
+  "fix_example": "Move cleanup into a drop guard so it executes even when the future is cancelled.",
+  "trap": "Not a bug when the task cannot be cancelled or cleanup is idempotent elsewhere.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dark-Alex-17/coyote",
+    "pr_number": 24,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dark-Alex-17/coyote/pull/24#discussion_r3983965568 at src/graph/executor.rs:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

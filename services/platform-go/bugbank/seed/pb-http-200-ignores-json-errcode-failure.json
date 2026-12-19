@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-http-200-ignores-json-errcode-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "http-200-ignores-json-errcode-failure",
+  "category": "api-contract",
+  "trigger": "A webhook API returns HTTP 200 with a non-zero errcode in the JSON response body.",
+  "guard_missing": "Decoding the JSON response body and returning an error when errcode is non-zero.",
+  "root_cause": "Checking only HTTP status treats HTTP 200 responses with a non-zero JSON errcode as successful deliveries.",
+  "example": "Checking only HTTP 200 treats rate-limit or signature rejections as delivered, skipping outbox retries.",
+  "fix_example": "Decode JSON body and return an error if resp.Errcode != 0.",
+  "trap": "When an API uses HTTP status codes exclusively for errors, checking status suffices.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 1000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/1000#discussion_r3767266869 at plugins/channels/dingtalk/dingtalk.go:407.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

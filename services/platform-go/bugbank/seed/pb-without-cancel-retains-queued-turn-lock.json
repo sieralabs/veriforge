@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-without-cancel-retains-queued-turn-lock",
+  "bank": "production",
+  "language": "Go",
+  "class": "without-cancel-retains-queued-turn-lock",
+  "category": "concurrency",
+  "trigger": "Queued operation runs a sub-step with `context.WithoutCancel` while holding a busy guard.",
+  "guard_missing": "Propagating the caller turn context to cancelable sub-operations.",
+  "root_cause": "Sub-step uses `context.WithoutCancel` while holding queue slot, retaining busy guard after cancellation.",
+  "example": "Canceled request detaches compaction with `WithoutCancel`, holding FIFO queue slot until its own timeout.",
+  "fix_example": "Propagate caller turn context to cancelable sub-operations instead of detaching with `WithoutCancel`.",
+  "trap": "Detached work runs asynchronously after releasing the queue slot and busy guard.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/962#discussion_r3743986562 at internal/agent/service.go:242.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

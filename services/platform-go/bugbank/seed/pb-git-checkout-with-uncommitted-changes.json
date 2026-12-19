@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-checkout-with-uncommitted-changes",
+  "bank": "production",
+  "language": "Python",
+  "class": "git-checkout-with-uncommitted-changes",
+  "category": "error-handling",
+  "trigger": "Running git checkout to switch branches after modifying files in the working tree.",
+  "guard_missing": "Ensure working tree is clean or stash changes before checking out target branch.",
+  "root_cause": "Running git checkout with uncommitted changes fails if the target branch has conflicting divergent changes.",
+  "example": "CLI tool edits files on main then runs git checkout target, failing on divergent changes.",
+  "fix_example": "Commit directly to the checked-out branch, or stash uncommitted changes before running git checkout.",
+  "trap": "Target branch is newly created from HEAD or has no conflicting changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flathub-infra/flatpak-external-data-checker",
+    "pr_number": 485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wjt (GPL-2.0); verbatim comment not stored. Source: https://github.com/flathub-infra/flatpak-external-data-checker/pull/485#discussion_r2431684136 at src/main.py:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unread-stream-expires-during-backlog-drain",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unread-stream-expires-during-backlog-drain",
+  "category": "resource-lifecycle",
+  "trigger": "A loop skips polling a push stream while draining multi-page backlogs.",
+  "guard_missing": "No stream drop or keepalive when skipping the wait call.",
+  "root_cause": "Skipping wait() while draining a multi-page backlog leaves the push stream unread past its read timeout.",
+  "example": "A watcher drains pages for minutes without reading the push stream, triggering a read timeout.",
+  "fix_example": "Drop the push stream whenever wait() is skipped so it is reopened fresh after draining the backlog.",
+  "trap": "When the push stream has no read timeout or is polled concurrently.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "radiosilence/fastmail-cli",
+    "pr_number": 102,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by radiosilence (MIT); verbatim comment not stored. Source: https://github.com/radiosilence/fastmail-cli/pull/102#discussion_r4431292403 at src/jmap/watch.rs:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

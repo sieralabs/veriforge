@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-validation-before-default-addition-overflows",
+  "bank": "production",
+  "language": "Go",
+  "class": "validation-before-default-addition-overflows",
+  "category": "api-contract",
+  "trigger": "Validating a resource request before adding default container or sidecar overhead",
+  "guard_missing": "Validating the combined total after all defaults are applied",
+  "root_cause": "Validating resource requests before adding default sidecar overhead allows combined totals to overflow `int64` to zero.",
+  "example": "A maximum-size CPU request passes validation, then overflows to zero when 100m default is added",
+  "fix_example": "Validate the combined resource total after all default container and sidecar requests are added.",
+  "trap": "Not a bug when defaulting runs before validation or arithmetic uses saturating types.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openshift/cluster-ingress-operator",
+    "pr_number": 1663,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bentito (Apache-2.0); verbatim comment not stored. Source: https://github.com/openshift/cluster-ingress-operator/pull/1663#discussion_r4965650772 at pkg/operator/controller/ingress/controller.go:1087.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

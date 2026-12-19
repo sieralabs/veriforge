@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-skip-serializing-if-omits-optional-key",
+  "bank": "production",
+  "language": "Rust",
+  "class": "skip-serializing-if-omits-optional-key",
+  "category": "api-contract",
+  "trigger": "Config setter serializes the struct to validate whether a dotted key exists.",
+  "guard_missing": "Optional fields with `skip_serializing_if` are omitted when `None`.",
+  "root_cause": "Round-trip key validation serializes the struct, so skip_serializing_if omits None fields and rejects setting optional keys to null.",
+  "example": "Setting an optional field to `null` fails with unknown key because serialization skipped `None`.",
+  "fix_example": "Validate the key against the schema or struct fields rather than serialized output.",
+  "trap": "Not a bug if None fields are intentionally non-configurable via that command.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "EddyXorb/fotobuch",
+    "pr_number": 130,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by EddyXorb (NOASSERTION); verbatim comment not stored. Source: https://github.com/EddyXorb/fotobuch/pull/130#discussion_r4794072584 at src/commands/config/set.rs:90.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-slice-misses-short-write-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "discarded-slice-misses-short-write-check",
+  "category": "data-integrity",
+  "trigger": "Callback writes into a reserved buffer slice and its remaining-slice return is discarded.",
+  "guard_missing": "Verify the returned remaining slice is empty so all reserved bytes were written.",
+  "root_cause": "Discarding the remaining-slice return value from a write callback leaves uninitialized bytes on short writes.",
+  "example": "Discarding the remainder slice from a serializer leaves unwritten bytes uninitialized in reserved region.",
+  "fix_example": "Check that the returned remaining slice is empty and panic or error on short writes.",
+  "trap": "The reserved region is pre-zeroed and partial writes are explicitly valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-bakery/cookie-factory",
+    "pr_number": 26,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sdroege (unknown); verbatim comment not stored. Source: https://github.com/rust-bakery/cookie-factory/pull/26#discussion_r303769317 at src/combinators/mod.rs:977.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

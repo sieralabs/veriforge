@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-double-url-escape-breaks-api-lookup",
+  "bank": "production",
+  "language": "Go",
+  "class": "double-url-escape-breaks-api-lookup",
+  "category": "api-contract",
+  "trigger": "Caller URL-escapes a parameter passed to an SDK that also escapes it",
+  "guard_missing": "No check avoids pre-escaping when the underlying client already escapes",
+  "root_cause": "Calling url.QueryEscape before an SDK that calls url.PathEscape double-encodes slashes, causing 404s on package lookups.",
+  "example": "Calling url.QueryEscape before an SDK that calls url.PathEscape double-encodes slashes",
+  "fix_example": "Pass the unescaped package name directly to the SDK when the SDK already performs path escaping.",
+  "trap": "Underlying SDK expects pre-escaped path segments",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "turbot/steampipe-plugin-github",
+    "pr_number": 572,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cbruno10 (Apache-2.0); verbatim comment not stored. Source: https://github.com/turbot/steampipe-plugin-github/pull/572#discussion_r4686001562 at github/table_github_package_version.go:7.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-network-timing-defaults",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-network-timing-defaults",
+  "category": "api-contract",
+  "trigger": "Default block lookback and block-time constants assume mainnet parameters across all networks.",
+  "guard_missing": "Derive block-time and lookback defaults per chain or require explicit network parameters.",
+  "root_cause": "Hardcoded mainnet lookbackBlocks and secondsPerBlock defaults quantize accrual to zero on fast L2s.",
+  "example": "A 64-block lookback spans 13 seconds on fast L2s, quantizing accrued interest to zero.",
+  "fix_example": "Derive block-time and lookback defaults from chain ID or require explicit network parameters.",
+  "trap": "Not a bug when targeting a single network with fixed block times.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Uniswap/sdks",
+    "pr_number": 655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dannythedawger (unknown); verbatim comment not stored. Source: https://github.com/Uniswap/sdks/pull/655#discussion_r4875272238 at sdks/margin-sdk/src/accrual.ts:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

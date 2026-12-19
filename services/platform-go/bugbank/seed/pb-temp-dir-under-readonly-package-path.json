@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-temp-dir-under-readonly-package-path",
+  "bank": "production",
+  "language": "Python",
+  "class": "temp-dir-under-readonly-package-path",
+  "category": "resource-lifecycle",
+  "trigger": "Install check creates a temporary directory relative to `__file__` inside the package.",
+  "guard_missing": "Temporary files are not placed in a user-writable OS temp directory.",
+  "root_cause": "TMP_DIR is placed under Path(__file__).parent, which is read-only in standard site-packages installs.",
+  "example": "Setting `TMP_DIR = Path(__file__).parent / \"tmp\"` fails with PermissionError in read-only site-packages.",
+  "fix_example": "Use tempfile.TemporaryDirectory() or a user-writable cache directory instead of Path(__file__).parent.",
+  "trap": "Not a bug if the script only runs in writable editable development installs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DeepLabCut/DeepLabCut-live",
+    "pr_number": 157,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DeepLabCut/DeepLabCut-live/pull/157#discussion_r2911469185 at dlclive/check_install/check_install.py:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

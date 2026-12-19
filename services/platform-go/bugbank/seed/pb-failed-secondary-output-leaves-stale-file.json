@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-secondary-output-leaves-stale-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "failed-secondary-output-leaves-stale-file",
+  "category": "data-integrity",
+  "trigger": "Secondary report generation catches an exception and skips writing while prior output exists",
+  "guard_missing": "Removing the stale secondary output file in the exception handler",
+  "root_cause": "Catching triage exception skips writing new output while leaving stale triage file from prior run.",
+  "example": "Catching RequestException during triage skips writing *.triage.csv, leaving a stale triage file beside the new report.",
+  "fix_example": "Remove any existing secondary triage output file inside the RequestException handler.",
+  "trap": "Each run writes into a fresh output directory with no prior artifacts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tiiuae/sbomnix",
+    "pr_number": 322,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by henrirosten (unknown); verbatim comment not stored. Source: https://github.com/tiiuae/sbomnix/pull/322#discussion_r4011948991 at src/vulnxscan/vulnscan.py:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

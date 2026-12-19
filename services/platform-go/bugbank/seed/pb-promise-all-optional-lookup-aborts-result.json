@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-all-optional-lookup-aborts-result",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-all-optional-lookup-aborts-result",
+  "category": "error-handling",
+  "trigger": "One optional enrichment lookup rejects with 404 or 429 after primary fetch succeeds.",
+  "guard_missing": "Handle per-item lookup errors with fallback values or use Promise.allSettled.",
+  "root_cause": "Promise.all for optional enrichment lookups aborts the already-loaded primary result on one failure.",
+  "example": "Fetching term names via unguarded Promise.all discards an already-loaded usage report on one rate-limit error.",
+  "fix_example": "Use Promise.allSettled(lookups) and fall back to default values on individual rejections.",
+  "trap": "When every enrichment lookup is strictly required and partial output is invalid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "checkly/checkly-cli",
+    "pr_number": 1542,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sorccu (Apache-2.0); verbatim comment not stored. Source: https://github.com/checkly/checkly-cli/pull/1542#discussion_r4272138309 at packages/cli/src/helpers/usage.ts:202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

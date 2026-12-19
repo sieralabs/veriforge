@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-roundtrip-erases-typed-slice",
+  "bank": "production",
+  "language": "Go",
+  "class": "json-roundtrip-erases-typed-slice",
+  "category": "api-contract",
+  "trigger": "A helper marshals and unmarshals claims via JSON, turning []string into []any.",
+  "guard_missing": "Handling []any or avoiding JSON round-trip when downstream expects []string.",
+  "root_cause": "A JSON round-trip turns []string claims into []any, causing downstream string/[]string type switches to return empty.",
+  "example": "Downstream parameter getter checks string and []string, returning empty for []any audience.",
+  "fix_example": "Handle []any in the parameter getter or preserve []string without a JSON round-trip.",
+  "trap": "Not a bug when downstream type switches already handle []any slices.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nuts-foundation/nuts-node",
+    "pr_number": 4391,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JorisHeadease (GPL-3.0); verbatim comment not stored. Source: https://github.com/nuts-foundation/nuts-node/pull/4391#discussion_r3543603991 at auth/api/iam/jar.go:187.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

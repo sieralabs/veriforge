@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-graphql-last-on-descending-returns-oldest",
+  "bank": "production",
+  "language": "Go",
+  "class": "graphql-last-on-descending-returns-oldest",
+  "category": "api-contract",
+  "trigger": "Querying last: 1 on a GraphQL connection ordered descending by creation time.",
+  "guard_missing": "Missing check of connection default sort order before choosing first versus last.",
+  "root_cause": "Querying last: 1 on a connection defaulting to CREATED_AT DESC returns the oldest item instead of the latest.",
+  "example": "Using last: 1 on a CREATED_AT DESC connection returns the oldest status update instead of latest.",
+  "fix_example": "Use first: 1 on descending-ordered connections or explicitly specify the sort direction matching first or last.",
+  "trap": "Not a bug when the connection is ordered ascending by creation time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "turbot/steampipe-plugin-github",
+    "pr_number": 548,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cbruno10 (Apache-2.0); verbatim comment not stored. Source: https://github.com/turbot/steampipe-plugin-github/pull/548#discussion_r3991385159 at github/models/project_v2.go:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

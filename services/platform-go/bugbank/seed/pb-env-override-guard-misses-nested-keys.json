@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-env-override-guard-misses-nested-keys",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "env-override-guard-misses-nested-keys",
+  "category": "data-integrity",
+  "trigger": "Config write guard checks only exact environment-managed paths, allowing nested sub-key edits.",
+  "guard_missing": "Reject writes to any descendant path under an environment-managed object.",
+  "root_cause": "Write guard checks only the exact env-managed path, allowing nested edits that save silently overwrites.",
+  "example": "Editing a nested key inside an env-managed JSON object succeeds, then save overwrites it.",
+  "fix_example": "Reject writes to any descendant path whose prefix matches an environment-managed configuration key.",
+  "trap": "Not a bug if environment-managed values are strictly scalar primitives.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zowe/zowe-cli",
+    "pr_number": 3022,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by t1m0thyj (EPL-2.0); verbatim comment not stored. Source: https://github.com/zowe/zowe-cli/pull/3022#discussion_r4675501145 at packages/imperative/src/config/src/ConfigEnvironmentVariables.ts:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

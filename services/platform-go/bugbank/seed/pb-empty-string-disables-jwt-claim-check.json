@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-disables-jwt-claim-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-string-disables-jwt-claim-check",
+  "category": "security",
+  "trigger": "Passing an empty string from an unset env var as JWT audience or issuer",
+  "guard_missing": "Rejecting empty strings alongside null and undefined before passing options to jose",
+  "root_cause": "Passing empty string from unset env var to jose jwtVerify silently skips audience or issuer validation.",
+  "example": "Passing audience: empty string to jose jwtVerify skips audience validation because jose uses truthiness.",
+  "fix_example": "Reject empty strings alongside null and undefined before passing audience or issuer to jwtVerify.",
+  "trap": "Empty string is explicitly normalized to undefined or rejected at config load time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supabase/server",
+    "pr_number": 160,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mandarini (MIT); verbatim comment not stored. Source: https://github.com/supabase/server/pull/160#discussion_r4024643378 at src/core/verify-user-jwt.ts:290.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-coincident-points-cause-interpolation-divzero-nan",
+  "bank": "production",
+  "language": "Python",
+  "class": "coincident-points-cause-interpolation-divzero-nan",
+  "category": "data-integrity",
+  "trigger": "Two nearest neighbor points have zero distance to target during linear interpolation.",
+  "guard_missing": "Return exact-match value before dividing by sum of nearest-neighbor distances.",
+  "root_cause": "Two coincident sensor points yield zero distances, causing division by zero and NaN output.",
+  "example": "Interpolation weights two closest points by distance ratio without zero check, yielding NaN.",
+  "fix_example": "Check if closest distance is zero before dividing and return the exact-match row directly.",
+  "trap": "Input coordinates are strictly distinct so at most one point has zero distance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "waltsims/k-wave-python",
+    "pr_number": 796,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/waltsims/k-wave-python/pull/796#discussion_r4649608105 at kwave/utils/interp.py:270.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

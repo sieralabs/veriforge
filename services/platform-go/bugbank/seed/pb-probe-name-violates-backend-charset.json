@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-probe-name-violates-backend-charset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "probe-name-violates-backend-charset",
+  "category": "api-contract",
+  "trigger": "Health-check probe generates a secret name containing underscores.",
+  "guard_missing": "Probe key name is not restricted to alphanumeric and hyphen characters.",
+  "root_cause": "Probe secret name uses underscores, which backends like Azure Key Vault reject as invalid characters.",
+  "example": "Using `__setup_probe_{uuid}__` fails on backends like Azure Key Vault that reject underscores.",
+  "fix_example": "let probe_key = format!(\"coyote-setup-probe-{}\", Uuid::new_v4().simple());",
+  "trap": "Not a bug if all supported backends allow underscores in resource names.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dark-Alex-17/coyote",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dark-Alex-17/coyote/pull/13#discussion_r3357741306 at src/vault/mod.rs:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

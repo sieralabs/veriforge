@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-field-decode-aborts-config-parse",
+  "bank": "production",
+  "language": "Rust",
+  "class": "optional-field-decode-aborts-config-parse",
+  "category": "api-contract",
+  "trigger": "Optional or advisory config field has unexpected shape from another client or version",
+  "guard_missing": "Catching decode error on optional field to warn and fall back to default",
+  "root_cause": "Returning a fatal decode error on an optional advisory field rejects the entire node configuration response.",
+  "example": "Returning Err on an optional field decode failure rejects the entire node config response",
+  "fix_example": "Log a warning and fall back to the default value when decoding the optional field fails.",
+  "trap": "Not a bug when the field is required to identify the chain and cannot default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lambdaclass/ethlambda",
+    "pr_number": 873,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pablodeymo (Apache-2.0); verbatim comment not stored. Source: https://github.com/lambdaclass/ethlambda/pull/873#discussion_r4723727370 at crates/validator/src/beacon_node/dto.rs:870.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

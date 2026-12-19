@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-debounce-timer-clear",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "early-return-skips-debounce-timer-clear",
+  "category": "ui-state",
+  "trigger": "An effect returns early without clearing an active debounce timer from a previous render.",
+  "guard_missing": "Clear any pending debounce timer at the start of the effect before early returns.",
+  "root_cause": "Effect returns early without clearing an active debounce timer, letting stale closure data fire later.",
+  "example": "A React hook returns early on invalid state, letting an older timer fire with stale closure data.",
+  "fix_example": "Clear any pending debounce timer at the start of the effect before early returns.",
+  "trap": "Not a bug when a separate cleanup clears the timer before early returns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lemoncode/mongo-modeler",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nasdan (MIT); verbatim comment not stored. Source: https://github.com/Lemoncode/mongo-modeler/pull/588#discussion_r3272983045 at apps/web/src/core/vscode/use-vscode-auto-save.hook.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

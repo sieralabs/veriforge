@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-css-ampersand-repeats-ancestor-selector",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nested-css-ampersand-repeats-ancestor-selector",
+  "category": "ui-state",
+  "trigger": "Nested CSS rule uses & + & which repeats the full ancestor selector chain",
+  "guard_missing": "Replace the second & with the specific child class selector",
+  "root_cause": "Nested `& + &` repeats the entire ancestor-plus-item selector, producing a non-matching descendant rule.",
+  "example": "Writing & + & inside .parent .item compiles to .parent .item + .parent .item, never matching siblings.",
+  "fix_example": "Replace `& + &` with `& + .item_class` inside the nested rule.",
+  "trap": "When the rule is at the top level with no ancestor selector.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OCA/multi-company",
+    "pr_number": 1108,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by halbtonjazz (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OCA/multi-company/pull/1108#discussion_r4724218131 at res_users_single_active_company/static/src/js/single_active_company_dialog.esm.js:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

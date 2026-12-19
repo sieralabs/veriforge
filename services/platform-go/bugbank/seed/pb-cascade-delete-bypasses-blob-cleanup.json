@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cascade-delete-bypasses-blob-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "cascade-delete-bypasses-blob-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Parent delete triggers ON DELETE CASCADE on child rows referencing blobs.",
+  "guard_missing": "Use restrictive foreign key or tombstone cleanup before parent deletion.",
+  "root_cause": "ON DELETE CASCADE removes child rows directly, bypassing tombstone cleanup and orphaning blobs.",
+  "example": "Deleting agent cascades to file rows, skipping S3 deletion and orphaning objects.",
+  "fix_example": "Use restrictive foreign key or tombstone and clean files before parent deletion.",
+  "trap": "Object storage runs lifecycle orphan collection or triggers delete external blobs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 872,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/872#discussion_r3747740721 at internal/server/library_files.go:165.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

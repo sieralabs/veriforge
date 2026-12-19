@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-mainnet-address-fails-testnet",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "hardcoded-mainnet-address-fails-testnet",
+  "category": "api-contract",
+  "trigger": "A flow uses a hardcoded mainnet address even when the active wallet runs on testnet.",
+  "guard_missing": "Select a network-appropriate address or disable the feature when running on non-mainnet networks.",
+  "root_cause": "Donation flow uses a hardcoded mainnet bech32 address even when the active wallet uses testnet.",
+  "example": "Building a testnet transaction with a hardcoded mainnet bech32 address throws a network mismatch error.",
+  "fix_example": "Select a network-appropriate destination address or disable the donation flow on non-mainnet networks.",
+  "trap": "Not a bug when the feature is strictly gated to mainnet wallets.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KeeperCommunity/bitcoin-keeper",
+    "pr_number": 6969,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/KeeperCommunity/bitcoin-keeper/pull/6969#discussion_r3258424257 at src/screens/UTXOManagement/UTXOManagement.tsx:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

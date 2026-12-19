@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-seq-unwraps-json-number",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-seq-unwraps-json-number",
+  "category": "error-handling",
+  "trigger": "Custom Serde visitor unwraps as_u64 for JSON numbers and ignores non-numbers.",
+  "guard_missing": "Return a deserialization error when a sequence element is not a valid u64.",
+  "root_cause": "Custom Serde visit_seq calls unwrap() on as_u64(), panicking on floats or negatives, and ignores non-numbers.",
+  "example": "A visit_seq loop unwraps elem.as_u64(), panicking on floats or negative numbers in the JSON array.",
+  "fix_example": "Return a SeqAccess deserialization error when an element is not a valid u64 integer.",
+  "trap": "Not a bug when upstream schema validation guarantees every element is a non-negative integer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "anoncreds/anoncreds-rs",
+    "pr_number": 276,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by andrewwhitehead (Apache-2.0); verbatim comment not stored. Source: https://github.com/anoncreds/anoncreds-rs/pull/276#discussion_r1445315132 at src/data_types/nonce.rs:207.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prompt-mutates-disk-before-confirm",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prompt-mutates-disk-before-confirm",
+  "category": "data-integrity",
+  "trigger": "Interactive prompt handler writes schema changes to disk before the update is applied",
+  "guard_missing": "Defer disk mutation until the user confirms and the update executes",
+  "root_cause": "Interactive prompt handler mutates schema on disk before update confirmation, leaving orphaned changes on cancel or failure.",
+  "example": "A CLI walkthrough rewrites files upon answering a prompt, leaving orphaned edits if cancelled",
+  "fix_example": "Return a flag from the prompt and mutate disk only when applying the update.",
+  "trap": "When the prompt itself is the final confirmation step with no subsequent failure path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws-amplify/amplify-category-api",
+    "pr_number": 3475,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by soberm (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws-amplify/amplify-category-api/pull/3475#discussion_r4768655052 at packages/amplify-category-api/src/provider-utils/awscloudformation/service-walkthroughs/appSync-walkthrough.ts:395.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

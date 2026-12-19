@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-markdown-dash-row-treated-as-separator",
+  "bank": "production",
+  "language": "Go",
+  "class": "markdown-dash-row-treated-as-separator",
+  "category": "api-contract",
+  "trigger": "A table parser classifies any row of dash-only cells as a Markdown header separator.",
+  "guard_missing": "Restrict separator detection to the second row of a Markdown table.",
+  "root_cause": "Table parser treats any dash-only row as a Markdown separator, dropping legitimate data rows.",
+  "example": "A CSV row containing only --- cells is dropped as a separator, misaligning row counts.",
+  "fix_example": "Identify Markdown header separators by expected header position rather than dash-only cell text.",
+  "trap": "The input is already validated as a Markdown table with a single header row.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 1050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/1050#discussion_r3796005365 at internal/library/xberg_table.go:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

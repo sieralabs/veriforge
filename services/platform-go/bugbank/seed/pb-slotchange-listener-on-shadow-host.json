@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slotchange-listener-on-shadow-host",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "slotchange-listener-on-shadow-host",
+  "category": "ui-state",
+  "trigger": "Listening for slotchange on shadow host instead of inside shadow root",
+  "guard_missing": "Attach slotchange listener to slot element or observe light-DOM children",
+  "root_cause": "Native `slotchange` events are non-composed and do not cross the shadow boundary to a host listener.",
+  "example": "Host @Listen('slotchange') misses slotted child additions or removals because native slotchange is non-composed",
+  "fix_example": "Listen for `slotchange` on the inner slot element or observe light-DOM child mutations on the host.",
+  "trap": "Not a bug when `slotchange` events are manually redispatched across the shadow boundary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kelvininc/ui-components",
+    "pr_number": 764,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/kelvininc/ui-components/pull/764#discussion_r4553140175 at packages/ui-components/src/components/select/select.tsx:95. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/kelvininc/ui-components/pull/779#discussion_r4860821990 at packages/ui-components/src/components/select/select.tsx:98.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

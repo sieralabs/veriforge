@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-command-guard-bypassed-by-git-alias",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "command-guard-bypassed-by-git-alias",
+  "category": "security",
+  "trigger": "User passes -c alias.name=push or configures a git alias before invoking git",
+  "guard_missing": "Command guard does not resolve git aliases before checking the subcommand",
+  "root_cause": "The command guard skips -c options and checks only the raw subcommand, letting git aliases bypass push restrictions.",
+  "example": "Skipping -c options lets git -c alias.x=push x bypass a push restriction",
+  "fix_example": "Resolve aliases via git config or reject -c alias.* options before checking whether the command is a restricted push.",
+  "trap": "Aliases are disabled or the real git config is resolved first",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 444,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/444#discussion_r4473555814 at runner/facility-command-guard.mjs:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

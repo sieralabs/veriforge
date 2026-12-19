@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-range-expansion-causes-oom",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-range-expansion-causes-oom",
+  "category": "resource-lifecycle",
+  "trigger": "Parsing a hyphenated numeric range expands all integers into a set without bounds",
+  "guard_missing": "Missing upper and lower domain bounds check before calling range on parsed integers",
+  "root_cause": "Hyphenated range parsing expands arbitrary integers into a set without validating domain bounds, causing memory exhaustion.",
+  "example": "A crafted range like 1-20000000 allocates millions of set elements and exhausts memory",
+  "fix_example": "Validate `1 <= start <= end <= max_limit` before calling `range(start, end + 1)`.",
+  "trap": "Input range bounds are already validated against domain limits before expansion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/cisco.nxos",
+    "pr_number": 1115,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by komaldesai13 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/cisco.nxos/pull/1115#discussion_r4393162016 at plugins/module_utils/network/nxos/facts/vlans/vlans.py:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

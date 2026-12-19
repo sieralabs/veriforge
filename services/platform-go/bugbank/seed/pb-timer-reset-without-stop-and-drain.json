@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-reset-without-stop-and-drain",
+  "bank": "production",
+  "language": "Go",
+  "class": "timer-reset-without-stop-and-drain",
+  "category": "concurrency",
+  "trigger": "A Go time.Timer is reset without stopping and draining its channel after another select branch wins.",
+  "guard_missing": "Call Stop() and conditionally drain the timer channel before calling Reset().",
+  "root_cause": "Resetting a Go time.Timer without Stop and drain leaves a stale tick readable when another branch wins.",
+  "example": "When a trigger channel wins select after timer expiry, Reset leaves the channel readable, skipping backoff.",
+  "fix_example": "Call Stop() and drain the timer channel if Stop() returns false before calling Reset().",
+  "trap": "The timer was just received from its own select case.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "smartcontractkit/chainlink-evm",
+    "pr_number": 540,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/smartcontractkit/chainlink-evm/pull/540#discussion_r3913228568 at pkg/txm/txm.go:260.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

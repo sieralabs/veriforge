@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-import-time-traceback-install-leaks-locals",
+  "bank": "production",
+  "language": "Python",
+  "class": "import-time-traceback-install-leaks-locals",
+  "category": "security",
+  "trigger": "Package __init__ globally installs rich tracebacks with show_locals enabled at import.",
+  "guard_missing": "Missing opt-in gate or disabling show_locals in package initialization.",
+  "root_cause": "Package __init__ globally installs rich tracebacks with show_locals=True at import, leaking sensitive locals.",
+  "example": "Importing a library leaks tokens from local variables in any unhandled exception.",
+  "fix_example": "Disable show_locals by default or gate traceback installation behind an explicit opt-in or CLI entrypoint.",
+  "trap": "CLI entrypoints explicitly opting into rich local-variable tracebacks for local debugging.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AD-SDL/MADSci",
+    "pr_number": 219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/AD-SDL/MADSci/pull/219#discussion_r2776487348 at src/madsci_common/madsci/common/__init__.py:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

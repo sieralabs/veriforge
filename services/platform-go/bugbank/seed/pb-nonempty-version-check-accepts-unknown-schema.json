@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonempty-version-check-accepts-unknown-schema",
+  "bank": "production",
+  "language": "Go",
+  "class": "nonempty-version-check-accepts-unknown-schema",
+  "category": "api-contract",
+  "trigger": "Schema version detection checks any non-empty version string instead of the expected version.",
+  "guard_missing": "Compare the parsed version field against the exact supported version string.",
+  "root_cause": "V2 registry detection only checks v2Store.Version != \"\", accepting any future schema with an entries array.",
+  "example": "V2 parser accepts v3 payloads because it only checks that version is non-empty.",
+  "fix_example": "Compare parsed Version against the exact expected string (== \"v2\") before accepting entries.",
+  "trap": "Intentional when all non-empty versions share a backwards-compatible schema contract.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "doITmagic/rag-code-mcp",
+    "pr_number": 47,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/doITmagic/rag-code-mcp/pull/47#discussion_r2964381042 at internal/uninstall/uninstall.go:352.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-config-error-discards-env-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-config-error-discards-env-fallback",
+  "category": "error-handling",
+  "trigger": "A config loader returns both populated env fallbacks and a file read error.",
+  "guard_missing": "Check whether the needed fallback field is populated instead of gating on nil error.",
+  "root_cause": "Gating strictly on err == nil discards valid environment-variable fallbacks populated alongside a non-fatal config error.",
+  "example": "A daemon checks err == nil before reading the token, discarding valid env credentials on corrupt config.",
+  "fix_example": "Check whether the needed fallback field is non-empty instead of gating strictly on err == nil.",
+  "trap": "Not a bug when any config parse error must abort startup.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 582,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by schurchleycci (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/582#discussion_r4050445080 at internal/cmd/watchdaemon.go:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

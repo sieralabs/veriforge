@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-url-path-token-leaks-in-error-logs",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-path-token-leaks-in-error-logs",
+  "category": "security",
+  "trigger": "An HTTP client request fails when the API token is embedded in the URL path.",
+  "guard_missing": "Redacting the secret token from the wrapped URL error before returning or logging it.",
+  "root_cause": "Embedding secrets in request URLs causes HTTP client errors to include the raw token in logged error strings.",
+  "example": "A failed HTTP request returns *url.Error containing the full URL with the bot token, which gets logged.",
+  "fix_example": "Redact or strip the secret token from returned URL errors before logging or propagating them.",
+  "trap": "Tokens passed in Authorization headers are not included in Go *url.Error strings.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pinpox/opencrow",
+    "pr_number": 65,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pinpox (unknown); verbatim comment not stored. Source: https://github.com/pinpox/opencrow/pull/65#discussion_r3321012516 at telegram/backend.go:329.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

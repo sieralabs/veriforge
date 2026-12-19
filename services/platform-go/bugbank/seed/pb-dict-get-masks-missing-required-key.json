@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-get-masks-missing-required-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-get-masks-missing-required-key",
+  "category": "error-handling",
+  "trigger": "Optional dict.get returns None for a required key and is passed to a lookup",
+  "guard_missing": "Direct bracket indexing or explicit None check before calling the downstream lookup",
+  "root_cause": "Using `dict.get()` for a required key passes `None` to a lookup, causing a delayed attribute error.",
+  "example": "Passing doc.get('key') into get_record(name=...) returns None and crashes later on attribute access",
+  "fix_example": "Use direct bracket indexing `doc[key]` or validate key presence before calling the lookup.",
+  "trap": "Not a bug when the key is genuinely optional and the downstream function handles `None`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lavaloon-eg/ksa_compliance",
+    "pr_number": 261,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mhaggag (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lavaloon-eg/ksa_compliance/pull/261#discussion_r2161501723 at ksa_compliance/output_models/tax.py:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

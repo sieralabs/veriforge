@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-collection-retained-in-map",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-collection-retained-in-map",
+  "category": "resource-lifecycle",
+  "trigger": "Removing the last item from a mapped list stores an empty list instead of deleting it.",
+  "guard_missing": "Delete the map entry when the filtered collection becomes empty.",
+  "root_cause": "Removing the last item from a mapped list stores an empty array instead of deleting it.",
+  "example": "Closing the last panel for a document leaves an empty array in the map forever, leaking memory.",
+  "fix_example": "Delete the map entry when the filtered collection becomes empty.",
+  "trap": "Not a bug when empty collections are explicitly meaningful and bounded in key count.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lemoncode/mongo-modeler",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nasdan (MIT); verbatim comment not stored. Source: https://github.com/Lemoncode/mongo-modeler/pull/588#discussion_r3272983067 at packages/vscode-extension/src/editor/provider.ts:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

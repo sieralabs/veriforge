@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-comparison-projection-drops-declared-config-fields",
+  "bank": "production",
+  "language": "Rust",
+  "class": "comparison-projection-drops-declared-config-fields",
+  "category": "data-integrity",
+  "trigger": "A comparison helper extracts one subfield and ignores other user-declared settings.",
+  "guard_missing": "Include all user-declared configuration keys in the normalized comparison object.",
+  "root_cause": "Comparison helper projects only model name, ignoring mismatched dimension and write parameters.",
+  "example": "Comparing only model name while ignoring declared dimension and write parameters.",
+  "fix_example": "Include all user-declared configuration keys in the normalized comparison object.",
+  "trap": "Ignored fields are non-functional metadata that do not affect compatibility.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pinecone-io/pg_pinecone",
+    "pr_number": 23,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aMahanna (Apache-2.0); verbatim comment not stored. Source: https://github.com/pinecone-io/pg_pinecone/pull/23#discussion_r4506642895 at pg_pinecone/src/docs_schema.rs:602.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

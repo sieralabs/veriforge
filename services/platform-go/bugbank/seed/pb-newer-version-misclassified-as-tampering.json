@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-newer-version-misclassified-as-tampering",
+  "bank": "production",
+  "language": "Python",
+  "class": "newer-version-misclassified-as-tampering",
+  "category": "error-handling",
+  "trigger": "Integrity verification fails on an unsupported newer format version and reports tampering.",
+  "guard_missing": "Check format version before verification and report unsupported versions separately.",
+  "root_cause": "Verifier returns INVALID for unknown newer schema versions, causing callers to report tampering.",
+  "example": "Verifier returns INVALID for unknown future schema versions, emitting a tampering error.",
+  "fix_example": "Check format version before integrity verification and emit unsupported_version for newer schemas.",
+  "trap": "Not a bug when format version is strictly validated before verification.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Siddhant-K-code/agent-trace",
+    "pr_number": 782,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Siddhant-K-code (MIT); verbatim comment not stored. Source: https://github.com/Siddhant-K-code/agent-trace/pull/782#discussion_r4986174948 at src/agent_trace/aw_session_firewall.py:304.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

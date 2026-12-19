@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-grpc-status-error-misses-deadline-exceeded",
+  "bank": "production",
+  "language": "Go",
+  "class": "grpc-status-error-misses-deadline-exceeded",
+  "category": "error-handling",
+  "trigger": "Retry policy checks errors.Is(err, DeadlineExceeded) on gRPC call errors",
+  "guard_missing": "Check attemptCtx.Err() or gRPC status DeadlineExceeded instead of errors.Is",
+  "root_cause": "gRPC wraps timeouts in status errors, so errors.Is returns false, skipping retries",
+  "example": "stream.Recv() returns gRPC status error on timeout, so errors.Is returns false",
+  "fix_example": "Check attemptCtx.Err() for DeadlineExceeded when parent context is active and join with error",
+  "trap": "Underlying call returns raw DeadlineExceeded without gRPC status wrapping",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelpack/modctl",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chlins (Apache-2.0); verbatim comment not stored. Source: https://github.com/modelpack/modctl/pull/468#discussion_r4705598065 at pkg/retrypolicy/retrypolicy.go:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

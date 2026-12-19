@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-branch-omits-unsaved-flag",
+  "bank": "production",
+  "language": "Rust",
+  "class": "error-branch-omits-unsaved-flag",
+  "category": "error-handling",
+  "trigger": "An error branch logs and continues without setting the unsaved flag like its sibling branch.",
+  "guard_missing": "Set the unsaved flag to true before continuing on persistence or retirement failure.",
+  "root_cause": "Error branch logs and continues without setting unsaved = true, reporting partial saves as complete.",
+  "example": "A partial save returns Saved status because one error branch forgot to mark unsaved.",
+  "fix_example": "Set unsaved = true before continuing in the error branch so callers retry incomplete persistence.",
+  "trap": "Not a bug if the failed operation is strictly best-effort and does not affect saved completeness.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dashpay/platform",
+    "pr_number": 7165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thepastaclaw (MIT); verbatim comment not stored. Source: https://github.com/dashpay/platform/pull/7165#discussion_r4982712724 at packages/rs-platform-wallet/src/wallet/shielded/coordinator.rs:2675.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

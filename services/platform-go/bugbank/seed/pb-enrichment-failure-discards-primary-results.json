@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-enrichment-failure-discards-primary-results",
+  "bank": "production",
+  "language": "Python",
+  "class": "enrichment-failure-discards-primary-results",
+  "category": "error-handling",
+  "trigger": "Secondary enrichment request fails inside a try block wrapping both primary work and enrichment.",
+  "guard_missing": "Missing separate error handling around the optional enrichment step.",
+  "root_cause": "Wrapping primary work and optional enrichment in one try block discards primary results when enrichment fails.",
+  "example": "An HTTP error while fetching PR metadata clears the already-computed vulnerability triage table.",
+  "fix_example": "Isolate optional enrichment in its own try/except block and retain primary results on failure.",
+  "trap": "Enrichment is mandatory and partial results without it are invalid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tiiuae/sbomnix",
+    "pr_number": 322,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by henrirosten (unknown); verbatim comment not stored. Source: https://github.com/tiiuae/sbomnix/pull/322#discussion_r4011954571 at src/vulnxscan/vulnscan.py:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

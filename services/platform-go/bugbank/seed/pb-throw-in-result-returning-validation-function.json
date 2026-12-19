@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-throw-in-result-returning-validation-function",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "throw-in-result-returning-validation-function",
+  "category": "error-handling",
+  "trigger": "Validation function throws Error instead of returning structured failure to non-catching callers.",
+  "guard_missing": "Return the structured failure object matching the function's error contract.",
+  "root_cause": "Throwing Error in result-returning validation crashes non-catching callers instead of returning failure.",
+  "example": "Throwing on empty audience option crashes HTTP handler instead of returning 4xx response.",
+  "fix_example": "Return the structured { ok: false, failure } object matching the function's error contract.",
+  "trap": "Callers wrap function in try/catch or expect exceptions for programmer errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "supabase/server",
+    "pr_number": 160,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mandarini (MIT); verbatim comment not stored. Source: https://github.com/supabase/server/pull/160#discussion_r4024889491 at src/core/verify-user-jwt.ts:284.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

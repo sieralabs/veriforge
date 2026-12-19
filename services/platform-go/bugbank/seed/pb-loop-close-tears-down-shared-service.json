@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-close-tears-down-shared-service",
+  "bank": "production",
+  "language": "Python",
+  "class": "loop-close-tears-down-shared-service",
+  "category": "resource-lifecycle",
+  "trigger": "A per-iteration wrapper closes an injected shared service on cleanup.",
+  "guard_missing": "Missing flag to disable closing the externally managed shared service.",
+  "root_cause": "Closing a per-iteration wrapper with default ownership tears down the externally shared service for subsequent iterations.",
+  "example": "Closing a loop-local Runner shuts down the shared session service for all subsequent iterations.",
+  "fix_example": "Pass a flag disabling automatic service closure so the outer caller manages the shared service lifecycle.",
+  "trap": "Each iteration creates its own dedicated service instance.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-python",
+    "pr_number": 396,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by helloopenworld (NOASSERTION); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-python/pull/396#discussion_r4957233140 at examples/dsh_agent/run_agent.py:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

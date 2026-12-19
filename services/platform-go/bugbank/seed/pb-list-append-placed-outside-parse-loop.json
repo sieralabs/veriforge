@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-list-append-placed-outside-parse-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "list-append-placed-outside-parse-loop",
+  "category": "api-contract",
+  "trigger": "Item append statement is indented outside the parsing loop, recording only the final item",
+  "guard_missing": "Indent the list append inside the loop body so every parsed element is collected",
+  "root_cause": "dimensions.append(dim) is outside the for loop, appending only the last parsed value or raising UnboundLocalError.",
+  "example": "A parser loops seven times to read numbers but appends outside the loop, keeping only the last",
+  "fix_example": "Indent dimensions.append(dim) inside the for loop so every parsed dimension is appended.",
+  "trap": "Only a single final value is intentionally retained after the loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gerlero/foamlib",
+    "pr_number": 818,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gerlero/foamlib/pull/818#discussion_r3589364490 at src/foamlib/_files/_parsing/_parser.py:741.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

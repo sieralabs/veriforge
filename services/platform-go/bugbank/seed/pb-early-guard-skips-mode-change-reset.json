@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-guard-skips-mode-change-reset",
+  "bank": "production",
+  "language": "Python",
+  "class": "early-guard-skips-mode-change-reset",
+  "category": "data-integrity",
+  "trigger": "Explicit state value bypasses a mode-change check that resets underlying defaults.",
+  "guard_missing": "Evaluate mode-change check before checking whether current state is already set.",
+  "root_cause": "Returning early when enabled is already set skips _changes_mode, leaving interface admin-down.",
+  "example": "Mode transition resets admin state to down, but existing state skips reapplying enabled.",
+  "fix_example": "Evaluate mode-change check before checking existing enabled state so transitions reapply admin state.",
+  "trap": "Mode transitions preserve existing dependent attributes without resetting them to defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/cisco.nxos",
+    "pr_number": 1142,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by komaldesai13 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/cisco.nxos/pull/1142#discussion_r4744465463 at plugins/module_utils/network/nxos/config/interfaces/interfaces.py:216.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

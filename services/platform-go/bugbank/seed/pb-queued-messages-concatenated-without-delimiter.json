@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-queued-messages-concatenated-without-delimiter",
+  "bank": "production",
+  "language": "Python",
+  "class": "queued-messages-concatenated-without-delimiter",
+  "category": "api-contract",
+  "trigger": "Draining multiple queued messages into one payload without inserting separators.",
+  "guard_missing": "Missing delimiter or per-message framing when merging queued messages.",
+  "root_cause": "consume_steering concatenates queued messages into one Content without per-message delimiters, merging distinct instructions.",
+  "example": "Two steering messages arriving between frames are concatenated into one unseparated user message.",
+  "fix_example": "Split queued messages in sender or return a list wrapping each message with delimiter markers.",
+  "trap": "Not a bug when the protocol treats queued chunks as one continuous stream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-python",
+    "pr_number": 393,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by helloopenworld (NOASSERTION); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-python/pull/393#discussion_r4923552773 at trpc_agent_sdk/plugins/dsh/_agent.py:236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

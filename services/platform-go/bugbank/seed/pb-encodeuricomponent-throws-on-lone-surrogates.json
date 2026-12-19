@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-encodeuricomponent-throws-on-lone-surrogates",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "encodeuricomponent-throws-on-lone-surrogates",
+  "category": "error-handling",
+  "trigger": "Input string containing lone UTF-16 surrogates is passed to encodeURIComponent.",
+  "guard_missing": "Missing surrogate sanitization or try-catch around encodeURIComponent call.",
+  "root_cause": "encodeURIComponent throws URIError on lone UTF-16 surrogates when encoding untrusted strings without sanitization.",
+  "example": "A notification message with a lone surrogate crashes base64 encoding with URIError.",
+  "fix_example": "Sanitize lone surrogates to U+FFFD or wrap encodeURIComponent in try-catch before base64 encoding.",
+  "trap": "Inputs already validated as well-formed Unicode strings before encoding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wirenboard/wb-rules",
+    "pr_number": 207,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/wirenboard/wb-rules/pull/207#discussion_r3500502702 at modules/wb-notify.js:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

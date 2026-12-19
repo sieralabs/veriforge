@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-github-app-oauth-ignores-scope-param",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "github-app-oauth-ignores-scope-param",
+  "category": "api-contract",
+  "trigger": "An OAuth authorize URL for a GitHub App relies on the scope parameter.",
+  "guard_missing": "Configure required GitHub App account permissions and handle missing-permission errors explicitly.",
+  "root_cause": "GitHub App user tokens ignore OAuth scope, relying on configured App account permissions.",
+  "example": "Passing scope=user:email for a GitHub App token fails when email permission is disabled.",
+  "fix_example": "Remove ineffective scope param, document required App permissions, and surface 403/404 errors.",
+  "trap": "The client ID belongs to a classic OAuth App.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/461#discussion_r4473796407 at services/api/src/auth/identity-provider.ts:49.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

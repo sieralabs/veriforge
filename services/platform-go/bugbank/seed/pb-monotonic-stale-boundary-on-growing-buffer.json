@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-monotonic-stale-boundary-on-growing-buffer",
+  "bank": "production",
+  "language": "Go",
+  "class": "monotonic-stale-boundary-on-growing-buffer",
+  "category": "data-integrity",
+  "trigger": "Monotonic stale watermark advances using pre-growth capacity before any slot is overwritten.",
+  "guard_missing": "Compute stale boundary only after capacity stops growing or against overwritten positions.",
+  "root_cause": "Monotonic stale watermark advances using pre-growth capacity before slot overwrites, prematurely expiring events.",
+  "example": "Ring buffer doubles on capacity, yet early events are marked stale during initial growth.",
+  "fix_example": "Compute stale boundary against actual overwritten positions or after capacity stops growing.",
+  "trap": "The buffer has fixed capacity and immediately overwrites old slots.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utkuozdemir (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r3794794389 at pkg/state/impl/inmem/internal/eventbuffer/eventbuffer.go:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

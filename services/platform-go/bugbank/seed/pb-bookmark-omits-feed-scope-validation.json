@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bookmark-omits-feed-scope-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "bookmark-omits-feed-scope-validation",
+  "category": "data-integrity",
+  "trigger": "Resume bookmark omits stream scope, allowing a bookmark from another feed to match.",
+  "guard_missing": "No namespace or feed identifier check validates the bookmark against the target stream.",
+  "root_cause": "Bookmark encodes only process cookie and sequence number, allowing a bookmark from another feed to match.",
+  "example": "A watcher resumes on feed B using feed A's bookmark, silently skipping initial events.",
+  "fix_example": "Include buffer identity and feed namespace/type in bookmarks and validate them on subscribe.",
+  "trap": "When bookmarks include and verify the stream's namespace and type before resuming.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shanduur (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r3783126798 at pkg/state/impl/inmem/internal/eventbuffer/eventbuffer.go:321.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

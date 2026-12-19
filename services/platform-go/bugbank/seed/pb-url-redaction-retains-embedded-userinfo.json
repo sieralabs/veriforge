@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-url-redaction-retains-embedded-userinfo",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "url-redaction-retains-embedded-userinfo",
+  "category": "security",
+  "trigger": "URL redaction regex strips path and query but captures authority including userinfo.",
+  "guard_missing": "Strip or mask userinfo before the host when redacting URLs for logging.",
+  "root_cause": "Regex matching scheme://[^/?#]+ captures userinfo before @, leaking embedded credentials when redacting URLs.",
+  "example": "Matching scheme and authority up to the first slash logs embedded credentials like user:pass@host.",
+  "fix_example": "Parse the URL or strip userinfo@ from authority so only scheme, host, and port are logged.",
+  "trap": "Not a bug when URLs are pre-parsed and userinfo is cleared before formatting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wirenboard/wb-rules",
+    "pr_number": 199,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/wirenboard/wb-rules/pull/199#discussion_r3274656490 at modules/wb-notify.js:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "token-redaction"
+    ]
+  }
+}

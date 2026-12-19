@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-known-flag-true-with-nil-payload",
+  "bank": "production",
+  "language": "Go",
+  "class": "known-flag-true-with-nil-payload",
+  "category": "api-contract",
+  "trigger": "A status response sets Known: true while the payload pointer is still nil during startup.",
+  "guard_missing": "Guarding payload dereferences on nil or returning Known: false before initialization.",
+  "root_cause": "Status response sets Known: true while the payload pointer is still nil during the startup window.",
+  "example": "During the initial 5s startup window, consumers checking Known dereference a nil pointer and panic.",
+  "fix_example": "Guard payload dereferences on nil or return Known: false until initialization completes.",
+  "trap": "Every consumer checks both Known and payload != nil before dereferencing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hanabel1 (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/576#discussion_r4031295004 at internal/watchd/daemon.go:256.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

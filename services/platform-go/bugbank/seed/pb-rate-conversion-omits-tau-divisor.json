@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rate-conversion-omits-tau-divisor",
+  "bank": "production",
+  "language": "Python",
+  "class": "rate-conversion-omits-tau-divisor",
+  "category": "api-contract",
+  "trigger": "A per-frame radian rate is scaled by fps without dividing by 2*pi",
+  "guard_missing": "Conversion from radians per frame to cycles per second omits the tau divisor",
+  "root_cause": "Scaling a per-frame radian rate by fps without dividing by 2*pi speeds up the wave 6.3x.",
+  "example": "Multiplying a radian speed default by 24 fps without dividing by 2*pi runs 6.3x faster",
+  "fix_example": "Divide the scaled rate by tau (2*pi) to convert radians per frame to cycles per second.",
+  "trap": "The original rate was already expressed in cycles per frame rather than radians.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skybrush-io/studio-blender",
+    "pr_number": 91,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ntamas (GPL-3.0); verbatim comment not stored. Source: https://github.com/skybrush-io/studio-blender/pull/91#discussion_r4354826836 at src/modules/sbstudio/plugin/presets/light_effects/wave.py:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

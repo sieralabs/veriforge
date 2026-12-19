@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-version-range-check-misorders-prerelease",
+  "bank": "production",
+  "language": "Python",
+  "class": "version-range-check-misorders-prerelease",
+  "category": "api-contract",
+  "trigger": "Comparing release version against range bound containing a prerelease suffix.",
+  "guard_missing": "Use prerelease-aware comparison or conservative fallback when prerelease suffixes appear.",
+  "root_cause": "Comparing release version against prerelease bound without prerelease-aware ordering misclassifies affected versions.",
+  "example": "Checking if 1.2.3 falls in [1.2.3rc, 1.2.4) returns false when prereleases misorder.",
+  "fix_example": "Implement prerelease precedence or use a conservative affected fallback when prerelease suffixes appear.",
+  "trap": "Version parser implements full SemVer prerelease precedence.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tiiuae/sbomnix",
+    "pr_number": 352,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by henrirosten (unknown); verbatim comment not stored. Source: https://github.com/tiiuae/sbomnix/pull/352#discussion_r4490165967 at src/repology/cves.py:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

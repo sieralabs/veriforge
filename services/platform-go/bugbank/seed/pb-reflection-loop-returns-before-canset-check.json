@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reflection-loop-returns-before-canset-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "reflection-loop-returns-before-canset-check",
+  "category": "error-handling",
+  "trigger": "A reflection loop returns nil on the first matching field type even when CanSet is false.",
+  "guard_missing": "Only return nil inside the CanSet branch after successfully setting the field.",
+  "root_cause": "Reflection loop returns nil on matching field type even when CanSet is false, silently skipping assignment.",
+  "example": "Looping struct fields returns nil on an unexported map[string]string field without setting it.",
+  "fix_example": "Move return nil inside the if field.CanSet() block so unexported fields continue the loop.",
+  "trap": "Safe when all matching fields in the struct are guaranteed to be exported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kptdev/krm-functions-sdk",
+    "pr_number": 762,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/kptdev/krm-functions-sdk/pull/762#discussion_r3514635216 at go/fn/runnerProcessor.go:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

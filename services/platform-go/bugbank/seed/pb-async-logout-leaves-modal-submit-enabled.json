@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-logout-leaves-modal-submit-enabled",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-logout-leaves-modal-submit-enabled",
+  "category": "ui-state",
+  "trigger": "Form completion triggers async logout and reload without closing the modal dialog.",
+  "guard_missing": "Close modal or disable submission while async logout and reload are pending.",
+  "root_cause": "Password change completion dispatches async logout without closing modal or disabling submit, allowing resubmission.",
+  "example": "Password change dispatches logout without `onRequestClose`, letting users resubmit on ended session.",
+  "fix_example": "Call `onRequestClose` or disable the submit button before dispatching the async logout event.",
+  "trap": "Submit button is disabled or the modal closes immediately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai-webui",
+    "pr_number": 12017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agatha197 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai-webui/pull/12017#discussion_r4972530753 at react/src/components/UserProfileSettingModalBody.tsx:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

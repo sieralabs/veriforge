@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-localstorage-json-parse",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-localstorage-json-parse",
+  "category": "error-handling",
+  "trigger": "Component state initializer calls JSON.parse on localStorage value without try-catch.",
+  "guard_missing": "Wrap JSON.parse in try-catch and fall back to default state on parse failure.",
+  "root_cause": "JSON.parse on user-controlled localStorage data has no try-catch, crashing initial render on corrupt entries.",
+  "example": "Corrupt or manually edited localStorage entry throws SyntaxError and crashes initial component render.",
+  "fix_example": "try { return saved ? JSON.parse(saved) : defaultFields; } catch { return defaultFields; }",
+  "trap": "Not a bug when an outer error boundary intentionally handles storage corruption.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cordonnier-Software/Nestarr",
+    "pr_number": 563,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/Cordonnier-Software/Nestarr/pull/563#discussion_r3416300247 at src/components/AdminPage.tsx:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filter-compares-raw-alias-token",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "filter-compares-raw-alias-token",
+  "category": "api-contract",
+  "trigger": "A list filter compares item fields directly against a raw query token.",
+  "guard_missing": "No resolution maps symbolic tokens like mine to the current user identifier.",
+  "root_cause": "Comparing list items directly against a raw query token like \"mine\" fails to match the user's identifier.",
+  "example": "Filtering stories by assignees.includes(assignee) when assignee is mine matches only a literal user named mine.",
+  "fix_example": "Resolve symbolic alias tokens to the current user identifier before filtering items.",
+  "trap": "The UI or caller never sends symbolic alias tokens in the filter parameter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/293#discussion_r4473839725 at apps/web/app/(app)/projects/[projectId]/stories/page.tsx:68.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

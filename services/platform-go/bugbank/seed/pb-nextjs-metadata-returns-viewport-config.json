@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nextjs-metadata-returns-viewport-config",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nextjs-metadata-returns-viewport-config",
+  "category": "api-contract",
+  "trigger": "generateMetadata returns a viewport property inside the metadata object in Next.js App Router.",
+  "guard_missing": "Export viewport configuration separately via export const viewport or generateViewport.",
+  "root_cause": "Next.js App Router generateMetadata returns viewport inside metadata instead of exporting viewport separately.",
+  "example": "Returning { title, viewport: { width: 'device-width' } } from generateMetadata instead of generateViewport.",
+  "fix_example": "export const viewport = { width: 'device-width', initialScale: 1 };",
+  "trap": "Not a bug in Next.js Pages Router or legacy versions before viewport split.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dkast/biztro",
+    "pr_number": 206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/dkast/biztro/pull/206#discussion_r3818981571 at src/app/menu-internal/[subdomain]/page.tsx:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

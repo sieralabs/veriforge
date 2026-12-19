@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-equality-compares-pointer-addresses-not-values",
+  "bank": "production",
+  "language": "Go",
+  "class": "equality-compares-pointer-addresses-not-values",
+  "category": "api-contract",
+  "trigger": "An equality method compares optional pointer fields directly with ==",
+  "guard_missing": "Nil checks followed by dereferenced value comparison",
+  "root_cause": "Comparing *bool fields directly checks pointer addresses rather than dereferenced boolean values.",
+  "example": "Two structs with distinct *bool pointers to true compare unequal under a.Flag == b.Flag.",
+  "fix_example": "Handle nil pointers explicitly, then compare *c.Field == *other.Field.",
+  "trap": "When pointer identity equality is intentionally required.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "algorandfoundation/nodekit",
+    "pr_number": 178,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/algorandfoundation/nodekit/pull/178#discussion_r2499258239 at internal/algod/config/config.go:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
