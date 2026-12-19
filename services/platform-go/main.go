@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
+	"github.com/sieralabs/veriforge/services/platform-go/outcomebank"
 )
 
 // maxReviewBodyBytes bounds the authenticated review submission body. It is
@@ -1252,6 +1253,10 @@ func newHandlerWithOrchestrator(o *Orchestrator, authorizer *Authorizer) http.Ha
 }
 
 func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService) http.Handler {
+	return newHandlerWithOrchestratorUsersAndOutcomes(o, authorizer, userAccounts, newOutcomeStoreFromEnv())
+}
+
+func newHandlerWithOrchestratorUsersAndOutcomes(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService, outcomeStore *outcomebank.Store) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"service": "platform-go", "status": "ok"})
@@ -1269,7 +1274,9 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 	openReviews.setUserAccounts(userAccounts)
 	codingAgent := newCodingAgentService(openReviews)
 	bugReports := newBugReportService(openReviews)
+	outcomeBank := newOutcomeBankService(outcomeStore, openReviews, authorizer, userAccounts)
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
+	githubApp.setOutcomeBank(outcomeBank)
 	// Missed-finding reads use the review_read authorization and mutations
 	// use the owner/operator missed_adjudicate authorization, gated like the
 	// other privileged review endpoints. There is no public mutation path.
@@ -1285,7 +1292,9 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 	mux.HandleFunc("POST /v1/open/coding/turns", codingAgent.submitTurnHandler())
 	mux.HandleFunc("GET /v1/open/coding/turns/{job_id}", codingAgent.getTurnHandler())
 	mux.HandleFunc("POST /v1/open/coding/run", codingAgent.runHandler())
-	mux.HandleFunc("GET /v1/open/bank-stats", bankStatsHandler())
+	mux.HandleFunc("GET /v1/open/bank-stats", bankStatsHandlerWithOutcomes(outcomeBank))
+	mux.HandleFunc("GET /v1/open/outcome-stats", outcomeBank.statsHandler())
+	mux.HandleFunc("POST /v1/outcomes", outcomeBank.submitHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
@@ -1383,8 +1392,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("platform user accounts configuration error: %v", err)
 	}
-	newReviewWorkerFromEnv(orchestrator).start()
-	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestratorAndUsers(orchestrator, authorizer, userAccounts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	outcomeStore := newOutcomeStoreFromEnv()
+	worker := newReviewWorkerFromEnv(orchestrator)
+	worker.setOutcomeStore(outcomeStore)
+	worker.start()
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestratorUsersAndOutcomes(orchestrator, authorizer, userAccounts, outcomeStore), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

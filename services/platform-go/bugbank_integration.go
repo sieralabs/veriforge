@@ -16,6 +16,7 @@ import (
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
 	"github.com/sieralabs/veriforge/services/platform-go/eval"
+	"github.com/sieralabs/veriforge/services/platform-go/outcomebank"
 )
 
 // BugBankHint is the compressed production bug-bank pattern forwarded to the
@@ -387,6 +388,43 @@ func newBugBankRetriever(getenv func(string) string, loadSeed func() ([]bugbank.
 	return res.retriever
 }
 
+// setOutcomeStore wires the shared Outcome Bank store onto the worker and
+// attaches flag-gated pattern weights (default OFF, fail-open) onto any active
+// retriever.
+func (w *reviewWorker) setOutcomeStore(store *outcomebank.Store) {
+	if w == nil {
+		return
+	}
+	w.bugBankMu.Lock()
+	defer w.bugBankMu.Unlock()
+	w.outcomeStore = store
+	w.outcomeWeightCfg = outcomebank.WeightConfigFromEnv(os.Getenv)
+	if w.bugBank != nil {
+		// Clone before mutating weights so any concurrent in-flight review
+		// using the previous Retriever pointer remains race-free.
+		cloned := w.bugBank.Clone()
+		w.attachOutcomeWeightsLocked(cloned)
+		w.bugBank = cloned
+	}
+}
+
+func (w *reviewWorker) attachOutcomeWeightsLocked(retriever *bugbank.Retriever) {
+	if retriever == nil {
+		return
+	}
+	if w.outcomeStore == nil || !w.outcomeWeightCfg.Enabled {
+		retriever.SetOutcomeWeights(false, nil)
+		return
+	}
+	store := w.outcomeStore
+	cfg := w.outcomeWeightCfg
+	retriever.SetOutcomeWeights(true, func(patternID string) float64 {
+		return store.PatternWeight(patternID, cfg)
+	})
+	log.Printf("veriforge platform: outcome-weighted hint ranking enabled (min_samples=%d, max_delta=%.2f)",
+		cfg.MinSamples, cfg.MaxDelta)
+}
+
 // initBugBankFromEnv initializes the worker's opt-in production bug-bank
 // retriever and records the resolved config and initial directory signature so
 // subsequent reviews can detect newly promoted entries without a restart.
@@ -413,6 +451,8 @@ func (w *reviewWorker) initBugBankFromEnv() {
 		return
 	}
 	w.bugBank = res.retriever
+	w.outcomeWeightCfg = outcomebank.WeightConfigFromEnv(os.Getenv)
+	w.attachOutcomeWeightsLocked(w.bugBank)
 	if w.retrievalCostGuard == nil {
 		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
 	}
@@ -485,6 +525,8 @@ func (w *reviewWorker) currentBugBankRetriever() *bugbank.Retriever {
 		return w.bugBank
 	}
 	w.bugBank = res.retriever
+	w.outcomeWeightCfg = outcomebank.WeightConfigFromEnv(os.Getenv)
+	w.attachOutcomeWeightsLocked(w.bugBank)
 	if w.retrievalCostGuard == nil {
 		w.retrievalCostGuard = newRetrievalCostGuardFromEnv(os.Getenv)
 	}

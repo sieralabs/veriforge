@@ -144,6 +144,10 @@ type Retriever struct {
 	// Optional 0GM-2.0 cross-session memory recall layer (flag-gated, fail-open).
 	zeroGM         MemoryRecaller
 	zeroGMMaxHints int
+
+	// Optional Outcome Bank pattern weight adjustment (flag-gated, default OFF, fail-open).
+	outcomeWeightsEnabled bool
+	outcomeWeights        OutcomeWeightProvider
 }
 
 // NewRetriever constructs an immutable Retriever from entries. Any invalid,
@@ -469,6 +473,7 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 	type candidate struct {
 		idx        indexedEntry
 		similarity float64
+		weighted   float64
 	}
 	bestByID := make(map[string]candidate)
 
@@ -517,10 +522,18 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 	}
 
 	ranked := make([]candidate, 0, len(bestByID))
+	weightsActive := r.OutcomeWeightsEnabled()
 	for _, c := range bestByID {
+		c.weighted = c.similarity
+		if weightsActive {
+			c.weighted = c.similarity * r.outcomeWeightFor(c.idx.entry.ID)
+		}
 		ranked = append(ranked, c)
 	}
 	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].weighted != ranked[j].weighted {
+			return ranked[i].weighted > ranked[j].weighted
+		}
 		if ranked[i].similarity != ranked[j].similarity {
 			return ranked[i].similarity > ranked[j].similarity
 		}
@@ -644,6 +657,7 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 				fallbackReason = rerankFallback
 			}
 		} else if len(reranked) > 0 {
+			reranked = r.applyOutcomeWeights(reranked)
 			bounded := r.SelectBounded(reranked, rerankSource, fallbackReason)
 			if len(bounded.Entries) > 0 {
 				if r.zeroGM != nil {
@@ -674,6 +688,9 @@ func (r *Retriever) RetrieveWithContext(ctx context.Context, items []QueryItem) 
 		fallbackPool := upstreamCandidates
 		if len(fallbackPool) > neuralLimit {
 			fallbackPool = fallbackPool[:neuralLimit]
+		}
+		if upstreamSource != SourceZeroGEmbedHybrid {
+			fallbackPool = r.applyOutcomeWeights(fallbackPool)
 		}
 		res = r.SelectBounded(fallbackPool, upstreamSource, fallbackReason)
 		if len(res.Entries) == 0 {
@@ -1089,6 +1106,7 @@ func (r *Retriever) recallLocalCandidatesFromMap(items []QueryItem, byLang map[s
 	type candidate struct {
 		idx        indexedEntry
 		similarity float64
+		weighted   float64
 	}
 	bestByID := make(map[string]candidate)
 	for _, item := range items {
@@ -1134,10 +1152,18 @@ func (r *Retriever) recallLocalCandidatesFromMap(items []QueryItem, byLang map[s
 		return nil
 	}
 	ranked := make([]candidate, 0, len(bestByID))
+	weightsActive := r.OutcomeWeightsEnabled()
 	for _, c := range bestByID {
+		c.weighted = c.similarity
+		if weightsActive {
+			c.weighted = c.similarity * r.outcomeWeightFor(c.idx.entry.ID)
+		}
 		ranked = append(ranked, c)
 	}
 	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].weighted != ranked[j].weighted {
+			return ranked[i].weighted > ranked[j].weighted
+		}
 		if ranked[i].similarity != ranked[j].similarity {
 			return ranked[i].similarity > ranked[j].similarity
 		}

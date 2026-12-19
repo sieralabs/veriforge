@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sieralabs/veriforge/services/platform-go/bugbank"
+	"github.com/sieralabs/veriforge/services/platform-go/outcomebank"
 )
 
 const defaultAIAnalyzeURL = "http://ai:8090/v1/analyze"
@@ -111,6 +112,8 @@ type reviewWorker struct {
 	autoIndexCooldown    time.Duration
 	autoIndexHTTPClient  *http.Client
 	autoIndexDoneCh      chan struct{}
+	outcomeStore         *outcomebank.Store
+	outcomeWeightCfg     outcomebank.WeightConfig
 }
 
 // pendingFinish is a finished outcome (completed findings or a failure

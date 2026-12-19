@@ -369,6 +369,57 @@ class ContractTests(unittest.TestCase):
                     with self.assertRaises(jsonschema.ValidationError):
                         jsonschema.validate({**base, "bug_bank": bad}, schema)
 
+    def test_outcome_record_contract_is_closed_and_validates_dogfood_seed(self):
+        schema = self.load("outcome-record.schema.json")
+        jsonschema.Draft202012Validator.check_schema(schema)
+        self.assertEqual(schema["type"], "object")
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(
+            schema["properties"]["outcome"]["enum"],
+            ["accepted", "fixed", "rejected", "false_positive", "ignored"],
+        )
+        self.assertEqual(
+            schema["properties"]["source"]["enum"],
+            ["github_app", "cli", "mcp", "dashboard", "api", "seed_dogfood"],
+        )
+
+        valid = {
+            "version": 1,
+            "id": "out-0123456789abcdef01234567",
+            "finding_fingerprint": "a" * 64,
+            "outcome": "fixed",
+            "pattern_ids": ["pb-go-nil-check"],
+            "category": "error-handling",
+            "language": "Go",
+            "actor_hash": "b" * 64,
+            "timestamp": "2026-12-19T12:00:00Z",
+            "source": "api",
+        }
+        jsonschema.validate(valid, schema)
+
+        for invalid in (
+            {**valid, "code": "func leak() {}"},
+            {**valid, "diff": "@@ -1 +1 @@"},
+            {**valid, "outcome": "unknown"},
+            {**valid, "finding_fingerprint": "not-a-hash"},
+            {**valid, "actor_hash": "owner/repo"},
+            {**valid, "pattern_ids": ["pb-a-1"] * 11},
+            {**valid, "source": "random"},
+        ):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(jsonschema.ValidationError):
+                    jsonschema.validate(invalid, schema)
+
+        seed_path = ROOT / "services" / "platform-go" / "outcomebank" / "seed_dogfood.json"
+        with seed_path.open(encoding="utf-8-sig") as fh:
+            seed = json.load(fh)
+        self.assertEqual(seed["version"], 1)
+        self.assertGreater(len(seed["records"]), 0)
+        for idx, rec in enumerate(seed["records"]):
+            with self.subTest(seed_index=idx):
+                jsonschema.validate(rec, schema)
+                self.assertEqual(rec["source"], "seed_dogfood")
+
 
 if __name__ == "__main__":
     unittest.main()

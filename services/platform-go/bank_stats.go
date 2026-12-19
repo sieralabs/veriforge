@@ -203,13 +203,21 @@ func bugBankAggregate() bankAggregate {
 }
 
 func bankStatsHandler() http.HandlerFunc {
+	return bankStatsHandlerWithOutcomes(nil)
+}
+
+func bankStatsHandlerWithOutcomes(outcomes *outcomeBankService) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=60")
-		writeJSON(w, http.StatusOK, map[string]any{
+		resp := map[string]any{
 			"bug_bank":      bugBankAggregate(),
 			"security_bank": loadSecBankAggregate(),
 			"generated_at":  time.Now().UTC().Format(time.RFC3339),
 			"note":          "Aggregate counts only. Pattern contents are never published.",
-		})
+		}
+		if outcomes != nil {
+			resp["outcome_bank"] = outcomes.aggregateStats()
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
