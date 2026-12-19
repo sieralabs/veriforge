@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-current-frames-lookup-races-thread-exit",
+  "bank": "production",
+  "language": "Python",
+  "class": "current-frames-lookup-races-thread-exit",
+  "category": "concurrency",
+  "trigger": "Indexing sys._current_frames() by thread.ident from threading.enumerate() without handling missing keys",
+  "guard_missing": "Use dict.get() and skip threads whose frames are absent",
+  "root_cause": "Indexing sys._current_frames() by enumerated thread ID raises KeyError if the thread exits between calls.",
+  "example": "A thread exits between threading.enumerate() and sys._current_frames(), causing a KeyError when formatting its stack.",
+  "fix_example": "Use sys._current_frames().get(t.ident) and skip logging if the returned frame is None.",
+  "trap": "All enumerated threads are guaranteed alive and joined only after frame capture",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jellyfin/jellyfin-kodi",
+    "pr_number": 1204,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Rijul-A (GPL-3.0); verbatim comment not stored. Source: https://github.com/jellyfin/jellyfin-kodi/pull/1204#discussion_r3957043802 at service.py:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

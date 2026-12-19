@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-builder-allows-incomplete-required-fields",
+  "bank": "production",
+  "language": "Rust",
+  "class": "builder-allows-incomplete-required-fields",
+  "category": "api-contract",
+  "trigger": "Exposing a parameterless builder constructor lets build() return an incomplete object.",
+  "guard_missing": "Validate required fields in build() or remove the uninitialized constructor.",
+  "root_cause": "Parameterless builder constructor lets build() return an incomplete object, causing downstream null dereference.",
+  "example": "Calling new() then build() omits required fields, causing C dup() to return null on Clone.",
+  "fix_example": "Validate all required fields inside build() and return an error if any are missing.",
+  "trap": "All fields are optional and null returns are handled by callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/boring",
+    "pr_number": 633,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nox (unknown); verbatim comment not stored. Source: https://github.com/cloudflare/boring/pull/633#discussion_r4888474346 at boring/src/x509/crl.rs:114.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

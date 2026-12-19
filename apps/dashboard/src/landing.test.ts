@@ -967,7 +967,7 @@ describe('true zero-code SaaS product homepage', () => {
     expect(ECOSYSTEM_TABS).toHaveLength(5)
     expect(ROADMAP_MOCKUPS).toHaveLength(4)
 
-    expect(LANDING_PROOF_STATS.map((s) => s.value)).toEqual(['$0', '100%', '6,828'])
+    expect(LANDING_PROOF_STATS.map((s) => s.value)).toEqual(['$0', '100%', '7,093'])
     expect(LANDING_STORY_BLOCKS.map((s) => s.eyebrow)).toEqual([
       'ZERO NOISE',
       'BUILT-IN SECURITY',
@@ -1230,7 +1230,7 @@ describe('true zero-code SaaS product homepage', () => {
     expect(pricingCopy).toContain('Live Triage, Automations, Slack Bot & Analytics included')
   })
 
-  it('uses exact comma-formatted 6,828 Bug Bank counts without + and removes zero-signup copy contradictions', () => {
+  it('uses exact comma-formatted 7,093 Bug Bank counts without + and removes zero-signup copy contradictions', () => {
     const allLandingCopy = JSON.stringify({
       HERO_SHOWCASE_TABS,
       VERIFIED_PROOF_METRICS,
@@ -1241,9 +1241,9 @@ describe('true zero-code SaaS product homepage', () => {
       LANDING_FAQS,
     })
 
-    expect(allLandingCopy).toContain('6,828')
-    expect(allLandingCopy).not.toContain('6828+')
-    expect(allLandingCopy).not.toContain('6,828+')
+    expect(allLandingCopy).toContain('7,093')
+    expect(allLandingCopy).not.toContain('7093+')
+    expect(allLandingCopy).not.toContain('7,093+')
     expect(allLandingCopy).not.toContain('4,730')
     expect(allLandingCopy).not.toContain('2470+')
     expect(allLandingCopy.toLowerCase()).not.toContain('zero signup')
@@ -1256,18 +1256,18 @@ describe('true zero-code SaaS product homepage', () => {
       )
       const main = findStubElements(root, (el) => el.tagName === 'MAIN')[0]!
       const proofNumbers = findStubElements(main, (el) => el.className.includes('vf-proof-number'))
-      const bugBankStat = proofNumbers.find((el) => el.textContent === '6,828')
+      const bugBankStat = proofNumbers.find((el) => el.textContent === '7,093')
       expect(bugBankStat).toBeDefined()
-      expect(bugBankStat!.dataset.countTarget).toBe('6828')
+      expect(bugBankStat!.dataset.countTarget).toBe('7093')
       expect(bugBankStat!.dataset.countSuffix).toBeUndefined()
 
       const growthPill = findStubElements(main, (el) => el.className.includes('vf-growth-pill'))[0]!
       expect(growthPill).toBeDefined()
-      expect(growthPill.textContent).toBe('6,828 Curated Patterns')
+      expect(growthPill.textContent).toBe('7,093 Curated Patterns')
 
       const previewFooter = findStubElements(main, (el) => el.className.includes('vf-preview-footer'))[0]!
-      expect(previewFooter.textContent).toContain('6,828 curated bug patterns')
-      expect(previewFooter.textContent).not.toContain('6828+')
+      expect(previewFooter.textContent).toContain('7,093 curated bug patterns')
+      expect(previewFooter.textContent).not.toContain('7093+')
 
       cleanup()
     })

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-api-field-unconditional-dereference",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-api-field-unconditional-dereference",
+  "category": "api-contract",
+  "trigger": "Code unconditionally dereferences an optional timestamp or nested field from an external API model.",
+  "guard_missing": "Nil or presence check on the optional field before accessing its inner value.",
+  "root_cause": "Unconditionally dereferencing an optional API timestamp field panics when the response omits it.",
+  "example": "An artifact response omits CreatedAt, causing an unconditional timestamp dereference to panic.",
+  "fix_example": "Check if a.CreatedAt is non-nil before reading .Time, passing a zero or nil bound otherwise.",
+  "trap": "The API schema guarantees the field is always populated or returns a safe zero value",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "k1LoW/octocov",
+    "pr_number": 806,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/k1LoW/octocov/pull/806#discussion_r4120611397 at gh/gh.go:870.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

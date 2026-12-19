@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reverse-seek-cursor-repeats-last-key",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reverse-seek-cursor-repeats-last-key",
+  "category": "data-integrity",
+  "trigger": "Capped reverse pagination resumes by seeking to the last processed key.",
+  "guard_missing": "The underlying seek lands on or above the target, repeating the same keys.",
+  "root_cause": "Seeking to (key, MAX) on a reverse iterator lands on or above key, repeating processed keys.",
+  "example": "Seeking to (B, MAX) on a reverse iterator lands on C again and loops.",
+  "fix_example": "Resume reverse iteration strictly below the last processed key instead of seeking to its max version.",
+  "trap": "The resume cursor is decremented strictly below the last processed key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Sovereign-Labs/sovereign-sdk",
+    "pr_number": 3235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by citizen-stig (NOASSERTION); verbatim comment not stored. Source: https://github.com/Sovereign-Labs/sovereign-sdk/pull/3235#discussion_r4946465811 at crates/full-node/sov-db/src/pruner.rs:164.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

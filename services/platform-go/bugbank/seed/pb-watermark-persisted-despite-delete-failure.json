@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-watermark-persisted-despite-delete-failure",
+  "bank": "production",
+  "language": "Go",
+  "class": "watermark-persisted-despite-delete-failure",
+  "category": "data-integrity",
+  "trigger": "A pruning watermark is persisted to disk even when range deletion fails.",
+  "guard_missing": "Persistence is not gated on the success of the underlying delete operation.",
+  "root_cause": "Pruning persists the lower-bound watermark even when range deletion fails, permanently skipping retry across restarts.",
+  "example": "Saving lowerBoundIndex after deleteRange errors permanently leaks disk across restarts.",
+  "fix_example": "Persist the lower-bound watermark only when range deletion succeeds without error.",
+  "trap": "The watermark is only persisted when deletion succeeds without error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "berachain/beacon-kit",
+    "pr_number": 3160,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/berachain/beacon-kit/pull/3160#discussion_r3882231504 at storage/filedb/range_db.go:210.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-user-id-broadens-sql-scope",
+  "bank": "production",
+  "language": "Rust",
+  "class": "optional-user-id-broadens-sql-scope",
+  "category": "data-integrity",
+  "trigger": "An optional user ID defaults to empty or zero in a user-scoped SQL predicate.",
+  "guard_missing": "Reject or short-circuit user-scoped rules when no user ID is provided.",
+  "root_cause": "Defaulting an optional user ID to an empty SQL clause turns a per-user filter into an any-user match.",
+  "example": "Using unwrap_or_default() on Option<UserId> turns a per-user EXISTS filter into an any-user match.",
+  "fix_example": "Return a constant false or true predicate or error when user_id is None instead of omitting the user filter.",
+  "trap": "Query is intentionally global and not user-scoped",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lostb1t/remux",
+    "pr_number": 693,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lostb1t/remux/pull/693#discussion_r4510571908 at crates/remux-server/src/db/media.rs:9669. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lostb1t/remux/pull/693#discussion_r4510662130 at crates/remux-server/src/db/media.rs:9662.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-read-error-bypasses-verified-backup-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "read-error-bypasses-verified-backup-fallback",
+  "category": "error-handling",
+  "trigger": "Primary file read error returns early before checking the verified backup",
+  "guard_missing": "Route primary read failures through the verified backup fallback path",
+  "root_cause": "Primary binary read error returns early via map_err before reaching the verified backup fallback.",
+  "example": "Updated binary fails read with EIO and returns error instead of restoring backup",
+  "fix_example": "Route primary read errors through the backup fallback path before returning an error.",
+  "trap": "Read failures fall back to the verified backup before returning an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BandarLabs/Cobalt",
+    "pr_number": 469,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/BandarLabs/Cobalt/pull/469#discussion_r4819648872 at crates/kobod/src/app_store.rs:692.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

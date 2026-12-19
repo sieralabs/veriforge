@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-filenotfounderror-misses-permission-errors",
+  "bank": "production",
+  "language": "Python",
+  "class": "narrow-filenotfounderror-misses-permission-errors",
+  "category": "error-handling",
+  "trigger": "Opening an optional file catches only FileNotFoundError instead of broader OSError.",
+  "guard_missing": "Catch OSError or handle PermissionError alongside FileNotFoundError when reading optional files.",
+  "root_cause": "Catching only FileNotFoundError when reading an optional file lets PermissionError crash the command.",
+  "example": "Opening a config file with except FileNotFoundError crashes on EACCES permission errors.",
+  "fix_example": "Catch OSError instead of FileNotFoundError when an optional file may be unreadable.",
+  "trap": "Not a bug when permission errors should fail loudly rather than fall back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gentoo/portage",
+    "pr_number": 1781,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mattst88 (GPL-2.0); verbatim comment not stored. Source: https://github.com/gentoo/portage/pull/1781#discussion_r4689002251 at lib/_emerge/actions.py:3454.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-line-parser-drops-unrecognized-lines",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "line-parser-drops-unrecognized-lines",
+  "category": "api-contract",
+  "trigger": "Line-based parser encounters non-empty continuation line not matching prefix pattern.",
+  "guard_missing": "Fail the parse instead of silently filtering out unrecognized non-empty lines.",
+  "root_cause": "Filtering unrecognized non-empty lines drops multi-line continuations while accepting truncated first line.",
+  "example": "Multi-line record loses second line while first line is accepted as complete.",
+  "fix_example": "Return `undefined` or throw when any non-empty line fails to match prefix pattern.",
+  "trap": "Input format intentionally allows free-form comment or metadata lines to be ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "auto-novel/auto-novel",
+    "pr_number": 498,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/auto-novel/auto-novel/pull/498#discussion_r4361268431 at packages/translator/src/delta/text-protocol.ts:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

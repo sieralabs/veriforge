@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-timeout-leaks-inflight-socket-queue",
+  "bank": "production",
+  "language": "Rust",
+  "class": "response-timeout-leaks-inflight-socket-queue",
+  "category": "resource-lifecycle",
+  "trigger": "Dropping response future on timeout while keeping multiplexed socket open to stalled servers.",
+  "guard_missing": "Bound in-flight commands or recycle connection after consecutive response timeouts.",
+  "root_cause": "Response timeout drops future while keeping socket open, growing driver's in-flight queue.",
+  "example": "Stalled proxy accepts bytes without replying, growing in-flight queue on every poll.",
+  "fix_example": "Bound in-flight commands or recycle the connection after consecutive response timeouts.",
+  "trap": "Underlying client enforces a strict max in-flight limit or closes timed-out connections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alchemyplatform/rundler",
+    "pr_number": 1405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakehobbs (LGPL-3.0); verbatim comment not stored. Source: https://github.com/alchemyplatform/rundler/pull/1405#discussion_r4922856727 at crates/pool/src/drop_store/redis.rs:174.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

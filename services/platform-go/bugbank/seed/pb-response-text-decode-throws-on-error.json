@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-text-decode-throws-on-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "response-text-decode-throws-on-error",
+  "category": "error-handling",
+  "trigger": "Error handler calls response.text() on invalid encoding or unknown charset",
+  "guard_missing": "Handle UnicodeDecodeError and LookupError or decode with replacement characters",
+  "root_cause": "Calling response.text() on invalid encoding raises unhandled UnicodeDecodeError or LookupError",
+  "example": "A 502 response with Latin-1 bytes raises UnicodeDecodeError, masking the status",
+  "fix_example": "Catch UnicodeDecodeError and LookupError or decode raw bytes with errors=\"replace\" before formatting",
+  "trap": "The HTTP client is configured to always decode with errors=\"replace\"",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai",
+    "pr_number": 17288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agatha197 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai/pull/17288#discussion_r4664270227 at src/ai/backend/manager/notification/channels/webhook/channel.py:97.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

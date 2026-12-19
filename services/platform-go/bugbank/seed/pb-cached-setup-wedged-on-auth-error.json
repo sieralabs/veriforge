@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cached-setup-wedged-on-auth-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cached-setup-wedged-on-auth-error",
+  "category": "error-handling",
+  "trigger": "Caching failed connection setup future and only invalidating it on I/O errors.",
+  "guard_missing": "Retry or invalidate cached setup futures on authentication and handshake errors.",
+  "root_cause": "Connection manager caches failed setup futures and ignores auth errors, wedging after transient `AUTH` failure.",
+  "example": "Initial ACL auth rejection wedges connection manager even after credentials become valid.",
+  "fix_example": "Invalidate cached setup futures on authentication errors and retry failed handshakes with backoff.",
+  "trap": "Permanent invalid credentials where retrying without config changes wastes resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alchemyplatform/rundler",
+    "pr_number": 1405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakehobbs (LGPL-3.0); verbatim comment not stored. Source: https://github.com/alchemyplatform/rundler/pull/1405#discussion_r4922856720 at crates/pool/src/drop_store/redis.rs:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-wrapper-masks-optional-callback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-wrapper-masks-optional-callback",
+  "category": "ui-state",
+  "trigger": "An optional click handler prop is wrapped in an inline arrow function.",
+  "guard_missing": "The wrapper is passed unconditionally even when the underlying callback is undefined.",
+  "root_cause": "Passing an unconditional arrow wrapper for optional onClick makes non-clickable elements appear interactive.",
+  "example": "Wrapping optional onClick in an arrow function triggers pointer cursor on non-clickable items.",
+  "fix_example": "Pass the click wrapper only when the underlying onClick callback is defined.",
+  "trap": "The wrapper is only passed when the underlying callback is defined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zbycz/osmapp",
+    "pr_number": 855,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zbycz (GPL-3.0); verbatim comment not stored. Source: https://github.com/zbycz/osmapp/pull/855#discussion_r2276195120 at src/components/FeaturePanel/FeatureImages/Image/Image.tsx:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

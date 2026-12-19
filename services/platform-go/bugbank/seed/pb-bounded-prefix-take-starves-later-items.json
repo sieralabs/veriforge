@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-prefix-take-starves-later-items",
+  "bank": "production",
+  "language": "Rust",
+  "class": "bounded-prefix-take-starves-later-items",
+  "category": "concurrency",
+  "trigger": "Taking a fixed prefix of unstored items on each poll starves later valid items.",
+  "guard_missing": "No cursor rotation or skip list for items that repeatedly fail validation.",
+  "root_cause": "Taking a fixed prefix of unstored items on every poll lets persistent invalid items starve later valid ones.",
+  "example": "Filtering out known items then taking the first N lets N invalid items block all later ones.",
+  "fix_example": "Rotate the selection cursor or track recently failed items so later items are processed fairly.",
+  "trap": "All unstored items are persisted or removed before the next poll runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stacks-sbtc/sbtc",
+    "pr_number": 2161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/stacks-sbtc/sbtc/pull/2161#discussion_r4777609551 at signer/src/block_observer.rs:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

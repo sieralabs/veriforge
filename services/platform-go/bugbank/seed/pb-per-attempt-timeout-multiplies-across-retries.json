@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-attempt-timeout-multiplies-across-retries",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-attempt-timeout-multiplies-across-retries",
+  "category": "error-handling",
+  "trigger": "Context-accepting helper skips whole-call deadline, relying on per-attempt HTTP timeout across retries.",
+  "guard_missing": "Wrap retry loop in an overall deadline when caller context lacks one.",
+  "root_cause": "Relying on per-attempt HTTP timeouts without a whole-call deadline multiplies blocking duration across retries.",
+  "example": "Three retries with a 30s per-attempt timeout block for 90s instead of 30s.",
+  "fix_example": "Wrap the retry loop in an overall context deadline when caller provides none.",
+  "trap": "Callers intentionally pass a bounded context or want per-attempt timeouts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpodctl",
+    "pr_number": 419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by OneAsterisk (GPL-3.0); verbatim comment not stored. Source: https://github.com/runpod/runpodctl/pull/419#discussion_r4773185821 at internal/api/client.go:233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

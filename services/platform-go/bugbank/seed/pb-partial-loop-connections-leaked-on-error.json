@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-loop-connections-leaked-on-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "partial-loop-connections-leaked-on-error",
+  "category": "resource-lifecycle",
+  "trigger": "Loop dials multiple network connections into a slice and returns early on failure.",
+  "guard_missing": "Cleanup closing all previously opened connections in the slice on error.",
+  "root_cause": "Dialing multiple connections into a slice leaks already-opened sockets when a later dial fails and returns early.",
+  "example": "Connecting to relay ports in a loop leaks earlier sockets when a later port fails.",
+  "fix_example": "Close all previously opened connections in the slice on any error return path.",
+  "trap": "Not a bug when a deferred cleanup or caller closes partial connections on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpodctl",
+    "pr_number": 413,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by justinwlin (GPL-3.0); verbatim comment not stored. Source: https://github.com/runpod/runpodctl/pull/413#discussion_r4755916283 at cmd/transfer/croc.go:1296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

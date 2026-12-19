@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-magic-bytes-alone-misidentifies-legacy-format",
+  "bank": "production",
+  "language": "Go",
+  "class": "magic-bytes-alone-misidentifies-legacy-format",
+  "category": "data-integrity",
+  "trigger": "Format detection checks only a fixed-offset magic sequence without validating headers or checksums.",
+  "guard_missing": "Validate version fields or header checksums before treating bytes as a new format.",
+  "root_cause": "Matching magic bytes at a fixed offset misidentifies legacy payload as corrupted v3.",
+  "example": "Legacy UUID containing new magic bytes causes startup to reject valid files.",
+  "fix_example": "Validate header version and checksums alongside magic bytes before rejecting legacy files.",
+  "trap": "Offset is reserved exclusively for magic bytes across all versions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deckhouse/prompp",
+    "pr_number": 540,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vporoshok (NOASSERTION); verbatim comment not stored. Source: https://github.com/deckhouse/prompp/pull/540#discussion_r4327098593 at pp/go/storage/catalog/log_v3_file.go:291.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

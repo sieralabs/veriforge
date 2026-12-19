@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-gettext-uses-active-locale-ignoring-lang",
+  "bank": "production",
+  "language": "Python",
+  "class": "gettext-uses-active-locale-ignoring-lang",
+  "category": "api-contract",
+  "trigger": "Localized builder accepts an explicit language parameter but calls global `gettext`.",
+  "guard_missing": "Scope translation to the requested language parameter before formatting.",
+  "root_cause": "Localized builder accepts an explicit language parameter but calls global `gettext`, using the active locale instead.",
+  "example": "Schema helper receives `lang=\"en\"` while active locale is Italian and returns Italian labels.",
+  "fix_example": "Activate or scope translation to the requested language parameter before calling `gettext`.",
+  "trap": "The function intentionally formats strings for the current active request locale.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GeoNode/geonode",
+    "pr_number": 14806,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/GeoNode/geonode/pull/14806#discussion_r4742784588 at geonode/metadata/handlers/base.py:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

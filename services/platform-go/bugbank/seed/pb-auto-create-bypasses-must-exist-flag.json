@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-auto-create-bypasses-must-exist-flag",
+  "bank": "production",
+  "language": "Rust",
+  "class": "auto-create-bypasses-must-exist-flag",
+  "category": "api-contract",
+  "trigger": "Container auto-create branch runs even when caller requires existing config file.",
+  "guard_missing": "Check strict existence flag is false before auto-creating default config.",
+  "root_cause": "Container auto-create runs unconditionally, bypassing must_exist flag and silently creating a config.",
+  "example": "load_config(path, true) inside Docker silently creates empty config instead of failing.",
+  "fix_example": "if !must_exist && in_container() && !file.exists() { create_default_config(&file)?; }",
+  "trap": "Not a bug when callers expect container auto-initialization to override strict checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitwarden/sdk-sm",
+    "pr_number": 1562,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/bitwarden/sdk-sm/pull/1562#discussion_r3667067152 at crates/bws/src/config.rs:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

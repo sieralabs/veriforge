@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-passed-to-nonnull-helper",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-passed-to-nonnull-helper",
+  "category": "error-handling",
+  "trigger": "Optional-chaining expression that may evaluate to undefined is passed to a non-null helper.",
+  "guard_missing": "Add a nullish guard checking the optional-chaining result before calling the helper.",
+  "root_cause": "Passing an optional-chaining result to a non-null helper crashes when fields are missing.",
+  "example": "Passing `dao.sharedSession?.session` to `fromSessionDao` throws when `session` is missing.",
+  "fix_example": "Check `if (!nested) return null;` before passing the optional-chaining result to the helper.",
+  "trap": "Helper explicitly accepts and handles `undefined` inputs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LiamMorrow/LiftLog",
+    "pr_number": 685,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/LiamMorrow/LiftLog/pull/685#discussion_r2868434360 at app/models/storage/conversions.from-dao.ts:559.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

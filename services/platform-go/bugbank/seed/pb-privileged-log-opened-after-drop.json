@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-privileged-log-opened-after-drop",
+  "bank": "production",
+  "language": "Python",
+  "class": "privileged-log-opened-after-drop",
+  "category": "error-handling",
+  "trigger": "Startup initializes file logging in a root-owned directory after dropping root privileges.",
+  "guard_missing": "Open the log file before dropping privileges or handle permission errors with a fallback.",
+  "root_cause": "Initializing file logging after dropping root privileges raises an uncaught PermissionError on root-owned log paths.",
+  "example": "Opening a system log path after setuid raises an uncaught permission error and aborts startup.",
+  "fix_example": "Open the log file before dropping privileges or catch PermissionError and fall back to console.",
+  "trap": "Log directory is writable by the unprivileged target user",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mushorg/conpot",
+    "pr_number": 680,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glaslos (GPL-2.0); verbatim comment not stored. Source: https://github.com/mushorg/conpot/pull/680#discussion_r4460061847 at conpot/cli.py:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

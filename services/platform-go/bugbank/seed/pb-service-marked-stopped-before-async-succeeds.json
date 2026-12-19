@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-service-marked-stopped-before-async-succeeds",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "service-marked-stopped-before-async-succeeds",
+  "category": "data-integrity",
+  "trigger": "Setting running state to false before an asynchronous stop call succeeds.",
+  "guard_missing": "Update running state only after the stop operation resolves without error.",
+  "root_cause": "Setting `serviceRunning` false before async stop resolves desyncs state and skips retries on rejection.",
+  "example": "Service flag flips to stopped before native stop completes, skipping retries.",
+  "fix_example": "Update `serviceRunning` after stop resolves, guarding against stale rejections overwriting newer state.",
+  "trap": "Intentional optimistic UI state when a reconciliation loop still stops the service.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZeusLN/zeus",
+    "pr_number": 4785,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajaysehwal (NOASSERTION); verbatim comment not stored. Source: https://github.com/ZeusLN/zeus/pull/4785#discussion_r4942163976 at stores/TorStore.ts:286.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

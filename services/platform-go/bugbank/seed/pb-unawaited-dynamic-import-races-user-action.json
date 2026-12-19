@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-dynamic-import-races-user-action",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unawaited-dynamic-import-races-user-action",
+  "category": "concurrency",
+  "trigger": "Dynamic module import runs independently of data fetch without gating UI actions.",
+  "guard_missing": "Await the module import before enabling the action or gate on readiness.",
+  "root_cause": "Dynamic module import runs concurrently with data loading without gating the dependent UI action on import completion.",
+  "example": "User clicks export after data loads, throwing TypeError before chunk finishes.",
+  "fix_example": "Await the dynamic import before enabling the action, or disable the button until the module loads.",
+  "trap": "The UI button is disabled until the dynamically imported module resolves.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seatsurfing/seatsurfing",
+    "pr_number": 2980,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seatsurfing/seatsurfing/pull/2980#discussion_r4816800532 at ui/src/pages/admin/groups/index.tsx:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

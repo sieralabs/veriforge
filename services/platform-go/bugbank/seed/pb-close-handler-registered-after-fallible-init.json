@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-handler-registered-after-fallible-init",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "close-handler-registered-after-fallible-init",
+  "category": "resource-lifecycle",
+  "trigger": "Initialization throws before registering the close handler, leaking the singleton slot.",
+  "guard_missing": "Register the close cleanup handler before fallible init steps or clear in catch.",
+  "root_cause": "Registering the close cleanup handler after fallible initialization leaks the singleton slot when init throws.",
+  "example": "Opening a singleton window throws during storage clear, leaving the window reference non-null.",
+  "fix_example": "Register the close cleanup handler before fallible init steps, or clear the slot in catch.",
+  "trap": "All initialization steps before registration are infallible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wireapp/wire-desktop",
+    "pr_number": 9756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thisisamir98 (GPL-3.0); verbatim comment not stored. Source: https://github.com/wireapp/wire-desktop/pull/9756#discussion_r4206832740 at electron/src/mainProcess.ts:660.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

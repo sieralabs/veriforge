@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stream-error-leaks-source-handle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stream-error-leaks-source-handle",
+  "category": "resource-lifecycle",
+  "trigger": "A transform stream error handler rejects without destroying the upstream file read stream.",
+  "guard_missing": "Call stream.destroy() on both source and transform streams inside the error handler.",
+  "root_cause": "Transform stream error handler rejects without destroying the upstream read stream, leaking the file descriptor.",
+  "example": "gunzip.on(\"error\", reject) rejects without calling readStream.destroy(), leaking the file descriptor.",
+  "fix_example": "Destroy both source and transform streams on error or use stream.pipeline().",
+  "trap": "Stream.pipeline() or an outer finally block guarantees upstream stream destruction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "emmercm/igir",
+    "pr_number": 2555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by emmercm (GPL-3.0); verbatim comment not stored. Source: https://github.com/emmercm/igir/pull/2555#discussion_r4265056396 at src/models/files/archives/gzip.ts:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

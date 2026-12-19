@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-then-insert-upsert-race",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "select-then-insert-upsert-race",
+  "category": "concurrency",
+  "trigger": "Upsert queries for an existing row and inserts if absent without a transaction.",
+  "guard_missing": "Atomic `INSERT ON CONFLICT` or enclosing transaction serializing concurrent writers.",
+  "root_cause": "Upsert checks row existence with `select` before `insert` without a transaction, allowing concurrent writers to collide.",
+  "example": "Two concurrent `upsertEpisodeFileByPath` calls both see no row and race on `INSERT`.",
+  "fix_example": "Use atomic `INSERT ON CONFLICT DO UPDATE` or wrap select-and-insert in a serializable transaction.",
+  "trap": "The database operation runs inside a serializable transaction or uses `ON CONFLICT`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cinephage/Cinephage",
+    "pr_number": 117,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/117#discussion_r2772534741 at src/lib/server/library/media-matcher.ts:99. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/117#discussion_r2772534701 at src/lib/server/downloads/ReleaseGrabService.ts:82. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/117#discussion_r2772534697 at src/routes/api/library/unmatched/[id]/+server.ts:45. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/117#discussion_r2772534686 at src/routes/api/download/grab/+server.ts:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

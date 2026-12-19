@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-config-index-omits-range-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "new-config-index-omits-range-validation",
+  "category": "api-contract",
+  "trigger": "Secondary preset index added without range validation",
+  "guard_missing": "Config validation omits bounds check for new index field",
+  "root_cause": "New optional preset index lacks range validation, silently falling back to default without warning when out of bounds.",
+  "example": "An out-of-range secondary preset silently falls back to preset 1 without logging a warning.",
+  "fix_example": "if let Some(idx) = cfg.secondary_preset { if idx == 0 || idx > presets.len() { warn(); cfg.secondary_preset = None; } }",
+  "trap": "When out-of-range fallback without warning is the intended behavior.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 214,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/214#discussion_r4865675637 at crates/daemon/src/config.rs:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

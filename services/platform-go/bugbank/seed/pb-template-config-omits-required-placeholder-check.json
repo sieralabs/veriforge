@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-template-config-omits-required-placeholder-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "template-config-omits-required-placeholder-check",
+  "category": "api-contract",
+  "trigger": "Lookup template is accepted without checking for the target placeholder",
+  "guard_missing": "Reject configs where url, query, and headers lack the placeholder",
+  "root_cause": "HTTP template is accepted without verifying it contains the required target placeholder",
+  "example": "IP provider config without {ip} silently queries the server IP instead",
+  "fix_example": "Validate that at least one of url, query, or headers contains the target placeholder",
+  "trap": "The provider intentionally queries a fixed endpoint without target substitution",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Arcadia-Solutions/Arcadia",
+    "pr_number": 662,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by FrenchGithubUser (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Arcadia-Solutions/Arcadia/pull/662#discussion_r4876411573 at backend/api/src/services/ip_check/mod.rs:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

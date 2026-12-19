@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-atomic-redis-dedup-race",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-atomic-redis-dedup-race",
+  "category": "concurrency",
+  "trigger": "Concurrent workers check Redis SISMEMBER, push to a list, then call SADD without atomicity",
+  "guard_missing": "Using SADD return value as an atomic check-and-set guard or wrapping in a Lua script",
+  "root_cause": "Checking SISMEMBER, calling RPUSH, and then calling SADD as separate commands creates a TOCTOU race allowing duplicate pushes.",
+  "example": "Two workers both see SISMEMBER return 0 and both RPUSH the same item before SADD",
+  "fix_example": "Use the SADD return value as an atomic check-and-set guard before calling RPUSH.",
+  "trap": "A single-writer lock or atomic SADD return-value check already serializes insertions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trailofbits/buttercup",
+    "pr_number": 506,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hbrodin (AGPL-3.0); verbatim comment not stored. Source: https://github.com/trailofbits/buttercup/pull/506#discussion_r3059207033 at common/src/buttercup/common/sarif_store.py:176.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

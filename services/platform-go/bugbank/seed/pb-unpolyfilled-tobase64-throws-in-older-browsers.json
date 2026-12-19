@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unpolyfilled-tobase64-throws-in-older-browsers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unpolyfilled-tobase64-throws-in-older-browsers",
+  "category": "api-contract",
+  "trigger": "Code calls Uint8Array.prototype.toBase64 without feature detection in older browsers or WebViews.",
+  "guard_missing": "Add a runtime feature check, polyfill, or Blob URL fallback for unsupported environments.",
+  "root_cause": "Uint8Array.prototype.toBase64 is unsupported in older browsers and WebViews, throwing a TypeError at runtime.",
+  "example": "Calling bytes.toBase64() throws TypeError in iOS 17 or older Chromium WebViews.",
+  "fix_example": "Create new Blob([bytes], { type }) and download via URL.createObjectURL instead of toBase64().",
+  "trap": "Not a bug when the runtime target guarantees Chrome 140+ or Safari 18.2+.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "element-hq/element-call",
+    "pr_number": 4623,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ElementBot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/element-hq/element-call/pull/4623#discussion_r4967394685 at src/rageshake/download.ts:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

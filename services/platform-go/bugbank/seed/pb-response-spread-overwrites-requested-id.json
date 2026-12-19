@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-response-spread-overwrites-requested-id",
+  "bank": "production",
+  "language": "Python",
+  "class": "response-spread-overwrites-requested-id",
+  "category": "api-contract",
+  "trigger": "Spreading an external response dictionary after the requested ID lets the response overwrite that ID.",
+  "guard_missing": "Place the requested ID after the response spread or reject responses with a conflicting ID.",
+  "root_cause": "Spreading an external response dictionary after the requested ID lets the response overwrite that ID.",
+  "example": "`{**result, \"id\": req_id}` prevents a server response from crediting a test to another location.",
+  "fix_example": "Place the requested ID after the response spread: `{**result, \"id\": requested_id}`.",
+  "trap": "When the response ID is already validated to equal the requested ID.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Comfy-Org/comfy-cli",
+    "pr_number": 1331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james00012 (GPL-3.0); verbatim comment not stored. Source: https://github.com/Comfy-Org/comfy-cli/pull/1331#discussion_r4976544585 at comfy_cli/command/storage/command.py:451.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

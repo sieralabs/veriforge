@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-bypasses-circuit-breaker-compounds-timeouts",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-bypasses-circuit-breaker-compounds-timeouts",
+  "category": "error-handling",
+  "trigger": "Fallback mode disables health checks and probes every dead upstream sequentially.",
+  "guard_missing": "Circuit-breaker skipping or an overall deadline bounding upstream attempts before fallback.",
+  "root_cause": "Disabling cooldown checks in fallback forces queries through all dead upstream timeouts.",
+  "example": "Blackholed DoH upstreams each wait full timeout before DNS falls back to UDP.",
+  "fix_example": "Keep cooldown checks active in fallback mode, or bound upstream attempts with one deadline.",
+  "trap": "Upstream attempts share a tight deadline or health checks stay active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ordo-systems/keen-proxy",
+    "pr_number": 270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kapitanov (GPL-3.0); verbatim comment not stored. Source: https://github.com/ordo-systems/keen-proxy/pull/270#discussion_r4922771408 at internal/dnsfront/server.go:555.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

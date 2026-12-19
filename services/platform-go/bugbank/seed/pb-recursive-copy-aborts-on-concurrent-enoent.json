@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recursive-copy-aborts-on-concurrent-enoent",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "recursive-copy-aborts-on-concurrent-enoent",
+  "category": "error-handling",
+  "trigger": "Recursive directory copy fails with `ENOENT` when a concurrent process deletes a listed file.",
+  "guard_missing": "Ignore `ENOENT` for vanished files during live directory copies or snapshot before copying.",
+  "root_cause": "Recursive directory copy aborts with `ENOENT` when a concurrent process deletes a listed file.",
+  "example": "Backup runs `fs.promises.cp` on a live attachments folder and aborts when an expiring file disappears.",
+  "fix_example": "Ignore `ENOENT` for vanished files during live directory copies or snapshot before copying.",
+  "trap": "Aborting on `ENOENT` is correct when copying a static directory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "session-foundation/session-desktop",
+    "pr_number": 2083,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Bilb (GPL-3.0); verbatim comment not stored. Source: https://github.com/session-foundation/session-desktop/pull/2083#discussion_r4866675408 at ts/node/backup.ts:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

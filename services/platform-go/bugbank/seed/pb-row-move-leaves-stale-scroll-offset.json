@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-row-move-leaves-stale-scroll-offset",
+  "bank": "production",
+  "language": "Rust",
+  "class": "row-move-leaves-stale-scroll-offset",
+  "category": "ui-state",
+  "trigger": "Window moves out of a scrolled row to another row",
+  "guard_missing": "Source row scroll offset not reconciled after removal",
+  "root_cause": "Moving a window to another row updates the destination row but leaves the source row scroll offset stale.",
+  "example": "Moving the focused wide column out leaves the remaining narrow column scrolled off-screen.",
+  "fix_example": "move_window_to_row(src, dst, win); src.reconcile_scroll_bounds(viewport_width);",
+  "trap": "When the layout engine reconciles all row scroll bounds unconditionally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/150#discussion_r4379865703 at crates/daemon/src/command_handler.rs:542.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

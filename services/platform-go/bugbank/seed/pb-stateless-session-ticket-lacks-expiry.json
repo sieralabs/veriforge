@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stateless-session-ticket-lacks-expiry",
+  "bank": "production",
+  "language": "Go",
+  "class": "stateless-session-ticket-lacks-expiry",
+  "category": "security",
+  "trigger": "Server seals only a session secret into a stateless ticket without an expiration timestamp",
+  "guard_missing": "Embed an issued-at or expiry timestamp in the ticket and reject expired tickets",
+  "root_cause": "Stateless tickets seal only the session secret without an expiration timestamp, making compromised tickets valid forever.",
+  "example": "A compromised stateless ticket remains valid forever unless the server rotates its master key",
+  "fix_example": "Embed an expiry timestamp inside the AEAD-sealed ticket and reject expired tickets on open.",
+  "trap": "Server tracks ticket revocation or expiry in stateful storage",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "spellshift/realm",
+    "pr_number": 2578,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hulto (GPL-3.0); verbatim comment not stored. Source: https://github.com/spellshift/realm/pull/2578#discussion_r4817299694 at tavern/internal/cryptocodec/cryptocodec.go:192.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

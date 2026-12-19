@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-trimmed-length-skips-internal-blank-slot",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "trimmed-length-skips-internal-blank-slot",
+  "category": "ui-state",
+  "trigger": "Focus index uses trimmed string length on a fixed-length multi-slot input.",
+  "guard_missing": "Find the first blank slot index instead of using trimmed length.",
+  "root_cause": "Using trimmed string length as the focus index skips internal blank slots and focuses the end.",
+  "example": "Deleting a middle digit leaves an internal space, focusing the last box.",
+  "fix_example": "Find the first blank slot index and fall back to the last slot only when full.",
+  "trap": "Inputs only allow deleting from the end with no internal gaps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seatsurfing/seatsurfing",
+    "pr_number": 3023,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seatsurfing/seatsurfing/pull/3023#discussion_r4900256466 at ui/src/components/TotpInput.tsx:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

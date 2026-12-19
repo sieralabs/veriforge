@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unserialized-datetime-breaks-json-payload",
+  "bank": "production",
+  "language": "Python",
+  "class": "unserialized-datetime-breaks-json-payload",
+  "category": "api-contract",
+  "trigger": "Raw `datetime` objects are placed into a dictionary passed to a JSON-serialized event.",
+  "guard_missing": "Convert temporal values to ISO strings or encode them before JSON serialization.",
+  "root_cause": "Raw `datetime` objects in a JSON payload without string conversion cause `TypeError` during serialization.",
+  "example": "Audit logger sends a change delta containing `datetime` objects to a JSON-backed activity stream.",
+  "fix_example": "Encode `datetime` values to ISO strings or serialize with a JSON encoder before sending.",
+  "trap": "The downstream serializer uses a custom encoder that handles `datetime` objects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GeoNode/geonode",
+    "pr_number": 14707,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Gpetrak (NOASSERTION); verbatim comment not stored. Source: https://github.com/GeoNode/geonode/pull/14707#discussion_r4334874599 at geonode/metadata/tracking/operation.py:203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

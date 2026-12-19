@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-denylist-check-omits-sink-format-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "denylist-check-omits-sink-format-validation",
+  "category": "api-contract",
+  "trigger": "User supplies input valid in source but invalid in downstream sink.",
+  "guard_missing": "Validate identifier against downstream sink format rules before registering or emitting.",
+  "root_cause": "Checking only a reserved-name denylist lets invalid characters reach the sink and panic.",
+  "example": "Checking only reserved names lets hyphenated headers reach Prometheus MustRegister and panic.",
+  "fix_example": "Validate each label with the sink's format validator and return an error before registering.",
+  "trap": "Not a bug when downstream sink accepts arbitrary strings or normalizes characters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TykTechnologies/tyk-pump",
+    "pr_number": 1106,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nerdydread (NOASSERTION); verbatim comment not stored. Source: https://github.com/TykTechnologies/tyk-pump/pull/1106#discussion_r4759884310 at pumps/prometheus.go:405.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

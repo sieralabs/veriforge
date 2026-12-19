@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-int64-to-int-cast-overflow",
+  "bank": "production",
+  "language": "Go",
+  "class": "int64-to-int-cast-overflow",
+  "category": "api-contract",
+  "trigger": "a 64-bit size limit is cast to platform int and incremented without bounds",
+  "guard_missing": "math.MaxInt clamping before converting int64 size configuration to int",
+  "root_cause": "Casting a 64-bit size limit to platform int and adding one overflows on 32-bit builds or max values.",
+  "example": "passing int(maxFileSize) + 1 as a buffer cap overflows to negative on 32-bit",
+  "fix_example": "Clamp the int64 size limit to math.MaxInt - 1 before casting to int and adding one.",
+  "trap": "when maxFileSize is statically bounded well below math.MaxInt32",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "boostsecurityio/bagel",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/boostsecurityio/bagel/pull/42#discussion_r3163516763 at pkg/probe/ai_cli.go:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

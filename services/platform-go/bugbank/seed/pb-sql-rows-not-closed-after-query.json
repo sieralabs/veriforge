@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-rows-not-closed-after-query",
+  "bank": "production",
+  "language": "Go",
+  "class": "sql-rows-not-closed-after-query",
+  "category": "resource-lifecycle",
+  "trigger": "Caller executes db.Query for a single value and never calls rows.Close.",
+  "guard_missing": "Defer rows.Close immediately after checking the query error, or use QueryRow.",
+  "root_cause": "Calling db.Query without closing the returned rows leaks database cursors and connections.",
+  "example": "Database size helper calls db.Query, reads one row with rows.Next, and leaks the cursor on return.",
+  "fix_example": "Defer rows.Close() immediately after checking the query error or use db.QueryRow.",
+  "trap": "Not a bug when using QueryRow, which closes the underlying rows automatically upon Scan.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sipcapture/heplify-server",
+    "pr_number": 592,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sipcapture/heplify-server/pull/592#discussion_r2934483205 at rotator/rotator.go:204.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

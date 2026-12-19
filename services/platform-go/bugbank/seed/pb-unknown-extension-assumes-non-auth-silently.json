@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unknown-extension-assumes-non-auth-silently",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unknown-extension-assumes-non-auth-silently",
+  "category": "api-contract",
+  "trigger": "A chain uses a custom authorization extension unrecognized by the default handler.",
+  "guard_missing": "Return an error instead of false for unsupported authorization extensions.",
+  "root_cause": "Returning false for unrecognized custom extensions silently builds invalid signer payloads for authorization extensions.",
+  "example": "Returning false builds signer payload against wrong boundary, silently producing invalid signatures.",
+  "fix_example": "Return an explicit error when an unrecognized custom extension affects authorization boundaries.",
+  "trap": "Not a bug when unknown extensions never affect authorization boundaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "paritytech/subxt",
+    "pr_number": 2273,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TarikGul (NOASSERTION); verbatim comment not stored. Source: https://github.com/paritytech/subxt/pull/2273#discussion_r3989769570 at subxt/src/config/default_transaction_extensions.rs:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

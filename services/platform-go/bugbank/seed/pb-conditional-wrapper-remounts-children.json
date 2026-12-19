@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-wrapper-remounts-children",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conditional-wrapper-remounts-children",
+  "category": "ui-state",
+  "trigger": "Boolean flag toggles between wrapping children in a Fragment versus a Context Provider.",
+  "guard_missing": "Stable wrapper tree shape keeping the Provider mounted with a null value.",
+  "root_cause": "Toggling between Fragment and Provider changes the element type, causing React to unmount and remount children.",
+  "example": "enabled ? <Provider>{children}</Provider> : <>{children}</> unmounts and remounts children on toggle.",
+  "fix_example": "Always render <Provider value={enabled ? val : null}>{children}</Provider> for a stable tree shape.",
+  "trap": "Not a bug when the subtree is stateless and remounting is intentional.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dailydotdev/apps",
+    "pr_number": 7507,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rebelchris (AGPL-3.0); verbatim comment not stored. Source: https://github.com/dailydotdev/apps/pull/7507#discussion_r4677372911 at packages/shared/src/features/patchy/PatchyPhoneCompanion.tsx:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

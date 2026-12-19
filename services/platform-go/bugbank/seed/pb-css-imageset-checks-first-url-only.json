@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-css-imageset-checks-first-url-only",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "css-imageset-checks-first-url-only",
+  "category": "security",
+  "trigger": "Validating CSS image-set() with a regex that only inspects the opening argument",
+  "guard_missing": "Scanning every URL candidate inside image-set() rather than only the first",
+  "root_cause": "Regex only matches a remote URL immediately after image-set(, ignoring subsequent comma-separated candidates.",
+  "example": "image-set(\"/local.png\" 1x, \"https://remote.test/a.png\" 2x) bypasses a prefix-only remote URL regex",
+  "fix_example": "Scan all URL arguments inside image-set() rather than only matching the first argument.",
+  "trap": "CSS parsers that tokenize all url() and image-set() arguments individually.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cpvalente/ontime",
+    "pr_number": 2301,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/cpvalente/ontime/pull/2301#discussion_r4392792371 at apps/server/src/api-mcp/mcp.service.ts:400.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "url-allowlist"
+    ]
+  }
+}

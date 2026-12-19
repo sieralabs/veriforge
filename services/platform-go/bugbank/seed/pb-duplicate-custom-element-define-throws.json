@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-custom-element-define-throws",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duplicate-custom-element-define-throws",
+  "category": "ui-state",
+  "trigger": "Registering a custom element tag that is already defined throws a DOM exception.",
+  "guard_missing": "Check customElements.get(tag) before calling customElements.define.",
+  "root_cause": "Calling customElements.define for an already-registered tag name throws a DOMException.",
+  "example": "Bundle reload or multiple entrypoints calling customElements.define for the same tag name.",
+  "fix_example": "Guard registration with if (!customElements.get(tag)) customElements.define(tag, ctor).",
+  "trap": "Registration runs once in an isolated window.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "webrecorder/replayweb.page",
+    "pr_number": 329,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ikreymer (AGPL-3.0); verbatim comment not stored. Source: https://github.com/webrecorder/replayweb.page/pull/329#discussion_r1635944289 at src/shoelace.ts:27.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

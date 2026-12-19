@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cross-thread-event-loop-socket-write",
+  "bank": "production",
+  "language": "Python",
+  "class": "cross-thread-event-loop-socket-write",
+  "category": "concurrency",
+  "trigger": "A background worker thread directly writes to a WebSocket managed by another event-loop thread.",
+  "guard_missing": "Schedule the socket write onto the owning event loop using a thread-safe callback.",
+  "root_cause": "Background worker thread calls write_message() on a Tornado WebSocket owned by another thread's IOLoop.",
+  "example": "ThreadPoolExecutor calls write_message() directly instead of scheduling via IOLoop.add_callback().",
+  "fix_example": "Schedule the socket write onto the owning event loop using IOLoop.add_callback().",
+  "trap": "The socket library explicitly documents thread-safe concurrent writes across threads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intelligent-machine-learning/dlrover",
+    "pr_number": 1718,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by samplise (NOASSERTION); verbatim comment not stored. Source: https://github.com/intelligent-machine-learning/dlrover/pull/1718#discussion_r3012425826 at dlrover/dashboard/integrate_with_master.py:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-repeated-precondition-resets-stall-timeout",
+  "bank": "production",
+  "language": "Python",
+  "class": "repeated-precondition-resets-stall-timeout",
+  "category": "concurrency",
+  "trigger": "Repeated pre-progress requests arrive before work begins, rescheduling the stall timer.",
+  "guard_missing": "One-shot flag ensuring the initial stall timeout is armed only once.",
+  "root_cause": "Each pre-transfer query reschedules the stall timer, letting clients prevent timeout.",
+  "example": "Client keeps polling before transfer, resetting the stall deadline and preventing timeout.",
+  "fix_example": "Track a one-shot flag so the stall timeout arms only on first accepted query.",
+  "trap": "Retries are meant to extend the deadline rather than bound wait time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zigpy",
+    "pr_number": 2002,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zigpy-review-bot (GPL-3.0); verbatim comment not stored. Source: https://github.com/zigpy/zigpy/pull/2002#discussion_r4710656719 at zigpy/ota/manager.py:220.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

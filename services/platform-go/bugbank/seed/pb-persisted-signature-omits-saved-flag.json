@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-persisted-signature-omits-saved-flag",
+  "bank": "production",
+  "language": "Rust",
+  "class": "persisted-signature-omits-saved-flag",
+  "category": "data-integrity",
+  "trigger": "Layout equalize clears persisted flag without changing numeric widths",
+  "guard_missing": "Persistence signature omits saved boolean flag",
+  "root_cause": "Persistence signature omits a saved boolean flag, causing background saves to skip flag-only layout changes.",
+  "example": "Skipping background save because widths match lets crash recovery restore the cleared manual flag.",
+  "fix_example": "signature.hash((col.width, col.id, col.manual_flag))",
+  "trap": "When the boolean flag is derived solely from widths and not persisted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/257#discussion_r4972746420 at crates/core_layout/src/workspace/sizing.rs:402.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

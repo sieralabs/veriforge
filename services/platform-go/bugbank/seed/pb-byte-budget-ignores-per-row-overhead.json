@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-byte-budget-ignores-per-row-overhead",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "byte-budget-ignores-per-row-overhead",
+  "category": "resource-lifecycle",
+  "trigger": "Enforcing a storage quota by summing only payload byte lengths across database rows.",
+  "guard_missing": "Accounting for per-row metadata, index overhead, or a maximum row count limit.",
+  "root_cause": "Byte quota using only payload length ignores per-row SQLite overhead, allowing tiny rows to exhaust disk.",
+  "example": "Summing length(data) lets 200,000 1-byte rows consume 48 MB while counting as 200 KB.",
+  "fix_example": "Include fixed per-row overhead in the byte sum and enforce a maximum row count cap.",
+  "trap": "Row count is separately bounded or payload sizes make overhead negligible.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "session-foundation/session-desktop",
+    "pr_number": 2025,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Bilb (GPL-3.0); verbatim comment not stored. Source: https://github.com/session-foundation/session-desktop/pull/2025#discussion_r4203298984 at ts/node/sql_calls/unsupported_message.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

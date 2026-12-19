@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aliased-reuse-clobbered-by-positional-cleanup",
+  "bank": "production",
+  "language": "Go",
+  "class": "aliased-reuse-clobbered-by-positional-cleanup",
+  "category": "resource-lifecycle",
+  "trigger": "Config reload aliases mutable state by content hash but cleans up old entries positionally.",
+  "guard_missing": "Reference-counting or ownership check preventing old-key cleanup from mutating aliased state.",
+  "root_cause": "Reloading reuses mutable worker maps by content hash, while positional cleanup stops aliased workers and leaks replaced ones.",
+  "example": "Reusing map B from index 1 at index 0, then stopping index 1 removes B workers.",
+  "fix_example": "Track which old sets supplied reused workers and only stop unreferenced old sets.",
+  "trap": "Not a bug when reused state is deep-copied or keyed identically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "deckhouse/prompp",
+    "pr_number": 572,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by u-veles-a (NOASSERTION); verbatim comment not stored. Source: https://github.com/deckhouse/prompp/pull/572#discussion_r4481501858 at notifier/notifier.go:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

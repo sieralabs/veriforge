@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-narrow-except-misses-converter-assertionerror",
+  "bank": "production",
+  "language": "Python",
+  "class": "narrow-except-misses-converter-assertionerror",
+  "category": "error-handling",
+  "trigger": "Converter raises AssertionError on invalid length while caller suppresses ValueError.",
+  "guard_missing": "Catch AssertionError with ValueError or validate length before calling convert.",
+  "root_cause": "Catching only ValueError misses EUI64.convert AssertionError, causing row deletion.",
+  "example": "Short hex string raises AssertionError in EUI64.convert, escaping suppress(ValueError).",
+  "fix_example": "Suppress both ValueError and AssertionError, or validate length before calling convert.",
+  "trap": "Converter only raises ValueError on malformed input, never assert.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zigpy",
+    "pr_number": 1961,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zigpy-review-bot (GPL-3.0); verbatim comment not stored. Source: https://github.com/zigpy/zigpy/pull/1961#discussion_r4668863154 at zigpy/zcl/__init__.py:1266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

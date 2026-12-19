@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-hit-skips-revalidation-guard",
+  "bank": "production",
+  "language": "Go",
+  "class": "cache-hit-skips-revalidation-guard",
+  "category": "data-integrity",
+  "trigger": "A cached entry is returned early after underlying exclusion rules or ignore files change.",
+  "guard_missing": "Cache-hit paths do not revalidate the entry against the unindexable root guard.",
+  "root_cause": "Early cache-hit returns bypass the unindexable root guard after ignore rules change.",
+  "example": "Adding a catch-all ignore file after priming the cache still serves the cached indexer.",
+  "fix_example": "Revalidate the cached root against the unindexable guard before returning on cache hits.",
+  "trap": "Not a bug when cache entries are invalidated whenever ignore configuration changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ory/lumen",
+    "pr_number": 202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/ory/lumen/pull/202#discussion_r4812982289 at cmd/stdio.go:544.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

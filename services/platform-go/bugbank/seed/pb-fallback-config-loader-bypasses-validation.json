@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-config-loader-bypasses-validation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fallback-config-loader-bypasses-validation",
+  "category": "api-contract",
+  "trigger": "A fallback environment config loader reads raw values directly into config.",
+  "guard_missing": "Normalization and schema validation from the primary loader are not applied.",
+  "root_cause": "Fallback env config loader reads raw BLE_ADAPTER directly without applying primary normalization and regex validation.",
+  "example": "Reading BLE_ADAPTER directly in loadEnvConfig skips lowercasing and regex validation.",
+  "fix_example": "Apply the same trim, lowercase, and regex or schema validation in the fallback env loader.",
+  "trap": "The fallback loader passes its output through the same validator.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KristianP26/ble-scale-sync",
+    "pr_number": 95,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/KristianP26/ble-scale-sync/pull/95#discussion_r3006661700 at src/config/load.ts:296.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

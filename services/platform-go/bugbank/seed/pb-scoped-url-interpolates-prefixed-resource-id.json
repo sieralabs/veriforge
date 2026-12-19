@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scoped-url-interpolates-prefixed-resource-id",
+  "bank": "production",
+  "language": "Go",
+  "class": "scoped-url-interpolates-prefixed-resource-id",
+  "category": "api-contract",
+  "trigger": "A URL builder interpolates a resource ID that may already include a scope prefix.",
+  "guard_missing": "Strip any leading scope prefix before formatting the scoped endpoint path.",
+  "root_cause": "Interpolating a workspace-prefixed repo string into a workspace-scoped URL produces a malformed double-scoped path.",
+  "example": "Passing owner/repo into /workspaces/{ws}/repositories/{repo} yields a double-scoped path.",
+  "fix_example": "Strip any leading workspace/ prefix from repo before formatting the endpoint path.",
+  "trap": "The API contract guarantees callers always pass an unprefixed resource slug.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "drone/go-scm",
+    "pr_number": 350,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/drone/go-scm/pull/350#discussion_r2804805675 at scm/driver/bitbucket/repo.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

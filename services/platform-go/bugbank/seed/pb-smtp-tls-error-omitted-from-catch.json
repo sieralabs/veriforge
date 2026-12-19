@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-smtp-tls-error-omitted-from-catch",
+  "bank": "production",
+  "language": "Python",
+  "class": "smtp-tls-error-omitted-from-catch",
+  "category": "error-handling",
+  "trigger": "SMTP client catches ConnectionError and TimeoutError but omits `ssl.SSLCertVerificationError`.",
+  "guard_missing": "Catch `ssl.SSLError` or certificate verification errors alongside connection errors.",
+  "root_cause": "Omitting `ssl.SSLCertVerificationError` lets expired SMTP certificates surface as 500 errors.",
+  "example": "Expired SMTP certificate raises `SSLCertVerificationError`, escaping ConnectionError handler as 500.",
+  "fix_example": "Catch `ssl.SSLError` alongside `socket.gaierror`, `ConnectionError`, and `TimeoutError`.",
+  "trap": "TLS certificate verification errors are intentionally treated as unhandled server errors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai",
+    "pr_number": 17288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agatha197 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai/pull/17288#discussion_r4664321412 at src/ai/backend/manager/notification/channels/email/channel.py:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

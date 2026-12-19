@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-url-redaction-regex-misses-encoded-schemes",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-redaction-regex-misses-encoded-schemes",
+  "category": "security",
+  "trigger": "Log redaction matches literal http(s):// URLs while ignoring escaped or encoded schemes.",
+  "guard_missing": "Match JSON-escaped slashes and percent-encoded URL schemes before scrubbing sensitive parameters.",
+  "root_cause": "Regex matches only literal http(s):// schemes, missing JSON-escaped slashes or percent-encoded schemes.",
+  "example": "Regex `https?://` misses `https:\\/\\/` and `https%3A%2F%2F` in error bodies, leaking tokens.",
+  "fix_example": "Match `https?(?::\\\\/\\\\/|%3A%2F%2F|://)[^\\s\"'<>]+` or decode URLs before redacting.",
+  "trap": "Inputs are decoded and normalized into plain URLs before redaction runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpodctl",
+    "pr_number": 405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deanq (GPL-3.0); verbatim comment not stored. Source: https://github.com/runpod/runpodctl/pull/405#discussion_r4972505103 at internal/redact/redact.go:24.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

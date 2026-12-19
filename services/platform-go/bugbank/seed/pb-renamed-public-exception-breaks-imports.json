@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-renamed-public-exception-breaks-imports",
+  "bank": "production",
+  "language": "Python",
+  "class": "renamed-public-exception-breaks-imports",
+  "category": "api-contract",
+  "trigger": "Public exception class is renamed without leaving a backwards-compatible alias.",
+  "guard_missing": "Retain the old exception name as an alias to the new class.",
+  "root_cause": "Renaming a public exception class without an alias breaks callers importing the old name.",
+  "example": "Renaming `SendError` to `EnqueueError` breaks external callers with `ImportError`.",
+  "fix_example": "Keep `OldError = NewError` as a module-level alias for existing imports.",
+  "trap": "Rename is an intentional breaking removal in a major release.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zigpy",
+    "pr_number": 2023,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/zigpy/zigpy/pull/2023#discussion_r4749621747 at zigpy/exceptions.py:44.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

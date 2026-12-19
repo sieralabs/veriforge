@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untrusted-text-formatted-without-valueerror-guard",
+  "bank": "production",
+  "language": "Python",
+  "class": "untrusted-text-formatted-without-valueerror-guard",
+  "category": "error-handling",
+  "trigger": "User-authored text is passed to str.format or Formatter.format without catching ValueError.",
+  "guard_missing": "Wrap formatting in a ValueError handler or escape literal braces first.",
+  "root_cause": "Passing user-authored text to Formatter.format without catching ValueError crashes on unmatched literal braces.",
+  "example": "Reply command formats moderator messages containing JSON braces, crashing with unhandled ValueError.",
+  "fix_example": "Wrap Formatter.format in try/except ValueError and return a clear escaping hint.",
+  "trap": "Input is pre-validated template syntax where malformed braces must fail.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modmail-dev/Modmail",
+    "pr_number": 3418,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/modmail-dev/Modmail/pull/3418#discussion_r3609368222 at cogs/modmail.py:1727.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

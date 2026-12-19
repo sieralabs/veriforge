@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cross-thread-gauge-iterates-mutable-set",
+  "bank": "production",
+  "language": "Python",
+  "class": "cross-thread-gauge-iterates-mutable-set",
+  "category": "concurrency",
+  "trigger": "Metrics callback on a scraper thread iterates a collection mutated by an event loop.",
+  "guard_missing": "No lock, snapshot copy, or atomic counter shields the scrape from concurrent mutation.",
+  "root_cause": "Scraper thread iterates a set while the event loop mutates it, raising RuntimeError.",
+  "example": "Prometheus gauge callback sums an active-sessions set while asyncio loop adds or removes sessions.",
+  "fix_example": "Maintain an atomic counter updated on the event loop instead of iterating the mutable set.",
+  "trap": "Not a bug when collection is mutated only under a lock held during scraping.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pearl-research-labs/pearl",
+    "pr_number": 585,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by raskin1 (NOASSERTION); verbatim comment not stored. Source: https://github.com/pearl-research-labs/pearl/pull/585#discussion_r4945082124 at miner/pearl-stratum-proxy/src/pearl_stratum_proxy/server.py:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

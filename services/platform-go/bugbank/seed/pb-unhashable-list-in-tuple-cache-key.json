@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unhashable-list-in-tuple-cache-key",
+  "bank": "production",
+  "language": "Python",
+  "class": "unhashable-list-in-tuple-cache-key",
+  "category": "api-contract",
+  "trigger": "A tuple key used for dict lookup or deduplication includes a raw list field",
+  "guard_missing": "Converting the list field to a tuple when non-None before hashing",
+  "root_cause": "Including a raw list field directly in a cache-key tuple raises TypeError when hashing non-None values.",
+  "example": "Putting packet.source_route (list or None) directly in a dedup tuple raises TypeError on non-None routes",
+  "fix_example": "Convert the list field to a tuple when non-None before including it in the key tuple.",
+  "trap": "The field is already a tuple or immutable sequence rather than a mutable list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zigpy",
+    "pr_number": 1927,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/zigpy/zigpy/pull/1927#discussion_r4380691629 at zigpy/device.py:1233.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

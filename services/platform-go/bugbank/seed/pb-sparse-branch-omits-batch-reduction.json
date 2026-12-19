@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sparse-branch-omits-batch-reduction",
+  "bank": "production",
+  "language": "Python",
+  "class": "sparse-branch-omits-batch-reduction",
+  "category": "data-integrity",
+  "trigger": "Sparse-tensor update branch skips the batch-dimension reduction performed by the dense branch.",
+  "guard_missing": "Batch-dimension reduction before converting the update tensor to sparse.",
+  "root_cause": "Sparse update branch omits batch-dimension reduction before `to_sparse()`, causing a tensor shape mismatch.",
+  "example": "Dense branch reduces `dim=0` with `mean`, while sparse branch adds the unreduced batched tensor.",
+  "fix_example": "`self.feature_value += self.reduction(torch.bmm(source_x, target_s), dim=0).to_sparse() * dt`",
+  "trap": "The accumulator tensor retains the batch dimension so no reduction is expected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BindsNET/bindsnet",
+    "pr_number": 722,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/BindsNET/bindsnet/pull/722#discussion_r2501364681 at bindsnet/learning/MCC_learning.py:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

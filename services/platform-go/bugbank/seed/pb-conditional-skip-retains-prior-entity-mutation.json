@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-conditional-skip-retains-prior-entity-mutation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "conditional-skip-retains-prior-entity-mutation",
+  "category": "data-integrity",
+  "trigger": "User submits a failed edit, toggles off the conditional field, and retries saving.",
+  "guard_missing": "Conditional assignment branch omits clearing the previously mutated field on the reused entity.",
+  "root_cause": "Reusing a mutated entity across failed submits without clearing conditional fields sends stale secrets on retry.",
+  "example": "Form handler sets entity.secret only when flag is true, leaving stale secret on retry.",
+  "fix_example": "if (sendSecret) { entity.secret = state.secret; } else { entity.secret = undefined; }",
+  "trap": "Not a bug when a fresh entity is constructed per submit or else clears it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seatsurfing/seatsurfing",
+    "pr_number": 3008,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seatsurfing/seatsurfing/pull/3008#discussion_r4891585237 at ui/src/pages/admin/settings/auth-providers/[id].tsx:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

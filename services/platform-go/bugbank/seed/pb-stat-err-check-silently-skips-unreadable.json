@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-err-check-silently-skips-unreadable",
+  "bank": "production",
+  "language": "Go",
+  "class": "stat-err-check-silently-skips-unreadable",
+  "category": "error-handling",
+  "trigger": "file discovery gates candidate paths on os.Stat == nil before passing them to a reader",
+  "guard_missing": "os.IsNotExist(err) check so permission errors are still forwarded and logged",
+  "root_cause": "Gating file discovery on `os.Stat` succeeding silently drops existing files that fail with permission errors.",
+  "example": "looping over config paths with if _, err := os.Stat(p); err == nil silently drops EACCES paths",
+  "fix_example": "Append paths when `err == nil || !os.IsNotExist(err)` so permission errors are still logged.",
+  "trap": "When unreadable system paths are intentionally ignored without logging.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "boostsecurityio/bagel",
+    "pr_number": 54,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/boostsecurityio/bagel/pull/54#discussion_r3275971368 at pkg/probe/kube.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

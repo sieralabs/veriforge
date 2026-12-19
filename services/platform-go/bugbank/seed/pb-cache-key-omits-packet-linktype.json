@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-packet-linktype",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cache-key-omits-packet-linktype",
+  "category": "data-integrity",
+  "trigger": "A packet decoder caches linktype by probe name alone across heterogeneous interfaces",
+  "guard_missing": "Include the packet linktype or interface encapsulation in the decoder cache key",
+  "root_cause": "Caching packet linktype by probe name alone misdecodes mixed L2 and L3 traffic from the same probe.",
+  "example": "A probe capturing both Ethernet and IPv4 packets decodes L2 frames using L3 linktype",
+  "fix_example": "Include the packet linktype or encapsulation kind in the decoder cache key.",
+  "trap": "Each probe is strictly bound to a single homogeneous link-layer encapsulation type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "retis-org/retis",
+    "pr_number": 653,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vlrpl (GPL-2.0); verbatim comment not stored. Source: https://github.com/retis-org/retis/pull/653#discussion_r3989943224 at retis/src/process/cli/pcap.rs:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unquoted-value-in-command-dsl",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unquoted-value-in-command-dsl",
+  "category": "security",
+  "trigger": "An unescaped path or user string is interpolated into a daemon command string.",
+  "guard_missing": "No quoting or escaping of command, argument, and quote delimiters.",
+  "root_cause": "Interpolating unquoted user strings into a command DSL lets delimiters split arguments or commands.",
+  "example": "Interpolating a category path with quotes or semicolons into d.directory.set= splits commands.",
+  "fix_example": "Quote the value and escape inner quotes and backslashes, or validate a safe charset.",
+  "trap": "The value is validated against a strict safe charset or properly escaped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cinephage/Cinephage",
+    "pr_number": 565,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by MoldyTaint (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/565#discussion_r4062357068 at src/lib/server/downloadClients/rtorrent/RTorrentClient.ts:620.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

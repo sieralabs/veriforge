@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-iframe-capture-resolves-only-img-src",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "iframe-capture-resolves-only-img-src",
+  "category": "api-contract",
+  "trigger": "Capturing HTML from an iframe resolves only img src against frame baseURI",
+  "guard_missing": "Resolve all retained href, data-src, and srcset attributes against document.baseURI",
+  "root_cause": "Iframe selection capture resolves only img src against document.baseURI, leaving links and srcset relative.",
+  "example": "Top-level page URL is sent with iframe selection, breaking relative links and srcset",
+  "fix_example": "Resolve all retained href, data-src, and srcset URLs against document.baseURI before serializing.",
+  "trap": "Capture runs in the top-level document or resolves all retained URL attributes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BandarLabs/Cobalt",
+    "pr_number": 485,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/BandarLabs/Cobalt/pull/485#discussion_r4827643659 at extensions/clip/background.js:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

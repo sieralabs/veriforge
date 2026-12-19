@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-completion-overwrites-expired-status",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-completion-overwrites-expired-status",
+  "category": "data-integrity",
+  "trigger": "Worker unconditionally marks a job completed after an expiry sweep marked it expired.",
+  "guard_missing": "Guard completion update on active status and recheck expiry before deleting.",
+  "root_cause": "Unconditional completion overwrites expired status, causing subsequent expiry cleanup to delete the active archive.",
+  "example": "Expiry job marks row expired, worker sets it completed, then cleanup deletes its archive.",
+  "fix_example": "Guard completion updates on active status and recheck expiry before deleting the archive.",
+  "trap": "Completion requires active status or cleanup rechecks expiry atomically.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "postmill-ai/postmill-app",
+    "pr_number": 423,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reaatech (AGPL-3.0); verbatim comment not stored. Source: https://github.com/postmill-ai/postmill-app/pull/423#discussion_r4544508195 at libraries/nestjs-libraries/src/database/prisma/org-portability/org-portability.repository.ts:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-detaches-close-listener-without-abort",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "finally-detaches-close-listener-without-abort",
+  "category": "resource-lifecycle",
+  "trigger": "Handler returns early on upstream error before reading or cancelling response body.",
+  "guard_missing": "Abort the upstream request in finally when detaching client close listeners.",
+  "root_cause": "Detaching close listeners in finally on early return leaves unread upstream fetch un-aborted.",
+  "example": "Streaming proxy detaches req/res close listeners in finally without aborting unread upstream fetch.",
+  "fix_example": "`finally { req.off('aborted', onClose); res.off('close', onClose); ac.abort(); }`",
+  "trap": "Finally block aborts the controller or drains/cancels the upstream body.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "postmill-ai/postmill-app",
+    "pr_number": 483,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reaatech (AGPL-3.0); verbatim comment not stored. Source: https://github.com/postmill-ai/postmill-app/pull/483#discussion_r4776566486 at libraries/nestjs-libraries/src/media/stream/media-stream.service.ts:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

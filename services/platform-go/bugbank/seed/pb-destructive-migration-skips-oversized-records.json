@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-destructive-migration-skips-oversized-records",
+  "bank": "production",
+  "language": "Python",
+  "class": "destructive-migration-skips-oversized-records",
+  "category": "data-integrity",
+  "trigger": "Migration logs and skips oversized records before deleting the source table.",
+  "guard_missing": "Preserve oversized data or abort the migration before deleting the source.",
+  "root_cause": "Destructive migration logs and skips oversized records before deleting the source table, permanently losing data.",
+  "example": "Data migration skips JSON payloads over 1024 characters with a warning, then drops the table.",
+  "fix_example": "Preserve full values in an unbounded field or abort the migration instead of skipping oversized records.",
+  "trap": "The skipped records are backed up elsewhere or intentionally deprecated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GeoNode/geonode",
+    "pr_number": 14653,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/GeoNode/geonode/pull/14653#discussion_r4156582565 at geonode/base/migrations/0100_migrate_extrametadata_to_sparsefields.py:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

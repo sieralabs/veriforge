@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missed-release-uses-next-press-coordinates",
+  "bank": "production",
+  "language": "Rust",
+  "class": "missed-release-uses-next-press-coordinates",
+  "category": "ui-state",
+  "trigger": "Input hook misses button release and receives next press coordinates",
+  "guard_missing": "Stale drag not retired using last recorded target position",
+  "root_cause": "Missed button-release events leave stale drag active, applying old drag offsets to the next press coordinates.",
+  "example": "Clicking elsewhere after a missed release applies the old drag offset and moves the previous window.",
+  "fix_example": "if stale_drag_active { retire_drag(last_recorded_target); } before_handling_new_press();",
+  "trap": "When button release events are guaranteed never to be dropped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/233#discussion_r4972746786 at crates/platform_win32/src/user_press.rs:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

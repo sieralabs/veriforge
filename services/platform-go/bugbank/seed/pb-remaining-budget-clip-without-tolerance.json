@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-remaining-budget-clip-without-tolerance",
+  "bank": "production",
+  "language": "Go",
+  "class": "remaining-budget-clip-without-tolerance",
+  "category": "concurrency",
+  "trigger": "A sequential retry starts after a full timeout and exceeds the leg deadline by microseconds.",
+  "guard_missing": "No tolerance slack is subtracted when comparing remaining leg budget against the attempt limit.",
+  "root_cause": "A sequential retry after a full timeout exceeds the leg deadline by microseconds.",
+  "example": "An attempt starting slightly late is marked clipped, suppressing failure recording and cooldown.",
+  "fix_example": "Subtract a small tolerance slack when comparing remaining leg budget against the attempt limit.",
+  "trap": "Not a bug when slots are allocated deterministically from the leg start time.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ordo-systems/keen-proxy",
+    "pr_number": 270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kapitanov (GPL-3.0); verbatim comment not stored. Source: https://github.com/ordo-systems/keen-proxy/pull/270#discussion_r4928118864 at internal/dnsfront/udp_fallback.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

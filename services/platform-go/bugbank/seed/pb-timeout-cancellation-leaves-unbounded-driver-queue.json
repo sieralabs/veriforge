@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-cancellation-leaves-unbounded-driver-queue",
+  "bank": "production",
+  "language": "Rust",
+  "class": "timeout-cancellation-leaves-unbounded-driver-queue",
+  "category": "resource-lifecycle",
+  "trigger": "Canceling caller futures on timeout while driver queues requests during paused dispatch.",
+  "guard_missing": "Bound pending queue capacity or shed requests when dispatch is paused.",
+  "root_cause": "Caller timeout cancels wait future, but driver keeps queuing requests during paused slot refresh.",
+  "example": "Repeated status polls time out at 100 ms while driver accumulates queued requests.",
+  "fix_example": "Bound pending queue capacity or shed new requests when cluster dispatch is paused.",
+  "trap": "Driver already enforces a bounded queue or prunes canceled waiters immediately.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alchemyplatform/rundler",
+    "pr_number": 1405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakehobbs (LGPL-3.0); verbatim comment not stored. Source: https://github.com/alchemyplatform/rundler/pull/1405#discussion_r4922856732 at crates/pool/src/drop_store/redis.rs:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

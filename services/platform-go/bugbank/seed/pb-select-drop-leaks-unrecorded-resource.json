@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-drop-leaks-unrecorded-resource",
+  "bank": "production",
+  "language": "Rust",
+  "class": "select-drop-leaks-unrecorded-resource",
+  "category": "resource-lifecycle",
+  "trigger": "Cancelling async creation future via select before its ID is recorded leaks the resource.",
+  "guard_missing": "No cancellation-safe registration or cleanup recovery for in-flight resource creation.",
+  "root_cause": "Cancelling an async creation future via select! before recording its handle leaks the resource.",
+  "example": "A select branch drops a create call after remote allocation before saving the handle.",
+  "fix_example": "Record created resource IDs immediately or recover unrecorded resources using session ownership tags on shutdown.",
+  "trap": "Resource creation is idempotent or cleaned up via session ownership tags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stx-labs/clarinet",
+    "pr_number": 2643,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/stx-labs/clarinet/pull/2643#discussion_r4456747044 at components/stacks-network/src/orchestrator.rs:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

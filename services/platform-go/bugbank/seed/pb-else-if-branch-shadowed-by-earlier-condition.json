@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-else-if-branch-shadowed-by-earlier-condition",
+  "bank": "production",
+  "language": "Go",
+  "class": "else-if-branch-shadowed-by-earlier-condition",
+  "category": "api-contract",
+  "trigger": "An else-if branch checks a newer or narrower threshold after an earlier broader threshold.",
+  "guard_missing": "Place more specific or higher-threshold conditions before broader or earlier ones in the chain.",
+  "root_cause": "Checking earlier fork thresholds before newer ones in an else if chain makes the newer branch unreachable.",
+  "example": "Checking hasReachedFork(deneb) and hasReachedFork(capella) before hasReachedFork(fulu) makes the fulu branch unreachable.",
+  "fix_example": "Order else if branches from highest or most specific threshold down to lowest.",
+  "trap": "Not a bug when the conditions are mutually exclusive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flashbots/mev-boost-relay",
+    "pr_number": 745,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jtraglia (AGPL-3.0); verbatim comment not stored. Source: https://github.com/flashbots/mev-boost-relay/pull/745#discussion_r2201097037 at services/api/service.go:475.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

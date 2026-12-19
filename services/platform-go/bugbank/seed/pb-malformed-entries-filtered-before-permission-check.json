@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-malformed-entries-filtered-before-permission-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "malformed-entries-filtered-before-permission-check",
+  "category": "security",
+  "trigger": "Filtering non-string entries from untrusted capability list before classifying permissions.",
+  "guard_missing": "Reject or flag lists whose filtered length differs from original input length.",
+  "root_cause": "Filtering non-string entries before classification turns a partially malformed list into `receiveOnly`.",
+  "example": "Dropping null or numeric entries turns a malformed permission list into read-only.",
+  "fix_example": "Check `filtered.length !== input.length` after spend-method checks and return `unknown`.",
+  "trap": "Input schema already rejects non-string elements before permission classifier runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZeusLN/zeus",
+    "pr_number": 5310,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajaysehwal (NOASSERTION); verbatim comment not stored. Source: https://github.com/ZeusLN/zeus/pull/5310#discussion_r4942163580 at utils/NWCScopeUtils.ts:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

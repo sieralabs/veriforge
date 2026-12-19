@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-snapshot-before-drag-cancel-omits-window",
+  "bank": "production",
+  "language": "Rust",
+  "class": "snapshot-before-drag-cancel-omits-window",
+  "category": "ui-state",
+  "trigger": "Workspace switch captures window placements before cancelling active drag",
+  "guard_missing": "Drag cancellation not run before placement snapshot",
+  "root_cause": "Workspace switch snapshots window placements before cancelling active drags, omitting the dragged window from transition animations.",
+  "example": "The dragged window restored to source is missing from the snapshot and stays visible on destination.",
+  "fix_example": "if follows { cancel_active_drag(); let old_placements = capture_placements(); }",
+  "trap": "When active drags are cancelled before capturing workspace placements.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 226,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/226#discussion_r4865752743 at crates/daemon/src/command_handler.rs:2202.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

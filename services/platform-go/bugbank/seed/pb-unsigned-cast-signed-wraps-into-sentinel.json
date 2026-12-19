@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-cast-signed-wraps-into-sentinel",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsigned-cast-signed-wraps-into-sentinel",
+  "category": "api-contract",
+  "trigger": "Unsigned integer is cast to same-width signed type before widening to C int",
+  "guard_missing": "Direct widening conversion from unsigned type without signed wraparound",
+  "root_cause": "Casting `u16` via `cast_signed()` before widening wraps values `>= 0x8000` into negative C sentinel values.",
+  "example": "u16 0xFFFE cast_signed to i16 becomes -2, matching negative auto sentinel in C API",
+  "fix_example": "Widen directly with `c_int::from(val)` instead of calling `cast_signed()`.",
+  "trap": "Value range is statically bounded below half the unsigned maximum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-lc-rs",
+    "pr_number": 1267,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by justsmth (NOASSERTION); verbatim comment not stored. Source: https://github.com/aws/aws-lc-rs/pull/1267#discussion_r4326791890 at aws-lc-rs/src/rsa/signature.rs:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

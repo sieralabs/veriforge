@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-promise-catch-null-propagates-rejection",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-catch-null-propagates-rejection",
+  "category": "error-handling",
+  "trigger": "Promise chain uses `.catch(null)` intending to ignore errors, but `null` is not callable.",
+  "guard_missing": "Pass a no-op function `() => {}` to `.catch()` or use try/catch.",
+  "root_cause": "Passing null to Promise.catch ignores the handler, letting rejections propagate instead of swallowing.",
+  "example": "`fs.mkdir(dir).catch(null)` lets permission errors reject and abort initialization.",
+  "fix_example": "Pass `() => {}` to `.catch()` or wrap the awaited call in `try/catch`.",
+  "trap": "Rejections are intentionally meant to propagate and `.catch(null)` is not used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tosuapp/tosu",
+    "pr_number": 672,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/tosuapp/tosu/pull/672#discussion_r3642531416 at packages/common/utils/config.ts:498.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "js-runtime-spec"
+    ]
+  }
+}

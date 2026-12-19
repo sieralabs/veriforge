@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-setenv-overwrites-user-config",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-setenv-overwrites-user-config",
+  "category": "api-contract",
+  "trigger": "Startup calls os.Setenv unconditionally for fetched defaults without checking existing variables",
+  "guard_missing": "Check os.LookupEnv before writing fetched values into environment variables",
+  "root_cause": "Calling os.Setenv unconditionally for fetched defaults overwrites explicit user environment overrides",
+  "example": "Calling os.Setenv(k, v) for fork versions clobbers explicit user environment overrides",
+  "fix_example": "Check os.LookupEnv before calling os.Setenv so existing user overrides are preserved",
+  "trap": "Fetched values are authoritative and intentionally override local environment settings",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flashbots/mev-boost-relay",
+    "pr_number": 771,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/flashbots/mev-boost-relay/pull/771#discussion_r2798090451 at cmd/api.go:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

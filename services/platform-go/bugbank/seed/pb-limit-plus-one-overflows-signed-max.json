@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-limit-plus-one-overflows-signed-max",
+  "bank": "production",
+  "language": "Go",
+  "class": "limit-plus-one-overflows-signed-max",
+  "category": "api-contract",
+  "trigger": "Adding one to a configurable maximum signed integer limit overflows when set to MaxInt64",
+  "guard_missing": "Overflow check before incrementing the maximum size limit by one",
+  "root_cause": "Adding one to maxResponseSize overflows signed int64 at MaxInt64, passing a negative limit to LimitReader.",
+  "example": "io.LimitReader(body, maxSize + 1) wraps MaxInt64 to negative and returns empty body",
+  "fix_example": "if maxSize < math.MaxInt64 { limit = maxSize + 1 } else { limit = maxSize }",
+  "trap": "Not a bug when maxSize is bounded below MaxInt64 by configuration validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "berachain/beacon-kit",
+    "pr_number": 3119,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/berachain/beacon-kit/pull/3119#discussion_r3621758922 at beacon/preconf/client.go:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

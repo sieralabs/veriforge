@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-header-bypasses-error-excerpt-limit",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-header-bypasses-error-excerpt-limit",
+  "category": "api-contract",
+  "trigger": "Error message formats a redacted server header without applying the length excerpt bound.",
+  "guard_missing": "Truncation or excerpt helper applied to formatted header value before building error.",
+  "root_cause": "Formatting a redacted header into an error without truncation bypasses the application excerpt limit.",
+  "example": "10 KB Location header passes through URL redaction untruncated, violating the 4 KB limit.",
+  "fix_example": "Apply the bounded excerpt helper to the redacted header value before constructing the error.",
+  "trap": "Not a bug when the header is already bounded by transport or excerpt helpers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpodctl",
+    "pr_number": 406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by justinwlin (GPL-3.0); verbatim comment not stored. Source: https://github.com/runpod/runpodctl/pull/406#discussion_r4674537398 at internal/api/client.go:146.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wrong-attribute-forwarded-to-keyword-arg",
+  "bank": "production",
+  "language": "Python",
+  "class": "wrong-attribute-forwarded-to-keyword-arg",
+  "category": "api-contract",
+  "trigger": "A wrapper method forwards a sibling attribute to a distinct keyword parameter.",
+  "guard_missing": "Pass the matching attribute for each keyword parameter.",
+  "root_cause": "Forwarding self.sparsity_coefficients to ridge_coefficients silently ignores the configured ridge penalty and applies sparsity instead.",
+  "example": "Forwarding self.sparsity_coefficients to ridge_coefficients ignores ridge settings and applies wrong penalties.",
+  "fix_example": "Pass self.ridge_coefficients to the ridge_coefficients keyword argument.",
+  "trap": "Both parameters intentionally share the same attribute by design.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorly/tensorly",
+    "pr_number": 603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anthonymerx (NOASSERTION); verbatim comment not stored. Source: https://github.com/tensorly/tensorly/pull/603#discussion_r4437278363 at tensorly/decomposition/_nn_cp.py:723.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-discarded-subscription-handle-leaks",
+  "bank": "production",
+  "language": "Go",
+  "class": "discarded-subscription-handle-leaks",
+  "category": "resource-lifecycle",
+  "trigger": "One-off message subscription is created without storing the subscription handle.",
+  "guard_missing": "Store the returned subscription and defer unsubscribing when the request completes.",
+  "root_cause": "Discarding the subscription handle from a one-off Subscribe call prevents unsubscribing and leaks the handler.",
+  "example": "Calling nc.Subscribe and discarding the subscription handle leaks the handler on the connection.",
+  "fix_example": "Store the returned subscription handle and defer sub.Unsubscribe() before returning.",
+  "trap": "Intentional long-lived subscription meant to stay active for process lifetime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "synadia-io/nex",
+    "pr_number": 461,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bruth (unknown); verbatim comment not stored. Source: https://github.com/synadia-io/nex/pull/461#discussion_r1894679296 at api/nodecontrol/client.go:126.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

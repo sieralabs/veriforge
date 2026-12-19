@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-python-xdg-pyxdg-namespace-collision",
+  "bank": "production",
+  "language": "Python",
+  "class": "python-xdg-pyxdg-namespace-collision",
+  "category": "api-contract",
+  "trigger": "Importing XDG constants directly from top-level xdg module when pyxdg is installed.",
+  "guard_missing": "No fallback to xdg.BaseDirectory or environment variables when top-level xdg import fails.",
+  "root_cause": "Importing XDG_DATA_HOME from top-level xdg fails with ImportError when pyxdg is installed instead of xdg.",
+  "example": "from xdg import XDG_DATA_HOME raises ImportError on systems with pyxdg instead of xdg.",
+  "fix_example": "Try from xdg.BaseDirectory import xdg_data_home, falling back to xdg.XDG_DATA_HOME and os.environ.",
+  "trap": "Project explicitly pins the xdg package in a controlled environment without pyxdg.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "projecthamster/hamster",
+    "pr_number": 610,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mwilck (GPL-3.0); verbatim comment not stored. Source: https://github.com/projecthamster/hamster/pull/610#discussion_r426479885 at src/hamster/lib/configuration.py:29.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

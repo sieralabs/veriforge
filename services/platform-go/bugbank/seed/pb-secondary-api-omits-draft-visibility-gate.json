@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-api-omits-draft-visibility-gate",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "secondary-api-omits-draft-visibility-gate",
+  "category": "security",
+  "trigger": "Secondary endpoint checks existence without enforcing draft or unpublished flag.",
+  "guard_missing": "Enforce publish-status check matching primary renderer before serving records.",
+  "root_cause": "Secondary annotations endpoint checks blob existence without enforcing publish !== false.",
+  "example": "Annotations endpoint returns 200 for draft page that primary renderer 404s.",
+  "fix_example": "Enforce the same publish === false visibility check as the primary renderer.",
+  "trap": "Secondary endpoint requires authenticated author permissions rather than public access.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flowershow/flowershow",
+    "pr_number": 1429,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rufuspollock (AGPL-3.0); verbatim comment not stored. Source: https://github.com/flowershow/flowershow/pull/1429#discussion_r4174319001 at apps/flowershow/app/api/sites/id/[siteId]/annotations/route.ts:54.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
