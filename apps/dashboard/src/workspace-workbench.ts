@@ -56,7 +56,7 @@ export const QUICK_START_CARDS: readonly QuickStartCardDef[] = [
     id: 'dependency-scan',
     title: 'Dependency Scan',
     badge: 'api.osv.dev',
-    description: 'Check package.json, go.mod, Cargo.toml, or requirements.txt directly against OSV advisories.',
+    description: 'Check npm, Go, crates.io, PyPI, Maven, Packagist, NuGet, or RubyGems manifests and lockfiles directly against OSV advisories.',
     actionLabel: 'Scan manifest',
     targetTab: 'secure',
   },

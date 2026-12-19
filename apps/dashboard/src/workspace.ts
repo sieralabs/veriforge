@@ -688,7 +688,7 @@ export function buildFixPrompt(finding: WorkspaceFinding, filename?: string): st
 function formatDependencyStatusSummary(securityResult: SecurityCheckResult): string {
   const dep = securityResult.dependencyStatus
   if (!dep.manifestKind) {
-    return 'No dependency manifest detected (package.json, go.mod, Cargo.toml, requirements.txt) — dependency check skipped.'
+    return 'No dependency manifest detected (package.json, go.mod, Cargo.toml, requirements.txt, pom.xml, build.gradle(.kts), composer.json, *.csproj, packages.lock.json, Gemfile.lock, Pipfile.lock, poetry.lock, pnpm-lock.yaml, yarn.lock) — dependency check skipped.'
   }
   const pkgWord = dep.vulnerablePackages === 1 ? 'package' : 'packages'
   return `Dependencies (${dep.manifestKind} / ${dep.ecosystem}): ${dep.dependenciesFound} found, ${dep.queried} queried via OSV.dev, ${dep.vulnerablePackages} vulnerable ${pkgWord} — OSV lookup ${dep.lookup}.`
