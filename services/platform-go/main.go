@@ -1285,6 +1285,7 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 	mux.HandleFunc("POST /v1/open/coding/turns", codingAgent.submitTurnHandler())
 	mux.HandleFunc("GET /v1/open/coding/turns/{job_id}", codingAgent.getTurnHandler())
 	mux.HandleFunc("POST /v1/open/coding/run", codingAgent.runHandler())
+	mux.HandleFunc("GET /v1/open/bank-stats", bankStatsHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
