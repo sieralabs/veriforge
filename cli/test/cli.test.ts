@@ -1448,3 +1448,74 @@ test("human review output renders findings strictly ordered critical -> high -> 
   });
   assert.equal(majorFail.code, 1);
 });
+
+test("veriforge feedback submits metadata-only outcome with API key and validates inputs", async () => {
+  const fp = "c".repeat(64);
+  let capturedAuth: string | null = null;
+  let capturedBody: Record<string, unknown> | undefined;
+
+  const ok = await runCliCaptured(
+    [
+      "feedback",
+      "--outcome",
+      "fixed",
+      "--fingerprint",
+      fp,
+      "--category",
+      "security",
+      "--language",
+      "Go",
+      "--pattern-ids",
+      "pb-go-auth-check",
+      "--json",
+    ],
+    {
+      env: { VERIFORGE_API_KEY: "vf_live_clitest" },
+      fetchImpl: async (_input, init) => {
+        capturedAuth = new Headers(init?.headers).get("authorization");
+        capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            id: "out-0123456789abcdef01234567",
+            updated: false,
+            finding_fingerprint: fp,
+            outcome: "fixed",
+            category: "security",
+            language: "Go",
+            source: "cli",
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        );
+      },
+    },
+  );
+  assert.equal(ok.code, 0, `stderr: ${ok.stderr}`);
+  assert.equal(capturedAuth, "Bearer vf_live_clitest");
+  assert.deepEqual(capturedBody, {
+    outcome: "fixed",
+    source: "cli",
+    finding_fingerprint: fp,
+    category: "security",
+    language: "Go",
+    pattern_ids: ["pb-go-auth-check"],
+  });
+
+  const missingKey = await runCliCaptured(["feedback", "--outcome", "accepted", "--fingerprint", fp], {
+    env: {},
+  });
+  assert.equal(missingKey.code, 2);
+  assert.match(missingKey.stderr, /VERIFORGE_API_KEY/);
+
+  const badOutcome = await runCliCaptured(["feedback", "--outcome", "bogus", "--fingerprint", fp], {
+    env: { VERIFORGE_API_KEY: "vf_live_clitest" },
+  });
+  assert.equal(badOutcome.code, 2);
+  assert.match(badOutcome.stderr, /--outcome/);
+
+  const overflowIndex = await runCliCaptured(
+    ["feedback", "--outcome", "fixed", "--job-id", "open-0123456789abcdef01234567", "--finding-index", "99999999999999999999"],
+    { env: { VERIFORGE_API_KEY: "vf_live_clitest" } },
+  );
+  assert.equal(overflowIndex.code, 2);
+  assert.match(overflowIndex.stderr, /between 0 and 1000/);
+});

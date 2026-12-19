@@ -1,5 +1,5 @@
 import type { RepoContextFile } from "./git.js";
-import type { BugReportCategory, BugReportResult, OpenReviewResult } from "./types.js";
+import type { BugReportCategory, BugReportResult, FindingOutcome, OpenReviewResult, OutcomeRecordResult } from "./types.js";
 
 export const DEFAULT_BASE_URL = "https://veriforge.sieralabs.com";
 export const DEFAULT_POLL_INTERVAL_MS = 3_000;
@@ -246,6 +246,57 @@ export async function submitBugReport(options: SubmitBugReportOptions): Promise<
     method: "POST",
     body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(BUG_REPORT_TIMEOUT_MS),
+  });
+}
+
+export interface SubmitOutcomeOptions {
+  baseUrl: string;
+  apiKey: string;
+  outcome: FindingOutcome;
+  findingFingerprint?: string;
+  jobId?: string;
+  findingIndex?: number;
+  category?: string;
+  language?: string;
+  patternIds?: string[];
+  repo?: string;
+  fetchImpl: typeof fetch;
+}
+
+export async function submitOutcomeFeedback(options: SubmitOutcomeOptions): Promise<OutcomeRecordResult> {
+  const body: Record<string, unknown> = {
+    outcome: options.outcome,
+    source: "cli",
+  };
+  if (options.findingFingerprint) {
+    body.finding_fingerprint = options.findingFingerprint;
+  }
+  if (options.jobId) {
+    body.job_id = options.jobId;
+  }
+  if (options.findingIndex !== undefined) {
+    body.finding_index = options.findingIndex;
+  }
+  if (options.category) {
+    body.category = options.category;
+  }
+  if (options.language) {
+    body.language = options.language;
+  }
+  if (options.patternIds && options.patternIds.length > 0) {
+    body.pattern_ids = options.patternIds;
+  }
+  if (options.repo) {
+    body.repo = options.repo;
+  }
+  return requestJson<OutcomeRecordResult>(options, "/v1/outcomes", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${options.apiKey}`,
+    },
     signal: AbortSignal.timeout(BUG_REPORT_TIMEOUT_MS),
   });
 }

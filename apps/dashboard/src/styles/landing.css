@@ -1936,8 +1936,13 @@
 }
 .vf-bank-stats-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+@media (max-width: 960px) {
+  .vf-bank-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .vf-bank-stat-card {
   border: 1px solid rgba(110, 231, 183, 0.22);

@@ -27,15 +27,96 @@ export type BankAggregate = Readonly<{
   available: boolean
 }>
 
+export type OutcomeRetentionPolicy = Readonly<{
+  raw_retention_days: number
+  aggregate_retention_months: number
+}>
+
+export type OutcomeBankAggregate = Readonly<{
+  bank: string
+  available: boolean
+  total: number
+  decided_total: number
+  acceptance_rate: number
+  by_outcome: Readonly<Record<string, number>>
+  by_category: Readonly<Record<string, number>>
+  by_language: Readonly<Record<string, number>>
+  by_source: Readonly<Record<string, number>>
+  weighted_patterns: number
+  weights_enabled: boolean
+  retention_policy?: OutcomeRetentionPolicy
+  updated_at?: string
+}>
+
 export type BankStats = Readonly<{
   bug_bank: BankAggregate
   security_bank: BankAggregate
+  outcome_bank?: OutcomeBankAggregate
   generated_at: string
 }>
 
 export const BANK_STATS_URL = '/v1/open/bank-stats'
+export const OUTCOME_STATS_URL = '/v1/open/outcome-stats'
 
 let cached: Promise<BankStats | null> | null = null
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isCountRecord(value: unknown): value is Record<string, number> {
+  if (!isPlainRecord(value)) return false
+  return Object.values(value).every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+}
+
+function isValidBankAggregate(data: unknown): data is BankAggregate {
+  if (!isPlainRecord(data)) return false
+  return (
+    typeof data.bank === 'string' &&
+    typeof data.available === 'boolean' &&
+    typeof data.total === 'number' &&
+    Number.isFinite(data.total) &&
+    data.total >= 0 &&
+    isPlainRecord(data.by_category) &&
+    isPlainRecord(data.by_author_kind)
+  )
+}
+
+export function isValidOutcomeBankAggregate(data: unknown): data is OutcomeBankAggregate {
+  if (!isPlainRecord(data)) return false
+  const rp = data.retention_policy
+  const retentionValid =
+    rp === undefined ||
+    (isPlainRecord(rp) &&
+      typeof rp.raw_retention_days === 'number' &&
+      Number.isFinite(rp.raw_retention_days) &&
+      rp.raw_retention_days >= 0 &&
+      typeof rp.aggregate_retention_months === 'number' &&
+      Number.isFinite(rp.aggregate_retention_months) &&
+      rp.aggregate_retention_months >= 0)
+  return (
+    typeof data.bank === 'string' &&
+    typeof data.available === 'boolean' &&
+    typeof data.total === 'number' &&
+    Number.isFinite(data.total) &&
+    data.total >= 0 &&
+    typeof data.decided_total === 'number' &&
+    Number.isFinite(data.decided_total) &&
+    data.decided_total >= 0 &&
+    typeof data.acceptance_rate === 'number' &&
+    Number.isFinite(data.acceptance_rate) &&
+    typeof data.weights_enabled === 'boolean' &&
+    typeof data.weighted_patterns === 'number' &&
+    Number.isFinite(data.weighted_patterns) &&
+    data.weighted_patterns >= 0 &&
+    isCountRecord(data.by_outcome) &&
+    isCountRecord(data.by_category) &&
+    isCountRecord(data.by_language) &&
+    isCountRecord(data.by_source) &&
+    retentionValid &&
+    (data.updated_at === undefined || typeof data.updated_at === 'string')
+  )
+}
 
 export function fetchBankStats(signal?: AbortSignal): Promise<BankStats | null> {
   if (!cached) {
@@ -43,9 +124,17 @@ export function fetchBankStats(signal?: AbortSignal): Promise<BankStats | null> 
       try {
         const res = await fetch(BANK_STATS_URL, { signal })
         if (!res.ok) return null
-        const data = (await res.json()) as BankStats
-        if (!data || typeof data !== 'object' || !data.bug_bank || !data.security_bank) return null
-        return data
+        const raw: unknown = await res.json()
+        if (!isPlainRecord(raw) || !isValidBankAggregate(raw.bug_bank) || !isValidBankAggregate(raw.security_bank)) {
+          return null
+        }
+        const outcomeBank = isValidOutcomeBankAggregate(raw.outcome_bank) ? raw.outcome_bank : undefined
+        return {
+          bug_bank: raw.bug_bank,
+          security_bank: raw.security_bank,
+          ...(outcomeBank ? { outcome_bank: outcomeBank } : {}),
+          generated_at: typeof raw.generated_at === 'string' ? raw.generated_at : '',
+        }
       } catch {
         return null
       }
@@ -56,6 +145,42 @@ export function fetchBankStats(signal?: AbortSignal): Promise<BankStats | null> 
     })
   }
   return cached
+}
+
+export async function fetchOutcomeStats(signal?: AbortSignal): Promise<OutcomeBankAggregate | null> {
+  try {
+    const res = await fetch(OUTCOME_STATS_URL, { signal })
+    if (!res.ok) return null
+    const data: unknown = await res.json()
+    if (!isValidOutcomeBankAggregate(data)) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
+export function formatAcceptanceRate(agg: OutcomeBankAggregate): string {
+  if (
+    !agg.available ||
+    !Number.isFinite(agg.decided_total) ||
+    agg.decided_total <= 0 ||
+    !Number.isFinite(agg.acceptance_rate)
+  ) {
+    return '—'
+  }
+  const pct = Math.max(0, Math.min(100, agg.acceptance_rate * 100))
+  return `${pct.toFixed(1)}%`
+}
+
+export function topBreakdownEntries(
+  counts: Readonly<Record<string, number>> | undefined,
+  limit = 4,
+): readonly (readonly [string, number])[] {
+  if (!counts) return []
+  return Object.entries(counts)
+    .filter(([, n]) => typeof n === 'number' && n > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
 }
 
 export function formatBankCount(n: number): string {

@@ -161,6 +161,99 @@ test("invalid input is rejected before making a request", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("recordOutcome posts authenticated metadata-only payload to /v1/outcomes", async () => {
+  const fp = "a".repeat(64);
+  const responseBody = {
+    id: "out-0123456789abcdef01234567",
+    updated: false,
+    finding_fingerprint: fp,
+    outcome: "fixed",
+    pattern_ids: ["pb-go-nil-check"],
+    category: "error-handling",
+    language: "Go",
+    source: "mcp",
+    timestamp: "2026-12-19T12:00:00Z",
+    rate_limit: { limit: 120, remaining: 119, reset_at: "2026-12-19T13:00:00Z" },
+  };
+  const { fetchMock, calls } = mockFetch(responseBody, 201);
+  const client = new VeriforgeClient({
+    baseUrl: "https://platform.example.test",
+    apiKey: "vf_live_testsecret",
+    fetch: fetchMock,
+  });
+
+  const res = await client.recordOutcome({
+    outcome: "fixed",
+    findingFingerprint: fp,
+    patternIds: ["pb-go-nil-check"],
+    category: "error-handling",
+    language: "Go",
+    repo: "veriforgeai/veriforge",
+    source: "mcp",
+  });
+
+  assert.deepEqual(res, responseBody);
+  assert.equal(calls[0]?.url, "https://platform.example.test/v1/outcomes");
+  assert.equal(calls[0]?.init?.method, "POST");
+  const headers = calls[0]?.init?.headers as Headers;
+  assert.equal(headers.get("authorization"), "Bearer vf_live_testsecret");
+  assert.deepEqual(JSON.parse(String(calls[0]?.init?.body)), {
+    outcome: "fixed",
+    finding_fingerprint: fp,
+    pattern_ids: ["pb-go-nil-check"],
+    category: "error-handling",
+    language: "Go",
+    repo: "veriforgeai/veriforge",
+    source: "mcp",
+  });
+});
+
+test("recordOutcome rejects missing apiKey or invalid inputs before sending", async () => {
+  const { fetchMock, calls } = mockFetch({});
+  const unauthClient = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+  await assert.rejects(
+    unauthClient.recordOutcome({ outcome: "accepted", findingFingerprint: "a".repeat(64) }),
+    /apiKey/,
+  );
+
+  const authClient = new VeriforgeClient({
+    baseUrl: "https://platform.example.test",
+    apiKey: "vf_live_key",
+    fetch: fetchMock,
+  });
+  await assert.rejects(
+    authClient.recordOutcome({ outcome: "accepted", findingFingerprint: "not-hex" }),
+    /findingFingerprint/,
+  );
+  await assert.rejects(
+    authClient.recordOutcome({ outcome: "accepted" }),
+    /findingFingerprint or both jobId and findingIndex/,
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("getOutcomeStats fetches /v1/open/outcome-stats", async () => {
+  const payload = {
+    bank: "outcome",
+    available: true,
+    total: 45,
+    decided_total: 45,
+    acceptance_rate: 0.8444,
+    by_outcome: { fixed: 38, false_positive: 7 },
+    by_category: { security: 13 },
+    by_language: { Go: 18 },
+    by_source: { seed_dogfood: 45 },
+    weighted_patterns: 0,
+    weights_enabled: false,
+    generated_at: "2026-12-19T12:00:00Z",
+  };
+  const { fetchMock, calls } = mockFetch(payload);
+  const client = new VeriforgeClient({ baseUrl: "https://platform.example.test", fetch: fetchMock });
+  const stats = await client.getOutcomeStats();
+  assert.equal(stats.total, 45);
+  assert.equal(calls[0]?.url, "https://platform.example.test/v1/open/outcome-stats");
+});
+
 test("baseUrl rejects credentials, non-http schemes, query, and fragment components", () => {
   assert.throws(() => new VeriforgeClient({ baseUrl: "ftp://example.test" }), /http or https/);
   assert.throws(() => new VeriforgeClient({ baseUrl: "http://user:pass@example.test" }), /credentials/);

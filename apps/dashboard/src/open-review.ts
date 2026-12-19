@@ -658,8 +658,40 @@ export function formatSeverityLabel(severity: string): string {
   return SEVERITY_DISPLAY_LABELS[key] ?? (severity || 'Nitpick')
 }
 
+type FindingOutcomeChoice = 'accepted' | 'fixed' | 'false_positive' | 'ignored'
+
+const FINDING_OUTCOME_BUTTONS: readonly (readonly [FindingOutcomeChoice, string])[] = [
+  ['accepted', 'Accept'],
+  ['fixed', 'Fixed'],
+  ['false_positive', 'False positive'],
+  ['ignored', 'Ignore'],
+]
+
+async function submitDashboardFindingOutcome(
+  jobId: string,
+  findingIndex: number,
+  outcome: FindingOutcomeChoice,
+  signal: AbortSignal,
+): Promise<{ ok: boolean; status: number }> {
+  const payload = {
+    job_id: jobId,
+    finding_index: findingIndex,
+    outcome,
+    source: 'dashboard',
+  }
+  const res = await fetch('/v1/outcomes', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  })
+  return { ok: res.ok, status: res.status }
+}
+
 function findingCard(
   finding: OpenReviewFinding,
+  findingIndex: number,
   result: OpenReviewResult,
   signal: AbortSignal,
 ): HTMLElement {
@@ -690,6 +722,57 @@ function findingCard(
   article.append(subRow)
 
   if (finding.evidence) article.append(el('p', finding.evidence, 'evidence'))
+
+  if (result.job_id) {
+    const outcomeBar = el('div', undefined, 'open-finding-outcomes')
+    outcomeBar.setAttribute('role', 'group')
+    outcomeBar.setAttribute('aria-label', 'Record finding outcome')
+    const label = el('span', 'Outcome:', 'open-finding-outcome-label')
+    outcomeBar.append(label)
+    const buttons: HTMLButtonElement[] = []
+    for (const [value, text] of FINDING_OUTCOME_BUTTONS) {
+      const btn = el('button', text, 'ghost-button open-finding-outcome-btn') as HTMLButtonElement
+      btn.type = 'button'
+      btn.dataset.outcomeChoice = value
+      btn.setAttribute('aria-pressed', 'false')
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => {
+          b.disabled = true
+        })
+        void submitDashboardFindingOutcome(result.job_id, findingIndex, value, signal)
+          .then((resp) => {
+            if (signal.aborted) return
+            if (resp.ok) {
+              buttons.forEach((b) => {
+                const active = b.dataset.outcomeChoice === value
+                b.classList.toggle('is-selected', active)
+                b.setAttribute('aria-pressed', active ? 'true' : 'false')
+              })
+              showToast(`Recorded outcome: ${text}`, 'ok')
+            } else if (resp.status === 401) {
+              showToast('Sign in to record finding outcomes', 'error')
+            } else if (resp.status === 429) {
+              showToast('Outcome feedback rate limit reached', 'error')
+            } else {
+              showToast('Could not record outcome', 'error')
+            }
+          })
+          .catch(() => {
+            if (!signal.aborted) showToast('Could not record outcome', 'error')
+          })
+          .finally(() => {
+            if (!signal.aborted) {
+              buttons.forEach((b) => {
+                b.disabled = false
+              })
+            }
+          })
+      })
+      buttons.push(btn)
+      outcomeBar.append(btn)
+    }
+    article.append(outcomeBar)
+  }
   return article
 }
 
@@ -793,9 +876,10 @@ function renderResult(panel: HTMLElement, result: OpenReviewResult, signal: Abor
     return
   }
   const list = el('div', undefined, 'finding-list vf-ds-table-wrap open-findings-wrap')
-  ;[...result.findings]
-    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity))
-    .forEach((finding) => list.append(findingCard(finding, result, signal)))
+  result.findings
+    .map((finding, findingIndex) => ({ finding, findingIndex }))
+    .sort((a, b) => severityRank(a.finding.severity) - severityRank(b.finding.severity))
+    .forEach(({ finding, findingIndex }) => list.append(findingCard(finding, findingIndex, result, signal)))
   panel.append(list)
   if (hadFocus) panel.focus()
 }

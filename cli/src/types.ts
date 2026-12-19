@@ -3,6 +3,7 @@ export type FailOn = Severity | "never";
 export type ReviewStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 export type ReviewMode = "review" | "security" | "qa";
 export type BugReportCategory = "missed-bug" | "false-positive" | "product-bug" | "other";
+export type FindingOutcome = "accepted" | "fixed" | "rejected" | "false_positive" | "ignored";
 
 export const BUG_REPORT_CATEGORIES: readonly BugReportCategory[] = [
   "missed-bug",
@@ -10,6 +11,28 @@ export const BUG_REPORT_CATEGORIES: readonly BugReportCategory[] = [
   "product-bug",
   "other",
 ];
+
+export const FINDING_OUTCOMES: readonly FindingOutcome[] = [
+  "accepted",
+  "fixed",
+  "rejected",
+  "false_positive",
+  "ignored",
+];
+
+export interface OutcomeRecordResult {
+  id?: string;
+  updated?: boolean;
+  finding_fingerprint?: string;
+  outcome?: FindingOutcome | string;
+  pattern_ids?: string[];
+  category?: string;
+  language?: string;
+  source?: string;
+  timestamp?: string;
+  rate_limit?: OpenRateLimit;
+  [key: string]: unknown;
+}
 
 export interface BugReportResult {
   id?: string;

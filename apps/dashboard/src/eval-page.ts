@@ -1,7 +1,9 @@
 import {
   fetchBankStats,
+  formatAcceptanceRate,
   formatBankCount,
   categoriesWithRemainder,
+  topBreakdownEntries,
 } from './bank-stats'
 import evalResultsData from './eval-results.json'
 import { observeReveals } from './motion'
@@ -825,7 +827,46 @@ export function mountEvalPage(
     )
   })
 
-  countGrid.append(measurementCard, bankCard, secCard)
+  const outcomeCard = el('article', undefined, 'vf-eval-card')
+  outcomeCard.dataset.reveal = ''
+  outcomeCard.style.setProperty('--stagger-index', '3')
+  const outcomeTitle = el('h3', 'Verified finding outcomes')
+  const outcomeBody = el(
+    'p',
+    'Metadata-only Outcome Bank tracking developer finding dispositions without storing source code, file paths, or finding text. Aggregate counts only.',
+  )
+  const outcomeKv = el('ul', undefined, 'vf-eval-kv-list')
+  outcomeCard.append(el('span', 'OUTCOME BANK (LIVE)', 'vf-eval-stat-kicker'), outcomeTitle, outcomeBody, outcomeKv)
+  void fetchBankStats(signal).then((stats) => {
+    const out = stats?.outcome_bank
+    if (!out?.available) return
+    outcomeTitle.textContent = `${formatBankCount(out.total)} verified outcomes`
+    const byOutcome = out.by_outcome ?? {}
+    const fixed = byOutcome.fixed ?? 0
+    const accepted = byOutcome.accepted ?? 0
+    const fp = byOutcome.false_positive ?? 0
+    const rejected = byOutcome.rejected ?? 0
+    const rows: (readonly [string, string])[] = [
+      ['Total outcomes', formatBankCount(out.total)],
+      ['Acceptance rate', `${formatAcceptanceRate(out)} (${formatBankCount(out.decided_total)} decided)`],
+      ['Fixed / Accepted', `${formatBankCount(fixed)} / ${formatBankCount(accepted)}`],
+      ['False positive / Rejected', `${formatBankCount(fp)} / ${formatBankCount(rejected)}`],
+      ['Learning-loop weights', out.weights_enabled ? `ON (${formatBankCount(out.weighted_patterns)} patterns)` : 'OFF (default safe)'],
+      ...topBreakdownEntries(out.by_category, 4).map(([cat, n]) => [cat, formatBankCount(n)] as const),
+    ]
+    if (typeof out.updated_at === 'string' && out.updated_at.length > 0) {
+      rows.push(['Updated', out.updated_at.slice(0, 10)])
+    }
+    outcomeKv.replaceChildren(
+      ...rows.map(([k, v]) => {
+        const li = el('li')
+        li.append(el('span', k), el('strong', v))
+        return li
+      }),
+    )
+  })
+
+  countGrid.append(measurementCard, bankCard, secCard, outcomeCard)
 
   const splitNote = el('div', undefined, 'vf-eval-note vf-eval-note-strict')
   const splitP = el('p')

@@ -3,7 +3,15 @@ import test from "node:test";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { BugReportInput, BugReportResult, OpenReviewResult, SubmitReviewOptions } from "@sieralabsveriforge/sdk";
+import type {
+  BugReportInput,
+  BugReportResult,
+  OpenReviewResult,
+  OutcomeBankStats,
+  RecordOutcomeInput,
+  RecordOutcomeResult,
+  SubmitReviewOptions,
+} from "@sieralabsveriforge/sdk";
 
 import { createVeriforgeMcpServer, type VeriforgeReviewClient } from "../src/index.js";
 
@@ -62,6 +70,8 @@ test("MCP server exposes the open review and bug report tools", async () => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((tool) => tool.name).sort(), [
       "veriforge_get_review",
+      "veriforge_outcome_stats",
+      "veriforge_record_outcome",
       "veriforge_report_bug",
       "veriforge_review_diff",
       "veriforge_review_pull_request",
@@ -163,6 +173,78 @@ test("report bug tool forwards fields and returns JSON", async () => {
     const content = result.content as Array<{ type: string; text: string }>;
     assert.equal(content[0]?.type, "text");
     assert.deepEqual(JSON.parse(content[0]?.text ?? ""), bugReportPayload());
+  } finally {
+    await Promise.all([client.close(), server.close()]);
+  }
+});
+
+test("record outcome and outcome stats tools delegate cleanly", async () => {
+  const recorded: RecordOutcomeInput[] = [];
+  const fp = "b".repeat(64);
+  const outcomeRes: RecordOutcomeResult = {
+    id: "out-0123456789abcdef01234567",
+    updated: false,
+    finding_fingerprint: fp,
+    outcome: "fixed",
+    category: "security",
+    language: "Go",
+    source: "mcp",
+    timestamp: "2026-12-19T12:00:00Z",
+    rate_limit: { limit: 120, remaining: 119, reset_at: "2026-12-19T13:00:00Z" },
+  };
+  const statsRes: OutcomeBankStats = {
+    bank: "outcome",
+    available: true,
+    total: 46,
+    decided_total: 46,
+    acceptance_rate: 0.8478,
+    by_outcome: { fixed: 39, false_positive: 7 },
+    by_category: { security: 14 },
+    by_language: { Go: 19 },
+    by_source: { seed_dogfood: 45, mcp: 1 },
+    weighted_patterns: 0,
+    weights_enabled: false,
+    generated_at: "2026-12-19T12:00:00Z",
+  };
+  const reviewClient: VeriforgeReviewClient = {
+    submitPullRequestReview: async () => resultPayload(),
+    submitDiffReview: async () => resultPayload(),
+    getOpenReview: async () => resultPayload(),
+    reportBug: async () => bugReportPayload(),
+    recordOutcome: async (input) => {
+      recorded.push(input);
+      return outcomeRes;
+    },
+    getOutcomeStats: async () => statsRes,
+  };
+  const { server, client } = await connectedClient(reviewClient);
+  try {
+    const recResult = await client.callTool({
+      name: "veriforge_record_outcome",
+      arguments: {
+        outcome: "fixed",
+        finding_fingerprint: fp,
+        category: "security",
+        language: "Go",
+      },
+    });
+    assert.deepEqual(recorded, [{
+      outcome: "fixed",
+      findingFingerprint: fp,
+      jobId: undefined,
+      findingIndex: undefined,
+      patternIds: undefined,
+      category: "security",
+      language: "Go",
+      repo: undefined,
+      source: "mcp",
+    }]);
+    const recContent = recResult.content as Array<{ type: string; text: string }>;
+    assert.deepEqual(JSON.parse(recContent[0]?.text ?? ""), outcomeRes);
+
+    const statsResult = await client.callTool({ name: "veriforge_outcome_stats", arguments: {} });
+    const statsContent = statsResult.content as Array<{ type: string; text: string }>;
+    assert.deepEqual(JSON.parse(statsContent[0]?.text ?? ""), statsRes);
   } finally {
     await Promise.all([client.close(), server.close()]);
   }

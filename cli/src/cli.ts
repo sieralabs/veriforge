@@ -4,17 +4,19 @@ import {
   resolveBaseUrl,
   submitAndPoll,
   submitBugReport,
+  submitOutcomeFeedback,
   VeriforgeRequestError,
 } from "./client.js";
 import { buildCliSummary, FAIL_ON_VALUES, formatHumanReport, normalizeFailOnValue, reviewWarnings, sanitizeLine } from "./format.js";
 import { collectDiff, collectRepoContext, GitError, MAX_UNTRACKED_BYTES, MAX_UNTRACKED_TOTAL_BYTES } from "./git.js";
 import type { RepoContextFile } from "./git.js";
 import { VERSION } from "./version.js";
-import { BUG_REPORT_CATEGORIES, severityRank } from "./types.js";
-import type { BugReportCategory, BugReportResult, CliIo, CliSummary, OpenReviewResult } from "./types.js";
+import { BUG_REPORT_CATEGORIES, FINDING_OUTCOMES, severityRank } from "./types.js";
+import type { BugReportCategory, BugReportResult, CliIo, CliSummary, FindingOutcome, OpenReviewResult, OutcomeRecordResult } from "./types.js";
 
 const USAGE = `Usage:
   veriforge review [options]      Review local changes with Veriforge
+  veriforge feedback [options]    Record a finding outcome in the Outcome Bank
   veriforge report-bug [options]  Submit a bug report to Veriforge
   veriforge --help                Show this help
   veriforge --version             Show the CLI version
@@ -62,6 +64,23 @@ Options:
   --url <url>              Related PR, issue, or page URL
   --contact <contact>      Optional contact email or handle
   --json                   Print the machine-readable bug report response to stdout
+  --base-url <url>         Veriforge base URL (default https://veriforge.sieralabs.com, env VERIFORGE_BASE_URL; flag wins)
+  -h, --help               Show this help`;
+
+const FEEDBACK_USAGE = `Usage:
+  veriforge feedback --outcome <outcome> (--fingerprint <sha256> | --job-id <id> --finding-index <n>) [options]
+
+Options:
+  --outcome <outcome>      accepted|fixed|rejected|false_positive|ignored (required)
+  --fingerprint <sha256>   64-character lowercase SHA-256 finding fingerprint
+  --job-id <id>            Veriforge review job ID (use with --finding-index)
+  --finding-index <n>      Zero-based finding index within --job-id
+  --category <category>    Optional taxonomy category (e.g. security, concurrency, error-handling)
+  --language <language>    Optional language (e.g. Go, TypeScript, Python, Rust)
+  --pattern-ids <list>     Optional comma-separated hint pattern IDs (e.g. pb-go-nil-check)
+  --repo <owner/repo>      Optional repository name (hashed server-side, never stored raw)
+  --api-key <key>          Veriforge API key (or set VERIFORGE_API_KEY)
+  --json                   Print the machine-readable response to stdout
   --base-url <url>         Veriforge base URL (default https://veriforge.sieralabs.com, env VERIFORGE_BASE_URL; flag wins)
   -h, --help               Show this help`;
 
@@ -234,6 +253,198 @@ function formatBugReportHuman(result: BugReportResult): string {
   return lines.join("\n");
 }
 
+interface ParsedFeedbackArgs {
+  help: boolean;
+  version: boolean;
+  outcome?: string;
+  fingerprint?: string;
+  jobId?: string;
+  findingIndex?: string;
+  category?: string;
+  language?: string;
+  patternIds?: string;
+  repo?: string;
+  apiKey?: string;
+  json: boolean;
+  baseUrl?: string;
+}
+
+const FEEDBACK_FLAGS = new Set([
+  "--help",
+  "-h",
+  "--version",
+  "--outcome",
+  "--fingerprint",
+  "--job-id",
+  "--finding-index",
+  "--category",
+  "--language",
+  "--pattern-ids",
+  "--repo",
+  "--api-key",
+  "--json",
+  "--base-url",
+]);
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+function isKnownFeedbackFlag(token: string): boolean {
+  if (FEEDBACK_FLAGS.has(token)) {
+    return true;
+  }
+  const eq = token.indexOf("=");
+  return eq > 0 && FEEDBACK_FLAGS.has(token.slice(0, eq));
+}
+
+function parseFeedbackArgs(argv: string[]): ParsedFeedbackArgs {
+  const parsed: ParsedFeedbackArgs = { help: false, version: false, json: false };
+  for (let i = 0; i < argv.length; i += 1) {
+    const raw = argv[i];
+    const eq = raw.startsWith("--") ? raw.indexOf("=") : -1;
+    const flag = eq > 0 ? raw.slice(0, eq) : raw;
+    const inlineValue = eq > 0 ? raw.slice(eq + 1) : undefined;
+
+    const takeValue = (): string => {
+      if (inlineValue !== undefined) {
+        return inlineValue;
+      }
+      const next = argv[i + 1];
+      if (next === undefined || isKnownFeedbackFlag(next)) {
+        throw new UsageError(`option ${flag} requires a value`);
+      }
+      i += 1;
+      return next;
+    };
+
+    if (raw === "--help" || raw === "-h") {
+      parsed.help = true;
+    } else if (raw === "--version") {
+      parsed.version = true;
+    } else if (raw === "--json") {
+      parsed.json = true;
+    } else if (flag === "--outcome") {
+      parsed.outcome = takeValue();
+    } else if (flag === "--fingerprint") {
+      parsed.fingerprint = takeValue();
+    } else if (flag === "--job-id") {
+      parsed.jobId = takeValue();
+    } else if (flag === "--finding-index") {
+      parsed.findingIndex = takeValue();
+    } else if (flag === "--category") {
+      parsed.category = takeValue();
+    } else if (flag === "--language") {
+      parsed.language = takeValue();
+    } else if (flag === "--pattern-ids") {
+      parsed.patternIds = takeValue();
+    } else if (flag === "--repo") {
+      parsed.repo = takeValue();
+    } else if (flag === "--api-key") {
+      parsed.apiKey = takeValue();
+    } else if (flag === "--base-url") {
+      parsed.baseUrl = takeValue();
+    } else {
+      throw new UsageError(`unknown option "${raw}"`);
+    }
+  }
+  return parsed;
+}
+
+function validateFeedbackArgs(parsed: ParsedFeedbackArgs, env: NodeJS.ProcessEnv): {
+  outcome: FindingOutcome;
+  findingFingerprint?: string;
+  jobId?: string;
+  findingIndex?: number;
+  category?: string;
+  language?: string;
+  patternIds?: string[];
+  repo?: string;
+  apiKey: string;
+  baseUrl?: string;
+  json: boolean;
+} {
+  const outcomeRaw = parsed.outcome?.trim().toLowerCase() ?? "";
+  if (!FINDING_OUTCOMES.includes(outcomeRaw as FindingOutcome)) {
+    throw new UsageError(
+      `option --outcome must be one of accepted|fixed|rejected|false_positive|ignored`,
+    );
+  }
+  const fp = parsed.fingerprint?.trim().toLowerCase();
+  const jobId = parsed.jobId?.trim();
+  let findingIndex: number | undefined;
+  if (parsed.findingIndex !== undefined) {
+    const trimmedIndex = parsed.findingIndex.trim();
+    if (!/^[0-9]+$/.test(trimmedIndex)) {
+      throw new UsageError("option --finding-index must be an integer between 0 and 1000");
+    }
+    const parsedIndex = Number(trimmedIndex);
+    if (!Number.isSafeInteger(parsedIndex) || parsedIndex < 0 || parsedIndex > 1000) {
+      throw new UsageError("option --finding-index must be an integer between 0 and 1000");
+    }
+    findingIndex = parsedIndex;
+  }
+  if (fp) {
+    if (!SHA256_HEX_RE.test(fp)) {
+      throw new UsageError("option --fingerprint must be a 64-character lowercase SHA-256 hex digest");
+    }
+  } else if (!jobId || findingIndex === undefined) {
+    throw new UsageError("provide --fingerprint <sha256> or both --job-id <id> and --finding-index <n>");
+  }
+  const apiKey = (parsed.apiKey ?? env.VERIFORGE_API_KEY ?? "").trim();
+  if (!apiKey) {
+    throw new UsageError("authentication required: pass --api-key or set VERIFORGE_API_KEY");
+  }
+  if (parsed.baseUrl !== undefined && parsed.baseUrl.trim().length === 0) {
+    throw new UsageError("option --base-url requires a URL");
+  }
+  let patternIds: string[] | undefined;
+  if (parsed.patternIds !== undefined) {
+    const rawIds = parsed.patternIds
+      .split(",")
+      .map((p) => p.trim().toLowerCase())
+      .filter((p) => p.length > 0);
+    if (rawIds.length > 10) {
+      throw new UsageError("option --pattern-ids accepts at most 10 pattern IDs");
+    }
+    const deduped: string[] = [];
+    const seen = new Set<string>();
+    for (const pid of rawIds) {
+      if (!/^(?:pb|sb)-[a-z0-9][a-z0-9-]{1,124}$/.test(pid)) {
+        throw new UsageError(`invalid pattern ID "${pid}" in --pattern-ids`);
+      }
+      if (!seen.has(pid)) {
+        seen.add(pid);
+        deduped.push(pid);
+      }
+    }
+    patternIds = deduped.length > 0 ? deduped : undefined;
+  }
+  return {
+    outcome: outcomeRaw as FindingOutcome,
+    findingFingerprint: fp || undefined,
+    jobId: jobId || undefined,
+    findingIndex,
+    category: parsed.category?.trim() || undefined,
+    language: parsed.language?.trim() || undefined,
+    patternIds,
+    repo: parsed.repo?.trim() || undefined,
+    apiKey,
+    baseUrl: parsed.baseUrl,
+    json: parsed.json,
+  };
+}
+
+function formatOutcomeHuman(result: OutcomeRecordResult): string {
+  const lines = [
+    result.updated ? "Finding outcome updated." : "Finding outcome recorded.",
+    `ID: ${sanitizeLine(String(result.id ?? "unknown"))}`,
+    `Outcome: ${sanitizeLine(String(result.outcome ?? "unknown"))}`,
+  ];
+  if (result.finding_fingerprint) {
+    lines.push(`Fingerprint: ${sanitizeLine(String(result.finding_fingerprint))}`);
+  }
+  return lines.join("\n");
+}
+
 function parseArgs(argv: string[]): ParsedArgs {
   const parsed: ParsedArgs = { help: false, version: false, staged: false, committed: false, failOn: "high", json: false, noContext: false };
 
@@ -324,6 +535,61 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
       stdout(USAGE);
       return 0;
     }
+    if (argv[0] === "feedback") {
+      const parsed = parseFeedbackArgs(argv.slice(1));
+      if (parsed.help) {
+        stdout(FEEDBACK_USAGE);
+        return 0;
+      }
+      if (parsed.version) {
+        stdout(VERSION);
+        return 0;
+      }
+      const validated = validateFeedbackArgs(parsed, env);
+      const baseUrl = resolveBaseUrl(validated.baseUrl, env);
+
+      let result: OutcomeRecordResult;
+      try {
+        result = await submitOutcomeFeedback({
+          baseUrl,
+          apiKey: validated.apiKey,
+          outcome: validated.outcome,
+          findingFingerprint: validated.findingFingerprint,
+          jobId: validated.jobId,
+          findingIndex: validated.findingIndex,
+          category: validated.category,
+          language: validated.language,
+          patternIds: validated.patternIds,
+          repo: validated.repo,
+          fetchImpl: io.fetchImpl ?? fetch,
+        });
+      } catch (error) {
+        if (error instanceof VeriforgeRequestError) {
+          stderr(`veriforge: ${error.message}`);
+          return 2;
+        }
+        throw error;
+      }
+
+      if (
+        !result ||
+        typeof result !== "object" ||
+        typeof result.id !== "string" ||
+        result.id.length === 0 ||
+        typeof result.outcome !== "string"
+      ) {
+        stderr("veriforge: malformed response: outcome response is missing id or outcome");
+        return 2;
+      }
+
+      if (validated.json) {
+        stdout(JSON.stringify(result, null, 2));
+      } else {
+        stdout(formatOutcomeHuman(result));
+      }
+      return 0;
+    }
+
     if (argv[0] === "report-bug") {
       const parsed = parseReportBugArgs(argv.slice(1));
       if (parsed.help) {
@@ -521,7 +787,12 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number> {
   } catch (error) {
     if (error instanceof UsageError || error instanceof GitError || error instanceof VeriforgeRequestError) {
       stderr(`veriforge: ${error.message}`);
-      const helpCmd = argv[0] === "report-bug" ? "veriforge report-bug --help" : "veriforge review --help";
+      const helpCmd =
+        argv[0] === "report-bug"
+          ? "veriforge report-bug --help"
+          : argv[0] === "feedback"
+            ? "veriforge feedback --help"
+            : "veriforge review --help";
       stderr(`Run \`${helpCmd}\` for usage.`);
       return 2;
     }

@@ -10,15 +10,68 @@ const BUG_REPORT_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_BUG_REPORT_TITLE_CHARS = 200;
 const MAX_BUG_REPORT_DESCRIPTION_CHARS = 10_000;
 const BUG_REPORT_CATEGORIES: readonly BugReportCategory[] = ["missed-bug", "false-positive", "product-bug", "other"];
+const FINDING_OUTCOMES: readonly FindingOutcome[] = ["accepted", "fixed", "rejected", "false_positive", "ignored"];
+const OUTCOME_SOURCES: readonly OutcomeSource[] = ["api", "cli", "mcp", "dashboard"];
+const sha256HexPattern = /^[0-9a-f]{64}$/;
+const patternIdPattern = /^(?:pb|sb)-[a-z0-9][a-z0-9-]{1,124}$/;
 
 export type ReviewMode = "review" | "security" | "qa";
 export type ReviewStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 export type ReviewSeverity = "critical" | "high" | "medium" | "low" | "info";
 export type BugReportCategory = "missed-bug" | "false-positive" | "product-bug" | "other";
+export type FindingOutcome = "accepted" | "fixed" | "rejected" | "false_positive" | "ignored";
+export type OutcomeSource = "api" | "cli" | "mcp" | "dashboard";
 
 export interface VeriforgeClientOptions {
   baseUrl?: string;
+  apiKey?: string;
   fetch?: typeof fetch;
+}
+
+export interface RecordOutcomeInput {
+  outcome: FindingOutcome;
+  findingFingerprint?: string;
+  jobId?: string;
+  findingIndex?: number;
+  patternIds?: string[];
+  category?: string;
+  language?: string;
+  repo?: string;
+  source?: OutcomeSource;
+}
+
+export interface RecordOutcomeResult {
+  id: string;
+  updated: boolean;
+  finding_fingerprint: string;
+  outcome: FindingOutcome;
+  pattern_ids?: string[];
+  category: string;
+  language: string;
+  source: string;
+  timestamp: string;
+  rate_limit: OpenRateLimit;
+}
+
+export interface OutcomeBankStats {
+  bank: string;
+  available: boolean;
+  total: number;
+  decided_total: number;
+  acceptance_rate: number;
+  by_outcome: Record<string, number>;
+  by_category: Record<string, number>;
+  by_language: Record<string, number>;
+  by_source: Record<string, number>;
+  weighted_patterns: number;
+  weights_enabled: boolean;
+  retention_policy?: {
+    raw_retention_days: number;
+    aggregate_retention_months: number;
+  };
+  updated_at?: string;
+  generated_at: string;
+  note?: string;
 }
 
 export interface ReviewFinding {
@@ -108,10 +161,12 @@ export class VeriforgeApiError extends Error {
 
 export class VeriforgeClient {
   private readonly baseUrl: string;
+  private readonly apiKey?: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: VeriforgeClientOptions = {}) {
     const environmentBaseUrl = typeof process === "undefined" ? undefined : process.env.VERIFORGE_BASE_URL?.trim();
+    const environmentApiKey = typeof process === "undefined" ? undefined : process.env.VERIFORGE_API_KEY?.trim();
     const rawBaseUrl = options.baseUrl ?? (environmentBaseUrl || DEFAULT_BASE_URL);
     if (rawBaseUrl.includes("?") || rawBaseUrl.includes("#")) {
       throw new TypeError("baseUrl must not include a query or fragment");
@@ -127,6 +182,8 @@ export class VeriforgeClient {
       throw new TypeError("remote baseUrl must use https");
     }
     this.baseUrl = parsedBaseUrl.toString().replace(/\/+$/, "");
+    const resolvedKey = (options.apiKey ?? environmentApiKey)?.trim();
+    this.apiKey = resolvedKey || undefined;
     const customFetch = options.fetch;
     this.fetchImpl = customFetch
       ? (input, init) => customFetch(input, init)
@@ -200,6 +257,79 @@ export class VeriforgeClient {
       throw new TypeError("id must be a bug report id");
     }
     return this.request<BugReportResult>(`/v1/open/bug-reports/${encodeURIComponent(id)}`, {
+      signal: AbortSignal.timeout(BUG_REPORT_REQUEST_TIMEOUT_MS),
+    });
+  }
+
+  async recordOutcome(input: RecordOutcomeInput): Promise<RecordOutcomeResult> {
+    if (!this.apiKey) {
+      throw new TypeError("apiKey (or VERIFORGE_API_KEY) is required to record finding outcomes");
+    }
+    if (!input || !FINDING_OUTCOMES.includes(input.outcome)) {
+      throw new TypeError("outcome must be accepted, fixed, rejected, false_positive, or ignored");
+    }
+    const body: Record<string, unknown> = { outcome: input.outcome };
+    const fp = input.findingFingerprint?.trim().toLowerCase();
+    const jobId = input.jobId?.trim();
+    if (input.findingIndex !== undefined) {
+      if (!Number.isInteger(input.findingIndex) || input.findingIndex < 0 || input.findingIndex > 1000) {
+        throw new TypeError("findingIndex must be an integer between 0 and 1000");
+      }
+    }
+    if (fp) {
+      if (!sha256HexPattern.test(fp)) {
+        throw new TypeError("findingFingerprint must be a 64-character lowercase SHA-256 hex digest");
+      }
+      body.finding_fingerprint = fp;
+      if (jobId) {
+        body.job_id = jobId;
+      }
+      if (input.findingIndex !== undefined) {
+        body.finding_index = input.findingIndex;
+      }
+    } else if (jobId && input.findingIndex !== undefined) {
+      body.job_id = jobId;
+      body.finding_index = input.findingIndex;
+    } else {
+      throw new TypeError("provide findingFingerprint or both jobId and findingIndex");
+    }
+    if (input.patternIds !== undefined && input.patternIds.length > 0) {
+      if (input.patternIds.length > 10) {
+        throw new TypeError("patternIds must contain at most 10 entries");
+      }
+      const normalized = input.patternIds.map((p) => p.trim().toLowerCase());
+      for (const pid of normalized) {
+        if (!patternIdPattern.test(pid)) {
+          throw new TypeError(`invalid patternId "${pid}"`);
+        }
+      }
+      body.pattern_ids = normalized;
+    }
+    if (input.category?.trim()) {
+      body.category = input.category.trim();
+    }
+    if (input.language?.trim()) {
+      body.language = input.language.trim();
+    }
+    if (input.repo?.trim()) {
+      body.repo = input.repo.trim();
+    }
+    if (input.source !== undefined) {
+      if (!OUTCOME_SOURCES.includes(input.source)) {
+        throw new TypeError("source must be api, cli, mcp, or dashboard");
+      }
+      body.source = input.source;
+    }
+    return this.request<RecordOutcomeResult>("/v1/outcomes", {
+      method: "POST",
+      headers: { authorization: `Bearer ${this.apiKey}` },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(BUG_REPORT_REQUEST_TIMEOUT_MS),
+    });
+  }
+
+  async getOutcomeStats(): Promise<OutcomeBankStats> {
+    return this.request<OutcomeBankStats>("/v1/open/outcome-stats", {
       signal: AbortSignal.timeout(BUG_REPORT_REQUEST_TIMEOUT_MS),
     });
   }
