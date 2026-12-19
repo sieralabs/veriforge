@@ -71,6 +71,7 @@
         "TypeScript",
         "JavaScript",
         "Python",
+        "PHP",
         "Gno",
         "Markdown",
         "CSS",
@@ -96,6 +97,7 @@
         "mcp",
         "dashboard",
         "api",
+        "bounty",
         "seed_dogfood"
       ]
     }

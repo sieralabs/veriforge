@@ -38,6 +38,7 @@ const (
 	SourceMCP         Source = "mcp"
 	SourceDashboard   Source = "dashboard"
 	SourceAPI         Source = "api"
+	SourceBounty      Source = "bounty"
 	SourceSeedDogfood Source = "seed_dogfood"
 )
 
@@ -63,6 +64,7 @@ var ValidSources = map[Source]bool{
 	SourceMCP:         true,
 	SourceDashboard:   true,
 	SourceAPI:         true,
+	SourceBounty:      true,
 	SourceSeedDogfood: true,
 }
 
@@ -86,6 +88,7 @@ var ValidLanguages = map[string]bool{
 	"TypeScript": true,
 	"JavaScript": true,
 	"Python":     true,
+	"PHP":        true,
 	"Gno":        true,
 	"Markdown":   true,
 	"CSS":        true,
@@ -167,6 +170,8 @@ func NormalizeLanguage(raw string) (string, bool) {
 		return "JavaScript", true
 	case "python", "py":
 		return "Python", true
+	case "php", "wordpress", "wp":
+		return "PHP", true
 	case "gno":
 		return "Gno", true
 	case "markdown", "md":
@@ -204,6 +209,27 @@ func NormalizeOutcome(raw string) (Outcome, bool) {
 		return "", false
 	}
 	return o, true
+}
+
+// NormalizeBountyOutcome maps a bug-bounty program disposition onto the
+// canonical Outcome Bank schema without distorting acceptance metrics:
+//   - "resolved"       -> OutcomeFixed (confirmed valid and remediated)
+//   - "duplicate"      -> OutcomeIgnored (valid finding, already reported; neutral)
+//   - "rejected"       -> OutcomeRejected (program declined report)
+//   - "false_positive" -> OutcomeFalsePositive (invalid report)
+func NormalizeBountyOutcome(raw string) (Outcome, string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "resolved":
+		return OutcomeFixed, "resolved", true
+	case "duplicate":
+		return OutcomeIgnored, "duplicate", true
+	case "rejected":
+		return OutcomeRejected, "rejected", true
+	case "false_positive":
+		return OutcomeFalsePositive, "false_positive", true
+	default:
+		return "", "", false
+	}
 }
 
 // NormalizeSource validates and canonicalizes a source enum value.

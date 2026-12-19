@@ -21,10 +21,10 @@ Outcome records **never store source code, diffs, file paths, finding prose, raw
 | `outcome` | enum | `accepted \| fixed \| rejected \| false_positive \| ignored` |
 | `pattern_ids` | string[] (optional) | Up to 10 unique `pb-*` / `sb-*` hint pattern IDs |
 | `category` | enum | `concurrency \| error-handling \| security \| resource-lifecycle \| api-contract \| ui-state \| data-integrity \| uncategorized` |
-| `language` | enum | `Go \| Rust \| TypeScript \| JavaScript \| Python \| Gno \| Markdown \| CSS \| TOML \| YAML \| Other` |
+| `language` | enum | `Go \| Rust \| TypeScript \| JavaScript \| Python \| PHP \| Gno \| Markdown \| CSS \| TOML \| YAML \| Other` |
 | `actor_hash` | string | 64-char lowercase hex SHA-256 |
 | `timestamp` | string | RFC 3339 UTC timestamp |
-| `source` | enum | `github_app \| cli \| mcp \| dashboard \| api \| seed_dogfood` |
+| `source` | enum | `github_app \| cli \| mcp \| dashboard \| api \| bounty \| seed_dogfood` |
 
 Repeated submissions for the same `(finding_fingerprint, actor_hash)` update the existing outcome in place rather than inflating aggregate counts.
 
@@ -50,6 +50,22 @@ Records or updates a finding outcome. Accepts any of:
 Unauthenticated calls return `401 Unauthorized`. Callers may submit either `finding_fingerprint` directly or `job_id` + `finding_index` (in which case the platform hashes the finding server-side and auto-attaches language and injected `bug_bank` pattern IDs without storing any finding text).
 
 Rate limited per authenticated actor (default `120/hour`, configurable via `VERIFORGE_OUTCOME_RATE_LIMIT` and `VERIFORGE_OUTCOME_RATE_WINDOW`, reusing the platform allowlist).
+
+### `POST /v1/outcomes/bounty` (Authenticated, Metadata-Only)
+
+Records bug-bounty program dispositions with `source: "bounty"` and optional
+`pattern_ids` (up to 10 `pb-*`/`sb-*` IDs) or automatic enrichment from an
+`audit-*` job + `finding_id`/`finding_index`. Bounty dispositions map onto the
+canonical schema without distorting acceptance rate:
+
+- `resolved` -> `fixed` (confirmed valid and remediated)
+- `duplicate` -> `ignored` (valid finding already reported; neutral in acceptance rate)
+- `rejected` -> `rejected` (declined by program)
+- `false_positive` -> `false_positive`
+
+No source code, diffs, or finding text is ever accepted or stored; only
+aggregates (`by_source.bounty`, `by_outcome`, `by_category`, `by_language`) are
+exposed in public stats. See [bounty-workflow.md](bounty-workflow.md).
 
 ### GitHub App Verified Path (`POST /v1/webhooks/github-app`)
 

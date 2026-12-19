@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/advisory-dedupe-result.schema.json",
+  "title": "Veriforge read-only advisory dedupe check result",
+  "description": "Response returned by POST /v1/audits/dedupe with likely-duplicate signals from public OSV.dev advisories.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "read_only",
+    "source",
+    "ecosystem",
+    "package",
+    "advisories_checked",
+    "likely_duplicate",
+    "confidence",
+    "matches",
+    "note",
+    "rate_limit",
+    "checked_at"
+  ],
+  "properties": {
+    "read_only": { "type": "boolean", "const": true },
+    "source": { "type": "string", "const": "osv.dev" },
+    "ecosystem": { "type": "string", "minLength": 1 },
+    "package": { "type": "string", "minLength": 1 },
+    "version": { "type": "string" },
+    "advisories_checked": { "type": "integer", "minimum": 0 },
+    "likely_duplicate": { "type": "boolean" },
+    "confidence": {
+      "type": "string",
+      "enum": ["high", "medium", "low", "none"]
+    },
+    "matches": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "aliases", "summary", "advisory_url", "matched_signals", "score"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": "string" },
+          "advisory_url": { "type": "string", "pattern": "^https://osv\\.dev/vulnerability/" },
+          "cwe_ids": { "type": "array", "items": { "type": "string", "pattern": "^CWE-[0-9]{1,5}$" } },
+          "matched_signals": { "type": "array", "items": { "type": "string" } },
+          "score": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "note": { "type": "string", "minLength": 1 },
+    "rate_limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "remaining", "reset_at", "unlimited"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 0 },
+        "remaining": { "type": "integer", "minimum": 0 },
+        "reset_at": { "type": "string" },
+        "unlimited": { "type": "boolean" }
+      }
+    },
+    "checked_at": { "type": "string", "format": "date-time" }
+  }
+}
