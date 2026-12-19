@@ -418,7 +418,7 @@ export function mountPricingPage(
   const table = el('table', undefined, 'vf-pricing-table')
   const thead = el('thead')
   const headRow = el('tr')
-  for (const col of ['Capability', 'Free ($0)', 'Pro ($15/seat/mo)', 'Team / Self-Hosted ($49/team/mo)']) {
+  for (const col of ['Capability', 'Free ($0 · 50 reviews)', 'Pro ($15/mo · 200 reviews)', 'Team ($30/seat/mo · 500 pooled)']) {
     headRow.append(el('th', col))
   }
   thead.append(headRow)
@@ -429,11 +429,11 @@ export function mountPricingPage(
     const c0 = el('td', row.capability, 'vf-pricing-td-cap')
     c0.dataset.label = 'Capability'
     const c1 = el('td', row.openAccess)
-    c1.dataset.label = 'Free ($0)'
+    c1.dataset.label = 'Free ($0 · 50 reviews)'
     const c2 = el('td', row.githubApp)
-    c2.dataset.label = 'Pro ($15/seat/mo)'
+    c2.dataset.label = 'Pro ($15/mo · 200 reviews)'
     const c3 = el('td', row.selfHosted)
-    c3.dataset.label = 'Team / Self-Hosted ($49/team/mo)'
+    c3.dataset.label = 'Team ($30/seat/mo · 500 pooled)'
     tr.append(c0, c1, c2, c3)
     tbody.append(tr)
   }
