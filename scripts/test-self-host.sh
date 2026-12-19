@@ -31,7 +31,7 @@ run_dry() {
 OUT="$(run_dry)"
 [ -f "$ENV_FILE" ] || fail "env file was not created"
 [ -d "$DATA_DIR" ] || fail "data directory was not created"
-MODE="$(stat -c '%a' "$ENV_FILE")"
+MODE="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || stat -f '%Lp' "$ENV_FILE")"
 [ "$MODE" = "600" ] || fail "expected env mode 600, got $MODE"
 grep -q '^VERIFORGE_SECURITY_TOKEN=.\{32,\}$' "$ENV_FILE" || fail "security token missing or short"
 grep -q '^VERIFORGE_PLATFORM_AUTH_IDENTITIES=\[{"token":".\{32,\}"' "$ENV_FILE" || fail "auth identity missing"
@@ -56,6 +56,21 @@ chmod 600 "$ENV_FILE"
 run_dry >/dev/null
 grep -q '^VERIFORGE_AI_MODEL_API_KEY=keep-me$' "$ENV_FILE" || fail "existing value was overwritten"
 grep -q '^VERIFORGE_SECURITY_TOKEN=.\{32,\}$' "$ENV_FILE" || fail "missing token not appended"
+
+# A partial env file without a trailing newline is not corrupted by appends.
+printf 'VERIFORGE_AI_MODEL_API_KEY=keep-me' >"$ENV_FILE"
+chmod 600 "$ENV_FILE"
+run_dry >/dev/null
+grep -q '^VERIFORGE_AI_MODEL_API_KEY=keep-me$' "$ENV_FILE" || fail "last line corrupted by append"
+grep -q '^VERIFORGE_SECURITY_TOKEN=.' "$ENV_FILE" || fail "token not appended after newline fix"
+
+# A relative data directory is normalized to an absolute path in the env file.
+REL_ENV="$TMP_DIR/rel.env"
+(cd "$TMP_DIR" && VERIFORGE_SELFHOST_ENV_FILE="$REL_ENV" \
+  VERIFORGE_SELFHOST_DATA_DIR=rel-data DASHBOARD_PORT=18088 \
+  "$SELF_HOST" --dry-run >/dev/null)
+grep -q "^VERIFORGE_EVAL_DATASET_DIR=$TMP_DIR/rel-data$" "$REL_ENV" \
+  || fail "relative data dir was not normalized to absolute"
 
 # Invalid input is rejected.
 if DASHBOARD_PORT=not-a-port VERIFORGE_SELFHOST_ENV_FILE="$TMP_DIR/x" \

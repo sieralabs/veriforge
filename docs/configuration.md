@@ -47,8 +47,11 @@ into the container), and place a TLS reverse proxy that both publishes its
 TLS port externally and joins a network that also reaches the platform on
 port 8080, route `POST /v1/webhooks/github` through it, and publish only
 the proxy — the platform publishes no port and sits on internal networks. The installable GitHub App webhook
-(`POST /v1/webhooks/github-app`) is proxied by the dashboard nginx and only
-needs its `VERIFORGE_GITHUB_APP_*` settings.
+(`POST /v1/webhooks/github-app`) is proxied by the dashboard nginx and
+needs its `VERIFORGE_GITHUB_APP_*` settings plus externally reachable
+ingress: base Compose publishes the dashboard only on loopback, so GitHub
+deliveries also require a TLS reverse proxy in front of it or the public
+ingress overlay (`docker-compose.public.yml`).
 
 ## Platform (`services/platform-go`)
 

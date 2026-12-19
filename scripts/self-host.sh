@@ -24,6 +24,14 @@ umask 077
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${VERIFORGE_SELFHOST_ENV_FILE:-$ROOT_DIR/.env.selfhost}"
 DATA_DIR="${VERIFORGE_SELFHOST_DATA_DIR:-$ROOT_DIR/.veriforge-data}"
+# Normalize to an absolute path: mkdir resolves relative paths against the
+# invoking directory, while Compose resolves relative bind paths against
+# its project directory (and a bare name becomes a named volume), so a
+# relative override could mount a different directory than the one created.
+case "$DATA_DIR" in
+  /*) ;;
+  *) DATA_DIR="$PWD/$DATA_DIR" ;;
+esac
 PORT="${DASHBOARD_PORT:-8088}"
 MODE="up"
 
@@ -85,6 +93,11 @@ ensure_env_file() {
   mkdir -p "$DATA_DIR"
   if [ -f "$ENV_FILE" ]; then
     chmod 600 "$ENV_FILE"
+    # Appending to a file with no trailing newline would corrupt its last
+    # line; terminate it first.
+    if [ -s "$ENV_FILE" ] && [ -n "$(tail -c 1 "$ENV_FILE")" ]; then
+      printf '\n' >>"$ENV_FILE"
+    fi
     # Append any required key an earlier partial file is missing; existing
     # values (including secrets the operator added) are never overwritten.
     if ! grep -q '^VERIFORGE_SECURITY_TOKEN=.' "$ENV_FILE"; then
@@ -118,7 +131,16 @@ ensure_env_file() {
 }
 
 compose() {
-  docker compose --env-file "$ENV_FILE" \
+  # Compose gives shell-environment variables precedence over --env-file,
+  # so a stale exported DASHBOARD_PORT (or data dir / project name) would
+  # silently override the env file this script prepared and polls. Unset
+  # every key the script writes so the env file is the single source.
+  env -u COMPOSE_PROJECT_NAME -u DASHBOARD_PORT \
+    -u VERIFORGE_EVAL_DATASET_DIR -u VERIFORGE_SECURITY_TOKEN \
+    -u VERIFORGE_PLATFORM_AUTH_IDENTITIES \
+    -u VERIFORGE_RATE_LIMIT_ALLOWLIST -u VERIFORGE_PUBLIC_BASE_URL \
+    -u VERIFORGE_AI_MODEL_API_KEY -u E2B_API_KEY \
+    docker compose --env-file "$ENV_FILE" \
     -f "$ROOT_DIR/docker-compose.staging.yml" "$@"
 }
 
