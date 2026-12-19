@@ -210,8 +210,11 @@ curl -s -X POST http://127.0.0.1:8080/v1/open/reviews \
   -d '{"pull_request_url":"https://github.com/veriforgeai/veriforge/pull/58","wait_seconds":600}'
 ```
 
-In the staging Compose topology the dashboard nginx service proxies only
-`/v1/open/*` to the internal platform. Operator port `8080` uses the normal
+In the staging Compose topology the dashboard nginx service proxies the
+same-origin API routes to the internal platform: `/v1/open/*`, `/v1/auth/*`,
+`/v1/me/*`, `/v1/outcomes`, `/v1/missed-findings`, and the GitHub App
+(`/v1/webhooks/github-app`) and billing (`/v1/webhooks/dodo`) webhook
+endpoints. Operator port `8080` uses the normal
 host-proxy `X-Forwarded-For` chain. Public ingress port `8081` uses the
 Cloudflare edge-authenticated client address plus one canonical trusted ingress
 entry, so the platform can use the same trusted proxy count of one for both

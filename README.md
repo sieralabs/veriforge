@@ -39,6 +39,16 @@ Go platform queues and authorizes the job, the Python AI service analyzes the
 submitted excerpts, and the Rust security gateway validates commands and scans
 source text — all behind versioned JSON contracts.
 
+**Language coverage, plainly:** the model reviewer reads whatever text you
+submit, but the curated Bug Bank seed patterns behind it cover five
+programming languages — Go, Rust, TypeScript, JavaScript, and Python — plus
+a handful of Markdown, TOML, and YAML patterns. Gno and CSS file types are
+recognised by the retriever but ship with no seed patterns, and every other
+language gets a model review without Bug Bank pattern hints; they are not
+pattern-covered today. The
+workspace dependency check covers four OSV ecosystems (npm, Go, crates.io,
+PyPI). See [Limitations](#limitations) for the full list of bounds.
+
 ## What it does
 
 - **Queues review jobs with ownership.** `POST /v1/reviews` validates a job
@@ -125,6 +135,7 @@ source text — all behind versioned JSON contracts.
 | AI service (Python) | `services/ai-python` | 8090 | `POST /v1/analyze` pipeline, model adapter, redaction, deterministic fallback |
 | Security gateway (Rust) | `services/security-rust` | 8091 | Command allowlist validation, path-traversal scan, token admin endpoints |
 | Dashboard (TypeScript) | `apps/dashboard` | 5173 dev | Operator UI for job lifecycle, findings, and provenance |
+| Sandbox broker (Python) | `services/sandbox-runner` | Unix socket | Brokers workspace code runs to per-run E2B cloud sandboxes; holds `E2B_API_KEY` |
 | Contracts | `contracts` | — | JSON Schemas shared by every service |
 
 Design rules enforced in code:
@@ -170,6 +181,42 @@ Design rules enforced in code:
    `/metrics`.
 
 ## Quick start
+
+### Self-host in one command (Docker)
+
+Prerequisite: Docker with the Compose plugin. From a fresh clone:
+
+```bash
+./scripts/self-host.sh
+# then open http://127.0.0.1:8088/review
+```
+
+The script generates the two required secrets (platform auth identity and
+security-gateway token) into a mode-`0600` `.env.selfhost` file that is
+git-ignored, creates a local `.veriforge-data/` directory for durable state,
+builds and starts the Compose stack, and waits for the dashboard health
+check. It never prints the generated secrets, and re-running it reuses the
+existing env file instead of rotating them. The dashboard binds to loopback
+only (`127.0.0.1:8088` by default; set `DASHBOARD_PORT` before the first run
+to change it) — put your own TLS reverse proxy in front before exposing it
+beyond the local host, and set `VERIFORGE_OPEN_TRUSTED_PROXY_COUNT` to your
+real trusted hop count (see [Configuration](docs/configuration.md)).
+
+Two honest defaults of a fresh self-host:
+
+- **No model key, no model review.** Without `VERIFORGE_AI_MODEL_API_KEY`
+  (export it before the first run, or add it to `.env.selfhost` and re-run
+  the script), reviews complete with `model_status: "skipped"` and empty
+  findings — that is the deterministic fallback, not a clean bill of health.
+  The same applies to the coding workspace without `E2B_API_KEY`: sandbox
+  runs return an honest `503`.
+- **The operator queue is demo data.** `/review`, `/workspace`, and the
+  account pages talk to your local platform, but the operator job queue
+  shows the built-in demo adapter (see [Dashboard and demo](#dashboard-and-demo)).
+
+Stop the stack (data and env file are kept) with `./scripts/self-host.sh --down`.
+For a hardened production-style deployment instead of a local trial, use the
+[Docker staging](#docker-staging) procedure below.
 
 ### Local development (four terminals)
 
@@ -359,10 +406,11 @@ file/character/chunk counts, and dropped/partial file names. A partial review
 never covers the dropped portion, and no findings in the reviewed portion is
 not proof the dropped portion is clean. Under the limits `truncation.partial`
 is false and no truncation warning is shown. The chunk and file counts describe the review
-input, not the model outcome. The current path reports one
-chunk; these same fields are the reporting shape for multi-chunk review of
-large diffs. The `/review` dashboard page shows this coverage line next to the
-result summary.
+input, not the model outcome: large inputs really are split into multiple
+review chunks (at most 400,000 characters each, at most 20 chunks), and
+`chunks_reviewed` / `chunks_failed` / `failed_chunks` report how each chunk
+actually fared. The `/review` dashboard page shows this coverage line next to
+the result summary.
 
 ## Deterministic citation verification
 
@@ -410,12 +458,20 @@ Set `VITE_VERIFORGE_DASHBOARD_ADAPTER=live` with
 `VITE_VERIFORGE_API_BASE_URL` and the `VITE_VERIFORGE_*_PATH` variables to
 point the dashboard at an HTTP backend that serves the
 `dashboard-adapter/v1` contract defined in `apps/dashboard/src/adapter.ts`.
-There is no public hosted demo of the operator queue; run the dashboard
-locally or use the staging host. In staging, the dashboard image is a static
-nginx host that proxies only the unauthenticated `/v1/open/*` review routes,
-so `/review` works same-origin without build-time adapter configuration.
-Compose does not set the `VITE_*` variables, so the operator queue serves the
-demo adapter.
+
+**Demo data is only the operator queue, in every deployment.** The hosted
+production site and a self-hosted stack both serve the same dashboard image:
+`/review`, `/workspace`, the account pages (`/v1/auth/*`, `/v1/me/*`), and
+outcome feedback run live against the platform, while the operator job queue
+shows the one built-in demo job because Compose sets no `VITE_*` adapter
+variables and the Go platform does not implement `dashboard-adapter/v1`.
+Do not read that demo job as production data, and do not expect your real
+review jobs to appear in the operator queue. In the Compose topology the
+dashboard image is a static nginx host that proxies the same-origin API
+routes to the internal platform — `/v1/open/*`, `/v1/auth/*`, `/v1/me/*`,
+`/v1/outcomes`, `/v1/missed-findings`, and the GitHub App and billing
+webhook endpoints — so those pages work without build-time adapter
+configuration. The authenticated `/v1/reviews` API is not proxied.
 
 ## Checks
 
@@ -465,7 +521,9 @@ docs/                      Architecture, API, configuration, auth, webhooks, ops
 services/platform-go/      Go platform API, lifecycle store, worker, eval CLI
 services/ai-python/        Python analyze service, pipeline, model adapter
 services/security-rust/    Rust security gateway (validate, scan, admin tokens)
+services/sandbox-runner/   Python E2B sandbox broker (Unix socket, holds E2B_API_KEY)
 services/sandbox-boundary/ Rust sandbox-boundary crate (workspace member)
+scripts/self-host.sh       One-command local self-host (generates local secrets)
 tests/                     Contract fixtures and integration tests
 docker-compose.staging.yml Loopback-only staging stack
 docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
@@ -473,8 +531,46 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 
 ## Limitations
 
+- **Early, small community.** Veriforge is a young project with a small
+  maintainer team and no large contributor community yet; there is no
+  `CONTRIBUTING` guide, support SLA, or stability guarantee. Expect rough
+  edges, and verify findings before acting on them.
 - **Source-available license.** Veriforge is BUSL-1.1, not open source;
   bug bank and security bank data are excluded. See [License](#license).
+- **Language coverage is bounded.** Bug Bank seed patterns cover Go, Rust,
+  TypeScript, JavaScript, and Python, plus a handful of Markdown, TOML, and
+  YAML patterns; Gno and CSS are recognised file types with no seed
+  patterns shipped. Other languages still get a model review, but without
+  pattern hints. The workspace OSV dependency check covers exactly four ecosystems
+  — npm (`package.json`), Go (`go.mod`), crates.io (`Cargo.toml`), and PyPI
+  (`requirements.txt`) — and only pinned or single-minimum versions are
+  queried; other manifests and ecosystems are not checked.
+- **Reviews are size-capped and truncation is partial.** At most 50 files,
+  2,000,000 characters, and 20 chunks per review. Authenticated submissions
+  over the limits are rejected; public PR/diff inputs are trimmed and
+  reported as a partial review (see
+  [Honest coverage reporting](#honest-coverage-reporting)). A partial review
+  never covers the dropped portion.
+- **Anonymous open review has a global budget.** Unauthenticated reviews are
+  capped per IP (default 30/hour) and globally across all IPs (default
+  60/hour and 300/day, plus in-flight concurrency caps), so the public
+  endpoint can return `429` when the budget is exhausted. Authenticated
+  API-key traffic bypasses the anonymous budget. Self-hosters can tune
+  these caps (the global budget and concurrency caps can be disabled with
+  `0`; the per-IP limit can be raised but not disabled); the defaults bound
+  model spend, not review quality.
+- **Redaction is shape-based, not a guarantee.** Secret masking recognises
+  known token formats, credential assignments, PEM keys, and secret-shaped
+  literals, but cannot recognise a low-entropy passphrase under an innocuous
+  name, a short PIN-like literal, a hex string indistinguishable from a
+  digest, or a secret split across concatenated fragments. Never submit
+  excerpts containing real production secrets.
+- **Sandbox runs need E2B and are narrow.** Workspace code execution runs
+  only Python (`.py`) and Node (`.js`/`.mjs`) entrypoints, standard library
+  only, no internet, with a 10-second command cap, in a fresh E2B cloud
+  sandbox per run. Without `E2B_API_KEY` (or when the broker or runtime is
+  unavailable) runs return an honest `503`; nothing executes on the
+  Veriforge host itself.
 - **Model reviews are opt-in.** Without `VERIFORGE_AI_MODEL_API_KEY` (or
   without excerpts in the job), the AI service returns `completed` with
   empty findings via the deterministic fallback. Empty findings therefore
@@ -484,14 +580,17 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
   unless both are configured and is never the default review path.
 - **Dashboard live mode needs a `dashboard-adapter/v1` backend.** In this
   repository only the dashboard defines that contract; the Go platform
-  returns the `review-result` contract instead. The staging dashboard image
-  proxies only the unauthenticated `/v1/open/*` review routes and Compose sets
-  no `VITE_*` variables, so the operator queue still shows demo data.
-- **Command validation is an exact-match allowlist** of nine strings. The
-  gateway checks command intent only; it does not execute commands.
-- **Source scanning is heuristic.** `/v1/scan` is a line-oriented pattern
-  check, not a dataflow analysis: it can miss flows it does not model and
-  can over-report. An empty scan result is not proof that a path is safe.
+  returns the `review-result` contract instead. Compose sets no `VITE_*`
+  variables, so the operator queue shows demo data in local, self-hosted,
+  and hosted deployments alike, even though `/review`, `/workspace`, and
+  the account pages are live (see [Dashboard and demo](#dashboard-and-demo)).
+- **The Rust gateway is not a SAST tool.** Command validation is an
+  exact-match allowlist of nine command strings; the gateway checks command
+  intent only and never executes commands. Source scanning (`/v1/scan`) is
+  one heuristic, line-oriented path-traversal pattern check, not a dataflow
+  analysis or a general security scanner: it can miss flows it does not
+  model and can over-report. An empty scan result is not proof that a path
+  is safe.
 - **Production bug-bank retrieval combines 0G neural embeddings + zero-cost
   IDF-BM25 Hybrid RRF with automatic fail-open to local deterministic hashed
   n-grams.** Setting `VERIFORGE_BUGBANK_ENABLED=true` enables pre-model
@@ -505,19 +604,30 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
   Markdown + 7,797 promoted public PR-review patterns + 59 adjudicated
   bug-report patterns) with any optional on-disk entries under
   `<VERIFORGE_EVAL_DATASET_DIR>/production/` (on-disk entries win on ID
-  collision). Production runs 0G `qwen3-embedding-8b` (4096-dim) paired with
-  in-process IDF-BM25 Hybrid RRF reranking (`<1ms`, `$0` marginal cost,
-  `source=0g-embed+hybrid`) and automatically fails open to the local
-  deterministic 384-dim `HashedNGramEmbedder` whenever external embedding is
-  disabled, errors, times out, or reaches the monthly list-price budget cap.
+  collision). The hosted deployment enables the optional 0G
+  `qwen3-embedding-8b` embedding layer (4096-dim) paired with in-process
+  IDF-BM25 Hybrid RRF reranking (`source=0g-embed+hybrid`); a fresh
+  self-host does not — `VERIFORGE_BUGBANK_0G_EMBED_ENABLED` defaults to
+  `false` in Compose, so retrieval uses the local deterministic 384-dim
+  `HashedNGramEmbedder` until an operator configures a 0G key and enables
+  it. Either way retrieval fails open to the local embedder whenever
+  external embedding is disabled, errors, times out, or reaches the monthly
+  list-price budget cap.
   Measurement/held-out fixtures are strictly excluded at both load and
   retrieval time.
-- **Defaults favor local safety over durability.** Lifecycle state is
-  in-memory (30-minute retention, 10,000-entry cap) unless
-  `VERIFORGE_PLATFORM_STATE_PATH` is set; gateway token revocation is
-  process-local; the AI service listens unauthenticated, so deployments
-  must keep it on loopback/internal networks behind their own TLS and auth.
-  Staging has no TLS termination — add a reverse proxy before exposing it.
+- **Storage retention is bounded by default.** The Compose stack stores
+  durable state in the dataset volume: terminal jobs are pruned after
+  `VERIFORGE_PLATFORM_RETENTION` (default `24h`; explicit `0` disables
+  age-based cleanup), at most 1,000 records and 128 MiB of retained content
+  are kept, and under capacity pressure the oldest terminal records are
+  evicted before new work is refused — queued and running jobs are never
+  evicted. Without a state path (plain local binary runs) lifecycle state
+  is in-memory only: 30-minute retention, 10,000-entry cap, lost on
+  restart. Gateway token revocation is process-local; the AI service
+  listens unauthenticated, so deployments must keep it on
+  loopback/internal networks behind their own TLS and auth. The Compose
+  stack has no TLS termination — add a reverse proxy before exposing it
+  beyond loopback.
 
 ## Documentation
 

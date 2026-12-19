@@ -32,3 +32,6 @@
 # so stale cached HTML keeps working for one generation (see Dockerfile).
 apps/dashboard/previous-assets/*
 !apps/dashboard/previous-assets/.gitkeep
+
+# Local self-host data (scripts/self-host.sh)
+.veriforge-data/
