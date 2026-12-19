@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-worker-failure-clears-input-ownership",
+  "bank": "production",
+  "language": "Rust",
+  "class": "worker-failure-clears-input-ownership",
+  "category": "ui-state",
+  "trigger": "A worker error clears drag state before the input release arrives",
+  "guard_missing": "Tracking swallowed press ownership separately from the active move target",
+  "root_cause": "Worker error clears drag target state, causing the hook to lose ownership and forward unmatched button-up.",
+  "example": "A failed window move clears drag state so the hook forwards an unmatched button-up",
+  "fix_example": "Track swallowed button-down ownership separately from active drag state until the matching button-up arrives.",
+  "trap": "Not a bug when the hook never swallowed the initial button-down event",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/233#discussion_r4877402285 at crates/platform_win32/src/user_press.rs:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

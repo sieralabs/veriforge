@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-integer-subtraction-overflows-before-float-cast",
+  "bank": "production",
+  "language": "Python",
+  "class": "integer-subtraction-overflows-before-float-cast",
+  "category": "data-integrity",
+  "trigger": "Code subtracts min from max on an integer array before casting to float.",
+  "guard_missing": "Operands are not cast to float before computing the difference.",
+  "root_cause": "Subtracting integer array min from max before casting to float overflows signed integer types.",
+  "example": "Computing float(arr.max() - arr.min()) on an int8 array wraps around and returns -1.0.",
+  "fix_example": "Cast both min and max operands to float before subtracting.",
+  "trap": "When the array dtype is already floating-point or guaranteed unsigned without wraparound.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GeoStat-Framework/GSTools",
+    "pr_number": 416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jeilealr (LGPL-3.0); verbatim comment not stored. Source: https://github.com/GeoStat-Framework/GSTools/pull/416#discussion_r4313084578 at src/gstools/mps/training_image.py:46.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

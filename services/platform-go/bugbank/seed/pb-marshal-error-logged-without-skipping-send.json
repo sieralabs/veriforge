@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-marshal-error-logged-without-skipping-send",
+  "bank": "production",
+  "language": "Go",
+  "class": "marshal-error-logged-without-skipping-send",
+  "category": "error-handling",
+  "trigger": "Serialization error is logged without continuing or returning, sending a nil or empty payload.",
+  "guard_missing": "Skip producing or sending the message with continue or return when marshaling fails.",
+  "root_cause": "Logging a serialization error without returning or continuing falls through to enqueue a nil or empty payload.",
+  "example": "Worker logs json.Marshal error but falls through and enqueues Kafka message with nil Value.",
+  "fix_example": "`if err != nil { log.Err(err); continue }` before sending to the producer channel.",
+  "trap": "Not a bug if error branch returns early or substitutes a valid fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sipcapture/heplify-server",
+    "pr_number": 531,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sipcapture/heplify-server/pull/531#discussion_r2911078962 at remotelog/kafka.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

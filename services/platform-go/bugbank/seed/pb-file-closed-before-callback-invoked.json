@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-closed-before-callback-invoked",
+  "bank": "production",
+  "language": "Go",
+  "class": "file-closed-before-callback-invoked",
+  "category": "resource-lifecycle",
+  "trigger": "Atomic write closes file handle before invoking caller callback.",
+  "guard_missing": "Invoke caller callback before closing the file handle.",
+  "root_cause": "Atomic write closes the file handle before invoking the caller callback that receives it.",
+  "example": "A callback expecting an open file handle receives a closed descriptor and fails.",
+  "fix_example": "if err := change(f); err != nil { return err }; f.Sync(); f.Close()",
+  "trap": "The callback only operates on the file path rather than the handle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "juju/utils",
+    "pr_number": 279,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by babbageclunk (NOASSERTION); verbatim comment not stored. Source: https://github.com/juju/utils/pull/279#discussion_r116879785 at file.go:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

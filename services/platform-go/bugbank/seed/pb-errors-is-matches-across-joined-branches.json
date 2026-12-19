@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-errors-is-matches-across-joined-branches",
+  "bank": "production",
+  "language": "Go",
+  "class": "errors-is-matches-across-joined-branches",
+  "category": "error-handling",
+  "trigger": "errors.Is checks two sentinel errors independently on a joined error from multiple operations",
+  "guard_missing": "keep each failure subject and reason paired in one typed error instead of joining",
+  "root_cause": "Independent errors.Is checks match sentinel errors from different branches of a joined error, misreporting the failure.",
+  "example": "checking errors.Is(err, ErrMissing) then errors.Is(err, ErrA) matches ErrMissing from B with ErrA from A",
+  "fix_example": "Use a single typed error pairing subject and reason, and inspect it with errors.As.",
+  "trap": "All joined errors share the same single operation and subject.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "canonical/authd",
+    "pr_number": 2038,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-3.0); verbatim comment not stored. Source: https://github.com/canonical/authd/pull/2038#discussion_r4960983116 at brokers/internal/broker/broker.go:3756.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

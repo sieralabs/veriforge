@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-skips-required-derived-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-return-skips-required-derived-fields",
+  "category": "data-integrity",
+  "trigger": "Returning early when an optional config file is missing skips required derived fields.",
+  "guard_missing": "Compute required derived fields before the optional file lookup or early-return branch.",
+  "root_cause": "Returning early on missing optional config skips populating required derived fields.",
+  "example": "Missing Docker config causes inspect to return early, leaving `encodedName` unset.",
+  "fix_example": "Populate derived fields before loading optional config, skipping only config-dependent fields.",
+  "trap": "Callers never use the struct after an early-return error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/go-sdk",
+    "pr_number": 164,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/docker/go-sdk/pull/164#discussion_r3450103618 at context/store.go:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

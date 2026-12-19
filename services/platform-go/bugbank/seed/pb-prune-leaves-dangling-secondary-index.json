@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prune-leaves-dangling-secondary-index",
+  "bank": "production",
+  "language": "Rust",
+  "class": "prune-leaves-dangling-secondary-index",
+  "category": "data-integrity",
+  "trigger": "Primary records are pruned without deleting their secondary-index entries.",
+  "guard_missing": "Delete secondary-index rows during pruning or handle missing primary rows.",
+  "root_cause": "Pruning primary rows without deleting index entries leaves dangling references that panic.",
+  "example": "Pruner deletes tx-by-number rows but keeps hash-to-number entries, panicking on lookup.",
+  "fix_example": "Delete matching secondary-index entries during pruning, or return not-found when primary row is missing.",
+  "trap": "Secondary-index lookups return not-found when the primary record is absent.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Sovereign-Labs/sovereign-sdk",
+    "pr_number": 3235,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by citizen-stig (NOASSERTION); verbatim comment not stored. Source: https://github.com/Sovereign-Labs/sovereign-sdk/pull/3235#discussion_r4946198559 at crates/full-node/sov-db/src/ledger_db/pruner.rs:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

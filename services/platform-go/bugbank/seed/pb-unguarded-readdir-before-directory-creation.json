@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-readdir-before-directory-creation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-readdir-before-directory-creation",
+  "category": "error-handling",
+  "trigger": "Reading a directory before it is created throws an unhandled ENOENT error.",
+  "guard_missing": "Ensure the directory exists or catch ENOENT before returning an empty list.",
+  "root_cause": "Calling readdir before the target directory is created throws an unhandled ENOENT error.",
+  "example": "Calling fs.readdir on a cache folder during startup before mkdir runs.",
+  "fix_example": "Create the directory with mkdir({ recursive: true }) first or catch ENOENT and return an empty list.",
+  "trap": "The directory is guaranteed to be created before reading.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "webrecorder/replayweb.page",
+    "pr_number": 569,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mistydemeo (AGPL-3.0); verbatim comment not stored. Source: https://github.com/webrecorder/replayweb.page/pull/569#discussion_r4895631953 at src/electron/torrent.ts:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

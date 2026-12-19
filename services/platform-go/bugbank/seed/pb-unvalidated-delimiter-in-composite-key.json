@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-delimiter-in-composite-key",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unvalidated-delimiter-in-composite-key",
+  "category": "api-contract",
+  "trigger": "Two identifiers are joined with a delimiter and later split apart.",
+  "guard_missing": "Component validation does not forbid the delimiter character in either identifier.",
+  "root_cause": "Joining company and server_name with a slash breaks rsplit_once when server_name itself contains a slash.",
+  "example": "Joining company and server_name with slash breaks rsplit_once when server_name contains slash.",
+  "fix_example": "Forbid the delimiter character in component validation or store the two identifiers as separate fields.",
+  "trap": "The delimiter is forbidden by input validation or escaped before joining.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tinyhumansai/opencompany",
+    "pr_number": 2580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sanil-23 (GPL-3.0); verbatim comment not stored. Source: https://github.com/tinyhumansai/opencompany/pull/2580#discussion_r4218830314 at crates/opencompany-core/src/company/mcp_oauth.rs:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

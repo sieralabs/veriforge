@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-fd-leaks-before-ownership-transfer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raw-fd-leaks-before-ownership-transfer",
+  "category": "resource-lifecycle",
+  "trigger": "Function accepts a raw file descriptor and performs fallible operations before wrapping it.",
+  "guard_missing": "Wrap the raw descriptor in an owned RAII handle immediately at function entry.",
+  "root_cause": "Fallible operations execute after receiving a raw descriptor but before wrapping it in RAII.",
+  "example": "Passing RawFd to a setup method that fails before from_fd leaks the descriptor.",
+  "fix_example": "Accept an owned descriptor type or wrap the raw descriptor in an RAII guard immediately.",
+  "trap": "No fallible operations occur before ownership transfer, or caller retains responsibility for closing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "quincy-rs/quincy",
+    "pr_number": 207,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by M0dEx (AGPL-3.0); verbatim comment not stored. Source: https://github.com/quincy-rs/quincy/pull/207#discussion_r3397050105 at quincy-client/src/client.rs:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-missing-target-uses-focused-monitor",
+  "bank": "production",
+  "language": "Rust",
+  "class": "missing-target-uses-focused-monitor",
+  "category": "ui-state",
+  "trigger": "Async keyboard move completes after target window closes on secondary display",
+  "guard_missing": "No cancellation of pending move or lookup of originating monitor",
+  "root_cause": "When a moved window closes, fallback uses focused_monitor and sends its model to a secondary overlay.",
+  "example": "A closed window fallback builds the focused primary display model and sends it to a secondary overlay.",
+  "fix_example": "Cancel the pending move and refresh from the originating monitor when the window is gone.",
+  "trap": "The overlay is always bound to the currently focused monitor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jcardama/LeopardWM",
+    "pr_number": 236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jcardama (GPL-3.0); verbatim comment not stored. Source: https://github.com/jcardama/LeopardWM/pull/236#discussion_r4972747182 at crates/daemon/src/overview.rs:161.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-process-env-used-in-vite-bundle",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "process-env-used-in-vite-bundle",
+  "category": "api-contract",
+  "trigger": "Vite frontend code reads VITE_ environment variables from process.env instead of import.meta.env",
+  "guard_missing": "Use import.meta.env for Vite-exposed client environment variables so static replacement populates them",
+  "root_cause": "Vite only statically replaces import.meta.env variables in browser bundles, leaving process.env.VITE_* undefined at runtime.",
+  "example": "Reading process.env.VITE_API_URL in a Vite browser module evaluates to undefined at runtime",
+  "fix_example": "const url = import.meta.env.VITE_API_URL ?? '';",
+  "trap": "Node.js server code or builds configured with a custom process.env define shim.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nounsDAO/nouns-monorepo",
+    "pr_number": 950,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by brunowowk (GPL-3.0); verbatim comment not stored. Source: https://github.com/nounsDAO/nouns-monorepo/pull/950#discussion_r2097942531 at packages/nouns-webapp/src/wagmi.ts:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

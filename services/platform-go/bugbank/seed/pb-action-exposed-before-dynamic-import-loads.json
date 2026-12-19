@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-action-exposed-before-dynamic-import-loads",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "action-exposed-before-dynamic-import-loads",
+  "category": "ui-state",
+  "trigger": "Component renders an action button before its dynamically imported handler module finishes loading.",
+  "guard_missing": "Await the dynamic import or disable the action control until the module reference is defined.",
+  "root_cause": "Rendering an action button before its dynamic import resolves causes undefined method calls.",
+  "example": "Data list renders a Download link while the export library chunk is still downloading, crashing on click.",
+  "fix_example": "Await the dynamic import or disable the action control until the module loads.",
+  "trap": "Safe if the button is disabled or gated on a module-loaded state flag.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seatsurfing/seatsurfing",
+    "pr_number": 2974,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seatsurfing/seatsurfing/pull/2974#discussion_r4805509303 at ui/src/pages/admin/users/index.tsx:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

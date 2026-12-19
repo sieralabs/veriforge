@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lower-privilege-allows-auth-endpoint-takeover",
+  "bank": "production",
+  "language": "Go",
+  "class": "lower-privilege-allows-auth-endpoint-takeover",
+  "category": "security",
+  "trigger": "Lower-privileged admin updates an auth provider token or userinfo URL.",
+  "guard_missing": "Restrict sensitive auth URL and role mapping fields to auth-provider admins.",
+  "root_cause": "Lowering update permission to org-settings admin lets lower-privileged admins redirect auth provider endpoints.",
+  "example": "Allowing org-settings admin to edit auth endpoints enables impersonating privileged bound users.",
+  "fix_example": "Require auth-provider admin permission when updating authentication endpoints or role mappings.",
+  "trap": "Endpoint URLs and role mappings remain gated by auth-provider admin.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seatsurfing/seatsurfing",
+    "pr_number": 2947,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seatsurfing/seatsurfing/pull/2947#discussion_r4730745680 at server/router/auth-provider-router.go:160.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

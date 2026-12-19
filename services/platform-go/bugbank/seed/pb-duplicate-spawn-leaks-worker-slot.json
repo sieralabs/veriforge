@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-spawn-leaks-worker-slot",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "duplicate-spawn-leaks-worker-slot",
+  "category": "resource-lifecycle",
+  "trigger": "Caller invokes `spawn()` before `spawnInBackground()`, which internally calls `spawn()` a second time.",
+  "guard_missing": "Call only `spawnInBackground()` so the worker is spawned and counted once.",
+  "root_cause": "Calling `spawn()` before `spawnInBackground()` invokes `spawn()` twice, double-counting the worker and leaking a slot.",
+  "example": "Double-spawning counts one worker twice against concurrency limits and leaves a leaked pending slot.",
+  "fix_example": "Call only `spawnInBackground()` to spawn and start the worker once before registering it.",
+  "trap": "When `spawnInBackground()` does not internally call `spawn()`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cinephage/Cinephage",
+    "pr_number": 128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/128#discussion_r2796959773 at src/routes/api/streaming/resolve/tv/[tmdbId]/[season]/[episode]/+server.ts:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

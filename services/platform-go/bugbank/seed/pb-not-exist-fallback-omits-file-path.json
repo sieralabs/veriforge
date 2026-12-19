@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-not-exist-fallback-omits-file-path",
+  "bank": "production",
+  "language": "Go",
+  "class": "not-exist-fallback-omits-file-path",
+  "category": "data-integrity",
+  "trigger": "A config loader returns an empty struct on ErrNotExist without setting its path.",
+  "guard_missing": "Assign the resolved file path on the fallback struct before returning nil error.",
+  "root_cause": "Returning an empty config on ErrNotExist without setting its path causes subsequent Save calls to fail.",
+  "example": "A deleted config file returns an empty Config whose Save call fails.",
+  "fix_example": "if errors.Is(err, os.ErrNotExist) { cfg.filepath = p; return cfg, nil }",
+  "trap": "The returned config is read-only and never persisted back to disk.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "docker/go-sdk",
+    "pr_number": 164,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/docker/go-sdk/pull/164#discussion_r3450552341 at config/load.go:115.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-overwrite-discards-earlier-item-fields",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-overwrite-discards-earlier-item-fields",
+  "category": "data-integrity",
+  "trigger": "Loop assigns `result = *item` each iteration, overwriting fields from earlier items.",
+  "guard_missing": "Merge non-empty fields or apply priority selection across loop iterations.",
+  "root_cause": "Overwriting the result struct each loop iteration discards fields populated by earlier items.",
+  "example": "Assigning `metrics = *metric` in a device loop blanks out earlier device-specific fields.",
+  "fix_example": "Merge non-empty fields across iterations instead of reassigning the whole result struct.",
+  "trap": "Only one item is expected or the last item is authoritative.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluewave-labs/capture",
+    "pr_number": 161,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajhollid-claude-bot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bluewave-labs/capture/pull/161#discussion_r4427025136 at internal/metric/smart_metrics.go:436.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

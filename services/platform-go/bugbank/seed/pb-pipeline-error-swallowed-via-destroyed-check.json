@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pipeline-error-swallowed-via-destroyed-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pipeline-error-swallowed-via-destroyed-check",
+  "category": "error-handling",
+  "trigger": "Stream pipeline fails on source read error and destroys the destination",
+  "guard_missing": "Distinguish source read errors from client disconnects before checking response.destroyed",
+  "root_cause": "Pipeline destroys destination on any error, making response.destroyed swallow source read failures",
+  "example": "Checking response.destroyed in catch swallows server file read failures as client disconnects",
+  "fix_example": "Inspect specific client-abort error codes instead of checking response.destroyed in catch",
+  "trap": "The catch block inspects specific client-abort error codes first",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "postmill-ai/postmill-app",
+    "pr_number": 483,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by reaatech (AGPL-3.0); verbatim comment not stored. Source: https://github.com/postmill-ai/postmill-app/pull/483#discussion_r4776566507 at apps/backend/src/api/routes/org-portability.controller.ts:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

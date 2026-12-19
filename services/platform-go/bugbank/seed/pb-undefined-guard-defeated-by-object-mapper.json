@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-guard-defeated-by-object-mapper",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-guard-defeated-by-object-mapper",
+  "category": "data-integrity",
+  "trigger": "A mapper function always returns an object with defaulted fields even for undefined input.",
+  "guard_missing": "The caller checks the mapped object for undefined instead of the raw state.",
+  "root_cause": "An object mapper always returns an object, defeating the caller undefined check.",
+  "example": "Checking mappedState === undefined never fires, so uninitialized defaults overwrite persisted settings.",
+  "fix_example": "Check the raw source state for undefined before mapping or return undefined from the mapper.",
+  "trap": "Not a bug when the mapper returns undefined whenever the source state is missing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "qitechgmbh/control",
+    "pr_number": 1817,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TheBest6337 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/qitechgmbh/control/pull/1817#discussion_r4913249034 at electron/src/lib/preset/usePresets.ts:147.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

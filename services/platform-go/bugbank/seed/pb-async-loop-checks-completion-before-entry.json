@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-loop-checks-completion-before-entry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "async-loop-checks-completion-before-entry",
+  "category": "concurrency",
+  "trigger": "An async loop awaits operations after checking a completion flag only before the loop starts.",
+  "guard_missing": "No completion or cancellation check inside the loop before or after each awaited step.",
+  "root_cause": "Async loop checks completion flag only before entry, continuing to execute awaited writes after cancellation.",
+  "example": "A command sender loop keeps writing remaining commands after the session resolves mid-loop.",
+  "fix_example": "Check the completion or cancellation flag inside the loop before each awaited operation.",
+  "trap": "All loop iterations must run to completion regardless of external cancellation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KristianP26/ble-scale-sync",
+    "pr_number": 82,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/KristianP26/ble-scale-sync/pull/82#discussion_r2912880521 at src/ble/shared.ts:105.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

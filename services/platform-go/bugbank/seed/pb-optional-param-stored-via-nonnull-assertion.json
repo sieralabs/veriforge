@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-param-stored-via-nonnull-assertion",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-param-stored-via-nonnull-assertion",
+  "category": "api-contract",
+  "trigger": "Caller omits an optional constructor dependency that is later dereferenced at runtime.",
+  "guard_missing": "Assigning optional parameters to optional fields without non-null assertions.",
+  "root_cause": "Assigning optional constructor parameters with non-null assertions hides potential `undefined` dereferences at runtime.",
+  "example": "Storing `dependency?` into a non-optional field with `!` hides `undefined` runtime crashes.",
+  "fix_example": "Make class fields optional or require constructor parameters without non-null assertions.",
+  "trap": "Not a bug when the field type is optional and checked before use.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "recallnet/js-recall",
+    "pr_number": 1713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/recallnet/js-recall/pull/1713#discussion_r2747058919 at packages/services/src/airdrop.service.ts:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

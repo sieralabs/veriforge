@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-in-operator-guard-passes-undefined-value",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "in-operator-guard-passes-undefined-value",
+  "category": "api-contract",
+  "trigger": "Object has own key mapped to undefined and passes key-presence check.",
+  "guard_missing": "Check that property value is defined rather than testing key existence.",
+  "root_cause": "The `in` operator returns true for `undefined` values, forwarding `undefined` downstream.",
+  "example": "Replacing truthy check with key-in-object guard forwards undefined to storage setter.",
+  "fix_example": "Check `ch.key !== undefined` or truthiness instead of `'key' in ch` before passing.",
+  "trap": "Not a bug when downstream consumer treats explicit undefined as key deletion.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "WowUp/WowUp",
+    "pr_number": 1118,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jliddev (GPL-3.0); verbatim comment not stored. Source: https://github.com/WowUp/WowUp/pull/1118#discussion_r810516415 at wowup-electron/src/app/components/options/options-addon-section/options-addon-section.component.ts:43.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

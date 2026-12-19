@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-constant-prng-seed-collides-tokens",
+  "bank": "production",
+  "language": "Go",
+  "class": "constant-prng-seed-collides-tokens",
+  "category": "security",
+  "trigger": "Client initializes PRNG seed from a fixed constant and counter across processes.",
+  "guard_missing": "Include high-entropy or timestamp components in the seed so runs generate distinct tokens.",
+  "root_cause": "Initializing a PRNG seed from a constant and counter produces identical token sequences across runs.",
+  "example": "Sequential CLI invocations generate identical retry tokens, colliding with server-side idempotency caches.",
+  "fix_example": "Seed PRNG with high-entropy randomness or current timestamp combined with a counter.",
+  "trap": "Not a bug when deterministic output is intentionally required for reproducible testing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oracle/oci-go-sdk",
+    "pr_number": 39,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rcohenma (NOASSERTION); verbatim comment not stored. Source: https://github.com/oracle/oci-go-sdk/pull/39#discussion_r162439041 at common/client.go:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

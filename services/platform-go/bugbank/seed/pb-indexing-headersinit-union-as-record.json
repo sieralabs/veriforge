@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-indexing-headersinit-union-as-record",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "indexing-headersinit-union-as-record",
+  "category": "api-contract",
+  "trigger": "Code indexes or mutates a variable typed as HeadersInit using bracket notation.",
+  "guard_missing": "No concrete Record<string, string> or Headers type annotation before indexing.",
+  "root_cause": "Variable typed as HeadersInit union is indexed with bracket notation, causing a TypeScript error.",
+  "example": "Declaring const headers: HeadersInit = {...} and assigning headers[\"Referer\"] = referer.",
+  "fix_example": "const headers: Record<string, string> = { ... };",
+  "trap": "The variable is typed as Record<string, string> or wrapped in new Headers().",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cinephage/Cinephage",
+    "pr_number": 125,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/125#discussion_r2780954683 at src/lib/server/streaming/validation/StreamValidator.ts:527.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

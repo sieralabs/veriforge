@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inflight-guard-drops-reconnect-auth",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inflight-guard-drops-reconnect-auth",
+  "category": "concurrency",
+  "trigger": "Reconnect handler returns early while a prior connection's auth is pending.",
+  "guard_missing": "Track a connection counter so newer reconnects supersede stale pending auth.",
+  "root_cause": "Returning early during a prior auth fetch leaves new sockets unauthenticated on failure.",
+  "example": "Socket reconnects during failing auth fetch, skips re-auth, and stays unauthenticated.",
+  "fix_example": "Track a monotonic connection counter so each reconnect supersedes stale in-flight auth requests.",
+  "trap": "Auth state is shared across reconnects and prior request remains valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ZeusLN/zeus",
+    "pr_number": 6145,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajaysehwal (NOASSERTION); verbatim comment not stored. Source: https://github.com/ZeusLN/zeus/pull/6145#discussion_r4941848114 at stores/LightningAddressStore.ts:966.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

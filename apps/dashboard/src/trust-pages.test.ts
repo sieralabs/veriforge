@@ -238,7 +238,7 @@ describe('/privacy trust page rendering and disclosures', () => {
     expect(allCopy).toContain('[REDACTED]')
     expect(allCopy).toContain('qwen3-embedding-8b')
     expect(allCopy).toContain('HashedNGramEmbedder')
-    expect(allCopy).toContain('6,828')
+    expect(allCopy).toContain('7,093')
     expect(allCopy).toContain('Zero customer code')
     expect(allCopy).toContain('Held-out dataset isolation')
     expect(allCopy).toContain('pull_requests: write')
@@ -315,7 +315,7 @@ describe('/support trust page rendering and links', () => {
       expect(main.textContent).toContain('veriforge report-bug')
       expect(main.textContent).toContain(GITHUB_ISSUES_URL)
       expect(main.textContent).toContain(SUPPORT_CONTACT_EMAIL)
-      expect(main.textContent).toContain('6,828')
+      expect(main.textContent).toContain('7,093')
       expect(main.textContent).toContain('12 modified/related files (384 KiB')
 
       const anchors = main.findAll((el) => el.tagName === 'A')

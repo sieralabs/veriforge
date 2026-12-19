@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-idle-conn-limit-misses-initial-dials",
+  "bank": "production",
+  "language": "Go",
+  "class": "idle-conn-limit-misses-initial-dials",
+  "category": "concurrency",
+  "trigger": "MaxIdleConnsPerHost is raised to prevent concurrent initial dials or TLS handshakes.",
+  "guard_missing": "Cap MaxConnsPerHost, limit concurrent dials, or prewarm the connection pool.",
+  "root_cause": "Raising MaxIdleConnsPerHost only retains idle connections and does not limit concurrent initial dials or TLS handshakes.",
+  "example": "Raising MaxIdleConnsPerHost still allows a fresh worker pool to burst concurrent TLS handshakes.",
+  "fix_example": "Set MaxConnsPerHost or prewarm the connection pool before launching concurrent workers.",
+  "trap": "Only steady-state connection reuse matters and initial concurrent handshakes are safe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tawanorg/claude-sync",
+    "pr_number": 86,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/tawanorg/claude-sync/pull/86#discussion_r4830499438 at internal/storage/webdav/webdav.go:101.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sparse-map-reads-missing-predecessor-zero",
+  "bank": "production",
+  "language": "Go",
+  "class": "sparse-map-reads-missing-predecessor-zero",
+  "category": "data-integrity",
+  "trigger": "Enforcing monotonicity on a sparse map by reading key i-1",
+  "guard_missing": "Track the last seen value across sorted existing keys instead of indexing i-1",
+  "root_cause": "Reading map[i-1] on a sparse map silently uses zero for missing predecessor keys.",
+  "example": "Reading monotonic[i-1] on a sparse Go map returns 0.0 when key i-1 is absent",
+  "fix_example": "Iterate over sorted existing keys in range and track the last seen value.",
+  "trap": "Not a bug when the map is guaranteed dense across the entire range.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "markusressel/fan2go",
+    "pr_number": 480,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/markusressel/fan2go/pull/480#discussion_r3291567971 at internal/util/math.go:284.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

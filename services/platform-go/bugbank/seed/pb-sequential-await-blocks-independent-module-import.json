@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sequential-await-blocks-independent-module-import",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sequential-await-blocks-independent-module-import",
+  "category": "concurrency",
+  "trigger": "Code awaits an unrelated optional network request before dynamically importing a module.",
+  "guard_missing": "Start independent network requests and dynamic imports concurrently.",
+  "root_cause": "Awaiting an unrelated optional network request sequentially blocks a subsequent dynamic module import from executing.",
+  "example": "A hanging metadata request blocks the exporter import, leaving download broken.",
+  "fix_example": "Start independent network requests and dynamic module imports concurrently instead of awaiting them sequentially.",
+  "trap": "The dynamic import genuinely depends on data returned by the first request.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "seatsurfing/seatsurfing",
+    "pr_number": 2952,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/seatsurfing/seatsurfing/pull/2952#discussion_r4730931797 at ui/src/pages/admin/report/analysis.tsx:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

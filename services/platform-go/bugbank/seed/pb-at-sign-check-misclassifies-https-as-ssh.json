@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-at-sign-check-misclassifies-https-as-ssh",
+  "bank": "production",
+  "language": "Python",
+  "class": "at-sign-check-misclassifies-https-as-ssh",
+  "category": "api-contract",
+  "trigger": "Checking for an @ character to detect SSH Git URLs matches HTTPS URLs with credentials.",
+  "guard_missing": "Missing scheme check excluding http:// or https:// before treating @ as an SSH indicator.",
+  "root_cause": "Checking \"@\" in name to detect SSH URLs misclassifies HTTPS URLs containing embedded credentials.",
+  "example": "A URL like https://user:token@github.com/org/repo contains @ and is wrongly routed to SSH.",
+  "fix_example": "Exclude http:// and https:// schemes before treating @ as an SSH URL indicator.",
+  "trap": "The input is already validated to be schemeless SCP-like syntax.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "frappe/bench",
+    "pr_number": 1419,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ankush (GPL-3.0); verbatim comment not stored. Source: https://github.com/frappe/bench/pull/1419#discussion_r1082117229 at bench/app.py:132.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

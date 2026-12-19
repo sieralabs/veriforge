@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-except-logs-error-leaving-variable-unbound",
+  "bank": "production",
+  "language": "Python",
+  "class": "except-logs-error-leaving-variable-unbound",
+  "category": "error-handling",
+  "trigger": "Fallback `except` block logs an error without assigning variables or returning.",
+  "guard_missing": "Default sentinel values or an early return in the exception handler.",
+  "root_cause": "Fallback `except` block logs an error without assigning output variables or returning, causing `UnboundLocalError`.",
+  "example": "CRS detection catches an exception, logs a warning, and falls through to return unassigned variables.",
+  "fix_example": "Initialize variables to safe defaults before `try` or return explicit sentinel values in `except`.",
+  "trap": "The variables were already initialized to safe defaults before the `try` block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GeoNode/geonode",
+    "pr_number": 14653,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/GeoNode/geonode/pull/14653#discussion_r4156582877 at geonode/upload/handlers/base.py:501.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

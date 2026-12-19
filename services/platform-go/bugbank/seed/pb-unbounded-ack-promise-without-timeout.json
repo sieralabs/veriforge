@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-ack-promise-without-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-ack-promise-without-timeout",
+  "category": "concurrency",
+  "trigger": "An async loop awaits a Promise resolved only by a remote acknowledgment callback.",
+  "guard_missing": "Timeout or connection-close handler that rejects or resolves the pending acknowledgment promise.",
+  "root_cause": "Awaiting a Promise resolved only by an external ACK callback hangs forever if the ACK is lost.",
+  "example": "A chunked upload awaits an ACK promise with no timeout, hanging forever if the packet drops.",
+  "fix_example": "Add a timeout that clears resolveAck and resolves false if no ACK arrives.",
+  "trap": "The transport layer guarantees bounded delivery or rejects pending promises on disconnect",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jumpserver/koko",
+    "pr_number": 1992,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/jumpserver/koko/pull/1992#discussion_r3504265627 at ui/src/hooks/useFileManage.ts:581.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-schema-migration-drops-legacy-flat-fields",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "schema-migration-drops-legacy-flat-fields",
+  "category": "data-integrity",
+  "trigger": "Parser accepts legacy persisted records but reads only the new nested field path",
+  "guard_missing": "Normalize legacy top-level fields into the new nested structure before validation",
+  "root_cause": "Reading only the new nested runtime field ignores legacy top-level fields in persisted restore files.",
+  "example": "Upgrade loads old recovery file with top-level playback fields as undefined runtime state",
+  "fix_example": "Normalize legacy top-level fields into the nested runtime structure before validating the restore point.",
+  "trap": "Not a bug when legacy format is explicitly rejected or migrated offline beforehand",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cpvalente/ontime",
+    "pr_number": 2304,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/cpvalente/ontime/pull/2304#discussion_r4393286787 at apps/server/src/services/restore-service/restore.parser.ts:16.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-outbound-response-body-leaked-in-error",
+  "bank": "production",
+  "language": "Python",
+  "class": "outbound-response-body-leaked-in-error",
+  "category": "security",
+  "trigger": "An outbound HTTP client includes the remote response body in a client-facing error message.",
+  "guard_missing": "Redacting or omitting the upstream response body from user-visible error responses.",
+  "root_cause": "Outbound HTTP client embeds raw upstream response body text into client-facing error messages.",
+  "example": "A webhook targeting an internal service fails and returns its raw 500 body to the API caller.",
+  "fix_example": "Omit or redact upstream response bodies from client-facing errors and log details server-side.",
+  "trap": "The endpoint is strictly admin-only and upstream responses are trusted for debugging.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai",
+    "pr_number": 17288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agatha197 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai/pull/17288#discussion_r4664270249 at src/ai/backend/manager/notification/channels/webhook/channel.py:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

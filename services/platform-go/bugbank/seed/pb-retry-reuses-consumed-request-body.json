@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-reuses-consumed-request-body",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-reuses-consumed-request-body",
+  "category": "api-contract",
+  "trigger": "An HTTP request is retried after its body stream was already read.",
+  "guard_missing": "The retry loop reuses the request without recreating or rewinding the body.",
+  "root_cause": "Retrying an HTTP request reuses the same request after its body stream was destructively read.",
+  "example": "Retrying an http.Request after the first attempt fails with an empty body error.",
+  "fix_example": "Recreate the HTTP request inside the retry loop or rewind its body using GetBody.",
+  "trap": "The request has no body or uses a GetBody factory to rewind it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oracle/oci-go-sdk",
+    "pr_number": 39,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rcohenma (NOASSERTION); verbatim comment not stored. Source: https://github.com/oracle/oci-go-sdk/pull/39#discussion_r163517466 at common/client.go:268.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

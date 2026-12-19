@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-async-rebuild-catchup-skips-liveness-check",
+  "bank": "production",
+  "language": "Go",
+  "class": "async-rebuild-catchup-skips-liveness-check",
+  "category": "concurrency",
+  "trigger": "A concurrent update arrives during async rebuild and is applied to the fresh instance",
+  "guard_missing": "Liveness or revocation check on the caught-up state before installing the replacement",
+  "root_cause": "Catch-up re-keys a newly built client without checking if it is already dead, leaving it permanently unretried.",
+  "example": "Catch-up re-keys a newly built client without checking if the key is already revoked",
+  "fix_example": "Check client liveness after catch-up re-keying and trigger a rebuild if the data system is off.",
+  "trap": "Catch-up re-enters the full validation path or triggers another rebuild on failure",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "launchdarkly/ld-relay",
+    "pr_number": 899,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tanderson-ld (NOASSERTION); verbatim comment not stored. Source: https://github.com/launchdarkly/ld-relay/pull/899#discussion_r4197513171 at internal/relayenv/env_context_impl.go:733.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

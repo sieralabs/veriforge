@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-read-deadline-error-in-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "ignored-read-deadline-error-in-loop",
+  "category": "error-handling",
+  "trigger": "Calling SetReadDeadline inside a network read loop without checking its returned error.",
+  "guard_missing": "Check the error returned by SetReadDeadline and break or return on failure.",
+  "root_cause": "Ignoring SetReadDeadline errors in the loop leaves failed deadline updates running reads without timeout.",
+  "example": "conn.SetReadDeadline(...) without checking err continues reading without a deadline on failure.",
+  "fix_example": "if err := conn.SetReadDeadline(deadline); err != nil { break } inside the read loop.",
+  "trap": "Not a bug if SetReadDeadline is infallible or subsequent reads handle closed connections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloudflare/gokeyless",
+    "pr_number": 293,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tanyav2 (NOASSERTION); verbatim comment not stored. Source: https://github.com/cloudflare/gokeyless/pull/293#discussion_r686346009 at server/server.go:200.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

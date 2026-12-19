@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-first-item-null-drops-subsequent-column",
+  "bank": "production",
+  "language": "Python",
+  "class": "first-item-null-drops-subsequent-column",
+  "category": "data-integrity",
+  "trigger": "Schema columns are omitted when the first item has None, dropping later non-null values",
+  "guard_missing": "Include optional columns in every batch schema even when the first value is None",
+  "root_cause": "Optional column is omitted from the first batch when its value is None, discarding subsequent non-null values.",
+  "example": "Omitting the seed column when episode zero has seed=None discards seeds on later episodes",
+  "fix_example": "Always include optional columns in every batch schema, using typed null arrays when values are None.",
+  "trap": "Not a bug when the storage schema is fixed upfront or dynamically adds columns.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Farama-Foundation/Minari",
+    "pr_number": 202,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexdavey (NOASSERTION); verbatim comment not stored. Source: https://github.com/Farama-Foundation/Minari/pull/202#discussion_r1586054107 at minari/dataset/_storages/arrow_storage.py:121.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

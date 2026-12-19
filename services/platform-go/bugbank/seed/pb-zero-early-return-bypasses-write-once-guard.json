@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-early-return-bypasses-write-once-guard",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-early-return-bypasses-write-once-guard",
+  "category": "api-contract",
+  "trigger": "Setter returns early on zero value before recording assignment in write-once state",
+  "guard_missing": "Record zero assignment in setter state before filtering zero out at consumption",
+  "root_cause": "Returning early on zero in a write-once setter skips recording assignment, allowing subsequent calls to succeed.",
+  "example": "Calling set_max_cll with zero returns early without marking set, allowing a second call to succeed",
+  "fix_example": "Record zero in the setter state to enforce write-once checks, then map zero to None on consumption.",
+  "trap": "Zero is explicitly specified as an idempotent no-op by protocol",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mahkoh/jay",
+    "pr_number": 1298,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/mahkoh/jay/pull/1298#discussion_r4286902211 at src/ifs/color_management/wp_image_description_creator_params_v1.rs:268.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

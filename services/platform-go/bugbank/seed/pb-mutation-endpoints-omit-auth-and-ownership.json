@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutation-endpoints-omit-auth-and-ownership",
+  "bank": "production",
+  "language": "Rust",
+  "class": "mutation-endpoints-omit-auth-and-ownership",
+  "category": "security",
+  "trigger": "HTTP mutation handlers accept resource IDs without verifying caller session or ownership.",
+  "guard_missing": "Require authenticated user session and verify resource ownership before mutating.",
+  "root_cause": "Webhook mutation handlers accept resource IDs without authenticating the caller or verifying ownership.",
+  "example": "A DELETE handler takes a subscription ID and deletes it without checking caller identity.",
+  "fix_example": "async fn handle_delete(auth: AuthUser, Path(id): Path<String>) { verify_owner(&auth, &id)?; store.delete(&id).await?; }",
+  "trap": "Endpoints are internal and protected by mutual TLS or gateway auth.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lennart-k/rustical",
+    "pr_number": 149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lennart-k/rustical/pull/149#discussion_r2557703802 at crates/webhooks/src/endpoints.rs:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

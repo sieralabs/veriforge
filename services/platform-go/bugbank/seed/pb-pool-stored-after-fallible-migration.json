@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pool-stored-after-fallible-migration",
+  "bank": "production",
+  "language": "Go",
+  "class": "pool-stored-after-fallible-migration",
+  "category": "resource-lifecycle",
+  "trigger": "Connection pool handle is assigned only after table migration succeeds during initialization.",
+  "guard_missing": "Assign the database pool handle immediately after connecting before running migrations.",
+  "root_cause": "Storing the database pool handle only after fallible migrations leaves health checks seeing `nil`.",
+  "example": "Storing db.DB() at the end of Init leaves health Ping seeing nil if migration fails.",
+  "fix_example": "Assign the database pool handle immediately after connecting, before running fallible migrations.",
+  "trap": "When initialization failure aborts startup and the pool is never used.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TykTechnologies/tyk-pump",
+    "pr_number": 1108,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sredxny (NOASSERTION); verbatim comment not stored. Source: https://github.com/TykTechnologies/tyk-pump/pull/1108#discussion_r4196905979 at pumps/sql.go:265.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

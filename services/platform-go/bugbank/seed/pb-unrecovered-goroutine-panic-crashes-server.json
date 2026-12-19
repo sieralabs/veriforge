@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unrecovered-goroutine-panic-crashes-server",
+  "bank": "production",
+  "language": "Go",
+  "class": "unrecovered-goroutine-panic-crashes-server",
+  "category": "error-handling",
+  "trigger": "A request handler spawns a background goroutine that panics outside the HTTP recovery middleware",
+  "guard_missing": "Spawned goroutine lacks a deferred recover handler to catch panics",
+  "root_cause": "Spawned goroutine runs outside HTTP recovery middleware without a deferred recover, crashing the process on panic.",
+  "example": "A Gin handler fans out container metric collection into goroutines without deferring recover",
+  "fix_example": "go func() { defer func() { if r := recover(); r != nil { log(r) } }(); work() }()",
+  "trap": "The spawned goroutine defers its own recover or cannot panic.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bluewave-labs/capture",
+    "pr_number": 159,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ajhollid (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bluewave-labs/capture/pull/159#discussion_r4352908982 at internal/metric/docker.go:100.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

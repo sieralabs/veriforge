@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lock-released-before-enqueue-races-shutdown",
+  "bank": "production",
+  "language": "Go",
+  "class": "lock-released-before-enqueue-races-shutdown",
+  "category": "concurrency",
+  "trigger": "A producer looks up a queue under a lock, releases it, then enqueues.",
+  "guard_missing": "Hold the lock while enqueuing or check retirement state atomically with the send.",
+  "root_cause": "Releasing the lock between queue lookup and enqueue lets rotation shut down the queue before events are sent.",
+  "example": "Releasing er.lock between queue lookup and recording lets credential rotation shut down the queue first.",
+  "fix_example": "Hold the lock across queue lookup and non-blocking enqueue so retirement and enqueue are atomic.",
+  "trap": "Not a bug when the queue itself rejects sends after shutdown and callers retry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "launchdarkly/ld-relay",
+    "pr_number": 1015,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by keelerm84 (NOASSERTION); verbatim comment not stored. Source: https://github.com/launchdarkly/ld-relay/pull/1015#discussion_r4803291623 at internal/events/summarizing-relay.go:168.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

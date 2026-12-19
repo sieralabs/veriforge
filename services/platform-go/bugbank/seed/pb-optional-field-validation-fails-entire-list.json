@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-field-validation-fails-entire-list",
+  "bank": "production",
+  "language": "Python",
+  "class": "optional-field-validation-fails-entire-list",
+  "category": "api-contract",
+  "trigger": "List endpoint strictly validates an optional field, rejecting the list on one empty value.",
+  "guard_missing": "Skip strict optional-field validation in list endpoints or validate only required fields.",
+  "root_cause": "Strictly validating an optional field in a list endpoint rejects the entire list.",
+  "example": "One row with empty optional binding causes `list_locations` to fail completely.",
+  "fix_example": "Skip optional-field validation in list endpoints or validate only required schema fields.",
+  "trap": "List schema strictly requires every item's optional field to be valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Comfy-Org/comfy-cli",
+    "pr_number": 1336,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by james00012 (GPL-3.0); verbatim comment not stored. Source: https://github.com/Comfy-Org/comfy-cli/pull/1336#discussion_r4979692822 at comfy_cli/storage_api.py:223.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

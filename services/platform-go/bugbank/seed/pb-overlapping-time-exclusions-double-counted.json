@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overlapping-time-exclusions-double-counted",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overlapping-time-exclusions-double-counted",
+  "category": "data-integrity",
+  "trigger": "Two sequential time-exclusion passes adjust timestamps over overlapping intervals.",
+  "guard_missing": "Clamp the second interval start to the boundary already excluded by the first pass.",
+  "root_cause": "Sequential time-exclusion passes adjust timestamps over overlapping intervals, double-counting the shared span.",
+  "example": "Excluding out-of-hours time and then full pause duration double-credits the overlapping span.",
+  "fix_example": "Clamp rulePauseCheckedAt to clockCheckedAt before the second exclusion pass so intervals do not overlap.",
+  "trap": "The two time-exclusion passes operate on strictly disjoint intervals.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tabwrangler/tabwrangler",
+    "pr_number": 633,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ssorallen (GPL-3.0); verbatim comment not stored. Source: https://github.com/tabwrangler/tabwrangler/pull/633#discussion_r4863284779 at app/background.ts:354.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

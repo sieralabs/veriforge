@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-vec-reserve-panics-in-fallible-fn",
+  "bank": "production",
+  "language": "Rust",
+  "class": "vec-reserve-panics-in-fallible-fn",
+  "category": "error-handling",
+  "trigger": "Fallible function allocates buffer capacity for untrusted input using Vec::reserve.",
+  "guard_missing": "Use fallible try_reserve with error mapping instead of reserve.",
+  "root_cause": "Calling `Vec::reserve` in a `Result`-returning function panics on allocation failure instead of returning error.",
+  "example": "Calling out.reserve(total_len) in Result-returning function panics on allocation failure.",
+  "fix_example": "Use `out.try_reserve(total_len).map_err(|_| ErrType)?` instead of `out.reserve(total_len)`.",
+  "trap": "Function is infallible or input size is bounded to small constants.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-lc-rs",
+    "pr_number": 1331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sgmenda (NOASSERTION); verbatim comment not stored. Source: https://github.com/aws/aws-lc-rs/pull/1331#discussion_r4808809630 at aws-lc-rs/src/aead/unbound_key.rs:258.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

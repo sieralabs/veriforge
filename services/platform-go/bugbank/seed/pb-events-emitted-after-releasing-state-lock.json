@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-events-emitted-after-releasing-state-lock",
+  "bank": "production",
+  "language": "Rust",
+  "class": "events-emitted-after-releasing-state-lock",
+  "category": "concurrency",
+  "trigger": "Releasing a write lock before emitting state-change events for the mutated collection",
+  "guard_missing": "Emit or enqueue state-change events while still holding the state write lock",
+  "root_cause": "Releasing the write lock before emitting events lets a concurrent insert publish before the earlier removal.",
+  "example": "Concurrent insert emits ReceivedOp before the earlier clear emits RemovedOp, corrupting downstream state",
+  "fix_example": "Emit or enqueue state-change events while still holding the state write lock.",
+  "trap": "Downstream consumers tolerate out-of-order events or events carry monotonic sequence numbers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alchemyplatform/rundler",
+    "pr_number": 1401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakehobbs (LGPL-3.0); verbatim comment not stored. Source: https://github.com/alchemyplatform/rundler/pull/1401#discussion_r4881075494 at crates/pool/src/mempool/uo_pool.rs:1063.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

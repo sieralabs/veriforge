@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-network-except-omits-oserror-routing-errors",
+  "bank": "production",
+  "language": "Python",
+  "class": "network-except-omits-oserror-routing-errors",
+  "category": "error-handling",
+  "trigger": "Exception handler catches ConnectionError and TimeoutError but omits plain OSError.",
+  "guard_missing": "Include OSError or specific errnos like EHOSTUNREACH in the network exception tuple.",
+  "root_cause": "Catching only ConnectionError and TimeoutError lets routing OSErrors like EHOSTUNREACH escape as 500s.",
+  "example": "Unreachable host raises OSError errno 113 and escapes as an unhandled 500.",
+  "fix_example": "Catch `(socket.gaierror, ConnectionError, TimeoutError, OSError)` in the exception handler.",
+  "trap": "Caller intentionally treats non-connection OS errors as internal server failures.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai",
+    "pr_number": 17288,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agatha197 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai/pull/17288#discussion_r4664321405 at src/ai/backend/manager/notification/channels/email/channel.py:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

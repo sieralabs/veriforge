@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-cardinality-in-kv-payload",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unbounded-cardinality-in-kv-payload",
+  "category": "security",
+  "trigger": "Endpoint aggregates untrusted client-supplied strings as keys in a single stored JSON object.",
+  "guard_missing": "Missing allowlist normalization or top-N cardinality cap on tracked keys.",
+  "root_cause": "Endpoint bounds OS and arch to allowlists but accepts arbitrary version strings, allowing unbounded KV growth.",
+  "example": "Attacker sends distinct 20-char version strings, growing KV JSON past storage size limits.",
+  "fix_example": "Validate version against strict semver and cap tracked keys or bucket unknown versions.",
+  "trap": "Not a bug when keys are drawn from a bounded allowlist.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KristianP26/ble-scale-sync",
+    "pr_number": 90,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/KristianP26/ble-scale-sync/pull/90#discussion_r3006194521 at worker/src/index.ts:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

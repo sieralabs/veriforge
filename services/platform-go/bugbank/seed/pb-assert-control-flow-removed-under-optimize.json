@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-assert-control-flow-removed-under-optimize",
+  "bank": "production",
+  "language": "Python",
+  "class": "assert-control-flow-removed-under-optimize",
+  "category": "error-handling",
+  "trigger": "Lookup helper uses assert for validation while callers catch AssertionError.",
+  "guard_missing": "Raise explicit exception or check key membership instead of using assert.",
+  "root_cause": "Using assert for validation is stripped under python -O, raising KeyError.",
+  "example": "Under python -O, stripped assert causes missing key to raise unhandled KeyError.",
+  "fix_example": "Raise an explicit exception or check key membership instead of using assert.",
+  "trap": "Assertion checks an internal invariant and is never caught for control flow.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mushorg/conpot",
+    "pr_number": 684,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glaslos (GPL-2.0); verbatim comment not stored. Source: https://github.com/mushorg/conpot/pull/684#discussion_r4518464100 at conpot/protocols/s7comm/s7.py:564.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

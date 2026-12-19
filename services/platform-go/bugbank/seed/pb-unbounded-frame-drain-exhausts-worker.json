@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-frame-drain-exhausts-worker",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-frame-drain-exhausts-worker",
+  "category": "resource-lifecycle",
+  "trigger": "A socket handler drains all parsed frames from one read with per-frame blocking work.",
+  "guard_missing": "Cap the number of frames processed per read or bound total loop duration.",
+  "root_cause": "Draining all parsed frames from one read with per-frame blocking sleeps stalls and exhausts workers.",
+  "example": "Packing many minimal frames into one packet triggers repeated per-frame sleeps and stalls the worker.",
+  "fix_example": "Cap the number of frames processed per read or bound total loop execution time.",
+  "trap": "Frame processing is non-blocking or the loop enforces a strict count limit",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mushorg/conpot",
+    "pr_number": 682,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glaslos (GPL-2.0); verbatim comment not stored. Source: https://github.com/mushorg/conpot/pull/682#discussion_r4460159149 at conpot/protocols/kamstrup_meter/kamstrup_server.py:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

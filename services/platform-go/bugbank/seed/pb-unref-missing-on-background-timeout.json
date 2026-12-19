@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unref-missing-on-background-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unref-missing-on-background-timeout",
+  "category": "resource-lifecycle",
+  "trigger": "Fire-and-forget background task schedules setTimeout without calling unref on the timer handle.",
+  "guard_missing": "Missing timer.unref() call so the timeout does not keep Node event loop alive.",
+  "root_cause": "Fire-and-forget background task schedules setTimeout without calling unref, keeping the Node event loop alive.",
+  "example": "CLI one-shot command hangs until background update check timeout expires.",
+  "fix_example": "Call timer.unref() when available so background timeouts do not block process exit.",
+  "trap": "Not a bug when the process is a long-running daemon or awaits the timer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "KristianP26/ble-scale-sync",
+    "pr_number": 91,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/KristianP26/ble-scale-sync/pull/91#discussion_r3006196701 at src/update-check.ts:58.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

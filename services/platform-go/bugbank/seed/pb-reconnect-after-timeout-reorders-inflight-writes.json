@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reconnect-after-timeout-reorders-inflight-writes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "reconnect-after-timeout-reorders-inflight-writes",
+  "category": "concurrency",
+  "trigger": "Resetting connection after write timeout and issuing newer writes on fresh socket.",
+  "guard_missing": "Serialize or version-check writes across reconnects so old-socket writes cannot overwrite newer ones.",
+  "root_cause": "Resetting after write timeout lets a newer write precede delayed old-socket bytes.",
+  "example": "Timed-out SET arrives on old socket after newer DEL succeeds on new socket.",
+  "fix_example": "Serialize writes or attach monotonic version checks so old-socket writes cannot overwrite newer state.",
+  "trap": "Operations are strictly idempotent or carry server-side monotonic version checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alchemyplatform/rundler",
+    "pr_number": 1401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakehobbs (LGPL-3.0); verbatim comment not stored. Source: https://github.com/alchemyplatform/rundler/pull/1401#discussion_r4922066947 at crates/pool/src/drop_store/redis.rs:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

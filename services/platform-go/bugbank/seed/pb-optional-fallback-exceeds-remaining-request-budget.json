@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-fallback-exceeds-remaining-request-budget",
+  "bank": "production",
+  "language": "Rust",
+  "class": "optional-fallback-exceeds-remaining-request-budget",
+  "category": "api-contract",
+  "trigger": "Applying fixed timeout to optional fallback lookup without checking remaining request budget.",
+  "guard_missing": "Cap optional lookup timeout by the remaining outer request deadline.",
+  "root_cause": "Fixed fallback timeout ignores remaining budget, so outer deadline aborts before fallback completes.",
+  "example": "Primary lookup takes 950 ms, leaving 50 ms before HTTP timeout aborts 100 ms fallback.",
+  "fix_example": "Cap optional fallback timeout to the minimum of its default and remaining request deadline.",
+  "trap": "Outer request has no deadline or fallback is already bounded by context.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alchemyplatform/rundler",
+    "pr_number": 1401,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jakehobbs (LGPL-3.0); verbatim comment not stored. Source: https://github.com/alchemyplatform/rundler/pull/1401#discussion_r4922066939 at crates/rpc/src/rundler.rs:516.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

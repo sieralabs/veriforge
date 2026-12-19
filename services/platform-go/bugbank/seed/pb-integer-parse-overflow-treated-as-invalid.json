@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-integer-parse-overflow-treated-as-invalid",
+  "bank": "production",
+  "language": "Rust",
+  "class": "integer-parse-overflow-treated-as-invalid",
+  "category": "api-contract",
+  "trigger": "Parsing an all-digit string into a bounded integer fails on overflow before clamping.",
+  "guard_missing": "Distinguish numeric overflow from non-digit input and clamp overflowing values to max.",
+  "root_cause": "Calling `parse::<usize>()` before clamping treats overflowing all-digit inputs as invalid.",
+  "example": "Passing a 25-digit channel number causes `usize::from_str` to return Err.",
+  "fix_example": "Check for all-digit overflow errors from `parse` and clamp to maximum channel.",
+  "trap": "Out-of-range numbers are intentionally rejected as invalid input.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dekajoule/oos",
+    "pr_number": 1195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/dekajoule/oos/pull/1195#discussion_r4928542352 at ui/src/ui/selfcal.rs:257.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

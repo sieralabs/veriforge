@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parse-qs-drops-blank-override",
+  "bank": "production",
+  "language": "Python",
+  "class": "parse-qs-drops-blank-override",
+  "category": "api-contract",
+  "trigger": "parse_qs is called with default settings on a URL containing an explicit empty parameter.",
+  "guard_missing": "Pass keep_blank_values=True so explicit empty overrides do not fall back to environment defaults.",
+  "root_cause": "parse_qs omits blank query parameters by default, dropping explicit empty overrides and triggering fallbacks.",
+  "example": "A URL ending in ?options= drops options and inherits PGOPTIONS from environment.",
+  "fix_example": "Pass keep_blank_values=True to parse_qs so explicit empty query parameters are preserved instead of falling back.",
+  "trap": "Not a bug when empty query parameters are intended to mean unset.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FalkorDB/QueryWeaver",
+    "pr_number": 956,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/FalkorDB/QueryWeaver/pull/956#discussion_r4946153715 at api/loaders/postgres_loader.py:704.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

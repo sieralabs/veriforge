@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-webhook-target-url-lacks-ssrf-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "webhook-target-url-lacks-ssrf-validation",
+  "category": "security",
+  "trigger": "Webhook endpoint stores and uses a user-supplied target URL unvalidated.",
+  "guard_missing": "Validate URL scheme and block loopback, private, and metadata IP ranges.",
+  "root_cause": "Webhook upsert stores user-supplied target_url without validating scheme or blocking internal/metadata IP ranges.",
+  "example": "Webhook upsert endpoint accepts target_url values pointing to internal metadata services.",
+  "fix_example": "Parse target_url, enforce allowed schemes, and reject loopback, private, and link-local metadata IPs.",
+  "trap": "Webhook creation is restricted to trusted administrators.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lennart-k/rustical",
+    "pr_number": 149,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/lennart-k/rustical/pull/149#discussion_r2557703807 at crates/webhooks/src/endpoints.rs:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "url-allowlist"
+    ]
+  }
+}

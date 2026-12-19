@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parent-holds-transient-popover-open-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "parent-holds-transient-popover-open-state",
+  "category": "ui-state",
+  "trigger": "A parent component stores open state for a conditionally mounted popover that outlives unmounting.",
+  "guard_missing": "Keep transient popover open state inside the conditional component or reset on unmount.",
+  "root_cause": "Parent component holds popover open state across unmounts, reopening the popover on later denial.",
+  "example": "After permission is granted and the popover unmounts, a later denial reopens it.",
+  "fix_example": "Keep transient popover open state inside the conditionally rendered component or reset it on unmount.",
+  "trap": "The popover is intentionally controlled by persistent parent state across mount cycles.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "element-hq/element-call",
+    "pr_number": 4627,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ElementBot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/element-hq/element-call/pull/4627#discussion_r4971256575 at src/components/MediaMuteAndSwitchButton.tsx:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

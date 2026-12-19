@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pagination-early-stop-corrupts-has-more",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "pagination-early-stop-corrupts-has-more",
+  "category": "api-contract",
+  "trigger": "A paginated scan stops as soon as it collects limit items",
+  "guard_missing": "Scanning at least one extra item or counting all matches for hasMore and total",
+  "root_cause": "Stopping paginated scan at limit items reports hasMore as false and truncates total on full pages.",
+  "example": "A log search stops at pageSize matches and reports hasMore as false on full pages",
+  "fix_example": "Scan at least limit plus one items to compute hasMore, or count all matches for total.",
+  "trap": "Not a bug when the caller explicitly requests an uncounted fast-path without pagination metadata",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cinephage/Cinephage",
+    "pr_number": 313,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/313#discussion_r3141484570 at src/lib/server/logging/log-history.ts:371. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Cinephage/Cinephage/pull/312#discussion_r3141453145 at src/lib/server/logging/log-history.ts:371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

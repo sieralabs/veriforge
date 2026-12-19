@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negotiated-buffer-size-lacks-minimum",
+  "bank": "production",
+  "language": "Python",
+  "class": "negotiated-buffer-size-lacks-minimum",
+  "category": "api-contract",
+  "trigger": "A protocol handler enforces a peer-negotiated receive buffer limit without checking a minimum threshold.",
+  "guard_missing": "Validate that the negotiated buffer size meets a minimum usable bound before applying it.",
+  "root_cause": "Enforcing a peer-negotiated receive buffer limit without a minimum bound lets tiny values reject all frames.",
+  "example": "A peer negotiates a zero-byte buffer size, causing every subsequent frame check to fail.",
+  "fix_example": "Validate that the negotiated buffer size meets a minimum threshold or fall back to default.",
+  "trap": "Handshake validation rejects undersized limits or falls back to defaults",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mushorg/conpot",
+    "pr_number": 681,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glaslos (GPL-2.0); verbatim comment not stored. Source: https://github.com/mushorg/conpot/pull/681#discussion_r4460104707 at conpot/protocols/opcua/session.py:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

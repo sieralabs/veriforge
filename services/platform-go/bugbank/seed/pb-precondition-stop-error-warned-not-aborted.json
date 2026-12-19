@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-precondition-stop-error-warned-not-aborted",
+  "bank": "production",
+  "language": "Go",
+  "class": "precondition-stop-error-warned-not-aborted",
+  "category": "error-handling",
+  "trigger": "A stop-before-action guard logs a warning on error and runs the action anyway.",
+  "guard_missing": "Return the stop error instead of proceeding when shutdown is not confirmed.",
+  "root_cause": "Logging a warning on stop failure and continuing lets the guarded action race with the still-running process.",
+  "example": "Warning on appctl.Stop error and continuing lets sync race with the still-running process.",
+  "fix_example": "Return stopErr immediately when stopping the process fails instead of warning and proceeding.",
+  "trap": "Stopping the external process is strictly best-effort and racing is safe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tawanorg/claude-sync",
+    "pr_number": 103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/tawanorg/claude-sync/pull/103#discussion_r4827401214 at cmd/claude-sync/main.go:1027.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

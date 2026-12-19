@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-slice-flag-accepts-empty-element",
+  "bank": "production",
+  "language": "Go",
+  "class": "cli-slice-flag-accepts-empty-element",
+  "category": "api-contract",
+  "trigger": "CLI string-slice flag passes empty elements that silently override configured directory paths",
+  "guard_missing": "Filter out or reject empty string elements from parsed CLI slice flags",
+  "root_cause": "CLI string-slice flag accepts empty elements, so len(baseDirs) > 0 overrides config with empty paths.",
+  "example": "Passing --base-dirs=, sets BaseDirs to [\"\"] and skips all directories without error",
+  "fix_example": "Filter empty strings from baseDirs before checking len(baseDirs) > 0 and overriding config.",
+  "trap": "Not a bug when empty string elements are filtered or rejected during config validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "boostsecurityio/bagel",
+    "pr_number": 60,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/boostsecurityio/bagel/pull/60#discussion_r3424027185 at cmd/bagel/scan.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

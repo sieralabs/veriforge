@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsynchronized-ping-races-with-reconnect",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsynchronized-ping-races-with-reconnect",
+  "category": "concurrency",
+  "trigger": "Periodic health ping runs concurrently with a storage reconnect replacing the session.",
+  "guard_missing": "Acquire the connection mutex before accessing the shared store field in ping.",
+  "root_cause": "Periodic Ping reads the shared store field without holding the reconnect mutex.",
+  "example": "Background ticker calls Ping on database handle while writer goroutine reconnects and overwrites it.",
+  "fix_example": "Acquire the connection mutex before checking and calling Ping on the shared store.",
+  "trap": "Underlying client is thread-safe and reconnects internally without mutating the shared field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TykTechnologies/tyk-pump",
+    "pr_number": 1108,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sredxny (NOASSERTION); verbatim comment not stored. Source: https://github.com/TykTechnologies/tyk-pump/pull/1108#discussion_r4196800632 at pumps/mongo.go:391.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

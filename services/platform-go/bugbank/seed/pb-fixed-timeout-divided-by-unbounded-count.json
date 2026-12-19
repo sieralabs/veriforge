@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fixed-timeout-divided-by-unbounded-count",
+  "bank": "production",
+  "language": "Go",
+  "class": "fixed-timeout-divided-by-unbounded-count",
+  "category": "error-handling",
+  "trigger": "Fixed total timeout is divided by an uncapped target count for per-attempt timeouts.",
+  "guard_missing": "Cap the target count or enforce a minimum viable per-attempt timeout floor.",
+  "root_cause": "Dividing a fixed timeout by an uncapped target count shrinks per-attempt timeouts below handshake latency.",
+  "example": "Dividing 1.5s budget across six upstreams yields 250ms slots, timing out TLS handshakes.",
+  "fix_example": "Enforce a minimum per-attempt timeout floor and stop starting attempts once total budget expires.",
+  "trap": "Target count is strictly bounded or per-attempt timeout is clamped to a safe minimum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ordo-systems/keen-proxy",
+    "pr_number": 270,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kapitanov (GPL-3.0); verbatim comment not stored. Source: https://github.com/ordo-systems/keen-proxy/pull/270#discussion_r4927146220 at internal/dnsfront/udp_fallback.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resource-reservation-acquired-without-read-deadline",
+  "bank": "production",
+  "language": "Go",
+  "class": "resource-reservation-acquired-without-read-deadline",
+  "category": "resource-lifecycle",
+  "trigger": "Reserving inbound capacity for a stream without setting a read deadline for the payload",
+  "guard_missing": "Set and clear a read deadline whenever a capacity reservation is active",
+  "root_cause": "Acquiring an inbound reservation without setting a read deadline lets a stalling peer hold capacity indefinitely.",
+  "example": "A peer declares a 4 MiB message and stalls, holding the reservation indefinitely because no deadline aborts the read.",
+  "fix_example": "Set and clear the stream read deadline whenever inboundReserve is non-nil.",
+  "trap": "An outer connection deadline already bounds the entire stream read",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ipfs/boxo",
+    "pr_number": 1230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dennis-tra (NOASSERTION); verbatim comment not stored. Source: https://github.com/ipfs/boxo/pull/1230#discussion_r4975725343 at bitswap/network/bsnet/ipfs_impl.go:566.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

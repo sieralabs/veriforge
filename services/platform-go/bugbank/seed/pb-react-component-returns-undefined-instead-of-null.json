@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-react-component-returns-undefined-instead-of-null",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "react-component-returns-undefined-instead-of-null",
+  "category": "ui-state",
+  "trigger": "A React function component returns undefined on an early-return or Platform.select branch",
+  "guard_missing": "No explicit null fallback is returned when the component should render nothing",
+  "root_cause": "Returning `undefined` instead of `null` from a React component causes a runtime render error.",
+  "example": "Returning undefined from a component on unsupported platforms throws a React render error at runtime",
+  "fix_example": "Return `null` instead of `undefined` when a React component should render nothing.",
+  "trap": "When using React 18+ where returning `undefined` is explicitly supported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LiamMorrow/LiftLog",
+    "pr_number": 701,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/LiamMorrow/LiftLog/pull/701#discussion_r2944044512 at app/components/smart/health-export-switch.tsx:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unchecked-type-assertion-before-type-switch",
+  "bank": "production",
+  "language": "Go",
+  "class": "unchecked-type-assertion-before-type-switch",
+  "category": "api-contract",
+  "trigger": "An unchecked type assertion runs in an if condition before a type switch.",
+  "guard_missing": "No type-ok check or type switch before asserting the concrete type.",
+  "root_cause": "An unchecked type assertion `v.(map[string]any)` runs before the type switch, panicking when `v` is `map[string]string`.",
+  "example": "Checking len(v.(map[string]any)) > 0 before switch v.(type) panics when v is map[string]string.",
+  "fix_example": "Perform `switch tags := v.(type)` first and check `len(tags) > 0` inside each case branch.",
+  "trap": "Not a bug when an earlier guard guarantees `v` has that exact concrete type.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aminueza/terraform-provider-minio",
+    "pr_number": 773,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/aminueza/terraform-provider-minio/pull/773#discussion_r2863464472 at minio/tagging_helpers.go:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

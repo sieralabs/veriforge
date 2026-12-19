@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-filtered-count-overwrites-pagination-total",
+  "bank": "production",
+  "language": "Go",
+  "class": "filtered-count-overwrites-pagination-total",
+  "category": "api-contract",
+  "trigger": "Post-filter or capped results overwrite the total match count",
+  "guard_missing": "Preserving the server total count separately from the filtered slice length",
+  "root_cause": "Overwriting Total with the post-filter slice length discards the actual total matching count.",
+  "example": "A search wrapper filters the top ten results and sets Total to the filtered length",
+  "fix_example": "Preserve the upstream total count separately instead of overwriting Total with the filtered slice length.",
+  "trap": "Not a bug when the API contract defines Total as the returned slice length",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "alxrw/parm",
+    "pr_number": 26,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/alxrw/parm/pull/26#discussion_r2730269500 at internal/core/catalog/search.go:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

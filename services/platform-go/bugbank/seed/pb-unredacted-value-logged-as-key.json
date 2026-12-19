@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unredacted-value-logged-as-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unredacted-value-logged-as-key",
+  "category": "security",
+  "trigger": "An operator passes arbitrary emitted values as item keys into a helper that logs keys.",
+  "guard_missing": "No key redaction or direct implementation avoiding logging raw emitted values.",
+  "root_cause": "Passing raw emitted values as item keys causes the helper to write unredacted values to debug logs.",
+  "example": "Passing emitted string tokens as keys logs sensitive values in debug output.",
+  "fix_example": "Implement the operator directly without key logging, or suppress key logging for this caller.",
+  "trap": "Not a bug when keys are sanitized or debug logging is disabled in production.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "element-hq/element-call",
+    "pr_number": 4620,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ElementBot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/element-hq/element-call/pull/4620#discussion_r4936278200 at sdk/src/reactive/observable.ts:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

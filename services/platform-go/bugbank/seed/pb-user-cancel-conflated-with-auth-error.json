@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-user-cancel-conflated-with-auth-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "user-cancel-conflated-with-auth-error",
+  "category": "error-handling",
+  "trigger": "User cancels the system SSO sheet, and rejection is handled like an auth failure.",
+  "guard_missing": "Check OS cancel error code and close without emitting an auth error.",
+  "root_cause": "Rejecting user cancellation through the auth-failure path causes the UI to display an auth error.",
+  "example": "Dismissing `ASWebAuthenticationSession` rejects with `canceledLogin`, causing `BrowserSingleSignOn` to display `AUTH_ERROR`.",
+  "fix_example": "Check the OS cancel error code and resolve or close cleanly without emitting `AUTH_ERROR`.",
+  "trap": "The authentication flow requires treating user cancellation as an explicit failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wireapp/wire-desktop",
+    "pr_number": 9756,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thisisamir98 (GPL-3.0); verbatim comment not stored. Source: https://github.com/wireapp/wire-desktop/pull/9756#discussion_r4206833575 at electron/src/sso/MacWebAuthentication.ts:99.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

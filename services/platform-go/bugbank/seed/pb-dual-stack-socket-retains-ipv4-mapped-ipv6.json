@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dual-stack-socket-retains-ipv4-mapped-ipv6",
+  "bank": "production",
+  "language": "Python",
+  "class": "dual-stack-socket-retains-ipv4-mapped-ipv6",
+  "category": "data-integrity",
+  "trigger": "IPv6 socket disables IPV6_V6ONLY, passing raw IPv4-mapped addresses to sinks.",
+  "guard_missing": "Unwrap IPv4-mapped IPv6 addresses to canonical IPv4 before keying or logging.",
+  "root_cause": "Disabling IPV6_V6ONLY passes raw IPv4-mapped peer tuples, splitting sessions and logs.",
+  "example": "Dual-stack server logs IPv4 clients as ::ffff:a.b.c.d, splitting session keys.",
+  "fix_example": "Unwrap IPv4-mapped IPv6 addresses to canonical IPv4 strings before passing to handlers.",
+  "trap": "Downstream consumers normalize IPv4-mapped IPv6 addresses or require raw peer tuples.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mushorg/conpot",
+    "pr_number": 718,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glaslos (GPL-2.0); verbatim comment not stored. Source: https://github.com/mushorg/conpot/pull/718#discussion_r4804232985 at conpot/utils/asyncio_serve.py:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

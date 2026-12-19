@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-untracked-async-fetch-overwrites-newer-ui",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "untracked-async-fetch-overwrites-newer-ui",
+  "category": "concurrency",
+  "trigger": "An earlier slow async fetch resolves after a newer request and overwrites the UI.",
+  "guard_missing": "No request sequence token or AbortController discards responses from superseded requests.",
+  "root_cause": "Unsequenced async fetch resolves after a newer request and overwrites the UI with stale data.",
+  "example": "Clicking a sort header twice lets the first slow response render rows under the second indicator.",
+  "fix_example": "Abort previous requests with AbortController or discard responses whose sequence token is stale.",
+  "trap": "Requests are serialized or disabled while pending so only one fetch runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Casvt/Kapowarr",
+    "pr_number": 381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Casvt/Kapowarr/pull/381#discussion_r4177413346 at frontend/static/js/view_volume.js:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

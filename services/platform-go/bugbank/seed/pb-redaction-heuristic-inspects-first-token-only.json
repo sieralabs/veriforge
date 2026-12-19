@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-redaction-heuristic-inspects-first-token-only",
+  "bank": "production",
+  "language": "Go",
+  "class": "redaction-heuristic-inspects-first-token-only",
+  "category": "security",
+  "trigger": "A redaction filter checks only the first word after a delimiter",
+  "guard_missing": "Scanning all remaining tokens in the clause for secret-like values",
+  "root_cause": "Redaction heuristic inspects only the first word after a parameter delimiter, leaking secrets in later tokens.",
+  "example": "A sanitizer allows a prose word after a parameter label and leaks the following token",
+  "fix_example": "Scan all remaining tokens in the clause or allowlist only known safe phrases before echoing text.",
+  "trap": "Not a bug when the clause format is strictly validated against a fixed enum",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "runpod/runpodctl",
+    "pr_number": 405,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by deanq (GPL-3.0); verbatim comment not stored. Source: https://github.com/runpod/runpodctl/pull/405#discussion_r4787232208 at cmd/model/add_model_to_repo.go:2572.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

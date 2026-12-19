@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-dispatcher-stalled-by-sink-timeout",
+  "bank": "production",
+  "language": "Python",
+  "class": "shared-dispatcher-stalled-by-sink-timeout",
+  "category": "concurrency",
+  "trigger": "A single-threaded log dispatcher calls a sink with a multi-second lock timeout",
+  "guard_missing": "Isolate slow sinks on separate workers or use a short busy timeout",
+  "root_cause": "A single-threaded log dispatcher stalls all sinks while waiting on one sink lock timeout.",
+  "example": "A 5-second SQLite busy timeout stalls syslog and JSON sinks sharing the same worker thread",
+  "fix_example": "Isolate slow sinks on separate worker threads or use a short busy timeout.",
+  "trap": "Not a bug when each sink runs on its own independent worker thread.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mushorg/conpot",
+    "pr_number": 713,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by glaslos (GPL-2.0); verbatim comment not stored. Source: https://github.com/mushorg/conpot/pull/713#discussion_r4777158950 at conpot/core/loggers/sqlite_log.py:83.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

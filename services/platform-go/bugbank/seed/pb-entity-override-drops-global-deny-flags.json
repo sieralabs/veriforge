@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-entity-override-drops-global-deny-flags",
+  "bank": "production",
+  "language": "Go",
+  "class": "entity-override-drops-global-deny-flags",
+  "category": "security",
+  "trigger": "Per-entity allowlist replaces default policy without inheriting global restrictions.",
+  "guard_missing": "Combine global deny flags with entity flags when building the override.",
+  "root_cause": "Per-entity allowlist copies only entity deny labels, dropping global deny flags when omitted.",
+  "example": "Container allowlist copies only label-derived deny booleans, disabling global deny flags.",
+  "fix_example": "Combine entity deny flags with global default deny flags using logical OR during construction.",
+  "trap": "Entity policies are intentionally permitted to weaken global security flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wollomatic/socket-proxy",
+    "pr_number": 139,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/wollomatic/socket-proxy/pull/139#discussion_r3251313184 at internal/config/config.go:484.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-conflated-with-sql-null",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-string-conflated-with-sql-null",
+  "category": "data-integrity",
+  "trigger": "A nullable SQL string wrapper sets Valid to false whenever the input string is empty.",
+  "guard_missing": "Missing distinction between an intentionally empty string and a missing or nil value.",
+  "root_cause": "Setting Valid: s != \"\" in sql.NullString persists valid empty strings as database NULL.",
+  "example": "Returning sql.NullString{String: s, Valid: s != \"\"} persists valid empty strings as database NULL.",
+  "fix_example": "Preserve Valid: true for non-nil empty strings instead of conflating them with NULL.",
+  "trap": "The domain schema explicitly treats empty strings as equivalent to NULL.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flashbots/mev-boost-relay",
+    "pr_number": 630,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by metachris (AGPL-3.0); verbatim comment not stored. Source: https://github.com/flashbots/mev-boost-relay/pull/630#discussion_r1666558987 at database/types.go:22.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

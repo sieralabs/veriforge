@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-recovery-excludes-io-read-errors",
+  "bank": "production",
+  "language": "Rust",
+  "class": "fallback-recovery-excludes-io-read-errors",
+  "category": "error-handling",
+  "trigger": "Backup restoration triggers only on integrity errors and aborts on read errors",
+  "guard_missing": "Attempt verified backup restoration on I/O read failures too",
+  "root_cause": "Fallback recovery matches only Integrity errors, aborting on I/O read errors instead of restoring backup.",
+  "example": "EIO on primary binary maps to Backend error, skipping valid backup copy",
+  "fix_example": "Match both Integrity and Backend read errors before attempting restore_kept_copy fallback.",
+  "trap": "No verified backup exists or all read errors trigger the fallback path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BandarLabs/Cobalt",
+    "pr_number": 469,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/BandarLabs/Cobalt/pull/469#discussion_r4819648908 at crates/kobod/src/app_store.rs:1333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

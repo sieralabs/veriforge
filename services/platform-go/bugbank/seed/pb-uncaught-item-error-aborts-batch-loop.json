@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncaught-item-error-aborts-batch-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "uncaught-item-error-aborts-batch-loop",
+  "category": "error-handling",
+  "trigger": "Per-item type conversion raises an unhandled exception inside a multi-item frame loop.",
+  "guard_missing": "Catch conversion errors per item so remaining items and post-loop events run.",
+  "root_cause": "Uncaught conversion exception for one item aborts the loop, skipping remaining items and post-loop events.",
+  "example": "Malformed attribute value raises ValueError and aborts processing for remaining clusters in the frame.",
+  "fix_example": "Wrap per-item conversion in try/except Exception, log failure, and continue processing remaining items.",
+  "trap": "Entire frame is atomic and any invalid item rejects the whole batch.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zigpy/zigpy",
+    "pr_number": 1963,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zigpy-review-bot (GPL-3.0); verbatim comment not stored. Source: https://github.com/zigpy/zigpy/pull/1963#discussion_r4684622314 at zigpy/device.py:739.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

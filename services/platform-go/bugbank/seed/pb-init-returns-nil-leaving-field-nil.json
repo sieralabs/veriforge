@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-init-returns-nil-leaving-field-nil",
+  "bank": "production",
+  "language": "Go",
+  "class": "init-returns-nil-leaving-field-nil",
+  "category": "error-handling",
+  "trigger": "Setup function returns nil error while leaving a required client field nil on missing config.",
+  "guard_missing": "Return an explicit error when required configuration is missing so callers do not proceed.",
+  "root_cause": "Setup returns nil error while leaving a required client field nil on missing config.",
+  "example": "Kafka setup returns nil when topic is empty, leaving producer nil and panicking in start.",
+  "fix_example": "Return an explicit error when required configuration is missing so callers do not proceed.",
+  "trap": "Safe if callers check for a nil client or disabled state before dereferencing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sipcapture/heplify-server",
+    "pr_number": 531,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/sipcapture/heplify-server/pull/531#discussion_r2911079082 at remotelog/kafka.go:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

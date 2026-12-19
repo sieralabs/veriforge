@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-duplicate-pattern-accepted-in-cli-validation",
+  "bank": "production",
+  "language": "Go",
+  "class": "duplicate-pattern-accepted-in-cli-validation",
+  "category": "api-contract",
+  "trigger": "Duplicate path patterns pass CLI validation, causing double-counting and duplicate archives.",
+  "guard_missing": "Track seen patterns in validation and reject duplicates.",
+  "root_cause": "CLI and gRPC validation accept duplicate path patterns, causing double-counting and duplicate archive entries.",
+  "example": "Passing the same scratch directory twice archives it twice and fails restore with EEXIST.",
+  "fix_example": "seen := map[string]bool{}; if seen[p] { return errDuplicate }; seen[p] = true",
+  "trap": "Duplicate entries are deduplicated before sizing and archiving.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cedana/cedana",
+    "pr_number": 1013,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jgornet (AGPL-3.0); verbatim comment not stored. Source: https://github.com/cedana/cedana/pull/1013#discussion_r4884369648 at plugins/slurm/internal/filesystem/scratch.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

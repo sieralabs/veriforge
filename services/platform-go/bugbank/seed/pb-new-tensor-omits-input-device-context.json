@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-new-tensor-omits-input-device-context",
+  "bank": "production",
+  "language": "Python",
+  "class": "new-tensor-omits-input-device-context",
+  "category": "api-contract",
+  "trigger": "An input tensor resides on CUDA and a branch creates a new identity tensor.",
+  "guard_missing": "Pass the input tensor's device and dtype context when constructing new tensors.",
+  "root_cause": "Creating an identity tensor without `**tl.context(tensor)` places it on CPU, crashing when the input is on CUDA.",
+  "example": "Creating an identity matrix without device context puts it on CPU, crashing CUDA operations.",
+  "fix_example": "Pass `**tl.context(tensor)` to `tl.eye(rank, **tl.context(tensor))` so the new tensor matches input device and dtype.",
+  "trap": "Not a bug if the function only supports CPU tensors.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tensorly/tensorly",
+    "pr_number": 603,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anthonymerx (NOASSERTION); verbatim comment not stored. Source: https://github.com/tensorly/tensorly/pull/603#discussion_r4437278399 at tensorly/decomposition/_nn_cp.py:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

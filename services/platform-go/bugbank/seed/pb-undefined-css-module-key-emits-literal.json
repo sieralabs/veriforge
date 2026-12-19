@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-undefined-css-module-key-emits-literal",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "undefined-css-module-key-emits-literal",
+  "category": "ui-state",
+  "trigger": "A missing CSS module export is used as a computed key in a classNames object.",
+  "guard_missing": "Define the CSS module rule or remove the undefined property from the classNames map.",
+  "root_cause": "Referencing an absent CSS module key in classNames emits the literal class string \"undefined\".",
+  "example": "Passing { [styles.filled]: filled } when .filled is absent emits the literal class \"undefined\".",
+  "fix_example": "Define the CSS module rule or remove the undefined property from the classNames map.",
+  "trap": "The CSS module file defines the referenced class name.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "element-hq/element-call",
+    "pr_number": 4619,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ElementBot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/element-hq/element-call/pull/4619#discussion_r4935950945 at src/input/StarRatingInput.tsx:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

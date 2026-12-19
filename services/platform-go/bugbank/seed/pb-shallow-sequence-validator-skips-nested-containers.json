@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shallow-sequence-validator-skips-nested-containers",
+  "bank": "production",
+  "language": "Python",
+  "class": "shallow-sequence-validator-skips-nested-containers",
+  "category": "security",
+  "trigger": "An input validator iterates only one level of a list or tuple.",
+  "guard_missing": "Recursive traversal of nested dictionaries and sequences is missing.",
+  "root_cause": "Validator inspects only top-level list or tuple elements, allowing disallowed tokens inside nested dicts or lists.",
+  "example": "A template-token check inspects top-level list items but misses disallowed tokens inside a nested dict.",
+  "fix_example": "Recursively traverse mappings and sequences before checking scalar string values against disallowed tokens.",
+  "trap": "When the validated schema strictly forbids nested containers at that field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GeoNode/geonode",
+    "pr_number": 14653,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/GeoNode/geonode/pull/14653#discussion_r4156582705 at geonode/people/utils.py:264.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

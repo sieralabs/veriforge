@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-url-fallback-misclassifies-endpoint-as-tenant",
+  "bank": "production",
+  "language": "Go",
+  "class": "url-fallback-misclassifies-endpoint-as-tenant",
+  "category": "api-contract",
+  "trigger": "A URL parser treats any trailing path segment not matching one excluded literal as a tenant.",
+  "guard_missing": "Validate extracted path segments against known endpoint names or expected tenant patterns.",
+  "root_cause": "Fallback treats any trailing path segment other than 2.0 as a workspace tenant name.",
+  "example": "A fallback checking last != \"2.0\" misidentifies \"user\" in /2.0/user/ as the workspace name.",
+  "fix_example": "Validate extracted path segments against known endpoint names or expected tenant patterns.",
+  "trap": "Base URLs are strictly validated at construction to end only with a tenant segment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "drone/go-scm",
+    "pr_number": 350,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/drone/go-scm/pull/350#discussion_r2804805492 at scm/driver/bitbucket/util.go:184.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
