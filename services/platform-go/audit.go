@@ -581,6 +581,7 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 		quotaReleased := true
 		quotaKey := ""
 		if actor.actorKind == "user" && s.userAccounts != nil && s.userAccounts.store != nil {
+			quotaKey = actor.userID + ":" + s.now().UTC().Format("2006-01")
 			used, limit, plan, qerr := s.userAccounts.store.monthlyReviewQuota(actor.userID)
 			if qerr != nil {
 				log.Printf("veriforge platform: audit monthly quota lookup failed for user %s: %s", sanitizeForLog(actor.userID), sanitizeForLog(qerr.Error()))
@@ -588,7 +589,6 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 				return
 			}
 			if limit > 0 {
-				quotaKey = actor.userID + ":" + time.Now().UTC().Format("2006-01")
 				s.quotaMu.Lock()
 				if s.quotaInFly == nil {
 					s.quotaInFly = make(map[string]int)
@@ -606,7 +606,9 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 		releaseUserQuota := func() {
 			if !quotaReleased && quotaKey != "" {
 				s.quotaMu.Lock()
-				if s.quotaInFly[quotaKey] > 0 {
+				if s.quotaInFly[quotaKey] <= 1 {
+					delete(s.quotaInFly, quotaKey)
+				} else {
 					s.quotaInFly[quotaKey]--
 				}
 				s.quotaMu.Unlock()

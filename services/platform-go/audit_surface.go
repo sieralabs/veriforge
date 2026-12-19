@@ -334,7 +334,8 @@ func cleanQuotedArg(raw string) string {
 }
 
 // extractPermissionCallbackExpr extracts the permission_callback value from a
-// register_rest_route block, including multi-line anonymous closures.
+// register_rest_route block, including multi-line anonymous closures and arrow
+// functions with multiple parameters.
 func extractPermissionCallbackExpr(block string) (string, bool) {
 	loc := wpPermissionCallbackRe.FindStringSubmatchIndex(block)
 	if loc == nil {
@@ -343,26 +344,83 @@ func extractPermissionCallbackExpr(block string) (string, bool) {
 	valStart := loc[2]
 	rest := block[valStart:]
 	trimmedRest := strings.TrimLeft(rest, " \t\r\n")
-	if strings.HasPrefix(strings.ToLower(trimmedRest), "function") || strings.HasPrefix(strings.ToLower(trimmedRest), "fn(") || strings.HasPrefix(strings.ToLower(trimmedRest), "fn ") {
-		depth := 0
+	lowerTrimmed := strings.ToLower(trimmedRest)
+	if strings.HasPrefix(lowerTrimmed, "function") || strings.HasPrefix(lowerTrimmed, "fn(") || strings.HasPrefix(lowerTrimmed, "fn ") {
+		braceDepth := 0
+		parenDepth := 0
 		sawBrace := false
 		for i, ch := range rest {
-			if ch == '{' {
-				depth++
+			switch ch {
+			case '(':
+				parenDepth++
+			case ')':
+				if parenDepth > 0 {
+					parenDepth--
+				}
+			case '{':
+				braceDepth++
 				sawBrace = true
-			} else if ch == '}' {
-				depth--
-				if sawBrace && depth <= 0 {
+			case '}':
+				braceDepth--
+				if sawBrace && braceDepth <= 0 {
 					return strings.TrimSpace(rest[:i+1]), true
 				}
-			}
-			if !sawBrace && ch == ',' && i > 0 {
-				return strings.TrimSpace(rest[:i]), true
+			case ',':
+				if !sawBrace && parenDepth == 0 && i > 0 {
+					return strings.TrimSpace(rest[:i]), true
+				}
 			}
 		}
 		return strings.TrimSpace(rest), true
 	}
 	return strings.TrimSpace(block[loc[2]:loc[3]]), true
+}
+
+// extractBalancedCallBlock slices lines[startIdx:end] up to the closing ')'
+// that matches the first '(' of the call, so nested ');' inside closures do
+// not prematurely truncate register_rest_route blocks.
+func extractBalancedCallBlock(lines []string, startIdx, maxLines int) string {
+	end := startIdx + maxLines
+	if end > len(lines) {
+		end = len(lines)
+	}
+	raw := strings.Join(lines[startIdx:end], "\n")
+	openIdx := strings.IndexByte(raw, '(')
+	if openIdx == -1 {
+		return raw
+	}
+	depth := 0
+	var quote byte
+	escaped := false
+	for i := openIdx; i < len(raw); i++ {
+		ch := raw[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch ch {
+		case '\'', '"':
+			quote = ch
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return raw[:i+1]
+			}
+		}
+	}
+	return raw
 }
 
 func classifyExposureFromText(defaultExposure, text string, capChecks, authGuards []string) string {
@@ -585,14 +643,7 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 					ns := cleanQuotedArg(m[1])
 					route := cleanQuotedArg(m[2])
 					symbol := strings.TrimRight(ns, "/") + "/" + strings.TrimLeft(route, "/")
-					blockEnd := i + 45
-					if blockEnd > len(lines) {
-						blockEnd = len(lines)
-					}
-					block := strings.Join(lines[i:blockEnd], "\n")
-					if idx := strings.Index(block, ");"); idx != -1 {
-						block = block[:idx+2]
-					}
+					block := extractBalancedCallBlock(lines, i, 45)
 					handler := ""
 					if cb := wpRestCallbackRe.FindStringSubmatch(block); cb != nil {
 						handler = extractPHPHandlerName(cb[1])
@@ -690,96 +741,6 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 						CapabilityChecks: capChecks,
 						NonceChecks:      nonceChecks,
 						EvidenceSnippet:  line,
-					})
-				}
-			}
-
-			// Conservative line-level PHP security sink scan (runs after entry
-			// points are indexed so exposure inherits cleanly).
-			for i, line := range lines {
-				lineNo := i + 1
-				trimmed := strings.TrimSpace(line)
-				if trimmed == "" || strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "*") || strings.HasPrefix(trimmed, "#") {
-					continue
-				}
-				exp := fileExposure[f.Path]
-				if exp == "" {
-					exp = AuditExposureUnknown
-				}
-
-				// 1. Direct $wpdb query with interpolated variable/superglobal and no $wpdb->prepare
-				if phpWpdbSQLSinkRe.MatchString(line) && !phpWpdbPrepareRe.MatchString(line) && phpVarInterpRe.MatchString(line) {
-					// Avoid flagging safe constant-only queries like $wpdb->query("COMMIT") or already prepared $sql variable passed alone.
-					if phpSuperglobalRe.MatchString(line) || (strings.Contains(line, "\"") && strings.Contains(line, "$")) || (strings.Contains(line, ".") && strings.Contains(line, "$")) {
-						addDet(deterministicAuditFinding{
-							Severity: "critical",
-							File:     f.Path,
-							Line:     lineNo,
-							Category: "security",
-							Exposure: exp,
-							Title:    "Unparameterized WordPress $wpdb SQL query interpolates dynamic input without $wpdb->prepare()",
-							Evidence: line,
-						})
-					}
-				}
-				// 2. Command execution with user superglobal and no shell escaping
-				if phpExecSinkRe.MatchString(line) && phpSuperglobalRe.MatchString(line) && !phpShellEscapeRe.MatchString(line) {
-					addDet(deterministicAuditFinding{
-						Severity: "critical",
-						File:     f.Path,
-						Line:     lineNo,
-						Category: "security",
-						Exposure: exp,
-						Title:    "OS command execution passes unsanitized request input directly to shell sink",
-						Evidence: line,
-					})
-				}
-				// 3. Unsafe PHP unserialize on request input without allowed_classes => false
-				if phpUnserializeSinkRe.MatchString(line) && phpSuperglobalRe.MatchString(line) && !phpAllowedClassesRe.MatchString(line) {
-					addDet(deterministicAuditFinding{
-						Severity: "critical",
-						File:     f.Path,
-						Line:     lineNo,
-						Category: "security",
-						Exposure: exp,
-						Title:    "Unsafe PHP unserialize() on untrusted request input enables object injection",
-						Evidence: line,
-					})
-				}
-				// 4. eval() on request input
-				if phpEvalSinkRe.MatchString(line) && phpSuperglobalRe.MatchString(line) {
-					addDet(deterministicAuditFinding{
-						Severity: "critical",
-						File:     f.Path,
-						Line:     lineNo,
-						Category: "security",
-						Exposure: exp,
-						Title:    "Dynamic eval() executes untrusted request input",
-						Evidence: line,
-					})
-				}
-				// 5. Dynamic file inclusion or file write/delete with superglobal without path containment
-				if (phpFileIncludeSinkRe.MatchString(line) || phpFileWriteSinkRe.MatchString(line)) && !phpPathSafeRe.MatchString(line) {
-					addDet(deterministicAuditFinding{
-						Severity: "high",
-						File:     f.Path,
-						Line:     lineNo,
-						Category: "security",
-						Exposure: exp,
-						Title:    "File operation uses untrusted request path without basename/realpath containment",
-						Evidence: line,
-					})
-				}
-				// 6. Direct echo/print of request superglobal without output escaping
-				if phpEchoSuperglobalRe.MatchString(line) && !phpEscapeOutputRe.MatchString(line) {
-					addDet(deterministicAuditFinding{
-						Severity: "high",
-						File:     f.Path,
-						Line:     lineNo,
-						Category: "security",
-						Exposure: exp,
-						Title:    "Reflected XSS: unescaped request input written directly to HTTP output",
-						Evidence: line,
 					})
 				}
 			}
@@ -954,6 +915,102 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 						EvidenceSnippet: line,
 					})
 				}
+			}
+		}
+	}
+
+	// Second pass: conservative line-level PHP security sink scan AFTER all
+	// files' entry points have been indexed so cross-file handler registrations
+	// propagate their exposure level accurately.
+	for _, f := range files {
+		eco := auditEcosystemForFile(f.Path, f.Content)
+		if eco != "wordpress" && eco != "php" {
+			continue
+		}
+		exp := fileExposure[f.Path]
+		if exp == "" {
+			exp = AuditExposureUnknown
+		}
+		lines := strings.Split(f.Content, "\n")
+		for i, line := range lines {
+			lineNo := i + 1
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "*") || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			// 1. Direct $wpdb query with interpolated variable/superglobal and no $wpdb->prepare
+			if phpWpdbSQLSinkRe.MatchString(line) && !phpWpdbPrepareRe.MatchString(line) && phpVarInterpRe.MatchString(line) {
+				if phpSuperglobalRe.MatchString(line) || (strings.Contains(line, "\"") && strings.Contains(line, "$")) || (strings.Contains(line, ".") && strings.Contains(line, "$")) {
+					addDet(deterministicAuditFinding{
+						Severity: "critical",
+						File:     f.Path,
+						Line:     lineNo,
+						Category: "security",
+						Exposure: exp,
+						Title:    "Unparameterized WordPress $wpdb SQL query interpolates dynamic input without $wpdb->prepare()",
+						Evidence: line,
+					})
+				}
+			}
+			// 2. Command execution with user superglobal and no shell escaping
+			if phpExecSinkRe.MatchString(line) && phpSuperglobalRe.MatchString(line) && !phpShellEscapeRe.MatchString(line) {
+				addDet(deterministicAuditFinding{
+					Severity: "critical",
+					File:     f.Path,
+					Line:     lineNo,
+					Category: "security",
+					Exposure: exp,
+					Title:    "OS command execution passes unsanitized request input directly to shell sink",
+					Evidence: line,
+				})
+			}
+			// 3. Unsafe PHP unserialize on request input without allowed_classes => false
+			if phpUnserializeSinkRe.MatchString(line) && phpSuperglobalRe.MatchString(line) && !phpAllowedClassesRe.MatchString(line) {
+				addDet(deterministicAuditFinding{
+					Severity: "critical",
+					File:     f.Path,
+					Line:     lineNo,
+					Category: "security",
+					Exposure: exp,
+					Title:    "Unsafe PHP unserialize() on untrusted request input enables object injection",
+					Evidence: line,
+				})
+			}
+			// 4. eval() on request input
+			if phpEvalSinkRe.MatchString(line) && phpSuperglobalRe.MatchString(line) {
+				addDet(deterministicAuditFinding{
+					Severity: "critical",
+					File:     f.Path,
+					Line:     lineNo,
+					Category: "security",
+					Exposure: exp,
+					Title:    "Dynamic eval() executes untrusted request input",
+					Evidence: line,
+				})
+			}
+			// 5. Dynamic file inclusion or file write/delete with superglobal without path containment
+			if (phpFileIncludeSinkRe.MatchString(line) || phpFileWriteSinkRe.MatchString(line)) && !phpPathSafeRe.MatchString(line) {
+				addDet(deterministicAuditFinding{
+					Severity: "high",
+					File:     f.Path,
+					Line:     lineNo,
+					Category: "security",
+					Exposure: exp,
+					Title:    "File operation uses untrusted request path without basename/realpath containment",
+					Evidence: line,
+				})
+			}
+			// 6. Direct echo/print of request superglobal without output escaping
+			if phpEchoSuperglobalRe.MatchString(line) && !phpEscapeOutputRe.MatchString(line) {
+				addDet(deterministicAuditFinding{
+					Severity: "high",
+					File:     f.Path,
+					Line:     lineNo,
+					Category: "security",
+					Exposure: exp,
+					Title:    "Reflected XSS: unescaped request input written directly to HTTP output",
+					Evidence: line,
+				})
 			}
 		}
 	}
