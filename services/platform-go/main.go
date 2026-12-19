@@ -1289,6 +1289,10 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 }
 
 func newHandlerWithOrchestratorUsersAndOutcomes(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService, outcomeStore *outcomebank.Store) http.Handler {
+	return newHandlerWithOrchestratorUsersOutcomesAndRetriever(o, authorizer, userAccounts, outcomeStore, nil)
+}
+
+func newHandlerWithOrchestratorUsersOutcomesAndRetriever(o *Orchestrator, authorizer *Authorizer, userAccounts *userAccountService, outcomeStore *outcomebank.Store, retrieverFn func() *bugbank.Retriever) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"service": "platform-go", "status": "ok", "storage": o.storageStatus()})
@@ -1311,6 +1315,10 @@ func newHandlerWithOrchestratorUsersAndOutcomes(o *Orchestrator, authorizer *Aut
 	codingAgent := newCodingAgentService(openReviews)
 	bugReports := newBugReportService(openReviews)
 	outcomeBank := newOutcomeBankService(outcomeStore, openReviews, authorizer, userAccounts)
+	auditSvc := newAuditService(o, authorizer, openReviews, userAccounts)
+	if retrieverFn != nil {
+		auditSvc.retrieverFn = retrieverFn
+	}
 	githubApp := newGitHubAppServiceFromEnv(openReviews)
 	githubApp.setOutcomeBank(outcomeBank)
 	// Missed-finding reads use the review_read authorization and mutations
@@ -1331,6 +1339,8 @@ func newHandlerWithOrchestratorUsersAndOutcomes(o *Orchestrator, authorizer *Aut
 	mux.HandleFunc("GET /v1/open/bank-stats", bankStatsHandlerWithOutcomes(outcomeBank))
 	mux.HandleFunc("GET /v1/open/outcome-stats", outcomeBank.statsHandler())
 	mux.HandleFunc("POST /v1/outcomes", outcomeBank.submitHandler())
+	mux.HandleFunc("POST /v1/audits", auditSvc.submitHandler())
+	mux.HandleFunc("GET /v1/audits/{job_id}", auditSvc.statusHandler())
 	mux.HandleFunc("POST /v1/reviews", reviewsHandlerWith(o, authorizer))
 	mux.HandleFunc("GET /v1/reviews/{job_id}", reviewStatusHandler(o, authorizer))
 	mux.HandleFunc("POST /v1/reviews/{job_id}/cancel", cancelHandler(o, authorizer))
@@ -1437,7 +1447,7 @@ func main() {
 	worker := newReviewWorkerFromEnv(orchestrator)
 	worker.setOutcomeStore(outcomeStore)
 	worker.start()
-	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestratorUsersAndOutcomes(orchestrator, authorizer, userAccounts, outcomeStore), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
+	server := &http.Server{Addr: ":" + strconv.Itoa(port), Handler: newHandlerWithOrchestratorUsersOutcomesAndRetriever(orchestrator, authorizer, userAccounts, outcomeStore, worker.currentBugBankRetriever), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second}
 	log.Printf("veriforge platform listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }

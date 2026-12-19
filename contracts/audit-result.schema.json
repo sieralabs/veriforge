@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://veriforge.dev/contracts/audit-result.schema.json",
+  "title": "Veriforge full codebase audit result",
+  "description": "Response returned by POST /v1/audits and GET /v1/audits/{job_id}.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_id",
+    "status",
+    "repository",
+    "ref",
+    "mode",
+    "surface_map",
+    "findings",
+    "truncation",
+    "bank_context",
+    "rate_limit",
+    "created_at"
+  ],
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "pattern": "^audit-[0-9a-f]{24}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "const": "audit"
+    },
+    "surface_map": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ecosystems_detected",
+        "files_scanned",
+        "entry_points",
+        "access_control",
+        "summary"
+      ],
+      "properties": {
+        "ecosystems_detected": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "files_scanned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entry_points": {
+          "type": "array",
+          "maxItems": 250,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "ecosystem",
+              "file",
+              "line",
+              "symbol",
+              "exposure",
+              "evidence_snippet"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "ecosystem": {
+                "type": "string",
+                "minLength": 1
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "handler": {
+                "type": "string"
+              },
+              "exposure": {
+                "type": "string",
+                "enum": [
+                  "unauthenticated",
+                  "authenticated",
+                  "admin",
+                  "unknown"
+                ]
+              },
+              "capability_checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nonce_checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "auth_guards": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "missing_guards": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "evidence_snippet": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "access_control": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "capability_checks",
+            "nonce_checks",
+            "auth_guards"
+          ],
+          "properties": {
+            "capability_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/access_control_hit"
+              }
+            },
+            "nonce_checks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/access_control_hit"
+              }
+            },
+            "auth_guards": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/access_control_hit"
+              }
+            }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total_entry_points",
+            "unauthenticated_count",
+            "authenticated_count",
+            "admin_count",
+            "unknown_exposure_count",
+            "unguarded_entry_points",
+            "capability_check_count",
+            "nonce_check_count",
+            "auth_guard_count"
+          ],
+          "properties": {
+            "total_entry_points": { "type": "integer", "minimum": 0 },
+            "unauthenticated_count": { "type": "integer", "minimum": 0 },
+            "authenticated_count": { "type": "integer", "minimum": 0 },
+            "admin_count": { "type": "integer", "minimum": 0 },
+            "unknown_exposure_count": { "type": "integer", "minimum": 0 },
+            "unguarded_entry_points": { "type": "integer", "minimum": 0 },
+            "capability_check_count": { "type": "integer", "minimum": 0 },
+            "nonce_check_count": { "type": "integer", "minimum": 0 },
+            "auth_guard_count": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "rank",
+          "risk_score",
+          "severity",
+          "exposure",
+          "file",
+          "line",
+          "category",
+          "title",
+          "evidence",
+          "evidence_ref",
+          "pattern_hint_ids",
+          "source",
+          "validated",
+          "citation_verified"
+        ],
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "pattern": "^audf-[0-9a-f]{16}$"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "risk_score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "exposure": {
+            "type": "string",
+            "enum": [
+              "unauthenticated",
+              "authenticated",
+              "admin",
+              "unknown"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 3
+          },
+          "pattern_hint_ids": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^(pb|sb)-[a-z0-9][a-z0-9-]{1,124}$"
+            }
+          },
+          "surface_entry": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "review_pipeline",
+              "deterministic"
+            ]
+          },
+          "validated": {
+            "type": "boolean"
+          },
+          "citation_verified": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "truncation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "truncated",
+        "partial",
+        "reasons",
+        "limits",
+        "files_received",
+        "files_reviewed",
+        "files_dropped",
+        "dropped_files",
+        "dropped_files_omitted",
+        "partial_files",
+        "partial_files_omitted",
+        "characters_received",
+        "characters_reviewed",
+        "characters_dropped",
+        "chunks_received",
+        "chunks_reviewed",
+        "chunks_dropped",
+        "received_counts_are_lower_bounds",
+        "summary"
+      ],
+      "properties": {
+        "truncated": { "type": "boolean" },
+        "partial": { "type": "boolean" },
+        "reasons": { "type": "array", "items": { "type": "string" } },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_files", "max_characters", "max_chunks"],
+          "properties": {
+            "max_files": { "type": "integer", "minimum": 1 },
+            "max_characters": { "type": "integer", "minimum": 1 },
+            "max_chunks": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "files_received": { "type": "integer", "minimum": 0 },
+        "files_reviewed": { "type": "integer", "minimum": 0 },
+        "files_dropped": { "type": "integer", "minimum": 0 },
+        "dropped_files": { "type": "array", "items": { "type": "string" } },
+        "dropped_files_omitted": { "type": "integer", "minimum": 0 },
+        "partial_files": { "type": "array", "items": { "type": "string" } },
+        "partial_files_omitted": { "type": "integer", "minimum": 0 },
+        "characters_received": { "type": "integer", "minimum": 0 },
+        "characters_reviewed": { "type": "integer", "minimum": 0 },
+        "characters_dropped": { "type": "integer", "minimum": 0 },
+        "chunks_received": { "type": "integer", "minimum": 0 },
+        "chunks_reviewed": { "type": "integer", "minimum": 0 },
+        "chunks_dropped": { "type": "integer", "minimum": 0 },
+        "received_counts_are_lower_bounds": { "type": "boolean" },
+        "summary": { "type": "string" }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "model_status": {
+      "type": "string",
+      "enum": ["reviewed", "skipped", "failed"]
+    },
+    "citations_verified": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "citations_dropped": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bank_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bug_bank_available",
+        "bug_bank_total",
+        "bug_bank_security_total",
+        "security_bank_available",
+        "security_bank_total",
+        "injected_hint_ids"
+      ],
+      "properties": {
+        "bug_bank_available": { "type": "boolean" },
+        "bug_bank_total": { "type": "integer", "minimum": 0 },
+        "bug_bank_security_total": { "type": "integer", "minimum": 0 },
+        "security_bank_available": { "type": "boolean" },
+        "security_bank_total": { "type": "integer", "minimum": 0 },
+        "injected_hint_ids": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "pattern": "^(pb|sb)-[a-z0-9][a-z0-9-]{1,124}$"
+          }
+        }
+      }
+    },
+    "rate_limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "remaining", "reset_at", "unlimited"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 0 },
+        "remaining": { "type": "integer", "minimum": 0 },
+        "reset_at": { "type": "string" },
+        "unlimited": { "type": "boolean" }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "$defs": {
+    "access_control_hit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "file", "line", "expression"],
+      "properties": {
+        "kind": { "type": "string", "minLength": 1 },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "expression": { "type": "string" }
+      }
+    }
+  }
+}

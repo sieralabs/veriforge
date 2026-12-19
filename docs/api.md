@@ -27,6 +27,8 @@ file does.
 | Platform | `POST /v1/open/coding/turns` | No | Submit a stateless conversational coding turn; returns `202` with pollable `job_id` |
 | Platform | `GET /v1/open/coding/turns/{job_id}` | No | Poll coding turn status (`queued`/`running`/`completed`/`failed`), or structured `404` |
 | Platform | `POST /v1/open/coding/run` | No | Synchronously execute validated Python/Node files in an isolated E2B sandbox |
+| Platform | `POST /v1/audits` | API key, Bearer, or session | Submit a repository/plugin bundle for full-codebase audit mode (see [audit-mode.md](audit-mode.md)) |
+| Platform | `GET /v1/audits/{job_id}` | API key, Bearer, or session | Poll/fetch full-codebase `audit-result` with surface map, risk-ranked findings, and truncation metadata |
 | Platform | `POST /v1/reviews` | Bearer + tenant | Submit a review job; `202` queued, `200` on idempotent replay |
 | Platform | `GET /v1/reviews/{job_id}` | Bearer + tenant | Current `review-result`, or structured `404` |
 | Platform | `POST /v1/reviews/{job_id}/cancel` | Bearer + tenant | Cancel a job |
