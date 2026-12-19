@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-identifier-helper-quotes-type",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "sql-identifier-helper-quotes-type",
+  "category": "api-contract",
+  "trigger": "A SQL identifier-escaping helper is called on a column type string in DDL.",
+  "guard_missing": "Use raw SQL fragments or conditional branches for type keywords instead of quoting.",
+  "root_cause": "Passing a SQL type string to an identifier-quoting helper quotes it as an identifier.",
+  "example": "sql('varchar(4096)') quotes the type as an identifier, producing invalid DDL syntax.",
+  "fix_example": "Use raw SQL fragments or conditional template branches for column types instead of quoting.",
+  "trap": "Not a bug when the helper only interpolates unquoted keywords or validated tokens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tiagozip/cap",
+    "pr_number": 138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/tiagozip/cap/pull/138#discussion_r2528117665 at standalone/src/db.js:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

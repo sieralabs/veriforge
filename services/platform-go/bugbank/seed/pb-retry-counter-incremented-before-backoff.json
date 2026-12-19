@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-counter-incremented-before-backoff",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "retry-counter-incremented-before-backoff",
+  "category": "error-handling",
+  "trigger": "A retry loop increments the attempt counter before computing exponential backoff delay.",
+  "guard_missing": "The delay calculation uses the post-increment counter instead of the pre-increment count.",
+  "root_cause": "Incrementing the retry counter before computing exponential backoff skips the initial 2^0 delay.",
+  "example": "Incrementing retries before 100 * Math.pow(2, retries) skips the 100ms delay.",
+  "fix_example": "await sleep(100 * Math.pow(2, retries)); retries++;",
+  "trap": "Not a bug if the initial retry is intentionally meant to use 2^1.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wwebjs/whatsapp-web.js",
+    "pr_number": 5662,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/wwebjs/whatsapp-web.js/pull/5662#discussion_r2616013996 at src/authStrategies/LocalAuth.js:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

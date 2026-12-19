@@ -67,6 +67,7 @@ var (
 		"Go":         true,
 		"Rust":       true,
 		"TypeScript": true,
+		"JavaScript": true,
 		"Python":     true,
 		"Gno":        true,
 		"Markdown":   true,

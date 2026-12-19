@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finite-bounds-check-misses-derived-overflow",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "finite-bounds-check-misses-derived-overflow",
+  "category": "api-contract",
+  "trigger": "Bounds guard checks finite coordinates before subtracting to compute width or height.",
+  "guard_missing": "Check finiteness of derived dimensions after subtracting extreme coordinates.",
+  "root_cause": "Checking edge finiteness misses float overflow when subtracting opposite-sign extreme coordinates.",
+  "example": "Left -1e308 and right 1e308 pass isFinite, but right - left overflows.",
+  "fix_example": "Return isFinite(l) && isFinite(r) && isFinite(r - l) && isFinite(b - t).",
+  "trap": "Not a bug when coordinate magnitudes are bounded against float overflow.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jonobr1/two.js",
+    "pr_number": 855,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jonobr1/two.js/pull/855#discussion_r4234211042 at src/group.js:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

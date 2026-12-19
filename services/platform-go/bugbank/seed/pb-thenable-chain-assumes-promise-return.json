@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-thenable-chain-assumes-promise-return",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "thenable-chain-assumes-promise-return",
+  "category": "api-contract",
+  "trigger": "Chaining .catch() directly onto thenable.then() when a custom thenable returns undefined",
+  "guard_missing": "Assimilate the thenable with Promise.resolve(value) before chaining .then() and .catch()",
+  "root_cause": "Chaining .catch() directly on thenable.then() throws synchronously when a custom thenable returns undefined.",
+  "example": "Detecting typeof x.then === 'function' and calling x.then(fn).catch(errFn) crashes if x.then returns undefined.",
+  "fix_example": "Promise.resolve(thenable).then(onFulfill).catch(onReject);",
+  "trap": "The value is guaranteed to be a native Promise instance rather than an arbitrary thenable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "expressjs/morgan",
+    "pr_number": 380,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kilisamemarisaaa (MIT); verbatim comment not stored. Source: https://github.com/expressjs/morgan/pull/380#discussion_r3895792956 at index.js:178.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

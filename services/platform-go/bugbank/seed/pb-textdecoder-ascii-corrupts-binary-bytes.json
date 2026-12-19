@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-textdecoder-ascii-corrupts-binary-bytes",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "textdecoder-ascii-corrupts-binary-bytes",
+  "category": "api-contract",
+  "trigger": "TextDecoder with ascii encoding decodes a byte buffer containing values above 0x7F.",
+  "guard_missing": "No latin1 encoding or byte-by-byte charCode conversion preserves raw 0x80-0xFF values.",
+  "root_cause": "TextDecoder with ascii encoding maps bytes above 0x7F to different Unicode code points.",
+  "example": "Decoding a Uint8Array with byte 0x93 via TextDecoder ascii produces U+201C instead of 0x93.",
+  "fix_example": "Convert bytes directly with String.fromCharCode in chunks instead of TextDecoder('ascii').",
+  "trap": "Not a bug when the input buffer strictly contains 7-bit ASCII bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "parallax/jsPDF",
+    "pr_number": 3121,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 101arrowz (MIT); verbatim comment not stored. Source: https://github.com/parallax/jsPDF/pull/3121#discussion_r600261290 at src/modules/addimage.js:748.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

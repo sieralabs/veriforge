@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-date-setdate-truncates-fractional-day-offset",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "date-setdate-truncates-fractional-day-offset",
+  "category": "api-contract",
+  "trigger": "Fractional day offsets are passed to Date.prototype.setDate, which truncates arguments to integers.",
+  "guard_missing": "No separate millisecond duration adjustment for the fractional part of the day offset.",
+  "root_cause": "Date.prototype.setDate truncates arguments to integers, silently dropping fractional day offsets.",
+  "example": "date.setDate(date.getDate() + -0.5) truncates the fraction and shifts the wrong day.",
+  "fix_example": "const whole = Math.trunc(day); date.setDate(date.getDate() + whole); date.setTime(date.getTime() + (day - whole) * 86400000);",
+  "trap": "When the day offset is guaranteed to be an integer.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "layui/layui",
+    "pr_number": 3157,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/layui/layui/pull/3157#discussion_r4408290810 at src/components/datePicker.js:434.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

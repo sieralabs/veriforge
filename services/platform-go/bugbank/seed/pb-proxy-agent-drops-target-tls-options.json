@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proxy-agent-drops-target-tls-options",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "proxy-agent-drops-target-tls-options",
+  "category": "api-contract",
+  "trigger": "HTTP proxy agent receives TLS options in connect instead of requestTls for target connections",
+  "guard_missing": "Forward custom CA and rejectUnauthorized settings via requestTls when using EnvHttpProxyAgent",
+  "root_cause": "ProxyAgent ignores connect TLS options for target connections, requiring requestTls instead.",
+  "example": "Passing { connect: { ca, rejectUnauthorized: false } } to EnvHttpProxyAgent fails self-signed HTTPS targets behind proxy",
+  "fix_example": "Pass target TLS options via requestTls when configuring a proxy agent.",
+  "trap": "Direct Agent without proxy uses connect options for target TLS.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "release-it/release-it",
+    "pr_number": 1331,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by webpro (MIT); verbatim comment not stored. Source: https://github.com/release-it/release-it/pull/1331#discussion_r4004589757 at lib/plugin/gitlab/GitLab.js:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

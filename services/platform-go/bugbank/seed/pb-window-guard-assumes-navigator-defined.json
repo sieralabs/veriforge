@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-window-guard-assumes-navigator-defined",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "window-guard-assumes-navigator-defined",
+  "category": "api-contract",
+  "trigger": "Code checks typeof window !== \"undefined\" before reading navigator.userAgent unchecked",
+  "guard_missing": "Check typeof navigator !== \"undefined\" before accessing navigator.userAgent",
+  "root_cause": "Checking window does not guarantee navigator exists, throwing ReferenceError in shims.",
+  "example": "In a DOM shim without navigator, reading navigator.userAgent throws ReferenceError.",
+  "fix_example": "typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent)",
+  "trap": "When a full browser or JSDOM environment guarantees navigator is defined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sweetalert2/sweetalert2",
+    "pr_number": 2925,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sweetalert2/sweetalert2/pull/2925#discussion_r2901885853 at src/utils/iosFix.js:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

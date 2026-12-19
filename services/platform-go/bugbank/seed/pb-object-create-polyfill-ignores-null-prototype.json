@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-object-create-polyfill-ignores-null-prototype",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "object-create-polyfill-ignores-null-prototype",
+  "category": "api-contract",
+  "trigger": "Polyfilling Object.create(null) using function F() {} with F.prototype = null",
+  "guard_missing": "Handle null prototype explicitly instead of relying on new F() fallback",
+  "root_cause": "Setting F.prototype = null with new F() falls back to Object.prototype instead of creating a null-prototype object.",
+  "example": "Setting F.prototype = null and calling new F() silently inherits from Object.prototype",
+  "fix_example": "Handle null prototype explicitly using { __proto__: null } or throw when unsupported.",
+  "trap": "When the polyfill is never called with a null prototype argument",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mde/ejs",
+    "pr_number": 601,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ExE-Boss (Apache-2.0); verbatim comment not stored. Source: https://github.com/mde/ejs/pull/601#discussion_r642654282 at lib/ejs.js:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

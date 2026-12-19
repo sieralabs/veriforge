@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-module-not-found-catch-swallows-transitive",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "module-not-found-catch-swallows-transitive",
+  "category": "error-handling",
+  "trigger": "Catching MODULE_NOT_FOUND around require() without verifying the missing module name.",
+  "guard_missing": "Check error.message or require.resolve to confirm the optional module failed.",
+  "root_cause": "Catching MODULE_NOT_FOUND without checking the module name swallows broken transitive dependencies.",
+  "example": "try { require('opt') } catch (e) {} swallows transitive MODULE_NOT_FOUND errors.",
+  "fix_example": "Verify error.message or require.resolve targets the optional module before suppressing MODULE_NOT_FOUND.",
+  "trap": "Not a bug when any missing-module error in the subtree should trigger fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jsx-eslint/eslint-plugin-react",
+    "pr_number": 4010,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/jsx-eslint/eslint-plugin-react/pull/4010#discussion_r3246981096 at lib/util/message.js:10.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbalanced-bracket-check-skips-nested",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unbalanced-bracket-check-skips-nested",
+  "category": "api-contract",
+  "trigger": "Unbalanced bracket guard gated on parent presence and absence of later opening brackets.",
+  "guard_missing": "Reject all unmatched opening brackets regardless of nesting depth or trailing brackets.",
+  "root_cause": "Gating unbalanced bracket throw on parent and no later '[' lets multi-bracket keys bypass.",
+  "example": "if (parent && key.indexOf('[', open + 1) < 0) lets depth-1 or multi-bracket keys bypass.",
+  "fix_example": "Validate balanced bracket counts across the entire key upfront and throw unconditionally on mismatch.",
+  "trap": "Unbalanced brackets are intentionally treated as literal characters in all contexts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ljharb/qs",
+    "pr_number": 560,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ljharb (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ljharb/qs/pull/560#discussion_r3469721911 at lib/parse.js:283.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

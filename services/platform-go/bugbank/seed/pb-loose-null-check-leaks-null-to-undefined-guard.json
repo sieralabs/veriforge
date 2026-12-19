@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loose-null-check-leaks-null-to-undefined-guard",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "loose-null-check-leaks-null-to-undefined-guard",
+  "category": "api-contract",
+  "trigger": "An early guard skips value == null while downstream only checks value !== undefined.",
+  "guard_missing": "No explicit null handling or strict === undefined check aligns both stages.",
+  "root_cause": "Skipping value == null leaves null intact while downstream stringification only guards undefined.",
+  "example": "Skipping attr == null leaves null in place, so value.toString() throws TypeError.",
+  "fix_example": "Skip only value === undefined or delete/normalize null attributes explicitly.",
+  "trap": "Not a bug when downstream code also checks value == null before dereferencing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "svg/svgo",
+    "pr_number": 2221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/svg/svgo/pull/2221#discussion_r3212913507 at plugins/cleanupAttrs.js:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

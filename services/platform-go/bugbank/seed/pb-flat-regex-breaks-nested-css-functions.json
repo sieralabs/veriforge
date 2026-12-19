@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flat-regex-breaks-nested-css-functions",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "flat-regex-breaks-nested-css-functions",
+  "category": "api-contract",
+  "trigger": "Flat regex matches numbers inside nested CSS function parentheses instead of outer tokens.",
+  "guard_missing": "No parenthesis-depth tracking to skip nested function arguments before matching.",
+  "root_cause": "A flat regex matches numbers inside nested CSS function parentheses instead of the outer token.",
+  "example": "Parsing \"rgb(calc(10), 0, 0) solid 3px\" with a flat regex extracts 10 instead of 3px.",
+  "fix_example": "Scan the string tracking parenthesis depth and only match tokens at depth zero.",
+  "trap": "Not a bug if input values are pre-validated to contain no nested functions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mjmlio/mjml",
+    "pr_number": 3168,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dazgreer (MIT); verbatim comment not stored. Source: https://github.com/mjmlio/mjml/pull/3168#discussion_r4944649850 at packages/mjml-core/src/helpers/shorthandParser.js:28.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

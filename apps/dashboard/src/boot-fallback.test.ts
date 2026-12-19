@@ -54,9 +54,9 @@ describe('SPA boot fallback and HTML cache policy', () => {
 
     expect(dockerfile).toContain('COPY --from=build /app/previous-assets/ /usr/share/nginx/html/assets/')
     expect(dockerfile).toContain('rm -f previous-assets/.gitkeep')
-    // The manifest bounds retention to one generation: exports copy only
-    // the running build's own assets, never retained older ones.
-    expect(dockerfile).toContain('ls dist/assets > dist/asset-manifest.txt')
+    // The manifest unions current and retained generations so stale
+    // cached HTML keeps finding its bundles across multiple deploys.
+    expect(dockerfile).toContain('{ ls dist/assets; ls previous-assets; } | sort -u > dist/asset-manifest.txt')
     expect(existsSync(resolve(DASHBOARD_ROOT, 'previous-assets/.gitkeep'))).toBe(true)
   })
 })

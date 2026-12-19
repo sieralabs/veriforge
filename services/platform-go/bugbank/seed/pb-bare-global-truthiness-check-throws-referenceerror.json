@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-bare-global-truthiness-check-throws-referenceerror",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "bare-global-truthiness-check-throws-referenceerror",
+  "category": "error-handling",
+  "trigger": "Checking an undeclared browser or Node global with bare truthiness instead of typeof.",
+  "guard_missing": "Guard root-level globals with typeof x !== \"undefined\" before accessing properties.",
+  "root_cause": "Bare truthiness check on an undeclared global throws ReferenceError instead of evaluating to false.",
+  "example": "if (window && window.process && window.process.type === \"renderer\") return true;",
+  "fix_example": "if (typeof window !== 'undefined' && window && window.process) { ... }",
+  "trap": "Not a bug when the global is guaranteed to be declared in every target runtime.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "debug-js/debug",
+    "pr_number": 447,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TooTallNate (MIT); verbatim comment not stored. Source: https://github.com/debug-js/debug/pull/447#discussion_r113540420 at src/browser.js:43. Merged near-duplicate pattern: Generalized pattern from public PR review comment by stephenmathieson (MIT); verbatim comment not stored. Source: https://github.com/debug-js/debug/pull/143#discussion_r18484132 at browser.js:None.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

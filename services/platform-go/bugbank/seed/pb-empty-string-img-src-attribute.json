@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-img-src-attribute",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "empty-string-img-src-attribute",
+  "category": "ui-state",
+  "trigger": "JSX renders img src as empty string when image URL is missing",
+  "guard_missing": "fallback to undefined instead of empty string so JSX omits src attribute",
+  "root_cause": "Fallback empty string on img src triggers extra document requests and broken image icons.",
+  "example": "<img src={icon ? icon : \"\"} /> triggers extra document request; use icon || undefined instead",
+  "fix_example": "Use undefined instead of an empty string so the src attribute is omitted.",
+  "trap": "Not a bug when src is guaranteed non-empty or intentionally cleared.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "notionnext-org/NotionNext",
+    "pr_number": 4426,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/notionnext-org/NotionNext/pull/4426#discussion_r3780643376 at themes/nav/components/LogoBar.js:17.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unscaled-time-unit-passed-to-timer",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unscaled-time-unit-passed-to-timer",
+  "category": "api-contract",
+  "trigger": "A configured delay in non-millisecond units is passed directly to setTimeout.",
+  "guard_missing": "No unit conversion multiplying the configured interval into milliseconds before scheduling.",
+  "root_cause": "Passing unscaled randomFirst and diff directly to setTimeout schedules milliseconds instead of configured randomUnits.",
+  "example": "Passing a 1 to 2 second random interval directly to setTimeout schedules 1 to 2 milliseconds.",
+  "fix_example": "Multiply the computed random interval by the randomUnits millisecond factor before scheduling.",
+  "trap": "Not a bug when the input value is already normalized to milliseconds.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "node-red/node-red",
+    "pr_number": 6043,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by podop (Apache-2.0); verbatim comment not stored. Source: https://github.com/node-red/node-red/pull/6043#discussion_r4427656057 at packages/node_modules/@node-red/nodes/core/function/89-delay.js:137.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

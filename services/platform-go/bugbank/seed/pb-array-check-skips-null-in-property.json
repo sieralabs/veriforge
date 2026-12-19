@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-array-check-skips-null-in-property",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "array-check-skips-null-in-property",
+  "category": "api-contract",
+  "trigger": "Validation guards an optional field with Array.isArray while downstream checks property presence.",
+  "guard_missing": "Validation does not reject non-array values when the property key is present.",
+  "root_cause": "Validation checks Array.isArray(x.sections) while downstream checks 'sections' in x, crashing when sections is null.",
+  "example": "A payload with sections: null passes Array.isArray(x.sections) but crashes on in-check.",
+  "fix_example": "if ('sections' in map && !Array.isArray(map.sections)) throw new Error('Invalid sections');",
+  "trap": "Not a bug if downstream code also checks Array.isArray before using array methods.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GoogleChrome/lighthouse",
+    "pr_number": 17679,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by connorjclark (Apache-2.0); verbatim comment not stored. Source: https://github.com/GoogleChrome/lighthouse/pull/17679#discussion_r4936851100 at core/gather/gatherers/source-maps.js:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

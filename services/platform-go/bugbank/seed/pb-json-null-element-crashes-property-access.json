@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-null-element-crashes-property-access",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "json-null-element-crashes-property-access",
+  "category": "error-handling",
+  "trigger": "Parsed JSON line or array element is null and property access throws TypeError",
+  "guard_missing": "Check that parsed object or array element is non-null before reading properties",
+  "root_cause": "JSON.parse can return null or array with null, causing unguarded property access to throw TypeError.",
+  "example": "JSON.parse('null') or [null] in transcript causes part.type to throw uncaught TypeError",
+  "fix_example": "if (entry && typeof entry === 'object') { ... } wrapped in try/catch returning null on error.",
+  "trap": "Schema validator already rejects null elements before traversal",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rullerzhou-afk/clawd-on-desk",
+    "pr_number": 1086,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rullerzhou-afk (AGPL-3.0); verbatim comment not stored. Source: https://github.com/rullerzhou-afk/clawd-on-desk/pull/1086#discussion_r4154022168 at src/session-history-loader.js:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

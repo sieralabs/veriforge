@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-callback-exception-swallowed-after-done-flag",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "callback-exception-swallowed-after-done-flag",
+  "category": "error-handling",
+  "trigger": "Invoking a completion callback inside a try block whose catch handler guards on a done flag",
+  "guard_missing": "Invoke completion callbacks outside the try block or rethrow if already marked done",
+  "root_cause": "Completion callback runs inside a try block whose catch ignores errors after done is set, swallowing callback exceptions.",
+  "example": "try { init({ onAbort: () => finish(err) }); } catch (e) { if (!done) fail(e); }",
+  "fix_example": "try { init(); } catch (e) { if (done) throw e; fail(e); }",
+  "trap": "Not a bug when the catch block rethrows after done is already set.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/engine",
+    "pr_number": 10233,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mvaligursky (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/engine/pull/10233#discussion_r4818871297 at src/core/wasm-module.js:106.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

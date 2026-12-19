@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-navigator-access-in-nonbrowser",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unguarded-navigator-access-in-nonbrowser",
+  "category": "api-contract",
+  "trigger": "Helper reads navigator.userAgent directly without checking if navigator exists.",
+  "guard_missing": "Check typeof navigator !== 'undefined' and navigator.userAgent before reading userAgent.",
+  "root_cause": "Reading navigator.userAgent without checking typeof navigator !== 'undefined' throws ReferenceError in non-browser runtimes.",
+  "example": "Calling isFirefox() in Node or SSR throws ReferenceError when navigator is undefined.",
+  "fix_example": "typeof navigator !== 'undefined' && Boolean(navigator.userAgent?.includes('Firefox'))",
+  "trap": "Code only executes inside browser-only event handlers after environment checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sweetalert2/sweetalert2",
+    "pr_number": 2933,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/sweetalert2/sweetalert2/pull/2933#discussion_r2964668835 at src/utils/utils.js:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

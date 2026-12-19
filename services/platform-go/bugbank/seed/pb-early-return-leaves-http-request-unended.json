@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-leaves-http-request-unended",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "early-return-leaves-http-request-unended",
+  "category": "resource-lifecycle",
+  "trigger": "Using return instead of break or continue inside a loop in an HTTP handler",
+  "guard_missing": "Use break or continue for loop control, or end the HTTP response before returning",
+  "root_cause": "Returning inside a loop exits the HTTP handler early without ending the response, leaving the request hanging.",
+  "example": "for (const item of items) { if (!item.env) return; } res.end(JSON.stringify(items));",
+  "fix_example": "Use break or continue inside the loop, or call res.end() before returning from the handler.",
+  "trap": "Early return is intentional after an error response was already sent",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Unitech/pm2",
+    "pr_number": 2895,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by susan51531 (NOASSERTION); verbatim comment not stored. Source: https://github.com/Unitech/pm2/pull/2895#discussion_r152163364 at lib/HttpInterface.js:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

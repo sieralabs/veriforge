@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-object-assign-mutates-shared-property",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "object-assign-mutates-shared-property",
+  "category": "data-integrity",
+  "trigger": "Assigning into a nested property initialized via logical OR reuses an existing shared object.",
+  "guard_missing": "No check or shallow copy ensures the nested container is a fresh plain object.",
+  "root_cause": "Object.assign mutates an existing shared binding object on the log record across calls.",
+  "example": "Code sets obj[key] = obj[key] || {} then calls Object.assign, mutating inherited bindings or failing on strings.",
+  "fix_example": "Shallow-clone or create a fresh object before merging properties into the nested key.",
+  "trap": "Not a bug when the target object is freshly created without inherited or shared properties.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pinojs/pino",
+    "pr_number": 2509,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kilisamemarisaaa (MIT); verbatim comment not stored. Source: https://github.com/pinojs/pino/pull/2509#discussion_r3891881190 at browser.js:447.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

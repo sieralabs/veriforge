@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inbound-handler-cleanup-clobbers-active-peer",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "inbound-handler-cleanup-clobbers-active-peer",
+  "category": "concurrency",
+  "trigger": "Simultaneous outbound and inbound handlers run for one peer because inbound skips dedup.",
+  "guard_missing": "Inbound handler does not check active peers or guard cleanup against active sessions.",
+  "root_cause": "Inbound handler skips peer checks and calls forgetPeer on failure, clobbering active outbound state.",
+  "example": "A failing redundant inbound sync deletes the peer entry used by a succeeding outbound sync.",
+  "fix_example": "Check active peer state before running inbound exchange and avoid clobbering outbound entries.",
+  "trap": "Not a bug when inbound and outbound sessions are tracked in separate maps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "orbitdb/orbitdb",
+    "pr_number": 1260,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aphelionz (MIT); verbatim comment not stored. Source: https://github.com/orbitdb/orbitdb/pull/1260#discussion_r4872640771 at src/sync.js:472.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

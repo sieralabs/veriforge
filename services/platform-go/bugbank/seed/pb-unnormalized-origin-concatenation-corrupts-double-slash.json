@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unnormalized-origin-concatenation-corrupts-double-slash",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unnormalized-origin-concatenation-corrupts-double-slash",
+  "category": "api-contract",
+  "trigger": "Concatenating an unnormalized origin string with a path starting with double slashes",
+  "guard_missing": "Normalizing the origin via new URL(origin).origin before string concatenation",
+  "root_cause": "Concatenating an unnormalized origin with a double-slash path produces triple slashes and wrong redirects.",
+  "example": "A trailing-slash origin concatenated with //users/start produces ///users/start and breaks relative redirects",
+  "fix_example": "Normalize with new URL(origin).origin before concatenating a double-slash path.",
+  "trap": "When the origin string is guaranteed to have no trailing slash or path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nodejs/undici",
+    "pr_number": 6258,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/nodejs/undici/pull/6258#discussion_r4699969405 at lib/handler/redirect-handler.js:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "url-allowlist"
+    ]
+  }
+}

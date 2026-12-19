@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-variadic-first-arg-type-sniff-ambiguity",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "variadic-first-arg-type-sniff-ambiguity",
+  "category": "api-contract",
+  "trigger": "Overloading a variadic function first argument by checking typeof === \"number\"",
+  "guard_missing": "Use an explicit options sentinel object or dedicated function instead of type sniffing",
+  "root_cause": "Sniffing typeof message[0] === 'number' to infer log depth misinterprets legitimate numeric log messages.",
+  "example": "Treating a leading numeric argument as log depth drops legitimate numeric log messages",
+  "fix_example": "Pass depth via an explicit sentinel options object or dedicated method instead of type sniffing.",
+  "trap": "The first argument is never legitimately a number in callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2087,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2087#discussion_r3016181147 at lib/handlebars/logger.js:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

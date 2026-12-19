@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-react-hook-called-inside-array-map",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "react-hook-called-inside-array-map",
+  "category": "ui-state",
+  "trigger": "React Hook invoked inside Array.prototype.map callback over a dynamic list",
+  "guard_missing": "extracting each item into a keyed child component with top-level Hook calls",
+  "root_cause": "Calling a React Hook inside Array.map violates hook-order rules when the mapped array changes length or order.",
+  "example": "Component maps over metrics calling useWidgetAPI per item, crashing or misbinding state when list length changes.",
+  "fix_example": "metrics.slice(0, 4).map((metric) => <MetricItem key={metric.key} metric={metric} />);",
+  "trap": "The mapped array has a static constant length and fixed order across renders.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gethomepage/homepage",
+    "pr_number": 7040,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gethomepage/homepage/pull/7040#discussion_r3833635286 at src/widgets/prometheusmetric/component.jsx:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

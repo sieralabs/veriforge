@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-svg-textlength-on-textpath-ignored-firefox",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "svg-textlength-on-textpath-ignored-firefox",
+  "category": "ui-state",
+  "trigger": "Placing textLength and lengthAdjust on SVG textPath instead of parent text element",
+  "guard_missing": "Moving textLength and lengthAdjust attributes to the parent SVG text element",
+  "root_cause": "Placing textLength and lengthAdjust on SVG textPath is ignored by Firefox, causing text overlap.",
+  "example": "Setting textLength on textPath causes Firefox to ignore scaling while Chromium applies it",
+  "fix_example": "Move textLength and lengthAdjust attributes to the parent SVG text element instead of textPath.",
+  "trap": "When textLength is placed on the parent text element rather than textPath.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DavidHDev/react-bits",
+    "pr_number": 1065,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by DavidHDev (NOASSERTION); verbatim comment not stored. Source: https://github.com/DavidHDev/react-bits/pull/1065#discussion_r3989092876 at src/content/TextAnimations/TextLoop/TextLoop.jsx:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-idempotent-hook-guard-retains-stale-buffer",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "idempotent-hook-guard-retains-stale-buffer",
+  "category": "data-integrity",
+  "trigger": "An idempotent global hook guard returns early before resetting the capture buffer.",
+  "guard_missing": "Separate the one-time installation flag from resetting the capture buffer on each call.",
+  "root_cause": "Using the capture buffer as the installation guard prevents resetting stale data on reuse.",
+  "example": "Page hook checks if window.__capture exists and returns early, reusing stale data.",
+  "fix_example": "window.__capture = {}; if (window.__hookInstalled) return; window.__hookInstalled = true;",
+  "trap": "The hook is only installed once on a fresh, never-reused page.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jackwener/OpenCLI",
+    "pr_number": 1732,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/jackwener/OpenCLI/pull/1732#discussion_r3292740560 at clis/xiaohongshu/creator-note-detail.js:337.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-proxy-prototype-memoization-misses-receiver",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "proxy-prototype-memoization-misses-receiver",
+  "category": "data-integrity",
+  "trigger": "Prototype Proxy get trap writes memoized properties to target instead of receiver.",
+  "guard_missing": "Write memoized properties to receiver or store cache directly on inheriting object.",
+  "root_cause": "Prototype Proxy get trap writes memoized properties to target instead of receiver, bypassing inheritance caching.",
+  "example": "Inheriting object read misses own property, triggers prototype Proxy get, writing to target.",
+  "fix_example": "Reflect.set(receiver, key, val) or store memoized values directly on the inheriting object.",
+  "trap": "Proxy itself is the direct object being accessed rather than a prototype.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "violentmonkey/violentmonkey",
+    "pr_number": 2761,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gera2ld (MIT); verbatim comment not stored. Source: https://github.com/violentmonkey/violentmonkey/pull/2761#discussion_r4838767365 at src/options/utils/index.js:78.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

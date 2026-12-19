@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-findindex-negative-one-wrapped-as-found",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "findindex-negative-one-wrapped-as-found",
+  "category": "api-contract",
+  "trigger": "Search helper wraps findIndex result of -1 in a non-null return object.",
+  "guard_missing": "Return null when findIndex returns -1 instead of returning an object with -1.",
+  "root_cause": "Search helper wraps findIndex result of -1 in a truthy object instead of returning null.",
+  "example": "return { idx: items.findIndex(fn), seg: i }; callers check if (res) and read items[res.idx].",
+  "fix_example": "if (findFrameIdx === -1) return null; return { frameIdx: findFrameIdx, segmentIdx };",
+  "trap": "Callers explicitly check res.idx < 0 before indexing into the array.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bytedance/xgplayer",
+    "pr_number": 1924,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bytedance/xgplayer/pull/1924#discussion_r3346357387 at packages/xgplayer-transmuxer/src/mp4/mp4-demuxer.js:371.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

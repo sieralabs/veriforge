@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-property-getter-invoked-twice-after-undefined",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "property-getter-invoked-twice-after-undefined",
+  "category": "api-contract",
+  "trigger": "Re-reading an object property after an undefined check instead of reusing the value",
+  "guard_missing": "Reuse the already-fetched property value once presence is confirmed",
+  "root_cause": "Re-reading a property after lookup returns undefined invokes a stateful getter twice with inconsistent results.",
+  "example": "Calling lookupProperty again after container.lookup invokes a stateful getter twice with different results",
+  "fix_example": "Return undefined or the cached result once presence is confirmed instead of calling lookupProperty again.",
+  "trap": "Property is a plain data property with no getter or side effects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2197,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2197#discussion_r4460407027 at lib/handlebars/runtime.js:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

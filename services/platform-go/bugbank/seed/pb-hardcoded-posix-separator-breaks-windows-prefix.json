@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-posix-separator-breaks-windows-prefix",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "hardcoded-posix-separator-breaks-windows-prefix",
+  "category": "api-contract",
+  "trigger": "A path prefix check appends a forward slash when matching root against file paths.",
+  "guard_missing": "Platform path separators are not normalized or checked alongside forward slashes.",
+  "root_cause": "Prefix check hardcodes '/' separator, failing to match and strip Windows backslash-separated root paths.",
+  "example": "Checking root + \"/\" on Windows fails to strip a backslash-separated root prefix.",
+  "fix_example": "const sep = root.endsWith('/') || root.endsWith('\\\\') ? '' : path.sep; if (name.startsWith(root + sep)) { ... }",
+  "trap": "Paths already normalized to POSIX forward slashes before the prefix check.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2188,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2188#discussion_r4233763127 at lib/precompiler.js:133.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

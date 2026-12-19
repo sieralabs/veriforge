@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-prototype-chain-walk-without-cycle-guard",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "prototype-chain-walk-without-cycle-guard",
+  "category": "api-contract",
+  "trigger": "Walking Object.getPrototypeOf in a while loop without tracking visited objects",
+  "guard_missing": "Track visited prototypes in a Set and break on cycle",
+  "root_cause": "Walking Object.getPrototypeOf in a loop without cycle tracking hangs forever on a Proxy returning itself.",
+  "example": "A Proxy whose getPrototypeOf trap returns itself causes an infinite loop on property lookup",
+  "fix_example": "Track visited prototypes in a Set and break the loop if proto was already seen.",
+  "trap": "Target objects are plain or frozen without custom Proxy traps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2195#discussion_r4460429977 at lib/handlebars/runtime.js:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

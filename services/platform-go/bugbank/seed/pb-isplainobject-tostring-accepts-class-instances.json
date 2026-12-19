@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-isplainobject-tostring-accepts-class-instances",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "isplainobject-tostring-accepts-class-instances",
+  "category": "api-contract",
+  "trigger": "isPlainObject checks toString === '[object Object]' instead of prototype chain.",
+  "guard_missing": "Verify Object.getPrototypeOf(obj) is Object.prototype or null.",
+  "root_cause": "Object.prototype.toString returns \"[object Object]\" for custom class instances, breaking contract.",
+  "example": "A plain-object helper using toString returns true for custom class instances.",
+  "fix_example": "Check const p = Object.getPrototypeOf(obj); return p === Object.prototype || p === null.",
+  "trap": "Not a bug when custom Symbol.toStringTag or class instances are accepted.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "i18next/react-i18next",
+    "pr_number": 1924,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/i18next/react-i18next/pull/1924#discussion_r3270750177 at src/utils.js:102.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

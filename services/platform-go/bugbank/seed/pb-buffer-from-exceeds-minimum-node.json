@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffer-from-exceeds-minimum-node",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "buffer-from-exceeds-minimum-node",
+  "category": "api-contract",
+  "trigger": "Code checks typeof Buffer !== 'undefined' and calls Buffer.from on older Node.",
+  "guard_missing": "Feature-detect typeof Buffer.from === 'function' and fall back to Buffer constructor.",
+  "root_cause": "Calling Buffer.from after only checking Buffer existence throws TypeError on older Node versions.",
+  "example": "Library supporting Node 0.10 checks Buffer existence then calls Buffer.from, throwing TypeError.",
+  "fix_example": "typeof Buffer.from === 'function' ? Buffer.from(str, 'base64') : new Buffer(str, 'base64')",
+  "trap": "Package engines field requires Node 4.5 or newer where Buffer.from exists.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "validatorjs/validator.js",
+    "pr_number": 2689,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/validatorjs/validator.js/pull/2689#discussion_r3004841141 at src/lib/isJWT.js:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

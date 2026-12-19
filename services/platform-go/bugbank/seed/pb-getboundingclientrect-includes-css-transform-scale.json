@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-getboundingclientrect-includes-css-transform-scale",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "getboundingclientrect-includes-css-transform-scale",
+  "category": "ui-state",
+  "trigger": "Layout size mixes getBoundingClientRect with untransformed CSS box dimensions.",
+  "guard_missing": "Use layout dimension APIs or divide by CSS transform scale.",
+  "root_cause": "getBoundingClientRect includes CSS transform scale, mismatching untransformed padding and border.",
+  "example": "Subtracting CSS padding from scaled getBoundingClientRect width yields distorted dimensions.",
+  "fix_example": "Use untransformed layout dimension APIs or divide getBoundingClientRect by scale factor.",
+  "trap": "Not a bug when post-transform visual bounding box is needed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "jquery/jquery-ui",
+    "pr_number": 2281,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mgol (NOASSERTION); verbatim comment not stored. Source: https://github.com/jquery/jquery-ui/pull/2281#discussion_r1729541033 at ui/widgets/resizable.js:698.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

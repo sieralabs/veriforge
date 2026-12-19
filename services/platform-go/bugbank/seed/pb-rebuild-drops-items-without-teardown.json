@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rebuild-drops-items-without-teardown",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "rebuild-drops-items-without-teardown",
+  "category": "resource-lifecycle",
+  "trigger": "Rebuilding a collection replaces the array and drops removed items without calling their destroy hook.",
+  "guard_missing": "Invoke item teardown on removed entries before discarding them during collection rebuild.",
+  "root_cause": "Replacing the metadata array drops removed items without invoking their teardown hook, leaking listeners.",
+  "example": "Rebuilding metadata array after dataset removal leaves old controllers subscribed to data arrays.",
+  "fix_example": "removedItems.forEach(item => item.destroy()); collection = nextItems;",
+  "trap": "Not a bug when removed items hold no listeners, timers, or external subscriptions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chartjs/Chart.js",
+    "pr_number": 11836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kurkle (MIT); verbatim comment not stored. Source: https://github.com/chartjs/Chart.js/pull/11836#discussion_r4698551275 at src/core/core.controller.js:422.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

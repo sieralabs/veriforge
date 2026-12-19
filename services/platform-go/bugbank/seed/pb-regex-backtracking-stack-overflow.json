@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-backtracking-stack-overflow",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "regex-backtracking-stack-overflow",
+  "category": "security",
+  "trigger": "Alternation inside a repeated group runs on long untrusted strings in V8",
+  "guard_missing": "Use an atomic pattern, bounded length check, or iterative parser instead",
+  "root_cause": "Repeated alternation inside a regex group accumulates V8 backtracking frames proportional to input length, overflowing stack.",
+  "example": "A JSON string tokenizer regex with (?:\\\\[\\s\\S]|[^\"\\\\])* overflows V8 stack on megabyte inputs",
+  "fix_example": "Replace the backtracking regex with an iterative scanner or bounded-length check before matching.",
+  "trap": "When input strings are strictly bounded to short lengths before matching.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "huggingface/transformers.js",
+    "pr_number": 2008,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by xenova (Apache-2.0); verbatim comment not stored. Source: https://github.com/huggingface/transformers.js/pull/2008#discussion_r4923773743 at packages/transformers/src/utils/chat_parsing/content_parsers.js:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-return-orphans-promise-rejection",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "early-return-orphans-promise-rejection",
+  "category": "error-handling",
+  "trigger": "Calling an async operation and returning early on an in-flight guard drops its rejection handler.",
+  "guard_missing": "No catch handler is attached to the returned promise before the early return.",
+  "root_cause": "Returning early before attaching .catch leaves overlapping promise calls with unhandled rejections.",
+  "example": "Function calls context.resume(), then returns early if already resuming, leaving rejections unhandled.",
+  "fix_example": "Attach a rejection handler to every promise while deduplicating only the success callback.",
+  "trap": "Not a bug when the called function never rejects or attaches a global handler.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/engine",
+    "pr_number": 10277,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/engine/pull/10277#discussion_r4869962464 at src/platform/sound/manager.js:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

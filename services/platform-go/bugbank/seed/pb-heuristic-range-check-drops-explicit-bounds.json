@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-heuristic-range-check-drops-explicit-bounds",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "heuristic-range-check-drops-explicit-bounds",
+  "category": "ui-state",
+  "trigger": "Using a range heuristic to skip synthetic padding also discards explicit user-configured bounds.",
+  "guard_missing": "Track whether bounds were auto-expanded instead of inferring it from data extent comparisons.",
+  "root_cause": "Inferring synthetic padding from data extent comparisons also discards explicit user-configured bounds inside the range.",
+  "example": "Skipping boundary ticks outside data timestamps drops user-specified min and max inside a cropped window.",
+  "fix_example": "if (!hasExplicitMin && min < timestamps[0] - 1) { ... }",
+  "trap": "Not a bug when explicit user bounds are already excluded before range filtering.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chartjs/Chart.js",
+    "pr_number": 12406,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TARUNTEjjjj (MIT); verbatim comment not stored. Source: https://github.com/chartjs/Chart.js/pull/12406#discussion_r4604533394 at src/scales/scale.timeseries.js:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

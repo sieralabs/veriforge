@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sparse-array-holes-break-find-callback",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "sparse-array-holes-break-find-callback",
+  "category": "data-integrity",
+  "trigger": "Writing at arbitrary array indices creates undefined holes that crash callbacks accessing element properties.",
+  "guard_missing": "Guard array callbacks against undefined slots or avoid sparse index assignment.",
+  "root_cause": "Sparse index assignment leaves undefined array holes that crash find callbacks dereferencing element properties.",
+  "example": "Assigning metadata at index two on an empty array causes find callbacks to dereference undefined.",
+  "fix_example": "array.find(item => item && item.prop === target);",
+  "trap": "Not a bug when the array is always populated densely from zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chartjs/Chart.js",
+    "pr_number": 11836,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kurkle (MIT); verbatim comment not stored. Source: https://github.com/chartjs/Chart.js/pull/11836#discussion_r4698551256 at src/core/core.controller.js:427.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

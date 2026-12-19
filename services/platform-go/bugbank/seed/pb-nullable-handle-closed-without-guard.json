@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nullable-handle-closed-without-guard",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "nullable-handle-closed-without-guard",
+  "category": "resource-lifecycle",
+  "trigger": "Cleanup method calls close on an optional handle that may be null or undefined.",
+  "guard_missing": "Nullish check on the handle before calling its cleanup method.",
+  "root_cause": "Cleanup method guards page listener removal but calls close on nullable browser handle without null check.",
+  "example": "Checking if (this.page) before cleanup, then calling await this.browser.close() without checking if (this.browser).",
+  "fix_example": "Guard the handle with a truthy check before calling its async close method.",
+  "trap": "The handle is always initialized before cleanup can ever be invoked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wwebjs/whatsapp-web.js",
+    "pr_number": 5195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/wwebjs/whatsapp-web.js/pull/5195#discussion_r2615743941 at src/Client.js:855.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

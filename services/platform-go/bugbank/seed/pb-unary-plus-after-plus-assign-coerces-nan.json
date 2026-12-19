@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-unary-plus-after-plus-assign-coerces-nan",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "unary-plus-after-plus-assign-coerces-nan",
+  "category": "data-integrity",
+  "trigger": "writing += + before a string literal coerces the string to NaN",
+  "guard_missing": "using += without a trailing unary plus operator when concatenating strings",
+  "root_cause": "Unary plus after += coerces the string literal to NaN before concatenating it to the label.",
+  "example": "Appending a suffix with += + \" (default)\" evaluates +\" (default)\" as NaN and corrupts the label.",
+  "fix_example": "label += ' (' + translate('Default location') + ')';",
+  "trap": "The right-hand operand is a numeric value intentionally coerced with unary plus.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "grocy/grocy",
+    "pr_number": 1863,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by berrnd (MIT); verbatim comment not stored. Source: https://github.com/grocy/grocy/pull/1863#discussion_r851982666 at public/viewjs/consume.js:393.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

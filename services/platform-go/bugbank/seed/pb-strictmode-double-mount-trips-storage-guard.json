@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strictmode-double-mount-trips-storage-guard",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "strictmode-double-mount-trips-storage-guard",
+  "category": "ui-state",
+  "trigger": "useEffect writes and reads sessionStorage on mount under StrictMode double invocation.",
+  "guard_missing": "Use component useRef guard so second StrictMode pass skips storage read.",
+  "root_cause": "StrictMode double-invokes useEffect on mount, so second pass reads first timestamp.",
+  "example": "Auth effect writes sessionStorage timestamp; StrictMode remount reads it and aborts redirect.",
+  "fix_example": "Guard effect with useRef(false) so StrictMode remount returns before checking sessionStorage.",
+  "trap": "Not a bug when StrictMode is off or ref guard precedes storage.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gethomepage/homepage",
+    "pr_number": 7096,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gethomepage/homepage/pull/7096#discussion_r3940130210 at src/pages/auth/signin.jsx:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

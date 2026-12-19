@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-value-placeholder-used-for-identifier",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "sql-value-placeholder-used-for-identifier",
+  "category": "api-contract",
+  "trigger": "Table or column names are passed to a SQL value placeholder helper in DDL statements.",
+  "guard_missing": "Use an identifier-quoting helper or validated raw identifier instead of value parameterization.",
+  "root_cause": "Passing table or column names to a SQL value helper quotes them as string literals in DDL.",
+  "example": "Passing table name to sql(tbl) quotes it as a string literal, causing a SQL syntax error.",
+  "fix_example": "await db`alter table ${sql.ident(tbl)} alter column ${sql.ident(col)} type bigint`;",
+  "trap": "SQL helper specifically supports identifier quoting when given a string",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tiagozip/cap",
+    "pr_number": 138,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/tiagozip/cap/pull/138#discussion_r2528210833 at standalone/src/db.js:23.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

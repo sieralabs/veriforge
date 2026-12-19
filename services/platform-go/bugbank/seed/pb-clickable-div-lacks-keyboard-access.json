@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clickable-div-lacks-keyboard-access",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "clickable-div-lacks-keyboard-access",
+  "category": "ui-state",
+  "trigger": "A non-interactive div has an onClick handler without keyboard support.",
+  "guard_missing": "Missing semantic button/anchor element or keyboard event and tabIndex attributes.",
+  "root_cause": "A div with onClick lacks role, tabIndex, and keyboard handlers, blocking keyboard activation.",
+  "example": "<div onClick={handleClick}>Click</div> blocks keyboard users from activating it.",
+  "fix_example": "<button type=\"button\" onClick={handleClick}>Click</button>",
+  "trap": "Not a bug when a child button or link handles the interaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "drawdb-io/drawdb",
+    "pr_number": 824,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/drawdb-io/drawdb/pull/824#discussion_r2590145601 at src/pages/LandingPage.jsx:172.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dom-rel-equality-misses-token-list",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "dom-rel-equality-misses-token-list",
+  "category": "api-contract",
+  "trigger": "Code checks link.getAttribute(\"rel\") === \"stylesheet\" on an HTML link element",
+  "guard_missing": "Use link.relList.contains(\"stylesheet\") to match space-separated rel tokens",
+  "root_cause": "Strict equality on the raw rel attribute misses space-separated token lists like \"alternate stylesheet\".",
+  "example": "A link with rel=\"alternate stylesheet\" fails strict equality against \"stylesheet\"",
+  "fix_example": "element.localName === \"link\" && element.relList.contains(\"stylesheet\")",
+  "trap": "Not a bug when only an exact single-token rel value is valid",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hotwired/turbo",
+    "pr_number": 1501,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by packagethief (MIT); verbatim comment not stored. Source: https://github.com/hotwired/turbo/pull/1501#discussion_r2788657316 at src/core/drive/page_renderer.js:183.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

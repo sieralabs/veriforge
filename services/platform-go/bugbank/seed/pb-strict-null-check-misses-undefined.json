@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-strict-null-check-misses-undefined",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "strict-null-check-misses-undefined",
+  "category": "api-contract",
+  "trigger": "Strict !== null check passes undefined into String(), producing \"undefined\" instead of default.",
+  "guard_missing": "Check != null or !== undefined && !== null while preserving falsy 0.",
+  "root_cause": "Strict !== null check passes undefined into String(), producing \"undefined\" instead of the default value.",
+  "example": "val !== null ? String(val) : \"-1\" evaluates to \"undefined\" when val is undefined.",
+  "fix_example": "const teamValue = val != null ? String(val) : '-1';",
+  "trap": "The value is guaranteed to be either null or a defined primitive, never undefined.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cryptpad/cryptpad",
+    "pr_number": 2349,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yflory (AGPL-3.0); verbatim comment not stored. Source: https://github.com/cryptpad/cryptpad/pull/2349#discussion_r3979745520 at www/common/common-ui-elements.js:2819.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

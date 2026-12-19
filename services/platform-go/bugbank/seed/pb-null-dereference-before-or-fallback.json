@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-dereference-before-or-fallback",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "null-dereference-before-or-fallback",
+  "category": "error-handling",
+  "trigger": "property accessed on nullable expression before logical OR fallback throws TypeError on null",
+  "guard_missing": "guard expression for null or undefined before accessing nested property",
+  "root_cause": "Accessing a property on a nullable expression before logical OR fallback throws TypeError on null.",
+  "example": "obj[key].prop || obj[key] throws TypeError when obj[key] is null",
+  "fix_example": "Use optional chaining (?.) or guard for null before accessing the nested property.",
+  "trap": "When obj[key] is guaranteed non-null by prior validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OnsenUI/OnsenUI",
+    "pr_number": 1784,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by asial-matagawa (unknown); verbatim comment not stored. Source: https://github.com/OnsenUI/OnsenUI/pull/1784#discussion_r96618531 at bindings/vue/src/internal/optionsObjectHelper.js:None.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

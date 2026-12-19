@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lowercasing-nodename-destroys-svg-camelcase",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "lowercasing-nodename-destroys-svg-camelcase",
+  "category": "api-contract",
+  "trigger": "Calling toLowerCase() on node.nodeName before capitalize() or PascalCase comparison",
+  "guard_missing": "Preserve original nodeName casing for case-sensitive SVG or XML elements",
+  "root_cause": "Lowercasing nodeName before capitalize() turns camelCase SVG names like linearGradient into Lineargradient, breaking comparisons.",
+  "example": "let name = capitalize(node.nodeName.toLowerCase()); if (name === \"LinearGradient\")",
+  "fix_example": "Capitalize node.nodeName directly without calling toLowerCase() first.",
+  "trap": "HTML elements where nodeName is already uppercase and case-insensitive",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "svgdotjs/svg.js",
+    "pr_number": 1227,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Fuzzyma (NOASSERTION); verbatim comment not stored. Source: https://github.com/svgdotjs/svg.js/pull/1227#discussion_r737162071 at src/utils/adopter.js:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

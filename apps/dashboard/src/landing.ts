@@ -759,9 +759,9 @@ export const VERIFIED_PROOF_METRICS: readonly ProofMetric[] = [
     detail: 'Grows from real team misses',
   },
   {
-    value: '4 Core',
+    value: '5 Core',
     label: 'Languages Supported',
-    detail: 'Go, TypeScript, Python, Rust',
+    detail: 'Go, TypeScript, JavaScript, Python, Rust',
   },
   {
     value: 'Open Source',

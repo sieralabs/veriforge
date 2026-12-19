@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-memo-dependency-array-omits-captured-prop",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "memo-dependency-array-omits-captured-prop",
+  "category": "ui-state",
+  "trigger": "A memoized callback or VDOM node captures props omitted from its dependency array",
+  "guard_missing": "All captured variables and props are not listed in the memo dependency array",
+  "root_cause": "The memo dependency array omits captured props id and actions, returning stale click handlers.",
+  "example": "A row memo depends only on label while click handlers inside capture id and actions",
+  "fix_example": "hook_memo(() => [...], [label, id, actions])",
+  "trap": "When captured values are static module constants or guaranteed never to change",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "krausest/js-framework-benchmark",
+    "pr_number": 2046,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/krausest/js-framework-benchmark/pull/2046#discussion_r3540307141 at frameworks/keyed/lui/src/app.js:175.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

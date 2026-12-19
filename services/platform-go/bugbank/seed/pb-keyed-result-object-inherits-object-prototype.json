@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-keyed-result-object-inherits-object-prototype",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "keyed-result-object-inherits-object-prototype",
+  "category": "api-contract",
+  "trigger": "Constructing a dynamic keyed result object with {} instead of Object.create(null)",
+  "guard_missing": "Use Object.create(null) so keyed results have no inherited prototype properties",
+  "root_cause": "Using {} instead of Object.create(null) makes the keyed result inherit Object.prototype properties.",
+  "example": "Returning {} for a keyed map exposes Object.prototype keys like toString and constructor",
+  "fix_example": "Initialize the accumulator with Object.create(null) instead of {}.",
+  "trap": "When callers expect standard Object.prototype methods on the returned object",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "meta/hermes",
+    "pr_number": 2172,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lavenzg (MIT); verbatim comment not stored. Source: https://github.com/meta/hermes/pull/2172#discussion_r4009776610 at lib/InternalJavaScript/01-Promise.js:149.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

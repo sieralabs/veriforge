@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-bitwise-shift-overflows-32bit-signed-int",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "bitwise-shift-overflows-32bit-signed-int",
+  "category": "api-contract",
+  "trigger": "Using JavaScript bitwise shift or OR to compute array indices when bit >= 31",
+  "guard_missing": "Use arithmetic exponentiation or BigInt instead of 32-bit signed bitwise operators",
+  "root_cause": "Bitwise shift and OR coerce to signed 32-bit integers, overflowing to negative indices when bit >= 31.",
+  "example": "const candidate = position | (1 << bit); // overflows to negative when bit === 31",
+  "fix_example": "const candidate = position + 2 ** bit;",
+  "trap": "Not a bug when the array length or bit index is guaranteed below 2^31.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "TheAlgorithms/JavaScript",
+    "pr_number": 1894,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/TheAlgorithms/JavaScript/pull/1894#discussion_r3071925815 at Search/MetaBinarySearch.js:19.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

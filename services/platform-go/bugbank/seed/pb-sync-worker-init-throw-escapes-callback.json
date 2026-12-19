@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sync-worker-init-throw-escapes-callback",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "sync-worker-init-throw-escapes-callback",
+  "category": "error-handling",
+  "trigger": "new Worker() runs inside an async success callback without try-catch forwarding to the error callback.",
+  "guard_missing": "No try-catch around worker construction to invoke the queue failure callback on throw.",
+  "root_cause": "new Worker() throws synchronously inside an async callback without try-catch, bypassing the error callback and hanging.",
+  "example": "CSP blocks blob URLs, so new Worker() throws synchronously and leaves callers hanging.",
+  "fix_example": "try { const w = new Worker(url); } catch (err) { failQueue(err); }",
+  "trap": "Not a bug when worker construction is already wrapped in a promise-returning try block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "playcanvas/engine",
+    "pr_number": 10304,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mvaligursky (MIT); verbatim comment not stored. Source: https://github.com/playcanvas/engine/pull/10304#discussion_r4889409743 at src/framework/parsers/draco-decoder.js:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

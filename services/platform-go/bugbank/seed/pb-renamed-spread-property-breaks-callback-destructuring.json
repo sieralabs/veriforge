@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-renamed-spread-property-breaks-callback-destructuring",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "renamed-spread-property-breaks-callback-destructuring",
+  "category": "api-contract",
+  "trigger": "Renaming a property on an object spread into callbacks breaks callers destructuring the old key.",
+  "guard_missing": "No deprecated alias property preserved on the spread object for backward compatibility.",
+  "root_cause": "Renaming a spread object key removes the old property from external callback destructuring.",
+  "example": "Renaming dir to direction in globalData causes skeleton({ dir }) to receive undefined.",
+  "fix_example": "Keep the legacy key as an alias alongside the renamed property in the spread object.",
+  "trap": "Not a bug if all consumers are internal and updated in the same change.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mjmlio/mjml",
+    "pr_number": 3165,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/mjmlio/mjml/pull/3165#discussion_r4680692500 at packages/mjml-core/src/index.js:656.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

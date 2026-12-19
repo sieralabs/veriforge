@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-check-treats-empty-as-miss",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "truthy-check-treats-empty-as-miss",
+  "category": "data-integrity",
+  "trigger": "Cache hit logic checks truthiness of a string field instead of checking for nullish.",
+  "guard_missing": "Check fields.config != null instead of truthiness when deciding whether to cache.",
+  "root_cause": "Truthiness check if (fields.config) treats an empty string as a cache miss instead of checking nullishness.",
+  "example": "A valid record with an empty-string config is treated as a cache miss on every lookup.",
+  "fix_example": "if (fields.config !== null) cache.set(key, { fields, ts: Date.now() });",
+  "trap": "Empty string is genuinely invalid and should never be cached",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tiagozip/cap",
+    "pr_number": 314,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/tiagozip/cap/pull/314#discussion_r4065466721 at standalone/src/cap.js:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-dynamic-import-destructured-without-await",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "dynamic-import-destructured-without-await",
+  "category": "api-contract",
+  "trigger": "Destructuring the result of dynamic import() synchronously without await",
+  "guard_missing": "Await import() in an async function or use synchronous require()",
+  "root_cause": "Destructuring import() synchronously without await reads from a Promise, leaving inspect undefined and throwing.",
+  "example": "const { inspect } = import(\"util\") yields undefined because import() returns a Promise",
+  "fix_example": "Use conditional synchronous require('util') in Node or await import('util') inside an async function.",
+  "trap": "The surrounding function is async and awaits the import() expression.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "handlebars-lang/handlebars.js",
+    "pr_number": 2087,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/handlebars-lang/handlebars.js/pull/2087#discussion_r3015600222 at lib/handlebars/logger.js:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript",
+      "js-runtime-spec"
+    ]
+  }
+}

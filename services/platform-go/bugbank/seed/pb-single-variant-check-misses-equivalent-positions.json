@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-variant-check-misses-equivalent-positions",
+  "bank": "production",
+  "language": "JavaScript",
+  "class": "single-variant-check-misses-equivalent-positions",
+  "category": "ui-state",
+  "trigger": "Checking only one enum literal omits other positions that share the same orientation behavior.",
+  "guard_missing": "Match all non-default positions on that axis instead of checking a single literal.",
+  "root_cause": "Checking only one literal position omits other vertical positions that share the same rotation.",
+  "example": "Reversing title alignment only for right position breaks center or object-positioned vertical axes.",
+  "fix_example": "if (!isHorizontal && position !== 'left') { ret = reverseAlign(ret); }",
+  "trap": "Not a bug when only the checked position value is supported.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "chartjs/Chart.js",
+    "pr_number": 12244,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/chartjs/Chart.js/pull/12244#discussion_r3125605349 at src/core/core.scale.js:127.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "javascript"
+    ]
+  }
+}
