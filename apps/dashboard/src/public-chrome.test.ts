@@ -570,8 +570,8 @@ describe('public-chrome announcement bar and polished sticky navbar', () => {
   })
 
   it('keeps announcement fallback count-free; banner numbers come only from bank-stats API totals', () => {
-    expect(ANNOUNCEMENT_BAR.body).toContain('Curated Bug Pattern Bank + Security Pattern Bank patterns')
-    expect(ANNOUNCEMENT_BAR.fullText).toContain('Curated Bug Pattern Bank + Security Pattern Bank patterns')
+    expect(ANNOUNCEMENT_BAR.body).toContain('Curated Bug Patterns Bank + Security Patterns Bank')
+    expect(ANNOUNCEMENT_BAR.fullText).toContain('Curated Bug Patterns Bank + Security Patterns Bank')
     expect(ANNOUNCEMENT_BAR.body).not.toMatch(/\d/)
     expect(ANNOUNCEMENT_BAR.fullText).not.toMatch(/\d/)
     expect(ANNOUNCEMENT_BAR.fullText).not.toContain('4,730')

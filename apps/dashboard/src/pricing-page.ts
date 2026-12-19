@@ -23,7 +23,7 @@ export type PricingTier = Readonly<{
 
 export const PRICING_HERO_GUARANTEES: readonly string[] = [
   'Verified code citations',
-  'Bug Pattern Bank + Security Pattern Bank hints',
+  'Bug Patterns Bank + Security Patterns Bank hints',
   'Isolated per-user dashboard',
   'No credit card for Free',
 ] as const
@@ -55,7 +55,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `${PRICING_FACTS.reviewsPerHourPerIp} requests / hour / IP across public PR reviews and workspace runs`,
       `Up to ${PRICING_FACTS.maxFiles} files and ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} characters per review`,
       `Automatic chunking into up to ${PRICING_FACTS.maxChunks} chunks (${PRICING_FACTS.maxChunkCharacters.toLocaleString('en-US')} chars/chunk)`,
-      '50 reviews / month with Bug Pattern Bank hints',
+      '50 reviews / month with Bug Patterns Bank hints',
       '100% citation-verified findings and explicit coverage reporting',
       'Browser-local OSV.dev dependency audit + 9 static runtime security rules',
       'Local CLI, TypeScript SDK, and MCP server access',
@@ -80,7 +80,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
       `Automatic GitHub App reviews on private repos (${PRICING_FACTS.githubAppReviewsPerHour} reviews / hr / installation)`,
       'Managed LLM inference with priority review queue (4 workers, depth 32)',
       `E2B Cloud Sandbox execution for Coding Agent turns (${PRICING_FACTS.sandboxTimeoutSeconds}s isolated runs)`,
-      '200 reviews / month with full Security Pattern Bank hints',
+      '200 reviews / month with full Security Patterns Bank hints',
       'Review outcome history + priority queue',
       'Private repo protection: omits public review links & skips public comparators',
       'Live usage meters, spend alerts & Personal API Keys (/settings/billing)',

@@ -1100,7 +1100,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
     unit: '· 50 reviews / month',
     summary: 'For open-source maintainers and public pull requests.',
     bullets: [
-      '50 reviews / month with Bug Pattern Bank hints',
+      '50 reviews / month with Bug Patterns Bank hints',
       '100% citation-verified alerts & browser security checks',
       'Local CLI, MCP server & Open REST API access',
       'Up to 50 files & 2M characters per pull request',
@@ -1119,7 +1119,7 @@ export const LANDING_PRICING_TIERS: readonly LandingPricingTier[] = [
       'Automatic GitHub App reviews on private repositories',
       'Managed LLM inference with priority review queue',
       'E2B Cloud Sandbox execution for Coding Agent turns',
-      '200 reviews / month, full Security Pattern Bank hints, outcome history',
+      '200 reviews / month, full Security Patterns Bank hints, outcome history',
     ],
     ctaLabel: 'Join Pro Waitlist →',
     ctaHref: '/signup?plan=pro',
@@ -1476,7 +1476,7 @@ function buildHero(signal: AbortSignal, onNavigate?: (path: string) => void): HT
   footerDot.setAttribute('aria-hidden', 'true')
   cardFooter.append(
     footerDot,
-    document.createTextNode('Automatically checked on GitHub · Powered by the curated Bug Pattern Bank'),
+    document.createTextNode('Automatically checked on GitHub · Powered by the curated Bug Patterns Bank'),
   )
 
   previewCard.append(topbar, statsStrip, alertsWrap, cardFooter)
@@ -1538,7 +1538,7 @@ function buildProofBand(signal: AbortSignal): HTMLElement {
 }
 
 
-/* ---------- Section 2b: Live Bank Stats (Bug Pattern Bank + Security Pattern Bank) ---------- */
+/* ---------- Section 2b: Live Bank Stats (Bug Patterns Bank + Security Patterns Bank) ---------- */
 // Aggregate counts only, served by /v1/open/bank-stats. The security bank
 // lives in a private repository; only its signed aggregate snapshot reaches
 // the platform, so pattern contents are never published here.
@@ -1576,17 +1576,17 @@ function bankStatCard(title: string, fallbackTotal: string): {
 
 function buildBankStatsSection(signal: AbortSignal): HTMLElement {
   const section = el('section', undefined, 'vf-bank-stats')
-  section.setAttribute('aria-label', 'Bug Pattern Bank and Security Pattern Bank statistics')
+  section.setAttribute('aria-label', 'Bug Patterns Bank and Security Patterns Bank statistics')
   const container = el('div', undefined, 'vf-landing-container')
   const heading = el('h2', 'Two banks. Real bugs, real security patterns.', 'vf-bank-stats-heading')
   const sub = el(
     'p',
-    'Veriforge reviews before you open a PR, backed by a curated Bug Pattern Bank and a separate Security Pattern Bank. Aggregate counts only — pattern contents stay private.',
+    'Veriforge reviews before you open a PR, backed by a curated Bug Patterns Bank and a separate Security Patterns Bank. Aggregate counts only — pattern contents stay private.',
     'vf-bank-stats-sub',
   )
   const grid = el('div', undefined, 'vf-bank-stats-grid')
-  const bug = bankStatCard('SELF-LEARNING BUG PATTERN BANK', 'Curated bug patterns')
-  const sec = bankStatCard('SECURITY PATTERN BANK', 'Curated security patterns')
+  const bug = bankStatCard('SELF-LEARNING BUG PATTERNS BANK', 'Curated bug patterns')
+  const sec = bankStatCard('SECURITY PATTERNS BANK', 'Curated security patterns')
   grid.append(bug.card, sec.card)
   container.append(heading, sub, grid)
   section.append(container)
@@ -1596,7 +1596,7 @@ function buildBankStatsSection(signal: AbortSignal): HTMLElement {
     sec.fill(stats.security_bank)
     const secInBug = stats.bug_bank.by_category.security ?? 0
     if (secInBug > 0) {
-      sub.textContent += ` The Bug Pattern Bank itself includes ${formatBankCount(secInBug)} security-category patterns from PR reviews; the Security Pattern Bank is the separate dedicated security pattern bank, deduped against Bug Pattern Bank classes so a pattern class is not counted twice.`
+      sub.textContent += ` The Bug Patterns Bank itself includes ${formatBankCount(secInBug)} security-category entries from PR reviews; the Security Patterns Bank is separate and deduped against Bug Patterns Bank classes, so nothing is counted twice.`
     }
   })
   return section

@@ -2145,7 +2145,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
 
   const methodNote = el(
     'p',
-    'Offline provenance metadata (original PR numbers, repositories, and reviewer identities) is stripped before injecting Bug Bank patterns into the model prompt; held-out evaluation PRs (#51–#53) are strictly excluded.',
+    'Offline provenance metadata (original PR numbers, repositories, and reviewer identities) is stripped before injecting Bug Patterns Bank entries into the model prompt; held-out evaluation PRs (#51–#53) are strictly excluded.',
     'vf-docs-footnote',
   )
   s03.append(methodGrid, evalCallout, evalLinkRow, methodNote)

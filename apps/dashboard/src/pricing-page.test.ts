@@ -70,7 +70,7 @@ describe('pricing-page data and commercial tier guarantees', () => {
     expect(pricingSource).not.toContain('Early Access')
     expect(pricingSource).not.toContain('7093+')
     expect(pricingSource).not.toContain('4,730')
-    expect(pricingSource).toContain('Security Pattern Bank')
+    expect(pricingSource).toContain('Security Patterns Bank')
     expect(pricingSource).not.toContain('Instant checkout')
 
     // Explicit Available now billing status on every tier
@@ -85,7 +85,7 @@ describe('pricing-page data and commercial tier guarantees', () => {
     )
     expect(PRICING_HERO_GUARANTEES).toEqual([
       'Verified code citations',
-      'Bug Pattern Bank + Security Pattern Bank hints',
+      'Bug Patterns Bank + Security Patterns Bank hints',
       'Isolated per-user dashboard',
       'No credit card for Free',
     ])
@@ -258,7 +258,7 @@ describe('pricing-page data and commercial tier guarantees', () => {
         .map((n) => n.textContent)
         .join(' ')
       expect(includedText).toContain('Included in every plan')
-      expect(includedText).toContain('Bug Pattern Bank + Security Pattern Bank hints')
+      expect(includedText).toContain('Bug Patterns Bank + Security Patterns Bank hints')
 
       const proAvailability = root.findAll((el) => el.dataset.pricingTierAvailability === 'pro')[0]!
       const teamAvailability = root.findAll(

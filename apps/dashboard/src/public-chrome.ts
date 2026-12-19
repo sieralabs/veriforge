@@ -35,10 +35,10 @@ export const ANNOUNCEMENT_STORAGE_KEY = 'veriforge.announcement.bugbank108.dismi
 // embedding index count, so the banner can never disagree with the API.
 export const ANNOUNCEMENT_BAR = {
   prefix: 'New:',
-  body: 'Curated Bug Pattern Bank + Security Pattern Bank patterns + citation-verified PR reviews — ',
+  body: 'Curated Bug Patterns Bank + Security Patterns Bank + citation-verified reviews — ',
   cta: 'Start reviewing free →',
   fullText:
-    'New: Curated Bug Pattern Bank + Security Pattern Bank patterns + citation-verified PR reviews — Start reviewing free →',
+    'New: Curated Bug Patterns Bank + Security Patterns Bank + citation-verified reviews — Start reviewing free →',
   href: '/signup?next=/review',
 } as const
 
@@ -268,7 +268,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
       const sec = stats?.security_bank
       const bug = stats?.bug_bank
       if (!stats || !bug?.available || bug.total <= 0 || !sec?.available || sec.total <= 0) return
-      body.textContent = ` ${formatBankCount(stats.bug_bank.total)} curated Bug Pattern Bank patterns + ${formatBankCount(sec.total)} curated Security Pattern Bank patterns + citation-verified PR reviews — `
+      body.textContent = ` ${formatBankCount(stats.bug_bank.total)} Bug Patterns Bank + ${formatBankCount(sec.total)} Security Patterns Bank + citation-verified reviews — `
     })
     const cta = el('span', ANNOUNCEMENT_BAR.cta, 'vf-announcement-cta')
     link.append(dot, badge, body, cta)
