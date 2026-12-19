@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-comparison-pushdown-precedes-local-pattern-test",
+  "bank": "production",
+  "language": "Rust",
+  "class": "comparison-pushdown-precedes-local-pattern-test",
+  "category": "api-contract",
+  "trigger": "Omitting local variant test when variables bound elsewhere lets pushed-down division run first.",
+  "guard_missing": "Emit local variant test for positive-atom patterns before evaluating later comparisons.",
+  "root_cause": "as_pattern skips patterns with variables bound elsewhere, letting pushed-down comparisons run on failing rows.",
+  "example": "10 / x > 0 runs on (0, $Top()) and panics before cross-atom equality rejects it.",
+  "fix_example": "Emit local variant tests for fully bound positive-atom patterns before evaluating later comparisons.",
+  "trap": "Later comparisons cannot panic or fail on rows rejected by pattern.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flowlog-rs/flowlog",
+    "pr_number": 716,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flowlog-rs/flowlog/pull/716#discussion_r4976047292 at flowlog-parser/src/pipeline/assemble/substitute.rs:338.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-readiness-probe-dials-ephemeral-zero-port",
+  "bank": "production",
+  "language": "Go",
+  "class": "readiness-probe-dials-ephemeral-zero-port",
+  "category": "error-handling",
+  "trigger": "Server binds ephemeral port zero while readiness probe dials configured address.",
+  "guard_missing": "Update local dial target with bound listener address before readiness check.",
+  "root_cause": "StartAPI updates EffectiveBinding but leaves listenAddress as :0, causing WaitServerUp to panic.",
+  "example": "After binding 127.0.0.1:0, WaitServerUp still dials port zero and panics on startup.",
+  "fix_example": "Update listenAddress from l.Addr().String() before WaitServerUp so the probe dials the bound port.",
+  "trap": "Ephemeral port zero is disallowed or never passed to listener.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infinilabs/framework",
+    "pr_number": 436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/infinilabs/framework/pull/436#discussion_r4538578861 at core/api/api.go:226.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

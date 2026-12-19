@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-separator-breaks-key-compatibility",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unconditional-separator-breaks-key-compatibility",
+  "category": "data-integrity",
+  "trigger": "Key format adds separator unconditionally even when optional suffix is empty.",
+  "guard_missing": "Conditional check omitting separator when optional part is empty.",
+  "root_cause": "Unconditionally appending '?' to idempotency key breaks pre-deploy queryless key lookups, causing duplicate execution.",
+  "example": "Changing path:id to path?query:id breaks lookups for queryless pre-deploy keys.",
+  "fix_example": "Append '?' and canonical query only when query string is non-empty, preserving legacy queryless hashes.",
+  "trap": "Existing stored keys are migrated or invalidated on deploy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 180,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/180#discussion_r4473717775 at services/api/src/idempotency.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

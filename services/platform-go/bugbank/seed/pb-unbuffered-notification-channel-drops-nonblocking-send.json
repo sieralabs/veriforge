@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbuffered-notification-channel-drops-nonblocking-send",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbuffered-notification-channel-drops-nonblocking-send",
+  "category": "concurrency",
+  "trigger": "Waiter registers an unbuffered channel before select while a notifier uses nonblocking send.",
+  "guard_missing": "Use a buffered channel of size one or register only after ready.",
+  "root_cause": "Registering an unbuffered channel before entering select drops concurrent non-blocking sends during the gap.",
+  "example": "Goroutine creates an unbuffered channel, registers it, and misses a concurrent nonblocking broadcast.",
+  "fix_example": "Use a buffered channel of size one so a notification arriving before select is retained.",
+  "trap": "Waiter is already blocked in select or channel is buffered with capacity one.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "perk11/large-model-proxy",
+    "pr_number": 137,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/perk11/large-model-proxy/pull/137#discussion_r3662242311 at main.go:1004.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

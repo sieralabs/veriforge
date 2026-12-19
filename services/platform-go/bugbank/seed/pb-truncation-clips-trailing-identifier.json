@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncation-clips-trailing-identifier",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truncation-clips-trailing-identifier",
+  "category": "ui-state",
+  "trigger": "A name and trailing UUID share one fixed-width cell that truncates from the end",
+  "guard_missing": "The identifier is not placed in its own non-truncatable column",
+  "root_cause": "Combining name and trailing UUID in one fixed-width cell truncates from the end, clipping the UUID.",
+  "example": "A table cell combining account name and UUID truncates long names, cutting off the UUID",
+  "fix_example": "Place the identifier in its own non-truncatable column separate from the truncatable name column.",
+  "trap": "Truncation is applied only to display-only labels never copied as identifiers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "checkly/checkly-cli",
+    "pr_number": 1542,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sorccu (Apache-2.0); verbatim comment not stored. Source: https://github.com/checkly/checkly-cli/pull/1542#discussion_r4272138330 at packages/cli/src/formatters/usage.ts:237.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

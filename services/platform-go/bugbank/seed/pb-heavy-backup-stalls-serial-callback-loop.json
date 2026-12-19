@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-heavy-backup-stalls-serial-callback-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "heavy-backup-stalls-serial-callback-loop",
+  "category": "concurrency",
+  "trigger": "Heavy database vacuum and compression runs synchronously on shared serial callback loop.",
+  "guard_missing": "Dispatch long-running backup work to a dedicated non-overlapping worker with coordinated shutdown.",
+  "root_cause": "Synchronous heavy backup on a shared serial callback loop blocks all periodic callbacks.",
+  "example": "SQLite backup runs on RegisterBackgroundCallback, blocking config polling and other callbacks during I/O.",
+  "fix_example": "Dispatch backup work to a dedicated non-overlapping worker goroutine with coordinated shutdown.",
+  "trap": "Callback executor runs each registered task in its own goroutine.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infinilabs/framework",
+    "pr_number": 432,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/infinilabs/framework/pull/432#discussion_r4322399183 at modules/sqlite/module.go:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

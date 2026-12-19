@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-pep695-type-param-forward-reference",
+  "bank": "production",
+  "language": "Python",
+  "class": "pep695-type-param-forward-reference",
+  "category": "api-contract",
+  "trigger": "PEP 695 type parameter bound references another type parameter declared later in the list",
+  "guard_missing": "Declare the referenced type parameters before the bounded type parameter in the bracket list",
+  "root_cause": "PEP 695 type parameter MM references K and V in its bound before K and V are declared.",
+  "example": "Writing def fn[M: Mapping[K, V], K, V](...) references K and V before they are bound",
+  "fix_example": "Declare K and V before MM in the type parameter list: [K, V, MM: MutableMultiMapping[K, V]].",
+  "trap": "All type parameters in the bound are already declared earlier in the list",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gerlero/foamlib",
+    "pr_number": 849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gerlero/foamlib/pull/849#discussion_r3883962840 at src/foamlib/_files/_util.py:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

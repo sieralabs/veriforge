@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-container-cmd-baked-at-create",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "container-cmd-baked-at-create",
+  "category": "data-integrity",
+  "trigger": "Existing containers are restarted after an upgrade that updates the bootstrap command",
+  "guard_missing": "Container startup command is not versioned or updated on restart",
+  "root_cause": "Docker bakes the bootstrap command into container Cmd at creation, so waking pre-upgrade containers runs the stale script.",
+  "example": "Storing setup scripts in container Cmd at creation causes restarts to run stale scripts",
+  "fix_example": "Version the bootstrap script in a container label and recreate stopped containers with older versions on wake.",
+  "trap": "Containers are always recreated from scratch on every deploy",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 324,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/324#discussion_r4473782161 at services/api/src/workspaces/docker.ts:606.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

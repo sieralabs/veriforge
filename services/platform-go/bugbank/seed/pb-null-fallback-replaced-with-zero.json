@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-null-fallback-replaced-with-zero",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "null-fallback-replaced-with-zero",
+  "category": "ui-state",
+  "trigger": "Replacing a null fallback with zero when downstream checks distinguish null as absent.",
+  "guard_missing": "Explicit null sentinel or separate presence flag for missing numeric values.",
+  "root_cause": "Replacing `null` with `0` as the missing-value fallback defeats downstream `!== null` checks for absent data.",
+  "example": "Defaulting missing completion to 0 causes null checks to pass and renders 0% progress.",
+  "fix_example": "Preserve `null` as the absent-value sentinel or use an explicit presence flag before rendering progress.",
+  "trap": "Not a bug when zero and missing are semantically identical for all downstream consumers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/powerbi-visuals-gantt",
+    "pr_number": 545,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/microsoft/powerbi-visuals-gantt/pull/545#discussion_r3323427843 at src/gantt.ts:1314.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

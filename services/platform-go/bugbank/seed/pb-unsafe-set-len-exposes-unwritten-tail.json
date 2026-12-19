@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsafe-set-len-exposes-unwritten-tail",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsafe-set-len-exposes-unwritten-tail",
+  "category": "security",
+  "trigger": "Extending a vector length before writing leaves uninitialized memory if fewer bytes are written.",
+  "guard_missing": "Panic or truncate the vector to the actual written length before returning.",
+  "root_cause": "Calling `set_len` before writing exposes uninitialized tail memory if fewer bytes than reserved are written.",
+  "example": "Calling set_len with reserved capacity without panicking or shrinking when fewer bytes are written.",
+  "fix_example": "Panic or truncate the vector to the actual written length before returning.",
+  "trap": "The buffer is zero-initialized before `set_len` or the write length is guaranteed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rust-bakery/cookie-factory",
+    "pr_number": 26,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sdroege (unknown); verbatim comment not stored. Source: https://github.com/rust-bakery/cookie-factory/pull/26#discussion_r303864772 at src/combinators/mod.rs:1054.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

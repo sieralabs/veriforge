@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-onretry-callback-fires-after-final-attempt",
+  "bank": "production",
+  "language": "Go",
+  "class": "onretry-callback-fires-after-final-attempt",
+  "category": "api-contract",
+  "trigger": "An operation fails on its final allowed attempt with a retry callback configured.",
+  "guard_missing": "The retry hook is invoked before checking whether another attempt will actually occur.",
+  "root_cause": "`OnRetry` fires before checking `attempt >= maxAttempts`, logging a phantom next retry after the final attempt.",
+  "example": "A retry library invokes OnRetry on attempt 6 of 6, logging a phantom next retry.",
+  "fix_example": "Suppress the retry callback when `attempt >= maxAttempts` or log failure without a next-retry delay.",
+  "trap": "Not a bug when the callback is documented to fire on every failure.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelpack/modctl",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aftersnow (Apache-2.0); verbatim comment not stored. Source: https://github.com/modelpack/modctl/pull/468#discussion_r3533983590 at pkg/retrypolicy/retrypolicy.go:246.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

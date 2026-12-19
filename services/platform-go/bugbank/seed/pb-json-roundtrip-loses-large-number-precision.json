@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-roundtrip-loses-large-number-precision",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-roundtrip-loses-large-number-precision",
+  "category": "data-integrity",
+  "trigger": "Parsing JSON and re-stringifying it for display or persistence",
+  "guard_missing": "Preserving the raw JSON text when rendering or storing values",
+  "root_cause": "JSON.parse coerces large integers and overflow floats to IEEE-754 numbers, losing precision on re-stringification.",
+  "example": "JSON.parse followed by stringify rounds 64-bit integers and turns 1e+400 into null",
+  "fix_example": "Preserve raw JSON text for display and storage instead of re-stringifying parsed objects; parse separately only for logic.",
+  "trap": "All numeric values are guaranteed within IEEE-754 safe integer and finite float ranges.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "orka-agents/orka",
+    "pr_number": 1900,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/orka-agents/orka/pull/1900#discussion_r4986142647 at ui/src/lib/transcript.ts:60.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

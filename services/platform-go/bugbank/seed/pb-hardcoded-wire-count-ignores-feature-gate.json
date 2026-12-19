@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-hardcoded-wire-count-ignores-feature-gate",
+  "bank": "production",
+  "language": "Rust",
+  "class": "hardcoded-wire-count-ignores-feature-gate",
+  "category": "api-contract",
+  "trigger": "Protocol header uses a hardcoded element count while conditional compilation omits an element.",
+  "guard_missing": "Compute element count dynamically or gate the constant with matching feature condition.",
+  "root_cause": "Protocol header writes hardcoded element count 5 while conditional compilation omits fifth element.",
+  "example": "Header writes `element_count = 5` while `cfg(not(feature = \"policy_v2\"))` skips fifth element.",
+  "fix_example": "Gate element count constant with matching `cfg` attributes or compute it dynamically from encoded elements.",
+  "trap": "Feature gate is never enabled or the count matches all branches.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "intel/MigTD",
+    "pr_number": 1032,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mingweishih (NOASSERTION); verbatim comment not stored. Source: https://github.com/intel/MigTD/pull/1032#discussion_r4129627278 at src/migtd/src/spdm/spdm_req.rs:453.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-close-clears-state-before-reader-exits",
+  "bank": "production",
+  "language": "Go",
+  "class": "close-clears-state-before-reader-exits",
+  "category": "concurrency",
+  "trigger": "Close clears completion flags and reads totals while a background reader goroutine is still active",
+  "guard_missing": "Close does not wait for the reader goroutine to exit before clearing state",
+  "root_cause": "Close clears completion state and reads totals while the background reader goroutine is still active.",
+  "example": "An in-flight event at shutdown is misclassified or omitted because Close clears state before reader exits",
+  "fix_example": "Wait for the reader goroutine to exit via a done channel before mutating state or logging.",
+  "trap": "Close signals and joins the reader goroutine before mutating shared state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "code-cargo/cargowall",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewdevenny (Apache-2.0); verbatim comment not stored. Source: https://github.com/code-cargo/cargowall/pull/240#discussion_r4743676214 at cmd/icmp_sender.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

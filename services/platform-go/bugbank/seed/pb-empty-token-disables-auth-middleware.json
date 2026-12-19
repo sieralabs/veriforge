@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-token-disables-auth-middleware",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-token-disables-auth-middleware",
+  "category": "security",
+  "trigger": "Authentication middleware returns the inner handler unchanged when configured token is empty.",
+  "guard_missing": "Fail closed by rejecting requests or refusing startup when auth lacks a token.",
+  "root_cause": "Auth middleware returns the inner handler unwrapped when token is empty, failing open.",
+  "example": "TCP server wraps mux with withBearerAuth(h, token) that bypasses auth whenever token is empty.",
+  "fix_example": "if addr != \"\" && token == \"\" { return errors.New(\"auth token required\") }",
+  "trap": "Not a bug on loopback-only listeners explicitly documented as unauthenticated local development endpoints.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 591,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by schurchleycci (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/591#discussion_r4063186474 at internal/watchd/ipc.go:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

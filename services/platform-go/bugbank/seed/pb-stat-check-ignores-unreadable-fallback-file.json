@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stat-check-ignores-unreadable-fallback-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "stat-check-ignores-unreadable-fallback-file",
+  "category": "error-handling",
+  "trigger": "Storage resolver selects the first candidate whose stat succeeds without checking read permissions.",
+  "guard_missing": "Open or check readability before committing to a fallback storage candidate.",
+  "root_cause": "Checking only `stat` selects an unreadable local file and prevents falling back to remote.",
+  "example": "A local file with mode 000 passes stat and blocks falling back to remote.",
+  "fix_example": "Verify the file opens for reading before returning the candidate, letting permission errors fall back.",
+  "trap": "Not a bug in single-backend resolution where permission failure should immediately surface an error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mbsantiago/whombat",
+    "pr_number": 110,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/mbsantiago/whombat/pull/110#discussion_r4815555191 at back/src/whombat/core/storages/resolver.py:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

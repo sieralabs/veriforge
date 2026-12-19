@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-tracking-url-param-bypasses-token-redaction",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "tracking-url-param-bypasses-token-redaction",
+  "category": "security",
+  "trigger": "A URL containing an access token is wrapped inside a tracking url query parameter.",
+  "guard_missing": "Exempting tokenized links from click-tracking wrapping or redacting the url query parameter.",
+  "root_cause": "Wrapping a tokenized URL inside a tracking query parameter exposes the secret token in logs.",
+  "example": "Click-tracking wraps a token URL into ?url=..., bypassing param-name redaction in WAF logs.",
+  "fix_example": "Exempt tokenized routes from click-tracking wrapping or redact the url query parameter in logs.",
+  "trap": "If log redaction inspects nested URL values or skips click-tracking, the token is protected.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Bike4Mind/bike4mind",
+    "pr_number": 10763,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by onoya (NOASSERTION); verbatim comment not stored. Source: https://github.com/Bike4Mind/bike4mind/pull/10763#discussion_r4986316659 at packages/server-utils/src/email/renderCampaign.ts:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript",
+      "token-redaction"
+    ]
+  }
+}

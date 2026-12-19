@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mixed-rank-comparator-breaks-ordering",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mixed-rank-comparator-breaks-ordering",
+  "category": "api-contract",
+  "trigger": "Comparator orders ranked keys by rank but falls back to string comparison otherwise.",
+  "guard_missing": "Order ranked keys explicitly before or after unranked keys for mixed pairs.",
+  "root_cause": "Comparator only uses rank when both keys are ranked, falling back to localeCompare for mixed pairs.",
+  "example": "Comparing ranked key Version against unranked AAA falls back to localeCompare, breaking intended key order.",
+  "fix_example": "Return -1 or 1 when only one key has a rank so ranked keys sort before unranked keys.",
+  "trap": "Not a bug when all compared keys are guaranteed to be ranked or unranked.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "act-security-labs/iam-collect",
+    "pr_number": 262,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/act-security-labs/iam-collect/pull/262#discussion_r2644770853 at src/utils/json.ts:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

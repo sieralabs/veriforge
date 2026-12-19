@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-timeout-context-omitted-from-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-timeout-context-omitted-from-callback",
+  "category": "concurrency",
+  "trigger": "A retry helper creates a timeout context but invokes a zero-argument callback.",
+  "guard_missing": "Passing the derived timeout context into the callback for downstream calls.",
+  "root_cause": "Retry helper creates a derived timeout context but invokes a zero-argument callback that uses unbounded parent ctx.",
+  "example": "RetryOnServerStateIllegal creates a 10-minute context, but fn() uses the unbounded parent ctx.",
+  "fix_example": "Pass the derived timeout context into the callback parameter so downstream API calls respect it.",
+  "trap": "Not a bug when the callback does not perform cancellable I/O.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "UpCloudLtd/terraform-provider-upcloud",
+    "pr_number": 1090,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by paketeserrano (MIT); verbatim comment not stored. Source: https://github.com/UpCloudLtd/terraform-provider-upcloud/pull/1090#discussion_r4538334370 at internal/utils/utils.go:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

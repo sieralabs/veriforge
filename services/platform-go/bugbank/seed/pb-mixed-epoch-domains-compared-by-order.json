@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mixed-epoch-domains-compared-by-order",
+  "bank": "production",
+  "language": "Go",
+  "class": "mixed-epoch-domains-compared-by-order",
+  "category": "data-integrity",
+  "trigger": "A fallback wall-clock epoch exceeds subsequent logical timestamps, causing ordering checks to drop events.",
+  "guard_missing": "Compare monotonic sequence numbers for equality instead of ordering mixed-domain epochs.",
+  "root_cause": "Ordering checks compare wall-clock fallback epochs against smaller TSO epochs, dropping newer events.",
+  "example": "Comparing a nanosecond fallback epoch against a smaller TSO epoch drops newer events.",
+  "fix_example": "Track a monotonic in-memory sequence number and compare equality instead of ordering mixed-domain epochs.",
+  "trap": "All epoch sources share a single strictly monotonic generator.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pingcap/ticdc",
+    "pr_number": 7101,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by 3AceShowHand (Apache-2.0); verbatim comment not stored. Source: https://github.com/pingcap/ticdc/pull/7101#discussion_r4960029187 at coordinator/coordinator.go:351.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

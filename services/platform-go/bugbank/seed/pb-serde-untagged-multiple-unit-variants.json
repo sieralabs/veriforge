@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-serde-untagged-multiple-unit-variants",
+  "bank": "production",
+  "language": "Rust",
+  "class": "serde-untagged-multiple-unit-variants",
+  "category": "api-contract",
+  "trigger": "An untagged enum defines multiple unit variants that deserialize identically as null",
+  "guard_missing": "Use a tagged enum representation or give each variant a distinct serialized shape",
+  "root_cause": "#[serde(untagged)] on an enum with two unit variants makes both serialize and deserialize identically, causing ambiguity.",
+  "example": "Deserializing an untagged enum with two unit variants always selects the first unit variant",
+  "fix_example": "Use a tagged enum representation or give each variant a distinct serialized shape.",
+  "trap": "Only one unit variant exists and all other variants carry distinct payloads.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elabit/robotmk",
+    "pr_number": 743,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-2.0); verbatim comment not stored. Source: https://github.com/elabit/robotmk/pull/743#discussion_r2470059209 at src/config.rs:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

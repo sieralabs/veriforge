@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-carriage-return-progress-lacks-trailing-newline",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "carriage-return-progress-lacks-trailing-newline",
+  "category": "ui-state",
+  "trigger": "Progress updates use carriage return without clearing the line or emitting a newline",
+  "guard_missing": "Missing clearLine or trailing newline after the final progress update completes",
+  "root_cause": "Progress updates use carriage return without clearing the line or emitting a trailing newline afterward.",
+  "example": "Subsequent JSON output overwrites the progress line, producing corrupted mixed console output",
+  "fix_example": "Call `stderr.clearLine(0)` or write a trailing `\\n` after the progress loop completes.",
+  "trap": "Progress output is written to a separate stream or suppressed when structured output runs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ardriveapp/ardrive-cli",
+    "pr_number": 299,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by arielmelendez (Apache-2.0); verbatim comment not stored. Source: https://github.com/ardriveapp/ardrive-cli/pull/299#discussion_r936080071 at src/commands/upload_file.ts:159.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-urllib-read-connectionerror-bypasses-retry",
+  "bank": "production",
+  "language": "Python",
+  "class": "urllib-read-connectionerror-bypasses-retry",
+  "category": "error-handling",
+  "trigger": "Retry loop catches URLError and TimeoutError around urlopen and read",
+  "guard_missing": "Catch ConnectionError or OSError with URLError when retrying body reads",
+  "root_cause": "Retry loop catches URLError and TimeoutError, letting ConnectionResetError bypass retries.",
+  "example": "Connection reset during response.read() raises ConnectionResetError, bypassing URLError retries.",
+  "fix_example": "Catch ConnectionError alongside URLError and TimeoutError when retrying body reads.",
+  "trap": "Only urlopen setup is retried and body reads abort immediately",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "riscv/riscv-unified-db",
+    "pr_number": 3016,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/riscv/riscv-unified-db/pull/3016#discussion_r4954992863 at .github/scripts/check_schema_versions.py:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

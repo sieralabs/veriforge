@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recomputed-bookmark-skips-interleaved-streams",
+  "bank": "production",
+  "language": "Go",
+  "class": "recomputed-bookmark-skips-interleaved-streams",
+  "category": "data-integrity",
+  "trigger": "Resuming a shared-log watcher recomputes the start bookmark instead of preserving input.",
+  "guard_missing": "Clone and retain the caller-supplied global bookmark when resuming across multiplexed feeds.",
+  "root_cause": "Resuming recomputes the start bookmark from one feed, skipping interleaved events from other kinds.",
+  "example": "Watcher resumes from a cross-kind bookmark, but recomputed feed position skips events from other kinds.",
+  "fix_example": "Clone and retain the caller-supplied global bookmark when resuming across multiplexed feeds.",
+  "trap": "Bookmarks are strictly scoped to a single independent feed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utkuozdemir (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r4456795630 at pkg/state/impl/inmem/internal/eventbuffer/eventbuffer.go:320.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

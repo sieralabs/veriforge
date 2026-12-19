@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-performance-now-used-as-wall-timestamp",
+  "bank": "production",
+  "language": "Rust",
+  "class": "performance-now-used-as-wall-timestamp",
+  "category": "data-integrity",
+  "trigger": "Clock returns performance.now() relative to page load instead of wall-clock epoch.",
+  "guard_missing": "Use Date.now() or wall-clock epoch source rather than monotonic performance.now().",
+  "root_cause": "Using performance.now() for global timestamps produces page-relative offsets instead of wall-clock epoch time.",
+  "example": "Wasm Clock trait calls window.performance().now() for cross-peer awareness timestamps.",
+  "fix_example": "Return Date.now() instead of performance.now() when implementing a wall-clock timestamp provider.",
+  "trap": "Only measuring local elapsed durations between two timestamps in one session.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "AppFlowy-IO/AppFlowy-Collab",
+    "pr_number": 231,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Horusiath (AGPL-3.0); verbatim comment not stored. Source: https://github.com/AppFlowy-IO/AppFlowy-Collab/pull/231#discussion_r1689040930 at collab/src/core/collab.rs:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

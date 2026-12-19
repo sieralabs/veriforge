@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rederived-lookup-key-misses-mutated-row",
+  "bank": "production",
+  "language": "Go",
+  "class": "rederived-lookup-key-misses-mutated-row",
+  "category": "data-integrity",
+  "trigger": "A map lookup key is re-derived at render time after deduplication may have mutated key fields",
+  "guard_missing": "The associated label is not stored directly on the row during deduplication",
+  "root_cause": "Render-time key re-derivation misses stored labels after deduplication mutates or backfills key fields.",
+  "example": "Backfilling fields on a deduplicated row causes render-time key derivation to miss the stored label",
+  "fix_example": "Compute and store the label directly on the row during deduplication instead of re-deriving keys.",
+  "trap": "Key fields are immutable after insertion into the lookup map.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "code-cargo/cargowall",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewdevenny (Apache-2.0); verbatim comment not stored. Source: https://github.com/code-cargo/cargowall/pull/240#discussion_r4742875253 at cmd/summary_render.go:309.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

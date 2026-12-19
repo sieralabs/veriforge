@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rayon-install-deadlocks-under-held-mutex",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rayon-install-deadlocks-under-held-mutex",
+  "category": "concurrency",
+  "trigger": "A Rayon worker holding a mutex calls install on another thread pool.",
+  "guard_missing": "Release the mutex before calling install or run outside a Rayon worker.",
+  "root_cause": "Calling pool.install from a Rayon worker holding a mutex lets it steal tasks needing that mutex.",
+  "example": "Pool P worker holds a mutex, calls pool Q install, and steals a P task needing it.",
+  "fix_example": "Release the mutex before calling install, run from a non-Rayon thread, or avoid wrapping batch work.",
+  "trap": "No deadlock occurs when called from a non-Rayon thread or with mutex released.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zcash/sapling-crypto",
+    "pr_number": 241,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nullcopy (NOASSERTION); verbatim comment not stored. Source: https://github.com/zcash/sapling-crypto/pull/241#discussion_r4804925285 at src/tree.rs:222.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loadorstore-registers-losing-candidate-side-effect",
+  "bank": "production",
+  "language": "Go",
+  "class": "loadorstore-registers-losing-candidate-side-effect",
+  "category": "concurrency",
+  "trigger": "Concurrent map initialization runs a constructor with global side effects before LoadOrStore.",
+  "guard_missing": "Register shared resources only for winning entry or unregister losing candidates.",
+  "root_cause": "Evaluating a constructor with global registration side effects before LoadOrStore leaks losing candidates.",
+  "example": "Concurrent callers each register a feed globally before losing LoadOrStore.",
+  "fix_example": "Register shared resources only for the winning entry or unregister losing candidates after LoadOrStore.",
+  "trap": "The constructor is pure and has no external registration side effects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shanduur (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r3783126807 at pkg/state/impl/inmem/inmem.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

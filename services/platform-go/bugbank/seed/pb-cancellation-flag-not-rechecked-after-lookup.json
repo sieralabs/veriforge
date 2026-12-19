@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancellation-flag-not-rechecked-after-lookup",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cancellation-flag-not-rechecked-after-lookup",
+  "category": "concurrency",
+  "trigger": "Disable or cancel flag is checked before slow lookup and not rechecked afterward.",
+  "guard_missing": "Re-check cancellation or disable flag after blocking lookup returns.",
+  "root_cause": "Cancellation flag is checked only before slow blocking lookup, allowing disabled updates afterward.",
+  "example": "Auto-updater checks disabled flag, waits on metadata lookup, then runs upgrade despite being disabled.",
+  "fix_example": "Re-check cancellation or disable flag after blocking lookup returns before executing.",
+  "trap": "Lookup is instantaneous or operation is already committed before cancellation takes effect.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecompute/superfluid",
+    "pr_number": 194,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by IsuraManchanayake (Apache-2.0); verbatim comment not stored. Source: https://github.com/basecompute/superfluid/pull/194#discussion_r4710572039 at crates/superfluid-daemon/src/autoupdate.rs:942.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

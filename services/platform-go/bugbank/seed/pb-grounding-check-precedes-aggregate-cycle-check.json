@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-grounding-check-precedes-aggregate-cycle-check",
+  "bank": "production",
+  "language": "Rust",
+  "class": "grounding-check-precedes-aggregate-cycle-check",
+  "category": "error-handling",
+  "trigger": "Running unbound-variable grounding check before aggregate cycle detection in validation",
+  "guard_missing": "Run aggregate acyclicity check before unbound-variable check for cycle errors",
+  "root_cause": "Grounding runs before cycle detection, misreporting self-dependencies as unbound when head ignores aggregate",
+  "example": "Self-referential aggregate without head use reports unbound variable instead of cycle",
+  "fix_example": "Call check_aggregates_acyclic before check_aggregate_vars_bound so self-referential aggregates report cycle errors",
+  "trap": "Cycle detection already runs prior to grounding validation",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flowlog-rs/flowlog",
+    "pr_number": 746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flowlog-rs/flowlog/pull/746#discussion_r4972888748 at flowlog-parser/src/pipeline/validate.rs:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

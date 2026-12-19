@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-derived-debug-bypasses-error-display",
+  "bank": "production",
+  "language": "Rust",
+  "class": "derived-debug-bypasses-error-display",
+  "category": "error-handling",
+  "trigger": "Error type with custom Display derives Debug and escapes from main.",
+  "guard_missing": "Manual Debug implementation delegating to Display instead of derived Debug.",
+  "root_cause": "Rust main Termination formats errors with Debug, bypassing custom Display when Debug is derived.",
+  "example": "CLI error struct derives Debug alongside Display; returning from main prints raw fields.",
+  "fix_example": "impl fmt::Debug for MyError { fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result { fmt::Display::fmt(self, f) } }",
+  "trap": "Errors are formatted explicitly with Display rather than returned via main.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "BlockstreamResearch/SimplicityHL",
+    "pr_number": 364,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stringhandler (Apache-2.0); verbatim comment not stored. Source: https://github.com/BlockstreamResearch/SimplicityHL/pull/364#discussion_r3914469078 at src/main.rs:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

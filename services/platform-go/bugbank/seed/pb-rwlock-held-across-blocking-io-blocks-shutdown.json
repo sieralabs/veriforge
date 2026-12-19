@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rwlock-held-across-blocking-io-blocks-shutdown",
+  "bank": "production",
+  "language": "Rust",
+  "class": "rwlock-held-across-blocking-io-blocks-shutdown",
+  "category": "concurrency",
+  "trigger": "A read lock is held across synchronous socket writes without a write timeout",
+  "guard_missing": "Lock is not dropped before blocking I/O and shutdown deadline runs after write lock",
+  "root_cause": "A read lock guard is held across synchronous socket writes without timeout, blocking shutdown write-lock acquisition.",
+  "example": "Stalled peer fills socket buffer, blocking shutdown from acquiring the write lock to close links",
+  "fix_example": "Drop the read guard before blocking I/O or enforce the drain deadline independently to close links.",
+  "trap": "Socket writes are non-blocking or bounded by a short timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecompute/superfluid",
+    "pr_number": 184,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by IsuraManchanayake (Apache-2.0); verbatim comment not stored. Source: https://github.com/basecompute/superfluid/pull/184#discussion_r4675506780 at crates/superfluid-daemon/src/nodeagent.rs:591.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

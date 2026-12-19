@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-event-decision-before-enrichment",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-event-decision-before-enrichment",
+  "category": "data-integrity",
+  "trigger": "Classification or demotion runs on raw event fields before enrichment populates attribution.",
+  "guard_missing": "Enrich event from origin records before checking whether attribution fields remain unset.",
+  "root_cause": "Classification runs on raw event fields before enrichment can restore an evicted owner from origin records.",
+  "example": "Security handler demotes an ICMP denial with zero PID before enrichment can restore its owner.",
+  "fix_example": "Enrich the event in place first, then demote only if attribution fields remain unset.",
+  "trap": "Enrichment cannot supply any additional fields relevant to the decision.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "code-cargo/cargowall",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewdevenny (Apache-2.0); verbatim comment not stored. Source: https://github.com/code-cargo/cargowall/pull/240#discussion_r4742674531 at pkg/events/events.go:266.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

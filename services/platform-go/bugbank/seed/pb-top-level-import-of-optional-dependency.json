@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-top-level-import-of-optional-dependency",
+  "bank": "production",
+  "language": "Python",
+  "class": "top-level-import-of-optional-dependency",
+  "category": "api-contract",
+  "trigger": "Importing a module that requires an optional dependency at the top level",
+  "guard_missing": "Defer importing optional backend modules into the functions that use them",
+  "root_cause": "Top-level import of an optional-dependency module crashes environments where that backend is not installed.",
+  "example": "An install checker imports a PyTorch helper at module load, crashing for TensorFlow-only users",
+  "fix_example": "Defer importing optional backend modules into the specific functions that use them.",
+  "trap": "When the dependency is required unconditionally by the package.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "DeepLabCut/DeepLabCut-live",
+    "pr_number": 157,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DeepLabCut/DeepLabCut-live/pull/157#discussion_r2804148398 at dlclive/check_install/check_install.py:19. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/DeepLabCut/DeepLabCut-live/pull/164#discussion_r2910804502 at dlclive/modelzoo/utils.py:20.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-rejection-handler-swallows-cleanup-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-rejection-handler-swallows-cleanup-error",
+  "category": "error-handling",
+  "trigger": "Async file deletion attaches a no-op rejection callback that silently discards I/O failures.",
+  "guard_missing": "Log or propagate deletion errors instead of passing an empty rejection handler.",
+  "root_cause": "Empty rejection handler silently discards async file deletion failures, leaving stale backup files unlogged.",
+  "example": "fs.delete(backupUri).then(undefined, () => {}) hides permission errors while leaving stale files.",
+  "fix_example": "fs.delete(uri).then(undefined, (err) => logError('Failed to delete backup:', err))",
+  "trap": "When missing-file ENOENT errors are ignored while other failures are logged.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lemoncode/mongo-modeler",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nasdan (MIT); verbatim comment not stored. Source: https://github.com/Lemoncode/mongo-modeler/pull/588#discussion_r3272983109 at packages/vscode-extension/src/editor/provider.ts:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

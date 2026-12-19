@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutex-held-across-reentrant-builder-callback",
+  "bank": "production",
+  "language": "Go",
+  "class": "mutex-held-across-reentrant-builder-callback",
+  "category": "concurrency",
+  "trigger": "A global map mutex is held while invoking a builder callback that may re-enter the map",
+  "guard_missing": "Initialization is not synchronized per key without holding the global map lock",
+  "root_cause": "Holding the global map mutex while invoking a builder callback deadlocks if it re-enters.",
+  "example": "A namespace builder that reads another namespace deadlocks on the global namespaces mutex",
+  "fix_example": "Use per-key sync.OnceValue initialization so the global map lock is not held during builder execution.",
+  "trap": "The builder is guaranteed never to access the parent container or block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utkuozdemir (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r4071914025 at pkg/state/impl/namespaced/namespaced.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

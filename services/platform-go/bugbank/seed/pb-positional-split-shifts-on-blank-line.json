@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positional-split-shifts-on-blank-line",
+  "bank": "production",
+  "language": "Python",
+  "class": "positional-split-shifts-on-blank-line",
+  "category": "api-contract",
+  "trigger": "Multi-section text split on double newlines uses positional indexing despite blank lines.",
+  "guard_missing": "Content-based section matching or delimiter-safe parsing instead of positional indexing.",
+  "root_cause": "Positional indexing into blank-line-split config shifts silently when earlier sections contain blank lines.",
+  "example": "Splitting command output on blank lines shifts later indices when earlier block has empty line.",
+  "fix_example": "Scan the full config text for the target command pattern instead of indexing split blocks.",
+  "trap": "Input format guarantees no blank lines appear inside earlier sections.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/cisco.nxos",
+    "pr_number": 1115,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by komaldesai13 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/cisco.nxos/pull/1115#discussion_r4393162000 at plugins/module_utils/network/nxos/facts/vlans/vlans.py:94.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-delete-after-select-races-inserts",
+  "bank": "production",
+  "language": "Go",
+  "class": "broad-delete-after-select-races-inserts",
+  "category": "concurrency",
+  "trigger": "Inbox processor selects rows, processes them, then runs broad table delete.",
+  "guard_missing": "Deleting only exact claimed row IDs within the processing transaction.",
+  "root_cause": "Selecting, processing, then broad-deleting races with concurrent inserts and drops unprocessed rows.",
+  "example": "Worker selects pending events, processes them, then deletes non-failed rows, dropping concurrent inserts.",
+  "fix_example": "Delete only exact claimed row IDs within processing transaction instead of broad table delete.",
+  "trap": "Table is exclusively locked or single-writer guaranteed during select-and-delete window.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "data-preservation-programs/singularity",
+    "pr_number": 617,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anjor (NOASSERTION); verbatim comment not stored. Source: https://github.com/data-preservation-programs/singularity/pull/617#discussion_r2832614581 at service/pdptracker/eventprocessor.go:57.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

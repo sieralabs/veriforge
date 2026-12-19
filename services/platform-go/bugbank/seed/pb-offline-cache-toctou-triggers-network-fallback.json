@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-offline-cache-toctou-triggers-network-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "offline-cache-toctou-triggers-network-fallback",
+  "category": "concurrency",
+  "trigger": "Cached item disappears between listing and subprocess run, triggering remote lookup offline.",
+  "guard_missing": "Pass an offline-only resolver flag to the subprocess so cache misses never hit network.",
+  "root_cause": "Cache removal between snapshot listing and subprocess execution triggers a remote lookup despite offline mode.",
+  "example": "Concurrent cache clean removes a listed model, causing an offline dry run to query Hub.",
+  "fix_example": "Pass an explicit offline-only flag to the subprocess so cache misses never hit the network.",
+  "trap": "When the subprocess already runs with strict network-disabled flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecompute/superfluid",
+    "pr_number": 254,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by IsuraManchanayake (Apache-2.0); verbatim comment not stored. Source: https://github.com/basecompute/superfluid/pull/254#discussion_r4932058244 at crates/superfluid-adapters/superfluid-adapter-basert/src/lib.rs:203.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

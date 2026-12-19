@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-slot-fallback-ignores-null-extensions",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "slot-fallback-ignores-null-extensions",
+  "category": "ui-state",
+  "trigger": "UI slot renders fallback only when zero extensions are registered.",
+  "guard_missing": "Check whether any registered extension actually renders non-null content.",
+  "root_cause": "Slot `fallback` renders only when zero extensions are registered, ignoring extensions returning `null`.",
+  "example": "Extensions stay connected and return null for unhandled types, leaving the slot blank.",
+  "fix_example": "Filter extensions with `select` before mounting so unhandled types leave zero extensions and trigger `fallback`.",
+  "trap": "Not a bug when extensions are filtered out before mounting rather than returning `null`.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openmrs/openmrs-esm-patient-chart",
+    "pr_number": 3740,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by denniskigen (NOASSERTION); verbatim comment not stored. Source: https://github.com/openmrs/openmrs-esm-patient-chart/pull/3740#discussion_r4982927512 at packages/esm-patient-chart-app/src/exported-workspaces/encounter.workspace.tsx:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

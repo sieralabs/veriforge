@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-check-then-act-ownership-toctou-race",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "check-then-act-ownership-toctou-race",
+  "category": "concurrency",
+  "trigger": "Checking resource absence before creation and then applying destructive metadata like TTL",
+  "guard_missing": "Use an atomic create-or-claim operation instead of a separate existence check",
+  "root_cause": "Separate existence check before creation and TTL assignment creates a TOCTOU ownership race.",
+  "example": "A request sees a graph missing, another request creates it, and the first sets an expiry",
+  "fix_example": "Use an atomic create-or-claim operation before applying destructive metadata like TTL.",
+  "trap": "When resource creation and metadata assignment execute inside a single atomic transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "FalkorDB/falkordb-browser",
+    "pr_number": 2424,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/FalkorDB/falkordb-browser/pull/2424#discussion_r4914320165 at app/api/graph/[graph]/route.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

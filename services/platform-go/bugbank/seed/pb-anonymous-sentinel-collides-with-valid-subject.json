@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-anonymous-sentinel-collides-with-valid-subject",
+  "bank": "production",
+  "language": "Rust",
+  "class": "anonymous-sentinel-collides-with-valid-subject",
+  "category": "security",
+  "trigger": "Authenticated caller has a subject matching the reserved anonymous sentinel string.",
+  "guard_missing": "Separate boolean or enum provenance flag distinguishing unauthenticated callers.",
+  "root_cause": "Identifying unauthenticated callers by a magic subject string collides with authenticated users bearing it.",
+  "example": "An authenticated user with subject \"anonymous\" is rejected as unauthenticated.",
+  "fix_example": "Track authentication provenance with a dedicated boolean or enum rather than a magic subject.",
+  "trap": "Not a bug when the authentication layer forbids subjects matching the anonymous sentinel.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "avelino/mcp",
+    "pr_number": 112,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/avelino/mcp/pull/112#discussion_r4039595680 at src/server_auth/mod.rs:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

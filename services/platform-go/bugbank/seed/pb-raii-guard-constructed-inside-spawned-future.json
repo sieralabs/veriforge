@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raii-guard-constructed-inside-spawned-future",
+  "bank": "production",
+  "language": "Rust",
+  "class": "raii-guard-constructed-inside-spawned-future",
+  "category": "resource-lifecycle",
+  "trigger": "A RAII cleanup guard is constructed inside an async block passed to task spawn.",
+  "guard_missing": "Constructing the RAII guard before spawning and moving it into the async block.",
+  "root_cause": "PeerRetireGuard is constructed inside tokio::spawn(async move), so aborting before first poll skips Drop cleanup.",
+  "example": "A spawned future creates a retirement guard on first poll, leaking resources if aborted unpolled.",
+  "fix_example": "Construct the RAII guard before tokio::spawn and move it into the async block.",
+  "trap": "Not a bug if the resource is acquired inside the future rather than before spawning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dark-Alex-17/coyote",
+    "pr_number": 24,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dark-Alex-17/coyote/pull/24#discussion_r3985261060 at src/graph/executor.rs:263.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

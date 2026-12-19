@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-catch-overwrites-prior-command-error",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "catch-overwrites-prior-command-error",
+  "category": "error-handling",
+  "trigger": "External command fails with non-JSON output and response parsing throws",
+  "guard_missing": "Parser runs even when a prior command error already exists",
+  "root_cause": "Parsing command stdout as JSON unconditionally after a non-zero exit overwrites the original command error.",
+  "example": "Parsing stdout as JSON after a failed command overwrites the original error in catch",
+  "fix_example": "if (!err) { try { var res = JSON.parse(out); } catch (e) { err = e; } }",
+  "trap": "Error output is guaranteed to be valid JSON",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wirenboard/wb-rules",
+    "pr_number": 206,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/wirenboard/wb-rules/pull/206#discussion_r3492439217 at modules/wb-notify.js:247.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

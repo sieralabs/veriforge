@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-concurrent-retry-chains-share-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "concurrent-retry-chains-share-state",
+  "category": "concurrency",
+  "trigger": "Concurrent callers invoke initialization, starting separate retry chains sharing module-level state.",
+  "guard_missing": "Coalesce concurrent calls into one in-flight promise before scheduling retries.",
+  "root_cause": "Concurrent initialization calls start separate retry chains sharing module state, letting stale failures overwrite success.",
+  "example": "Two components call loadPrices() at startup; a slower failed retry overwrites fresh data.",
+  "fix_example": "Coalesce concurrent calls into one in-flight promise so only a single retry chain runs.",
+  "trap": "Not a bug if each caller receives its own isolated retry state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dfinity/nns-dapp",
+    "pr_number": 8187,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/dfinity/nns-dapp/pull/8187#discussion_r4857405040 at frontend/src/lib/services/tickers.services.ts:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

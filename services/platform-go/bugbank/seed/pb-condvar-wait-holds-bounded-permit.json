@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-condvar-wait-holds-bounded-permit",
+  "bank": "production",
+  "language": "Rust",
+  "class": "condvar-wait-holds-bounded-permit",
+  "category": "concurrency",
+  "trigger": "Worker threads block on condvar for rebuild while holding bounded concurrency permits.",
+  "guard_missing": "Release or avoid acquiring the concurrency permit before waiting on shared condvar.",
+  "root_cause": "Threads holding bounded permits block on condvar during rebuild, exhausting permits and starving work.",
+  "example": "Concurrent checks join one rebuild and exhaust all 128 validation permits, starving other work.",
+  "fix_example": "Release or avoid acquiring bounded permits before waiting on condvar, or return immediately during rebuild.",
+  "trap": "Permit pool is unbounded or waiters have separate capacity.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lambdaclass/ethlambda",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pablodeymo (Apache-2.0); verbatim comment not stored. Source: https://github.com/lambdaclass/ethlambda/pull/1053#discussion_r4882460697 at crates/storage/src/store.rs:5026.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

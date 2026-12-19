@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timer-created-without-calling-start",
+  "bank": "production",
+  "language": "Python",
+  "class": "timer-created-without-calling-start",
+  "category": "resource-lifecycle",
+  "trigger": "A timeout watchdog timer is instantiated and stored, but never started.",
+  "guard_missing": "Call start on the timer object after creation so the timeout callback can fire.",
+  "root_cause": "threading.Timer is instantiated without calling start(), so the timeout callback never fires.",
+  "example": "Assigning threading.Timer(20, callback) to a field without calling .start() leaves the timeout inactive.",
+  "fix_example": "Call self._no_response_job.start() after creation and cancel it in the except block.",
+  "trap": "When the timer object is intentionally returned unstarted for the caller to start later.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "VNOI-Admin/OJ",
+    "pr_number": 680,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/VNOI-Admin/OJ/pull/680#discussion_r3711754339 at judge/bridge/judge_handler.py:275.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

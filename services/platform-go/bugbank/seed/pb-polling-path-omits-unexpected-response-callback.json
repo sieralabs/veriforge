@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-polling-path-omits-unexpected-response-callback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "polling-path-omits-unexpected-response-callback",
+  "category": "error-handling",
+  "trigger": "Non-interactive polling omits unexpected-response callback, masking proxy errors as expiration",
+  "guard_missing": "Pass unexpected-response handler to surface network or proxy errors early",
+  "root_cause": "Polling omits unexpected-response callback, masking proxy or network errors as token expiration",
+  "example": "Captive portal breaks polling, but `--wait` blocks until `expires_in` and reports `expired_token`",
+  "fix_example": "Pass onUnexpectedAnswers callback to pollForTokens to surface network errors early",
+  "trap": "Unexpected HTTP responses are already surfaced immediately as fatal errors",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "checkly/checkly-cli",
+    "pr_number": 1528,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sorccu (Apache-2.0); verbatim comment not stored. Source: https://github.com/checkly/checkly-cli/pull/1528#discussion_r4235959311 at packages/cli/src/commands/login.ts:716.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

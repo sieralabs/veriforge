@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-notimplemented-typeerror-returns-true",
+  "bank": "production",
+  "language": "Python",
+  "class": "notimplemented-typeerror-returns-true",
+  "category": "api-contract",
+  "trigger": "Calling bool on NotImplemented raises TypeError in Python 3.14+ and returns True.",
+  "guard_missing": "Return False on unsupported comparison TypeError instead of treating it as match.",
+  "root_cause": "Catching TypeError from bool(NotImplemented) and returning True treats unsupported comparisons as matching.",
+  "example": "Match helper catches TypeError from bool(NotImplemented) and returns True, making unsupported comparisons match.",
+  "fix_example": "Return False on TypeError or check for NotImplemented before converting to bool.",
+  "trap": "Not a bug if returning True on unsupported comparison is documented fallback.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SigmaHQ/pySigma",
+    "pr_number": 400,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (LGPL-2.1); verbatim comment not stored. Source: https://github.com/SigmaHQ/pySigma/pull/400#discussion_r2484027270 at sigma/processing/conditions/rule.py:235.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

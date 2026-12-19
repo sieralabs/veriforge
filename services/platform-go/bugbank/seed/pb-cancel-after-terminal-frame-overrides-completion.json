@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-after-terminal-frame-overrides-completion",
+  "bank": "production",
+  "language": "Python",
+  "class": "cancel-after-terminal-frame-overrides-completion",
+  "category": "concurrency",
+  "trigger": "Cancel arrives after the final content frame but before the terminal idle frame",
+  "guard_missing": "Cancellation check runs on terminal frames without checking server acceptance",
+  "root_cause": "Setting cancelled=True without checking server acceptance lets a late cancel after the final frame override a completed turn.",
+  "example": "Checking cancel after the idle frame raises cancellation even after the turn completed",
+  "fix_example": "Return the server's accepted boolean from cancel() and only set cancelled=True when the server accepted it.",
+  "trap": "Server rejects late cancels and caller respects the rejection",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-python",
+    "pr_number": 392,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by helloopenworld (NOASSERTION); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-python/pull/392#discussion_r4909493933 at trpc_agent_sdk/plugins/dsh/_agent.py:190.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

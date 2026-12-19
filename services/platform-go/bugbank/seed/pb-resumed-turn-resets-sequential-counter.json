@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-resumed-turn-resets-sequential-counter",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "resumed-turn-resets-sequential-counter",
+  "category": "data-integrity",
+  "trigger": "Resuming an existing turn instantiates a fresh sequential counter starting at 1",
+  "guard_missing": "Seeding the counter from the highest existing index on the resumed turn",
+  "root_cause": "Resuming a turn instantiates a fresh counter at 1, issuing duplicate citation numbers that resolve to old sources.",
+  "example": "Continuing a turn creates a new TurnSourceCounter, issuing duplicate [1] citations that resolve to old sources.",
+  "fix_example": "Seed the counter from the highest existing index on the resumed turn plus one.",
+  "trap": "Safe only when each run starts a brand-new turn with no prior items.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Bike4Mind/bike4mind",
+    "pr_number": 10649,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by julsanchez (NOASSERTION); verbatim comment not stored. Source: https://github.com/Bike4Mind/bike4mind/pull/10649#discussion_r4958764200 at apps/desktop/src/main/chat/ChatService.ts:6034.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

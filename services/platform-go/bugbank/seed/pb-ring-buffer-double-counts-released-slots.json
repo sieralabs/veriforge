@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ring-buffer-double-counts-released-slots",
+  "bank": "production",
+  "language": "Go",
+  "class": "ring-buffer-double-counts-released-slots",
+  "category": "data-integrity",
+  "trigger": "Cleanup sweep releases slots, then ring-buffer wraparound expires them again.",
+  "guard_missing": "Advance stale watermark without double-counting already-released slots.",
+  "root_cause": "Sweep and wraparound both increment stale counter for the same released slots.",
+  "example": "Sweep and expireLocked both increment staleSeq, making staleSeq exceed publishedSeq.",
+  "fix_example": "Advance stale watermark in one place or skip released slots during wraparound.",
+  "trap": "Slots are cleared atomically in one place without overlapping accounting.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utkuozdemir (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r3794745038 at pkg/state/impl/inmem/internal/eventbuffer/cleanup.go:93.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-create-default-overwrites-null-on-edit",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "create-default-overwrites-null-on-edit",
+  "category": "data-integrity",
+  "trigger": "Edit form initializes an absent field with the create-mode default value",
+  "guard_missing": "Distinguishing new-record creation from editing an existing record with null fields",
+  "root_cause": "Applying a create-mode default via `?? 1` fills in `1` when editing an existing record with `null`.",
+  "example": "Using record?.doseNumber ?? 1 fills in 1 when editing a dose-less record, saving unintended data",
+  "fix_example": "Check whether an existing record is being edited before applying the create-mode default value.",
+  "trap": "Not a bug when the field is required on all existing records and `null` is invalid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openmrs/openmrs-esm-patient-chart",
+    "pr_number": 3972,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by denniskigen (NOASSERTION); verbatim comment not stored. Source: https://github.com/openmrs/openmrs-esm-patient-chart/pull/3972#discussion_r4871542146 at packages/esm-patient-immunizations-app/src/immunizations/immunizations-form.workspace.tsx:67.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

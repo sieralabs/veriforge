@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-delay-type-disables-jitter",
+  "bank": "production",
+  "language": "Go",
+  "class": "retry-delay-type-disables-jitter",
+  "category": "concurrency",
+  "trigger": "Retry config sets DelayType to BackOffDelay while passing MaxJitter.",
+  "guard_missing": "Use CombineDelay with RandomDelay or reject MaxJitter without RandomDelay.",
+  "root_cause": "BackOffDelay overrides CombineDelay, making MaxJitter dead code and causing lockstep retries.",
+  "example": "DelayType(BackOffDelay) overrides CombineDelay, making MaxJitter dead code and causing thundering herd.",
+  "fix_example": "Use CombineDelay(BackOffDelay, RandomDelay) for positive jitter, BackOffDelay for zero.",
+  "trap": "Jitter is intentionally disabled when MaxJitter is zero.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "modelpack/modctl",
+    "pr_number": 468,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aftersnow (Apache-2.0); verbatim comment not stored. Source: https://github.com/modelpack/modctl/pull/468#discussion_r3533983587 at pkg/retrypolicy/retrypolicy.go:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

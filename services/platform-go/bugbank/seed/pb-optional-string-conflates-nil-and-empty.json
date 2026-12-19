@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-string-conflates-nil-and-empty",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-string-conflates-nil-and-empty",
+  "category": "api-contract",
+  "trigger": "String extraction helper maps both nil and empty string to empty string.",
+  "guard_missing": "No distinction between an omitted parameter and an explicitly empty parameter value.",
+  "root_cause": "Parameter helper maps both nil and empty string to empty string, bypassing minimum-length validation.",
+  "example": "Query binder passes an empty string parameter, bypassing minimum-length validation as if omitted.",
+  "fix_example": "Distinguish nil from an explicitly empty string pointer and return a 400 validation error.",
+  "trap": "Endpoints where an explicitly empty string is intentionally treated identically to omission.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 872,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/872#discussion_r3740187972 at internal/server/library_files.go:34.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

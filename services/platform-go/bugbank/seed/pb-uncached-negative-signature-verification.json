@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncached-negative-signature-verification",
+  "bank": "production",
+  "language": "Rust",
+  "class": "uncached-negative-signature-verification",
+  "category": "security",
+  "trigger": "Multiple items reference the same header whose cryptographic signature is invalid.",
+  "guard_missing": "Negative verification results are not cached to reject subsequent items cheaply.",
+  "root_cause": "Failed signature verifications are not cached, letting peers force repeated expensive BLS checks per sidecar.",
+  "example": "Each sidecar naming a forged header triggers a full BLS verification on the actor.",
+  "fix_example": "Cache failed header roots in a bounded per-slot set to reject subsequent sidecars cheaply.",
+  "trap": "Signature verification is cheap or each item carries a distinct signature.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lambdaclass/ethlambda",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by pablodeymo (Apache-2.0); verbatim comment not stored. Source: https://github.com/lambdaclass/ethlambda/pull/1053#discussion_r4888706975 at crates/blockchain/src/beacon_columns.rs:342.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

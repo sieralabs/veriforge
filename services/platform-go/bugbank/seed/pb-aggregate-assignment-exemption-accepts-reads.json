@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-aggregate-assignment-exemption-accepts-reads",
+  "bank": "production",
+  "language": "Rust",
+  "class": "aggregate-assignment-exemption-accepts-reads",
+  "category": "api-contract",
+  "trigger": "Grounding check exempts assigned variables without verifying aggregate retains their binding",
+  "guard_missing": "Require variable in aggregate bound_vars and assigned_vars before exempting",
+  "root_cause": "Grounding exempts assigned_vars without checking own.contains(var), accepting unbound lowered casts",
+  "example": "Lowered cast inside aggregate appears in assigned_vars, bypassing unbound check",
+  "fix_example": "Require own.contains(var) alongside assigned.contains(var) before exempting from enclosing-scope check",
+  "trap": "Variable is genuinely bound inside aggregate and retained in bound_vars",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flowlog-rs/flowlog",
+    "pr_number": 752,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flowlog-rs/flowlog/pull/752#discussion_r4987149210 at flowlog-parser/src/pipeline/validate.rs:123.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

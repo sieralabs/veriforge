@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tty-exec-merges-stderr-into-stdout",
+  "bank": "production",
+  "language": "Go",
+  "class": "tty-exec-merges-stderr-into-stdout",
+  "category": "error-handling",
+  "trigger": "A remote exec call enables TTY mode and then checks stderr separately for error output",
+  "guard_missing": "Stderr handling assumes a separate stderr stream despite TTY mode merging it into stdout",
+  "root_cause": "Remote exec with TTY enabled merges stderr into stdout, so separate stderr checks never fire.",
+  "example": "With TTY enabled on kubelet exec, stderr remains empty because all output is merged into stdout",
+  "fix_example": "Disable TTY mode if separate stderr is needed, or inspect only stdout when TTY is enabled.",
+  "trap": "TTY mode is disabled so stdout and stderr remain separate streams.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloud-bulldozer/k8s-netperf",
+    "pr_number": 265,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sjug (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloud-bulldozer/k8s-netperf/pull/265#discussion_r3580685656 at pkg/drivers/ibwritebw.go:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

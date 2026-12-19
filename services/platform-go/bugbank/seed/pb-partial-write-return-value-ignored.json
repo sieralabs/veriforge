@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-write-return-value-ignored",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-write-return-value-ignored",
+  "category": "data-integrity",
+  "trigger": "Caller ignores byte count returned by Writer.write on raw or non-blocking streams.",
+  "guard_missing": "Loop to write remaining bytes until the full buffer is written or error occurs.",
+  "root_cause": "Ignoring Writer.write() return values silently truncates output when non-blocking or raw writer performs partial write.",
+  "example": "Serializer calls writer.write(chunk) once and discards returned count, truncating output on short writes.",
+  "fix_example": "Loop until all bytes are written in a write helper, or require a buffered writer.",
+  "trap": "The writer is guaranteed to be a buffered sink that always writes all bytes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gerlero/foamlib",
+    "pr_number": 898,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gerlero/foamlib/pull/898#discussion_r4222449667 at src/foamlib/_files/_serialization.py:45.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-best-effort-inspection-aborts-on-auth",
+  "bank": "production",
+  "language": "Rust",
+  "class": "best-effort-inspection-aborts-on-auth",
+  "category": "error-handling",
+  "trigger": "Optional reporting step invokes authenticated secret interpolation with bare credentials.",
+  "guard_missing": "Use unauthenticated template scanner or soft-fail optional secret reporting.",
+  "root_cause": "Propagating errors from optional secret inspection aborts install after writing config.",
+  "example": "Config merge aborts because detecting missing secrets requires vault authentication.",
+  "fix_example": "Log vault init or interpolation errors as warnings during optional secret reporting.",
+  "trap": "Secret interpolation is mandatory for the operation to succeed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dark-Alex-17/coyote",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dark-Alex-17/coyote/pull/13#discussion_r3358479949 at src/config/install_remote.rs:770.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

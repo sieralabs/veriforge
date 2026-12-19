@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclamped-page-number-slices-wrong-range",
+  "bank": "production",
+  "language": "Python",
+  "class": "unclamped-page-number-slices-wrong-range",
+  "category": "api-contract",
+  "trigger": "Caller passes a page number beyond the last page or negative to a slice helper.",
+  "guard_missing": "Clamping page number to `[1, total_pages]` before computing the slice start offset.",
+  "root_cause": "Unclamped page numbers compute out-of-bounds or negative slice offsets, returning empty results or slicing from the end.",
+  "example": "Requesting `page=99` on a 3-page list slices past the end, returning empty results.",
+  "fix_example": "Clamp page number to [1, ceil(len(hits) / pagelen) or 1] before computing the slice start offset.",
+  "trap": "Not a bug when returning an empty page for out-of-range pages is the documented API.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "moinwiki/moin",
+    "pr_number": 2429,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ThomasWaldmann (NOASSERTION); verbatim comment not stored. Source: https://github.com/moinwiki/moin/pull/2429#discussion_r4731447772 at src/moin/storage/middleware/protecting.py:305.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

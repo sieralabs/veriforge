@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-skips-stale-events-below-gap",
+  "bank": "production",
+  "language": "Go",
+  "class": "cleanup-skips-stale-events-below-gap",
+  "category": "resource-lifecycle",
+  "trigger": "Buffer cleanup only releases events above max(staleSeq, droppedSeq), leaving older gap events pinned",
+  "guard_missing": "Cleanup does not sweep stale events below the gap threshold",
+  "root_cause": "Cleanup only sweeps events above max(staleSeq, droppedSeq), leaving older gap events pinned in memory.",
+  "example": "When publishing stops, up to gap stale events remain pinned in the buffer indefinitely",
+  "fix_example": "Sweep all stale events below the gap threshold so stopped feeds release their references.",
+  "trap": "Publishing continues steadily so the sequence window advances past the gap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utkuozdemir (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r4071792799 at pkg/state/impl/inmem/internal/eventbuffer/cleanup.go:66.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

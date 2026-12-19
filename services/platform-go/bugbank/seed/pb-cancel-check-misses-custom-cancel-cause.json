@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cancel-check-misses-custom-cancel-cause",
+  "bank": "production",
+  "language": "Go",
+  "class": "cancel-check-misses-custom-cancel-cause",
+  "category": "error-handling",
+  "trigger": "Error classification checks only errors.Is(err, context.Canceled), missing custom WithCancelCause errors.",
+  "guard_missing": "Inspect context.Cause(ctx) or ctx.Err() alongside err.",
+  "root_cause": "Checking only context.Canceled misclassifies tasks canceled with custom WithCancelCause causes as regular errors.",
+  "example": "Task canceled with custom lock-lost cause is counted as a regular error instead.",
+  "fix_example": "Inspect context.Cause(ctx) or ctx.Err() alongside err to classify custom cancellation causes.",
+  "trap": "All cancellation paths return context.Canceled directly without custom causes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Cla-Code-Community/candidate",
+    "pr_number": 231,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by hltav (unknown); verbatim comment not stored. Source: https://github.com/Cla-Code-Community/candidate/pull/231#discussion_r3871692665 at scraper-go/internal/pipeline/run_stats.go:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

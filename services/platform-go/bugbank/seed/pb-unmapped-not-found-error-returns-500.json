@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unmapped-not-found-error-returns-500",
+  "bank": "production",
+  "language": "Go",
+  "class": "unmapped-not-found-error-returns-500",
+  "category": "error-handling",
+  "trigger": "A lookup helper returns an internal error that the HTTP API layer does not map.",
+  "guard_missing": "Wrapping or mapping the missing-resource error to a 404 client error.",
+  "root_cause": "Returning a bare sentinel error unmapped by the HTTP error handler causes a 500 instead of 404.",
+  "example": "Returning a bare sentinel error from a resolver causes the API handler to emit 500.",
+  "fix_example": "Wrap the sentinel error in an API error type with HTTP 404 status while preserving `errors.Is`.",
+  "trap": "Not a bug when the API error middleware already maps that sentinel error to 4xx.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nuts-foundation/nuts-node",
+    "pr_number": 4470,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by stevenvegt (GPL-3.0); verbatim comment not stored. Source: https://github.com/nuts-foundation/nuts-node/pull/4470#discussion_r4024915042 at vcr/vcr.go:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

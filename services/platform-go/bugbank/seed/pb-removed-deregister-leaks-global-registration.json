@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-removed-deregister-leaks-global-registration",
+  "bank": "production",
+  "language": "Go",
+  "class": "removed-deregister-leaks-global-registration",
+  "category": "resource-lifecycle",
+  "trigger": "Function registers global resolver every call after deferred deregister is removed.",
+  "guard_missing": "Deferred deregistration or shared singleton resolver reuse across provider instances.",
+  "root_cause": "Removing deferred deregistration leaks a global manual resolver registration on every provider instantiation.",
+  "example": "NewDescriptorProviderReflection registers manual resolver without deregistering it on return.",
+  "fix_example": "Restore deferred deregistration on return or register one shared resolver reused across instances.",
+  "trap": "Registration occurs once at startup or overwrites a fixed key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "yarpc/yab",
+    "pr_number": 417,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by biosvs (MIT); verbatim comment not stored. Source: https://github.com/yarpc/yab/pull/417#discussion_r1775538945 at protobuf/source_reflection.go:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

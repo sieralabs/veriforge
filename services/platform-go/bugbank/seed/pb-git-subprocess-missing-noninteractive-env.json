@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-subprocess-missing-noninteractive-env",
+  "bank": "production",
+  "language": "Go",
+  "class": "git-subprocess-missing-noninteractive-env",
+  "category": "concurrency",
+  "trigger": "Automated agent runs `git fetch` without `GIT_TERMINAL_PROMPT=0` or `BatchMode=yes`.",
+  "guard_missing": "Setting non-interactive git/SSH environment variables and restricting refspecs.",
+  "root_cause": "Automated `git fetch` runs without non-interactive env vars, hanging indefinitely on credential prompts.",
+  "example": "When credentials or SSH passphrase are needed, `git fetch` hangs until shell timeout.",
+  "fix_example": "Set `GIT_TERMINAL_PROMPT=0` and SSH `BatchMode=yes` when invoking `git fetch` from automated agents.",
+  "trap": "Runner injects non-interactive git environment variables globally for all subprocesses.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 815,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jesseworld22 (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/815#discussion_r4361936353 at internal/factory/plan.go:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-space-padded-offscreen-obfuscated-payload",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "space-padded-offscreen-obfuscated-payload",
+  "category": "security",
+  "trigger": "Source or config line ends normally, then pads spaces to hide obfuscated code off-screen.",
+  "guard_missing": "No check for excessive trailing whitespace padding or hidden executable payloads.",
+  "root_cause": "Line pads thousands of spaces after a statement to hide an obfuscated executable payload off-screen.",
+  "example": "Build config line ends with `;`, thousands of spaces, and an obfuscated loader.",
+  "fix_example": "Reject build configs with excessive trailing whitespace padding or obfuscated eval/loader payloads.",
+  "trap": "Long minified bundle files intentionally on one line without hidden trailing-space padding.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/257#discussion_r4473838973 at apps/web/postcss.config.mjs:9.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mutable-slug-used-instead-of-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mutable-slug-used-instead-of-id",
+  "category": "security",
+  "trigger": "A repository transfers and another reuses its old slug under the same installation.",
+  "guard_missing": "Enforce immutable numeric repository ID instead of matching by mutable slug.",
+  "root_cause": "Matching installations by mutable slug lets a replacement repository inherit transferred credentials.",
+  "example": "Matching webhooks or issuing tokens by slug lets a replacement repo inherit credentials.",
+  "fix_example": "Enforce the immutable numeric repository ID instead of matching by mutable repository slug.",
+  "trap": "Slugs are immutable or projects are rebound before slug-based operations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 580,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alvaroloes (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/580#discussion_r4683357676 at packages/db/src/schema.ts:262.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

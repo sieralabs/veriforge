@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bool-accepted-as-int-in-config",
+  "bank": "production",
+  "language": "Python",
+  "class": "bool-accepted-as-int-in-config",
+  "category": "api-contract",
+  "trigger": "isinstance(val, int) accepts Python booleans because bool subclasses int",
+  "guard_missing": "Explicitly reject isinstance(val, bool) before checking isinstance(val, int)",
+  "root_cause": "Python bool is a subclass of int, so isinstance(cpus, int) accepts True as 1.",
+  "example": "A config parser treats True as 1 for a count parameter because isinstance(True, int) is true",
+  "fix_example": "Reject booleans explicitly with isinstance(cpus, bool) or not isinstance(cpus, int) or cpus < 1.",
+  "trap": "Booleans are already rejected by an earlier schema or type check",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gerlero/foamlib",
+    "pr_number": 883,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/gerlero/foamlib/pull/883#discussion_r3917550632 at src/foamlib/_cases/_run.py:453.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

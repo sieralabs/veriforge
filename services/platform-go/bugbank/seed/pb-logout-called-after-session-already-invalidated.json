@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-logout-called-after-session-already-invalidated",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "logout-called-after-session-already-invalidated",
+  "category": "ui-state",
+  "trigger": "Client triggers server logout after an action that already ended the session.",
+  "guard_missing": "Clear local session state without calling server logout when session is invalidated.",
+  "root_cause": "Password change invalidates server session, so dispatching normal logout afterwards fails and warns.",
+  "example": "Password change invalidates server sessions, then client dispatches logout which fails and warns.",
+  "fix_example": "Clear local state and redirect without calling server logout when prior action invalidated it.",
+  "trap": "The server action leaves the current session active and requires explicit logout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai-webui",
+    "pr_number": 12017,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agatha197 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai-webui/pull/12017#discussion_r4972530747 at react/src/components/UserProfileSettingModalBody.tsx:179.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-tenant-scoped-id-resolved-without-tenant",
+  "bank": "production",
+  "language": "Go",
+  "class": "tenant-scoped-id-resolved-without-tenant",
+  "category": "security",
+  "trigger": "A user identifier unique only within a tenant is resolved without checking tenant identity.",
+  "guard_missing": "Bind user resolution to the tenant ID and reject mismatched tenant callbacks.",
+  "root_cause": "Resolving a tenant-scoped sender ID without checking tenant identity lets another org impersonate users.",
+  "example": "A multi-org chat bot maps a staff ID from another org to a local user.",
+  "fix_example": "Bind user identity resolution to the tenant ID and reject callbacks with mismatched tenant IDs.",
+  "trap": "The integration is strictly single-tenant and enforces tenant isolation at authentication.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 1000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/1000#discussion_r3767266885 at plugins/channels/dingtalk/dingtalk.go:236.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

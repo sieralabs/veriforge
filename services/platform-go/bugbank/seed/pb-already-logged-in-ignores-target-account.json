@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-already-logged-in-ignores-target-account",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "already-logged-in-ignores-target-account",
+  "category": "api-contract",
+  "trigger": "A login command with an explicit account-id flag returns early because valid credentials already exist",
+  "guard_missing": "The early-return check does not verify whether the stored account matches the requested account",
+  "root_cause": "Early return when already logged in ignores --account-id, reporting success while staying on the old account.",
+  "example": "Running login --account-id B while logged into A exits 0 with success and stays on A",
+  "fix_example": "Compare --account-id against the stored account; switch if valid or return an error.",
+  "trap": "No target account flag was provided by the caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "checkly/checkly-cli",
+    "pr_number": 1484,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sorccu (Apache-2.0); verbatim comment not stored. Source: https://github.com/checkly/checkly-cli/pull/1484#discussion_r4163206330 at packages/cli/src/commands/login.ts:165.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

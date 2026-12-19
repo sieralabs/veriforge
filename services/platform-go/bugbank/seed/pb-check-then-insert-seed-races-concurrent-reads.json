@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-check-then-insert-seed-races-concurrent-reads",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "check-then-insert-seed-races-concurrent-reads",
+  "category": "concurrency",
+  "trigger": "Concurrent read requests arrive before default database record has been seeded.",
+  "guard_missing": "Use an idempotent upsert or migration-time seed instead of check-then-insert.",
+  "root_cause": "Concurrent GET requests run check-then-insert seeding, causing duplicate-key errors or duplicate records.",
+  "example": "GET list endpoint checks for built-in record and inserts it, causing duplicate-key errors.",
+  "fix_example": "Move seeding to startup migration or use an atomic idempotent upsert instead of check-then-insert.",
+  "trap": "Database upsert is atomic or seeding runs once during migration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "microsoft/scope",
+    "pr_number": 1640,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by manekinekko (MIT); verbatim comment not stored. Source: https://github.com/microsoft/scope/pull/1640#discussion_r4798906986 at apps/api/src/routes/taxonomies.ts:305.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

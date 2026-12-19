@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-error-sanitizer-misses-formatted-url-strings",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-sanitizer-misses-formatted-url-strings",
+  "category": "security",
+  "trigger": "Error sanitizer only inspects typed URL errors and misses formatted error strings.",
+  "guard_missing": "String-level credential redaction for third-party SDK errors embedding raw endpoints.",
+  "root_cause": "Sanitizing only typed *url.Error values lets formatted SDK error strings leak embedded credentials.",
+  "example": "An S3 SDK formats an invalid endpoint URL with tokens into an error string, bypassing *url.Error.",
+  "fix_example": "Apply string-level credential redaction to third-party SDK errors before logging or propagating.",
+  "trap": "Not a bug when errors are never logged or returned to untrusted callers.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pingcap/ticdc",
+    "pr_number": 7124,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lidezhu (Apache-2.0); verbatim comment not stored. Source: https://github.com/pingcap/ticdc/pull/7124#discussion_r4977713226 at pkg/metering/uploader.go:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

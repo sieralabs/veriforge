@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-dict-type-guard-skips-callable-sanitization",
+  "bank": "production",
+  "language": "Python",
+  "class": "dict-type-guard-skips-callable-sanitization",
+  "category": "api-contract",
+  "trigger": "Sanitization for safe serialization only runs when the value is a dict",
+  "guard_missing": "Non-dict callables, objects, and sequences are not normalized or stripped before saving",
+  "root_cause": "Guarding callable sanitization with isinstance(x, dict) leaves non-dict callables and objects unsanitized.",
+  "example": "A checkpoint saver strips callables only from dicts, leaving top-level callable options unstripped",
+  "fix_example": "Normalize non-dict callables or objects to None and recursively sanitize sequences too.",
+  "trap": "The field is guaranteed to be a plain dict or primitive.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rwth-i6/returnn",
+    "pr_number": 1830,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/rwth-i6/returnn/pull/1830#discussion_r3723803005 at returnn/torch/updater.py:477.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

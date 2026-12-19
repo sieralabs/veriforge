@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-server-config-pinned-to-first-entry",
+  "bank": "production",
+  "language": "Go",
+  "class": "server-config-pinned-to-first-entry",
+  "category": "api-contract",
+  "trigger": "A server command uses a parameter from the first matching config while clients use per-config values",
+  "guard_missing": "Server parameters are not matched per client config or validated for uniformity",
+  "root_cause": "Server duration is pinned to the first UDP_STREAM config, breaking later configs with different durations.",
+  "example": "Pinning server duration to the first UDP_STREAM config breaks later configs with different durations",
+  "fix_example": "Match server duration per client config or validate that all configs share the same duration.",
+  "trap": "All client configs are guaranteed to share the same duration.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cloud-bulldozer/k8s-netperf",
+    "pr_number": 265,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sjug (Apache-2.0); verbatim comment not stored. Source: https://github.com/cloud-bulldozer/k8s-netperf/pull/265#discussion_r3580427626 at pkg/k8s/kubernetes.go:1130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-prompt-loop-ignores-null-timeout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "prompt-loop-ignores-null-timeout",
+  "category": "error-handling",
+  "trigger": "A confirmation prompt loop only exits on yes or no when timeout returns null",
+  "guard_missing": "Breaking out of the prompt loop when input is null",
+  "root_cause": "Confirmation loop only exits on y or n, spinning infinitely or throwing when prompt timeout returns null.",
+  "example": "A do-while loop checking for y or n spins forever or throws when readPrompt times out and returns null.",
+  "fix_example": "Break out of the confirmation loop or return early when readPrompt returns null.",
+  "trap": "Safe if the prompt helper throws on timeout or EOF instead of returning null.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "zowe/zowe-cli",
+    "pr_number": 2985,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by t1m0thyj (EPL-2.0); verbatim comment not stored. Source: https://github.com/zowe/zowe-cli/pull/2985#discussion_r4425057705 at packages/imperative/src/imperative/src/config/cmd/import/import.handler.ts:155.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

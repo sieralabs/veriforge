@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-for-update-noop-on-sqlite-backend",
+  "bank": "production",
+  "language": "Python",
+  "class": "for-update-noop-on-sqlite-backend",
+  "category": "concurrency",
+  "trigger": "Code uses SELECT FOR UPDATE to serialize read-check-write operations on SQLite.",
+  "guard_missing": "Use an immediate write transaction or database lock when SQLite is supported.",
+  "root_cause": "with_for_update() acquires no row locks on SQLite, letting concurrent requests pass last-account checks.",
+  "example": "Concurrent unlink requests pass last-account check because with_for_update() ignores row locks in SQLite.",
+  "fix_example": "Use an explicit immediate write transaction or database-level lock on SQLite backends.",
+  "trap": "Application exclusively targets PostgreSQL or MySQL with row-level locking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gramps-project/gramps-web-api",
+    "pr_number": 1053,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/gramps-project/gramps-web-api/pull/1053#discussion_r4270150620 at gramps_webapi/auth/__init__.py:838.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shallow-struct-copy-aliases-pointer-field",
+  "bank": "production",
+  "language": "Go",
+  "class": "shallow-struct-copy-aliases-pointer-field",
+  "category": "concurrency",
+  "trigger": "A request struct is shallow-copied, leaving nested pointer fields shared with the caller.",
+  "guard_missing": "Deep-copying mutable nested pointer fields such as URL before modifying them.",
+  "root_cause": "Shallow-copying http.Request shares the underlying URL pointer, causing data races when mutating request.URL.",
+  "example": "HTTP transport shallow-copies http.Request and mutates request.URL, racing with other goroutines sharing that URL.",
+  "fix_example": "Allocate or deep-copy the mutable URL pointer field when cloning the request struct.",
+  "trap": "The nested pointer field is never mutated after the shallow copy.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bufbuild/httplb",
+    "pr_number": 46,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jhump (Apache-2.0); verbatim comment not stored. Source: https://github.com/bufbuild/httplb/pull/46#discussion_r1253524589 at transport.go:549.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

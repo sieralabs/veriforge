@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-yaml-key-starts-with-misses-indent",
+  "bank": "production",
+  "language": "Rust",
+  "class": "yaml-key-starts-with-misses-indent",
+  "category": "api-contract",
+  "trigger": "Line-based YAML parser checks starts_with at column zero for a target key.",
+  "guard_missing": "Leading whitespace is not trimmed before matching the YAML key prefix.",
+  "root_cause": "line.starts_with(\"secrets_provider:\") requires column zero, so indented YAML keys bypass template validation.",
+  "example": "An indented key like `  secrets_provider:` bypasses `line.starts_with(\"secrets_provider:\")` and skips block validation.",
+  "fix_example": "if line.trim_start().starts_with(\"secrets_provider:\") { ... }",
+  "trap": "Not a bug if the format strictly forbids leading indentation at that level.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Dark-Alex-17/coyote",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/Dark-Alex-17/coyote/pull/13#discussion_r3359085944 at src/config/mod.rs:89.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

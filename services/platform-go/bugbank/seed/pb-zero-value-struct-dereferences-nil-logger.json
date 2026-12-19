@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-value-struct-dereferences-nil-logger",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-value-struct-dereferences-nil-logger",
+  "category": "api-contract",
+  "trigger": "An exported struct is instantiated as a zero value and its methods dereference an uninitialized logger.",
+  "guard_missing": "Nil check or lazy default for the logger field when the struct is zero-initialized.",
+  "root_cause": "Exported struct leaves logger nil when zero-initialized, causing methods to panic on dereference.",
+  "example": "A caller constructs `&Tracker{}` directly, and calling `Report()` panics dereferencing a nil `slog.Logger`.",
+  "fix_example": "Guard logger with nil check or default logger, or unexport struct.",
+  "trap": "Not a bug if the struct is unexported and only created via its constructor.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "code-cargo/cargowall",
+    "pr_number": 240,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by matthewdevenny (Apache-2.0); verbatim comment not stored. Source: https://github.com/code-cargo/cargowall/pull/240#discussion_r4742875213 at pkg/events/icmp_inbound.go:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

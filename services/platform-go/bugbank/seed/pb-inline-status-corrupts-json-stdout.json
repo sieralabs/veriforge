@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inline-status-corrupts-json-stdout",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "inline-status-corrupts-json-stdout",
+  "category": "api-contract",
+  "trigger": "An inline auth flow writes human or agent status lines to stdout before command JSON output",
+  "guard_missing": "Inline status messages are not routed to stderr when stdout carries structured output",
+  "root_cause": "Inline login writes status JSON to stdout before the host command, corrupting its JSON output.",
+  "example": "Running a JSON-output command while unauthenticated emits extra JSON objects on stdout, breaking JSON.parse",
+  "fix_example": "Route inline login status messages to stderr so host command stdout remains valid JSON.",
+  "trap": "The command is invoked directly as login rather than inline inside another command.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "checkly/checkly-cli",
+    "pr_number": 1484,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sorccu (Apache-2.0); verbatim comment not stored. Source: https://github.com/checkly/checkly-cli/pull/1484#discussion_r4163206336 at packages/cli/src/commands/authCommand.ts:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

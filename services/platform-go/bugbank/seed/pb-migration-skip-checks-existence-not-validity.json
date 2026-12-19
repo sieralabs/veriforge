@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-migration-skip-checks-existence-not-validity",
+  "bank": "production",
+  "language": "Go",
+  "class": "migration-skip-checks-existence-not-validity",
+  "category": "data-integrity",
+  "trigger": "Migration skip path only checks file existence with os.Stat without validating contents.",
+  "guard_missing": "Read and parse destination file to verify expected key before skipping.",
+  "root_cause": "Migration skip check only calls os.Stat via ks.Has, treating corrupt destination files as migrated.",
+  "example": "Empty or corrupt key file passes os.Stat, causing migration to drop source key.",
+  "fix_example": "Read and parse destination key file to verify expected address before skipping migration.",
+  "trap": "Not a bug if destination file is written atomically and verified by checksum.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "data-preservation-programs/singularity",
+    "pr_number": 647,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by anjor (NOASSERTION); verbatim comment not stored. Source: https://github.com/data-preservation-programs/singularity/pull/647#discussion_r2960175004 at handler/wallet/export_keys.go:74.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

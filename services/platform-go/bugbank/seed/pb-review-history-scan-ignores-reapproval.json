@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-review-history-scan-ignores-reapproval",
+  "bank": "production",
+  "language": "Go",
+  "class": "review-history-scan-ignores-reapproval",
+  "category": "api-contract",
+  "trigger": "PR checks scan review history and stop at first CHANGES_REQUESTED.",
+  "guard_missing": "Use reviewDecision or take latest review state per reviewer.",
+  "root_cause": "Scanning raw history stops at first CHANGES_REQUESTED, ignoring later re-approvals.",
+  "example": "After reviewer re-approves, historical CHANGES_REQUESTED keeps PR marked blocked forever.",
+  "fix_example": "Use reviewDecision when non-null, falling back to latest state per reviewer.",
+  "trap": "Dismissing old review sets DISMISSED, though re-approval leaves old state intact.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 582,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by schurchleycci (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/582#discussion_r4050445065 at internal/github/pr.go:169.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

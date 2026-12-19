@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-post-route-omits-csrf-protection",
+  "bank": "production",
+  "language": "Python",
+  "class": "post-route-omits-csrf-protection",
+  "category": "security",
+  "trigger": "A state-changing POST route is registered without enabling CSRF validation.",
+  "guard_missing": "Enabling CSRF enforcement on the route configuration or validating the token in the handler.",
+  "root_cause": "Registering a state-changing POST route without `require_csrf: True` skips CSRF token validation.",
+  "example": "Adding POST to a user settings route without require_csrf leaves account mutations unprotected.",
+  "fix_example": "Enable `require_csrf: True` in the route config or validate the CSRF token in the handler.",
+  "trap": "Not a bug when the endpoint uses stateless token authentication or is a public webhook.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "official-stockfish/fishtest",
+    "pr_number": 2515,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/official-stockfish/fishtest/pull/2515#discussion_r3020439134 at server/fishtest/views.py:3693.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

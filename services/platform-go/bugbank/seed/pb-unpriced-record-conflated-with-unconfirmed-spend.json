@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unpriced-record-conflated-with-unconfirmed-spend",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unpriced-record-conflated-with-unconfirmed-spend",
+  "category": "data-integrity",
+  "trigger": "Completed turn on unlisted model records priced=false while budgets disabled",
+  "guard_missing": "Track incomplete turn evidence separately from missing price-book entries",
+  "root_cause": "Counting unpriced rows as unconfirmed spend blocks budgets on unlisted-model turns.",
+  "example": "Enabling budget treats historical unpriced turns as unconfirmed spend, blocking requests.",
+  "fix_example": "Track incomplete turn evidence with explicit status marker instead of querying priced=false.",
+  "trap": "Every supported model has pricing and priced=false means interrupted turn",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "theam/facility",
+    "pr_number": 452,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by maruf1020 (Apache-2.0); verbatim comment not stored. Source: https://github.com/theam/facility/pull/452#discussion_r4473794870 at services/api/src/insights/costs.ts:163.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

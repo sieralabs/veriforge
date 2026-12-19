@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-200-body-null-dereference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "empty-200-body-null-dereference",
+  "category": "api-contract",
+  "trigger": "HTTP client returns null for an empty 200 response and callers index it as an object",
+  "guard_missing": "No nullish fallback to an empty object before storing or indexing the parsed response",
+  "root_cause": "An empty 200 HTTP response yields null, causing property lookup to throw and reject.",
+  "example": "A 200 response with an empty body yields null, throwing on property lookup and leaving signals loading",
+  "fix_example": "Normalize nullish parsed responses to an empty object before storing or indexing.",
+  "trap": "Not a bug if the endpoint is guaranteed to return a JSON object body",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Aam-Digital/ndb-core",
+    "pr_number": 4828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sleidig (GPL-3.0); verbatim comment not stored. Source: https://github.com/Aam-Digital/ndb-core/pull/4828#discussion_r4975634285 at src/app/utils/backend-feature-flags.service.ts:64.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

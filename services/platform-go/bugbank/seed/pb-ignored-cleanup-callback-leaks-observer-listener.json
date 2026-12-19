@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ignored-cleanup-callback-leaks-observer-listener",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ignored-cleanup-callback-leaks-observer-listener",
+  "category": "resource-lifecycle",
+  "trigger": "Caller invokes setup function returning a teardown callback without storing or calling it.",
+  "guard_missing": "Capture the returned cleanup function and invoke it during teardown.",
+  "root_cause": "Caller ignores returned cleanup callback, leaving MutationObserver and message listener permanently attached.",
+  "example": "setupSync() registers MutationObserver and listener and returns dispose(), but caller ignores return value.",
+  "fix_example": "const cleanup = setupThemeSync(); /* invoke cleanup() on teardown */",
+  "trap": "When observer and listener are intentionally process-lifetime singletons.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Lemoncode/mongo-modeler",
+    "pr_number": 588,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nasdan (MIT); verbatim comment not stored. Source: https://github.com/Lemoncode/mongo-modeler/pull/588#discussion_r3272983076 at packages/vscode-extension/src/webview/theme.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

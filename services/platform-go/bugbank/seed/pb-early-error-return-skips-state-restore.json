@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-early-error-return-skips-state-restore",
+  "bank": "production",
+  "language": "Go",
+  "class": "early-error-return-skips-state-restore",
+  "category": "error-handling",
+  "trigger": "A reload mutates config, then returns early on error before restoring runtime state",
+  "guard_missing": "Restore saved runtime state on the error path or via defer",
+  "root_cause": "Early error return after config replacement skips restoring saved runtime bindings, leaving stale listener endpoints.",
+  "example": "Config reload replaces SystemConfig, errors mid-load, and returns early without restoring active listener bindings.",
+  "fix_example": "defer func() { restoreEffectiveBindings(prevWeb, prevAPI) }()",
+  "trap": "The mutating call is atomic and leaves state unchanged on error.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "infinilabs/framework",
+    "pr_number": 436,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/infinilabs/framework/pull/436#discussion_r4538579060 at core/env/env.go:413.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

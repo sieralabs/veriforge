@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-moving-anchor-pagination-duplicates-or-skips",
+  "bank": "production",
+  "language": "Go",
+  "class": "moving-anchor-pagination-duplicates-or-skips",
+  "category": "data-integrity",
+  "trigger": "New items append between paginated reads when the cursor anchors to a moving sentinel.",
+  "guard_missing": "Encoding the fixed highest sequence from the initial read as the pagination anchor.",
+  "root_cause": "Anchoring pagination to a moving sentinel causes concurrent appends to duplicate or skip items.",
+  "example": "Leaving AnchorSeq at zero shifts the offset base on each append, duplicating or skipping items.",
+  "fix_example": "Encode the fixed highest sequence from the initial read as the cursor anchor.",
+  "trap": "If the underlying collection is immutable during pagination, a moving anchor cannot shift.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 962,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/962#discussion_r3743986565 at internal/agent/session/access/tool.go:322.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

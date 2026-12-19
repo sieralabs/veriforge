@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ts-preprocessfile-misreads-regex-backtick",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "ts-preprocessfile-misreads-regex-backtick",
+  "category": "api-contract",
+  "trigger": "ts.preProcessFile scans regex containing backtick and misreads imports as template text.",
+  "guard_missing": "Use ts.createSourceFile AST parsing instead of ts.preProcessFile for import specifiers.",
+  "root_cause": "ts.preProcessFile ignores regex literals, so a backtick inside regex opens a template literal.",
+  "example": "File with /```/ above React.lazy(() => import(\"./Page\")) causes preProcessFile to miss import.",
+  "fix_example": "Parse file with ts.createSourceFile and walk the AST to collect import specifiers.",
+  "trap": "Scanned files never contain regex literals with backticks or quotes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lablup/backend.ai-webui",
+    "pr_number": 12014,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ironAiken2 (LGPL-3.0); verbatim comment not stored. Source: https://github.com/lablup/backend.ai-webui/pull/12014#discussion_r4972251453 at scripts/check-unused-modules.mjs:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

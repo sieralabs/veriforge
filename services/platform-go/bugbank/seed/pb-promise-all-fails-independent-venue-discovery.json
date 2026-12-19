@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-promise-all-fails-independent-venue-discovery",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "promise-all-fails-independent-venue-discovery",
+  "category": "error-handling",
+  "trigger": "One external API or RPC endpoint fails while aggregating multiple independent sources.",
+  "guard_missing": "Using Promise.allSettled to isolate per-source failures instead of failing Promise.all.",
+  "root_cause": "Promise.all across independent sources lets one failed request reject and discard all succeeded results.",
+  "example": "One rate-limited REST API rejects Promise.all, discarding valid data from all other venues.",
+  "fix_example": "Use Promise.allSettled(tasks) and return per-source results or errors.",
+  "trap": "When all sources are strictly required for correctness, failing fast with Promise.all is intentional.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Uniswap/sdks",
+    "pr_number": 655,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dannythedawger (unknown); verbatim comment not stored. Source: https://github.com/Uniswap/sdks/pull/655#discussion_r4875272087 at sdks/margin-sdk/src/markets.ts:409.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-native-resource-leaked-on-init-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "native-resource-leaked-on-init-error",
+  "category": "resource-lifecycle",
+  "trigger": "Factory allocates native FFI object and returns early on subsequent configuration error.",
+  "guard_missing": "Cleanup or destroy call on native handle before returning configuration error.",
+  "root_cause": "Factory allocates native executor then returns early on config error without destroying handle.",
+  "example": "Allocating native executor via CGo then returning opcode config error leaks native allocation.",
+  "fix_example": "Destroy the allocated native executor before returning the configuration error.",
+  "trap": "Native handle has a registered finalizer or ownership transfers to caller.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multiversx/mx-chain-vm-go",
+    "pr_number": 989,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/multiversx/mx-chain-vm-go/pull/989#discussion_r4449464865 at wasmer2/wasmer2ExecutorFactory.go:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

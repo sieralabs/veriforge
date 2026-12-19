@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fractional-period-triggers-early-threshold",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "fractional-period-triggers-early-threshold",
+  "category": "ui-state",
+  "trigger": "Dividing total iterations by sample count yields a fractional period below one",
+  "guard_missing": "Clamping the computed period to at least one before comparing",
+  "root_cause": "Dividing `numIter` by `samples` yields `period < 1`, triggering live-point detection prematurely on integer iterations.",
+  "example": "When numIter is smaller than samples, period < 1 makes iterValue > length * period always true",
+  "fix_example": "Clamp `period` to at least 1 (`Math.max(1, numIter / samples)`) for threshold and x-axis mapping.",
+  "trap": "Not a bug when sample intervals are genuinely sub-unit and continuous rather than integer iterations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "official-stockfish/fishtest",
+    "pr_number": 2512,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/official-stockfish/fishtest/pull/2512#discussion_r3014897508 at server/fishtest/static/js/spsa.js:310.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

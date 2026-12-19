@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-ring-buffer-boundary-computed-before-publish",
+  "bank": "production",
+  "language": "Go",
+  "class": "ring-buffer-boundary-computed-before-publish",
+  "category": "data-integrity",
+  "trigger": "Circular buffer computes stale boundary before publishing, shrinking safety gap for new watchers.",
+  "guard_missing": "Compute stale boundary after advancing writePos or include pending write in offset.",
+  "root_cause": "Stale boundary is computed from writePos before publishing, shrinking safety gap for new watchers.",
+  "example": "Tail watcher subscribes after publish and starts one slot closer to eviction than configured.",
+  "fix_example": "Compute stale boundary after advancing writePos or include pending write in offset.",
+  "trap": "Not a bug if stale boundary is recomputed after writePos advances before unlocking.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cosi-project/runtime",
+    "pr_number": 674,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by utkuozdemir (MPL-2.0); verbatim comment not stored. Source: https://github.com/cosi-project/runtime/pull/674#discussion_r4071792636 at pkg/state/impl/inmem/internal/eventbuffer/eventbuffer.go:257.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

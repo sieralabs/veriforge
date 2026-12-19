@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-raw-flag-read-bypasses-resolved-state",
+  "bank": "production",
+  "language": "Go",
+  "class": "raw-flag-read-bypasses-resolved-state",
+  "category": "api-contract",
+  "trigger": "Callers read a raw CLI flag directly instead of the resolved effective configuration state.",
+  "guard_missing": "Reading the resolved state or writing the resolved value back into the flag.",
+  "root_cause": "Callers read the raw CLI flag directly instead of resolved state, ignoring env var and TTY checks.",
+  "example": "A helper resolves flag, env var, and TTY into global state, but callers still read the raw flag.",
+  "fix_example": "Write the resolved state back into the flag or read the resolved state everywhere.",
+  "trap": "The caller intentionally needs the explicit CLI flag rather than env or TTY defaults.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "gravwell/gravwell",
+    "pr_number": 3128,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by tyler-elton-gravwell (BSD-2-Clause); verbatim comment not stored. Source: https://github.com/gravwell/gravwell/pull/3128#discussion_r4842775334 at gwcli/tree/root.go:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

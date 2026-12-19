@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parsefloat-truthiness-allows-negative-number",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "parsefloat-truthiness-allows-negative-number",
+  "category": "api-contract",
+  "trigger": "A numeric string is parsed with parseFloat and checked only for truthiness.",
+  "guard_missing": "Explicit check that the parsed float is finite and greater than zero.",
+  "root_cause": "Checking `parseFloat(input)` for truthiness accepts negative numbers because non-zero negative floats are truthy.",
+  "example": "Using `if (input && parseFloat(input))` accepts `\"-10\"` because negative numbers are truthy.",
+  "fix_example": "Check `const val = parseFloat(input); if (Number.isFinite(val) && val > 0)` instead.",
+  "trap": "Negative numbers are intentionally valid inputs for the operation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ethersphere/bee-dashboard",
+    "pr_number": 448,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by agazso (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/ethersphere/bee-dashboard/pull/448#discussion_r908412809 at src/pages/top-up/Swap.tsx:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

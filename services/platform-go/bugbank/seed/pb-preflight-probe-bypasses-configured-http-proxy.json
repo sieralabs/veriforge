@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-preflight-probe-bypasses-configured-http-proxy",
+  "bank": "production",
+  "language": "Rust",
+  "class": "preflight-probe-bypasses-configured-http-proxy",
+  "category": "api-contract",
+  "trigger": "Preflight TCP or DNS probe connects directly while HTTP client uses proxy.",
+  "guard_missing": "Route preflight probe through the same proxy transport as HTTP client.",
+  "root_cause": "Preflight probe connects directly to host while HTTP client routes requests through HTTP_PROXY.",
+  "example": "Preflight resolves host directly and fails with DNS error though HTTP_PROXY reaches it.",
+  "fix_example": "Route preflight probe through same proxy-aware HTTP transport or honor proxy env vars.",
+  "trap": "Service is explicitly local-only or proxy env vars are intentionally disabled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "basecompute/superfluid",
+    "pr_number": 185,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by IsuraManchanayake (Apache-2.0); verbatim comment not stored. Source: https://github.com/basecompute/superfluid/pull/185#discussion_r4675508757 at crates/superfluid-daemon/src/launch.rs:524.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unwrap-or-default-drops-backend-items",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unwrap-or-default-drops-backend-items",
+  "category": "error-handling",
+  "trigger": "Backend reconnect calls unwrap_or_default on resource or prompt list RPCs.",
+  "guard_missing": "Distinguish unsupported-method errors from transient failures and propagate or log them.",
+  "root_cause": "Calling unwrap_or_default on list RPCs swallows transient errors, silently dropping backend items on reconnect.",
+  "example": "client.list_resources().await.unwrap_or_default() drops all resources on transient error.",
+  "fix_example": "Match list RPC errors, ignoring only unsupported-method errors and propagating or logging real failures.",
+  "trap": "When the backend legitimately returns an empty list or lacks the capability.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "avelino/mcp",
+    "pr_number": 78,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/avelino/mcp/pull/78#discussion_r3073275406 at src/serve.rs:1498.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

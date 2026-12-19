@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-await-in-loop-skips-cancellation-finalizer",
+  "bank": "production",
+  "language": "Python",
+  "class": "await-in-loop-skips-cancellation-finalizer",
+  "category": "concurrency",
+  "trigger": "Task cancellation arrives during await point inside an except-Exception loop.",
+  "guard_missing": "Use try-finally block to persist final state on BaseException cancellation.",
+  "root_cause": "asyncio.CancelledError is BaseException, bypassing except Exception and skipping final state persistence.",
+  "example": "CancelledError during in-flight RPC bypasses except Exception and skips saving final session state.",
+  "fix_example": "Persist final state in finally or except BaseException, or shield critical in-flight requests.",
+  "trap": "Final state persistence is handled in a finally block.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-agent-python",
+    "pr_number": 393,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by helloopenworld (NOASSERTION); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-agent-python/pull/393#discussion_r4923552635 at trpc_agent_sdk/plugins/dsh/_agent.py:198.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-inotify-watch-lost-on-directory-recreation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "inotify-watch-lost-on-directory-recreation",
+  "category": "resource-lifecycle",
+  "trigger": "A watched directory is deleted and recreated at the same path while running.",
+  "guard_missing": "Watch the parent directory or periodically reattach the watch when the root disappears.",
+  "root_cause": "Deleting and recreating a watched directory removes its inotify watch, silently stopping file discovery.",
+  "example": "A daemon watches a directory with inotify; deleting and recreating it drops future events.",
+  "fix_example": "Watch the parent directory or reattach the watch when the target directory is recreated.",
+  "trap": "When the watched directory is immutable or never deleted and recreated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HULKs/hulk",
+    "pr_number": 3023,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by alexschmander (GPL-3.0); verbatim comment not stored. Source: https://github.com/HULKs/hulk/pull/3023#discussion_r4353434282 at tools/mcap-replay/src/directory.rs:231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cast-stripping-before-field-folding",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cast-stripping-before-field-folding",
+  "category": "api-contract",
+  "trigger": "Stripping casts in variant-field reads before folding exposes them as equalities",
+  "guard_missing": "Preserve read-only cast marker through folding so validation rejects unbound variables",
+  "root_cause": "lower_equality_side strips casts inside variant-field reads, mistaking reads for unbound assignments",
+  "example": "Lowering strips cast in variant field, turning read into unbound assignment",
+  "fix_example": "Preserve read-only cast marker through variant-field folding so validation rejects unbound reads",
+  "trap": "Variable in the cast is already bound in enclosing scope",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "flowlog-rs/flowlog",
+    "pr_number": 755,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/flowlog-rs/flowlog/pull/755#discussion_r4987230875 at flowlog-parser/src/pipeline/typecheck/lower.rs:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

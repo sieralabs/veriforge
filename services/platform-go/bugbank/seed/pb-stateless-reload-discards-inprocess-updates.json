@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stateless-reload-discards-inprocess-updates",
+  "bank": "production",
+  "language": "Rust",
+  "class": "stateless-reload-discards-inprocess-updates",
+  "category": "data-integrity",
+  "trigger": "Load function re-parses immutable source on every call, discarding in-process runtime updates.",
+  "guard_missing": "Cache and mutate in-memory store instance when disk writes are disabled.",
+  "root_cause": "load_auth_store re-parses static inline env var on every call, discarding in-process token updates.",
+  "example": "Reloading auth config from env var on each read drops refreshed access tokens.",
+  "fix_example": "Cache parsed store in OnceLock<RwLock<AuthStore>> so load_auth_store returns updated in-memory state.",
+  "trap": "Not a bug if loaded configuration is strictly static and never mutated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "avelino/mcp",
+    "pr_number": 89,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/avelino/mcp/pull/89#discussion_r3181242447 at src/auth/store.rs:95.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

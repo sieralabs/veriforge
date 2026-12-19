@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsafe-sizeof-ignores-struct-padding",
+  "bank": "production",
+  "language": "Go",
+  "class": "unsafe-sizeof-ignores-struct-padding",
+  "category": "api-contract",
+  "trigger": "A compile-time tripwire compares unsafe.Sizeof of two structs to detect field additions.",
+  "guard_missing": "Field-count or field-level assertion instead of padded byte-size equality.",
+  "root_cause": "unsafe.Sizeof checks total padded bytes rather than field count, so adding a bool within tail padding compiles.",
+  "example": "Adding a bool field within existing tail padding keeps sizeof equal, silently omitting it.",
+  "fix_example": "Assert field counts or generate the struct conversion instead of comparing padded byte sizes with unsafe.Sizeof.",
+  "trap": "Not a bug when structs have no padding or fields are verified individually.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "multiversx/mx-chain-vm-go",
+    "pr_number": 989,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/multiversx/mx-chain-vm-go/pull/989#discussion_r4268105705 at wasmer2/bridge2.go:52.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

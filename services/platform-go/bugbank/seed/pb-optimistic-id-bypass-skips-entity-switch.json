@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optimistic-id-bypass-skips-entity-switch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optimistic-id-bypass-skips-entity-switch",
+  "category": "ui-state",
+  "trigger": "User switches from an optimistic pending entity to a different existing entity.",
+  "guard_missing": "Missing check that the new ID actually adopted the pending optimistic entity.",
+  "root_cause": "Bypassing reset whenever previousSessionId is optimistic skips resetting state when switching to different entity.",
+  "example": "Opening another notebook while a new chat is pending skips resetting session state.",
+  "fix_example": "Bypass reset only when currentSessionId adopts the pending optimistic session rather than any optimistic ID.",
+  "trap": "Transitions where the optimistic ID is replaced by its own persisted ID.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Bike4Mind/bike4mind",
+    "pr_number": 10718,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by choyno (NOASSERTION); verbatim comment not stored. Source: https://github.com/Bike4Mind/bike4mind/pull/10718#discussion_r4975327436 at apps/client/app/contexts/SessionsContext.tsx:722.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

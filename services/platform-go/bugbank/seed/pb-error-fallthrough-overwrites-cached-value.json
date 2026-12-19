@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-fallthrough-overwrites-cached-value",
+  "bank": "production",
+  "language": "Go",
+  "class": "error-fallthrough-overwrites-cached-value",
+  "category": "data-integrity",
+  "trigger": "A failed refresh logs the error without returning, overwriting the cached field with nil.",
+  "guard_missing": "Return early or skip the assignment when the refresh call returns an error.",
+  "root_cause": "Error fallthrough overwrites the cached fee field with nil instead of preserving the previous value.",
+  "example": "After logging a fetch error, execution falls through and overwrites cached fee state with nil.",
+  "fix_example": "Only assign eci.singleUpdateFee = singleUpdateFee when the fee lookup succeeds without error.",
+  "trap": "Not a bug if clearing the cached field to nil on error is intended.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Stork-Oracle/stork-external",
+    "pr_number": 257,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by harryrackmil (NOASSERTION); verbatim comment not stored. Source: https://github.com/Stork-Oracle/stork-external/pull/257#discussion_r2931438281 at apps/chain_pusher/pkg/evm/interactor.go:645.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

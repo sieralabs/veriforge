@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-load-allows-empty-form-overwrite",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "failed-load-allows-empty-form-overwrite",
+  "category": "ui-state",
+  "trigger": "Initial settings fetch fails, leaving form controls empty but submittable.",
+  "guard_missing": "Missing guard disabling form submission when initial data load failed.",
+  "root_cause": "Failed initial settings load leaves form submittable, sending empty list that deletes backend records.",
+  "example": "Saving after a failed load submits an empty list and deletes backend records.",
+  "fix_example": "Disable form submission or hide the form after a failed load and offer retry.",
+  "trap": "Forms intended to create new records from scratch without loading existing state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Aam-Digital/ndb-core",
+    "pr_number": 4828,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sleidig (GPL-3.0); verbatim comment not stored. Source: https://github.com/Aam-Digital/ndb-core/pull/4828#discussion_r4975634315 at src/app/features/powerbi/powerbi-settings-dialog/powerbi-settings-dialog.component.ts:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

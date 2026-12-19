@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-remote-rpc-matches-local-absolute-paths",
+  "bank": "production",
+  "language": "Go",
+  "class": "remote-rpc-matches-local-absolute-paths",
+  "category": "api-contract",
+  "trigger": "A client sends locally-canonicalized absolute paths over RPC for exact string matching.",
+  "guard_missing": "Translating or normalizing project identifiers across host boundaries.",
+  "root_cause": "Client sends locally-canonicalized absolute paths over RPC for exact matching against a remote host's filesystem.",
+  "example": "A remote daemon with a different mount path fails exact string equality and returns empty results.",
+  "fix_example": "Translate or normalize project identifiers into host-independent keys across the RPC boundary.",
+  "trap": "Client and daemon share the exact same filesystem root.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CircleCI-Public/chunk-cli",
+    "pr_number": 591,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by schurchleycci (MIT); verbatim comment not stored. Source: https://github.com/CircleCI-Public/chunk-cli/pull/591#discussion_r4063186538 at internal/watchd/client.go:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

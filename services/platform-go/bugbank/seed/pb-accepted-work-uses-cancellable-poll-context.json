@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-accepted-work-uses-cancellable-poll-context",
+  "bank": "production",
+  "language": "Go",
+  "class": "accepted-work-uses-cancellable-poll-context",
+  "category": "concurrency",
+  "trigger": "Accepted request handler uses the ingress poll context cancelled during graceful drain.",
+  "guard_missing": "Missing detached operation context with a bounded timeout for accepted work.",
+  "root_cause": "Accepted work runs on cancellable poll context, aborting in-flight replies during graceful drain.",
+  "example": "Config reload cancels the poll context and aborts in-flight message replies mid-stream.",
+  "fix_example": "Use a detached operation context with a bounded timeout for accepted work.",
+  "trap": "Work that should immediately abort when the listener stops polling.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CherryHQ/stella",
+    "pr_number": 1000,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vaayne (AGPL-3.0); verbatim comment not stored. Source: https://github.com/CherryHQ/stella/pull/1000#discussion_r3767266877 at plugins/channels/dingtalk/dingtalk.go:231.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

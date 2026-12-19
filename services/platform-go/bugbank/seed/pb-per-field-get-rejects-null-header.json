@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-per-field-get-rejects-null-header",
+  "bank": "production",
+  "language": "Go",
+  "class": "per-field-get-rejects-null-header",
+  "category": "api-contract",
+  "trigger": "Parsing JWS or JWE headers with a per-field typed Get loop instead of AsMap",
+  "guard_missing": "Handling null-valued members as nil before calling typed Get on each header",
+  "root_cause": "Per-field typed Get rejects null-valued custom JWS/JWE headers that AsMap previously preserved as nil.",
+  "example": "Iterating protected headers with jwx v3 Get fails on null-valued custom headers that AsMap accepted.",
+  "fix_example": "Handle null-valued header members as nil separately before calling typed Get on each header key.",
+  "trap": "The protocol schema explicitly forbids null values in custom header fields.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nuts-foundation/nuts-node",
+    "pr_number": 4391,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JorisHeadease (GPL-3.0); verbatim comment not stored. Source: https://github.com/nuts-foundation/nuts-node/pull/4391#discussion_r3543872179 at crypto/jwx.go:130.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}
