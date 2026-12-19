@@ -1,4 +1,5 @@
 import { getCachedAuthUser, subscribeAuthState, type AuthUser } from './auth-client'
+import { fetchBankStats, formatBankCount } from './bank-stats'
 import { createBrandMark } from './brand-mark'
 import { probeServiceHealth } from './health'
 import {
@@ -260,6 +261,11 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
     dot.setAttribute('aria-hidden', 'true')
     const badge = el('span', ANNOUNCEMENT_BAR.prefix, 'vf-announcement-badge')
     const body = el('span', ` ${ANNOUNCEMENT_BAR.body}`, 'vf-announcement-body')
+    void fetchBankStats(options.signal).then((stats) => {
+      const sec = stats?.security_bank
+      if (!stats || !sec?.available || sec.total <= 0) return
+      body.textContent = ` ${formatBankCount(stats.bug_bank.total)} curated Bug Bank patterns + ${formatBankCount(sec.total)} curated Security Bank patterns + citation-verified PR reviews — `
+    })
     const cta = el('span', ANNOUNCEMENT_BAR.cta, 'vf-announcement-cta')
     link.append(dot, badge, body, cta)
     bindLink(link, { href: ANNOUNCEMENT_BAR.href }, options.onNavigate, undefined, undefined, options.signal)

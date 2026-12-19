@@ -1,4 +1,11 @@
 import { buildGitHubAuthStartUrl } from './auth-client'
+import {
+  fetchBankStats,
+  formatBankCount,
+  provenanceLabel,
+  topCategories,
+  type BankAggregate,
+} from './bank-stats'
 import { resolveDocsSectionSlug } from './docs-page'
 import { mountHeroBackdrop } from './hero-scene-loader'
 import { HERO_HEADLINE_SLIDES, mountLandingLivingUi } from './landing-living-ui'
@@ -1518,6 +1525,67 @@ function buildProofBand(): HTMLElement {
   return section
 }
 
+
+/* ---------- Section 2b: Live Bank Stats (Bug Bank + Security Bank) ---------- */
+// Aggregate counts only, served by /v1/open/bank-stats. The security bank
+// lives in a private repository; only its signed aggregate snapshot reaches
+// the platform, so pattern contents are never published here.
+function bankStatCard(title: string, fallbackTotal: string): {
+  card: HTMLElement
+  fill: (agg: BankAggregate) => void
+} {
+  const card = el('article', undefined, 'vf-bank-stat-card')
+  card.dataset.reveal = ''
+  const totalEl = el('p', fallbackTotal, 'vf-bank-stat-total')
+  const rows = el('ul', undefined, 'vf-bank-stat-rows')
+  card.append(el('span', title, 'vf-bank-stat-kicker'), totalEl, rows)
+  const fill = (agg: BankAggregate): void => {
+    if (!agg.available) return
+    totalEl.textContent = `${formatBankCount(agg.total)} curated patterns`
+    const items: (readonly [string, string])[] = [
+      ['Index coverage', agg.coverage || `${agg.indexed}/${agg.index_total}`],
+      ['Provenance', provenanceLabel(agg)],
+    ]
+    if (agg.wave_count > 0) items.push(['Curation waves', String(agg.wave_count)])
+    for (const [cat, n] of topCategories(agg, 6)) {
+      items.push([cat, formatBankCount(n)])
+    }
+    if (agg.updated_at) items.push(['Updated', agg.updated_at.slice(0, 10)])
+    rows.replaceChildren(
+      ...items.map(([k, v]) => {
+        const li = el('li')
+        li.append(el('span', k), el('strong', v))
+        return li
+      }),
+    )
+  }
+  return { card, fill }
+}
+
+function buildBankStatsSection(signal: AbortSignal): HTMLElement {
+  const section = el('section', undefined, 'vf-bank-stats')
+  section.setAttribute('aria-label', 'Bug Bank and Security Bank statistics')
+  const container = el('div', undefined, 'vf-landing-container')
+  const heading = el('h2', 'Two banks. Real bugs, real security patterns.', 'vf-bank-stats-heading')
+  const sub = el(
+    'p',
+    'Veriforge reviews before you open a PR, backed by a curated Bug Bank and a separate Security Bank. Aggregate counts only — pattern contents stay private.',
+    'vf-bank-stats-sub',
+  )
+  const grid = el('div', undefined, 'vf-bank-stats-grid')
+  const bug = bankStatCard('SELF-LEARNING BUG BANK', '6,194 curated patterns')
+  const sec = bankStatCard('SECURITY BANK', 'Curated security patterns')
+  grid.append(bug.card, sec.card)
+  container.append(heading, sub, grid)
+  section.append(container)
+  void fetchBankStats(signal).then((stats) => {
+    if (!stats) return
+    bug.fill(stats.bug_bank)
+    sec.fill(stats.security_bank)
+  })
+  return section
+}
+
 /* ---------- Section 3: 3 Editorial Product Story Blocks ---------- */
 function buildNoiseComparisonVisual(): HTMLElement {
   const stage = el('div', undefined, 'vf-visual-stage vf-visual-noise-compare')
@@ -2038,6 +2106,7 @@ export function mountLandingPage(
     notFoundContainer,
     buildHero(mountSignal, options.onNavigate),
     buildProofBand(),
+    buildBankStatsSection(mountSignal),
     buildProductStories(),
     buildWorkflowSection(mountSignal, options.onNavigate),
     buildPricingSection(mountSignal, options.onNavigate),

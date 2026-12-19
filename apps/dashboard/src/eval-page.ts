@@ -1,3 +1,9 @@
+import {
+  fetchBankStats,
+  formatBankCount,
+  provenanceLabel,
+  topCategories,
+} from './bank-stats'
 import evalResultsData from './eval-results.json'
 import { observeReveals } from './motion'
 import { createPublicFooter, createPublicHeader } from './public-chrome'
@@ -789,7 +795,38 @@ export function mountEvalPage(
   }
   bankCard.append(bankKv)
 
-  countGrid.append(measurementCard, bankCard)
+  const secCard = el('article', undefined, 'vf-eval-card')
+  secCard.dataset.reveal = ''
+  secCard.style.setProperty('--stagger-index', '2')
+  const secTitle = el('h3', 'Curated security patterns')
+  const secBody = el(
+    'p',
+    'Separate Security Bank of curated security-bug patterns, served to paying customers through the Veriforge service. Aggregate counts only; pattern contents are never published.',
+  )
+  const secKv = el('ul', undefined, 'vf-eval-kv-list')
+  secCard.append(el('span', 'SECURITY BANK (LIVE)', 'vf-eval-stat-kicker'), secTitle, secBody, secKv)
+  void fetchBankStats().then((stats) => {
+    const sec = stats?.security_bank
+    if (!sec?.available) return
+    secTitle.textContent = `${formatBankCount(sec.total)} curated security patterns`
+    const rows: (readonly [string, string])[] = [
+      ['Total patterns', formatBankCount(sec.total)],
+      ['Index coverage', sec.coverage || `${sec.indexed}/${sec.index_total}`],
+      ['Curation waves', String(sec.wave_count)],
+      ['Provenance', provenanceLabel(sec)],
+      ...topCategories(sec, 8).map(([cat, n]) => [cat, formatBankCount(n)] as const),
+    ]
+    if (sec.updated_at) rows.push(['Updated', sec.updated_at.slice(0, 10)])
+    secKv.replaceChildren(
+      ...rows.map(([k, v]) => {
+        const li = el('li')
+        li.append(el('span', k), el('strong', v))
+        return li
+      }),
+    )
+  })
+
+  countGrid.append(measurementCard, bankCard, secCard)
 
   const splitNote = el('div', undefined, 'vf-eval-note vf-eval-note-strict')
   const splitP = el('p')

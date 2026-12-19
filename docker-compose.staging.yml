@@ -95,6 +95,11 @@ services:
       VERIFORGE_BUGBANK_0GM_MAX_HINTS: "${VERIFORGE_BUGBANK_0GM_MAX_HINTS:-2}"
       VERIFORGE_BUGBANK_0GM_SYNC_STATE_PATH: "/var/lib/veriforge/eval-dataset/bugbank-index/0gm-sync-state.json"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_DIR: "/var/lib/veriforge/eval-dataset/open-reviews"
+      # Aggregate-only security bank stats snapshot (counts only, HMAC-signed
+      # by scripts/publish-sec-bank-stats.py from the private sec-bank
+      # pipeline). The public service never accesses the private repo.
+      VERIFORGE_SEC_BANK_STATS_PATH: "/var/lib/veriforge/eval-dataset/bank-stats/sec-bank.json"
+      VERIFORGE_SEC_BANK_STATS_HMAC_KEY_FILE: "/var/lib/veriforge/eval-dataset/bank-stats/hmac.key"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
       # Open review admission is public and unauthenticated; these bounded
       # per-IP limits are its only abuse control. The dashboard proxy is the
