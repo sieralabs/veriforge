@@ -228,8 +228,9 @@ func upstreamOpenError(message string) *openAPIError {
 	return &openAPIError{status: http.StatusBadGateway, code: "github_unavailable", message: message}
 }
 
-// ipRateLimiter is a bounded in-memory sliding-window limiter. It is the
-// only abuse control on the open endpoints: no accounts, keys, or approvals.
+// ipRateLimiter is a bounded in-memory sliding-window limiter. Together
+// with the global anonymous budget in open_budget.go it is the abuse
+// control on the open endpoints: no accounts, keys, or approvals.
 type ipRateEntry struct {
 	at  time.Time
 	seq uint64
@@ -1521,6 +1522,7 @@ type openReviewService struct {
 	orchestrator     *Orchestrator
 	github           *githubOpenClient
 	limiter          *ipRateLimiter
+	budget           *openBudget
 	allowlist        *ipAllowlist
 	waitTimeout      time.Duration
 	recorder         *openReviewRecorder
@@ -1578,7 +1580,7 @@ func openWaitTimeoutFromEnv() time.Duration {
 func newOpenReviewService(o *Orchestrator) *openReviewService {
 	limit, window := openRateConfigFromEnv()
 	github := newGitHubOpenClient()
-	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv()), jobOwners: make(map[string]jobOwnerEntry)}
+	service := &openReviewService{orchestrator: o, github: github, limiter: newIPRateLimiter(limit, window), budget: newOpenBudgetFromEnv(), allowlist: openRateAllowlistFromEnv(), waitTimeout: openWaitTimeoutFromEnv(), recorder: newOpenReviewRecorderFromEnv(github), preparationSlots: make(chan struct{}, openPreparationConcurrencyFromEnv()), jobOwners: make(map[string]jobOwnerEntry)}
 	if service.recorder != nil {
 		service.recorder.orchestrator = o
 		o.openArchiveAcked = service.recorder.archiveAckedFor
@@ -1803,6 +1805,7 @@ func (s *openReviewService) handleOpenReviewFinished(job ReviewJob, result Revie
 	if !strings.HasPrefix(job.JobID, openReviewJobPrefix) {
 		return
 	}
+	s.budget.finish(job.JobID)
 	if result.Status != StateCompleted {
 		s.takeJobOwners(job.JobID)
 		return
@@ -2471,12 +2474,42 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		}
 		trustForwarded := trustForwardedHeaders()
 		ip, loopbackProxy := clientIPAndLoopbackProxy(r, trustForwarded)
-		allowed, rate, retryAfter, charge := s.admissionRate(ip, loopbackProxy, hasUntrustedForwardedHeaders(r, trustForwarded))
+		untrustedProxy := hasUntrustedForwardedHeaders(r, trustForwarded)
+		allowed, rate, retryAfter, charge := s.admissionRate(ip, loopbackProxy, untrustedProxy)
 		setRateHeaders(w, rate)
 		if !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter.Seconds())))
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "open review rate limit exceeded for this IP")
 			return
+		}
+		// Anonymous submissions also charge the global budget, so rotating
+		// source IPs cannot burn unbounded model quota. Authenticated
+		// API-key requests (monthly plan quota) and allowlisted operator
+		// addresses bypass the global budget; both keep the per-IP limit
+		// above exactly as before.
+		var budgetReservation *openBudgetReservation
+		budgetSettled := false
+		if authUser == nil && s.budget != nil && (untrustedProxy || !s.rateAllowlisted(ip, loopbackProxy)) {
+			reservation, denial := s.budget.reserve(ip)
+			if denial != nil {
+				s.limiter.refund(ip, charge)
+				setRateHeaders(w, s.statusRate(ip, loopbackProxy, untrustedProxy))
+				setOpenBudgetHeaders(w, denial.budget)
+				retrySeconds := int(denial.retryAfter.Seconds())
+				if retrySeconds < 1 {
+					retrySeconds = 1
+				}
+				w.Header().Set("Retry-After", strconv.Itoa(retrySeconds))
+				writeError(w, denial.status, denial.code, denial.message)
+				return
+			}
+			budgetReservation = reservation
+			setOpenBudgetHeaders(w, s.budget.status())
+			defer func() {
+				if !budgetSettled {
+					s.budget.release(budgetReservation, true)
+				}
+			}()
 		}
 		request, err := decodeOpenReviewRequest(w, r)
 		if err != nil {
@@ -2512,6 +2545,9 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			return
 		}
 		job, idempotencyKey := openJobFor(input)
+		if budgetReservation != nil {
+			s.budget.attachJob(budgetReservation, job.JobID)
+		}
 		if err := validateReviewJob(job); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_open_review", err.Error())
 			return
@@ -2526,13 +2562,31 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		if wait {
 			submit = s.orchestrator.SubmitOwnedDeterministicWithWaitPinSnapshot
 		}
-		result, admittedJob, admittedMetadata, _, err := submit(job, idempotencyKey, openReviewTenant, metadata)
+		result, admittedJob, admittedMetadata, duplicate, err := submit(job, idempotencyKey, openReviewTenant, metadata)
 		admittedInput := input
 		if err == nil {
 			admittedInput = openInputFromStoredJob(admittedJob)
 			applyOpenInputMetadata(&admittedInput, admittedMetadata)
 			s.recorder.recordSubmission(admittedInput, admittedJob, result)
-			recordReviewMetering(authUser, admittedInput)
+			var budgetStatus *openBudgetStatus
+			if budgetReservation != nil {
+				status := s.budget.status()
+				budgetStatus = &status
+			}
+			recordReviewMetering(authUser, admittedInput, budgetStatus)
+			if budgetReservation != nil {
+				if duplicate {
+					// A replay of an existing job spends no new model
+					// work, so the global charge is refunded.
+					s.budget.release(budgetReservation, true)
+				} else if terminalOpenState(result.Status) {
+					s.budget.release(budgetReservation, false)
+				}
+				// Otherwise the finish listener releases the in-flight
+				// slot when the admitted job reaches a terminal state.
+				budgetSettled = true
+				setOpenBudgetHeaders(w, s.budget.status())
+			}
 		}
 		if err != nil {
 			if authUser != nil {
@@ -2658,7 +2712,7 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 // review: plan, timestamp, input chars. Never blocks or fails a review.
 // GitHub App installation-only reviews have no account plan and are not
 // metered/quota-enforced here (documented limitation).
-func recordReviewMetering(authUser *UserAccount, input openReviewInput) {
+func recordReviewMetering(authUser *UserAccount, input openReviewInput, budgetStatus *openBudgetStatus) {
 	defer func() { _ = recover() }()
 	plan := "anonymous"
 	if authUser != nil && authUser.Plan != "" {
@@ -2672,7 +2726,11 @@ func recordReviewMetering(authUser *UserAccount, input openReviewInput) {
 	if path == "" {
 		path = "/tmp/veriforge-metering.jsonl"
 	}
-	line := fmt.Sprintf("{\"ts\":%q,\"plan\":%q,\"input_chars\":%d}\n", time.Now().UTC().Format(time.RFC3339), plan, chars)
+	line := fmt.Sprintf("{\"ts\":%q,\"plan\":%q,\"input_chars\":%d", time.Now().UTC().Format(time.RFC3339), plan, chars)
+	if budgetStatus != nil {
+		line += fmt.Sprintf(",\"open_budget_hourly_remaining\":%d,\"open_budget_daily_remaining\":%d", budgetStatus.HourlyRemaining, budgetStatus.DailyRemaining)
+	}
+	line += "}\n"
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return
 	}

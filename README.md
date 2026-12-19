@@ -75,8 +75,15 @@ source text — all behind versioned JSON contracts.
 - **Offers one-link open public PR review.** `/review` accepts a pasted public
   GitHub pull request URL without accounts, signup, or API keys. Agents can
   call `POST /v1/open/reviews` with the same URL or a unified diff. Abuse
-  protection is per-IP rate limiting only, with a configurable IP/CIDR
-  allowlist (`VERIFORGE_RATE_LIMIT_ALLOWLIST`) for owner infrastructure.
+  protection is layered: a per-IP rate limit, a global hourly/daily budget
+  for anonymous reviews (default 60/hour and 300/day, persisted across
+  restarts in Compose) so rotating source IPs cannot burn unbounded model
+  quota, and anonymous in-flight concurrency caps. Exhaustion returns an
+  honest `429` with `Retry-After` and a reason code; authenticated API-key
+  requests bypass the anonymous budget. A configurable IP/CIDR allowlist
+  (`VERIFORGE_RATE_LIMIT_ALLOWLIST`) exempts owner infrastructure. See
+  [docs/api.md](docs/api.md#open-public-review) for limits and honest
+  limitations.
   MCP-capable agents can use the `veriforge-mcp` stdio server, and the
   `veriforge` CLI reviews local uncommitted/committed changes from a terminal.
   See [docs/api.md](docs/api.md#open-public-review).

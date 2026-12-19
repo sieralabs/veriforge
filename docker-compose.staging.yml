@@ -111,12 +111,23 @@ services:
       VERIFORGE_SEC_BANK_STATS_PATH: "/var/lib/veriforge/eval-dataset/bank-stats/sec-bank.json"
       VERIFORGE_SEC_BANK_STATS_HMAC_KEY_FILE: "/var/lib/veriforge/eval-dataset/bank-stats/hmac.key"
       VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES: "${VERIFORGE_OPEN_REVIEW_RECORDINGS_MAX_BYTES:-268435456}"
-      # Open review admission is public and unauthenticated; these bounded
-      # per-IP limits are its only abuse control. The dashboard proxy is the
+      # Open review admission is public and unauthenticated; bounded per-IP
+      # limits plus the global anonymous budget below are its abuse
+      # control. The dashboard proxy is the
       # public ingress, so X-Forwarded-For is trusted only inside this Compose
       # topology where the platform itself is not host-published.
       VERIFORGE_OPEN_RATE_LIMIT_PER_IP: "${VERIFORGE_OPEN_RATE_LIMIT_PER_IP:-30}"
       VERIFORGE_OPEN_RATE_WINDOW: "${VERIFORGE_OPEN_RATE_WINDOW:-1h}"
+      # Global anonymous budget: bounds total unauthenticated model spend
+      # across all source IPs (per-IP limits alone are defeated by IP
+      # rotation). Charge timestamps persist in the dataset volume so the
+      # caps survive container recreates; authenticated API-key and
+      # allowlisted traffic bypasses this budget.
+      VERIFORGE_OPEN_BUDGET_HOURLY: "${VERIFORGE_OPEN_BUDGET_HOURLY:-60}"
+      VERIFORGE_OPEN_BUDGET_DAILY: "${VERIFORGE_OPEN_BUDGET_DAILY:-300}"
+      VERIFORGE_OPEN_BUDGET_GLOBAL_CONCURRENCY: "${VERIFORGE_OPEN_BUDGET_GLOBAL_CONCURRENCY:-8}"
+      VERIFORGE_OPEN_BUDGET_PER_IP_CONCURRENCY: "${VERIFORGE_OPEN_BUDGET_PER_IP_CONCURRENCY:-2}"
+      VERIFORGE_OPEN_BUDGET_STATE_PATH: "/var/lib/veriforge/eval-dataset/open-budget.json"
       # Owner/operator allowlist entries bypass only this public limiter.
       # Set the comma-separated value in the droplet env to add the owner's
       # current local IP or CIDR; no residential IP belongs in the repo.
