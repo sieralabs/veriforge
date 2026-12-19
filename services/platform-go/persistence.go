@@ -902,7 +902,7 @@ func (o *Orchestrator) pruneLocked() bool {
 		pruned := false
 		cutoff := o.store.now().Add(-o.store.options.Retention)
 		for id, r := range o.jobs {
-			if r.waitPins == 0 && !r.durabilityPending && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+			if r.waitPins == 0 && !r.durabilityPending && !o.archiveProtectedLocked(id, r) && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 				pruned = true
 				o.persistenceDirty = true
 				o.removeRecordLocked(id, r)
@@ -921,7 +921,7 @@ func (o *Orchestrator) pruneLocked() bool {
 	pruned := false
 	cutoff := o.now().Add(-o.memoryRetention)
 	for id, r := range o.jobs {
-		if r.waitPins == 0 && !r.durabilityPending && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
+		if r.waitPins == 0 && !r.durabilityPending && !o.archiveProtectedLocked(id, r) && o.evictableMemoryRecord(r) && !r.updatedAt.After(cutoff) {
 			pruned = true
 			o.removeRecordLocked(id, r)
 		}
@@ -933,6 +933,16 @@ func isPublicOpenReviewRecord(owner string, r *reviewRecord) bool {
 	return owner == openReviewTenant && r.openInput != nil && strings.HasPrefix(r.job.JobID, openReviewJobPrefix)
 }
 
+// archiveProtectedLocked reports whether a terminal public open-review
+// record must be retained because the recorder has not yet acknowledged
+// durable ownership of its archive. Deleting it first (retention prune
+// or capacity eviction) would make archive recovery after a restart
+// impossible. A nil callback (no recorder configured) counts as
+// acknowledged, matching the restart-terminal path.
+func (o *Orchestrator) archiveProtectedLocked(id string, r *reviewRecord) bool {
+	return isPublicOpenReviewRecord(o.owners[id], r) && o.openArchiveAcked != nil && !o.openArchiveAcked(r.job.JobID, r.admissionID)
+}
+
 func (o *Orchestrator) evictOldestTerminalLocked(publicOnly bool) bool {
 	return o.evictOldestTerminalExceptLocked(publicOnly, "")
 }
@@ -941,7 +951,7 @@ func (o *Orchestrator) evictOldestTerminalExceptLocked(publicOnly bool, excludeI
 	var oldestID string
 	var oldest time.Time
 	for id, r := range o.jobs {
-		if id == excludeID || r.waitPins > 0 || r.durabilityPending || !o.evictableMemoryRecord(r) {
+		if id == excludeID || r.waitPins > 0 || r.durabilityPending || o.archiveProtectedLocked(id, r) || !o.evictableMemoryRecord(r) {
 			continue
 		}
 		if publicOnly && !isPublicOpenReviewRecord(o.owners[id], r) {
@@ -957,7 +967,7 @@ func (o *Orchestrator) evictOldestTerminalExceptLocked(publicOnly bool, excludeI
 	if oldestID == "" {
 		return false
 	}
-	log.Printf("veriforge platform: storage capacity pressure: evicting oldest terminal job %s (retained_content_bytes=%d max_content_bytes=%d jobs=%d)", oldestID, o.retainedContentBytes, o.contentLimitLocked(), len(o.jobs))
+	log.Printf("veriforge platform: storage capacity pressure: evicting oldest terminal job %s (retained_content_bytes=%d max_content_bytes=%d jobs=%d)", sanitizeForLog(oldestID), o.retainedContentBytes, o.contentLimitLocked(), len(o.jobs))
 	o.removeRecordLocked(oldestID, o.jobs[oldestID])
 	return true
 }

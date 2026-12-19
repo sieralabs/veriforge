@@ -299,3 +299,62 @@ func TestStorageWarningThresholdAndHealthField(t *testing.T) {
 		t.Fatalf("unexpected health payload: %+v", health)
 	}
 }
+
+// A terminal public open-review result whose archive the recorder has not
+// acknowledged is protected from both capacity eviction and retention
+// pruning; once acknowledged it becomes evictable again.
+func TestUnarchivedPublicResultProtectedFromEvictionAndRetention(t *testing.T) {
+	now := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	o := newTestPersistent(t, &now, 2, defaultDurableRetention)
+	acked := false
+	o.openArchiveAcked = func(jobID string, admissionID uint64) bool { return acked }
+
+	public := testJob()
+	public.JobID = "open-0123456789abcdef01234567"
+	if _, _, err := o.SubmitOwnedDeterministic(public, "public-key", openReviewTenant, openReviewJobMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := o.ClaimOwned(public.JobID, openReviewTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.CompleteOwned(public.JobID, openReviewTenant, token); err != nil {
+		t.Fatal(err)
+	}
+
+	active := testJob()
+	active.JobID = "job-active"
+	if _, _, err := o.Submit(active, "active-key"); err != nil {
+		t.Fatal(err)
+	}
+
+	// At the 2-job cap with only an unarchived terminal record to evict,
+	// admission must refuse rather than delete the unarchived result.
+	replacement := testJob()
+	replacement.JobID = "job-replacement"
+	if _, _, err := o.Submit(replacement, "replacement-key"); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("admission over unarchived result error = %v", err)
+	}
+	if _, ok := o.job(scopedJobID(public.JobID, openReviewTenant)); !ok {
+		t.Fatal("unarchived public result was evicted under capacity pressure")
+	}
+
+	// Retention past the cutoff must not prune it either: a fresh
+	// admission attempt runs retention first and still cannot evict it.
+	now = now.Add(defaultDurableRetention + time.Hour)
+	if _, _, err := o.Submit(replacement, "replacement-key"); !errors.Is(err, errLifecycleCapacity) {
+		t.Fatalf("admission past retention cutoff over unarchived result error = %v", err)
+	}
+	if _, ok := o.job(scopedJobID(public.JobID, openReviewTenant)); !ok {
+		t.Fatal("unarchived public result was pruned by retention")
+	}
+
+	// Once the recorder acknowledges the archive, eviction proceeds.
+	acked = true
+	if _, _, err := o.Submit(replacement, "replacement-key"); err != nil {
+		t.Fatalf("admission after archive ack failed: %v", err)
+	}
+	if _, ok := o.job(scopedJobID(public.JobID, openReviewTenant)); ok {
+		t.Fatal("acknowledged public result was not evicted under capacity pressure")
+	}
+}

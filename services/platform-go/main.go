@@ -389,14 +389,11 @@ func NewPersistentOrchestrator(policy RetryPolicy, path string, options Persiste
 		return nil, err
 	}
 	o.recomputeRetainedContentBytesLocked()
-	// Prune expired terminal records at startup too, not only on the next
-	// mutation, so a store that filled up while the process was down
-	// recovers capacity (and reports honest usage) immediately.
-	if o.pruneLocked() {
-		if err := o.persistLocked(); err != nil {
-			return nil, fmt.Errorf("persist startup retention cleanup: %w", err)
-		}
-	}
+	// No startup prune here: the open-review recorder's archive
+	// acknowledgement callback is wired after construction, and pruning
+	// before that could delete a terminal public result whose archive
+	// write was interrupted. Retention runs on the first access or
+	// mutation instead, with the archive guard in place.
 	return o, nil
 }
 
