@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && rm -f previous-assets/.gitkeep
+RUN npm run build && rm -f previous-assets/.gitkeep && ls dist/assets > dist/asset-manifest.txt
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 ARG VCS_REF=unknown
@@ -11,9 +11,12 @@ LABEL org.opencontainers.image.revision=$VCS_REF
 COPY --from=build /app/dist /usr/share/nginx/html
 # Keep the previous build's hashed assets for one generation so stale
 # cached HTML still finds its bundles after a deploy. Before rebuilding,
-# copy the running dashboard's assets into previous-assets/ (gitignored,
-# only .gitkeep is tracked), build and deploy, then remove the copies:
-#   docker cp <dashboard>:/usr/share/nginx/html/assets/. apps/dashboard/previous-assets/
+# export only the running build's own assets (listed in its
+# asset-manifest.txt, so retained generations never accumulate) into
+# previous-assets/ (gitignored, only .gitkeep is tracked), build and
+# deploy, then remove the copies:
+#   docker cp <dashboard>:/usr/share/nginx/html/asset-manifest.txt /tmp/
+#   while read -r f; do docker cp "<dashboard>:/usr/share/nginx/html/assets/$f" apps/dashboard/previous-assets/; done < /tmp/asset-manifest.txt
 # Hashed names are content-addressed, so overlap with the new build is
 # identical content. The placeholder itself is never served.
 COPY --from=build /app/previous-assets/ /usr/share/nginx/html/assets/

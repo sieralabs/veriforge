@@ -233,6 +233,13 @@ the platform returns pollable non-waiting submissions; callers always receive
 a job ID and poll status instead of holding the request open beyond
 Cloudflare's edge timeout:
 
+Before rebuilding the dashboard over a running deployment, export the
+running build's hashed assets into `apps/dashboard/previous-assets/` so
+stale cached HTML keeps working for one generation (exact commands in
+`apps/dashboard/Dockerfile`; skip on a first deployment with no running
+dashboard). The SPA shell itself is served `no-store`, so this is a
+safety net, not a requirement for correctness.
+
 ```bash
 sudo docker compose --env-file /etc/veriforge/staging.env -f docker-compose.staging.yml -f docker-compose.public.yml up -d --build
 ```
