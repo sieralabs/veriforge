@@ -475,16 +475,10 @@
   padding-top: 18px;
 }
 
-.vf-site-footer-copy,
-.vf-site-footer-meta {
+.vf-site-footer-copy {
   margin: 0;
   font-size: 0.78rem;
   color: var(--text-tertiary);
-}
-
-.vf-site-footer-meta {
-  font-family: var(--font-mono);
-  font-size: 0.73rem;
 }
 
 .vf-site-footer-inline {

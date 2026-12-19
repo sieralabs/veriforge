@@ -6,7 +6,6 @@ import {
   GITHUB_APP_INSTALL_URL,
   GITHUB_REPO_URL,
   NPM_PACKAGE_URLS,
-  PRICING_FACTS,
   SIERA_LABS_URL,
 } from './site-config'
 
@@ -554,12 +553,7 @@ export function createPublicFooter(options: PublicFooterOptions = {}): HTMLEleme
   sieraLink.rel = 'noopener noreferrer'
   copyright.append(sieraLink, document.createTextNode(' · Veriforge'))
 
-  const facts = el(
-    'p',
-    `Open access ${PRICING_FACTS.priceLabel} · ${PRICING_FACTS.reviewsPerHourPerIp} req/hr/IP · up to ${PRICING_FACTS.maxFiles} files / ${PRICING_FACTS.maxCharacters.toLocaleString('en-US')} chars`,
-    'vf-site-footer-meta',
-  )
-  bottom.append(copyright, facts)
+  bottom.append(copyright)
 
   container.append(grid, bottom)
   footer.append(container)
