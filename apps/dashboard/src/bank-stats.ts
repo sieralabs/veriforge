@@ -172,6 +172,27 @@ export function formatAcceptanceRate(agg: OutcomeBankAggregate): string {
   return `${pct.toFixed(1)}%`
 }
 
+// Outcome disposition rows for public cards. Zero-count dispositions are
+// omitted so early aggregates do not render confusing pairs such as
+// "Fixed / Accepted 39 / 0"; a disposition appears once it is nonzero.
+const OUTCOME_LABELS: readonly (readonly [string, string])[] = [
+  ['fixed', 'Fixed'],
+  ['accepted', 'Accepted'],
+  ['false_positive', 'False positive'],
+  ['rejected', 'Rejected'],
+  ['ignored', 'Ignored'],
+]
+
+export function outcomeDispositionRows(
+  agg: OutcomeBankAggregate,
+): readonly (readonly [string, string])[] {
+  const byOutcome = agg.by_outcome ?? {}
+  return OUTCOME_LABELS.flatMap(([key, label]) => {
+    const n = byOutcome[key] ?? 0
+    return n > 0 ? [[label, formatBankCount(n)] as const] : []
+  })
+}
+
 export function topBreakdownEntries(
   counts: Readonly<Record<string, number>> | undefined,
   limit = 4,
@@ -192,6 +213,7 @@ export function topCategories(
   limit = 8,
 ): readonly (readonly [string, number])[] {
   return Object.entries(agg.by_category)
+    .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, limit)
 }

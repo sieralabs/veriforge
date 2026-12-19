@@ -4,6 +4,7 @@ import {
   formatAcceptanceRate,
   formatBankCount,
   categoriesWithRemainder,
+  outcomeDispositionRows,
   topBreakdownEntries,
   type BankAggregate,
   type OutcomeBankAggregate,
@@ -1592,20 +1593,10 @@ function outcomeBankStatCard(): {
   const fill = (agg: OutcomeBankAggregate): void => {
     if (!agg.available) return
     totalEl.textContent = `${formatBankCount(agg.total)} verified outcomes`
-    const byOutcome = agg.by_outcome ?? {}
-    const fixed = byOutcome.fixed ?? 0
-    const accepted = byOutcome.accepted ?? 0
-    const fp = byOutcome.false_positive ?? 0
-    const rejected = byOutcome.rejected ?? 0
-    const ignored = byOutcome.ignored ?? 0
     const items: (readonly [string, string])[] = [
       ['Acceptance rate', formatAcceptanceRate(agg)],
-      ['Fixed / Accepted', `${formatBankCount(fixed)} / ${formatBankCount(accepted)}`],
-      ['False positive / Rejected', `${formatBankCount(fp)} / ${formatBankCount(rejected)}`],
+      ...outcomeDispositionRows(agg),
     ]
-    if (ignored > 0) {
-      items.push(['Ignored', formatBankCount(ignored)])
-    }
     const topCats = topBreakdownEntries(agg.by_category, 4)
     if (topCats.length > 0) {
       items.push(['Top categories', ''])
