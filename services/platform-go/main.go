@@ -1297,6 +1297,16 @@ func newHandlerWithOrchestratorAndUsers(o *Orchestrator, authorizer *Authorizer,
 
 func orchestratorFromEnv() (*Orchestrator, error) {
 	path := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_STATE_PATH"))
+	if path == "" {
+		// Deployments that mount the eval dataset directory (staging and
+		// production compose) must not silently fall back to the in-memory
+		// orchestrator: every container recreate would wipe submitted
+		// review jobs, so a job ID returned by submit would 404 on poll.
+		// Default the lifecycle state file into that durable directory.
+		if dir := strings.TrimSpace(os.Getenv("VERIFORGE_EVAL_DATASET_DIR")); dir != "" {
+			path = filepath.Join(dir, "platform-state.json")
+		}
+	}
 	maxContentBytes := defaultMaxRetainedContentBytes
 	if value := strings.TrimSpace(os.Getenv("VERIFORGE_PLATFORM_MAX_CONTENT_BYTES")); value != "" {
 		parsed, err := strconv.ParseInt(value, 10, 64)

@@ -44,6 +44,11 @@ services:
       # at the same in-container path so entries survive container restarts
       # and the replay CLI reads the same files.
       VERIFORGE_EVAL_DATASET_DIR: "/var/lib/veriforge/eval-dataset"
+      # Durable review-job lifecycle state. Without this the platform
+      # falls back to in-memory jobs and every recreate makes submitted
+      # job IDs return 404 on poll.
+      VERIFORGE_PLATFORM_STATE_PATH: "/var/lib/veriforge/eval-dataset/platform-state.json"
+      VERIFORGE_PLATFORM_RETENTION: "24h"
       VERIFORGE_BUG_REPORTS_DIR: "/var/lib/veriforge/eval-dataset/bug-reports"
       VERIFORGE_USERS_DIR: "/var/lib/veriforge/eval-dataset/users"
       # Production bug-bank retrieval defaults to enabled in the staging/production
