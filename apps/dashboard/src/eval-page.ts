@@ -2,8 +2,6 @@ import {
   fetchBankStats,
   formatBankCount,
   categoriesWithRemainder,
-  provenanceLabel,
-  sourceLabel,
 } from './bank-stats'
 import evalResultsData from './eval-results.json'
 import { observeReveals } from './motion'
@@ -814,8 +812,6 @@ export function mountEvalPage(
       ['Total patterns', formatBankCount(sec.total)],
       ['Index coverage', sec.coverage || `${sec.indexed}/${sec.index_total}`],
       ['Curation waves', String(sec.wave_count)],
-      ['Provenance', provenanceLabel(sec)],
-      ['Sources', sourceLabel(sec)],
       ['Top categories', ''],
       ...categoriesWithRemainder(sec, 8).map(([cat, n]) => [cat, formatBankCount(n)] as const),
     ]

@@ -3,8 +3,6 @@ import {
   fetchBankStats,
   formatBankCount,
   categoriesWithRemainder,
-  provenanceLabel,
-  sourceLabel,
   type BankAggregate,
 } from './bank-stats'
 import { resolveDocsSectionSlug } from './docs-page'
@@ -1545,11 +1543,8 @@ function bankStatCard(title: string, fallbackTotal: string): {
     totalEl.textContent = `${formatBankCount(agg.total)} curated patterns`
     const items: (readonly [string, string])[] = [
       ['Index coverage', agg.coverage || `${agg.indexed}/${agg.index_total}`],
-      ['Provenance', provenanceLabel(agg)],
     ]
     if (agg.wave_count > 0) items.push(['Curation waves', String(agg.wave_count)])
-    const sources = sourceLabel(agg)
-    if (sources) items.push(['Sources', sources])
     items.push(['Top categories', ''])
     for (const [cat, n] of categoriesWithRemainder(agg, 6)) {
       items.push([cat, formatBankCount(n)])
@@ -1577,7 +1572,7 @@ function buildBankStatsSection(signal: AbortSignal): HTMLElement {
     'vf-bank-stats-sub',
   )
   const grid = el('div', undefined, 'vf-bank-stats-grid')
-  const bug = bankStatCard('SELF-LEARNING BUG BANK', '6,194 curated patterns')
+  const bug = bankStatCard('SELF-LEARNING BUG BANK', 'Curated bug patterns')
   const sec = bankStatCard('SECURITY BANK', 'Curated security patterns')
   grid.append(bug.card, sec.card)
   container.append(heading, sub, grid)
