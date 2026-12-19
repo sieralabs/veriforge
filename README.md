@@ -11,6 +11,11 @@
 </p>
 
 <p align="center">
+  Use Veriforge <strong>before</strong> creating a PR: review vibe-coded
+  changes pre-push and pre-PR, and secure them before they reach the PR.
+</p>
+
+<p align="center">
   <a href="https://github.com/veriforgeai/veriforge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/veriforgeai/veriforge/ci.yml?branch=main&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white" alt="Go 1.27.5">
   <img src="https://img.shields.io/badge/Rust-2021%20edition-DEA584?logo=rust&logoColor=black" alt="Rust 2021 edition">
@@ -18,7 +23,7 @@
   <img src="https://img.shields.io/badge/TypeScript-dashboard-3178C6?logo=typescript&logoColor=white" alt="TypeScript dashboard">
   <img src="https://img.shields.io/badge/Docker-Compose%20staging-2496ED?logo=docker&logoColor=white" alt="Docker Compose staging">
   <img src="https://img.shields.io/badge/Contracts-JSON%20Schema%202020--12-5B5BD6" alt="Contracts: JSON Schema 2020-12">
-  <img src="https://img.shields.io/badge/License-not%20specified-lightgrey" alt="License: not specified">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-BUSL--1.1-blue" alt="License: BUSL-1.1"></a>
 </p>
 
 <p align="center">
@@ -434,8 +439,8 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 
 ## Limitations
 
-- **No license file.** This repository contains no `LICENSE` file yet; see
-  [License](#license).
+- **Source-available license.** Veriforge is BUSL-1.1, not open source;
+  bug bank and security bank data are excluded. See [License](#license).
 - **Model reviews are opt-in.** Without `VERIFORGE_AI_MODEL_API_KEY` (or
   without excerpts in the job), the AI service returns `completed` with
   empty findings via the deterministic fallback. Empty findings therefore
@@ -498,6 +503,26 @@ docker-compose.public.yml  Optional Coolify/Traefik public HTTPS overlay
 
 ## License
 
-No license file is present in this repository yet, so no license is granted
-by this README. Add a `LICENSE` file (and update the badge above) before
-redistributing the code.
+Veriforge is licensed under the [Business Source License 1.1](LICENSE)
+(BUSL-1.1), Licensor SIERA Labs. Non-production and non-commercial use is
+permitted under the Additional Use Grant in the LICENSE file; production or
+commercial use, including running a competing hosted code review service,
+requires a commercial license. On the Change Date (19 December 2030) the
+Licensed Work converts to Apache License 2.0.
+
+**Bug data and security data are not included.** The bug bank is a curated
+collection of bug patterns accumulated from real code review comments
+(category, root cause, fix shape, and trap). The security bank (sec bank) is
+a separate curated collection of security-bug patterns accumulated from
+security advisories, CVEs, and security reviews. Both are accumulated data
+assets built over time, not part of the licensed code. They are used to
+serve paying customers, and our own reviews, through the Veriforge service
+and its API, MCP server, SDK, and CLI as a paid offering; the data itself is
+not licensed, sold, or extractable. The bug bank, the security
+bank (sec bank), pattern seeds, embeddings and indexes, trap and held-out
+data, and accumulated review/outcome data are not part of the Licensed Work
+and are not licensed under BUSL-1.1, Apache 2.0, or any open source license.
+All rights in that data are reserved by SIERA Labs. Using Veriforge through
+its API, MCP server, SDK, CLI, GitHub App, or hosted service does not grant
+any right to extract, copy, or reconstruct the bug bank or the security
+bank. See the Excluded Data section in [LICENSE](LICENSE).
