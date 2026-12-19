@@ -146,6 +146,20 @@ type persistedContentEntry struct {
 	StorageID   string              `json:"storage_id"`
 	AdmissionID uint64              `json:"admission_id"`
 	Contents    []ReviewContentItem `json:"contents"`
+	// ContextFiles and DiffContext are part of the job fingerprint, so
+	// they must round-trip with the excerpts or a restored job can never
+	// match its stored fingerprint (open diff reviews always carry a
+	// DiffContext). Entries written before these fields existed decode
+	// with them empty.
+	ContextFiles []ReviewContentItem `json:"context_files,omitempty"`
+	DiffContext  string              `json:"diff_context,omitempty"`
+}
+
+// jobHasPersistedExcerpts reports whether the job carries any excerpt
+// payload that jobWithoutContents strips from the snapshot and that the
+// content entry must therefore preserve for fingerprint reconstruction.
+func jobHasPersistedExcerpts(job ReviewJob) bool {
+	return len(job.Contents) > 0 || len(job.ContextFiles) > 0 || job.DiffContext != ""
 }
 
 // contentsPathFor returns the legacy monolithic sidecar path for a snapshot
@@ -332,17 +346,30 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 					return fmt.Errorf("lifecycle record %q excerpts are unavailable: %w", id, err)
 				}
 				stored = entry.Contents
+				job.ContextFiles = cloneContentsValue(entry.ContextFiles)
+				job.DiffContext = entry.DiffContext
 			} else {
 				if !hasLegacyContents || len(legacyContents) == 0 {
 					return fmt.Errorf("lifecycle record %q has_contents but excerpts are missing from the contents sidecar", id)
 				}
 				stored = legacyContents
 			}
-			if len(stored) == 0 {
+			if len(stored) == 0 && len(job.ContextFiles) == 0 && job.DiffContext == "" {
 				return fmt.Errorf("lifecycle record %q has_contents but excerpts are empty", id)
 			}
 			job.Contents = cloneContentsValue(stored)
 			if dto.Fingerprint != "" && jobFingerprint(job) != dto.Fingerprint {
+				if dto.State == StateCompleted || dto.State == StateFailed {
+					// A terminal record only serves idempotent replay;
+					// dropping it loses history, while failing load
+					// downs the whole platform (observed 2026-12-19:
+					// records written before ContextFiles/DiffContext
+					// were persisted could never match). Queued and
+					// running records stay fatal: their excerpts are
+					// the work itself and a mismatch means corruption.
+					log.Printf("veriforge platform: dropping terminal lifecycle record %q with fingerprint mismatch", sanitizeForLog(id))
+					continue
+				}
 				return fmt.Errorf("lifecycle record %q excerpts do not match the stored fingerprint", id)
 			}
 		} else {
@@ -393,7 +420,7 @@ func (s *fileLifecycleStore) load(o *Orchestrator) error {
 	s.contentsWritten = make(map[string]bool)
 	if snapshot.SchemaVersion >= 3 {
 		for id, r := range o.jobs {
-			if len(r.job.Contents) > 0 {
+			if jobHasPersistedExcerpts(r.job) {
 				s.contentsWritten[contentsRefFor(id, r.admissionID)] = true
 			}
 		}
@@ -482,14 +509,14 @@ func (s *fileLifecycleStore) persistLocked(o *Orchestrator) error {
 	sort.Strings(ids)
 	for _, id := range ids {
 		r := o.jobs[id]
-		if len(r.job.Contents) == 0 {
+		if !jobHasPersistedExcerpts(r.job) {
 			continue
 		}
 		ref := contentsRefFor(id, r.admissionID)
 		if s.contentsWritten[ref] {
 			continue
 		}
-		if err := s.writeContentEntryLocked(id, r.admissionID, r.job.Contents); err != nil {
+		if err := s.writeContentEntryLocked(id, r.admissionID, r.job); err != nil {
 			return err
 		}
 		s.contentsWritten[ref] = true
@@ -516,7 +543,7 @@ func (s *fileLifecycleStore) writeSnapshotLocked(o *Orchestrator) error {
 	}
 	snapshot := persistedLifecycle{SchemaVersion: lifecycleSchemaVersion, Jobs: make(map[string]*reviewRecordDTO, len(o.jobs)), Idempotency: make(map[string]string, len(o.idempotency)), Owners: make(map[string]string, len(o.owners)), NextGeneration: o.nextGeneration, NextAdmission: o.nextAdmission}
 	for id, r := range o.jobs {
-		hasContents := len(r.job.Contents) > 0
+		hasContents := jobHasPersistedExcerpts(r.job)
 		snapshot.Jobs[id] = &reviewRecordDTO{Job: jobWithoutContents(r.job), OpenInput: cloneOpenReviewJobMetadata(r.openInput), Findings: cloneFindings(r.findings), UnmappableFindings: unmappableFindingIndexes(r.findings), State: r.state, Attempts: r.attempts, Fingerprint: r.fingerprint, Generation: r.generation, AdmissionID: r.admissionID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt, ModelStatus: r.modelStatus, Model: r.model, HasContents: hasContents}
 	}
 	for key, id := range o.idempotency {
@@ -595,11 +622,11 @@ func admissionIDInDerivedRange(admissionID uint64) bool {
 // writeContentEntryLocked atomically writes one admission's immutable
 // excerpt entry (temp file, sync, rename, directory sync). It never reads or
 // rewrites any other admission's excerpts.
-func (s *fileLifecycleStore) writeContentEntryLocked(storageID string, admissionID uint64, contents []ReviewContentItem) error {
+func (s *fileLifecycleStore) writeContentEntryLocked(storageID string, admissionID uint64, job ReviewJob) error {
 	if admissionID == 0 {
 		return errors.New("contents admission ID is zero")
 	}
-	data, err := json.Marshal(persistedContentEntry{StorageID: storageID, AdmissionID: admissionID, Contents: cloneContentsValue(contents)})
+	data, err := json.Marshal(persistedContentEntry{StorageID: storageID, AdmissionID: admissionID, Contents: cloneContentsValue(job.Contents), ContextFiles: cloneContentsValue(job.ContextFiles), DiffContext: job.DiffContext})
 	if err != nil {
 		return fmt.Errorf("encode lifecycle contents entry: %w", err)
 	}
@@ -667,7 +694,7 @@ func (s *fileLifecycleStore) readContentEntryLocked(storageID string, admissionI
 	if entry.StorageID != storageID || entry.AdmissionID != admissionID {
 		return nil, errors.New("lifecycle contents entry identity mismatch")
 	}
-	if len(entry.Contents) == 0 {
+	if len(entry.Contents) == 0 && len(entry.ContextFiles) == 0 && entry.DiffContext == "" {
 		return nil, errors.New("lifecycle contents entry is empty")
 	}
 	return &entry, nil
@@ -678,7 +705,7 @@ func (s *fileLifecycleStore) readContentEntryLocked(storageID string, admissionI
 func referencedContentsForJobs(jobs map[string]*reviewRecord) map[string]bool {
 	referenced := make(map[string]bool)
 	for id, r := range jobs {
-		if len(r.job.Contents) > 0 && r.admissionID != 0 {
+		if jobHasPersistedExcerpts(r.job) && r.admissionID != 0 {
 			referenced[contentsRefFor(id, r.admissionID)] = true
 		}
 	}
