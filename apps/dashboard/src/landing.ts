@@ -3,8 +3,6 @@ import {
   fetchBankStats,
   formatBankCount,
   categoriesWithRemainder,
-  provenanceLabel,
-  sourceLabel,
   type BankAggregate,
 } from './bank-stats'
 import { resolveDocsSectionSlug } from './docs-page'
@@ -1527,7 +1525,7 @@ function buildProofBand(): HTMLElement {
 }
 
 
-/* ---------- Section 2b: Live Bank Stats (Bug Bank + Security Bank) ---------- */
+/* ---------- Section 2b: Live Bank Stats (Bug Pattern Bank + Security Pattern Bank) ---------- */
 // Aggregate counts only, served by /v1/open/bank-stats. The security bank
 // lives in a private repository; only its signed aggregate snapshot reaches
 // the platform, so pattern contents are never published here.
@@ -1545,11 +1543,8 @@ function bankStatCard(title: string, fallbackTotal: string): {
     totalEl.textContent = `${formatBankCount(agg.total)} curated patterns`
     const items: (readonly [string, string])[] = [
       ['Index coverage', agg.coverage || `${agg.indexed}/${agg.index_total}`],
-      ['Provenance', provenanceLabel(agg)],
     ]
     if (agg.wave_count > 0) items.push(['Curation waves', String(agg.wave_count)])
-    const sources = sourceLabel(agg)
-    if (sources) items.push(['Sources', sources])
     items.push(['Top categories', ''])
     for (const [cat, n] of categoriesWithRemainder(agg, 6)) {
       items.push([cat, formatBankCount(n)])
@@ -1568,17 +1563,17 @@ function bankStatCard(title: string, fallbackTotal: string): {
 
 function buildBankStatsSection(signal: AbortSignal): HTMLElement {
   const section = el('section', undefined, 'vf-bank-stats')
-  section.setAttribute('aria-label', 'Bug Bank and Security Bank statistics')
+  section.setAttribute('aria-label', 'Bug Pattern Bank and Security Pattern Bank statistics')
   const container = el('div', undefined, 'vf-landing-container')
   const heading = el('h2', 'Two banks. Real bugs, real security patterns.', 'vf-bank-stats-heading')
   const sub = el(
     'p',
-    'Veriforge reviews before you open a PR, backed by a curated Bug Bank and a separate Security Bank. Aggregate counts only — pattern contents stay private.',
+    'Veriforge reviews before you open a PR, backed by a curated Bug Pattern Bank and a separate Security Pattern Bank. Aggregate counts only — pattern contents stay private.',
     'vf-bank-stats-sub',
   )
   const grid = el('div', undefined, 'vf-bank-stats-grid')
-  const bug = bankStatCard('SELF-LEARNING BUG BANK', '6,194 curated patterns')
-  const sec = bankStatCard('SECURITY BANK', 'Curated security patterns')
+  const bug = bankStatCard('SELF-LEARNING BUG PATTERN BANK', 'Curated bug patterns')
+  const sec = bankStatCard('SECURITY PATTERN BANK', 'Curated security patterns')
   grid.append(bug.card, sec.card)
   container.append(heading, sub, grid)
   section.append(container)
@@ -1588,7 +1583,7 @@ function buildBankStatsSection(signal: AbortSignal): HTMLElement {
     sec.fill(stats.security_bank)
     const secInBug = stats.bug_bank.by_category.security ?? 0
     if (secInBug > 0) {
-      sub.textContent += ` The Bug Bank itself includes ${formatBankCount(secInBug)} security-category patterns from PR reviews; the Security Bank is the separate dedicated security bank, deduped against Bug Bank classes so a pattern class is not counted twice.`
+      sub.textContent += ` The Bug Pattern Bank itself includes ${formatBankCount(secInBug)} security-category patterns from PR reviews; the Security Pattern Bank is the separate dedicated security pattern bank, deduped against Bug Pattern Bank classes so a pattern class is not counted twice.`
     }
   })
   return section
