@@ -1529,6 +1529,8 @@ type openReviewService struct {
 	userAccounts     *userAccountService
 	ownersMu         sync.Mutex
 	jobOwners        map[string]jobOwnerEntry
+	quotaMu          sync.Mutex
+	quotaReserved    map[string]int
 	nextOwnerSeq     uint64
 }
 
@@ -2449,6 +2451,24 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 		if !authOK {
 			return
 		}
+		if authUser != nil {
+			if userSvc := s.getUserAccounts(); userSvc != nil && userSvc.store != nil {
+				if used, limit, plan, qerr := userSvc.store.monthlyReviewQuota(authUser.ID); qerr == nil && limit > 0 {
+					key := authUser.ID + "|" + time.Now().UTC().Format("2006-01")
+					s.quotaMu.Lock()
+					if s.quotaReserved == nil {
+						s.quotaReserved = make(map[string]int)
+					}
+					if used+s.quotaReserved[key] >= limit {
+						s.quotaMu.Unlock()
+						writeError(w, http.StatusTooManyRequests, "monthly_quota_exceeded", "monthly review quota exceeded for "+plan+" plan")
+						return
+					}
+					s.quotaReserved[key]++
+					s.quotaMu.Unlock()
+				}
+			}
+		}
 		trustForwarded := trustForwardedHeaders()
 		ip, loopbackProxy := clientIPAndLoopbackProxy(r, trustForwarded)
 		allowed, rate, retryAfter, charge := s.admissionRate(ip, loopbackProxy, hasUntrustedForwardedHeaders(r, trustForwarded))
@@ -2512,6 +2532,7 @@ func (s *openReviewService) submitHandler() http.HandlerFunc {
 			admittedInput = openInputFromStoredJob(admittedJob)
 			applyOpenInputMetadata(&admittedInput, admittedMetadata)
 			s.recorder.recordSubmission(admittedInput, admittedJob, result)
+			recordReviewMetering(authUser, admittedInput)
 		}
 		if err != nil {
 			if authUser != nil {
@@ -2631,4 +2652,35 @@ func (s *openReviewService) statusHandler() http.HandlerFunc {
 		setRateHeaders(w, rate)
 		writeJSON(w, http.StatusOK, openResponseFor(input, result, rate))
 	}
+}
+
+// recordReviewMetering appends one fail-open JSONL metering line per admitted
+// review: plan, timestamp, input chars. Never blocks or fails a review.
+// GitHub App installation-only reviews have no account plan and are not
+// metered/quota-enforced here (documented limitation).
+func recordReviewMetering(authUser *UserAccount, input openReviewInput) {
+	defer func() { _ = recover() }()
+	plan := "anonymous"
+	if authUser != nil && authUser.Plan != "" {
+		plan = authUser.Plan
+	}
+	chars := 0
+	for _, c := range input.contents {
+		chars += utf8.RuneCountInString(c.Content)
+	}
+	path := os.Getenv("VERIFORGE_METERING_LOG")
+	if path == "" {
+		path = "/tmp/veriforge-metering.jsonl"
+	}
+	line := fmt.Sprintf("{\"ts\":%q,\"plan\":%q,\"input_chars\":%d}\n", time.Now().UTC().Format(time.RFC3339), plan, chars)
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return
+	}
+	fh, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_ = fh.Chmod(0o600)
+	defer fh.Close()
+	_, _ = fh.WriteString(line)
 }

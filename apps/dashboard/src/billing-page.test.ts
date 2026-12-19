@@ -880,7 +880,7 @@ describe('mountBillingPage interactive flows', () => {
         return staleKeysRefresh.promise
       }
       if (url === '/v1/me/billing' && method === 'PATCH') {
-        return jsonResponse(makeBillingPayload({ plan: 'team', plan_label: 'Team', monthly_price_usd: 49 }))
+        return jsonResponse(makeBillingPayload({ plan: 'team', plan_label: 'Team', monthly_price_usd: 30 }))
       }
       return jsonResponse({ error: 'unexpected' }, 500)
     }
@@ -1348,7 +1348,7 @@ describe('mountBillingPage interactive flows', () => {
     const proBtn = findFirst(dom.container, (el) => el.dataset.planCheckout === 'pro')!
     const teamBtn = findFirst(dom.container, (el) => el.dataset.planCheckout === 'team')!
     expect(proBtn.textContent).toBe('Upgrade to Pro ($15/mo)')
-    expect(teamBtn.textContent).toBe('Upgrade to Team ($49/mo)')
+    expect(teamBtn.textContent).toBe('Upgrade to Team ($30/seat/mo)')
 
     // Click Upgrade to Pro -> shows loading state while pending
     proBtn.click()
@@ -1634,7 +1634,7 @@ describe('mountBillingPage interactive flows', () => {
           makeBillingPayload({
             plan: 'team',
             plan_label: 'Team',
-            monthly_price_usd: 49,
+            monthly_price_usd: 30,
             checkout_enabled: false,
             provider: 'manual',
           }),

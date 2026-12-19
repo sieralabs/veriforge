@@ -166,7 +166,7 @@ func TestSpendAlertNotificationIdempotentAndNonBlocking(t *testing.T) {
 	patchRec := doJSONRequest(t, mux, http.MethodPatch, "http://veriforge.local/v1/me/billing", map[string]any{
 		"spend_alert": map[string]any{
 			"enabled":         true,
-			"monthly_cap_usd": 50,
+			"monthly_cap_usd": 35,
 			"alert_at_80_pct": true,
 			"alert_email":     "finance@example.com",
 		},
@@ -183,7 +183,7 @@ func TestSpendAlertNotificationIdempotentAndNonBlocking(t *testing.T) {
 	patchRec2 := doJSONRequest(t, mux, http.MethodPatch, "http://veriforge.local/v1/me/billing", map[string]any{
 		"spend_alert": map[string]any{
 			"enabled":         true,
-			"monthly_cap_usd": 55,
+			"monthly_cap_usd": 36,
 			"alert_at_80_pct": true,
 		},
 	}, cookie, map[string]string{"Origin": "http://veriforge.local"})
@@ -199,7 +199,7 @@ func TestSpendAlertNotificationIdempotentAndNonBlocking(t *testing.T) {
 	patchRec3 := doJSONRequest(t, mux, http.MethodPatch, "http://veriforge.local/v1/me/billing", map[string]any{
 		"spend_alert": map[string]any{
 			"enabled":         true,
-			"monthly_cap_usd": 40,
+			"monthly_cap_usd": 25,
 			"alert_at_80_pct": true,
 		},
 	}, cookie, map[string]string{"Origin": "http://veriforge.local"})

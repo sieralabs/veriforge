@@ -29,7 +29,7 @@ export type AuthPlanOption = Readonly<{
 export const AUTH_PLAN_OPTIONS: readonly AuthPlanOption[] = [
   { id: 'free', label: 'Free', price: '$0' },
   { id: 'pro', label: 'Pro', price: '$15/seat/mo' },
-  { id: 'team', label: 'Team', price: '$49/team/mo' },
+  { id: 'team', label: 'Team', price: '$30/seat/mo' },
 ] as const
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
