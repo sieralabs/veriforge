@@ -964,21 +964,29 @@ if "sql" in title_l or "$wpdb->" in clean_line:
         sys.exit(10)
     # Require a direct unguarded request superglobal in the $wpdb query call;
     # indirect variables without a live PHP runtime return INCONCLUSIVE rather than guessing.
-    if re.search(r"(?i)\$wpdb\s*->\s*(?:query|get_results|get_var|get_row|get_col)\s*\(", call_window):
+    if re.search(r"\$wpdb\s*->\s*(?i:query|get_results|get_var|get_row|get_col)\s*\(", call_window):
         if not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", call_window):
             print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:indirect_sql_variable_requires_php_runtime")
             sys.exit(20)
-        if re.search(r"(?i)\b(?:intval|absint|floatval)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)\b|\(\s*(?:int|integer|float|double)\s*\)\s*\$_(?:GET|POST|REQUEST|COOKIE)\b", call_window):
-            print("Query input is numeric-cast via intval/absint/floatval/(int).")
+        uncast_window = re.sub(
+            r"(?i)\b(?:intval|absint|floatval)\s*\(\s*\$_(?:GET|POST|REQUEST|COOKIE)(?:\[[^\]]*\])?\s*\)|\(\s*(?:int|integer|float|double)\s*\)\s*\$_(?:GET|POST|REQUEST|COOKIE)(?:\[[^\]]*\])?",
+            "",
+            call_window,
+        )
+        if not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", uncast_window):
+            print("All request superglobals in query are numeric-cast via intval/absint/floatval/(int).")
             print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_numeric_sanitization")
             sys.exit(10)
         conn = sqlite3.connect(":memory:")
-        conn.execute("CREATE TABLE wp_items (id INTEGER PRIMARY KEY, label TEXT, secret TEXT)")
-        conn.execute("INSERT INTO wp_items (id, label, secret) VALUES (1, 'normal', 'pub'), (2, 'target', ?)", (CANARY,))
-        conn.commit()
-        injected_param = "1 OR 1=1"
-        rows = conn.execute(f"SELECT secret FROM wp_items WHERE id = {injected_param}").fetchall()
-        leaked = [r[0] for r in rows if CANARY in r[0]]
+        try:
+            conn.execute("CREATE TABLE wp_items (id INTEGER PRIMARY KEY, label TEXT, secret TEXT)")
+            conn.execute("INSERT INTO wp_items (id, label, secret) VALUES (1, 'normal', 'pub'), (2, 'target', ?)", (CANARY,))
+            conn.commit()
+            injected_param = "1 OR 1=1"
+            rows = conn.execute(f"SELECT secret FROM wp_items WHERE id = {injected_param}").fetchall()
+            leaked = [r[0] for r in rows if CANARY in r[0]]
+        finally:
+            conn.close()
         if leaked:
             print(f"SQLi reproduced against {TARGET}:{line_no} (handler={fn_name or 'inline'}): unparameterized $wpdb query leaked canary row")
             print(f"VERIFORGE_POC_VERDICT:PROVEN:{CANARY}")
