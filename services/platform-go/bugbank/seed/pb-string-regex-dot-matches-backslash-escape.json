@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-string-regex-dot-matches-backslash-escape",
+  "bank": "production",
+  "language": "Python",
+  "class": "string-regex-dot-matches-backslash-escape",
+  "category": "api-contract",
+  "trigger": "A string-literal regex uses dot in alternation with escaped quotes and a lazy quantifier.",
+  "guard_missing": "The wildcard branch does not exclude backslash, allowing backtracking to treat escaped quotes as closing.",
+  "root_cause": "Regex dot matches backslash, allowing backtracking to treat an escaped quote as closing the string.",
+  "example": "Pattern \"(?:\\\\\"|.)*?\" matches \"world\\\" by matching backslash with dot and quote as delimiter.",
+  "fix_example": "Replace dot with [^\\\\\"] in the string-literal regex alternation.",
+  "trap": "Not a bug if the language does not use backslash to escape quotes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "rtts/djhtml",
+    "pr_number": 77,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sjoerdjob (GPL-3.0); verbatim comment not stored. Source: https://github.com/rtts/djhtml/pull/77#discussion_r1112714073 at djhtml/modes.py:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

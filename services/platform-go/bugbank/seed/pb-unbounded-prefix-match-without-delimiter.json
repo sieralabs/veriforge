@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-prefix-match-without-delimiter",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-prefix-match-without-delimiter",
+  "category": "api-contract",
+  "trigger": "Prefix check matches token without delimiter or exact equality",
+  "guard_missing": "Require exact token match or slash-delimited version prefix",
+  "root_cause": "Prefix check without a delimiter or exact match enables restricted behavior for unrelated values sharing the prefix.",
+  "example": "Checking user-agent with HasPrefix(\"client\") also enables feature for \"client-monitor\" or \"clientfoo\"",
+  "fix_example": "Check `val == \"token\" || strings.HasPrefix(val, \"token/\")` instead of an undelimited prefix.",
+  "trap": "When any string starting with the prefix is intentionally valid.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SAP/terraform-provider-btp",
+    "pr_number": 1730,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/SAP/terraform-provider-btp/pull/1730#discussion_r4269246645 at btp/provider/provider.go:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

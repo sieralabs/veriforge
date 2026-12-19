@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-comparison-skipped-by-max-tracker",
+  "bank": "production",
+  "language": "Python",
+  "class": "nan-comparison-skipped-by-max-tracker",
+  "category": "data-integrity",
+  "trigger": "Running maximum tracker uses greater-than comparison, which evaluates false when the difference is NaN",
+  "guard_missing": "Missing explicit NaN or finiteness check before updating the maximum difference tracker",
+  "root_cause": "When one value is NaN, d > max_abs evaluates false, so max-difference trackers ignore NaN and pass.",
+  "example": "If diff is NaN, diff > max_abs is false, so max_abs stays zero and passes",
+  "fix_example": "Explicitly check math.isnan(d) or reject non-finite differences before updating max trackers.",
+  "trap": "Not a bug if non-finite values are rejected earlier in the comparison loop",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-graviton-getting-started",
+    "pr_number": 525,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abondarev84 (NOASSERTION); verbatim comment not stored. Source: https://github.com/aws/aws-graviton-getting-started/pull/525#discussion_r4211056869 at sample-code/numerical-validation/compare.py:120.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

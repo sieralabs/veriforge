@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negative-cache-revalidation-aborts-on-network-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "negative-cache-revalidation-aborts-on-network-error",
+  "category": "error-handling",
+  "trigger": "Revalidating a negative cache entry fails on network error and aborts.",
+  "guard_missing": "Fallback to cached negative marker when revalidation fails.",
+  "root_cause": "Revalidating negative cache propagates network errors instead of returning cached not-found.",
+  "example": "Returning Err(err) from execute().await? instead of NotFound when cached_not_found.",
+  "fix_example": "Return cached not-found when revalidation fails and cache_header.not_found is true.",
+  "trap": "Strict online freshness is required and stale negative responses are disallowed.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "conda/rattler",
+    "pr_number": 3381,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by baszalmstra (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/conda/rattler/pull/3381#discussion_r4959887982 at crates/rattler_repodata_gateway/src/gateway/sharded_subdir/tokio/index.rs:229.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

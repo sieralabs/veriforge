@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cli-wrapper-drops-false-default-flag",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cli-wrapper-drops-false-default-flag",
+  "category": "api-contract",
+  "trigger": "Wrapper passes positive CLI flags only when true, letting CLI defaults re-enable false options.",
+  "guard_missing": "Default CLI-enabled boolean options to true or pass explicit negation flags when false.",
+  "root_cause": "Wrapper passes CLI flags only when true, so explicit false is dropped and CLI defaults reinstate it.",
+  "example": "Passing uppercase false omits --uppercase, so the underlying CLI enables uppercase by default.",
+  "fix_example": "Default CLI-enabled flags to true (arg ?? true) so explicit false is not dropped.",
+  "trap": "The underlying CLI disables the option by default.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitwarden/mcp-server",
+    "pr_number": 229,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by SaintPatrck (GPL-3.0); verbatim comment not stored. Source: https://github.com/bitwarden/mcp-server/pull/229#discussion_r3881028999 at src/handlers/cli.ts:170.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

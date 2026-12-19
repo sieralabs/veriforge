@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-setter-retains-stale-state",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthy-setter-retains-stale-state",
+  "category": "data-integrity",
+  "trigger": "A setter updates a field only when the new value is positive or truthy.",
+  "guard_missing": "No else branch clears the stored field when zero or undefined is passed.",
+  "root_cause": "setPlaceId only assigns when placeId > 0, retaining stale placeId when 0 or undefined is passed.",
+  "example": "Passing placeId=0 leaves the previous placeId intact, pointing future writes to the wrong place.",
+  "fix_example": "this.placeId = placeId && placeId > 0 ? placeId : undefined;",
+  "trap": "When the field is intentionally sticky and cleared through a separate reset method.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Ransomwave/azul",
+    "pr_number": 61,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/Ransomwave/azul/pull/61#discussion_r3863889916 at src/sourcemap/generator.ts:41.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

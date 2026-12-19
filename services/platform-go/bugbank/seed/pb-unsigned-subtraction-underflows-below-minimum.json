@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unsigned-subtraction-underflows-below-minimum",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unsigned-subtraction-underflows-below-minimum",
+  "category": "api-contract",
+  "trigger": "An unsigned size parameter is subtracted by a fixed offset without checking the minimum bound.",
+  "guard_missing": "Validate that the size meets the minimum threshold before performing unsigned subtraction.",
+  "root_cause": "Unsigned subtraction size - 7 executes without validating that size meets the minimum bound.",
+  "example": "Computing `size - 7` for matrix placement panics or wraps when `size < 7`.",
+  "fix_example": "if size < 7 || matrix.len() < count { return 0; }",
+  "trap": "The caller or type constructor already enforces the minimum size invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NON-OS/microkernel",
+    "pr_number": 153,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/NON-OS/microkernel/pull/153#discussion_r3247888596 at userland/toolkit/src/qr/place.rs:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

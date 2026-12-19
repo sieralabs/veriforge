@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-id-migration-leaves-stale-selection-reference",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "id-migration-leaves-stale-selection-reference",
+  "category": "data-integrity",
+  "trigger": "A migration reassigns a colliding or reserved item ID to a new UUID.",
+  "guard_missing": "Persisted selection keys pointing to the old ID are not updated or cleared.",
+  "root_cause": "ID migration reassigns a colliding ID to a UUID without updating the persisted selection key.",
+  "example": "Migrating a custom palette ID to a UUID leaves the selected key pointing to a built-in palette.",
+  "fix_example": "Update or clear the persisted selection key whenever an item ID is migrated.",
+  "trap": "Selection keys are resolved or migrated alongside the item table in the same pass.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vycdev/Kromacut",
+    "pr_number": 64,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vycdev2 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vycdev/Kromacut/pull/64#discussion_r3887836019 at src/lib/paletteManager.ts:94. Merged near-duplicate pattern: Generalized pattern from public PR review comment by vycdev2 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vycdev/Kromacut/pull/64#discussion_r3887833850 at src/lib/profileManager.ts:162.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

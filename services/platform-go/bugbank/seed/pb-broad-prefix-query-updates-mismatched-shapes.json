@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-broad-prefix-query-updates-mismatched-shapes",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "broad-prefix-query-updates-mismatched-shapes",
+  "category": "data-integrity",
+  "trigger": "Cache updater targets broad prefix key shared by queries with different shapes.",
+  "guard_missing": "Target exact query key or add runtime shape guard inside updater.",
+  "root_cause": "Updater targets broad query-key prefix containing differently shaped queries, crashing when accessing pages.",
+  "example": "Calling setQueriesData on parent prefix runs infinite-list updater on detail queries, crashing on .pages.",
+  "fix_example": "Target exact infinite query key or add runtime shape guard before mapping cached pages.",
+  "trap": "Not a bug when all queries under prefix share exact same data shape.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lthoangg/OpenAgentd",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lthoangg/OpenAgentd/pull/13#discussion_r3203169125 at web/src/stores/cache-invalidation-bridge.ts:75.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

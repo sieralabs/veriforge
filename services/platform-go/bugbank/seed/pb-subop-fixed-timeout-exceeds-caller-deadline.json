@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-subop-fixed-timeout-exceeds-caller-deadline",
+  "bank": "production",
+  "language": "Rust",
+  "class": "subop-fixed-timeout-exceeds-caller-deadline",
+  "category": "concurrency",
+  "trigger": "Enqueue and cancel sub-operations use fixed timeouts instead of remaining caller deadline",
+  "guard_missing": "Remaining deadline budget is not propagated to synchronous scheduler sub-operations",
+  "root_cause": "Submission and cancellation use fixed 5-second timeouts instead of remaining caller deadline, exceeding the requested capture deadline.",
+  "example": "A 100ms request spends 5s in submit and 5s in abort, breaching deadline",
+  "fix_example": "Pass the remaining deadline budget into scheduler sub-operations or use nonblocking operations.",
+  "trap": "When sub-operations are non-blocking or bounded by the caller context",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timbran-project/moor",
+    "pr_number": 531,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rdaum (AGPL-3.0); verbatim comment not stored. Source: https://github.com/timbran-project/moor/pull/531#discussion_r3890294115 at crates/daemon/src/rpc/daemon_api_impl.rs:1197.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-oldest-first-interval-scan-shadows-later",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "oldest-first-interval-scan-shadows-later",
+  "category": "data-integrity",
+  "trigger": "Scanning intervals oldest-first returns first match when unclosed interval spans end.",
+  "guard_missing": "Scan newest-to-oldest or track active interval instead of earliest open match.",
+  "root_cause": "Oldest-first scan returns first open interval, so unclosed early turn shadows later turns.",
+  "example": "Parent lookup iterates turns ascending, so an unclosed first turn captures later spans.",
+  "fix_example": "Scan sorted intervals newest-to-oldest or track the active turn in one pass.",
+  "trap": "Intervals are disjoint and never extend to session end.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tma1-ai/tma1",
+    "pr_number": 42,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tma1-ai/tma1/pull/42#discussion_r3268287204 at server/web/js/sessions-waterfall.js:145.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

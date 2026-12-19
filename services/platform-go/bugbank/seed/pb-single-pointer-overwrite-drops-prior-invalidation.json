@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-single-pointer-overwrite-drops-prior-invalidation",
+  "bank": "production",
+  "language": "Go",
+  "class": "single-pointer-overwrite-drops-prior-invalidation",
+  "category": "data-integrity",
+  "trigger": "Multiple consumers share a registry whose setter overwrites a single cache pointer.",
+  "guard_missing": "Store a list or set of registered caches so invalidation reaches every consumer.",
+  "root_cause": "SetClientCache overwrites a single clientCache pointer, so ProviderCache invalidations miss earlier Driver caches.",
+  "example": "Two drivers register HTTP caches on one provider cache; only the last driver gets invalidated.",
+  "fix_example": "Register all clientCache instances in a slice or set so invalidation reaches every Driver.",
+  "trap": "Not a bug when only one consumer can ever attach to the registry.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "open-policy-agent/frameworks",
+    "pr_number": 797,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/open-policy-agent/frameworks/pull/797#discussion_r4547716531 at constraint/pkg/client/drivers/rego/args.go:55.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

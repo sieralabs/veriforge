@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wildcard-filter-false-drops-other-variants",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wildcard-filter-false-drops-other-variants",
+  "category": "error-handling",
+  "trigger": "An iterator filter matches one enum variant and returns false in the wildcard arm.",
+  "guard_missing": "Handle all relevant variants or return true in the fallback arm when appropriate.",
+  "root_cause": "Returning false in the wildcard arm filters out all other variants, causing unwrap to panic.",
+  "example": "Filtering configs with Config::Egl => srgb_capable(), _ => false empties the list and panics on unwrap.",
+  "fix_example": "Return true in the fallback match arm or handle all relevant variants explicitly.",
+  "trap": "Not a bug when non-matching variants are intentionally excluded and callers handle an empty result.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Inochi2D/inox2d",
+    "pr_number": 75,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Speykious (NOASSERTION); verbatim comment not stored. Source: https://github.com/Inochi2D/inox2d/pull/75#discussion_r1435887912 at examples/render-opengl/src/opengl.rs:50.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

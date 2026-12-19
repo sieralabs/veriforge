@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-tensor-stack-before-batching",
+  "bank": "production",
+  "language": "Python",
+  "class": "unbounded-tensor-stack-before-batching",
+  "category": "resource-lifecycle",
+  "trigger": "All sampled tensors are stacked into one tensor before batched scoring",
+  "guard_missing": "Sample, stack, and score in bounded chunks instead of materializing everything",
+  "root_cause": "Sampling and stacking all video frames into one tensor before batched scoring causes OOM on large batches.",
+  "example": "Stacking all video frames before calling a batched scorer causes OOM even at batch_size=1",
+  "fix_example": "Sample, stack, and score frames in bounded chunks and accumulate per-video results.",
+  "trap": "When total input size is statically bounded and fits in memory.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 708,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ruiling-smartbear (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/708#discussion_r4812068774 at unirl/reward/local/video.py:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

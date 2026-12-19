@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-lookupenv-treats-empty-value-as-set",
+  "bank": "production",
+  "language": "Go",
+  "class": "lookupenv-treats-empty-value-as-set",
+  "category": "api-contract",
+  "trigger": "Environment variable is set to an empty string",
+  "guard_missing": "Presence check uses LookupEnv without verifying the value is non-empty",
+  "root_cause": "LookupEnv treats an empty env var as set, skipping default timeout and leaving connections unbounded.",
+  "example": "An empty env var skips the default timeout and leaves the connection unbounded",
+  "fix_example": "Apply default timeout when env var is unset or empty and no service file timeout exists.",
+  "trap": "An empty value is intentionally distinct from an unset variable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timescale/tiger-cli",
+    "pr_number": 309,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by sgichohi (Apache-2.0); verbatim comment not stored. Source: https://github.com/timescale/tiger-cli/pull/309#discussion_r4607880609 at internal/common/connection.go:153.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-static-baseline-snapshot-never-decremented",
+  "bank": "production",
+  "language": "Go",
+  "class": "static-baseline-snapshot-never-decremented",
+  "category": "data-integrity",
+  "trigger": "Checking capacity against a startup baseline snapshot that never decrements.",
+  "guard_missing": "Track baseline item completions or exclude them from hard checks.",
+  "root_cause": "Static baseline snapshot never decrements when old items finish, causing false failures.",
+  "example": "Finished pre-existing pods still count toward node GPUs, blocking new pods.",
+  "fix_example": "Track baseline completions to free capacity, or exclude baseline from hard checks.",
+  "trap": "Baseline items stay active for the entire run.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/knavigator",
+    "pr_number": 216,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dmitsh (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/knavigator/pull/216#discussion_r4647421409 at pkg/results/overbooking.go:71.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

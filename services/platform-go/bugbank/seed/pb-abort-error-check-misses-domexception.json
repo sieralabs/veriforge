@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-abort-error-check-misses-domexception",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "abort-error-check-misses-domexception",
+  "category": "error-handling",
+  "trigger": "Abort error helper checks instanceof Error, missing fetch DOMException instances.",
+  "guard_missing": "Check name equals AbortError or instanceof DOMException besides instanceof Error.",
+  "root_cause": "Checking instanceof Error misses DOMException aborts where DOMException does not inherit from Error.",
+  "example": "Browser fetch aborts throw DOMException, failing instanceof Error check.",
+  "fix_example": "(err instanceof Error || err instanceof DOMException) && err.name === \"AbortError\"",
+  "trap": "Runtime guarantees DOMException inherits from Error in supported environment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kewonit/aeris",
+    "pr_number": 20,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/kewonit/aeris/pull/20#discussion_r3063002499 at src/lib/trails/source/readsb-direct-client.ts:12.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

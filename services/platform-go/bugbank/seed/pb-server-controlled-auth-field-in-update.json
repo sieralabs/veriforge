@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-server-controlled-auth-field-in-update",
+  "bank": "production",
+  "language": "Python",
+  "class": "server-controlled-auth-field-in-update",
+  "category": "security",
+  "trigger": "A user update schema exposes a server-controlled authentication source field to callers.",
+  "guard_missing": "Exclude authentication-source fields from public update payloads.",
+  "root_cause": "Exposing auth_source in the public update schema lets callers switch to local auth and bypass LDAP.",
+  "example": "A caller switches auth_source to local and resets a password, bypassing LDAP restrictions.",
+  "fix_example": "Remove auth_source from the public update schema and restrict auth-source transitions to internal recovery.",
+  "trap": "Not a bug if the endpoint restricts auth_source changes to privileged recovery.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "GNS3/gns3-server",
+    "pr_number": 3103,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/GNS3/gns3-server/pull/3103#discussion_r4651877238 at gns3server/schemas/controller/users.py:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

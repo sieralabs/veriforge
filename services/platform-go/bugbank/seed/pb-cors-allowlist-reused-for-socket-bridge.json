@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-cors-allowlist-reused-for-socket-bridge",
+  "bank": "production",
+  "language": "Rust",
+  "class": "cors-allowlist-reused-for-socket-bridge",
+  "category": "security",
+  "trigger": "A permissive HTTP CORS origin allowlist is reused to authorize raw socket connections.",
+  "guard_missing": "Use a dedicated origin allowlist for the raw socket bridge.",
+  "root_cause": "Reusing the webmail CORS origin allowlist for the WebSocket bridge lets any webmail origin open raw IMAP/SMTP sockets.",
+  "example": "Reusing WEBMAIL_CORS_ORIGINS lets any webmail origin open raw IMAP/SMTP WebSocket bridges.",
+  "fix_example": "Use a dedicated origin allowlist setting for the WebSocket bridge instead of sharing WEBMAIL_CORS_ORIGINS.",
+  "trap": "Not a bug when the WebSocket bridge requires the same origins as the webmail UI.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 225,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mamaru-a (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/225#discussion_r4304282762 at crates/chatmail-www/src/bridge.rs:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust",
+      "cors"
+    ]
+  }
+}

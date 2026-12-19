@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-overflow-clip-missing-min-width-zero",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "overflow-clip-missing-min-width-zero",
+  "category": "ui-state",
+  "trigger": "Replacing overflow-hidden with overflow-clip on a CSS grid item with only min-h-0",
+  "guard_missing": "Adding min-w-0 to reset the horizontal automatic minimum size",
+  "root_cause": "Replacing overflow-hidden with overflow-clip and min-h-0 leaves horizontal automatic minimum size unconstrained, expanding the grid column.",
+  "example": "A wide table inside an overflow-clip grid item expands the column instead of scrolling.",
+  "fix_example": "Add `min-w-0` alongside `min-h-0` and `overflow-clip` on the grid item.",
+  "trap": "Not a bug when the grid item already has min-w-0 or fixed width.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OWOX/owox-data-marts",
+    "pr_number": 2050,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kalnik-a-a (NOASSERTION); verbatim comment not stored. Source: https://github.com/OWOX/owox-data-marts/pull/2050#discussion_r4974800917 at apps/web/src/shared/components/CollapsibleCard/CollapsibleCard.tsx:103.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-config-persisted-before-overlap-validation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "config-persisted-before-overlap-validation",
+  "category": "data-integrity",
+  "trigger": "CLI or API updates a path setting without checking overlap against sibling endpoint.",
+  "guard_missing": "Cross-setting overlap validation before persisting the new path to storage.",
+  "root_cause": "set_setting persists ADMIN_WEB_PATH before checking overlap with ADMIN_PATH, breaking subsequent restarts.",
+  "example": "Setting web path to /api/admin succeeds, but next restart fails on overlapping routes.",
+  "fix_example": "Validate the new path against the sibling endpoint path before calling set_setting.",
+  "trap": "The two paths are served on separate listeners or ports without conflict.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 219,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KamyarAT (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/219#discussion_r4314315662 at crates/chatmail/src/ctl/admin_web.rs:166.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

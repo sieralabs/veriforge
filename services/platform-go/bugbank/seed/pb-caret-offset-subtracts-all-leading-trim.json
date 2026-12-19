@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-caret-offset-subtracts-all-leading-trim",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "caret-offset-subtracts-all-leading-trim",
+  "category": "ui-state",
+  "trigger": "Caret offset unconditionally subtracts full leading whitespace length removed by trimming.",
+  "guard_missing": "Clamp or track caret relative to trimmed prefix instead of subtracting blindly.",
+  "root_cause": "Caret offset unconditionally subtracts full leading whitespace length removed by trimming, shifting restored caret.",
+  "example": "Deleting first word leaves leading space, shifting restored undo caret past space.",
+  "fix_example": "Clamp or track caret position relative to trimmed prefix instead of subtracting blindly.",
+  "trap": "Not a bug when caret is guaranteed after all leading whitespace.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cybersemics/em",
+    "pr_number": 6277,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by trevinhofmann (NOASSERTION); verbatim comment not stored. Source: https://github.com/cybersemics/em/pull/6277#discussion_r4570542744 at src/components/Note.tsx:199.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

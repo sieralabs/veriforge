@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-synthetic-id-generation-skips-collision-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "synthetic-id-generation-skips-collision-check",
+  "category": "data-integrity",
+  "trigger": "Padding a collection appends synthetic IDs derived from existing elements without collision checks.",
+  "guard_missing": "Verify each generated ID is absent from existing and newly added IDs.",
+  "root_cause": "Generated synthetic padding IDs are not checked against existing IDs, causing duplicate-ID validation failures.",
+  "example": "Generating item-pad-0 from item collides when item-pad-0 already exists in the input list.",
+  "fix_example": "Increment suffix index until the generated ID is absent from existing and added IDs.",
+  "trap": "Input IDs are guaranteed disjoint from the synthetic prefix by prior validation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/464#discussion_r4574477644 at unirl/trainer/base.py:73.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

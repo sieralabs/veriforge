@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failed-cache-refresh-retains-expired-entry",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "failed-cache-refresh-retains-expired-entry",
+  "category": "data-integrity",
+  "trigger": "Expired positive cache entry refreshes, probe fails, and cache is not invalidated.",
+  "guard_missing": "Invalidate expired cache entry or record negative entry on refresh failure.",
+  "root_cause": "Refresh updates cache only on success, leaving expired positive entries active after probe failures.",
+  "example": "Readiness cache returns stale ready status because failed probes only write on success.",
+  "fix_example": "try { cache.set(key, await probe()); } catch { cache.delete(key); }",
+  "trap": "Stale-while-revalidate caches intentionally serve expired entries during transient outages.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CharlesCheung96 (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/397#discussion_r4947362802 at apps/runtime-service/src/install/harness-tools.ts:723.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

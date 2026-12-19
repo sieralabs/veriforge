@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-cached-index-bypasses-registry-rebind",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-cached-index-bypasses-registry-rebind",
+  "category": "ui-state",
+  "trigger": "A cleared registry array is repopulated with reused objects carrying an old index property.",
+  "guard_missing": "Verify the registry maps back to the object instead of testing only undefined.",
+  "root_cause": "Registry check only tests id === undefined, leaving reused objects with stale indices after clearing.",
+  "example": "Clearing a lookup array between renders leaves reused items with stale indices resolving to wrong entries.",
+  "fix_example": "if (registry[obj._id] !== obj) { obj._id = registry.length; registry.push(obj); }",
+  "trap": "Not a bug if objects are freshly allocated on every render or never reused.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "tma1-ai/tma1",
+    "pr_number": 66,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/tma1-ai/tma1/pull/66#discussion_r3564158915 at server/web/js/sessions-timeline.js:318.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

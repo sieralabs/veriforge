@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-global-dialog-autofocus-prevention",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "global-dialog-autofocus-prevention",
+  "category": "ui-state",
+  "trigger": "Shared modal calls preventDefault in onOpenAutoFocus, leaving focus behind.",
+  "guard_missing": "Default dialog autofocus or explicit focus transfer inside the modal.",
+  "root_cause": "Globally preventing dialog autofocus leaves keyboard and screen-reader focus on trigger.",
+  "example": "Reusable DialogContent sets onOpenAutoFocus to preventDefault, breaking keyboard navigation.",
+  "fix_example": "Keep default dialog autofocus globally; override per-dialog with explicit inner focus.",
+  "trap": "Specific dialog overrides autofocus and explicitly focuses an inner element.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aza547/wow-recorder",
+    "pr_number": 888,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/aza547/wow-recorder/pull/888#discussion_r3791418399 at src/renderer/components/Dialog/Dialog.tsx:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

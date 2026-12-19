@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-false-sentinel-recomputes-cached-negative-result",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "false-sentinel-recomputes-cached-negative-result",
+  "category": "data-integrity",
+  "trigger": "Cached boolean uses false as sentinel, skipping cached negative results.",
+  "guard_missing": "Use tri-state sentinel like null/undefined to distinguish unchecked from false.",
+  "root_cause": "Initializing flag to false and checking !flag conflates uninitialized with cached false.",
+  "example": "Initializing cached = false and checking !cached re-runs probe whenever false.",
+  "fix_example": "Initialize isMulticall3Deployed to null and return early whenever !== null.",
+  "trap": "Negative results are intentionally uncached because availability can change.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pimlicolabs/alto",
+    "pr_number": 736,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by plusminushalf (GPL-3.0); verbatim comment not stored. Source: https://github.com/pimlicolabs/alto/pull/736#discussion_r3658074657 at src/executor/senderManager/validateAndRefill.ts:35.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-string-coerced-to-literal-name",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-string-coerced-to-literal-name",
+  "category": "api-contract",
+  "trigger": "Configuration keys or values are unconditionally passed to str() before normalization",
+  "guard_missing": "Filter or reject non-string entries instead of coercing None or numbers with str()",
+  "root_cause": "Unconditionally calling str() turns None or numbers into literal 'none' or '0' filter keys.",
+  "example": "Calling str(name).lower() turns a null or zero config entry into literal \"none\" or \"0\" filter keys.",
+  "fix_example": "Filter out non-string config keys with a warning instead of coercing them with str().",
+  "trap": "Numeric or null keys are intentionally stringified.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vulnerability-lookup/vulnerability-lookup",
+    "pr_number": 822,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cedricbonhomme (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vulnerability-lookup/vulnerability-lookup/pull/822#discussion_r4664761861 at website/web/api/v1/stats_figures.py:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

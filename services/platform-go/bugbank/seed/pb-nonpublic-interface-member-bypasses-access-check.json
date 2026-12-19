@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nonpublic-interface-member-bypasses-access-check",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nonpublic-interface-member-bypasses-access-check",
+  "category": "api-contract",
+  "trigger": "Class implements an interface member with private or protected visibility.",
+  "guard_missing": "Reject non-public visibility on members implementing an interface.",
+  "root_cause": "Interface implementation matching ignores member visibility, exposing private members through interface references.",
+  "example": "Private property implementing an interface is accepted and accessible via interface reference.",
+  "fix_example": "Reject any method or property implementing an interface member when visibility != public.",
+  "trap": "Language explicitly allows explicit interface implementations with restricted visibility.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Autonomy-Logic/STruCpp",
+    "pr_number": 267,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JulioSergioFS (GPL-3.0); verbatim comment not stored. Source: https://github.com/Autonomy-Logic/STruCpp/pull/267#discussion_r4553176222 at src/semantic/analyzer.ts:1841.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

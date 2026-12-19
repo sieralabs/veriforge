@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reconcile-error-omits-status-condition-update",
+  "bank": "production",
+  "language": "Go",
+  "class": "reconcile-error-omits-status-condition-update",
+  "category": "error-handling",
+  "trigger": "Kubernetes reconciler returns validation error without updating status.conditions.",
+  "guard_missing": "Patch diagnostic status condition or emit event before returning error.",
+  "root_cause": "Invalid resume returns error to Reconcile without updating status.conditions, causing silent backoff.",
+  "example": "Returning invalid deadline error leaves resource in silent backoff without status.",
+  "fix_example": "Update status.conditions with validation failure reason before returning error from Reconcile.",
+  "trap": "Error is transient and resolved on next requeue.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "opensandbox-group/fast-sandbox",
+    "pr_number": 429,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Pangjiping (Apache-2.0); verbatim comment not stored. Source: https://github.com/opensandbox-group/fast-sandbox/pull/429#discussion_r4881845401 at internal/controlplane/reconciler/sandbox_retention.go:230.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

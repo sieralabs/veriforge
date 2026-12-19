@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cache-key-omits-file-content-fingerprint",
+  "bank": "production",
+  "language": "Python",
+  "class": "cache-key-omits-file-content-fingerprint",
+  "category": "data-integrity",
+  "trigger": "A cache key hashes referenced file paths or URIs without any content or stat fingerprint.",
+  "guard_missing": "Include a file content hash or size-and-mtime fingerprint for each referenced file in the key.",
+  "root_cause": "Cache key hashes only file URIs, so replacing a file in place reuses stale cached outputs.",
+  "example": "Replacing an image at the same path reuses stale cached embeddings computed from the old file.",
+  "fix_example": "Include each reference file's stat or content fingerprint in the cache key payload.",
+  "trap": "Referenced files are immutable content-addressed URIs that never change in place.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 478,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/478#discussion_r4574476517 at unirl/train/sft/track_builder.py:724.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

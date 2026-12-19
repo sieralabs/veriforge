@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-usermod-move-flag-fails-existing-dir",
+  "bank": "production",
+  "language": "Rust",
+  "class": "usermod-move-flag-fails-existing-dir",
+  "category": "api-contract",
+  "trigger": "usermod -d DIR -m is invoked when the target home directory already exists",
+  "guard_missing": "Directory existence is not checked before passing -m to usermod",
+  "root_cause": "Passing `-m` to `usermod` when the target home directory already exists fails with exit code 12.",
+  "example": "Running usermod -d /var/lib/app -m when /var/lib/app exists exits 12 and aborts",
+  "fix_example": "If target directory exists, run `usermod -d dir -g group -s /sbin/nologin` without `-m`.",
+  "trap": "When the target home directory does not yet exist on disk",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 222,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KamyarAT (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/222#discussion_r4326379905 at crates/chatmail/src/ctl/install/mod.rs:128.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

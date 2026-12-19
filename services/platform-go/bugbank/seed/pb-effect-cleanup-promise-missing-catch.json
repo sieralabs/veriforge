@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-effect-cleanup-promise-missing-catch",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "effect-cleanup-promise-missing-catch",
+  "category": "error-handling",
+  "trigger": "Effect cleanup chains then on async listener registration promise without catch handler.",
+  "guard_missing": "Attach catch handler to cleanup promise chain to handle registration rejection.",
+  "root_cause": "Effect cleanup chains .then() on an async registration promise without a .catch() rejection handler.",
+  "example": "Component unmounts after listen() rejects, causing an unhandled promise rejection.",
+  "fix_example": "return () => { unlisten.then((fn) => fn()).catch(() => {}); };",
+  "trap": "When registration is synchronous or its promise never rejects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "LeagueToolkit/ltk-manager",
+    "pr_number": 107,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/LeagueToolkit/ltk-manager/pull/107#discussion_r3056916299 at src/modules/patcher/api/useOverlayProgress.ts:30.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

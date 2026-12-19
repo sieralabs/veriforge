@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-splitlines-breaks-ndjson-on-unicode-separator",
+  "bank": "production",
+  "language": "Python",
+  "class": "splitlines-breaks-ndjson-on-unicode-separator",
+  "category": "api-contract",
+  "trigger": "Streaming NDJSON with iter_lines(decode_unicode=True) when records contain unescaped U+2028 or U+2029.",
+  "guard_missing": "Splitting only on ASCII newline boundaries instead of Unicode str.splitlines.",
+  "root_cause": "iter_lines(decode_unicode=True) uses str.splitlines, splitting NDJSON records on unescaped U+2028/U+2029 characters.",
+  "example": "A record description containing U+2028 is split into two invalid JSON fragments, failing load.",
+  "fix_example": "Iterate raw bytes split on b\"\\n\", decode each line, and skip malformed JSON.",
+  "trap": "When the producer escapes non-ASCII characters or only ASCII newlines appear.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vulnerability-lookup/vulnerability-lookup",
+    "pr_number": 776,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cedricbonhomme (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vulnerability-lookup/vulnerability-lookup/pull/776#discussion_r4550628765 at vulnerabilitylookup/feeders/enisa_euvd.py:370.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

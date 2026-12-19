@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-finally-clears-handle-before-usage-read",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "finally-clears-handle-before-usage-read",
+  "category": "resource-lifecycle",
+  "trigger": "A finally block sets a task handle to undefined before post-execution accounting reads its metrics.",
+  "guard_missing": "Read usage metrics from the handle before clearing the reference in finally.",
+  "root_cause": "The finally block clears the agent handle before usage metrics are read, recording zero token spend.",
+  "example": "Task cleanup sets entry.agent to undefined in finally, causing subsequent token billing to read zero.",
+  "fix_example": "Read and record token usage from the agent handle before clearing it in finally.",
+  "trap": "Metrics are recorded inside the try or finally block prior to clearing the handle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651660 at pkgs/@akanjs/code/agent/SubagentPool.ts:428.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

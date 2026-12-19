@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-scope-attribute-missing-requires-replace",
+  "bank": "production",
+  "language": "Go",
+  "class": "scope-attribute-missing-requires-replace",
+  "category": "api-contract",
+  "trigger": "A resource attribute selecting the remote API scope is updated in place.",
+  "guard_missing": "No RequiresReplace plan modifier forces destroy-and-recreate when the scope attribute changes.",
+  "root_cause": "Scope-selecting attribute lacks a RequiresReplace plan modifier, so changing it updates a different scope in place.",
+  "example": "Changing an environment landscape updates the new scope while orphaning the old resource.",
+  "fix_example": "Add `RequiresReplace()` plan modifier to the scope attribute so changes destroy and recreate the resource.",
+  "trap": "The remote API supports moving the resource across scopes in place.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "SAP/terraform-provider-btp",
+    "pr_number": 1783,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/SAP/terraform-provider-btp/pull/1783#discussion_r4697270670 at btp/provider/resource_subaccount_destination_generic.go:112. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/SAP/terraform-provider-btp/pull/1783#discussion_r4697270588 at btp/provider/resource_subaccount_destination_fragment.go:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

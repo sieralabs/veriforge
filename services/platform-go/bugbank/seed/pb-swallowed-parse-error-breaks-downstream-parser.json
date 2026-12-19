@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-swallowed-parse-error-breaks-downstream-parser",
+  "bank": "production",
+  "language": "Python",
+  "class": "swallowed-parse-error-breaks-downstream-parser",
+  "category": "error-handling",
+  "trigger": "Converter catches parse errors and returns raw input to downstream structured parser.",
+  "guard_missing": "Propagate error or escape raw input before passing to downstream XML parser.",
+  "root_cause": "Swallowing parse exceptions and returning raw input breaks downstream XML parsing on malformed content.",
+  "example": "LaTeX-to-MathML swallows errors, returning raw text that triggers ElementTree.ParseError.",
+  "fix_example": "try: return convert(val) except ParseError: return escape(val)",
+  "trap": "Downstream stage accepts plain text or escapes raw input before parsing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openlibhums/janeway",
+    "pr_number": 5506,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mauromsl (AGPL-3.0); verbatim comment not stored. Source: https://github.com/openlibhums/janeway/pull/5506#discussion_r4329996644 at src/core/templatetags/latex_mathml.py:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

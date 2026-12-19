@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-windows-cmd-returns-before-gui-exits",
+  "bank": "production",
+  "language": "Rust",
+  "class": "windows-cmd-returns-before-gui-exits",
+  "category": "concurrency",
+  "trigger": "A Windows launcher invokes a GUI editor through cmd /C and waits on cmd.",
+  "guard_missing": "Spawn the GUI executable directly instead of wrapping it in cmd /C.",
+  "root_cause": "Windows cmd /C returns immediately after launching a GUI editor instead of waiting for exit.",
+  "example": "cmd /C notepad returns immediately, causing the caller to reload the file before editing.",
+  "fix_example": "Spawn the GUI editor executable directly without cmd /C so status waits for process exit.",
+  "trap": "Not a bug when the launched command is a console-subsystem process.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Firma-AI/openfirma",
+    "pr_number": 499,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nappa85 (GPL-3.0); verbatim comment not stored. Source: https://github.com/Firma-AI/openfirma/pull/499#discussion_r3774714733 at crates/firma-tui/src/control/editor.rs:76.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

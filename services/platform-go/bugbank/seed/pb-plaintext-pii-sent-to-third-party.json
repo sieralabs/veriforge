@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-plaintext-pii-sent-to-third-party",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "plaintext-pii-sent-to-third-party",
+  "category": "security",
+  "trigger": "Plaintext user email is passed to a third-party tracking SDK instead of its hash.",
+  "guard_missing": "No hashing or PII redaction before sending user identifiers to external ad networks.",
+  "root_cause": "Plaintext user email is passed to a third-party tracking SDK instead of its SHA-256 hash.",
+  "example": "Passing raw email to analytics.identify(email, \"PLAIN\") instead of a SHA-256 digest.",
+  "fix_example": "Hash the email with SHA-256 before passing it: sdk.addUserToken(hashHex, 'SHA256').",
+  "trap": "Not a bug when the user explicitly consents and the endpoint requires raw email.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "codergautam/worldguessr",
+    "pr_number": 84,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/codergautam/worldguessr/pull/84#discussion_r2770016193 at components/home.js:253.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

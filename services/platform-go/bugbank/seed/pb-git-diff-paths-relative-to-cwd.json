@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-diff-paths-relative-to-cwd",
+  "bank": "production",
+  "language": "Rust",
+  "class": "git-diff-paths-relative-to-cwd",
+  "category": "api-contract",
+  "trigger": "Local git diff returns cwd-relative paths while callers expect repo-root paths.",
+  "guard_missing": "Normalize git diff output to repo root or run from toplevel.",
+  "root_cause": "Local git diff returns cwd-relative paths while callers expect repository-root-relative paths.",
+  "example": "Running from a subdirectory produces relative diff paths that miss repo-root task filters.",
+  "fix_example": "Run git diff from repository toplevel or normalize returned paths to repo root.",
+  "trap": "Not a bug when all callers resolve paths relative to cwd.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cuenv/cuenv",
+    "pr_number": 481,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/cuenv/cuenv/pull/481#discussion_r4057270662 at crates/github/src/ci.rs:304.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

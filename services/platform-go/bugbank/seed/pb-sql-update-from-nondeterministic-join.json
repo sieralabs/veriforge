@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sql-update-from-nondeterministic-join",
+  "bank": "production",
+  "language": "Python",
+  "class": "sql-update-from-nondeterministic-join",
+  "category": "data-integrity",
+  "trigger": "UPDATE FROM joins a target table to a many-to-one relation.",
+  "guard_missing": "Aggregate or ordered subquery picking one source row per target.",
+  "root_cause": "PostgreSQL UPDATE FROM picks an arbitrary matching row without deterministic ordering.",
+  "example": "UPDATE target t SET col = s.col FROM source s picks arbitrarily.",
+  "fix_example": "Use an aggregated or ordered subquery to pick one source row.",
+  "trap": "Source join key is unique by primary or unique key.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OCA/OpenUpgrade",
+    "pr_number": 6087,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by kevin3274 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OCA/OpenUpgrade/pull/6087#discussion_r4768474200 at openupgrade_scripts/scripts/mail/20.0.1.19/post-migration.py:56.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

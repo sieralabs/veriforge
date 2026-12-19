@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interrupts-disabled-after-lock-acquire",
+  "bank": "production",
+  "language": "Rust",
+  "class": "interrupts-disabled-after-lock-acquire",
+  "category": "concurrency",
+  "trigger": "An interrupt handler acquires the same lock while the CPU waits with interrupts enabled.",
+  "guard_missing": "Disable interrupts before acquiring the lock, not afterward.",
+  "root_cause": "Interrupts are disabled after acquiring the write lock, allowing an interrupt handler to deadlock on it.",
+  "example": "A thread takes a write lock, then an IRQ fires and deadlocks on it.",
+  "fix_example": "Acquire the interrupt-disable guard before taking the write lock and hold it until unlock.",
+  "trap": "When no interrupt handler can ever acquire that lock.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NON-OS/microkernel",
+    "pr_number": 162,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/NON-OS/microkernel/pull/162#discussion_r3294565503 at src/ipc/nonos_inbox/registry.rs:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

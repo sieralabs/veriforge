@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-padding-guard-skips-sub-chunk-inputs",
+  "bank": "production",
+  "language": "Python",
+  "class": "padding-guard-skips-sub-chunk-inputs",
+  "category": "api-contract",
+  "trigger": "Batch padding runs only when count exceeds chunk size, leaving smaller batches unpadded.",
+  "guard_missing": "Pad whenever non-empty item count is not a multiple of required alignment.",
+  "root_cause": "Padding guard skips inputs smaller than one chunk, dispatching unaligned batches to data-parallel workers.",
+  "example": "Dispatching three items with chunk size eight skips padding and fails divisibility checks.",
+  "fix_example": "Pad non-empty inputs to a multiple of worker DP size, then trim outputs to original count.",
+  "trap": "Downstream consumers accept partial batches smaller than one chunk without requiring alignment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 464,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/464#discussion_r4574477635 at unirl/trainer/pe.py:289.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

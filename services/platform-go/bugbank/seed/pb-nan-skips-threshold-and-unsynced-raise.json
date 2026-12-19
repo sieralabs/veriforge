@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nan-skips-threshold-and-unsynced-raise",
+  "bank": "production",
+  "language": "Python",
+  "class": "nan-skips-threshold-and-unsynced-raise",
+  "category": "concurrency",
+  "trigger": "NaN difference fails greater-than check and rank-local raise precedes collectives",
+  "guard_missing": "Explicitly reject non-finite values and all-reduce failure flag before raising",
+  "root_cause": "NaN makes threshold comparison false, and raising on one rank without collective sync hangs peers.",
+  "example": "A NaN metric passes threshold comparison and a single-rank raise hangs peer ranks",
+  "fix_example": "Reject non-finite values explicitly and all-reduce the failure flag across ranks before raising.",
+  "trap": "When inputs are guaranteed finite and execution is single-rank",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 378,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/378#discussion_r4574479070 at unirl/algorithms/flowgrpo.py:148.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

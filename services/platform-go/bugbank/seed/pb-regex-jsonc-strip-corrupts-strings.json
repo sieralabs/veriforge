@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-regex-jsonc-strip-corrupts-strings",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "regex-jsonc-strip-corrupts-strings",
+  "category": "api-contract",
+  "trigger": "A regex strips // comments from JSONC without respecting string literal boundaries.",
+  "guard_missing": "No lexer or JSONC parser distinguishes comments from // inside quoted strings.",
+  "root_cause": "Regex comment stripping truncates // inside string literals, breaking JSON parsing and dropping the config.",
+  "example": "A string value containing // is truncated, causing JSON.parse to fail and drop the policy.",
+  "fix_example": "const config = parseJsonc(rawText);",
+  "trap": "A proper JSONC parser is used instead of regex comment stripping.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651631 at pkgs/@akanjs/code/agent/CodePolicyEngine.ts:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

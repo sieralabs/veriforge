@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-mount-map-keyed-by-bare-name",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "mount-map-keyed-by-bare-name",
+  "category": "data-integrity",
+  "trigger": "Multiple package versions from nested paths are registered in a map keyed by bare name",
+  "guard_missing": "Missing resolved path or instance identifier in the mount map key",
+  "root_cause": "Keying `#mounts` by bare `pkgName` lets nested package instances overwrite earlier mounts silently.",
+  "example": "Two nested node_modules copies of theme-b overwrite each other in #mounts keyed by pkgName",
+  "fix_example": "Key mounts by resolved path or namespace URLs by package instance instead of bare name.",
+  "trap": "Not a bug when package names are guaranteed globally unique across the workspace",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vivliostyle/vivliostyle-cli",
+    "pr_number": 922,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vivliostyle/vivliostyle-cli/pull/922#discussion_r3995870303 at src/processor/css.ts:333.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nested-subexpression-evaluated-inside-lock-guard",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "nested-subexpression-evaluated-inside-lock-guard",
+  "category": "concurrency",
+  "trigger": "Evaluating nested subexpressions inside a lock guard acquires inner locks.",
+  "guard_missing": "Evaluate nested subexpressions into temporaries before acquiring the target lock.",
+  "root_cause": "Index and field subexpressions evaluate inside outer lock lambda, acquiring inner locks.",
+  "example": "Compiling a[b[0]] and b[a[0]] inside with_lock acquires locks in opposite orders.",
+  "fix_example": "Evaluate index and field subexpressions into temporaries before acquiring the target lock.",
+  "trap": "Lock is reentrant or subexpressions cannot access other locked resources.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Autonomy-Logic/STruCpp",
+    "pr_number": 332,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by JulioSergioFS (GPL-3.0); verbatim comment not stored. Source: https://github.com/Autonomy-Logic/STruCpp/pull/332#discussion_r4831059842 at src/backend/codegen.ts:4405.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

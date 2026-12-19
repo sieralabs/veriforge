@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-batch-disk-write-lacks-rollback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "batch-disk-write-lacks-rollback",
+  "category": "data-integrity",
+  "trigger": "A multi-file or multi-recipient disk write fails partway without cleaning up prior writes.",
+  "guard_missing": "No rollback of already-written files or metadata when a subsequent write fails.",
+  "root_cause": "Mid-batch failure in write_shared leaves orphan .body files or partial queue entries without rollback.",
+  "example": "Writing shared body succeeds but metadata write fails, leaving orphan files or partial queue entries.",
+  "fix_example": "Track written entry IDs and unlink all created .body and .meta files if any step fails.",
+  "trap": "A background garbage collector safely reclaims orphan files before any reader sees them.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "themadorg/madmail",
+    "pr_number": 76,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by KamyarAT (AGPL-3.0); verbatim comment not stored. Source: https://github.com/themadorg/madmail/pull/76#discussion_r3564838879 at crates/chatmail-delivery/src/queue/store.rs:151.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-positional-call-breaks-keyword-only-callback",
+  "bank": "production",
+  "language": "Python",
+  "class": "positional-call-breaks-keyword-only-callback",
+  "category": "api-contract",
+  "trigger": "Caller invokes plugin callback positionally when callback expects keyword-only parameters.",
+  "guard_missing": "Pass arguments by keyword name matching documented callback signature.",
+  "root_cause": "Caller invokes plugin callback positionally though refactored contract requires keyword-only argument.",
+  "example": "Plugin runner calls plugin_fn(arg) instead of plugin_fn(param=arg), raising TypeError.",
+  "fix_example": "Invoke plugin_login(event_sink=sink) using keyword parameter name expected by callback contract.",
+  "trap": "Not a bug when callback contract specifies positional-only or positional parameters.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lthoangg/OpenAgentd",
+    "pr_number": 47,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lthoangg/OpenAgentd/pull/47#discussion_r3264184357 at app/api/routes/auth.py:111.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

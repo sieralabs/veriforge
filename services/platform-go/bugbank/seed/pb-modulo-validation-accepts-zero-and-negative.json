@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-modulo-validation-accepts-zero-and-negative",
+  "bank": "production",
+  "language": "Go",
+  "class": "modulo-validation-accepts-zero-and-negative",
+  "category": "api-contract",
+  "trigger": "Step validation checks modulo divisibility without enforcing a positive lower bound",
+  "guard_missing": "Rejecting values below the minimum allowed positive step",
+  "root_cause": "Modulo divisibility check accepts zero and negative multiples, allowing invalid non-positive capacity values.",
+  "example": "Validating val % 100 == 0 without val >= 100 accepts 0 and -100 as valid capacity",
+  "fix_example": "Enforce a positive lower bound alongside the modulo check in validation and schema markers.",
+  "trap": "Zero or negative multiples are explicitly valid in the domain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mercari/spanner-autoscaler",
+    "pr_number": 276,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/mercari/spanner-autoscaler/pull/276#discussion_r4600442570 at internal/webhook/v1beta1/spannerautoscaler_webhook.go:410.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

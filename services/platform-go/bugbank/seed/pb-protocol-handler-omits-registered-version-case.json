@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-protocol-handler-omits-registered-version-case",
+  "bank": "production",
+  "language": "Go",
+  "class": "protocol-handler-omits-registered-version-case",
+  "category": "api-contract",
+  "trigger": "Protocol message handler switches on version but omits a version registered during handshake.",
+  "guard_missing": "Handle every registered protocol version in the switch statement.",
+  "root_cause": "Handler switches on version 67-69 but omits registered version 66, dropping valid connections.",
+  "example": "Sensor registers ETH66, but handleNewPooledTransactionHashes only handles 67-69 and drops ETH66 connections.",
+  "fix_example": "Add case 66 to the version switch or stop registering ETH66 during handshake.",
+  "trap": "Omitted version is intentionally unsupported and rejected during handshake.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xPolygon/polygon-cli",
+    "pr_number": 862,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jhkimqd (AGPL-3.0); verbatim comment not stored. Source: https://github.com/0xPolygon/polygon-cli/pull/862#discussion_r3042252286 at p2p/protocol.go:1225.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

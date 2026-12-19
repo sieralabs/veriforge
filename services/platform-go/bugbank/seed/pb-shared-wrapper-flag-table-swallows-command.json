@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-wrapper-flag-table-swallows-command",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "shared-wrapper-flag-table-swallows-command",
+  "category": "security",
+  "trigger": "A command-policy parser shares one flag-argument table across different wrapper binaries.",
+  "guard_missing": "No per-wrapper flag specification prevents a boolean flag from consuming the wrapped command.",
+  "root_cause": "Sharing one flag table across wrappers treats boolean flags as value-taking, swallowing the wrapped command.",
+  "example": "env -i rm x treats -i as taking an argument, swallowing rm and bypassing deny rules.",
+  "fix_example": "const flags = WRAPPER_FLAGS[wrapper] ?? DEFAULT_FLAGS; parseArgs(args, flags);",
+  "trap": "Each wrapper binary has its own flag table distinguishing boolean flags from value flags.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4905158033 at pkgs/@akanjs/code/agent/CodePolicyEngine.ts:51.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

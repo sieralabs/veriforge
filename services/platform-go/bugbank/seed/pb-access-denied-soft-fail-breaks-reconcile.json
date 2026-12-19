@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-access-denied-soft-fail-breaks-reconcile",
+  "bank": "production",
+  "language": "Python",
+  "class": "access-denied-soft-fail-breaks-reconcile",
+  "category": "error-handling",
+  "trigger": "Catching AccessDenied and returning empty dict during resource state diffing.",
+  "guard_missing": "Fail when user requested attribute updates instead of returning empty.",
+  "root_cause": "Swallowing AccessDenied and returning empty map makes diffing treat existing tags as missing.",
+  "example": "Returning {} on AccessDeniedException treats existing tags as absent.",
+  "fix_example": "Propagate AccessDenied on requested attribute updates; soft-fail only on read-only paths.",
+  "trap": "When operation is read-only and user requested no attribute changes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/amazon.aws",
+    "pr_number": 3302,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by beeankha (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/amazon.aws/pull/3302#discussion_r4920423370 at plugins/modules/route53resolver_firewall_rule_group.py:194.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-coalesce-in-count-includes-unmatched-rows",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "coalesce-in-count-includes-unmatched-rows",
+  "category": "data-integrity",
+  "trigger": "A `COUNT` expression wraps a `LEFT JOIN` column in `COALESCE` without checking row presence.",
+  "guard_missing": "Gate the `COUNT` argument on a non-null joined key before applying `COALESCE`.",
+  "root_cause": "COUNT(COALESCE(col, 0)) over a LEFT JOIN converts unmatched NULLs to 0, counting absent rows.",
+  "example": "`COUNT(COALESCE(users.amount, 0))` returns 1 instead of 0 for unmatched main rows.",
+  "fix_example": "COUNT(CASE WHEN joined.key IS NOT NULL THEN COALESCE(joined.col, 0) END)",
+  "trap": "The query uses an INNER JOIN where unmatched rows cannot occur.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OWOX/owox-data-marts",
+    "pr_number": 2051,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by max-voloshyn (NOASSERTION); verbatim comment not stored. Source: https://github.com/OWOX/owox-data-marts/pull/2051#discussion_r4981933116 at apps/backend/src/data-marts/data-storage-types/blending/metric-sleeve.planner.ts:383.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

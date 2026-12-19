@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-fallback-retry-masks-original-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "fallback-retry-masks-original-error",
+  "category": "error-handling",
+  "trigger": "A fallback retry runs on any error and returns only the fallback error.",
+  "guard_missing": "Preserve, wrap, or log the primary error when the fallback attempt also fails.",
+  "root_cause": "A fallback retry runs on any error and returns only the fallback error, masking the original failure.",
+  "example": "Retrying in a fallback region on any error hides bad-credential failures behind a region error.",
+  "fix_example": "Wrap, log, or return both the primary error and fallback error when the retry fails.",
+  "trap": "When the primary error is purely transient and the fallback error is always authoritative.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "elastic/cloudbeat",
+    "pr_number": 9230,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gurevichdmitry (NOASSERTION); verbatim comment not stored. Source: https://github.com/elastic/cloudbeat/pull/9230#discussion_r4306716865 at internal/flavors/assetinventory/strategy_aws.go:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

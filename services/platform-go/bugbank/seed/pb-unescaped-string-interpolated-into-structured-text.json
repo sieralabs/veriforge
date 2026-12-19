@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unescaped-string-interpolated-into-structured-text",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unescaped-string-interpolated-into-structured-text",
+  "category": "security",
+  "trigger": "Formatting raw user strings into a serialized JSON or tuple string without escaping",
+  "guard_missing": "Escaping string values with a JSON serializer before interpolation",
+  "root_cause": "Raw strings interpolated into serialized tuple text without escaping allow embedded quotes or commas to inject elements.",
+  "example": "A struct string containing quotes and commas injects extra array elements or breaks parsing.",
+  "fix_example": "Escape string values with a JSON serializer like `serde_json::to_string(s)` before interpolation.",
+  "trap": "Not a bug when inputs are already validated or JSON-escaped.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "OpenZeppelin/openzeppelin-monitor",
+    "pr_number": 545,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shahnami (AGPL-3.0); verbatim comment not stored. Source: https://github.com/OpenZeppelin/openzeppelin-monitor/pull/545#discussion_r4639585317 at src/services/filter/filters/evm/evaluator.rs:53.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

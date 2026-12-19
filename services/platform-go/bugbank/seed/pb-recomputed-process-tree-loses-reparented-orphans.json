@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-recomputed-process-tree-loses-reparented-orphans",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "recomputed-process-tree-loses-reparented-orphans",
+  "category": "resource-lifecycle",
+  "trigger": "Recomputing process-group membership each reap round drops children reparented to init.",
+  "guard_missing": "Retain previously discovered child PIDs across reap rounds until they exit.",
+  "root_cause": "Recomputing process-group membership from scratch each reap round drops children reparented to init.",
+  "example": "A child with cwd outside the sandbox is reparented to launchd and escapes SIGKILL.",
+  "fix_example": "Track previously discovered child PIDs and start times, checking identity until exit.",
+  "trap": "All target processes share an immutable marker like an environment variable or sandbox cwd.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "novadeck-org/novadeck",
+    "pr_number": 123,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mzpkdev (GPL-3.0); verbatim comment not stored. Source: https://github.com/novadeck-org/novadeck/pull/123#discussion_r4245595643 at application/runner/src/e2e/reap.ts:392.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

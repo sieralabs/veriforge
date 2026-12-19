@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cuckoo-filter-dedup-breaks-deletion",
+  "bank": "production",
+  "language": "Go",
+  "class": "cuckoo-filter-dedup-breaks-deletion",
+  "category": "data-integrity",
+  "trigger": "Cuckoo filter deduplicates identical fingerprints on insert while supporting deletion.",
+  "guard_missing": "Store duplicate fingerprints per colliding item or omit deletion.",
+  "root_cause": "Deduplicating fingerprints on insert while deleting on Unmap removes shared fingerprints.",
+  "example": "Two colliding keys share one fingerprint; deleting one removes the other's.",
+  "fix_example": "Allow duplicate fingerprints in buckets on insert, or skip Unmap removal and accept stale positives.",
+  "trap": "Filter is insert-only without deletion, or items are unique by construction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sarchlab/akita",
+    "pr_number": 616,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by syifan (MIT); verbatim comment not stored. Source: https://github.com/sarchlab/akita/pull/616#discussion_r4606550132 at mem/vm/pagetablemmu/filter.go:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-browser-api-throw-rejects-promise-all",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "browser-api-throw-rejects-promise-all",
+  "category": "error-handling",
+  "trigger": "Browser capability check throws in a restricted iframe inside Promise.all.",
+  "guard_missing": "Catch capability check errors per provider so one failure does not abort siblings.",
+  "root_cause": "ApplePaySession.canMakePayments throws in restricted iframes inside Promise.all, aborting all sibling payment methods.",
+  "example": "ApplePaySession.canMakePayments in cross-origin iframe rejects Promise.all and disables all payment methods.",
+  "fix_example": "Catch capability check errors per provider or use Promise.allSettled so others still load.",
+  "trap": "Capability check is wrapped in try-catch or Promise.allSettled.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "graphcommerce-org/graphcommerce",
+    "pr_number": 2746,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bramvanderholst (NOASSERTION); verbatim comment not stored. Source: https://github.com/graphcommerce-org/graphcommerce/pull/2746#discussion_r4913315019 at packages/magento-payment-adyen/index.ts:37.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

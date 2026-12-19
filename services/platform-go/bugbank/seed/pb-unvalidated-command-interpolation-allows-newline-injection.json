@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unvalidated-command-interpolation-allows-newline-injection",
+  "bank": "production",
+  "language": "Python",
+  "class": "unvalidated-command-interpolation-allows-newline-injection",
+  "category": "security",
+  "trigger": "User strings with line breaks are interpolated into a CLI stream.",
+  "guard_missing": "Reject or strip newline and carriage-return chars before interpolating.",
+  "root_cause": "Interpolating unvalidated input into a line-delimited stream allows newline command injection.",
+  "example": "Interpolating a param into an IOS command without checking breaks injects commands.",
+  "fix_example": "Reject or sanitize newline and separator chars before building commands.",
+  "trap": "Transport uses parameterized RPC args instead of a line-delimited stream.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/cisco.ios",
+    "pr_number": 1402,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by TheNova22 (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/cisco.ios/pull/1402#discussion_r4736906464 at plugins/module_utils/network/ios/config/ip_sla_global/ip_sla_global.py:318.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

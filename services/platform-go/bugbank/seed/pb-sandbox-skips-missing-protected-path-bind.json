@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sandbox-skips-missing-protected-path-bind",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sandbox-skips-missing-protected-path-bind",
+  "category": "security",
+  "trigger": "Sandbox skips read-only bind-mount for protected paths that do not exist yet",
+  "guard_missing": "Mount an empty read-only directory or tmpfs over missing protected paths",
+  "root_cause": "Sandbox skips bind-mounting nonexistent protected paths, letting sandboxed commands create .git and run hooks.",
+  "example": "Skipping missing .git during read-only bind-mount lets sandboxed commands run git init and plant hooks.",
+  "fix_example": "Mount an empty read-only directory or tmpfs over missing protected paths like .git.",
+  "trap": "The sandbox blocks creation of missing protected paths via parent read-only mounts or tmpfs.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904777709 at pkgs/@akanjs/code/agent/OsSandbox.ts:180.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

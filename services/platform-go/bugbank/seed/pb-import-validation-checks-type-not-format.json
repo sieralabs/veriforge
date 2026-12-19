@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-import-validation-checks-type-not-format",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "import-validation-checks-type-not-format",
+  "category": "api-contract",
+  "trigger": "Imported configuration contains malformed strings that pass basic primitive type checks.",
+  "guard_missing": "Semantic format validation and canonicalization during import parsing.",
+  "root_cause": "Import checks only string type, letting malformed color strings pass and become black downstream.",
+  "example": "Invalid color string passes string check and silently falls back to black during quantization.",
+  "fix_example": "Canonicalize imported colors with toHex6, remap disabled indices and names, and reject empty palettes.",
+  "trap": "Downstream consumers explicitly reject invalid format strings instead of falling back.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vycdev/Kromacut",
+    "pr_number": 64,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by vycdev2 (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vycdev/Kromacut/pull/64#discussion_r3745274139 at src/lib/paletteManager.ts:306.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

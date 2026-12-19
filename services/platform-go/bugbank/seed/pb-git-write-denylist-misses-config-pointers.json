@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-git-write-denylist-misses-config-pointers",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "git-write-denylist-misses-config-pointers",
+  "category": "security",
+  "trigger": "An agent writes to .git/commondir, .git/config.worktree, .git/modules, or a .git pointer file.",
+  "guard_missing": "Deny writes to all .git directories and root .git pointer files.",
+  "root_cause": "Partial .git write denylist leaves .git/commondir and worktree pointers writable, allowing arbitrary git filter execution.",
+  "example": "Blocking only .git/config and .git/hooks allows writing .git/commondir to redirect git filter execution.",
+  "fix_example": "Deny writes to all **/.git/** paths and .git pointer files.",
+  "trap": "The environment runs git in an isolated container where .git is read-only.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904777712 at pkgs/akanjs/common/codeAgentProfile.ts:136.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bit-pack-mask-truncates-index",
+  "bank": "production",
+  "language": "Rust",
+  "class": "bit-pack-mask-truncates-index",
+  "category": "data-integrity",
+  "trigger": "An unbounded element index is masked into a fixed-width bitfield during serialization.",
+  "guard_missing": "No bounds check rejects or widens indices exceeding the bitmask capacity before packing.",
+  "root_cause": "Bitmasking an unbounded element index into a fixed-width field silently wraps large indices and corrupts merge order.",
+  "example": "Packing an index above 65535 with a 16-bit mask silently wraps it to zero.",
+  "fix_example": "Encode the full index losslessly or enforce bounds checks rejecting indices exceeding the bitmask capacity.",
+  "trap": "Input sizes or indices are strictly bounded below the bitmask limit before packing.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RingsNetwork/rings",
+    "pr_number": 1196,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zkjoie (AGPL-3.0); verbatim comment not stored. Source: https://github.com/RingsNetwork/rings/pull/1196#discussion_r4513613056 at crates/core/src/dht/entry/crdt.rs:245.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

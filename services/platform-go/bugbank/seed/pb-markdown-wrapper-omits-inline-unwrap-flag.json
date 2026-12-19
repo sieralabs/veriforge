@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-markdown-wrapper-omits-inline-unwrap-flag",
+  "bank": "production",
+  "language": "Python",
+  "class": "markdown-wrapper-omits-inline-unwrap-flag",
+  "category": "ui-state",
+  "trigger": "Inline comment renderer delegates to markdown helper without passing the unwrap flag.",
+  "guard_missing": "Pass unwrap=True so single-line markdown does not emit block-level paragraph tags.",
+  "root_cause": "rewrite_comment delegates to rewrite without unwrap=True, leaving mistune's <p> wrapper inside inline <span>.",
+  "example": "rewrite_comment calls rewrite without unwrap=True, placing a <p> element inside an inline <span>.",
+  "fix_example": "Pass unwrap=True to self.rewrite(gen_markdown, to_root=to_root, unwrap=True) for inline comment rendering.",
+  "trap": "Not a bug when the rendered output is placed in a block-level container.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "openzim/sotoki",
+    "pr_number": 397,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (GPL-3.0); verbatim comment not stored. Source: https://github.com/openzim/sotoki/pull/397#discussion_r2985746093 at src/sotoki/utils/html.py:280.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

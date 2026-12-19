@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-regenerates-idempotency-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-regenerates-idempotency-key",
+  "category": "data-integrity",
+  "trigger": "Generating fresh request and resource IDs when retrying an unconfirmed submission",
+  "guard_missing": "Reuse the pending submission IDs until the server confirms or rejects the request",
+  "root_cause": "Regenerating request IDs on retry defeats server deduplication when the first response was lost.",
+  "example": "A create request succeeds on the server, the response drops, and retrying creates a duplicate",
+  "fix_example": "Reuse the pending submission IDs until the server confirms or rejects the request.",
+  "trap": "The user explicitly starts a brand-new submission rather than retrying a failed one",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 451,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by CharlesCheung96 (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/451#discussion_r4969365014 at apps/desktop/src/renderer/pages/chat/new-sidechat-page.tsx:118.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

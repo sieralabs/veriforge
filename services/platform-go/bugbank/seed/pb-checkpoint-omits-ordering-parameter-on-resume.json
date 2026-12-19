@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-checkpoint-omits-ordering-parameter-on-resume",
+  "bank": "production",
+  "language": "Python",
+  "class": "checkpoint-omits-ordering-parameter-on-resume",
+  "category": "data-integrity",
+  "trigger": "Parameter altering dataset order or membership is omitted from checkpoint metadata.",
+  "guard_missing": "Save and validate ordering parameters in checkpoint state_dict and load_state_dict.",
+  "root_cause": "Checkpoint omits group_by_modality, so resuming with different grouping mismatches saved cursor.",
+  "example": "Resuming with different grouping flag applies saved cursor to mismatched order.",
+  "fix_example": "Save group_by_modality in checkpoint metadata and validate it matches on load_state_dict before restoring.",
+  "trap": "Parameter is cosmetic and does not affect sample order or membership.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Tencent-Hunyuan/UniRL",
+    "pr_number": 476,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by BeatSeat (NOASSERTION); verbatim comment not stored. Source: https://github.com/Tencent-Hunyuan/UniRL/pull/476#discussion_r4574476778 at unirl/data/sft.py:249.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

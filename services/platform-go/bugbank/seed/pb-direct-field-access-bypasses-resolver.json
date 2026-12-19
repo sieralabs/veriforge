@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-direct-field-access-bypasses-resolver",
+  "bank": "production",
+  "language": "Go",
+  "class": "direct-field-access-bypasses-resolver",
+  "category": "api-contract",
+  "trigger": "A caller reads a persisted endpoint field directly instead of calling the environment-aware resolver.",
+  "guard_missing": "No use of the resolver helper that maps paths into jailed or chrooted locations.",
+  "root_cause": "Dialing a persisted endpoint field directly bypasses the runtime resolver, failing when execution moves the socket.",
+  "example": "Balloon controller dials persisted ControlEndpoint directly, missing the chroot socket path under Jailer.",
+  "fix_example": "endpoint := resolveControlEndpoint(vm); client := newClient(endpoint)",
+  "trap": "The persisted field is already canonicalized for all execution modes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "opensandbox-group/fast-sandbox",
+    "pr_number": 344,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Pangjiping (Apache-2.0); verbatim comment not stored. Source: https://github.com/opensandbox-group/fast-sandbox/pull/344#discussion_r4881742693 at internal/runtime/firecracker/balloon.go:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

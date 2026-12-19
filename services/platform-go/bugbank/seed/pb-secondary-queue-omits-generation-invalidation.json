@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-secondary-queue-omits-generation-invalidation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "secondary-queue-omits-generation-invalidation",
+  "category": "data-integrity",
+  "trigger": "Scheduler uses generation tokens on primary wheel but bare IDs in secondary queue.",
+  "guard_missing": "Generation check or removal on secondary queue when schedule is replaced.",
+  "root_cause": "Secondary immediate queue stores bare IDs without generation tokens, leaving stale entries active after rescheduling.",
+  "example": "Missed deadline in immediate queue fires again after completion rescheduled it far ahead.",
+  "fix_example": "Attach generation tokens to immediate queue entries or remove old entries when replacing an arm.",
+  "trap": "Secondary queue is cleared synchronously whenever any schedule arm is updated.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timbran-project/moor",
+    "pr_number": 553,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rdaum (AGPL-3.0); verbatim comment not stored. Source: https://github.com/timbran-project/moor/pull/553#discussion_r4113678339 at crates/kernel/src/tasks/schedule_q.rs:1295.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-expensive-size-scan-under-global-mutex",
+  "bank": "production",
+  "language": "Rust",
+  "class": "expensive-size-scan-under-global-mutex",
+  "category": "concurrency",
+  "trigger": "Recursive value size accounting runs while holding a global scheduler lifecycle mutex",
+  "guard_missing": "Size calculation is not performed before acquiring the global lock",
+  "root_cause": "Recursive `size_bytes()` accounting runs while holding the global scheduler lifecycle mutex, stalling unrelated task operations.",
+  "example": "Calling recursive size_bytes() inside handle_notify() stalls unrelated tasks on large values",
+  "fix_example": "Compute value size before acquiring the global lifecycle mutex or move accounting outside the critical section.",
+  "trap": "When the size calculation is O(1) or the lock is per-item",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timbran-project/moor",
+    "pr_number": 531,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rdaum (AGPL-3.0); verbatim comment not stored. Source: https://github.com/timbran-project/moor/pull/531#discussion_r3890294123 at crates/daemon/src/rpc/output_capture_session.rs:267.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-interface-compatibility-checked-only-in-assignments",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "interface-compatibility-checked-only-in-assignments",
+  "category": "api-contract",
+  "trigger": "Type checker validates interface implementation on assignments but omits call arguments.",
+  "guard_missing": "Apply interface compatibility check to function and method call arguments.",
+  "root_cause": "Interface compatibility is checked only on assignments, not on call-site parameter passing.",
+  "example": "Passing non-implementing object to interface-typed parameter passes typecheck and fails downstream.",
+  "fix_example": "Run interface compatibility check for function, method, and block call arguments.",
+  "trap": "Call-site type checking already validates parameter compatibility through unified path.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Autonomy-Logic/STruCpp",
+    "pr_number": 267,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by thiagoralves (GPL-3.0); verbatim comment not stored. Source: https://github.com/Autonomy-Logic/STruCpp/pull/267#discussion_r4551857741 at src/semantic/type-checker.ts:1003.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

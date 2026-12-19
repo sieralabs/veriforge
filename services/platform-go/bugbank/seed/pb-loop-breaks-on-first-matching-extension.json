@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-loop-breaks-on-first-matching-extension",
+  "bank": "production",
+  "language": "Go",
+  "class": "loop-breaks-on-first-matching-extension",
+  "category": "security",
+  "trigger": "Loop over certificate extensions breaks after decoding first matching entry.",
+  "guard_missing": "Reject duplicate extensions and verify no trailing ASN.1 bytes remain.",
+  "root_cause": "Breaking after first matching SAN extension ignores subsequent extensions and trailing ASN.1 bytes.",
+  "example": "Certificate has two SAN extensions; breaking on first ignores second.",
+  "fix_example": "Reject duplicate SAN extensions, check no trailing ASN.1 bytes, fail closed on decode errors.",
+  "trap": "Upstream parser already rejects duplicate extensions before the loop.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cert-manager/approver-policy",
+    "pr_number": 915,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cert-manager/approver-policy/pull/915#discussion_r3474259599 at pkg/internal/approver/allowed/evaluator.go:81.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

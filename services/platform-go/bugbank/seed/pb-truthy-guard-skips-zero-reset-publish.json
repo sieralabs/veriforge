@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truthy-guard-skips-zero-reset-publish",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truthy-guard-skips-zero-reset-publish",
+  "category": "ui-state",
+  "trigger": "Polling loop uses a truthy check before publishing, skipping zero or null reset updates",
+  "guard_missing": "Missing explicit null or undefined check so zero values still publish state resets",
+  "root_cause": "Truthy guard skips publishing when buffer length is null, leaving stale duration in the renderer.",
+  "example": "if (secs) { send(secs); } leaves the UI displaying stale nonzero duration after reset",
+  "fix_example": "Publish zero when buffer length is null or unavailable so the renderer resets.",
+  "trap": "Not a bug when downstream consumers treat omitted updates as zero",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aza547/wow-recorder",
+    "pr_number": 926,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/aza547/wow-recorder/pull/926#discussion_r4465473509 at src/main/Recorder.ts:250.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

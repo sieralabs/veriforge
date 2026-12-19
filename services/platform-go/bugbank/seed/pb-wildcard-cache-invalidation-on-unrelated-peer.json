@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-wildcard-cache-invalidation-on-unrelated-peer",
+  "bank": "production",
+  "language": "Rust",
+  "class": "wildcard-cache-invalidation-on-unrelated-peer",
+  "category": "data-integrity",
+  "trigger": "A state transition for any peer passes `None` to invalidate the entire discovery cache.",
+  "guard_missing": "Scope cache invalidation to the specific peer or only peers within the active chain.",
+  "root_cause": "Any peer's Holds declaration passes None to invalidate the entire discovery cache, clearing valid entries.",
+  "example": "An unrelated peer declaring `Holds` passes `None` and clears a resolved next-holder entry.",
+  "fix_example": "if affects_active_chain(peer) { self.forget_next_relay_holder(Some(peer))?; }",
+  "trap": "Declarations are already filtered to members of the current active chain.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "RingsNetwork/rings",
+    "pr_number": 1196,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by zkjoie (AGPL-3.0); verbatim comment not stored. Source: https://github.com/RingsNetwork/rings/pull/1196#discussion_r4513613067 at crates/core/src/dht/chord/peer_ring/relay_custody.rs:154.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

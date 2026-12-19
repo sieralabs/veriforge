@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-optional-rule-schema-fails-open",
+  "bank": "production",
+  "language": "Go",
+  "class": "all-optional-rule-schema-fails-open",
+  "category": "security",
+  "trigger": "An authorization rule with all-optional matcher fields allows empty rules to match everything.",
+  "guard_missing": "Require at least one non-empty matcher field via schema validation.",
+  "root_cause": "AuthorizationRule allows all optional L7 matcher fields omitted, passing validation and translating to Permission_Any.",
+  "example": "An Inline rule with all L7 fields omitted passes CRD validation and translates to allow-all.",
+  "fix_example": "Add XValidation requiring at least one L7 matcher when type is Inline so empty rules fail admission.",
+  "trap": "Not a bug if empty rules fail admission validation or default to deny-all.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "kubernetes-sigs/kube-agentic-networking",
+    "pr_number": 363,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by bexxmodd (Apache-2.0); verbatim comment not stored. Source: https://github.com/kubernetes-sigs/kube-agentic-networking/pull/363#discussion_r4670103696 at api/v1alpha2/accesspolicy_types.go:250.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-truncated-buffer-breaks-absolute-read-offsets",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "truncated-buffer-breaks-absolute-read-offsets",
+  "category": "resource-lifecycle",
+  "trigger": "Fixed-capacity buffer drops old text while readers request absolute offsets.",
+  "guard_missing": "Track a sliding base offset and adjust read positions.",
+  "root_cause": "Truncating buffer without a base offset breaks reads; stop leaves children alive.",
+  "example": "Buffer keeps last 256k chars, causing absolute nextOffset reads to return empty.",
+  "fix_example": "Track base offset on truncation, spawn detached, and kill the process group.",
+  "trap": "Buffer is unbounded or readers reset offsets on truncation.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651680 at pkgs/@akanjs/code/tools/PtyToolPack.ts:186.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-all-4xx-retried-uncapped-retry-after",
+  "bank": "production",
+  "language": "Python",
+  "class": "all-4xx-retried-uncapped-retry-after",
+  "category": "error-handling",
+  "trigger": "HTTP retry logic retries all 4xx client errors and honors unbounded Retry-After delays",
+  "guard_missing": "Retry only 429 and 5xx statuses and clamp Retry-After to a maximum delay",
+  "root_cause": "Retry logic retries permanent 4xx client errors and honors uncapped Retry-After delays.",
+  "example": "A 404 or 403 triggers full retry backoff, while a large Retry-After header stalls the worker.",
+  "fix_example": "Retry only 429 and 5xx statuses and clamp Retry-After to a maximum delay.",
+  "trap": "Only transient 429 or 5xx responses are retried with a cap.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vulnerability-lookup/vulnerability-lookup",
+    "pr_number": 776,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by cedricbonhomme (AGPL-3.0); verbatim comment not stored. Source: https://github.com/vulnerability-lookup/vulnerability-lookup/pull/776#discussion_r4550628773 at vulnerabilitylookup/feeders/enisa_euvd.py:429.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

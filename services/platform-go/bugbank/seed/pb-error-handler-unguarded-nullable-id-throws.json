@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-handler-unguarded-nullable-id-throws",
+  "bank": "production",
+  "language": "Python",
+  "class": "error-handler-unguarded-nullable-id-throws",
+  "category": "error-handling",
+  "trigger": "Error handler passes optional or nullable identifier to path helper without checking.",
+  "guard_missing": "Guard on non-null identifier or wrap cleanup call in try-except.",
+  "root_cause": "Error handler passes nullable session_id to workspace_dir without checking, throwing before notifying lead.",
+  "example": "Error callback calls workspace_dir(session_id) when session_id is None, crashing before notifying callers.",
+  "fix_example": "Guard cleanup on non-null session_id or wrap workspace release call in try-except.",
+  "trap": "Not a bug when identifier is guaranteed non-null by earlier invariant.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lthoangg/OpenAgentd",
+    "pr_number": 25,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lthoangg/OpenAgentd/pull/25#discussion_r3217429706 at app/agent/mode/team/member.py:842.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-panic-on-missing-optional-system-daemon",
+  "bank": "production",
+  "language": "Rust",
+  "class": "panic-on-missing-optional-system-daemon",
+  "category": "error-handling",
+  "trigger": "Startup code calls .expect() on an optional system daemon socket that may be absent.",
+  "guard_missing": "Handle NotFound errors gracefully by skipping the optional integration instead of panicking.",
+  "root_cause": "Calling .expect() on an optional system daemon socket panics when the daemon is absent.",
+  "example": "Calling `tracing_journald::layer().expect(...)` crashes the binary on Linux systems without systemd journald.",
+  "fix_example": "match init_optional_layer() { Ok(l) => Some(l), Err(e) if e.kind() == NotFound => None, Err(e) => { log(e); None } }",
+  "trap": "When the system daemon is a hard runtime requirement.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hackclub/burrow",
+    "pr_number": 141,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by conradev (GPL-3.0); verbatim comment not stored. Source: https://github.com/hackclub/burrow/pull/141#discussion_r1257662308 at burrow/src/main.rs:63.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

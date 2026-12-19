@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-await-event-without-error-listener-hangs",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "await-event-without-error-listener-hangs",
+  "category": "concurrency",
+  "trigger": "Awaiting a success event with a timeout without listening for the emitter error event.",
+  "guard_missing": "No error event listener rejects the promise early on connection failure.",
+  "root_cause": "Removing the error event listener causes failed connections to hang until timeout instead of rejecting immediately.",
+  "example": "Awaiting secureConnect with setTimeout while omitting an error listener on the socket.",
+  "fix_example": "Attach an error listener that cleans up timers and rejects the promise on connection failure.",
+  "trap": "The emitter does not emit error events or errors are handled by a wrapper.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "dfpc-coe/CloudTAK",
+    "pr_number": 1628,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/dfpc-coe/CloudTAK/pull/1628#discussion_r3694492656 at api/stateful/lib/connection-pool.ts:109.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metric-recorded-inside-retry-loop",
+  "bank": "production",
+  "language": "Go",
+  "class": "metric-recorded-inside-retry-loop",
+  "category": "data-integrity",
+  "trigger": "A metric or counter is incremented inside a function invoked within a conflict retry loop",
+  "guard_missing": "Metric emission is not deferred until the retryable operation succeeds or deduplicated per attempt",
+  "root_cause": "Metric is incremented inside a conflict retry loop, overcounting logical operations on retries.",
+  "example": "A helper called inside RetryOnConflict records a deactivation metric on every failed conflict attempt",
+  "fix_example": "Emit the deactivation metric only after the retryable update succeeds.",
+  "trap": "The metric is intentionally tracking per-attempt retries rather than completed logical operations.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "mercari/spanner-autoscaler",
+    "pr_number": 241,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nktks (Apache-2.0); verbatim comment not stored. Source: https://github.com/mercari/spanner-autoscaler/pull/241#discussion_r3285958225 at internal/scheduler/scheduler.go:124.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

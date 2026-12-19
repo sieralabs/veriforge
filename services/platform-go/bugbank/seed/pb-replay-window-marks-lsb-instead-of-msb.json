@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-replay-window-marks-lsb-instead-of-msb",
+  "bank": "production",
+  "language": "Go",
+  "class": "replay-window-marks-lsb-instead-of-msb",
+  "category": "security",
+  "trigger": "Replay window advance marks bit 0 while window top maps to MSB.",
+  "guard_missing": "Missing alignment between window shift direction and the bit index marked for newest counter.",
+  "root_cause": "Replay window marks LSB (bit 0) instead of MSB (bit 63), leaving newest counter unmarked and replayable.",
+  "example": "Immediate replay of the most-recently-received packet passes the replay check and is delivered twice.",
+  "fix_example": "`window[lastWord] |= uint64(1) << 63` to mark the MSB matching the window top.",
+  "trap": "Window shifts toward MSB so bit 0 actually represents the newest counter.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skycoin/skywire",
+    "pr_number": 2612,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ersonp (AGPL-3.0); verbatim comment not stored. Source: https://github.com/skycoin/skywire/pull/2612#discussion_r3247193224 at pkg/router/datagram_crypto.go:412.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

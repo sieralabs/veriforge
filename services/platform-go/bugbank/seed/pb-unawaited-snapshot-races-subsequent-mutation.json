@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-snapshot-races-subsequent-mutation",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unawaited-snapshot-races-subsequent-mutation",
+  "category": "concurrency",
+  "trigger": "Async pre-action snapshot is launched without awaiting before mutation starts.",
+  "guard_missing": "Await snapshot completion or serialize snapshots and mutations in a queue.",
+  "root_cause": "Unawaited snapshot capture races with later edits and git ops, corrupting checkpoints.",
+  "example": "Turn handler calls captureAsync without await before prompting, racing with edits.",
+  "fix_example": "Await snapshot capture first or serialize all snapshot operations in one queue.",
+  "trap": "Snapshot captures immutable state and cannot conflict with later writes.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904777726 at pkgs/@akanjs/code/tui/CodeTui.tsx:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

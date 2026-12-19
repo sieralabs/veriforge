@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-relative-path-startswith-dotdot-misses-prefix",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "relative-path-startswith-dotdot-misses-prefix",
+  "category": "security",
+  "trigger": "A relative path starts with two dots followed by another character, such as ..x.",
+  "guard_missing": "Check for exact .. or ../ prefix instead of startsWith(\"..\").",
+  "root_cause": "Checking !rel.startsWith(\"..\") misclassifies filenames starting with .. like priv/..x as outside the restricted folder.",
+  "example": "Using !rel.startsWith(\"..\") misclassifies priv/..x as outside the restricted priv directory.",
+  "fix_example": "Check rel === \"..\" || rel.startsWith(\"../\") to test containment.",
+  "trap": "The path has already been normalized and checked against path.sep boundaries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "akan-team/akanjs",
+    "pr_number": 1116,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by aka-bassman (unknown); verbatim comment not stored. Source: https://github.com/akan-team/akanjs/pull/1116#discussion_r4904651635 at pkgs/@akanjs/code/agent/CodePolicyEngine.ts:182.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

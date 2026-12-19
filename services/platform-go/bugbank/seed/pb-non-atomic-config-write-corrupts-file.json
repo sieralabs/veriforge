@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-atomic-config-write-corrupts-file",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-atomic-config-write-corrupts-file",
+  "category": "data-integrity",
+  "trigger": "Process crashes or is interrupted while overwriting a config file directly in place",
+  "guard_missing": "Write to a temporary file in the same directory and atomically rename",
+  "root_cause": "Writing config directly with write_text truncates the file in place and corrupts it on crash.",
+  "example": "Calling write_text directly on a config path leaves a truncated file on crash",
+  "fix_example": "Write serialized config to a temporary file in the same directory and atomically rename with os.replace.",
+  "trap": "File is write-once or disposable and partial writes are safely ignored.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lthoangg/OpenAgentd",
+    "pr_number": 50,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lthoangg/OpenAgentd/pull/50#discussion_r3266497101 at app/agent/tools/multimodalities/_config.py:92.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exempted-nan-poisons-aggregate-sum",
+  "bank": "production",
+  "language": "Python",
+  "class": "exempted-nan-poisons-aggregate-sum",
+  "category": "data-integrity",
+  "trigger": "Elementwise comparison exempts matching NaNs but still adds them to aggregate totals.",
+  "guard_missing": "Finite-value filter before accumulating elements into running sums for aggregate checks.",
+  "root_cause": "Matched NaN pairs pass elementwise comparison but still enter aggregate sums, poisoning net-tolerance checks.",
+  "example": "Two arrays share NaN at index i; elementwise passes, sum becomes NaN and fails.",
+  "fix_example": "Skip adding matched NaN pairs to aggregate totals when NaN-at-same-index is exempted.",
+  "trap": "Not a bug if NaN elements are intended to fail aggregate checks.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-graviton-getting-started",
+    "pr_number": 525,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by abondarev84 (NOASSERTION); verbatim comment not stored. Source: https://github.com/aws/aws-graviton-getting-started/pull/525#discussion_r4224771511 at sample-code/numerical-validation/compare.py:96.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

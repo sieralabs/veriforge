@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-cleanup-uses-unconverted-id-type",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "cleanup-uses-unconverted-id-type",
+  "category": "resource-lifecycle",
+  "trigger": "Storage writes a stringified UUID key while cleanup queries with the raw binary UUID",
+  "guard_missing": "Cleanup passes the unconverted binary identifier instead of the normalized string key",
+  "root_cause": "Storage keys files by stringified UUID, but failure cleanup queries using the unconverted binary UUID.",
+  "example": "Insert a document with _id: toString(id), then call remove(id) on failure",
+  "fix_example": "Convert the binary UUID to its string form before passing it to the cleanup delete helper.",
+  "trap": "Not a bug if the delete helper normalizes binary and string IDs internally",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "3drepo/3drepo.io",
+    "pr_number": 6362,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/3drepo/3drepo.io/pull/6362#discussion_r4400058054 at backend/src/v5/services/modelProcessing.js:279.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

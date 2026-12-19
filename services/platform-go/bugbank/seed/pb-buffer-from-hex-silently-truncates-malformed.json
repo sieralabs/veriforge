@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-buffer-from-hex-silently-truncates-malformed",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "buffer-from-hex-silently-truncates-malformed",
+  "category": "api-contract",
+  "trigger": "Buffer.from decodes a hex string without validating hex characters or even length",
+  "guard_missing": "Validate exact hex length and character set before calling Buffer.from",
+  "root_cause": "Buffer.from silently truncates odd-length or non-hex strings, allowing malformed inputs to pass byte-length checks.",
+  "example": "An odd-length or non-hex string decodes to the expected byte length and passes downstream length checks",
+  "fix_example": "Validate exact hex string length and character set before decoding with Buffer.from.",
+  "trap": "Input is already validated as canonical hex by an upstream schema.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "vacuumlabs/adalite",
+    "pr_number": 1477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (unknown); verbatim comment not stored. Source: https://github.com/vacuumlabs/adalite/pull/1477#discussion_r3613923240 at app/frontend/wallet/shelley/shelley-trezor-crypto-provider.ts:110.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

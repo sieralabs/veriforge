@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-asymmetric-none-guard-in-sibling-method",
+  "bank": "production",
+  "language": "Python",
+  "class": "asymmetric-none-guard-in-sibling-method",
+  "category": "error-handling",
+  "trigger": "A sibling method dereferences an optional config attribute without the None check used elsewhere.",
+  "guard_missing": "Add a None guard before accessing methods on the optional configuration object.",
+  "root_cause": "A sibling update method omits the None guard on update_operation_config, causing AttributeError when unconfigured.",
+  "example": "Method A checks if self.config is None, while method B calls self.config.build_path() directly.",
+  "fix_example": "Add if self.update_operation_config is None: return before dereferencing the config.",
+  "trap": "The caller guarantees the configuration object is initialized beforehand.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ansible-collections/vmware.vmware_rest",
+    "pr_number": 695,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by p3ck (GPL-3.0); verbatim comment not stored. Source: https://github.com/ansible-collections/vmware.vmware_rest/pull/695#discussion_r4064877932 at plugins/module_utils/_crud_module.py:243.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

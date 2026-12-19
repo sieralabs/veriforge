@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-check-misses-popped-inflight-commit",
+  "bank": "production",
+  "language": "Python",
+  "class": "retry-check-misses-popped-inflight-commit",
+  "category": "error-handling",
+  "trigger": "Error classifier scans queue after popping in-flight commit, misclassifying retryability.",
+  "guard_missing": "Track in-flight request separately when checking non-idempotent commits.",
+  "root_cause": "Classifier scans _requests after send_all popped in-flight commit, marking it retryable.",
+  "example": "Dropped connection during commit POST replays write, duplicating data.",
+  "fix_example": "Track in-flight request separately and return IncompleteCommit for commit operations.",
+  "trap": "In-flight request is already recorded in separate response-tracking list.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "neo4j/neo4j-python-driver",
+    "pr_number": 1319,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by StephenCathcart (NOASSERTION); verbatim comment not stored. Source: https://github.com/neo4j/neo4j-python-driver/pull/1319#discussion_r3729652057 at src/neo4j/_async/io/_http/_http2.py:1107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

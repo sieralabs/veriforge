@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unawaited-spawn-drops-buffered-output",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unawaited-spawn-drops-buffered-output",
+  "category": "concurrency",
+  "trigger": "Function spawns blocking tasks to drain channels without awaiting handles.",
+  "guard_missing": "Await spawned JoinHandles before returning so buffered messages flush.",
+  "root_cause": "Spawning blocking tasks without awaiting lets function return before draining channels.",
+  "example": "Spawning spawn_blocking for stdout/stderr without awaiting lets function exit early.",
+  "fix_example": "Store each JoinHandle and await them before returning.",
+  "trap": "Tasks are intentionally detached and output loss is acceptable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bonsol-collective/bonsol",
+    "pr_number": 236,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/bonsol-collective/bonsol/pull/236#discussion_r2518699546 at cli/src/prove.rs:85.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

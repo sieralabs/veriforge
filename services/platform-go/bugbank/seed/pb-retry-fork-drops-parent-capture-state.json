@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-fork-drops-parent-capture-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "retry-fork-drops-parent-capture-state",
+  "category": "data-integrity",
+  "trigger": "A transaction retry forks a session that creates a non-capturing child",
+  "guard_missing": "Retry path does not preserve or share the root capture accumulator",
+  "root_cause": "Transaction retry forks a non-capturing child session, discarding output committed by the retried attempt.",
+  "example": "An MVCC conflict retries a root task via fork, discarding committed output from the original session",
+  "fix_example": "Share or preserve the root capture accumulator on transaction retries while keeping user forks non-capturing.",
+  "trap": "Independent user-spawned child tasks intentionally use non-capturing sessions.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "timbran-project/moor",
+    "pr_number": 531,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by rdaum (AGPL-3.0); verbatim comment not stored. Source: https://github.com/timbran-project/moor/pull/531#discussion_r3889708864 at crates/daemon/src/rpc/output_capture_session.rs:205.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

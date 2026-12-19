@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-critical-san-with-subject",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-critical-san-with-subject",
+  "category": "api-contract",
+  "trigger": "CSR has URI SANs and MarshalSANs is called with hardcoded hasSubject false",
+  "guard_missing": "check that the CSR subject is actually empty before marking SAN critical",
+  "root_cause": "SAN extension is marked critical for any CSR with URIs without checking if the subject is empty.",
+  "example": "signRequest marks SAN critical for any CSR with URIs even when a subject is present",
+  "fix_example": "Pass whether the CSR subject is non-empty to MarshalSANs: cmpki.MarshalSANs(sans, len(req.RawSubject) > 0).",
+  "trap": "Not a bug when callers only pass CSRs with empty subjects.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cert-manager/csi-driver-spiffe",
+    "pr_number": 477,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/cert-manager/csi-driver-spiffe/pull/477#discussion_r3401087744 at internal/csi/driver/util.go:59.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

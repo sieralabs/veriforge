@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-controller-predicate-drops-periodic-resync",
+  "bank": "production",
+  "language": "Go",
+  "class": "controller-predicate-drops-periodic-resync",
+  "category": "concurrency",
+  "trigger": "Controller uses change-only predicates returning false when old and new match.",
+  "guard_missing": "Periodic requeue interval or explicit resync handling when external state changes.",
+  "root_cause": "Change-only predicates return false for identical objects, dropping periodic informer resyncs.",
+  "example": "Combining GenerationChangedPredicate with label predicates drops 10-hour cache resync events.",
+  "fix_example": "Return RequeueAfter from Reconcile or allow periodic resync events through predicate.",
+  "trap": "Reconcile depends solely on spec, labels, annotations, or timer requeues.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "cert-manager/approver-policy",
+    "pr_number": 1089,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wallrj (Apache-2.0); verbatim comment not stored. Source: https://github.com/cert-manager/approver-policy/pull/1089#discussion_r4658188837 at pkg/internal/controllers/certificaterequestpolicies.go:129.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

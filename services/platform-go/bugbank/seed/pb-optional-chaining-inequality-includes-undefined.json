@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-chaining-inequality-includes-undefined",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "optional-chaining-inequality-includes-undefined",
+  "category": "ui-state",
+  "trigger": "Filter checks `obj?.status !== sentinel`, which evaluates true when `obj` is undefined",
+  "guard_missing": "Require `obj` to exist before checking its property inequality",
+  "root_cause": "Optional chaining inequality evaluates true when the object is undefined, including uninitialized entries in the count.",
+  "example": "Filtering active agents with `streams[name]?.status !== \"offline\"` counts uninitialized entries with no stream",
+  "fix_example": "Require the stream entry to exist before checking status !== 'offline' in the filter predicate.",
+  "trap": "Not a bug when missing entries are intentionally treated as active.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lthoangg/OpenAgentd",
+    "pr_number": 24,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/lthoangg/OpenAgentd/pull/24#discussion_r3216802187 at web/src/components/TeamChatView/index.tsx:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

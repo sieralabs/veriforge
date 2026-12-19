@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-concurrent-index-holds-exclusive-lock",
+  "bank": "production",
+  "language": "Python",
+  "class": "non-concurrent-index-holds-exclusive-lock",
+  "category": "concurrency",
+  "trigger": "Migration runs non-concurrent index creation or table-rewriting DDL inside transaction.",
+  "guard_missing": "Missing atomic=False with CONCURRENTLY or SeparateDatabaseAndState avoids exclusive lock.",
+  "root_cause": "Running AlterField FK re-validation and non-concurrent CREATE UNIQUE INDEX holds exclusive lock.",
+  "example": "Running AlterField and AddConstraint together locks table, blocking reads/writes.",
+  "fix_example": "Use SeparateDatabaseAndState for DROP NOT NULL and CONCURRENTLY in atomic=False migration.",
+  "trap": "Not a bug on tiny tables where brief locks are acceptable.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "pulp/pulpcore",
+    "pr_number": 8284,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by gerrod3 (GPL-2.0); verbatim comment not stored. Source: https://github.com/pulp/pulpcore/pull/8284#discussion_r4835287706 at pulpcore/app/migrations/0163_repository_versioned_and_more.py:18.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-process-exit-leaves-pending-requests-unrejected",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "process-exit-leaves-pending-requests-unrejected",
+  "category": "concurrency",
+  "trigger": "Resolving child exit without rejecting pending outbound request promises",
+  "guard_missing": "Reject pending requests on process exit and verify liveness before dispatching",
+  "root_cause": "Resolving child exit without rejecting pending requests lets setup succeed on a dead process.",
+  "example": "A child exits after writing a buffered response, setup resolves, and the next write fails mid-turn",
+  "fix_example": "Reject pending outbound requests on process exit and verify liveness before dispatching.",
+  "trap": "The caller only reads remaining stdout and never writes further requests to stdin",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 465,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a9ia (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/465#discussion_r4974294348 at packages/harness-driver-claude-code/src/adapters/protocol.ts:125.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

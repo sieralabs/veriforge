@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-staging-path-races-concurrent-workers",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-staging-path-races-concurrent-workers",
+  "category": "concurrency",
+  "trigger": "Concurrent workers for the same target share a deterministic staging file path.",
+  "guard_missing": "Use per-attempt staging files or serialize concurrent operations targeting the same resource.",
+  "root_cause": "Concurrent workers for the same target share and unlink a deterministic staging path.",
+  "example": "Worker B unlinks worker A staging file, causing worker A to publish an incomplete copy.",
+  "fix_example": "Use unique per-attempt staging files or serialize concurrent operations targeting the same resource.",
+  "trap": "When a per-target lock serializes all workers before staging.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "instavm/tarit",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (AGPL-3.0); verbatim comment not stored. Source: https://github.com/instavm/tarit/pull/253#discussion_r4810927625 at orch/crates/tarit-volume/src/lib.rs:346.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

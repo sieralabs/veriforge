@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-shared-default-port-lacks-collision-fallback",
+  "bank": "production",
+  "language": "Rust",
+  "class": "shared-default-port-lacks-collision-fallback",
+  "category": "api-contract",
+  "trigger": "A shared library sets a fixed default port, but only one CLI entrypoint handles collisions.",
+  "guard_missing": "No port-in-use fallback or ephemeral port selection in the shared runtime builder.",
+  "root_cause": "Library defaults bind every router to a fixed port without collision fallback, causing bind failures.",
+  "example": "Library defaults all routers to port 7447, causing other callers to panic on bind.",
+  "fix_example": "port := findAvailablePort(defaultPort); listen(port)",
+  "trap": "All callers run in isolated network namespaces or intentionally fail on port conflict.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "peeriot/myrmic",
+    "pr_number": 178,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by devin-peeriot (unknown); verbatim comment not stored. Source: https://github.com/peeriot/myrmic/pull/178#discussion_r4963476226 at swarm/swarm/src/config.rs:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

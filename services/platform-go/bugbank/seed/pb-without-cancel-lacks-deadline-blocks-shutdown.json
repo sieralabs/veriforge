@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-without-cancel-lacks-deadline-blocks-shutdown",
+  "bank": "production",
+  "language": "Go",
+  "class": "without-cancel-lacks-deadline-blocks-shutdown",
+  "category": "concurrency",
+  "trigger": "A goroutine uses context.WithoutCancel without a timeout while awaited by a WaitGroup.",
+  "guard_missing": "Attach a bounded context.WithTimeout to the detached context so hung calls unblock shutdown.",
+  "root_cause": "Goroutine uses context.WithoutCancel without a deadline while awaited by WaitGroup, blocking shutdown on hung calls.",
+  "example": "A job submitter wraps subCtx in WithoutCancel, causing wg.Wait() to hang on Ctrl+C.",
+  "fix_example": "reqCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout); defer cancel()",
+  "trap": "The underlying client already enforces a strict per-request network timeout.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "NVIDIA/knavigator",
+    "pr_number": 195,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dmitsh (Apache-2.0); verbatim comment not stored. Source: https://github.com/NVIDIA/knavigator/pull/195#discussion_r4749129052 at pkg/engine/submit_trace_task.go:649.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

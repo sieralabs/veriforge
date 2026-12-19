@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-retry-cache-retains-ambiguous-outcome-id",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "retry-cache-retains-ambiguous-outcome-id",
+  "category": "data-integrity",
+  "trigger": "Operation caches idempotency key in a ref and clears it only on success.",
+  "guard_missing": "Clear cached request identifier when server returns an ambiguous or unknown outcome.",
+  "root_cause": "Retry ref clears requestId only on success, leaving unknown_outcome pinned to poisoned idempotency key.",
+  "example": "Retry ref keeps same requestId after unconfirmed error, so subsequent retries reuse poisoned key.",
+  "fix_example": "Clear cached requestId when server returns unknown_outcome before allowing a new attempt.",
+  "trap": "Backend guarantees idempotent replay for unknown outcomes during explicit user retries.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "hi-harness/hi-harness",
+    "pr_number": 445,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by a9ia (Apache-2.0); verbatim comment not stored. Source: https://github.com/hi-harness/hi-harness/pull/445#discussion_r4962247163 at apps/desktop/src/renderer/pages/chat/sidechat-fork.tsx:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}
