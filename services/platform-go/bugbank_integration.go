@@ -601,6 +601,35 @@ func (w *reviewWorker) attachBugBankHintsWithEntries(ctx context.Context, job Re
 		log.Printf("veriforge platform: bug-bank retrieval fallback=%s effective_source=%s entries=%d",
 			sanitizeForLog(res.FallbackReason), sanitizeForLog(res.Source), len(res.Entries))
 	}
+	if job.Mode == "security" && len(res.Entries) < bugbank.MaxInjectedEntries {
+		secRes := retriever.RetrieveSecurityCrossLanguage(items, bugbank.MaxInjectedEntries-len(res.Entries))
+		if len(secRes.Entries) > 0 {
+			seenID := make(map[string]bool, len(res.Entries))
+			seenClass := make(map[string]bool, len(res.Entries))
+			for _, e := range res.Entries {
+				seenID[e.ID] = true
+				seenClass[strings.ToLower(e.Class)] = true
+			}
+			for _, e := range secRes.Entries {
+				if len(res.Entries) >= bugbank.MaxInjectedEntries {
+					break
+				}
+				if seenID[e.ID] || seenClass[strings.ToLower(e.Class)] {
+					continue
+				}
+				if res.TotalTokens+e.Tokens > bugbank.MaxInjectedTokens {
+					continue
+				}
+				seenID[e.ID] = true
+				seenClass[strings.ToLower(e.Class)] = true
+				res.Entries = append(res.Entries, e)
+				res.TotalTokens += e.Tokens
+			}
+			if res.Source == "" {
+				res.Source = secRes.Source
+			}
+		}
+	}
 	if len(res.Entries) == 0 {
 		return job, nil, nil
 	}

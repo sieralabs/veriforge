@@ -441,6 +441,141 @@ class ContractTests(unittest.TestCase):
                 jsonschema.validate(rec, schema)
                 self.assertEqual(rec["source"], "seed_dogfood")
 
+    def test_audit_contracts_are_closed_and_validate_instances(self):
+        req_schema = self.load("audit-request.schema.json")
+        res_schema = self.load("audit-result.schema.json")
+        jsonschema.Draft202012Validator.check_schema(req_schema)
+        jsonschema.Draft202012Validator.check_schema(res_schema)
+
+        self.assertFalse(req_schema["additionalProperties"])
+        self.assertFalse(res_schema["additionalProperties"])
+
+        valid_req = {
+            "repository": "wordpress/sample-plugin",
+            "ref": "1.2.3",
+            "ecosystem": "wordpress",
+            "files": [
+                {"path": "sample.php", "content": "<?php echo 'ok';"}
+            ],
+            "wait": True,
+            "wait_seconds": 120,
+        }
+        jsonschema.validate(valid_req, req_schema)
+        for bad_req in (
+            {"repository": "wordpress/sample-plugin", "files": []},
+            {"repository": "wordpress/sample-plugin", "files": [{"path": "a.php", "content": "x"}], "unknown": 1},
+            {"repository": "bad repo", "files": [{"path": "a.php", "content": "x"}]},
+            {"repository": "wordpress/sample-plugin", "ecosystem": "cobol", "files": [{"path": "a.php", "content": "x"}]},
+        ):
+            with self.assertRaises(jsonschema.ValidationError):
+                jsonschema.validate(bad_req, req_schema)
+
+        valid_res = {
+            "job_id": "audit-0123456789abcdef01234567",
+            "status": "completed",
+            "repository": "wordpress/sample-plugin",
+            "ref": "1.2.3",
+            "mode": "audit",
+            "surface_map": {
+                "ecosystems_detected": ["wordpress"],
+                "files_scanned": 1,
+                "entry_points": [
+                    {
+                        "kind": "wp_ajax_nopriv",
+                        "ecosystem": "wordpress",
+                        "file": "sample.php",
+                        "line": 2,
+                        "symbol": "wp_ajax_nopriv_export",
+                        "handler": "sample_export",
+                        "exposure": "unauthenticated",
+                        "missing_guards": ["missing_nonce_check"],
+                        "evidence_snippet": "add_action('wp_ajax_nopriv_export', 'sample_export');",
+                    }
+                ],
+                "access_control": {
+                    "capability_checks": [],
+                    "nonce_checks": [],
+                    "auth_guards": [],
+                },
+                "summary": {
+                    "total_entry_points": 1,
+                    "unauthenticated_count": 1,
+                    "authenticated_count": 0,
+                    "admin_count": 0,
+                    "unknown_exposure_count": 0,
+                    "unguarded_entry_points": 1,
+                    "capability_check_count": 0,
+                    "nonce_check_count": 0,
+                    "auth_guard_count": 0,
+                },
+            },
+            "findings": [
+                {
+                    "finding_id": "audf-0123456789abcdef",
+                    "rank": 1,
+                    "risk_score": 15,
+                    "severity": "critical",
+                    "exposure": "unauthenticated",
+                    "file": "sample.php",
+                    "line": 8,
+                    "category": "security",
+                    "title": "Unparameterized SQL query",
+                    "evidence": "$wpdb->query(\"DELETE FROM t WHERE id = \" . $_POST['id']);",
+                    "evidence_ref": "sample.php:8",
+                    "pattern_hint_ids": ["pb-go-sql-injection-01"],
+                    "surface_entry": "wp_ajax_nopriv_export",
+                    "source": "deterministic",
+                    "validated": True,
+                    "citation_verified": True,
+                }
+            ],
+            "truncation": {
+                "truncated": False,
+                "partial": False,
+                "reasons": [],
+                "limits": {"max_files": 50, "max_characters": 2000000, "max_chunks": 20},
+                "files_received": 1,
+                "files_reviewed": 1,
+                "files_dropped": 0,
+                "dropped_files": [],
+                "dropped_files_omitted": 0,
+                "partial_files": [],
+                "partial_files_omitted": 0,
+                "characters_received": 100,
+                "characters_reviewed": 100,
+                "characters_dropped": 0,
+                "chunks_received": 1,
+                "chunks_reviewed": 1,
+                "chunks_dropped": 0,
+                "received_counts_are_lower_bounds": False,
+                "summary": "",
+            },
+            "bank_context": {
+                "bug_bank_available": True,
+                "bug_bank_total": 7858,
+                "bug_bank_security_total": 676,
+                "security_bank_available": False,
+                "security_bank_total": 0,
+                "injected_hint_ids": ["pb-go-sql-injection-01"],
+            },
+            "rate_limit": {
+                "limit": 60,
+                "remaining": 59,
+                "reset_at": "2026-12-19T17:00:00Z",
+                "unlimited": False,
+            },
+            "created_at": "2026-12-19T16:00:00Z",
+        }
+        jsonschema.validate(valid_res, res_schema)
+
+        # Max 5 pattern_hint_ids per finding enforced by contract.
+        over_hints = json.loads(json.dumps(valid_res))
+        over_hints["findings"][0]["pattern_hint_ids"] = [
+            "pb-a-1", "pb-a-2", "pb-a-3", "pb-a-4", "pb-a-5", "pb-a-6"
+        ]
+        with self.assertRaises(jsonschema.ValidationError):
+            jsonschema.validate(over_hints, res_schema)
+
 
 if __name__ == "__main__":
     unittest.main()

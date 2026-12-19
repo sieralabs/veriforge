@@ -138,9 +138,9 @@ func (a *Authorizer) Authorize(principal Principal, operation, tenantID, reposit
 	allowed := principal.TenantID == tenantID && principal.Repository == repository
 	if allowed {
 		switch operation {
-		case "review_submit":
+		case "review_submit", "audit_submit":
 			allowed = principal.Role == RoleOwner || principal.Role == RoleOperator || principal.Role == RoleService
-		case "review_read":
+		case "review_read", "audit_read":
 			allowed = validRole(principal.Role)
 		case "review_cancel":
 			allowed = principal.Role == RoleOwner || principal.Role == RoleOperator

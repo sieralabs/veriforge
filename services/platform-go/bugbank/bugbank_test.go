@@ -1986,3 +1986,78 @@ func TestRetrieverCSSMultiHintDistinctClassesAndSameClassDedupe(t *testing.T) {
 		}
 	}
 }
+
+func TestRetrieveSecurityCrossLanguageAndFindingHintCaps(t *testing.T) {
+	emb := NewHashedNGramEmbedder()
+	makeSec := func(id, cls, trigger string) Entry {
+		return Entry{
+			Version:      EntryVersion,
+			ID:           id,
+			Bank:         BankProduction,
+			Language:     "Go",
+			Category:     "security",
+			Class:        cls,
+			Trigger:      trigger,
+			GuardMissing: "parameterized query or auth capability check",
+			RootCause:    "untrusted user input reaches security-sensitive sink",
+			Example:      trigger,
+			FixExample:   "validate capability and parameterize query",
+			Trap:         "do not flag prepared statements with strict capability checks",
+		}
+	}
+	entries := []Entry{
+		makeSec("pb-sec-sql-01", "sql-injection-concat", "wpdb query DELETE FROM table WHERE id = POST id"),
+		makeSec("pb-sec-xss-02", "reflected-xss-echo", "echo GET message without esc_html output escaping"),
+		makeSec("pb-sec-auth-03", "missing-capability-check", "wp_ajax handler update_option without current_user_can"),
+		makeSec("pb-sec-cmd-04", "command-injection-shell", "shell_exec POST cmd without escapeshellarg"),
+		makeSec("pb-sec-lfi-05", "path-traversal-include", "include GET file without realpath containment"),
+		makeSec("pb-sec-deser-06", "unsafe-unserialize", "unserialize POST payload without allowed_classes false"),
+		{
+			Version:      EntryVersion,
+			ID:           "vb-heldout-sql-99",
+			Bank:         "measurement",
+			Language:     "Go",
+			Category:     "security",
+			Class:        "heldout-sql",
+			Trigger:      "wpdb query DELETE FROM table WHERE id = POST id",
+			GuardMissing: "prepare",
+			RootCause:    "held-out measurement entry",
+			Example:      "wpdb query POST id",
+			FixExample:   "prepare",
+			Trap:         "never inject",
+			Provenance:   &Provenance{HeldOut: true},
+		},
+	}
+
+	retriever := NewRetriever(emb, entries, 0.15, MaxInjectedEntries, MaxInjectedTokens)
+
+	// PHP file is not in LanguageFromPath, so cross-language security retrieval supplies hints.
+	res := retriever.RetrieveSecurityCrossLanguage([]QueryItem{{
+		Path:    "plugin.php",
+		Content: "<?php $wpdb->query(\"DELETE FROM table WHERE id = \" . $_POST['id']); echo $_GET['message']; shell_exec($_POST['cmd']); include $_GET['file']; unserialize($_POST['payload']); update_option('k', $_POST['v']);",
+		Kind:    ContentKindSource,
+	}}, 10)
+	if len(res.Entries) == 0 {
+		t.Fatal("expected cross-language security hints for PHP bundle")
+	}
+	if len(res.Entries) > MaxInjectedEntries {
+		t.Fatalf("expected at most %d hints, got %d", MaxInjectedEntries, len(res.Entries))
+	}
+	for _, e := range res.Entries {
+		if strings.HasPrefix(e.ID, "vb-") {
+			t.Fatalf("held-out/measurement entry leaked into security retrieval: %s", e.ID)
+		}
+	}
+
+	// Per-finding matching respects hard cap of 5 and excludes held-out entries.
+	matched := retriever.MatchHintsForFinding("plugin.php", "security", "wpdb query DELETE FROM table WHERE id = POST id", 10)
+	if len(matched) == 0 {
+		t.Fatal("expected finding hint match for SQLi snippet")
+	}
+	if len(matched) > MaxInjectedEntries {
+		t.Fatalf("expected <= %d hints per finding, got %d", MaxInjectedEntries, len(matched))
+	}
+	if matched[0].ID != "pb-sec-sql-01" {
+		t.Fatalf("expected top match pb-sec-sql-01, got %s", matched[0].ID)
+	}
+}

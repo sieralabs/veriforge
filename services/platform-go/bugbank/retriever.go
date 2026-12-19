@@ -117,14 +117,15 @@ type indexedEntry struct {
 // production bug-bank entries. It is safe for concurrent use across worker
 // goroutines once configured.
 type Retriever struct {
-	embedder      Embedder
-	byLanguage    map[string][]indexedEntry
-	byID          map[string]indexedEntry
-	idf           map[string]float64
-	totalEntries  int
-	minSimilarity float64
-	maxEntries    int
-	maxTokens     int
+	embedder        Embedder
+	byLanguage      map[string][]indexedEntry
+	byID            map[string]indexedEntry
+	securityEntries []indexedEntry
+	idf             map[string]float64
+	totalEntries    int
+	minSimilarity   float64
+	maxEntries      int
+	maxTokens       int
 
 	// Optional neural embedding recall layer (flag-gated, fail-open to local).
 	zeroGEmbedder        QueryEmbedder
@@ -170,6 +171,7 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 	byLang := make(map[string][]indexedEntry)
 	byID := make(map[string]indexedEntry, len(entries))
 	allIndexed := make([]indexedEntry, 0, len(entries))
+	secIndexed := make([]indexedEntry, 0)
 	seenIDs := make(map[string]bool)
 	total := 0
 
@@ -220,18 +222,25 @@ func NewRetriever(embedder Embedder, entries []Entry, minSimilarity float64, max
 		byLang[stored.Language] = append(byLang[stored.Language], ie)
 		byID[stored.ID] = ie
 		allIndexed = append(allIndexed, ie)
+		if stored.Category == "security" {
+			secIndexed = append(secIndexed, ie)
+		}
 		total++
 	}
+	sort.Slice(secIndexed, func(i, j int) bool {
+		return secIndexed[i].entry.ID < secIndexed[j].entry.ID
+	})
 
 	return &Retriever{
-		embedder:      embedder,
-		byLanguage:    byLang,
-		byID:          byID,
-		idf:           buildCorpusIDF(allIndexed),
-		totalEntries:  total,
-		minSimilarity: minSimilarity,
-		maxEntries:    maxEntries,
-		maxTokens:     maxTokens,
+		embedder:        embedder,
+		byLanguage:      byLang,
+		byID:            byID,
+		securityEntries: secIndexed,
+		idf:             buildCorpusIDF(allIndexed),
+		totalEntries:    total,
+		minSimilarity:   minSimilarity,
+		maxEntries:      maxEntries,
+		maxTokens:       maxTokens,
 	}
 }
 
@@ -565,6 +574,202 @@ func (r *Retriever) Retrieve(items []QueryItem) RetrievalResult {
 		TotalTokens: totalTokens,
 		Source:      SourceLocal,
 	}
+}
+
+// RetrieveSecurityCrossLanguage retrieves up to maxEntries (hard-capped at
+// MaxInjectedEntries = 5) production security-category patterns across all
+// languages using the local deterministic embedder. This lets full-codebase
+// security audits over languages without dedicated language-partitioned seeds
+// (such as WordPress/PHP plugins) still benefit from production security
+// pattern hints without touching held-out or measurement banks.
+func (r *Retriever) RetrieveSecurityCrossLanguage(items []QueryItem, maxEntries int) RetrievalResult {
+	if r == nil || len(r.securityEntries) == 0 || len(items) == 0 {
+		return RetrievalResult{}
+	}
+	limit := r.maxEntries
+	if maxEntries > 0 && maxEntries < limit {
+		limit = maxEntries
+	}
+	if limit > MaxInjectedEntries {
+		limit = MaxInjectedEntries
+	}
+	if limit < 1 {
+		return RetrievalResult{}
+	}
+
+	type candidate struct {
+		idx        indexedEntry
+		similarity float64
+		weighted   float64
+	}
+	bestByID := make(map[string]candidate)
+
+	for _, item := range items {
+		chunks := SplitContentChunksWithKind(item.Content, item.Kind)
+		if len(chunks) == 0 {
+			continue
+		}
+		chunkVecs := make([][]float32, 0, len(chunks))
+		for _, chunk := range chunks {
+			vec := r.embedder.Embed(chunk)
+			if !isZeroVector(vec) {
+				chunkVecs = append(chunkVecs, vec)
+			}
+		}
+		if len(chunkVecs) == 0 {
+			continue
+		}
+		for _, ie := range r.securityEntries {
+			maxSim := 0.0
+			for _, cv := range chunkVecs {
+				if sim := CosineSimilarity(cv, ie.vector); sim > maxSim {
+					maxSim = sim
+				}
+			}
+			if maxSim < r.minSimilarity {
+				continue
+			}
+			prev, exists := bestByID[ie.entry.ID]
+			if !exists || maxSim > prev.similarity {
+				bestByID[ie.entry.ID] = candidate{idx: ie, similarity: maxSim}
+			}
+		}
+	}
+	if len(bestByID) == 0 {
+		return RetrievalResult{}
+	}
+
+	ranked := make([]candidate, 0, len(bestByID))
+	weightsActive := r.OutcomeWeightsEnabled()
+	for _, c := range bestByID {
+		c.weighted = c.similarity
+		if weightsActive {
+			c.weighted = c.similarity * r.outcomeWeightFor(c.idx.entry.ID)
+		}
+		ranked = append(ranked, c)
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].weighted != ranked[j].weighted {
+			return ranked[i].weighted > ranked[j].weighted
+		}
+		if ranked[i].similarity != ranked[j].similarity {
+			return ranked[i].similarity > ranked[j].similarity
+		}
+		return ranked[i].idx.entry.ID < ranked[j].idx.entry.ID
+	})
+
+	selected := make([]RetrievedEntry, 0, limit)
+	seenClass := make(map[string]bool, limit)
+	totalTokens := 0
+	for _, c := range ranked {
+		if len(selected) >= limit {
+			break
+		}
+		classKey := strings.ToLower(c.idx.hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		if totalTokens+c.idx.tokens > r.maxTokens {
+			continue
+		}
+		seenClass[classKey] = true
+		totalTokens += c.idx.tokens
+		selected = append(selected, retrievedFromIndexed(c.idx, c.similarity, SourceLocal))
+	}
+	return RetrievalResult{
+		Entries:     selected,
+		TotalTokens: totalTokens,
+		Source:      SourceLocal,
+	}
+}
+
+// MatchHintsForFinding matches up to maxHints (hard-capped at
+// MaxInjectedEntries = 5) production bug/security pattern entries against a
+// single finding's file path, title, category, and evidence snippet. Language-
+// matched entries are searched first when the file extension maps to a seeded
+// language, supplemented by cross-language security-category entries so every
+// audited ecosystem (including PHP/WordPress) gets relevant hint IDs.
+func (r *Retriever) MatchHintsForFinding(filePath, category, queryText string, maxHints int) []RetrievedEntry {
+	if r == nil || r.totalEntries == 0 || strings.TrimSpace(queryText) == "" {
+		return nil
+	}
+	limit := MaxInjectedEntries
+	if maxHints > 0 && maxHints < limit {
+		limit = maxHints
+	}
+	vec := r.embedder.Embed(queryText)
+	if isZeroVector(vec) {
+		return nil
+	}
+	floor := r.minSimilarity * 0.6
+	if floor < 0.12 {
+		floor = 0.12
+	}
+
+	type candidate struct {
+		idx        indexedEntry
+		similarity float64
+		weighted   float64
+	}
+	bestByID := make(map[string]candidate)
+	scan := func(pool []indexedEntry, boost float64) {
+		for _, ie := range pool {
+			sim := CosineSimilarity(vec, ie.vector)
+			if sim < floor {
+				continue
+			}
+			score := sim * boost
+			prev, exists := bestByID[ie.entry.ID]
+			if !exists || score > prev.weighted {
+				bestByID[ie.entry.ID] = candidate{idx: ie, similarity: sim, weighted: score}
+			}
+		}
+	}
+
+	if lang, ok := LanguageFromPath(filePath); ok {
+		if langPool := r.byLanguage[lang]; len(langPool) > 0 {
+			scan(langPool, 1.05)
+		}
+	}
+	if category == "security" || len(bestByID) < limit {
+		scan(r.securityEntries, 1.0)
+	}
+	if len(bestByID) == 0 {
+		return nil
+	}
+
+	ranked := make([]candidate, 0, len(bestByID))
+	weightsActive := r.OutcomeWeightsEnabled()
+	for _, c := range bestByID {
+		if weightsActive {
+			c.weighted *= r.outcomeWeightFor(c.idx.entry.ID)
+		}
+		ranked = append(ranked, c)
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].weighted != ranked[j].weighted {
+			return ranked[i].weighted > ranked[j].weighted
+		}
+		if ranked[i].similarity != ranked[j].similarity {
+			return ranked[i].similarity > ranked[j].similarity
+		}
+		return ranked[i].idx.entry.ID < ranked[j].idx.entry.ID
+	})
+
+	selected := make([]RetrievedEntry, 0, limit)
+	seenClass := make(map[string]bool, limit)
+	for _, c := range ranked {
+		if len(selected) >= limit {
+			break
+		}
+		classKey := strings.ToLower(c.idx.hint.Class)
+		if seenClass[classKey] {
+			continue
+		}
+		seenClass[classKey] = true
+		selected = append(selected, retrievedFromIndexed(c.idx, c.similarity, SourceLocal))
+	}
+	return selected
 }
 
 // RecallCandidatesWithContext recalls up to topK deduplicated production
