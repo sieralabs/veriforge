@@ -264,7 +264,7 @@ export function createPublicHeader(options: PublicHeaderOptions): HTMLElement {
     void fetchBankStats(options.signal).then((stats) => {
       const sec = stats?.security_bank
       if (!stats || !sec?.available || sec.total <= 0) return
-      body.textContent = ` ${formatBankCount(stats.bug_bank.total)} curated Bug Bank patterns + ${formatBankCount(sec.total)} curated Security Bank patterns + citation-verified PR reviews — `
+      body.textContent = ` ${formatBankCount(stats.bug_bank.total)} curated Bug Pattern Bank patterns + ${formatBankCount(sec.total)} curated Security Pattern Bank patterns + citation-verified PR reviews — `
     })
     const cta = el('span', ANNOUNCEMENT_BAR.cta, 'vf-announcement-cta')
     link.append(dot, badge, body, cta)

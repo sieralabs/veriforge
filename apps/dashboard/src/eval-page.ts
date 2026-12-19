@@ -800,10 +800,10 @@ export function mountEvalPage(
   const secTitle = el('h3', 'Curated security patterns')
   const secBody = el(
     'p',
-    'Separate Security Bank of curated security-bug patterns, served to paying customers through the Veriforge service. Aggregate counts only; pattern contents are never published.',
+    'Separate Security Pattern Bank of curated security-bug patterns, served to paying customers through the Veriforge service. Aggregate counts only; pattern contents are never published.',
   )
   const secKv = el('ul', undefined, 'vf-eval-kv-list')
-  secCard.append(el('span', 'SECURITY BANK (LIVE)', 'vf-eval-stat-kicker'), secTitle, secBody, secKv)
+  secCard.append(el('span', 'SECURITY PATTERN BANK (LIVE)', 'vf-eval-stat-kicker'), secTitle, secBody, secKv)
   void fetchBankStats().then((stats) => {
     const sec = stats?.security_bank
     if (!sec?.available) return
