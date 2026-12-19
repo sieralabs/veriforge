@@ -177,12 +177,24 @@ func TestPocProverProvenUnprovenInconclusiveAndRedaction(t *testing.T) {
 			http.Error(w, "bad json", http.StatusBadRequest)
 			return
 		}
-		// Extract the server-generated per-run canary from the uploaded PoC script.
+		// Extract the server-generated per-run canary from the uploaded PoC script
+		// (supporting both contiguous "VF_POC_CANARY_..." and split c_a/c_b JSON fields).
 		var canary string
 		for _, f := range runReq.Files {
 			if f.Path == runReq.Entrypoint {
 				if idx := strings.Index(f.Content, "VF_POC_CANARY_"); idx != -1 && idx+30 <= len(f.Content) {
 					canary = f.Content[idx : idx+30]
+				} else if caIdx := strings.Index(f.Content, `\"c_a\":\"`); caIdx != -1 {
+					rest := f.Content[caIdx+len(`\"c_a\":\"`):]
+					if endA := strings.Index(rest, `\"`); endA != -1 {
+						cA := rest[:endA]
+						if cbIdx := strings.Index(rest, `\"c_b\":\"`); cbIdx != -1 {
+							restB := rest[cbIdx+len(`\"c_b\":\"`):]
+							if endB := strings.Index(restB, `\"`); endB != -1 {
+								canary = cA + restB[:endB]
+							}
+						}
+					}
 				}
 			}
 		}

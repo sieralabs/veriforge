@@ -964,9 +964,23 @@ if "sql" in title_l or "$wpdb->" in clean_line:
         sys.exit(10)
     # Strip safe $wpdb table-name properties before checking for dynamic user variables.
     sql_args = re.sub(r"\{?\$wpdb->(?:prefix|base_prefix|posts|postmeta|options|users|usermeta|comments|commentmeta|terms|term_taxonomy|term_relationships|links)\}?", "", clean_line)
-    if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", clean_line) and (
-        re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", sql_args) or re.search(r"\$[A-Za-z_][A-Za-z0-9_]*", re.sub(r"\$wpdb->[A-Za-z_]+", "", sql_args))
-    ):
+    # Reject lines where all dynamic inputs are integer-cast or sanitized via intval/absint/esc_sql.
+    if re.search(r"\b(?:intval|absint|esc_sql)\s*\(", call_window) and not re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", re.sub(r"\b(?:intval|absint|esc_sql)\s*\([^)]*\)", "", sql_args)):
+        print("Query input is sanitized via intval/absint/esc_sql.")
+        print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_input_sanitization")
+        sys.exit(10)
+    non_wpdb_vars = re.findall(r"\$([A-Za-z_][A-Za-z0-9_]*)", re.sub(r"\$wpdb->[A-Za-z_]+", "", sql_args))
+    unsanitized_var = False
+    for v in non_wpdb_vars:
+        if v in ("_GET", "_POST", "_REQUEST", "_COOKIE"):
+            unsanitized_var = True
+            break
+        # Check if $v was assigned via intval/absint/(int)/floatval/esc_sql in the handler body.
+        if re.search(rf"\${re.escape(v)}\s*=\s*(?:\(int\)|\(float\)|intval\s*\(|absint\s*\(|floatval\s*\(|esc_sql\s*\()", clean_body):
+            continue
+        unsanitized_var = True
+        break
+    if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", clean_line) and unsanitized_var:
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE wp_items (id INTEGER PRIMARY KEY, label TEXT, secret TEXT)")
         conn.execute("INSERT INTO wp_items (id, label, secret) VALUES (1, 'normal', 'pub'), (2, 'target', ?)", (CANARY,))
