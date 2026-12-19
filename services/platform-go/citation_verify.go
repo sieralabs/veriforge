@@ -115,33 +115,14 @@ const (
 // variant cannot make an honest citation unverifiable.
 var redactedSegmentPattern = regexp.MustCompile(`\[REDACTED[^\]]*\]`)
 
-// redactionAssignmentPattern mirrors the secret-bearing assignment trigger
-// of the AI service's redactor (services/ai-python/review_pipeline.py,
-// redact_sensitive: _SENSITIVE_ASSIGNMENT plus the _AUTHORIZATION key): an
-// optionally-quoted key name from the redactor's trigger list — the same
-// list, including the [a-z0-9_]+_TOKEN/SECRET/PASSWORD/PASSWD suffix form —
-// followed by a ":" or "=" separator and at least one further
-// non-whitespace rune (every value alternative the Python patterns accept
-// requires one). The Go side never reproduces the mask; it only needs to
-// know the redactor would have masked part of the line, so the value
-// alternatives collapse to that one-rune check. This can overapproximate
-// (a value shape Python would reject), never underapproximate the key
-// triggers, which is the safe direction for wildcard certification.
-var redactionAssignmentPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd))\b["']?\s*[:=]\s*\S`)
-
-// redactionBearerPattern mirrors the redactor's _BEARER trigger: a
-// "bearer" label followed by a non-whitespace credential is masked even
-// outside an assignment.
-var redactionBearerPattern = regexp.MustCompile(`(?i)bearer\s+\S`)
-
-// redactionAssignmentOpenerPattern is the same secret-bearing key trigger
-// as redactionAssignmentPattern, anchored at the end of a line: the
+// redactionAssignmentOpenerPattern is the secret-bearing key trigger of
+// the AI service redactor, anchored at the end of a line: the
 // separator is the line's last code rune (an opening quote may follow, for
 // a value that wraps after the quote). The redactor's separator-to-value
 // gap is `\s*` and spans line breaks, so a line that ends this way has its
 // value — and the marker that replaces it — on a following line (see
 // lineBeginsRedactedValue).
-var redactionAssignmentOpenerPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd))\b["']?\s*[:=]\s*["']?\s*$`)
+var redactionAssignmentOpenerPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|authorization|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+(?:_token|_secret|_password|_passwd|_key)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd|Key))\b["']?\s*[:=]\s*["']?\s*$`)
 
 // redactionSensitiveLine reports whether the redaction pipeline would mask
 // part of this raw source line: a secret-bearing assignment or a bearer
@@ -149,7 +130,13 @@ var redactionAssignmentOpenerPattern = regexp.MustCompile(`(?i)["']?\b(?:auth[_-
 // [REDACTED...] marker in quoted evidence stands for masked text only on
 // a line like this.
 func redactionSensitiveLine(line string) bool {
-	return redactionAssignmentPattern.MatchString(line) || redactionBearerPattern.MatchString(line)
+	// The comprehensive redactor is the authority: it masks
+	// secret-bearing assignments, bearer values, known token formats,
+	// URL passwords, and secret-shaped plain literals, while
+	// preserving placeholder and environment-lookup traps. A trap
+	// line is therefore not redactable, so a [REDACTED] wildcard in
+	// evidence cannot certify a citation to a safe line.
+	return redactSecretsInText(line) != line
 }
 
 // citationSource holds the pre-normalized source lines of one content item,
@@ -159,6 +146,10 @@ func redactionSensitiveLine(line string) bool {
 type citationSource struct {
 	lines       []string
 	maskedLines []string
+	// redactableCache memoizes lineRedactable per line index; the drift
+	// scan would otherwise re-run the redactor on the same lines for
+	// every finding. Shared across copies of the struct value.
+	redactableCache map[int]bool
 }
 
 // pythonSplitLines splits content into lines with Python's
@@ -412,12 +403,17 @@ func redactedSegmentsMatch(source, evidence string) bool {
 	}
 	identified := false
 	pos := 0
-	for _, segment := range literalEvidenceSegments(evidence) {
+	for i, segment := range literalEvidenceSegments(evidence) {
 		if utf8.RuneCountInString(segment) >= minIdentifyingSegmentRunes {
 			identified = true
 		}
 		index := strings.Index(source[pos:], segment)
 		if index < 0 {
+			return false
+		}
+		// A marker between segments (or before the first) must cover
+		// actual masked text, not stand in for nothing.
+		if i > 0 && index == 0 {
 			return false
 		}
 		pos += index + len(segment)
@@ -469,12 +465,18 @@ func redactedFullLineMatch(source, evidence string) bool {
 		searchSegments = segments[:len(segments)-1]
 	}
 	pos := 0
-	for _, segment := range searchSegments {
+	for i, segment := range searchSegments {
 		index := strings.Index(searchSource[pos:], segment)
 		if index < 0 {
 			return false
 		}
+		if (i > 0 || startsWithMarker) && index == 0 {
+			return false
+		}
 		pos += index + len(segment)
+	}
+	if endsWithMarker && pos >= len(searchSource) {
+		return false
 	}
 	if !startsWithMarker && !strings.HasPrefix(searchSource, segments[0]) {
 		return false
@@ -539,6 +541,17 @@ func (s citationSource) lineRedactable(i int) bool {
 	if i < 0 || i >= len(s.lines) {
 		return false
 	}
+	if cached, ok := s.redactableCache[i]; ok {
+		return cached
+	}
+	result := s.lineRedactableUncached(i)
+	if s.redactableCache != nil {
+		s.redactableCache[i] = result
+	}
+	return result
+}
+
+func (s citationSource) lineRedactableUncached(i int) bool {
 	if i < len(s.maskedLines) && s.maskedLines[i] != s.lines[i] {
 		return true
 	}
@@ -740,7 +753,7 @@ func evidenceStrengthRunes(source citationSource, index int, evidence string) in
 func buildCitationSources(contents []ReviewContentItem) map[string][]citationSource {
 	sources := make(map[string][]citationSource)
 	for _, item := range contents {
-		source := citationSource{}
+		source := citationSource{redactableCache: map[int]bool{}}
 		for _, line := range pythonSplitLines(item.Content) {
 			source.lines = append(source.lines, normalizeCitationText(line))
 		}
@@ -808,6 +821,12 @@ func verifyFindingCitations(ctx context.Context, findings []ReviewFinding, conte
 			finding.Line = line
 			finding.CitationVerified = true
 			finding.Validated = true
+			// Defense in depth before publication (dashboard, GitHub
+			// comment, recorder): a model or deterministic check must
+			// never copy a raw secret into a finding. Citation
+			// matching above already used the original evidence.
+			finding.Title = redactSecretsInText(finding.Title)
+			finding.Evidence = redactSecretsInText(finding.Evidence)
 			out = append(out, finding)
 			stats.Verified++
 		} else {

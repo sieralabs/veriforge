@@ -10,6 +10,8 @@ import threading
 from collections.abc import Mapping
 from typing import Any, Protocol
 
+from secret_redaction import env_reference_span, is_safe_assignment_value, redact_comprehensive
+
 # The review wait derived from the provider timeout is capped so a
 # misconfigured provider budget cannot hold a worker slot for an unbounded
 # time. The provider timeout itself is bounded the same way in the adapter.
@@ -75,7 +77,9 @@ _SENSITIVE_KEY = re.compile(
     r"access[_-]?key|environment[_-]?variable|env(?:ironment)?[_-]?var)", re.I
 )
 _SENSITIVE_ASSIGNMENT_KEY = re.compile(
-    r"^(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:token|secret|password|passwd))$",
+    r'^(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key'
+    r'|[a-z0-9_]+_(?:token|secret|password|passwd|key)'
+    r'|[a-z0-9_]*?(?:api[_-]?key|access[_-]?key|private[_-]?key|token|secret|password|passwd)|(?-i:[a-z0-9_]*?Key))$',
     re.I,
 )
 _CANDIDATE_ASSIGNMENT_PREFIX = re.compile(r"""(["']?)\b([A-Za-z0-9_-]+)\b\1(\s*[:=]\s*)""")
@@ -98,7 +102,14 @@ def _preserved_breaks(text: str) -> str:
     return "".join(chr(10) for _ in _LINE_BREAK.findall(text))
 
 def redact_sensitive(value: Any) -> Any:
-    """Return a JSON-like value with secret-bearing keys and strings redacted."""
+    """Return a JSON-like value with secrets redacted.
+
+    Masks secret-bearing keys, credential assignments, authorization
+    and bearer values, known token formats, PEM private keys, URL
+    passwords, and secret-shaped plain string literals. Placeholder
+    and environment-lookup traps are preserved. See
+    ``secret_redaction`` for the detection tiers and honest limits.
+    """
     if isinstance(value, Mapping):
         return {
             str(key): "[REDACTED]" if _SENSITIVE_KEY.search(str(key)) else redact_sensitive(item)
@@ -172,10 +183,24 @@ def redact_sensitive(value: Any) -> Any:
                 val_start = match.end()
                 if val_start >= n:
                     continue
+                env_end = env_reference_span(text, val_start)
+                if env_end > val_start:
+                    # Environment lookup trap: preserve verbatim so the
+                    # reviewer can see no literal secret is present. A
+                    # fallback literal after the lookup is still scanned
+                    # by the comprehensive pass below.
+                    out.append(text[pos:env_end])
+                    pos = env_end
+                    continue
                 val_end = _consume_assignment_value(text, val_start)
                 if val_end <= val_start:
                     continue
                 credential = text[val_start:val_end]
+                if is_safe_assignment_value(credential):
+                    # Placeholder / null / dotted-reference trap.
+                    out.append(text[pos:val_end])
+                    pos = val_end
+                    continue
                 newlines = _preserved_breaks(credential)
                 out.append(text[pos:val_start])
                 if credential[:3] in {chr(34) * 3, chr(39) * 3}:
@@ -193,7 +218,10 @@ def redact_sensitive(value: Any) -> Any:
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
         result = _AUTHORIZATION.sub(mask_authorization, result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _redact_assignments(result)
+        # Known token formats, PEM blocks, URL passwords, and
+        # secret-shaped plain literals carry no sensitive name, so they
+        # need the comprehensive pass after assignment masking.
+        return redact_comprehensive(_redact_assignments(result))
     return value
 
 

@@ -14,6 +14,11 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+try:
+    from secret_redaction import redact_comprehensive
+except ImportError:  # package imported with services/ai-python as parent
+    from ..secret_redaction import redact_comprehensive  # type: ignore[no-redef]
+
 RECORD_VERSION = "veriforge.provenance/v1"
 ARTIFACT_CHECKSUM_ALGORITHM = "sha256"
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -358,7 +363,7 @@ def redact(value: Any) -> Any:
         result = _DIGEST_AUTHORIZATION.sub(mask_authorization, value)
         result = _redact_authorization_headers(result)
         result = _BEARER.sub(r"\1[REDACTED]", result)
-        return _redact_assignments_and_options(result)
+        return redact_comprehensive(_redact_assignments_and_options(result))
     return value
 
 def verify(record: ProvenanceRecord | Mapping[str, Any]) -> bool:

@@ -70,8 +70,6 @@ func requestID(r *http.Request) string {
 }
 
 var secretField = regexp.MustCompile(`(?i)(authorization|token|secret|password|passwd|credential|api[_-]?key|private[_-]?key)`)
-var bearerValue = regexp.MustCompile(`(?i)(bearer\s+)[^\s]+`)
-var authorizationValue = regexp.MustCompile(`(?i)(authorization\s*:\s*)[^\s]+(?:\s+[^\s]+)?`)
 
 func redactLogValue(value any) any {
 	switch value := value.(type) {
@@ -92,8 +90,7 @@ func redactLogValue(value any) any {
 		}
 		return out
 	case string:
-		value = bearerValue.ReplaceAllString(value, `${1}[REDACTED]`)
-		return authorizationValue.ReplaceAllString(value, `${1}[REDACTED]`)
+		return redactSecretsInText(value)
 	default:
 		return value
 	}

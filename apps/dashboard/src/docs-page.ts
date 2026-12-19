@@ -863,8 +863,8 @@ export const DOCS_LIMITATIONS: readonly DocsLimitation[] = [
     body: 'Self-hosted deployments without VERIFORGE_AI_MODEL_API_KEY skip model analysis and report model_status: "skipped". Even when model_status is "reviewed", zero findings only means no issues were cited within the reviewed chunks — never a formal proof of correctness or security.',
   },
   {
-    title: 'Secret redaction is pattern-based — never submit real secrets',
-    body: 'Pre-dispatch redaction masks recognized token patterns, Bearer headers, and secret-named assignments, but plain string literals (for example const x = "my-secret") are not caught. Treat every open review or coding turn as untrusted external transit and keep secrets out of diffs.',
+    title: 'Secret redaction is shape-based — never submit real secrets',
+    body: 'Pre-dispatch redaction masks recognized token patterns, Bearer headers, and secret-named assignments, and secret-shaped plain string literals (high-entropy or secret-bearing values under any name), while preserving placeholder and environment-lookup traps. A low-entropy passphrase with spaces under an innocuous name, a short PIN-like literal, or a secret split across concatenated fragments cannot be recognised by shape alone. Treat every open review or coding turn as untrusted external transit and keep secrets out of diffs.',
   },
   {
     title: 'Per-user isolated dashboards with no shared multi-seat org switcher today',
@@ -2218,7 +2218,7 @@ export function mountDocsPage(root: HTMLElement, options: MountDocsOptions = {})
     createCallout(
       'warning',
       'Never submit live secrets or credentials',
-      'Pre-dispatch redaction masks recognized token patterns and secret-named assignments, but arbitrary plain string literals are not caught. Keep real API keys, private keys, and production credentials out of open diffs and coding prompts.',
+      'Pre-dispatch redaction masks recognized token patterns and secret-named assignments, and secret-shaped plain string literals, preserving placeholder and environment-lookup traps; low-entropy passphrases under innocuous names cannot be recognised by shape alone. Keep real API keys, private keys, and production credentials out of open diffs and coding prompts.',
     ),
   )
   sectionNodes.set('workspace-security', s04)

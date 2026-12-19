@@ -357,7 +357,7 @@ func planJobChunks(contents []ReviewContentItem) []reviewChunk {
 // sensitive key, a colon or equals sign, and whitespace. The masked value
 // handling itself is done below with explicit scanning so multiline values
 // can be masked before the chunk split.
-var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD)|authorization)\b["']?\s*[:=]\s*`)
+var sensitiveAssignmentPrefix = regexp.MustCompile(`(?i)["']?\b(?:auth[_-]?token|secret|token|credential|password|passwd|api[_-]?key|private[_-]?key|access[_-]?key|[a-z0-9_]+_(?:TOKEN|SECRET|PASSWORD|PASSWD|KEY)|[a-zA-Z0-9_]*?(?:[Aa]pi[Kk]ey|[Aa]ccess[Kk]ey|[Pp]rivate[Kk]ey|Token|Secret|Password|Passwd|Key)|authorization)\b["']?\s*[:=]\s*`)
 
 // pemBlockPattern matches a PEM private-key block from its BEGIN marker to
 // its END marker (or to the end of the content when the block is cut off).
@@ -418,8 +418,18 @@ func maskMultilineCredentials(content string) string {
 	if content == "" {
 		return content
 	}
-	masked := maskMultilineCredentialAssignments(content)
-	return maskPEMPrivateKeys(masked)
+	masked := content
+	if containsSensitiveKeyword(content) {
+		masked = maskMultilineCredentialAssignments(content)
+	}
+	masked = maskPEMPrivateKeys(masked)
+	// Known token formats, URL passwords, and secret-shaped plain
+	// literals carry no sensitive assignment prefix, so the multiline
+	// assignment scan cannot see them; mask them on the full content
+	// before the chunk split so no fragment reaches a chunk (or the
+	// provider) unrecognised. Placeholder and environment-lookup
+	// traps are preserved.
+	return maskKnownAndLiteralSecrets(masked)
 }
 
 // maskedReviewContents returns the contents exactly as the chunked worker
@@ -461,9 +471,47 @@ func maskMultilineCredentialAssignments(content string) string {
 		}
 		valueStart := pos + loc[1]
 		b.WriteString(content[pos:valueStart])
+		if envEnd := envReferenceSpan(content[valueStart:]); envEnd > 0 {
+			// Environment lookup trap: preserve the lookup verbatim.
+			// Continuation scanning still masks any fallback literal
+			// after it on the statement.
+			b.WriteString(content[valueStart : valueStart+envEnd])
+			pos = maskContinuationLines(&b, content, valueStart+envEnd, &continuationState{depth: openBracketDepth(content[valueStart : valueStart+envEnd])})
+			continue
+		}
 		pos = maskCredentialValue(&b, content, valueStart)
 	}
 	return b.String()
+}
+
+// openBracketDepth counts unclosed brackets in a copied span so the
+// continuation scanner knows a call such as os.getenv("NAME", is still
+// open across following comment and default-value lines.
+func openBracketDepth(span string) int {
+	depth := 0
+	var quote byte
+	for i := 0; i < len(span); i++ {
+		c := span[i]
+		if quote != 0 {
+			if c == '\\' {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'', '`':
+			quote = c
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+	return depth
 }
 
 // continuationState carries the scanner state across the lines of one
@@ -568,13 +616,14 @@ func maskContinuationLine(b *strings.Builder, line string, state *continuationSt
 			}
 			end := indexUnescaped(line, i, quote)
 			if end < 0 {
-				if !state.triple {
+				if !state.triple && state.quote != '`' {
 					// A single-quoted literal that never closes: the
 					// value runs to the end of the content.
 					b.WriteString(maskSecretSpan(line[i:]))
 					return true
 				}
-				// The triple-quoted literal continues on the next line.
+				// The triple-quoted or backtick literal continues on
+				// the next line.
 				b.WriteString(maskSecretSpan(line[i:]))
 				i = len(line)
 				continue
@@ -691,6 +740,21 @@ func maskCredentialValue(b *strings.Builder, content string, valueStart int) int
 		b.WriteString(maskSecretSpan(content[innerStart:end]))
 		b.WriteString(quote)
 		return end + 3
+	case strings.HasPrefix(rest, "`"):
+		b.WriteString("`")
+		innerStart := valueStart + 1
+		end := indexUnescaped(content, innerStart, "`")
+		if end < 0 {
+			b.WriteString(maskSecretSpan(content[innerStart:]))
+			return len(content)
+		}
+		if strings.ContainsAny(content[innerStart:end], secretLineBreaks) {
+			b.WriteString(maskSecretSpan(content[innerStart:end]))
+			b.WriteString("`")
+			return end + 1
+		}
+		b.WriteString(content[innerStart : end+1])
+		return maskContinuationLines(b, content, end+1, &continuationState{})
 	case strings.HasPrefix(rest, `"`), strings.HasPrefix(rest, "'"):
 		quote := rest[:1]
 		b.WriteString(quote)
