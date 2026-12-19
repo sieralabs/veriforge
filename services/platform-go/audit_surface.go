@@ -148,7 +148,8 @@ var (
 	rustAuthGuardRe = regexp.MustCompile(`\b(AuthUser|AdminUser|AuthenticatedUser|Claims|require_auth|verify_token|Bearer|check_permission)\b`)
 
 	// Admin capability names in WordPress.
-	wpAdminCapsRe = regexp.MustCompile(`(?i)\b(manage_options|activate_plugins|edit_plugins|install_plugins|delete_plugins|manage_network|update_core|delete_users|create_users|edit_themes|install_themes|administrator)\b`)
+	wpAdminCapsRe   = regexp.MustCompile(`(?i)\b(manage_options|activate_plugins|edit_plugins|install_plugins|delete_plugins|manage_network|update_core|delete_users|create_users|edit_themes|install_themes|administrator|is_super_admin)\b`)
+	phpReturnTrueRe = regexp.MustCompile(`(?i)\breturn\s+true\b`)
 )
 
 type phpFunctionInfo struct {
@@ -248,6 +249,64 @@ func extractPHPHandlerName(raw string) string {
 	return ""
 }
 
+// stripPHPCommentsAndQuotes removes PHP line/block comment text and replaces
+// quoted string contents with spaces while tracking block-comment state across
+// lines, so brace counting and capability/nonce regexes ignore commented code
+// and string-literal braces.
+func stripPHPCommentsAndStringsForBraceScan(line string, inBlockComment bool) (codeOnly string, codeWithStrings string, nextInBlock bool) {
+	var bare strings.Builder
+	var withStr strings.Builder
+	bare.Grow(len(line))
+	withStr.Grow(len(line))
+	var quote byte
+	escaped := false
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if inBlockComment {
+			if ch == '*' && i+1 < len(line) && line[i+1] == '/' {
+				inBlockComment = false
+				i++
+			}
+			continue
+		}
+		if quote != 0 {
+			withStr.WriteByte(ch)
+			if escaped {
+				escaped = false
+				continue
+			}
+			if ch == '\\' {
+				escaped = true
+				continue
+			}
+			if ch == quote {
+				quote = 0
+			}
+			continue
+		}
+		if ch == '/' && i+1 < len(line) && line[i+1] == '/' {
+			break
+		}
+		if ch == '#' {
+			break
+		}
+		if ch == '/' && i+1 < len(line) && line[i+1] == '*' {
+			inBlockComment = true
+			i++
+			continue
+		}
+		if ch == '\'' || ch == '"' {
+			quote = ch
+			withStr.WriteByte(ch)
+			bare.WriteByte(' ')
+			continue
+		}
+		bare.WriteByte(ch)
+		withStr.WriteByte(ch)
+	}
+	return bare.String(), withStr.String(), inBlockComment
+}
+
 func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 	index := make(map[string][]phpFunctionInfo)
 	indexedTotal := 0
@@ -270,6 +329,7 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 			end := i
 			depth := 0
 			sawBrace := false
+			inBlock := false
 			limit := i + 160
 			if limit > len(lines) {
 				limit = len(lines)
@@ -281,8 +341,9 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 			capSeen := make(map[string]bool)
 			nonceSeen := make(map[string]bool)
 			for j := i; j < limit; j++ {
-				line := lines[j]
-				for _, ch := range line {
+				bareCode, activeCode, nextBlock := stripPHPCommentsAndStringsForBraceScan(lines[j], inBlock)
+				inBlock = nextBlock
+				for _, ch := range bareCode {
 					if ch == '{' {
 						depth++
 						sawBrace = true
@@ -290,38 +351,40 @@ func indexPHPFunctions(files []ReviewContentItem) map[string][]phpFunctionInfo {
 						depth--
 					}
 				}
-				if len(info.capChecks) < 5 {
-					for _, hit := range wpCapabilityCheckRe.FindAllString(line, -1) {
-						cleaned := sanitizeSurfaceSnippet(hit)
-						if cleaned != "" && !capSeen[cleaned] && len(info.capChecks) < 5 {
-							capSeen[cleaned] = true
-							info.capChecks = append(info.capChecks, cleaned)
+				if strings.TrimSpace(activeCode) != "" {
+					if len(info.capChecks) < 5 {
+						for _, hit := range wpCapabilityCheckRe.FindAllString(activeCode, -1) {
+							cleaned := sanitizeSurfaceSnippet(hit)
+							if cleaned != "" && !capSeen[cleaned] && len(info.capChecks) < 5 {
+								capSeen[cleaned] = true
+								info.capChecks = append(info.capChecks, cleaned)
+							}
 						}
 					}
-				}
-				if len(info.nonceChecks) < 5 {
-					for _, hit := range wpNonceCheckRe.FindAllString(line, -1) {
-						cleaned := sanitizeSurfaceSnippet(hit)
-						if cleaned != "" && !nonceSeen[cleaned] && len(info.nonceChecks) < 5 {
-							nonceSeen[cleaned] = true
-							info.nonceChecks = append(info.nonceChecks, cleaned)
+					if len(info.nonceChecks) < 5 {
+						for _, hit := range wpNonceCheckRe.FindAllString(activeCode, -1) {
+							cleaned := sanitizeSurfaceSnippet(hit)
+							if cleaned != "" && !nonceSeen[cleaned] && len(info.nonceChecks) < 5 {
+								nonceSeen[cleaned] = true
+								info.nonceChecks = append(info.nonceChecks, cleaned)
+							}
 						}
 					}
-				}
-				if !info.hasAuthFlow && wpAuthFlowRe.MatchString(line) {
-					info.hasAuthFlow = true
-				}
-				if !info.hasIsAdmin && wpIsAdminCheckRe.MatchString(line) {
-					info.hasIsAdmin = true
-				}
-				if !info.hasAdminCap && wpAdminCapsRe.MatchString(line) {
-					info.hasAdminCap = true
-				}
-				if !info.hasStateChange && phpWPStateChangeRe.MatchString(line) {
-					info.hasStateChange = true
-				}
-				if !info.hasReturnTrue && strings.Contains(strings.ToLower(line), "return true") {
-					info.hasReturnTrue = true
+					if !info.hasAuthFlow && wpAuthFlowRe.MatchString(activeCode) {
+						info.hasAuthFlow = true
+					}
+					if !info.hasIsAdmin && wpIsAdminCheckRe.MatchString(activeCode) {
+						info.hasIsAdmin = true
+					}
+					if !info.hasAdminCap && wpAdminCapsRe.MatchString(activeCode) {
+						info.hasAdminCap = true
+					}
+					if !info.hasStateChange && phpWPStateChangeRe.MatchString(activeCode) {
+						info.hasStateChange = true
+					}
+					if !info.hasReturnTrue && phpReturnTrueRe.MatchString(activeCode) {
+						info.hasReturnTrue = true
+					}
 				}
 				end = j
 				if sawBrace && depth <= 0 {
@@ -645,8 +708,8 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 						if !strings.HasSuffix(kind, "nopriv") {
 							if fn.hasAdminCap {
 								exposure = AuditExposureAdmin
-							} else {
-								exposure = classifyExposureFromText(exposure, "", capChecks, authGuards)
+							} else if len(capChecks) > 0 || len(authGuards) > 0 {
+								exposure = AuditExposureAuthenticated
 							}
 						}
 					}
@@ -722,9 +785,7 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 								nonceChecks = append([]string(nil), pfn.nonceChecks...)
 								if pfn.hasAdminCap {
 									exposure = AuditExposureAdmin
-								} else if len(capChecks) > 0 {
-									exposure = classifyExposureFromText(AuditExposureAuthenticated, "", capChecks, authGuards)
-								} else if pfn.hasAuthFlow {
+								} else if len(capChecks) > 0 || pfn.hasAuthFlow {
 									exposure = AuditExposureAuthenticated
 								} else if pfn.hasReturnTrue {
 									exposure = AuditExposureUnauthenticated

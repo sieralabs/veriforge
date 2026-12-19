@@ -141,6 +141,7 @@ type auditStoredRecord struct {
 	TerminalBugBank   *BugBankMetadata `json:"terminal_bug_bank,omitempty"`
 	TerminalWarnings  []string         `json:"terminal_warnings,omitempty"`
 	diskDirty         bool
+	diskGen           uint64
 }
 
 type authenticatedAuditActor struct {
@@ -1139,6 +1140,8 @@ func (s *auditService) evictOldestRecordLocked() {
 func (s *auditService) saveRecord(rec *auditStoredRecord) {
 	s.mu.Lock()
 	s.evictOldestRecordLocked()
+	rec.diskGen++
+	gen := rec.diskGen
 	rec.diskDirty = s.storeDir != ""
 	s.records[rec.JobID] = rec
 	storeDir := s.storeDir
@@ -1147,7 +1150,7 @@ func (s *auditService) saveRecord(rec *auditStoredRecord) {
 
 	if storeDir != "" && s.persistRecordToDisk(storeDir, &snap) {
 		s.mu.Lock()
-		if cur, ok := s.records[rec.JobID]; ok && cur == rec && cur.TerminalStatus == snap.TerminalStatus {
+		if cur, ok := s.records[rec.JobID]; ok && cur == rec && cur.diskGen == gen {
 			cur.diskDirty = false
 		}
 		s.mu.Unlock()
@@ -1185,9 +1188,13 @@ func (s *auditService) cacheTerminalOutcome(
 	rec.TerminalCitDrop = citDrop
 	rec.TerminalBugBank = cloneBugBankMetadata(bugBank)
 	rec.TerminalWarnings = append([]string(nil), warnings...)
-	if changed && s.storeDir != "" {
-		rec.diskDirty = true
+	if changed {
+		rec.diskGen++
+		if s.storeDir != "" {
+			rec.diskDirty = true
+		}
 	}
+	gen := rec.diskGen
 	shouldPersist := s.storeDir != "" && rec.diskDirty
 	storeDir := s.storeDir
 	snap := *rec
@@ -1195,10 +1202,7 @@ func (s *auditService) cacheTerminalOutcome(
 
 	if shouldPersist && s.persistRecordToDisk(storeDir, &snap) {
 		s.mu.Lock()
-		if cur, ok := s.records[rec.JobID]; ok && cur == rec &&
-			cur.TerminalStatus == snap.TerminalStatus &&
-			cur.TerminalModelStat == snap.TerminalModelStat &&
-			len(cur.TerminalFindings) == len(snap.TerminalFindings) {
+		if cur, ok := s.records[rec.JobID]; ok && cur == rec && cur.diskGen == gen {
 			cur.diskDirty = false
 		}
 		s.mu.Unlock()
