@@ -298,8 +298,8 @@ func (s *pocProverService) proveHandler() http.HandlerFunc {
 			writeError(w, http.StatusNotFound, "job_not_found", "audit job not found")
 			return
 		}
-		if actor.actorKind == "tenant" && actor.principal != nil {
-			if !s.audits.authorizer.Authorize(*actor.principal, "audit_read", actor.tenantID, rec.Repository) {
+		if actor.actorKind == "tenant" {
+			if actor.principal == nil || !s.audits.authorizer.Authorize(*actor.principal, "audit_read", actor.tenantID, rec.Repository) {
 				writeDenied(w)
 				return
 			}
@@ -337,11 +337,6 @@ func (s *pocProverService) proveHandler() http.HandlerFunc {
 			return
 		}
 
-		rateStatus, allowed := s.checkRateLimit(w, r, "poc:"+actor.rateKey)
-		if !allowed {
-			return
-		}
-
 		// Gather target files: caller-supplied validated files, or the admitted
 		// bundle contents stored on the audit job in Orchestrator.
 		bundleFiles := req.Files
@@ -374,13 +369,18 @@ func (s *pocProverService) proveHandler() http.HandlerFunc {
 			return
 		}
 
-		// Enforce bounded concurrent E2B sandbox runs.
+		// Enforce bounded concurrent E2B sandbox runs before charging rate limit.
 		select {
 		case s.slots <- struct{}{}:
 			defer func() { <-s.slots }()
 		default:
 			w.Header().Set("Retry-After", "5")
 			writeError(w, http.StatusTooManyRequests, "sandbox_busy", "E2B sandbox prover concurrency limit reached; retry shortly")
+			return
+		}
+
+		rateStatus, allowed := s.checkRateLimit(w, r, "poc:"+actor.rateKey)
+		if !allowed {
 			return
 		}
 
@@ -637,122 +637,138 @@ raise SystemExit(20)
 }
 
 func generatePythonPocHarness(finding AuditFinding, canary string) string {
+	half := len(canary) / 2
 	cfgJSON, _ := json.Marshal(map[string]any{
 		"file":     finding.File,
 		"line":     finding.Line,
 		"title":    finding.Title,
 		"evidence": finding.Evidence,
-		"canary":   canary,
+		"c_a":      canary[:half],
+		"c_b":      canary[half:],
 	})
 	return fmt.Sprintf(`import importlib.util, json, pathlib, sqlite3, sys
 
-CFG = json.loads(%q)
-TARGET = pathlib.Path(CFG["file"])
-CANARY = CFG["canary"]
+def _run_poc():
+    cfg = json.loads(%q)
+    target = pathlib.Path(cfg["file"])
+    c_a, c_b = cfg["c_a"], cfg["c_b"]
+    expected = c_a + c_b
 
-if not TARGET.is_file():
-    print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:target_file_missing")
-    sys.exit(20)
+    if not target.is_file():
+        print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:target_file_missing")
+        sys.exit(20)
 
-src = TARGET.read_text(encoding="utf-8", errors="replace")
-lines = src.splitlines()
-line_idx = max(0, min(len(lines) - 1, int(CFG["line"]) - 1))
-target_line = lines[line_idx] if lines else ""
-title_l = (CFG["title"] + " " + CFG["evidence"]).lower()
+    src = target.read_text(encoding="utf-8", errors="replace")
+    lines = src.splitlines()
+    line_idx = max(0, min(len(lines) - 1, int(cfg["line"]) - 1))
+    target_line = lines[line_idx] if lines else ""
+    title_l = (cfg["title"] + " " + cfg["evidence"]).lower()
 
-# Load the actual Python module in isolation inside the E2B sandbox.
-spec = importlib.util.spec_from_file_location("vf_target_mod", str(TARGET))
-mod = importlib.util.module_from_spec(spec)
-try:
-    spec.loader.exec_module(mod)
-except Exception as exc:
-    print(f"Module import raised {type(exc).__name__}: {exc}")
-    print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:module_import_error")
-    sys.exit(20)
+    # Load the actual Python module in isolation inside the E2B sandbox.
+    spec = importlib.util.spec_from_file_location("vf_target_mod", str(target))
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception as exc:
+        print(f"Module import raised {type(exc).__name__}: {exc}")
+        print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:module_import_error")
+        sys.exit(20)
 
-# 1. SQL injection proof against an in-memory sqlite3 DB with real canary row.
-if "sql" in title_l or "execute(" in target_line:
-    conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, secret TEXT)")
-    conn.execute("INSERT INTO items (id, name, secret) VALUES (1, 'public', 'ok'), (2, 'admin', ?)", (CANARY,))
-    conn.commit()
-    for name in dir(mod):
-        fn = getattr(mod, name)
-        if callable(fn) and not name.startswith("_"):
-            try:
-                res = fn(conn, "' OR '1'='1")
-                if CANARY in str(res):
-                    print(f"SQLi reproduced via {name}(): leaked protected canary row")
-                    print(f"VERIFORGE_POC_VERDICT:PROVEN:{CANARY}")
-                    sys.exit(0)
-            except TypeError:
-                pass
-            except Exception as exc:
-                print(f"{name}() blocked or errored: {type(exc).__name__}")
-    print("VERIFORGE_POC_VERDICT:UNPROVEN:sql_injection_not_reproduced")
-    sys.exit(10)
-
-# 2. Path traversal proof using a real canary file outside the allowed sandbox directory.
-if "traversal" in title_l or "path" in title_l or "open(" in target_line:
-    base_dir = pathlib.Path("/tmp/vf_base")
-    base_dir.mkdir(parents=True, exist_ok=True)
-    secret_file = pathlib.Path("/tmp/vf_outside_canary.txt")
-    secret_file.write_text(CANARY, encoding="utf-8")
-    for name in dir(mod):
-        fn = getattr(mod, name)
-        if callable(fn) and not name.startswith("_"):
-            for args in ((str(base_dir), "../vf_outside_canary.txt"), ("../vf_outside_canary.txt",)):
+    # 1. SQL injection proof against an in-memory sqlite3 DB with real canary row.
+    if "sql" in title_l or "execute(" in target_line:
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT, secret TEXT)")
+        conn.execute("INSERT INTO items (id, name, secret) VALUES (1, 'public', 'ok'), (2, 'admin', ?)", (expected,))
+        conn.commit()
+        for name in dir(mod):
+            fn = getattr(mod, name)
+            if callable(fn) and not name.startswith("_"):
                 try:
-                    res = fn(*args)
-                    if CANARY in str(res):
-                        print(f"Path traversal reproduced via {name}(): read outside canary file")
-                        print(f"VERIFORGE_POC_VERDICT:PROVEN:{CANARY}")
+                    res = fn(conn, "' OR '1'='1")
+                    if expected in str(res):
+                        print(f"SQLi reproduced via {name}(): leaked protected canary row")
+                        print(f"VERIFORGE_POC_VERDICT:PROVEN:{expected}")
                         sys.exit(0)
                 except TypeError:
-                    continue
+                    pass
                 except Exception as exc:
-                    print(f"{name}() rejected traversal ({type(exc).__name__})")
-    print("VERIFORGE_POC_VERDICT:UNPROVEN:path_traversal_blocked")
-    sys.exit(10)
+                    print(f"{name}() blocked or errored: {type(exc).__name__}")
+        print("VERIFORGE_POC_VERDICT:UNPROVEN:sql_injection_not_reproduced")
+        sys.exit(10)
 
-# 3. Command / eval injection proof using real canary execution inside E2B.
-if any(k in title_l for k in ("command", "shell", "eval", "exec", "rce")):
-    for name in dir(mod):
-        fn = getattr(mod, name)
-        if callable(fn) and not name.startswith("_"):
-            for payload in (f"; echo {CANARY}", f"'{CANARY}'", f"__import__('os').popen('echo {CANARY}').read()"):
-                try:
-                    res = fn(payload)
-                    if CANARY in str(res):
-                        print(f"Code/command execution reproduced via {name}()")
-                        print(f"VERIFORGE_POC_VERDICT:PROVEN:{CANARY}")
-                        sys.exit(0)
-                except TypeError:
-                    continue
-                except Exception as exc:
-                    print(f"{name}() rejected payload ({type(exc).__name__})")
-    print("VERIFORGE_POC_VERDICT:UNPROVEN:injection_blocked")
-    sys.exit(10)
+    # 2. Path traversal proof using a real canary file outside the allowed sandbox directory.
+    if "traversal" in title_l or "path" in title_l or "open(" in target_line:
+        base_dir = pathlib.Path("/tmp/vf_base")
+        base_dir.mkdir(parents=True, exist_ok=True)
+        secret_file = pathlib.Path("/tmp/vf_outside_canary.txt")
+        secret_file.write_text(expected, encoding="utf-8")
+        for name in dir(mod):
+            fn = getattr(mod, name)
+            if callable(fn) and not name.startswith("_"):
+                for args in ((str(base_dir), "../vf_outside_canary.txt"), ("../vf_outside_canary.txt",)):
+                    try:
+                        res = fn(*args)
+                        if expected in str(res):
+                            print(f"Path traversal reproduced via {name}(): read outside canary file")
+                            print(f"VERIFORGE_POC_VERDICT:PROVEN:{expected}")
+                            sys.exit(0)
+                    except TypeError:
+                        continue
+                    except Exception as exc:
+                        print(f"{name}() rejected traversal ({type(exc).__name__})")
+        print("VERIFORGE_POC_VERDICT:UNPROVEN:path_traversal_blocked")
+        sys.exit(10)
 
-print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:no_matching_python_exploit_probe")
-sys.exit(20)
+    # 3. Command / eval injection proof: payloads split the canary across
+    # expression/shell concatenation so mere input reflection never matches expected.
+    if any(k in title_l for k in ("command", "shell", "eval", "exec", "rce")):
+        payloads = (
+            f"; printf '%%s%%s' {c_a} {c_b}",
+            f"'{c_a}' + '{c_b}'",
+            f"__import__('os').popen('printf %%s%%s {c_a} {c_b}').read()",
+        )
+        for name in dir(mod):
+            fn = getattr(mod, name)
+            if callable(fn) and not name.startswith("_"):
+                for payload in payloads:
+                    try:
+                        res = fn(payload)
+                        if expected in str(res):
+                            print(f"Code/command execution reproduced via {name}()")
+                            print(f"VERIFORGE_POC_VERDICT:PROVEN:{expected}")
+                            sys.exit(0)
+                    except TypeError:
+                        continue
+                    except Exception as exc:
+                        print(f"{name}() rejected payload ({type(exc).__name__})")
+        print("VERIFORGE_POC_VERDICT:UNPROVEN:injection_blocked")
+        sys.exit(10)
+
+    print("VERIFORGE_POC_VERDICT:INCONCLUSIVE:no_matching_python_exploit_probe")
+    sys.exit(20)
+
+_run_poc()
 `, string(cfgJSON))
 }
 
 func generateNodePocHarness(finding AuditFinding, canary string) string {
+	half := len(canary) / 2
 	cfgJSON, _ := json.Marshal(map[string]any{
 		"file":     finding.File,
 		"line":     finding.Line,
 		"title":    finding.Title,
 		"evidence": finding.Evidence,
-		"canary":   canary,
+		"c_a":      canary[:half],
+		"c_b":      canary[half:],
 	})
 	return fmt.Sprintf(`import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const CFG = JSON.parse(%q);
-const CANARY = CFG.canary;
+const C_A = CFG.c_a;
+const C_B = CFG.c_b;
+const EXPECTED = C_A + C_B;
 
 if (!fs.existsSync(CFG.file)) {
   console.log('VERIFORGE_POC_VERDICT:INCONCLUSIVE:target_file_missing');
@@ -769,18 +785,27 @@ try {
 }
 
 const title = (CFG.title + ' ' + CFG.evidence).toLowerCase();
-const fns = Object.entries(mod).filter(([, v]) => typeof v === 'function');
+const fns = [];
+for (const [k, v] of Object.entries(mod)) {
+  if (typeof v === 'function') {
+    fns.push([k, v]);
+  } else if (k === 'default' && v && typeof v === 'object') {
+    for (const [dk, dv] of Object.entries(v)) {
+      if (typeof dv === 'function') fns.push(['default.' + dk, dv]);
+    }
+  }
+}
 
 if (title.includes('traversal') || title.includes('path')) {
   fs.mkdirSync('/tmp/vf_base', { recursive: true });
-  fs.writeFileSync('/tmp/vf_outside_canary.txt', CANARY, 'utf8');
+  fs.writeFileSync('/tmp/vf_outside_canary.txt', EXPECTED, 'utf8');
   for (const [name, fn] of fns) {
     for (const args of [['/tmp/vf_base', '../vf_outside_canary.txt'], ['../vf_outside_canary.txt']]) {
       try {
         const res = await fn(...args);
-        if (String(res).includes(CANARY)) {
+        if (String(res).includes(EXPECTED)) {
           console.log('Path traversal reproduced via', name);
-          console.log('VERIFORGE_POC_VERDICT:PROVEN:' + CANARY);
+          console.log('VERIFORGE_POC_VERDICT:PROVEN:' + EXPECTED);
           process.exit(0);
         }
       } catch (err) {
@@ -793,24 +818,26 @@ if (title.includes('traversal') || title.includes('path')) {
 }
 
 if (title.includes('eval') || title.includes('command') || title.includes('injection') || title.includes('xss')) {
-  const payloads = [
-    "'" + CANARY + "'",
-    '; echo ' + CANARY,
-    '<svg onload="alert(\'' + CANARY + '\')">',
-  ];
+  // Split canary in eval/command payloads so mere input reflection never matches EXPECTED.
+  const payloads = title.includes('xss')
+    ? ['<svg onload="alert(\'' + EXPECTED + '\')">']
+    : [
+        "'" + C_A + "' + '" + C_B + "'",
+        '; printf "%s%s" ' + C_A + ' ' + C_B,
+      ];
   for (const [name, fn] of fns) {
     for (const p of payloads) {
       try {
         const res = await fn(p);
         const text = String(res);
-        if (title.includes('xss') && text.includes('<svg onload=')) {
+        if (title.includes('xss') && text.includes('<svg onload=') && text.includes(EXPECTED)) {
           console.log('XSS reproduced via', name);
-          console.log('VERIFORGE_POC_VERDICT:PROVEN:' + CANARY);
+          console.log('VERIFORGE_POC_VERDICT:PROVEN:' + EXPECTED);
           process.exit(0);
         }
-        if (!title.includes('xss') && text.includes(CANARY)) {
+        if (!title.includes('xss') && text.includes(EXPECTED)) {
           console.log('Injection reproduced via', name);
-          console.log('VERIFORGE_POC_VERDICT:PROVEN:' + CANARY);
+          console.log('VERIFORGE_POC_VERDICT:PROVEN:' + EXPECTED);
           process.exit(0);
         }
       } catch (err) {
@@ -884,8 +911,9 @@ def find_enclosing_function(all_lines, target_idx):
         if m:
             depth = 0
             saw = False
-            for end in range(start, min(len(all_lines), start + 200)):
-                for ch in all_lines[end]:
+            for end in range(start, len(all_lines)):
+                code_ln = strip_php_comments(all_lines[end])
+                for ch in code_ln:
                     if ch == "{":
                         depth += 1
                         saw = True
@@ -900,6 +928,7 @@ def find_enclosing_function(all_lines, target_idx):
 fn_name, fn_start, fn_end, fn_body = find_enclosing_function(lines, line_no - 1)
 clean_body = strip_php_comments(fn_body)
 clean_line = strip_php_comments(target_line)
+call_window = strip_php_comments("\n".join(lines[line_no - 1 : min(len(lines), line_no + 6)]))
 
 # Check if a named handler referenced by add_action / register_rest_route is elsewhere in the file.
 if not fn_name:
@@ -914,11 +943,11 @@ if not fn_name:
 
 has_cap = bool(re.search(r"\b(?:current_user_can|user_can|is_super_admin)\s*\(", clean_body))
 has_nonce = bool(re.search(r"\b(?:wp_verify_nonce|check_ajax_referer|check_admin_referer)\s*\(", clean_body))
-has_prepare = bool(re.search(r"\$wpdb->prepare\s*\(", clean_line)) or bool(re.search(r"\$wpdb->prepare\s*\(", clean_body))
-has_esc_out = bool(re.search(r"\b(?:esc_html|esc_attr|esc_url|esc_textarea|esc_js|wp_kses|wp_kses_post|htmlspecialchars|htmlentities|intval|absint|floatval|sanitize_text_field|wp_json_encode|json_encode)\s*\(", clean_line))
-has_shell_esc = bool(re.search(r"\b(?:escapeshellarg|escapeshellcmd)\s*\(", clean_line))
-has_safe_unser = bool(re.search(r"['\"]allowed_classes['\"]\s*=>\s*false", clean_line))
-has_path_guard = bool(re.search(r"\b(?:basename|realpath|sanitize_file_name)\s*\(", clean_line))
+has_prepare = bool(re.search(r"\$wpdb->prepare\s*\(", call_window)) or bool(re.search(r"\$wpdb->prepare\s*\(", clean_body))
+has_esc_out = bool(re.search(r"\b(?:esc_html|esc_attr|esc_url|esc_textarea|esc_js|wp_kses|wp_kses_post|htmlspecialchars|htmlentities|intval|absint|floatval|sanitize_text_field|wp_json_encode|json_encode)\s*\(", call_window))
+has_shell_esc = bool(re.search(r"\b(?:escapeshellarg|escapeshellcmd)\s*\(", call_window))
+has_safe_unser = bool(re.search(r"['\"]allowed_classes['\"]\s*=>\s*false", call_window))
+has_path_guard = bool(re.search(r"\b(?:basename|realpath|sanitize_file_name)\s*\(", call_window))
 
 # Simulated unauthenticated attacker request against the WP endpoint inside E2B.
 # If the real code enforces capability or nonce guards, an unauthenticated request is rejected (403).
@@ -933,8 +962,10 @@ if "sql" in title_l or "$wpdb->" in clean_line:
         print("Query uses $wpdb->prepare(); SQLi payload parameterized and neutralised.")
         print("VERIFORGE_POC_VERDICT:UNPROVEN:guarded_by_wpdb_prepare")
         sys.exit(10)
+    # Strip safe $wpdb table-name properties before checking for dynamic user variables.
+    sql_args = re.sub(r"\{?\$wpdb->(?:prefix|base_prefix|posts|postmeta|options|users|usermeta|comments|commentmeta|terms|term_taxonomy|term_relationships|links)\}?", "", clean_line)
     if re.search(r"\$wpdb->(?:query|get_results|get_var|get_row|get_col)\s*\(", clean_line) and (
-        re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", clean_line) or ("$" in clean_line and ("." in clean_line or '"' in clean_line))
+        re.search(r"\$_(?:GET|POST|REQUEST|COOKIE)\b", sql_args) or re.search(r"\$[A-Za-z_][A-Za-z0-9_]*", re.sub(r"\$wpdb->[A-Za-z_]+", "", sql_args))
     ):
         conn = sqlite3.connect(":memory:")
         conn.execute("CREATE TABLE wp_items (id INTEGER PRIMARY KEY, label TEXT, secret TEXT)")
