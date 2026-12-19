@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestBuildAuditSurfaceMapWordPressCoverage(t *testing.T) {
@@ -228,5 +229,48 @@ async fn create_key(user: AuthUser) -> &'static str { "ok" }
 	}
 	if surface.Summary.UnauthenticatedCount == 0 || surface.Summary.AuthenticatedCount == 0 || surface.Summary.AdminCount == 0 {
 		t.Fatalf("expected mix of unauthenticated/authenticated/admin exposures, got %+v", surface.Summary)
+	}
+}
+
+func TestBuildAuditSurfaceMapMultilinePermissionClosureAdminAndUTF8(t *testing.T) {
+	php := `<?php
+/* Plugin Name: Multiline Closure Check */
+add_action('rest_api_init', function() {
+    register_rest_route('secure/v1', '/settings', array(
+        'methods' => 'POST',
+        'callback' => 'secure_save',
+        'permission_callback' => function() {
+            if (!current_user_can('manage_options')) {
+                return false;
+            }
+            return true;
+        },
+    ));
+});
+function secure_save() {
+    echo $_GET['x']; // ` + strings.Repeat("🚀", 260) + `
+}
+`
+	surface, det := buildAuditSurfaceMap([]ReviewContentItem{
+		{Path: "secure.php", Content: php},
+	}, "wordpress")
+	if len(surface.EntryPoints) != 1 {
+		t.Fatalf("expected 1 entry point, got %d", len(surface.EntryPoints))
+	}
+	ep := surface.EntryPoints[0]
+	if ep.Exposure != AuditExposureAdmin {
+		t.Fatalf("expected admin exposure for multiline capability closure, got %q (missing=%v)", ep.Exposure, ep.MissingGuards)
+	}
+	if len(ep.MissingGuards) != 0 {
+		t.Fatalf("expected no missing guards, got %v", ep.MissingGuards)
+	}
+	if len(det) != 1 {
+		t.Fatalf("expected 1 deterministic XSS finding, got %d: %+v", len(det), det)
+	}
+	if det[0].Exposure != AuditExposureAdmin {
+		t.Fatalf("expected admin exposure inherited on file sink, got %q", det[0].Exposure)
+	}
+	if !strings.HasSuffix(det[0].Evidence, "...") || !utf8.ValidString(det[0].Evidence) {
+		t.Fatalf("expected long UTF-8 snippet to be truncated cleanly with valid UTF-8 and ellipsis, got %q", det[0].Evidence)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -580,7 +581,13 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 		quotaReleased := true
 		quotaKey := ""
 		if actor.actorKind == "user" && s.userAccounts != nil && s.userAccounts.store != nil {
-			if used, limit, plan, qerr := s.userAccounts.store.monthlyReviewQuota(actor.userID); qerr == nil && limit > 0 {
+			used, limit, plan, qerr := s.userAccounts.store.monthlyReviewQuota(actor.userID)
+			if qerr != nil {
+				log.Printf("veriforge platform: audit monthly quota lookup failed for user %s: %s", sanitizeForLog(actor.userID), sanitizeForLog(qerr.Error()))
+				writeError(w, http.StatusServiceUnavailable, "quota_unavailable", "could not verify monthly plan quota")
+				return
+			}
+			if limit > 0 {
 				quotaKey = actor.userID + ":" + time.Now().UTC().Format("2006-01")
 				s.quotaMu.Lock()
 				if s.quotaInFly == nil {
@@ -685,14 +692,17 @@ func (s *auditService) submitHandler() http.HandlerFunc {
 		// Record usage for user accounts on accepted submission so audits share the
 		// exact same monthly plan quota accounting as review submissions.
 		if actor.actorKind == "user" && s.userAccounts != nil && s.userAccounts.store != nil {
-			_, _ = s.userAccounts.store.upsertReview(actor.userID, UserReviewRecord{
+			if _, upsertErr := s.userAccounts.store.upsertReview(actor.userID, UserReviewRecord{
 				JobID:      jobID,
 				Kind:       "audit",
 				Repository: req.Repository,
 				Status:     string(StateQueued),
 				Mode:       "security",
 				RecordedAt: now,
-			})
+			}); upsertErr != nil {
+				log.Printf("veriforge platform: failed to record audit usage for user %s job %s: %s",
+					sanitizeForLog(actor.userID), sanitizeJobIDForLog(jobID), sanitizeForLog(upsertErr.Error()))
+			}
 		}
 		releaseUserQuota()
 
@@ -882,7 +892,8 @@ func (s *auditService) rankAndEnrichFindings(rec *auditStoredRecord, aiFindings 
 	fileExposure := make(map[string]string)
 	fileEntrySymbol := make(map[string]string)
 	for _, ep := range rec.SurfaceMap.EntryPoints {
-		if auditExposureWeight(ep.Exposure) > auditExposureWeight(fileExposure[ep.File]) {
+		cur, exists := fileExposure[ep.File]
+		if !exists || auditExposureWeight(ep.Exposure) > auditExposureWeight(cur) {
 			fileExposure[ep.File] = ep.Exposure
 			fileEntrySymbol[ep.File] = ep.Symbol
 		}
@@ -1090,10 +1101,8 @@ func extractPaths(items []ReviewContentItem) []string {
 	return paths
 }
 
-func (s *auditService) saveRecord(rec *auditStoredRecord) {
-	s.mu.Lock()
-	if len(s.records) >= maxAuditRetainedRecords {
-		// Evict the oldest record from the in-memory cache.
+func (s *auditService) evictOldestRecordLocked() {
+	for len(s.records) >= maxAuditRetainedRecords {
 		var oldestID string
 		var oldestTime time.Time
 		for id, r := range s.records {
@@ -1102,10 +1111,16 @@ func (s *auditService) saveRecord(rec *auditStoredRecord) {
 				oldestTime = r.CreatedAt
 			}
 		}
-		if oldestID != "" {
-			delete(s.records, oldestID)
+		if oldestID == "" {
+			return
 		}
+		delete(s.records, oldestID)
 	}
+}
+
+func (s *auditService) saveRecord(rec *auditStoredRecord) {
+	s.mu.Lock()
+	s.evictOldestRecordLocked()
 	s.records[rec.JobID] = rec
 	storeDir := s.storeDir
 	snap := *rec
@@ -1114,6 +1129,13 @@ func (s *auditService) saveRecord(rec *auditStoredRecord) {
 	if storeDir != "" {
 		s.persistRecordToDisk(storeDir, &snap)
 	}
+}
+
+func equalIntPtr(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (s *auditService) cacheTerminalOutcome(
@@ -1126,7 +1148,13 @@ func (s *auditService) cacheTerminalOutcome(
 	warnings []string,
 ) {
 	s.mu.Lock()
-	changed := rec.TerminalStatus != status || len(rec.TerminalFindings) != len(findings)
+	changed := rec.TerminalStatus != status ||
+		rec.TerminalModelStat != modelStatus ||
+		!equalIntPtr(rec.TerminalCitVer, citVer) ||
+		!equalIntPtr(rec.TerminalCitDrop, citDrop) ||
+		!reflect.DeepEqual(rec.TerminalFindings, findings) ||
+		!reflect.DeepEqual(rec.TerminalBugBank, bugBank) ||
+		!reflect.DeepEqual(rec.TerminalWarnings, warnings)
 	rec.TerminalStatus = status
 	rec.TerminalFindings = append([]AuditFinding(nil), findings...)
 	rec.TerminalModelStat = modelStatus
@@ -1168,8 +1196,12 @@ func (s *auditService) loadRecord(jobID string) (*auditStoredRecord, bool) {
 		return nil, false
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if existing, exists := s.records[jobID]; exists {
+		return existing, true
+	}
+	s.evictOldestRecordLocked()
 	s.records[jobID] = &loaded
-	s.mu.Unlock()
 	return &loaded, true
 }
 
@@ -1204,18 +1236,22 @@ func (s *auditService) persistRecordToDisk(storeDir string, rec *auditStoredReco
 		}
 	}()
 	if err := tmp.Chmod(0o600); err != nil {
+		log.Printf("veriforge platform: audit record chmod failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		_ = tmp.Close()
 		return
 	}
 	if _, err := tmp.Write(data); err != nil {
+		log.Printf("veriforge platform: audit record write failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		_ = tmp.Close()
 		return
 	}
 	if err := tmp.Sync(); err != nil {
+		log.Printf("veriforge platform: audit record sync failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		_ = tmp.Close()
 		return
 	}
 	if err := tmp.Close(); err != nil {
+		log.Printf("veriforge platform: audit record close failed for %s: %s", sanitizeJobIDForLog(rec.JobID), sanitizeForLog(err.Error()))
 		return
 	}
 	if err := os.Rename(tmpPath, target); err != nil {

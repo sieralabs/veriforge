@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // Audit exposure levels ordered from highest to lowest risk:
@@ -193,13 +194,29 @@ func looksLikeWordPressPHP(content string) bool {
 	return false
 }
 
+func truncateUTF8Runes(s string, maxRunes int, ellipsis string) string {
+	if maxRunes <= 0 || utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	ellRunes := utf8.RuneCountInString(ellipsis)
+	keep := maxRunes - ellRunes
+	if keep < 0 {
+		keep = 0
+	}
+	count := 0
+	for idx := range s {
+		if count == keep {
+			return s[:idx] + ellipsis
+		}
+		count++
+	}
+	return s
+}
+
 func sanitizeSurfaceSnippet(line string) string {
 	trimmed := strings.TrimSpace(line)
 	redacted := redactSecretsInText(trimmed)
-	if len(redacted) > maxSurfaceSnippetChars {
-		redacted = redacted[:maxSurfaceSnippetChars-3] + "..."
-	}
-	return redacted
+	return truncateUTF8Runes(redacted, maxSurfaceSnippetChars, "...")
 }
 
 func extractPHPHandlerName(raw string) string {
@@ -313,10 +330,39 @@ func extractUniqueMatches(re *regexp.Regexp, text string, limit int) []string {
 func cleanQuotedArg(raw string) string {
 	s := strings.TrimSpace(raw)
 	s = strings.Trim(s, "'\" ")
-	if len(s) > 120 {
-		s = s[:120]
+	return truncateUTF8Runes(s, 120, "")
+}
+
+// extractPermissionCallbackExpr extracts the permission_callback value from a
+// register_rest_route block, including multi-line anonymous closures.
+func extractPermissionCallbackExpr(block string) (string, bool) {
+	loc := wpPermissionCallbackRe.FindStringSubmatchIndex(block)
+	if loc == nil {
+		return "", false
 	}
-	return s
+	valStart := loc[2]
+	rest := block[valStart:]
+	trimmedRest := strings.TrimLeft(rest, " \t\r\n")
+	if strings.HasPrefix(strings.ToLower(trimmedRest), "function") || strings.HasPrefix(strings.ToLower(trimmedRest), "fn(") || strings.HasPrefix(strings.ToLower(trimmedRest), "fn ") {
+		depth := 0
+		sawBrace := false
+		for i, ch := range rest {
+			if ch == '{' {
+				depth++
+				sawBrace = true
+			} else if ch == '}' {
+				depth--
+				if sawBrace && depth <= 0 {
+					return strings.TrimSpace(rest[:i+1]), true
+				}
+			}
+			if !sawBrace && ch == ',' && i > 0 {
+				return strings.TrimSpace(rest[:i]), true
+			}
+		}
+		return strings.TrimSpace(rest), true
+	}
+	return strings.TrimSpace(block[loc[2]:loc[3]]), true
 }
 
 func classifyExposureFromText(defaultExposure, text string, capChecks, authGuards []string) string {
@@ -365,6 +411,9 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 	seenDet := make(map[string]bool)
 
 	addDet := func(f deterministicAuditFinding) {
+		if len(detFindings) >= maxAuditFindingsPerResult {
+			return
+		}
 		key := fmt.Sprintf("%s:%d:%s", f.File, f.Line, strings.ToLower(f.Title))
 		if seenDet[key] {
 			return
@@ -423,7 +472,11 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 	// inherit exposure accurately.
 	fileExposure := make(map[string]string)
 	setFileExposure := func(path, exp string) {
-		if auditExposureWeight(exp) > auditExposureWeight(fileExposure[path]) {
+		if exp == "" {
+			return
+		}
+		cur, exists := fileExposure[path]
+		if !exists || auditExposureWeight(exp) > auditExposureWeight(cur) {
 			fileExposure[path] = exp
 		}
 	}
@@ -546,20 +599,21 @@ func buildAuditSurfaceMap(files []ReviewContentItem, requestedEcosystem string) 
 					}
 					var capChecks, nonceChecks, authGuards, missingGuards []string
 					exposure := AuditExposureUnknown
-					permMatch := wpPermissionCallbackRe.FindStringSubmatch(block)
-					if permMatch == nil {
+					permExpr, hasPerm := extractPermissionCallbackExpr(block)
+					if !hasPerm {
 						exposure = AuditExposureUnauthenticated
 						missingGuards = append(missingGuards, "missing_rest_permission_callback")
 					} else {
-						permExpr := strings.TrimSpace(permMatch[1])
 						authGuards = append(authGuards, sanitizeSurfaceSnippet("permission_callback => "+permExpr))
 						lowerPerm := strings.ToLower(permExpr)
-						if strings.Contains(lowerPerm, "__return_true") || strings.Contains(lowerPerm, "return true") {
-							exposure = AuditExposureUnauthenticated
-							missingGuards = append(missingGuards, "permissive_rest_permission_callback")
-						} else if wpCapabilityCheckRe.MatchString(permExpr) {
+						if wpCapabilityCheckRe.MatchString(permExpr) {
 							capChecks = extractUniqueMatches(wpCapabilityCheckRe, permExpr, 5)
 							exposure = classifyExposureFromText(AuditExposureAuthenticated, permExpr, capChecks, authGuards)
+						} else if wpAuthFlowRe.MatchString(permExpr) {
+							exposure = AuditExposureAuthenticated
+						} else if strings.Contains(lowerPerm, "__return_true") || strings.Contains(lowerPerm, "return true") {
+							exposure = AuditExposureUnauthenticated
+							missingGuards = append(missingGuards, "permissive_rest_permission_callback")
 						} else {
 							permFnName := extractPHPHandlerName(permExpr)
 							if pfn, ok := findPHPFunction(phpFuncs, permFnName, f.Path); ok {
@@ -999,6 +1053,8 @@ func auditExposureWeight(exposure string) int {
 		return 2
 	case AuditExposureAdmin:
 		return 1
+	case "":
+		return 0
 	default:
 		return 1
 	}
