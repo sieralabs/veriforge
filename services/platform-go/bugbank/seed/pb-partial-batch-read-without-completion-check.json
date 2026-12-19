@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-partial-batch-read-without-completion-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "partial-batch-read-without-completion-check",
+  "category": "data-integrity",
+  "trigger": "Reader queries stored chunks by key and merges them without checking completeness.",
+  "guard_missing": "Verify a completion flag or expected batch count before returning merged chunks.",
+  "root_cause": "Merging stored batch records without a completion flag or expected count returns partial data.",
+  "example": "get_embeddings queries paper_embeddings by batch_index and returns partial data after a failed upload.",
+  "fix_example": "Store a completion flag or total batch count and reject reads when any batch is missing.",
+  "trap": "All batches are written atomically in one transaction.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ArionDas/ArionXiv",
+    "pr_number": 29,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ArionDas/ArionXiv/pull/29#discussion_r2662785858 at api/index.py:569.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

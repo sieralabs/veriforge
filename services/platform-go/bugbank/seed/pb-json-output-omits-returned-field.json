@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-json-output-omits-returned-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "json-output-omits-returned-field",
+  "category": "api-contract",
+  "trigger": "A command destructures a newly added field from its helper but omits it from JSON serialization.",
+  "guard_missing": "Include the destructured field in the serialized JSON payload when it is defined.",
+  "root_cause": "Handler destructures operatorUntil from logout() but omits it when serializing the JSON output.",
+  "example": "A CLI logout handler extracts an expiry timestamp from the result but serializes only legacy status fields.",
+  "fix_example": "Include operatorUntil in the JSON.stringify payload when it is not undefined.",
+  "trap": "Not a bug when the field is intentionally internal and excluded from the public JSON schema",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "skmtc/skmtc",
+    "pr_number": 719,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by dmitrigrabov (Apache-2.0); verbatim comment not stored. Source: https://github.com/skmtc/skmtc/pull/719#discussion_r4912018168 at deno/cli/commands/logout.ts:82.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

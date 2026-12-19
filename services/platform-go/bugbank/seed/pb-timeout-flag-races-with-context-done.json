@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-flag-races-with-context-done",
+  "bank": "production",
+  "language": "Go",
+  "class": "timeout-flag-races-with-context-done",
+  "category": "concurrency",
+  "trigger": "A worker checks an atomic timeout flag set by the parent after context cancellation.",
+  "guard_missing": "The worker does not check ctx.Err() directly before running post-timeout recovery.",
+  "root_cause": "Worker checks a separate atomic flag set after context cancellation, racing with panics right after deadline.",
+  "example": "A deferred recover handler checks !timedOut.Load(), racing with the parent storing true after Done().",
+  "fix_example": "Check timeoutCtx.Err() directly in the deferred recover handler instead of reading a separate atomic flag.",
+  "trap": "No race exists if the worker inspects the context error directly.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goravel/fiber",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/goravel/fiber/pull/253#discussion_r3106206849 at middleware_timeout.go:33.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

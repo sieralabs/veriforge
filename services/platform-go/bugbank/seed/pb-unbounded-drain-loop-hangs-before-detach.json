@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-drain-loop-hangs-before-detach",
+  "bank": "production",
+  "language": "Go",
+  "class": "unbounded-drain-loop-hangs-before-detach",
+  "category": "concurrency",
+  "trigger": "Stop triggers an unbounded ring drain while producers remain attached under sustained traffic.",
+  "guard_missing": "Producers are not detached before draining and drain loop lacks a bound.",
+  "root_cause": "Draining the ring buffer in an unbounded loop while producers remain attached can hang indefinitely.",
+  "example": "Continuous producer commits prevent ReadInto from failing, hanging stop indefinitely.",
+  "fix_example": "Detach or quiesce producers before draining, or bound the drain loop with a maximum count.",
+  "trap": "Not a bug when producers are already stopped or quiescent before draining.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "takehaya/bpf-ninja",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/takehaya/bpf-ninja/pull/113#discussion_r4059617693 at internal/capture/capture.go:402.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

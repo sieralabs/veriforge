@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unlocked-operation-mixes-switched-identity",
+  "bank": "production",
+  "language": "Go",
+  "class": "unlocked-operation-mixes-switched-identity",
+  "category": "concurrency",
+  "trigger": "Operation inspects state outside identity lock while concurrent switch changes active account.",
+  "guard_missing": "Revalidate identity generation after unlocked operation and abort on mismatch.",
+  "root_cause": "Operation runs outside identity lock while concurrent switch changes active account.",
+  "example": "InspectTx runs unlocked, mixing newly switched account fields into approval.",
+  "fix_example": "Revalidate identity generation counter after unlocked operation; cancel on mismatch.",
+  "trap": "Checking identity generation counter after unlocked step prevents mixed-account data.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "blinklabs-io/bursa",
+    "pr_number": 1463,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by wcatz (Apache-2.0); verbatim comment not stored. Source: https://github.com/blinklabs-io/bursa/pull/1463#discussion_r4935288479 at ui/internal/api/api.go:907.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

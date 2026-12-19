@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-metrics-recorded-before-fallible-transform",
+  "bank": "production",
+  "language": "Go",
+  "class": "metrics-recorded-before-fallible-transform",
+  "category": "data-integrity",
+  "trigger": "Metrics or usage counters are recorded before a fallible post-processing step that can retry.",
+  "guard_missing": "Defer metric recording until after the transform or post-processing step succeeds.",
+  "root_cause": "Token metrics are recorded before a fallible response transform that can trigger retries.",
+  "example": "Recording token usage before a response transform double-counts tokens when the transform retries.",
+  "fix_example": "Record token metrics only after the response transform succeeds, alongside the success counter.",
+  "trap": "Not a bug if metrics intentionally count every upstream attempt.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "llm-d/llm-d-async",
+    "pr_number": 590,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by shimib (Apache-2.0); verbatim comment not stored. Source: https://github.com/llm-d/llm-d-async/pull/590#discussion_r4915913211 at pkg/asyncworker/worker.go:439.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

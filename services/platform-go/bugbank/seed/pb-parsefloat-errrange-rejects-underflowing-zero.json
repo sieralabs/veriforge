@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-parsefloat-errrange-rejects-underflowing-zero",
+  "bank": "production",
+  "language": "Go",
+  "class": "parsefloat-errrange-rejects-underflowing-zero",
+  "category": "api-contract",
+  "trigger": "Rejecting all strconv.ParseFloat ErrRange errors without checking for underflow",
+  "guard_missing": "Allowing ErrRange when the parsed float is finite zero rather than Inf",
+  "root_cause": "Rejecting all strconv.ParseFloat ErrRange errors wrongly rejects valid underflowing JSON numbers that evaluate to zero.",
+  "example": "Parsing json.Number(\"1e-400\") returns ErrRange with zero and is wrongly rejected as non-finite",
+  "fix_example": "if err != nil && (!errors.Is(err, strconv.ErrRange) || math.IsInf(f, 0)) { return err }",
+  "trap": "Subnormal underflow to zero is intentionally disallowed by the protocol.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "githubnext/projections",
+    "pr_number": 1278,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/githubnext/projections/pull/1278#discussion_r4978210744 at packages/extractors/sdk-go/extractor/json.go:107.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

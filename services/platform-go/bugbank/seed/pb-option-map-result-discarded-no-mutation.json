@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-option-map-result-discarded-no-mutation",
+  "bank": "production",
+  "language": "Rust",
+  "class": "option-map-result-discarded-no-mutation",
+  "category": "data-integrity",
+  "trigger": "Calling Option::as_mut().map(...) inside for_each and discarding the returned Option without mutating",
+  "guard_missing": "Assign the mapped value or mutate the inner value in-place instead of discarding map",
+  "root_cause": "Calling Option::as_mut().map(...) and discarding the returned Option leaves the target field unmutated.",
+  "example": "A loop calls opt.as_mut().map(|_| new_val) and drops the result, leaving opt unchanged",
+  "fix_example": "Assign the mapped Option directly to the field or mutate the borrowed value in place.",
+  "trap": "Not a bug when the closure mutates the borrowed inner value in place.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "sogrim/technion-sogrim",
+    "pr_number": 183,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by benny-n (MIT); verbatim comment not stored. Source: https://github.com/sogrim/technion-sogrim/pull/183#discussion_r1089555842 at packages/server/src/api/students.rs:150.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "pb-camelcase-split-misses-lowercased-config-keys",
+  "bank": "production",
+  "language": "Go",
+  "class": "camelcase-split-misses-lowercased-config-keys",
+  "category": "security",
+  "trigger": "Config loader lowercases keys before camelCase-splitting redactor checks sensitive suffixes.",
+  "guard_missing": "Add suffix or case-insensitive fallback when key lacks separators or uppercase boundaries.",
+  "root_cause": "Lowercasing keys before camelCase-splitting redactor runs causes sensitive suffixes to miss redaction.",
+  "example": "Viper lowercases githubPat to githubpat, so camelCase splitting misses pat and logs secret.",
+  "fix_example": "Add suffix or case-insensitive matching for sensitive words when keys lack separators.",
+  "trap": "Keys retain original camelCase or always use underscores or hyphens.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "privateerproj/privateer-sdk",
+    "pr_number": 555,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jmeridth (Apache-2.0); verbatim comment not stored. Source: https://github.com/privateerproj/privateer-sdk/pull/555#discussion_r4921855512 at config/redact.go:61.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go",
+      "token-redaction"
+    ]
+  }
+}

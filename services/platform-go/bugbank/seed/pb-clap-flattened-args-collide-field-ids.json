@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-clap-flattened-args-collide-field-ids",
+  "bank": "production",
+  "language": "Rust",
+  "class": "clap-flattened-args-collide-field-ids",
+  "category": "api-contract",
+  "trigger": "Multiple flattened clap::Args structs share identical Rust field names without explicit ids",
+  "guard_missing": "Explicit unique #[arg(id = ...)] on colliding flattened fields",
+  "root_cause": "Flattened Clap arg structs share identical field names, colliding on derived argument IDs and panicking.",
+  "example": "Two flattened structs both define interpret_as_complete, panicking clap in debug builds",
+  "fix_example": "Assign explicit unique #[arg(id = \"...\")] attributes to each flattened field so argument IDs do not collide.",
+  "trap": "Flattened structs have distinct field names or explicit unique ids.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "csaf-rs/csaf",
+    "pr_number": 1483,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/csaf-rs/csaf/pull/1483#discussion_r4538215418 at csaf-converter/src/cli/args.rs:91.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

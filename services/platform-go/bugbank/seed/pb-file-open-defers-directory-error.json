@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-file-open-defers-directory-error",
+  "bank": "production",
+  "language": "Rust",
+  "class": "file-open-defers-directory-error",
+  "category": "error-handling",
+  "trigger": "Pre-flight validation switches from reading a file to opening it, which succeeds on directories.",
+  "guard_missing": "Verify the opened path is a regular file before proceeding with side-effecting setup.",
+  "root_cause": "Switching from reading to opening a file succeeds on directories, deferring failure after setup.",
+  "example": "Passing a directory as a kernel image passes validation and fails after creating the VM.",
+  "fix_example": "if !file.metadata()?.is_file() { return Err(io::Error::new(ErrorKind::InvalidInput, \"not a file\")); }",
+  "trap": "The target path is expected to be a directory rather than a regular file.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "brig-sh/hvi-vmm",
+    "pr_number": 400,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by papazof (Apache-2.0); verbatim comment not stored. Source: https://github.com/brig-sh/hvi-vmm/pull/400#discussion_r4722466702 at src/main.rs:451.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

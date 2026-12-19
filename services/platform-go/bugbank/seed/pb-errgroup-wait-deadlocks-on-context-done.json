@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-errgroup-wait-deadlocks-on-context-done",
+  "bank": "production",
+  "language": "Go",
+  "class": "errgroup-wait-deadlocks-on-context-done",
+  "category": "concurrency",
+  "trigger": "Goroutine inside errgroup waits on egctx.Done while other goroutines return nil.",
+  "guard_missing": "External cancellation or non-nil error to close egctx before Wait returns.",
+  "root_cause": "Goroutine inside errgroup waits on derived context Done while siblings return nil, deadlocking Wait.",
+  "example": "errgroup.Wait blocks forever because shutdown goroutine awaits egctx.Done, which Wait cancels.",
+  "fix_example": "Cancel parent context or run shutdown outside errgroup after Wait returns.",
+  "trap": "Parent ctx is guaranteed to be canceled externally (e.g. signal handler).",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "harvester/vm-dhcp-controller",
+    "pr_number": 21,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Yu-Jack (Apache-2.0); verbatim comment not stored. Source: https://github.com/harvester/vm-dhcp-controller/pull/21#discussion_r1477887029 at cmd/controller/run.go:88.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

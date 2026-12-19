@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-fd-treated-as-disabled-sentinel",
+  "bank": "production",
+  "language": "Go",
+  "class": "zero-fd-treated-as-disabled-sentinel",
+  "category": "api-contract",
+  "trigger": "Process starts with stdin closed so a newly opened map receives file descriptor zero",
+  "guard_missing": "Guard checks fd <= 0 instead of fd < 0 for disabled sentinel",
+  "root_cause": "Checking `fd <= 0` treats valid file descriptor zero as disabled when stdin is closed at process startup.",
+  "example": "FD zero is treated as disabled, silently omitting the barrier lookup instructions",
+  "fix_example": "Use a negative sentinel like `-1` for absent descriptors and check `fd < 0` instead of `fd <= 0`.",
+  "trap": "Not a bug when descriptor zero is guaranteed to remain open for stdin",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "takehaya/bpf-ninja",
+    "pr_number": 115,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/takehaya/bpf-ninja/pull/115#discussion_r4110625247 at internal/program/tag_barrier.go:35. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/takehaya/bpf-ninja/pull/113#discussion_r4059617719 at internal/program/sharded_ringbuf.go:158.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

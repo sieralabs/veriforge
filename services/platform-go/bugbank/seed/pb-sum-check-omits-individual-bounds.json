@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-sum-check-omits-individual-bounds",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "sum-check-omits-individual-bounds",
+  "category": "api-contract",
+  "trigger": "Validating percentage split inputs by checking only that their sum equals 100%.",
+  "guard_missing": "Add a per-term range check ensuring each percentage lies within [0, 1].",
+  "root_cause": "Checking only that percentages sum to 1 allows out-of-range values like 120% and -20%.",
+  "example": "Entering 120% and -20% sums to 100%, passing validation and storing invalid negative attribution.",
+  "fix_example": "Validate that each individual percentage lies within [0, 1] in addition to checking their sum.",
+  "trap": "Negative or over-100% values are intentionally allowed, or inputs are bounded earlier.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "JoeRegnier/retiree-plan",
+    "pr_number": 122,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/JoeRegnier/retiree-plan/pull/122#discussion_r3370682125 at apps/web/src/pages/AccountsPage.tsx:499.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-uncalled-function-ref-in-boolean",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "uncalled-function-ref-in-boolean",
+  "category": "ui-state",
+  "trigger": "A boolean prop or condition negates a function reference instead of invoking it",
+  "guard_missing": "Invoke the predicate method with parentheses instead of testing the function object truthiness",
+  "root_cause": "Negating a function reference instead of invoking it always evaluates to false because functions are truthy.",
+  "example": "Passing disabled={!item.canEdit} always evaluates to false because the function object itself is truthy",
+  "fix_example": "disabled={!row.getCanSelect()}",
+  "trap": "Checking whether an optional callback prop was provided rather than its return value.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "suitenumerique/cunningham",
+    "pr_number": 339,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jbpenrath (MIT); verbatim comment not stored. Source: https://github.com/suitenumerique/cunningham/pull/339#discussion_r1725228968 at packages/react/src/components/DataGrid/utils.tsx:62.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unclosed-tag-recovery-matches-prose-mention",
+  "bank": "production",
+  "language": "Go",
+  "class": "unclosed-tag-recovery-matches-prose-mention",
+  "category": "api-contract",
+  "trigger": "Unclosed tag recovery treats any opening tag without a matching close as a block.",
+  "guard_missing": "Bound closing-tag search to the next opening tag and validate payload structure.",
+  "root_cause": "Unclosed tag recovery treats any opening tag without a closing match as a block, stripping prose.",
+  "example": "Prose mentioning an opening tag without closing it causes subsequent text to be stripped.",
+  "fix_example": "Search for closing tag only up to next opening tag and require JSON-like payload.",
+  "trap": "The input format guarantees opening tags never appear as literal text in prose.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "antdv-next/x-chat",
+    "pr_number": 11,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by yanyubot (MIT); verbatim comment not stored. Source: https://github.com/antdv-next/x-chat/pull/11#discussion_r4782763064 at internal/host/space.go:1909.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-chunk-binds-active-turn-controller",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-chunk-binds-active-turn-controller",
+  "category": "concurrency",
+  "trigger": "A late stream chunk binds its old response ID to the currently active turn controller.",
+  "guard_missing": "Verify the chunk belongs to the active turn before associating its response ID.",
+  "root_cause": "A late stream chunk binds its old response ID to the active turn controller, aborting the new turn.",
+  "example": "A late chunk from turn one maps response-1 to turn two, aborting turn two.",
+  "fix_example": "if (controller === currentSendController && target.pending !== currentRequest) continue;",
+  "trap": "Stream chunks are strictly ordered and cancelled before a new turn can start.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "carbon-design-system/carbon-ai-chat",
+    "pr_number": 2849,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by warrenmblood (Apache-2.0); verbatim comment not stored. Source: https://github.com/carbon-design-system/carbon-ai-chat/pull/2849#discussion_r4983180914 at packages/ai-chat/src/shared/services/messaging/TerminationWorkflow.ts:255.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

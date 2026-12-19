@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-flag-assignment-gated-on-unrelated-flag",
+  "bank": "production",
+  "language": "Go",
+  "class": "flag-assignment-gated-on-unrelated-flag",
+  "category": "api-contract",
+  "trigger": "Caller passes --raw-frame-id without also specifying --snaplen",
+  "guard_missing": "Assignment of FrameIDRaw is nested inside the snaplen > 0 conditional block",
+  "root_cause": "Assigning the flag inside an unrelated conditional silently ignores it whenever the outer flag is omitted.",
+  "example": "Setting --raw-frame-id alone leaves FrameIDRaw false because snaplen was not provided",
+  "fix_example": "Move the independent flag assignment outside the unrelated conditional block so it applies unconditionally.",
+  "trap": "Not a bug when the nested flag is semantically only valid with the outer flag",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "takehaya/bpf-ninja",
+    "pr_number": 112,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/takehaya/bpf-ninja/pull/112#discussion_r4054595818 at cmd/bpf-ninja/main.go:428.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

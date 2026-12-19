@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-negated-dot-class-truncates-dotted-key",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "negated-dot-class-truncates-dotted-key",
+  "category": "api-contract",
+  "trigger": "A regex uses a negated dot class to match a trailing key that may contain dots",
+  "guard_missing": "Use a greedy wildcard after the prefix separator instead of excluding dots",
+  "root_cause": "Using `[^.]+` in the trait-matching regex rejects or truncates trait names that contain dots.",
+  "example": "Matching a dotted trait path with [^.]* fails when the trait name contains dots",
+  "fix_example": "Match everything after the prefix using `(.+)` instead of `([^.]+)` so dotted trait names are captured.",
+  "trap": "The key format strictly forbids dots in the trailing segment.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Flagsmith/flagsmith-nodejs-client",
+    "pr_number": 247,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Zaimwa9 (BSD-3-Clause); verbatim comment not stored. Source: https://github.com/Flagsmith/flagsmith-nodejs-client/pull/247#discussion_r2852189821 at flagsmith-engine/segments/evaluators.ts:140.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-error-boundary-rerenders-children-without-fallback",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "error-boundary-rerenders-children-without-fallback",
+  "category": "ui-state",
+  "trigger": "Rendering children in an error boundary when hasError is true without fallback",
+  "guard_missing": "Returning null or a default fallback when in error state",
+  "root_cause": "When fallback is omitted, render falls through to children despite hasError, causing repeated throws.",
+  "example": "Falling through to children without a fallback prop causes repeated throws and error reports",
+  "fix_example": "Return this.props.fallback ?? null whenever this.state.hasError is true.",
+  "trap": "When a fallback prop is always required by types",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "exceptionless/Exceptionless.JavaScript",
+    "pr_number": 155,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/exceptionless/Exceptionless.JavaScript/pull/155#discussion_r3329634996 at packages/react-native/src/ExceptionlessErrorBoundary.tsx:40.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unconditional-slice-clear-drops-failed-handles",
+  "bank": "production",
+  "language": "Go",
+  "class": "unconditional-slice-clear-drops-failed-handles",
+  "category": "resource-lifecycle",
+  "trigger": "One or more resource handles return an error during Close in a loop.",
+  "guard_missing": "Loop clears the entire handle slice unconditionally instead of retaining failed handles.",
+  "root_cause": "Clearing the handle slice unconditionally after a close loop discards failed handles, preventing retries.",
+  "example": "Setting p.links = nil after failed Close prevents subsequent Close from retrying or reporting.",
+  "fix_example": "Retain handles whose close returned an error in the slice and remove only closed handles.",
+  "trap": "Not a bug when failed Close handles are unrecoverable and should not be retried.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "takehaya/bpf-ninja",
+    "pr_number": 113,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/takehaya/bpf-ninja/pull/113#discussion_r4059910739 at internal/program/program.go:79.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

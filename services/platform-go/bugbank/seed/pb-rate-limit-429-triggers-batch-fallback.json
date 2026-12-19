@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rate-limit-429-triggers-batch-fallback",
+  "bank": "production",
+  "language": "Go",
+  "class": "rate-limit-429-triggers-batch-fallback",
+  "category": "error-handling",
+  "trigger": "HTTP 429 rate-limit response falls through to a batched per-item fallback path.",
+  "guard_missing": "Return HTTP 429 for retry instead of falling back to batched requests.",
+  "root_cause": "HTTP 429 response falls through to batched per-item fallback, amplifying load against a throttling provider.",
+  "example": "Throttled gateway returns 429, triggering twenty-per-batch individual lookups that amplify provider load.",
+  "fix_example": "Return HTTP 429 errors for retry and restrict per-item fallback to unsupported-method responses.",
+  "trap": "Fallback path is only entered for unsupported-method 4xx errors, excluding 429.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "0xsequence/ethkit",
+    "pr_number": 221,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by patrislav (NOASSERTION); verbatim comment not stored. Source: https://github.com/0xsequence/ethkit/pull/221#discussion_r4346884543 at ethmonitor/settled.go:80.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

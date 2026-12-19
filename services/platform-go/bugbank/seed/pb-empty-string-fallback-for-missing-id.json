@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-string-fallback-for-missing-id",
+  "bank": "production",
+  "language": "Python",
+  "class": "empty-string-fallback-for-missing-id",
+  "category": "security",
+  "trigger": "An auth handler extracts a user identifier using fallback lookups that default to an empty string.",
+  "guard_missing": "A check rejecting empty or missing user identifiers before executing downstream database queries.",
+  "root_cause": "Fallback chain defaults missing user ID fields to an empty string without validation.",
+  "example": "A token parser chains get(\"id\"), get(\"user_id\"), and str(get(\"_id\", \"\")), passing an empty string to queries.",
+  "fix_example": "Raise HTTP 401 when user_id is empty after extracting from token claims.",
+  "trap": "Not a bug if downstream authentication middleware guarantees at least one non-empty ID field.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "ArionDas/ArionXiv",
+    "pr_number": 23,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/ArionDas/ArionXiv/pull/23#discussion_r2661452596 at arionxiv/server.py:871.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

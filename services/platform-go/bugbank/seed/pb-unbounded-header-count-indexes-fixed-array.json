@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unbounded-header-count-indexes-fixed-array",
+  "bank": "production",
+  "language": "Rust",
+  "class": "unbounded-header-count-indexes-fixed-array",
+  "category": "api-contract",
+  "trigger": "Looping up to an untrusted header count to index fixed-size arrays.",
+  "guard_missing": "Validate parsed count does not exceed fixed array capacity before looping.",
+  "root_cause": "Looping over untrusted header.num_sections indexes fixed-size section_offsets without bounds checks, panicking above 32.",
+  "example": "Malformed binary header with count exceeding array length causes an out-of-bounds panic.",
+  "fix_example": "if header.num_sections > MAX_NUM_SECTIONS { return Err(\"too many sections\"); }",
+  "trap": "Count field is already validated against array capacity during deserialization.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "aws/aws-nitro-enclaves-image-format",
+    "pr_number": 26,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by mariusknaust (Apache-2.0); verbatim comment not stored. Source: https://github.com/aws/aws-nitro-enclaves-image-format/pull/26#discussion_r4631635221 at src/utils/eif_reader.rs:119.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

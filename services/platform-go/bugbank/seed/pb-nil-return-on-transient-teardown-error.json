@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-nil-return-on-transient-teardown-error",
+  "bank": "production",
+  "language": "Go",
+  "class": "nil-return-on-transient-teardown-error",
+  "category": "error-handling",
+  "trigger": "Teardown helper returns nil on a transient lookup error instead of a retryable error.",
+  "guard_missing": "Return a sentinel retry error instead of nil so callers preserve finalizers.",
+  "root_cause": "Teardown helper returns nil on transient lookup error, signaling completion and removing finalizers prematurely.",
+  "example": "Controller logs a missing leader error, returns nil, and lets finalizer cleanup proceed.",
+  "fix_example": "Return a retryable sentinel error instead of nil so the caller preserves finalizers and retries.",
+  "trap": "Returning nil is safe only when the resource is genuinely gone.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "percona/percona-server-mysql-operator",
+    "pr_number": 1750,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/percona/percona-server-mysql-operator/pull/1750#discussion_r4930644913 at pkg/controller/ps/controller.go:400.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

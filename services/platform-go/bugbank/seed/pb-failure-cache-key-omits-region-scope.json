@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-failure-cache-key-omits-region-scope",
+  "bank": "production",
+  "language": "Go",
+  "class": "failure-cache-key-omits-region-scope",
+  "category": "data-integrity",
+  "trigger": "Caching a regional lookup failure under an unscoped key poisons healthy regions.",
+  "guard_missing": "Include the region in failure cache keys or separate regional errors.",
+  "root_cause": "Caching regional failures under an unscoped engine/version key poisons subsequent lookups for healthy regions.",
+  "example": "Timeout in one AWS region caches an empty result under engine/version, breaking other regions.",
+  "fix_example": "Include the region in failure cache keys or store regional errors separately from shared results.",
+  "trap": "Cached failure represents a global outage or state independent of region.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "app-sre/aws-resource-exporter",
+    "pr_number": 349,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by chassing (Apache-2.0); verbatim comment not stored. Source: https://github.com/app-sre/aws-resource-exporter/pull/349#discussion_r4204661055 at pkg/rds.go:778.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

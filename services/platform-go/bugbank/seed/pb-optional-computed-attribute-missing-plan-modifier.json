@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-optional-computed-attribute-missing-plan-modifier",
+  "bank": "production",
+  "language": "Go",
+  "class": "optional-computed-attribute-missing-plan-modifier",
+  "category": "api-contract",
+  "trigger": "An unrelated attribute changes on an Optional and Computed Terraform resource field.",
+  "guard_missing": "The schema attribute lacks a UseStateForUnknown plan modifier to preserve prior state.",
+  "root_cause": "An Optional and Computed schema attribute without UseStateForUnknown becomes unknown whenever any unrelated attribute changes.",
+  "example": "Updating a resource description marks an unchanged Optional+Computed boolean unknown during plan.",
+  "fix_example": "PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()}",
+  "trap": "The server always recomputes the attribute on every resource update.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "groundcover-com/terraform-provider-groundcover",
+    "pr_number": 166,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by nir-sagi (MPL-2.0); verbatim comment not stored. Source: https://github.com/groundcover-com/terraform-provider-groundcover/pull/166#discussion_r4783782006 at internal/provider/resource_policy.go:208.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

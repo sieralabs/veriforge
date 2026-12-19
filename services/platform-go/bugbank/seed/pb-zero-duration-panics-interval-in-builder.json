@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-zero-duration-panics-interval-in-builder",
+  "bank": "production",
+  "language": "Rust",
+  "class": "zero-duration-panics-interval-in-builder",
+  "category": "api-contract",
+  "trigger": "Public builder accepts Some(Duration::ZERO) while only CLI normalizes zero to None",
+  "guard_missing": "Normalize Duration::ZERO to None or reject it at the library boundary",
+  "root_cause": "Public builder accepts Some(Duration::ZERO), causing tokio::time::interval to panic inside a spawned task.",
+  "example": "A builder passes Some(Duration::ZERO) to tokio::time::interval, panicking inside a spawned task",
+  "fix_example": "Normalize Duration::ZERO to None or reject it at the public builder boundary before spawning.",
+  "trap": "Not a bug when the builder validates non-zero duration before spawning.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "stjude-rust-labs/planetary",
+    "pr_number": 48,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by claymcleod (Apache-2.0); verbatim comment not stored. Source: https://github.com/stjude-rust-labs/planetary/pull/48#discussion_r3834144735 at monitor/src/lib.rs:65.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

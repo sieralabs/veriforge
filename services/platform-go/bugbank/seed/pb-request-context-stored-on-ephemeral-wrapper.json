@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-request-context-stored-on-ephemeral-wrapper",
+  "bank": "production",
+  "language": "Go",
+  "class": "request-context-stored-on-ephemeral-wrapper",
+  "category": "data-integrity",
+  "trigger": "WithContext stores context on per-handler wrapper struct instead of request locals.",
+  "guard_missing": "Persisting updated context onto shared request-scoped storage.",
+  "root_cause": "Context update mutates ephemeral per-handler wrapper field instead of shared locals, losing downstream state.",
+  "example": "Each middleware creates a new Context wrapper, so c.userCtx never propagates downstream.",
+  "fix_example": "Store updated context in request locals and restore it when constructing subsequent wrappers.",
+  "trap": "A single wrapper instance is reused across the entire request lifecycle.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goravel/fiber",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/goravel/fiber/pull/253#discussion_r3106206855 at context.go:87.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

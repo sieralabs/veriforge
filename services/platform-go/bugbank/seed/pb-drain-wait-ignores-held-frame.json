@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-drain-wait-ignores-held-frame",
+  "bank": "production",
+  "language": "Rust",
+  "class": "drain-wait-ignores-held-frame",
+  "category": "resource-lifecycle",
+  "trigger": "Shutdown drain wait checks only the input queue and ignores a held in-flight frame.",
+  "guard_missing": "Include held or pending frames in the emptiness check before ending the drain wait.",
+  "root_cause": "Shutdown drain wait checks only the input ring, ignoring a held frame and dropping it on reset.",
+  "example": "When a socket returns WouldBlock, the frame stays held and is dropped on reset.",
+  "fix_example": "fn has_pending_frames(&self) -> bool { self.has_frames() || self.held.is_some() }",
+  "trap": "Held frames are always flushed synchronously before entering the drain wait.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "brig-sh/hvi-vmm",
+    "pr_number": 428,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by ananos (Apache-2.0); verbatim comment not stored. Source: https://github.com/brig-sh/hvi-vmm/pull/428#discussion_r4798736443 at src/devices/virtio/net/worker.rs:397.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

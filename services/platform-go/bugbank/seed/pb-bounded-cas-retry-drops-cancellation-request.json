@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-bounded-cas-retry-drops-cancellation-request",
+  "bank": "production",
+  "language": "Go",
+  "class": "bounded-cas-retry-drops-cancellation-request",
+  "category": "concurrency",
+  "trigger": "Concurrent task updates cause bounded CAS retry loop to drop cancellation.",
+  "guard_missing": "Persist cancellation atomically or retry until deadline instead of fixed attempts.",
+  "root_cause": "Aborting cancellation after fixed CAS conflicts drops cancel request during concurrent updates.",
+  "example": "Giving up after four CAS conflicts leaves cancel flag unset on active task.",
+  "fix_example": "Persist cancel_requested atomically in script or retry CAS loop until deadline.",
+  "trap": "Not a bug when callers retry failed cancellations themselves.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "trpc-group/trpc-a2a-go",
+    "pr_number": 150,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liuzengh (NOASSERTION); verbatim comment not stored. Source: https://github.com/trpc-group/trpc-a2a-go/pull/150#discussion_r3920706826 at taskmanager/redis/redis_execution_lease.go:251.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-timeout-gated-on-elevated-state",
+  "bank": "production",
+  "language": "Rust",
+  "class": "timeout-gated-on-elevated-state",
+  "category": "security",
+  "trigger": "A security timeout check returns early when the current privilege level is zero.",
+  "guard_missing": "Timeout expiry does not clear pending authentication challenges created before elevation.",
+  "root_cause": "Timeout check returns early when security_level == 0, preventing pending authentication seeds from expiring.",
+  "example": "A pending seed requested before unlocking never expires, allowing a late key response to succeed.",
+  "fix_example": "Clear expired pending authentication seeds even when security_level is zero.",
+  "trap": "When pending challenges are stored with their own independent expiration timestamps.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "oxibus/ace",
+    "pr_number": 30,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (Apache-2.0); verbatim comment not stored. Source: https://github.com/oxibus/ace/pull/30#discussion_r4937496610 at crates/ace-server/src/server.rs:878.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

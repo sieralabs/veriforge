@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-rate-limiter-acquired-outside-retry-loop",
+  "bank": "production",
+  "language": "Python",
+  "class": "rate-limiter-acquired-outside-retry-loop",
+  "category": "concurrency",
+  "trigger": "A rate-limited request fails with 429 and retries inside a loop.",
+  "guard_missing": "Rate-limiter slot is acquired once before the retry loop instead of per attempt.",
+  "root_cause": "Rate-limiter token is acquired once before the retry loop, so retried HTTP 429 attempts bypass throttling.",
+  "example": "Acquire a rate-limiter token inside the retry loop before each HTTP request attempt.",
+  "fix_example": "Acquire a rate-limiter slot inside the retry loop before each individual HTTP request attempt.",
+  "trap": "Rate-limit policy explicitly counts logical operations rather than individual HTTP attempts.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "Azure/telescope",
+    "pr_number": 1416,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by liyu-ma (MIT); verbatim comment not stored. Source: https://github.com/Azure/telescope/pull/1416#discussion_r4749477996 at kcl/ccp_team/elastic_san_static_volume_scale/py/arm_client.py:167.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

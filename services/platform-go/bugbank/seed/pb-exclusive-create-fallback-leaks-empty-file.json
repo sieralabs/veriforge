@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-exclusive-create-fallback-leaks-empty-file",
+  "bank": "production",
+  "language": "Go",
+  "class": "exclusive-create-fallback-leaks-empty-file",
+  "category": "resource-lifecycle",
+  "trigger": "An exclusive-create file fallback fails during write without removing the newly created empty file.",
+  "guard_missing": "Error path does not unlink the created file when writing or closing fails.",
+  "root_cause": "Exclusive-create file fallback leaves an empty file behind when writing or closing fails.",
+  "example": "A failed write in a no-hardlink fallback leaves a zero-byte pin file, blocking future writes.",
+  "fix_example": "Remove the newly created file on write or close failure in the fallback path.",
+  "trap": "When an empty file is a valid sentinel indicating an uninitialized state.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "privateerproj/privateer-sdk",
+    "pr_number": 563,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by jmeridth (Apache-2.0); verbatim comment not stored. Source: https://github.com/privateerproj/privateer-sdk/pull/563#discussion_r4922043302 at internal/catalog/catalog.go:294.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

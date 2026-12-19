@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-select-checks-replaceable-context-err",
+  "bank": "production",
+  "language": "Go",
+  "class": "select-checks-replaceable-context-err",
+  "category": "concurrency",
+  "trigger": "Select waits on timeoutCtx.Done() then checks mutable ctx.Context().Err().",
+  "guard_missing": "Check timeoutCtx.Err() directly instead of reading replaceable request context.",
+  "root_cause": "Checking replaceable ctx.Context().Err() after timeoutCtx.Done() misses timeouts if downstream replaced context.",
+  "example": "Timeout middleware selects timeoutCtx.Done() but checks ctx.Context().Err() after downstream replacement.",
+  "fix_example": "Check timeoutCtx.Err() directly in timeout branch instead of ctx.Context().Err().",
+  "trap": "Downstream handlers cannot replace context or timeout branch aborts unconditionally.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "goravel/fiber",
+    "pr_number": 253,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/goravel/fiber/pull/253#discussion_r3098735979 at middleware_timeout.go:47.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

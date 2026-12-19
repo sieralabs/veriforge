@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-stale-closure-state-spread-loses-updates",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "stale-closure-state-spread-loses-updates",
+  "category": "concurrency",
+  "trigger": "An async function spreads a captured state object after awaiting instead of functional update.",
+  "guard_missing": "Use a functional state updater `prev => ({ ...prev, ... })` to merge latest state.",
+  "root_cause": "Spreading a state object captured before `await` overwrites concurrent state updates made while pending.",
+  "example": "After awaiting an IPC call, spreading captured state overwrites concurrent updates from event listeners.",
+  "fix_example": "Use functional updater `setState(prev => ({ ...prev, [key]: value }))` to merge against latest state.",
+  "trap": "No other code paths can mutate that state object while pending.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "wardian-app/Wardian",
+    "pr_number": 121,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/wardian-app/Wardian/pull/121#discussion_r3106064647 at src/views/App.tsx:432.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

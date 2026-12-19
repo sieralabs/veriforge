@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-polling-deadline-uses-last-success-timestamp",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "polling-deadline-uses-last-success-timestamp",
+  "category": "concurrency",
+  "trigger": "Polling callback compares deadline against last success timestamp, not wall-clock time.",
+  "guard_missing": "Compare deadline against Date.now() so failed fetches advance toward expiry.",
+  "root_cause": "Comparing deadline against state.dataUpdatedAt stalls expiry when failed fetches leave timestamp unchanged.",
+  "example": "refetchInterval checks state.dataUpdatedAt < deadline, polling forever on repeated failures.",
+  "fix_example": "Compare Date.now() < pollUntilSentBy instead of state.dataUpdatedAt so failures advance expiry.",
+  "trap": "Not a bug when errors stop polling or dataUpdatedAt always updates.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "CitizenLabDotCo/citizenlab",
+    "pr_number": 15528,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (NOASSERTION); verbatim comment not stored. Source: https://github.com/CitizenLabDotCo/citizenlab/pull/15528#discussion_r4932227430 at front/app/api/campaigns/email/useEmailCampaign.ts:26.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

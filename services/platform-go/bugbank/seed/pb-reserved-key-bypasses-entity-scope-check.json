@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-reserved-key-bypasses-entity-scope-check",
+  "bank": "production",
+  "language": "Python",
+  "class": "reserved-key-bypasses-entity-scope-check",
+  "category": "api-contract",
+  "trigger": "A scope predicate returns true unconditionally for reserved keys without checking entity declarations.",
+  "guard_missing": "Verify the entity declares the target rule before applying the check.",
+  "root_cause": "Returning True unconditionally for reserved keys causes an entity without a skill to lint it.",
+  "example": "An agent without a skill still lints another agent's skill rule as its own error.",
+  "fix_example": "Check whether the entity's manifest declares the skill or reach target before returning True.",
+  "trap": "Reserved keys are guaranteed to execute for every entity regardless of manifest.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "HexamindOrganisation/hexgate",
+    "pr_number": 576,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by victorludvig (MIT); verbatim comment not stored. Source: https://github.com/HexamindOrganisation/hexgate/pull/576#discussion_r4889485291 at hexgate/security/analyzer.py:1630.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

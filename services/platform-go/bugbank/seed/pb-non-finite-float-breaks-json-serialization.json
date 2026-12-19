@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-non-finite-float-breaks-json-serialization",
+  "bank": "production",
+  "language": "Rust",
+  "class": "non-finite-float-breaks-json-serialization",
+  "category": "api-contract",
+  "trigger": "Recording NaN or infinite floats into a struct serialized to JSON",
+  "guard_missing": "Validating float finiteness before storing the metric value",
+  "root_cause": "Storing non-finite f64 values in metrics causes serde_json serialization to fail during reporting.",
+  "example": "Storing NaN or infinity in a metrics map causes serde_json serialization to fail",
+  "fix_example": "Check value.is_finite() before inserting into metrics, ignoring or rejecting non-finite floats.",
+  "trap": "When the serializer supports non-finite floats or non-JSON formats",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "everruns/mira",
+    "pr_number": 10,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/everruns/mira/pull/10#discussion_r3447907695 at crates/mira-eval/src/lib.rs:271. Merged near-duplicate pattern: Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/everruns/mira/pull/10#discussion_r3447907699 at crates/mira-eval/src/lib.rs:281.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-empty-override-preserves-stale-prebuild-metadata",
+  "bank": "production",
+  "language": "Go",
+  "class": "empty-override-preserves-stale-prebuild-metadata",
+  "category": "data-integrity",
+  "trigger": "Updating metadata only when post-build parsed result is non-empty",
+  "guard_missing": "Checking label presence separately from parsed non-empty content",
+  "root_cause": "Checking only non-empty parsed metadata preserves stale pre-build metadata when the built image clears it.",
+  "example": "Skipping update when built image clears metadata label leaks pre-build metadata into result",
+  "fix_example": "Return a presence boolean from label parsing so an empty label overrides pre-build metadata.",
+  "trap": "When an empty value means inherit rather than clear",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "fgrehm/crib",
+    "pr_number": 45,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/fgrehm/crib/pull/45#discussion_r3065521452 at internal/engine/build.go:104.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-spread-caller-options-leaks-conflicting-field",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "spread-caller-options-leaks-conflicting-field",
+  "category": "api-contract",
+  "trigger": "Caller options are spread into an options object for an API with a conflicting mode",
+  "guard_missing": "Conflicting caller-supplied option keys are not omitted before spreading",
+  "root_cause": "Spreading caller options into a buffer-only screenshot call forwards `path`, triggering unintended file writes.",
+  "example": "Spreading options with path into buffer-only screenshot causes an unintended file write",
+  "fix_example": "Destructure out conflicting keys before spreading: `const { path: _, ...rest } = options;`.",
+  "trap": "The underlying API ignores the conflicting field or callers are meant to override it.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "argos-ci/argos-javascript",
+    "pr_number": 317,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/argos-ci/argos-javascript/pull/317#discussion_r3410100729 at packages/playwright/src/screenshot.ts:278.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

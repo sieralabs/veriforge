@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-unguarded-date-format-throws-in-render",
+  "bank": "production",
+  "language": "TypeScript",
+  "class": "unguarded-date-format-throws-in-render",
+  "category": "error-handling",
+  "trigger": "Passing an unvalidated dateFormat string to date-fns format() during component render",
+  "guard_missing": "Wrapping format() in try/catch with a safe fallback format string",
+  "root_cause": "Passing an unvalidated date format string to format() during render throws RangeError and unmounts the component tree.",
+  "example": "format(date, 'YYYY-MM-DD') throws RangeError during render and unmounts the entire React tree",
+  "fix_example": "Wrap format() in try/catch and fall back to a safe default format string.",
+  "trap": "Format strings are strictly validated at compile time or wrapped by an Error Boundary.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "nordcloud/GNUI",
+    "pr_number": 801,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Ninja-Yujin (MIT); verbatim comment not stored. Source: https://github.com/nordcloud/GNUI/pull/801#discussion_r4825642624 at src/components/timeRangePicker/components/utils.ts:42.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "typescript"
+    ]
+  }
+}

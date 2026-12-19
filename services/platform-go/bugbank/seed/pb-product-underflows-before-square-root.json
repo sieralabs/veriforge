@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-product-underflows-before-square-root",
+  "bank": "production",
+  "language": "Python",
+  "class": "product-underflows-before-square-root",
+  "category": "data-integrity",
+  "trigger": "Multiplying two small positive moments before taking sqrt(a * b) in correlation denominator",
+  "guard_missing": "Taking square roots separately as sqrt(a) * sqrt(b) before multiplying",
+  "root_cause": "Multiplying two small positive moments before taking sqrt underflows to zero, causing denominator checks to produce NaN.",
+  "example": "Two ~1e-200 variances multiply to 0.0 underflow before sqrt, causing denominator > 0 to fail",
+  "fix_example": "Take square roots separately as sqrt(a) * sqrt(b) before multiplying.",
+  "trap": "Inputs are guaranteed to be scaled away from floating-point underflow.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "numbagg/numbagg",
+    "pr_number": 769,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by numbagg-bot (NOASSERTION); verbatim comment not stored. Source: https://github.com/numbagg/numbagg/pull/769#discussion_r3887068743 at numbagg/moving_matrix.py:322.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}

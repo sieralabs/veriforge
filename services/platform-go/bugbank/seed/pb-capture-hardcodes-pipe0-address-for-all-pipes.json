@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-capture-hardcodes-pipe0-address-for-all-pipes",
+  "bank": "production",
+  "language": "Rust",
+  "class": "capture-hardcodes-pipe0-address-for-all-pipes",
+  "category": "data-integrity",
+  "trigger": "Multi-pipe sniffer receives packet on secondary pipe",
+  "guard_missing": "No address selection based on packet receive pipe index",
+  "root_cause": "Packet capture always logs pipe-0 address regardless of pkt.pipe, misattributing packets received on pipe 1.",
+  "example": "Capture callback logs pipe-0 address for packets arriving on pipe 1",
+  "fix_example": "Select the cached address for pkt.pipe or include pkt.pipe in the capture event.",
+  "trap": "Hardware only supports receiving on a single fixed pipe.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "bitcraze/crazyradio-rs",
+    "pr_number": 13,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by Copilot (MIT); verbatim comment not stored. Source: https://github.com/bitcraze/crazyradio-rs/pull/13#discussion_r2965771875 at src/async_sniffer.rs:195.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "rust"
+    ]
+  }
+}

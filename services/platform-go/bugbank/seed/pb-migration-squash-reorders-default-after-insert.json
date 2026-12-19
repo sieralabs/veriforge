@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "pb-migration-squash-reorders-default-after-insert",
+  "bank": "production",
+  "language": "Python",
+  "class": "migration-squash-reorders-default-after-insert",
+  "category": "data-integrity",
+  "trigger": "Squashing migrations creates a column up front and delays its default until after custom inserts",
+  "guard_missing": "Emit ADD COLUMN with its default at its historical position relative to custom SQL",
+  "root_cause": "Squashing migrations creates column up front and delays default until after custom inserts, breaking backfill.",
+  "example": "Replaying an INSERT before a later ADD COLUMN DEFAULT fails on NOT NULL or leaves NULL",
+  "fix_example": "Emit ADD COLUMN with its default at its historical position relative to custom SQL.",
+  "trap": "Not a bug when custom SQL only runs after all schema migrations complete.",
+  "provenance": {
+    "source": "public-github-pr-review-comment",
+    "repository": "lolopinto/ent",
+    "pr_number": 2057,
+    "adjudicated_by": "manual-excerpt-review",
+    "adjudicated_at": "2026-12-19T00:00:00Z",
+    "note": "Generalized pattern from public PR review comment by lolopinto (MIT); verbatim comment not stored. Source: https://github.com/lolopinto/ent/pull/2057#discussion_r4714525251 at python/auto_schema/auto_schema/migration_ordering.py:248.",
+    "held_out": false,
+    "tags": [
+      "public-pr-review",
+      "python"
+    ]
+  }
+}
