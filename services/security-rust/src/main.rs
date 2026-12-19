@@ -22,6 +22,8 @@ use std::{
 use subtle::ConstantTimeEq;
 use tower_http::{limit::RequestBodyLimitLayer, timeout::TimeoutLayer};
 
+mod security_rules;
+
 const MAX_REQUEST_BODY_BYTES: usize = 16 * 1024;
 const MAX_COMMAND_BYTES: usize = 4 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -206,7 +208,7 @@ async fn scan(
         .try_acquire_owned()
         .map_err(|_| ApiError::RateLimited)?;
     let source = request.source;
-    let findings = tokio::task::spawn_blocking(move || scan_path_traversal(&source))
+    let findings = tokio::task::spawn_blocking(move || scan_source(&source))
         .await
         .map_err(|_| ApiError::InvalidRequest)?;
     Ok(Json(ScanResponse { findings }))
@@ -573,7 +575,42 @@ fn common_visible_source(first: &str, second: &str) -> String {
         .collect()
 }
 
+struct MaskedScanSource {
+    masked: String,
+    uncommented: String,
+    python: bool,
+    javascript: bool,
+}
+
+/// Full deterministic scan: the path-traversal check plus the 20
+/// precision-first pattern rules in security_rules (21 rules in total).
+/// This is a heuristic pattern scan, not a dataflow analysis or a SAST
+/// replacement; an empty result is not proof that source is safe.
+fn scan_source(source: &str) -> Vec<ScanFinding> {
+    let masked = mask_scan_source(source);
+    let mut findings = scan_path_traversal_masked(&masked);
+    findings.extend(security_rules::scan_security_rules(
+        &masked.masked,
+        &masked.uncommented,
+        masked.python,
+        masked.javascript,
+        logical_statements(&masked.masked),
+    ));
+    findings.sort_by(|left, right| {
+        left.line
+            .cmp(&right.line)
+            .then_with(|| left.message.cmp(&right.message))
+    });
+    findings.dedup_by(|left, right| left.line == right.line && left.message == right.message);
+    findings
+}
+
+#[cfg(test)]
 fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
+    scan_path_traversal_masked(&mask_scan_source(source))
+}
+
+fn mask_scan_source(source: &str) -> MaskedScanSource {
     // Probe with non-Python masking first so prose inside comments or string
     // literals cannot select the language rules used for the real pass.
     let (probed, _) = mask_source(source, false, false, true, false);
@@ -596,6 +633,18 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     let go = !python && looks_like_go(&structural_common);
     let javascript = !python && !go && looks_like_javascript(&probed);
     let (masked, uncommented) = mask_source(source, python, go, javascript, true);
+    MaskedScanSource {
+        masked,
+        uncommented,
+        python,
+        javascript,
+    }
+}
+
+fn scan_path_traversal_masked(scan: &MaskedScanSource) -> Vec<ScanFinding> {
+    let masked = &scan.masked;
+    let uncommented = &scan.uncommented;
+    let python = scan.python;
     const MAX_CONDITIONAL_FRAMES: usize = 128;
     const MAX_CONDITIONAL_SNAPSHOT_ENTRIES: usize = 8_192;
     const MAX_TRACKED_PATHS: usize = 1_024;
@@ -609,7 +658,7 @@ fn scan_path_traversal(source: &str) -> Vec<ScanFinding> {
     let mut conditional_frames: Vec<ConditionalFrame> = Vec::new();
     let mut retained_snapshot_entries: usize = 0;
     let mut parse_budget: usize = MAX_SCAN_PARSE_BUDGET;
-    for (line_number, start, end, _physical_start, indent) in logical_statements(&masked) {
+    for (line_number, start, end, _physical_start, indent) in logical_statements(masked) {
         let code = masked[start..end].replace('\n', " ");
         let raw = uncommented[start..end].replace('\n', " ");
         if code.trim().is_empty() {

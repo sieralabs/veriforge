@@ -38,7 +38,7 @@ file does.
 | AI | `POST /v1/code` | No (internal only) | Run a single coding-agent turn against the configured model; `503` when unconfigured |
 | Security | `GET /healthz` | No | Liveness |
 | Security | `POST /v1/validate` | Bearer | Check one exact command string against the allowlist |
-| Security | `POST /v1/scan` | Bearer | Scan source text for path-traversal findings |
+| Security | `POST /v1/scan` | Bearer | Scan source text with 21 deterministic security pattern rules |
 | Security | `POST /v1/admin/token/rotate`, `/revoke`, `/reload` | Admin Bearer | Token administration (no token material returned) |
 | Dashboard (nginx) | `GET /healthz` | No | Static-host liveness in the Compose image |
 
@@ -474,9 +474,25 @@ a Python snippet where an unsanitized `--output` argument reaches
 {"findings":[{"severity":"high","line":7,"message":"path traversal: unsanitized command-line argument 'output' reaches a file write at line 7 without validation, canonicalization, or an allowlist check"}]}
 ```
 
-The scan is a line-oriented heuristic, not a dataflow analysis: it can miss
-flows it does not model and can over-report. An empty result is not proof that
-a path is safe.
+The scan runs 21 deterministic, statement-oriented pattern rules: path
+traversal plus 20 precision-first rules across injection (`sql-injection`,
+`command-injection`, `code-injection`), auth (`hardcoded-secret`,
+`tls-verification-disabled`, `jwt-verification-disabled`), access control
+(`permissive-cors-credentials`, `allow-any-authorization`, `open-redirect`),
+XSS (`xss-raw-html-sink`, `xss-autoescape-disabled`), deserialization
+(`unsafe-deserialization`, `xxe-entity-resolution`), SSRF
+(`ssrf-request-url`), crypto misuse (`weak-hash-security-context`,
+`weak-random-security-context`, `insecure-cipher`), and denial of service
+(`catastrophic-regex`, `unbounded-request-body`,
+`unsafe-archive-extraction`). Each non-path-traversal message is prefixed
+with its rule id. Safe forms such as parameterized queries, argument-array
+process execution, sanitized HTML, safe YAML loading, and explicit origin
+allowlists are deliberately not reported. The scan is a heuristic pattern
+check, not a dataflow analysis or a SAST tool: it can miss flows it does not
+model (for example a dangerous value built in one statement and used in
+another) and can over-report intentional configurations. An empty result is
+not proof that source is safe. Rule findings are capped at 200 per scan,
+with an explicit incomplete-scan finding when the cap is reached.
 
 ## Open coding workspace and isolated sandbox
 
