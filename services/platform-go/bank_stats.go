@@ -186,7 +186,11 @@ func bugBankAggregate() bankAggregate {
 	agg.IndexTotal = len(entries)
 	agg.Coverage = itoa(len(entries)) + "/" + itoa(len(entries))
 	agg.Available = true
+	var latestAdjudicated time.Time
 	for _, e := range entries {
+		if e.Provenance != nil && e.Provenance.AdjudicatedAt != nil && e.Provenance.AdjudicatedAt.After(latestAdjudicated) {
+			latestAdjudicated = *e.Provenance.AdjudicatedAt
+		}
 		cat := e.Category
 		if cat == "" {
 			cat = "uncategorized"
@@ -198,6 +202,9 @@ func bugBankAggregate() bankAggregate {
 		if e.Provenance != nil && e.Provenance.Source != "" {
 			agg.BySource[e.Provenance.Source]++
 		}
+	}
+	if !latestAdjudicated.IsZero() {
+		agg.UpdatedAt = latestAdjudicated.UTC().Format(time.RFC3339)
 	}
 	return agg
 }
