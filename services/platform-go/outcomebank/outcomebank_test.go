@@ -438,3 +438,16 @@ func TestWeightClampMinSamplesAndFlagOff(t *testing.T) {
 		t.Fatalf("ignored weight must be neutral 1.0, got %v", ignoredW)
 	}
 }
+
+func TestStoreConfigFromEnvUsesDedicatedSubdirectory(t *testing.T) {
+	cfg := StoreConfigFromEnv(func(k string) string {
+		if k == "VERIFORGE_EVAL_DATASET_DIR" {
+			return "/var/lib/veriforge/eval-dataset"
+		}
+		return ""
+	})
+	want := filepath.Join("/var/lib/veriforge/eval-dataset", "outcome-bank", "outcome-bank.json")
+	if cfg.Path != want {
+		t.Fatalf("expected dedicated subdirectory path %q, got %q", want, cfg.Path)
+	}
+}

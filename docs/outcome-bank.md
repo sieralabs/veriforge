@@ -30,7 +30,7 @@ Repeated submissions for the same `(finding_fingerprint, actor_hash)` update the
 
 ## Durable Persistence & Retention Policy
 
-- **Storage path**: configured via `VERIFORGE_OUTCOME_BANK_PATH`, defaulting to `<VERIFORGE_EVAL_DATASET_DIR>/outcome-bank.json` when `VERIFORGE_EVAL_DATASET_DIR` is set (matching `platform-state.json` durability across container recreates).
+- **Storage path**: configured via `VERIFORGE_OUTCOME_BANK_PATH`, defaulting to `<VERIFORGE_EVAL_DATASET_DIR>/outcome-bank/outcome-bank.json` when `VERIFORGE_EVAL_DATASET_DIR` is set (matching `platform-state.json` durability across container recreates without placing files in the root eval-dataset entry scan directory).
 - **File safety**: atomic temp-file write + `fsync` + `0600` permissions + directory sync; symlinks are rejected.
 - **Fail-open for reviews**: any outcome-store I/O or weight lookup error fails open so code review jobs are never blocked or degraded.
 - **Retention**:

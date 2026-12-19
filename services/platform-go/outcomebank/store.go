@@ -42,8 +42,9 @@ type StoreConfig struct {
 // StoreConfigFromEnv reads Outcome Bank persistence and retention settings from
 // environment variables. When VERIFORGE_OUTCOME_BANK_PATH is unset but
 // VERIFORGE_EVAL_DATASET_DIR is configured (as in staging/production Compose),
-// the store defaults to <VERIFORGE_EVAL_DATASET_DIR>/outcome-bank.json so
-// outcome records survive container recreates.
+// the store defaults to <VERIFORGE_EVAL_DATASET_DIR>/outcome-bank/outcome-bank.json
+// so outcome records survive container recreates without polluting root-level
+// eval-dataset entry scans.
 func StoreConfigFromEnv(getenv func(string) string) StoreConfig {
 	cfg := StoreConfig{
 		RawRetentionDays:         DefaultRawRetentionDays,
@@ -57,7 +58,7 @@ func StoreConfigFromEnv(getenv func(string) string) StoreConfig {
 	path := strings.TrimSpace(getenv("VERIFORGE_OUTCOME_BANK_PATH"))
 	if path == "" {
 		if dir := strings.TrimSpace(getenv("VERIFORGE_EVAL_DATASET_DIR")); dir != "" {
-			path = filepath.Join(dir, "outcome-bank.json")
+			path = filepath.Join(dir, "outcome-bank", "outcome-bank.json")
 		}
 	}
 	cfg.Path = path
